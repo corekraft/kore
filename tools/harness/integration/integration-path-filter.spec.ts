@@ -111,6 +111,54 @@ function change(...edits: Edit[]): Jobs {
   return runFilter("pull_request", git("rev-parse", "HEAD"), base);
 }
 
+const PATHS: [string, Jobs][] = [
+  [".claude/hooks/guard.mjs", BOTH],
+  ["ast-grep/rules/no-any.yml", BOTH],
+  [".github/workflows/integration.yml", BOTH],
+  ["tools/kore/.husky/pre-commit", BOTH],
+  ["tools/kore/package.json", BOTH],
+  ["tools/kore/scripts/nightly.sh", BOTH],
+  ["tools/kore/vitest.integration.config.ts", BOTH],
+  ["tools/harness/src/session/panes-core.ts", BOTH],
+  ["tools/harness/src/session/panes-window-check.ts", BOTH],
+  ["tools/harness/osv-scanner.toml", BOTH],
+  [".mise.toml", HARNESS],
+  [".sops.yaml", HARNESS],
+  ["infra/environments/local/environment.yaml", BOTH],
+  ["infra/environments/vps/environment.yaml", BOTH],
+  ["infra/environments/managed-example/environment.yaml", BOTH],
+  ["infra/environments/nonprod/environment.yaml", BOTH],
+  ["infra/environments/prod/environment.yaml", BOTH],
+  ["infra/catalog/flags.yaml", BOTH],
+  ["infra/hosts/vps/inventory.yaml", BOTH],
+  ["infra/hosts/vps/roles/agents/tasks/main.yaml", BOTH],
+  ["infra/hosts/vps/roles/agents/defaults/main.yaml", BOTH],
+  ["infra/hosts/vps/roles/agents/templates/gh-reader.conf.j2", BOTH],
+  [
+    "infra/hosts/vps/roles/agents/templates/kore-ledger-copy.service.j2",
+    BOTH,
+  ],
+  ["infra/hosts/vps/roles/agents/files/kore-ledger-copy.timer", BOTH],
+  ["infra/hosts/vps/roles/agents/files/gh-reader-wrapper", BOTH],
+  [".claude/guardrails.yaml", HARNESS],
+  [".claude/skills/plan-feature", HARNESS],
+  ["skills/plan-feature/SKILL.md", HARNESS],
+  ["skills/plan-feature/worked-example.json", HARNESS],
+  ["tools/image-secret-scan/scan.py", HARNESS],
+  [
+    "infra/environments/nonprod/services/undercurrent.release.json",
+    { kore: true, harness: false },
+  ],
+  ["tools/harness/src/flow/report.ts", HARNESS],
+  [".github/workflows/check.yml", HARNESS],
+  ["tools/kore/src/runtime/runner.ts", { kore: true, harness: false }],
+  ["docs/index.md", { kore: false, harness: false }],
+  [".claude/settings.json", { kore: false, harness: false }],
+  [".claude/agents/reviewer.md", { kore: false, harness: false }],
+  ["skills/handoff/SKILL.md", { kore: false, harness: false }],
+  [".codex/config.toml", { kore: false, harness: false }],
+];
+
 describe("the integration path filter", () => {
   beforeAll(() => {
     fixture = mkdtempSync(join(tmpdir(), "harness-integration-path-"));
@@ -127,30 +175,7 @@ describe("the integration path filter", () => {
 
   afterAll(() => rmSync(fixture, { recursive: true, force: true }));
 
-  it.each([
-    [".claude/hooks/guard.mjs", BOTH],
-    ["ast-grep/rules/no-any.yml", BOTH],
-    [".github/workflows/integration.yml", BOTH],
-    ["tools/kore/.husky/pre-commit", BOTH],
-    ["tools/kore/package.json", BOTH],
-    ["tools/kore/scripts/nightly.sh", BOTH],
-    ["tools/kore/vitest.integration.config.ts", BOTH],
-    ["tools/harness/src/session/panes-core.ts", BOTH],
-    ["tools/harness/src/session/panes-window-check.ts", BOTH],
-    ["tools/harness/osv-scanner.toml", BOTH],
-    [
-      "infra/environments/nonprod/services/undercurrent.release.json",
-      { kore: true, harness: false },
-    ],
-    ["tools/harness/src/flow/report.ts", HARNESS],
-    [".github/workflows/check.yml", HARNESS],
-    ["tools/kore/src/runtime/runner.ts", { kore: true, harness: false }],
-    ["docs/index.md", { kore: false, harness: false }],
-    [".claude/settings.json", { kore: false, harness: false }],
-    [".claude/agents/reviewer.md", { kore: false, harness: false }],
-    ["skills/handoff/SKILL.md", { kore: false, harness: false }],
-    [".codex/config.toml", { kore: false, harness: false }],
-  ])("a pull request that changes %s starts the jobs %j", (path, jobs) => {
+  it.each(PATHS)("a pull request that changes %s starts the jobs %j", (path, jobs) => {
     expect(change(write(path))).toEqual(jobs);
   });
 
