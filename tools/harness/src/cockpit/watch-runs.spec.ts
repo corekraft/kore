@@ -242,7 +242,7 @@ describe("a post job that GitHub skipped", () => {
 
     expect(await answerOf(reader.input, LANE, 5)).toBe(1);
     expect(reader.stderr).toEqual([
-      `The run https://github.com/corekraft/kore/actions/runs/6 was skipped, so nothing was posted. The post job of ${LANE} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo corekraft/kore\`. When posts must run, set it to true, post once by hand with \`harness cockpit lane-publish\`, then start the watch again. The watch stops.\n`,
+      `The run https://github.com/corekraft/kore/actions/runs/6 was skipped, so nothing was posted. The post job of ${LANE} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo corekraft/kore\`. Ask owner-main; do not set it yourself. When the variable is 'true' again, post once by hand with \`harness cockpit lane-publish\`, then start the watch again. The watch stops.\n`,
     ]);
     expect(reader.runner.run).toHaveBeenCalledTimes(1);
   });

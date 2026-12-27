@@ -53,6 +53,7 @@ class FlagManifestTest :
                         "undercurrent.liveness-route",
                         "undercurrent.bff-health-route",
                         "undercurrent.session-end",
+                        "undercurrent.outside-check",
                     )
             }
 

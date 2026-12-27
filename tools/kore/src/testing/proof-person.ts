@@ -8,7 +8,11 @@ import {
 } from "../runtime/index.js";
 import { assertLocalProfile } from "./local-profile.js";
 import { KeycloakTestUsers } from "./keycloak-test-user.js";
-import { approveSignIn, userCodesFrom } from "./proof-person-sign-in.js";
+import {
+  approveSignIn,
+  proofPersonMakeCommand,
+  userCodesFrom,
+} from "./proof-person-sign-in.js";
 import {
   forgetState,
   loadState,
@@ -17,7 +21,7 @@ import {
   saveState,
 } from "./proof-person-state.js";
 
-const serviceNamespace = "agent-runtime";
+const serviceName = "kore-agent-runtime";
 const login = "proof-person";
 
 type Users = Pick<KeycloakTestUsers, "create" | "remove" | "findIdByUsername">;
@@ -29,6 +33,18 @@ interface MadePerson {
 }
 
 const configMapName = "agent-runtime-person";
+
+function serviceNamespaceOf(repository: Repository): string {
+  const component = repository.catalog.components.find(
+    ({ name }) => name === serviceName,
+  );
+  if (component === undefined) {
+    throw new Error(
+      `No component named ${serviceName}. Add it to infra/catalog/components.yaml, then run the make step again.`,
+    );
+  }
+  return component.namespace;
+}
 
 function runKubectl(
   repository: Repository,
@@ -42,7 +58,7 @@ function runKubectl(
       "--context",
       repository.environment.kubeContext,
       "--namespace",
-      serviceNamespace,
+      serviceNamespaceOf(repository),
       ...args,
     ],
     { capture: true, ...(input === undefined ? {} : { input }) },
@@ -70,7 +86,7 @@ async function refuseForeignConfigMap(
   const owner = existing.data?.["owner-login"] ?? "nobody";
   if (owner !== login) {
     throw new Error(
-      `The ConfigMap ${configMapName} in ${serviceNamespace} is owned by "${owner}", not by ${login}. Nothing was changed. Leave that ConfigMap unchanged, and run the make step again on a cluster where no other owner has set it.`,
+      `The ConfigMap ${configMapName} in ${serviceNamespaceOf(repository)} is owned by "${owner}", not by ${login}. Nothing was changed. Leave that ConfigMap unchanged, and run \`${proofPersonMakeCommand}\` on a cluster where no other owner has set it.`,
     );
   }
   return existing.metadata?.resourceVersion ?? "";
@@ -98,7 +114,7 @@ async function makeProofPerson(
       kind: "ConfigMap",
       metadata: {
         name: configMapName,
-        namespace: serviceNamespace,
+        namespace: serviceNamespaceOf(repository),
         ...(version === undefined ? {} : { resourceVersion: version }),
       },
       data: { "person-subject": subject, "owner-login": login },
@@ -155,14 +171,20 @@ export async function runMakeStep(
   await runProofPerson(repository, runner, users, state, codes);
 }
 
-async function main([step, state]: string[]): Promise<void> {
+export function stateDirectoryOf([step, state]: string[]): string {
+  if (step === "make" && state !== undefined) {
+    return state;
+  }
+  throw new Error(
+    `Give a step and a state directory. Run \`${proofPersonMakeCommand}\`.`,
+  );
+}
+
+async function main(args: string[]): Promise<void> {
+  const state = stateDirectoryOf(args);
   const repository = await loadRepository(liveEnvironment());
   const runner = new ProcessRunner();
-  if (step === "make" && state !== undefined) {
-    await runMakeStep(repository, runner, state, userCodesFrom(process.stdin));
-  } else {
-    throw new Error("Give a step: 'make <state-directory>'.");
-  }
+  await runMakeStep(repository, runner, state, userCodesFrom(process.stdin));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

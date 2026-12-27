@@ -4,12 +4,19 @@ import { join } from "node:path";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
+export const catalog = {
+  components: [
+    { name: "kore-agent-runtime", namespace: "agent-runtime--nonprod" },
+  ],
+};
+
 export function repositoryOf(
   name: string,
   provider: "k3d" | "managed",
 ): Repository {
   return {
     environment: { name, provider, kubeContext: "k3d-kore-local" },
+    catalog,
   } as unknown as Repository;
 }
 

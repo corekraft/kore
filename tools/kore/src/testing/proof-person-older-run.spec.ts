@@ -17,6 +17,11 @@ vi.mock("../config/index.js", () => ({
   keycloakHostname: () => "keycloak.platform.kore.internal",
   loadRepository: async () => ({
     environment: { kubeContext: "k3d-kore-local" },
+    catalog: {
+      components: [
+        { name: "kore-agent-runtime", namespace: "agent-runtime--nonprod" },
+      ],
+    },
   }),
 }));
 vi.mock("../cluster/index.js", () => ({

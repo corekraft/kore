@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { JudgeError, type PrView } from "../judge/index.js";
+import { JudgeError, trustOf, type PrView } from "../judge/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext, Runner } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
@@ -16,7 +16,11 @@ import { sessionReviewPorts } from "./review-run-io.js";
 
 vi.mock("../judge/index.js", () => {
   class ErrorStandIn extends Error {}
-  return { JudgeError: ErrorStandIn, UPSTREAM_RULE: "judge-upstream-gate" };
+  return {
+    JudgeError: ErrorStandIn,
+    UPSTREAM_RULE: "judge-upstream-gate",
+    trustOf: vi.fn(),
+  };
 });
 vi.mock("./review-gh.js", () => ({
   ghReviewIo: vi.fn<(context: CommandContext) => Promise<ReviewIo>>(),
@@ -276,5 +280,30 @@ describe("the review run port reads the review-delta flag through reviewDeltaOn"
     expect(reviewDeltaOn).toHaveBeenCalledWith(context);
     vi.mocked(reviewDeltaOn).mockResolvedValue(false);
     expect(await (await sessionReviewPorts(context)).deltaOn()).toBe(false);
+  });
+});
+
+describe("the review run port reads the trust through trustOf and prints its notice", () => {
+  it("answers what trustOf answers for the command's root", async () => {
+    const trust = { owner: "junners" };
+    vi.mocked(trustOf).mockResolvedValue(trust);
+    expect(await (await sessionReviewPorts(context)).trust()).toBe(trust);
+    expect(trustOf).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a refused trust read reject with its message, so the review run refuses", async () => {
+    vi.mocked(trustOf).mockRejectedValue(
+      new JudgeError("No ownerLogin is set in .claude/harness.json."),
+    );
+    await expect((await sessionReviewPorts(context)).trust()).rejects.toThrow(
+      "No ownerLogin is set in .claude/harness.json.",
+    );
+  });
+
+  it("prints the notice line to stderr with one newline after it", async () => {
+    (await sessionReviewPorts(context)).notice("Left out 1 comment on PR #42.");
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(
+      "Left out 1 comment on PR #42.\n",
+    );
   });
 });

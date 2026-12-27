@@ -70,6 +70,26 @@ class WorkerIdentityDatabaseTest {
     }
 
     @Test
+    fun `refuses a sandbox id that another suborg holds and keeps the first identity`() {
+        val beta = approved.getValue("acme")
+        val service = WorkerIdentityService(
+            clock = FixedClock(START),
+            approvals = approved + ("beta" to beta),
+            newId = { "wid-${UUID.randomUUID()}" },
+            log = {},
+            store = JdbiWorkerIdentityStore(TestDatabase.jdbi()),
+        )
+        val first = service.issue(request()).identity
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request().copy(suborg = "beta"))
+        }
+
+        assertEquals(RefusalCode.SANDBOX_CONFLICT, refusal.code)
+        assertEquals(first, service.readBySandbox("sandbox-1")!!.identity)
+    }
+
+    @Test
     fun `a repeat after a database round trip returns the same identity, though the end time has nanoseconds`() {
         val withNanos = request(expiresAt = START.plus(Duration.ofHours(2)).plusNanos(789))
         val first = service().issue(withNanos)
