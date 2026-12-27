@@ -13,10 +13,18 @@ import { suborgListenersValueText } from "./suborg-listeners.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
 
 vi.mock("node:fs/promises");
-vi.mock("../config/index.js");
-vi.mock("../images/index.js");
-vi.mock("./backup-facts-values.js");
-vi.mock("./suborg-listeners.js");
+vi.mock("../config/index.js", () => ({
+  absolute: vi.fn(),
+  acmeDns01Values: vi.fn(),
+  chartDeliveryValues: vi.fn(),
+  componentValues: vi.fn(),
+  configDeliveryRelease: "kore-config-delivery",
+  featureEnabled: vi.fn(),
+  helmInstalledComponents: vi.fn(),
+}));
+vi.mock("../images/index.js", () => ({ isReleaseAutomationSigner: vi.fn() }));
+vi.mock("./backup-facts-values.js", () => ({ backupFactsValueText: vi.fn() }));
+vi.mock("./suborg-listeners.js", () => ({ suborgListenersValueText: vi.fn() }));
 
 const repository = { ...fakeRepository(), catalog: { components: [] } };
 const values = {
