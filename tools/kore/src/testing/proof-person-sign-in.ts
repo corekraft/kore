@@ -27,6 +27,9 @@ interface Page {
 
 const deviceLoginSuccess = "Device Login Successful";
 
+export const proofPersonMakeCommand =
+  "npm --prefix tools/kore run build && node tools/kore/dist/src/testing/proof-person.js make <state-directory>";
+
 const line = (key: string, value: string): string =>
   `${key} = ${JSON.stringify(value)}`;
 
@@ -146,7 +149,7 @@ export async function approveSignIn(
   const signIn = actionOf(signInPage.body);
   if (signIn === undefined) {
     throw new Error(
-      "Keycloak showed no sign-in form for that code. Run the make step again with make <state-directory>, then start the sign-in again and pass the new code.",
+      `Keycloak showed no sign-in form for that code. Run \`${proofPersonMakeCommand}\`, then start the sign-in again and pass the new code.`,
     );
   }
   let page = await open(formTarget(signIn, signInPage, host), [
@@ -162,12 +165,12 @@ export async function approveSignIn(
   }
   if (actionOf(page.body) !== undefined) {
     throw new Error(
-      "Keycloak refused the made-up person or asks for more than a password. Run the make step again on this cluster.",
+      `Keycloak refused the made-up person or asks for more than a password. Run \`${proofPersonMakeCommand}\` on this cluster.`,
     );
   }
   if (!page.body.includes(deviceLoginSuccess)) {
     throw new Error(
-      `Keycloak answered HTTP ${page.status} without the device login success page, so the code was not granted. Run the make step again with make <state-directory>, then start the sign-in again and pass the new code.`,
+      `Keycloak answered HTTP ${page.status} without the device login success page, so the code was not granted. Run \`${proofPersonMakeCommand}\`, then start the sign-in again and pass the new code.`,
     );
   }
 }
