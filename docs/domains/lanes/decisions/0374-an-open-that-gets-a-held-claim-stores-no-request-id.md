@@ -11,7 +11,7 @@ Source: [Product Lanes Plan](../../../../infra/plans/18-product-lanes.md)
 
 ## Context
 
-Every operation is safe to retry ([principle](../../../principles/safety/every-operation-is-safe-to-retry.md)). The claim store, in [feat(lanes): the claim store, with one open claim for each leaf, behind the lanes-claims flag](https://github.com/corekraft/kore/pull/8716), opens a claim with a request ID. An open that finds a held claim on its leaf either returns that claim, when the sandbox and role are the same, or is refused as `leaf-already-claimed`. Both outcomes store no row for the request ID. A late retry of that open, after the held claim ends, finds no stored request and opens a new claim.
+Every operation is safe to retry ([principle](../../../principles/safety/every-operation-is-safe-to-retry.md)). The claim store, in [feat(lanes): the claim store with one open claim for each leaf](https://github.com/corekraft/kore/issues/7466), opens a claim with a request ID. An open that finds a held claim on its leaf either returns that claim, when the sandbox and role are the same, or is refused as `leaf-already-claimed`. Both outcomes store no row for the request ID. A late retry of that open, after the held claim ends, finds no stored request and opens a new claim.
 
 ## Decision
 
