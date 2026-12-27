@@ -49,13 +49,13 @@ export function openbaoClient(
       const response = await fetchFn(`${base}/sys/seal-status`);
       if (!response.ok) {
         throw new Error(
-          `OpenBao did not report its seal status (HTTP ${response.status}), so the snapshot cannot name the server version; nothing was read`,
+          `OpenBao did not report its seal status (HTTP ${response.status}), so the snapshot cannot name the server version; nothing was encrypted or stored`,
         );
       }
       const status = (await response.json()) as { version?: unknown };
       if (typeof status.version !== "string" || status.version === "") {
         throw new Error(
-          "OpenBao's seal status names no version, so the snapshot cannot name the server version; nothing was read",
+          "OpenBao's seal status names no version, so the snapshot cannot name the server version; nothing was encrypted or stored",
         );
       }
       return status.version;

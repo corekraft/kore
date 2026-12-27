@@ -71,3 +71,31 @@ test("the server version is the one the seal status reports, read without a toke
     "http://openbao.example:8200/v1/sys/seal-status",
   );
 });
+
+test("a failed seal status refuses, and says that the job encrypted and stored nothing, because the snapshot was already read", async () => {
+  const fetch = vi.fn(async () => new Response("unavailable", { status: 503 }));
+  const client = openbaoClient(
+    "http://openbao.example:8200",
+    fetch as unknown as typeof globalThis.fetch,
+  );
+  const error: unknown = await client
+    .version()
+    .catch((caught: unknown) => caught);
+  expect((error as Error).message).toBe(
+    "OpenBao did not report its seal status (HTTP 503), so the snapshot cannot name the server version; nothing was encrypted or stored",
+  );
+});
+
+test("a seal status with no version refuses, and says that the job encrypted and stored nothing, because the snapshot was already read", async () => {
+  const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
+  const client = openbaoClient(
+    "http://openbao.example:8200",
+    fetch as unknown as typeof globalThis.fetch,
+  );
+  const error: unknown = await client
+    .version()
+    .catch((caught: unknown) => caught);
+  expect((error as Error).message).toBe(
+    "OpenBao's seal status names no version, so the snapshot cannot name the server version; nothing was encrypted or stored",
+  );
+});
