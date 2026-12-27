@@ -12,6 +12,7 @@ import {
 import {
   checkFlag,
   checkPath,
+  checkScope,
   checkSuborg,
   isSegment,
   readJson,
@@ -38,7 +39,7 @@ export interface TokenStore {
 }
 
 export function tokenStoreMethods(
-  options: { flagOn: () => boolean },
+  options: { flagOn: () => boolean; suborg?: string },
   send: Send,
   mount: string,
 ): TokenStore {
@@ -46,6 +47,7 @@ export function tokenStoreMethods(
     async writeToken(suborg, name, value, requestId, expectedVersion) {
       checkFlag(options.flagOn);
       checkSuborg(suborg);
+      checkScope(options.suborg, suborg);
       checkTokenName(name);
       const write = { value, requestId, expectedVersion };
       return putToken(send, mount, `${suborg}/${TOKEN_SERVICE}/${name}`, write);
@@ -53,12 +55,14 @@ export function tokenStoreMethods(
     async readTokenKeys(suborg, name) {
       checkFlag(options.flagOn);
       checkSuborg(suborg);
+      checkScope(options.suborg, suborg);
       checkTokenName(name);
       return readKeys(send, mount, `${suborg}/${TOKEN_SERVICE}/${name}`);
     },
     async listTokens(suborg) {
       checkFlag(options.flagOn);
       checkSuborg(suborg);
+      checkScope(options.suborg, suborg);
       return walk(send, mount, `${suborg}/${TOKEN_SERVICE}`, "");
     },
   };

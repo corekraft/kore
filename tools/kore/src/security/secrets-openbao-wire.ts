@@ -157,6 +157,16 @@ export function checkSuborg(suborg: string): void {
   }
 }
 
+export function checkScope(scope: string | undefined, target: string): void {
+  const suborg = target.split("/")[0]!;
+  if (scope !== undefined && suborg !== scope) {
+    throw new SecretsServerFailure(
+      `This store serves the suborg ${scope}, so it refuses ${target}. Use the store of the suborg of ${target}, then try again.`,
+      "other",
+    );
+  }
+}
+
 export function refusal(
   action: string,
   path: string,

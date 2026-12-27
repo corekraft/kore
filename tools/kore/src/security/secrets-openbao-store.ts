@@ -1,8 +1,8 @@
 import type { SecretDeleteStore } from "./secrets-api.js";
-import { SecretsServerFailure } from "./secrets-server-failure.js";
 import {
   checkFlag,
   checkPath,
+  checkScope,
   checkSuborg,
   readJson,
   refusal,
@@ -88,14 +88,4 @@ function guardPath(options: OpenBaoStoreOptions, path: string): void {
   checkFlag(options.flagOn);
   checkPath(path);
   checkScope(options.suborg, path);
-}
-
-function checkScope(scope: string | undefined, target: string): void {
-  const suborg = target.split("/")[0]!;
-  if (scope !== undefined && suborg !== scope) {
-    throw new SecretsServerFailure(
-      `This store serves the suborg ${scope}, so it refuses ${target}. Use the store of the suborg of ${target}, then try again.`,
-      "other",
-    );
-  }
 }

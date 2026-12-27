@@ -1,12 +1,16 @@
 import { expect, test } from "vitest";
 import {
+  address,
   fakeBao,
   json,
+  openBaoToken,
+  requestId,
   storeAnswering,
   storeFor,
   value,
   oldValue,
 } from "./secrets-openbao-store-support.js";
+import { openBaoSecretStore } from "./secrets-openbao-store.js";
 
 const tokenPath = "/v1/kore-suborgs/subkeys/acme/kore-api-tokens/billing-sync";
 
@@ -137,4 +141,26 @@ test("the token reads refuse every call while the secrets flag is off, and send 
   );
   await expect(store.listTokens("acme")).rejects.toThrow(/flag is off/);
   expect(bao.requests).toEqual([]);
+});
+
+test("the token methods refuse a suborg that the store does not serve, and send no request", async () => {
+  const bao = fakeBao();
+  const store = openBaoSecretStore({
+    address,
+    token: () => openBaoToken,
+    flagOn: () => true,
+    transport: bao.transport,
+    suborg: "acme",
+  });
+  await expect(
+    store.writeToken("globex", "billing-sync", value, requestId, 0),
+  ).rejects.toThrow(/serves the suborg acme/);
+  await expect(store.readTokenKeys("globex", "billing-sync")).rejects.toThrow(
+    /serves the suborg acme/,
+  );
+  await expect(store.listTokens("globex")).rejects.toThrow(
+    /serves the suborg acme/,
+  );
+  expect(bao.requests).toEqual([]);
+  expect(await store.listTokens("acme")).toEqual([]);
 });
