@@ -38,18 +38,16 @@ def label(text):
     return ["label", "term-7", "where=" + text]
 
 
-def not_set_message(terminal_id, text, error=""):
-    if error:
-        return 'hc did not set the label of this terminal: ' + error + '. Check that "hc get ' + terminal_id + '" works, then run this command again with --label.'
-    command = " ".join(["hc", "label", terminal_id, shlex.quote("where=" + text)])
-    return "hc did not set the label of this terminal. Run: " + command
+def not_set_message(terminal_id, error):
+    return 'hc did not set the label of this terminal: %s. Check that "hc get %s" works, then run this command again with --label.' % (
+        error,
+        terminal_id,
+    )
 
 
-def not_put_back_message(terminal_id, old_value, error=""):
-    if error:
-        return "hc did not put back the label of this terminal: " + error + ". Run: hc label " + terminal_id + " " + shlex.quote("where=" + old_value)
+def not_put_back_message(terminal_id, old_value, error):
     command = " ".join(["hc", "label", terminal_id, shlex.quote("where=" + old_value)])
-    return "hc did not put back the label of this terminal. Run: " + command
+    return "hc did not put back the label of this terminal: %s. Run: %s" % (error, command)
 
 
 def ends(connection, reader):
@@ -236,15 +234,10 @@ class CommandTest(unittest.TestCase):
         self.assertNotIn(TOKEN, json.dumps(self.calls()))
 
     def test_does_not_call_hc_outside_hc(self):
-        self.run_command(self.keys)
+        self.inside_hc()
+        del os.environ["HC_TERMINAL_ID"]
 
-        self.assertEqual([], self.calls())
-
-    def test_does_not_call_hc_with_label_but_no_hc_terminal_id(self):
-        try:
-            self.run_labelled("--label", "work")
-        except SystemExit:
-            pass
+        self.run_labelled("--label", "work")
 
         self.assertEqual([], self.calls())
 
@@ -322,20 +315,20 @@ class CommandTest(unittest.TestCase):
 
         messages = [msg for msg in self.said if msg.startswith("hc ")]
         self.assertEqual(1, len(messages))
-        self.assertIn("hc did not set the label of this terminal:", messages[0])
-        self.assertIn('Check that "hc get term-7" works', messages[0])
-        self.assertIn("run this command again with --label", messages[0])
+        error_msg = "[Errno 2] No such file or directory: 'hc'"
+        expected_msg = not_set_message("term-7", error_msg)
+        self.assertEqual([expected_msg], messages)
         self.assertEqual("/api/v1/agent-sandboxes/%s/terminal" % LONG_ID, self.service.requests[-1][1].split("?")[0])
 
     def test_says_one_line_with_error_and_opens_the_terminal_when_hc_fails_or_does_not_answer(self):
         cases = (
-            ({"get": "fail"}, None, [GET]),
-            ({"get": "hang"}, None, [GET]),
-            ({}, "not JSON", [GET]),
-            ({"label": "fail"}, None, [GET, label("sandbox 0f8a1c2e"), label("")]),
-            ({"label": "hang"}, None, [GET, label("sandbox 0f8a1c2e"), label("")]),
+            ({"get": "fail"}, None, [GET], "Command '['hc', 'get', 'term-7']' returned non-zero exit status 1."),
+            ({"get": "hang"}, None, [GET], "Command '['hc', 'get', 'term-7']' timed out after 2 seconds"),
+            ({}, "not JSON", [GET], "Expecting value: line 1 column 1 (char 0)"),
+            ({"label": "fail"}, None, [GET, label("sandbox 0f8a1c2e"), label("")], "Command '['hc', 'label', 'term-7', 'where=sandbox 0f8a1c2e']' returned non-zero exit status 1."),
+            ({"label": "hang"}, None, [GET, label("sandbox 0f8a1c2e"), label("")], "Command '['hc', 'label', 'term-7', 'where=sandbox 0f8a1c2e']' timed out after 2 seconds"),
         )
-        for how, answer, calls in cases:
+        for how, answer, calls, error in cases:
             with self.subTest(how=how, answer=answer):
                 self.inside_hc()
                 self.plan(answer=answer, **how)
@@ -348,9 +341,8 @@ class CommandTest(unittest.TestCase):
 
                 messages = [said for said in self.said if said.startswith("hc ")]
                 self.assertEqual(1, len(messages))
-                self.assertIn("hc did not set the label of this terminal:", messages[0])
-                self.assertIn('Check that "hc get term-7" works', messages[0])
-                self.assertIn("run this command again with --label", messages[0])
+                expected_msg = not_set_message("term-7", error)
+                self.assertEqual([expected_msg], messages)
                 self.assertEqual(calls, self.arguments())
                 self.assertIn("The terminal ended.", self.said[-1])
 
@@ -368,9 +360,9 @@ class CommandTest(unittest.TestCase):
 
         messages = [said for said in self.said if said.startswith("hc ")]
         self.assertEqual(1, len(messages))
-        self.assertIn("hc did not put back the label of this terminal:", messages[0])
-        self.assertIn("Run: hc label term-7", messages[0])
-        self.assertIn("where=desk", messages[0])
+        error_msg = "Command '['hc', 'label', 'term-7', 'where=desk']' returned non-zero exit status 1."
+        expected_msg = not_put_back_message("term-7", "desk", error_msg)
+        self.assertEqual([expected_msg], messages)
 
 
 if __name__ == "__main__":
