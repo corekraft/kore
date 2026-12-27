@@ -8,20 +8,31 @@ private val log = LoggerFactory.getLogger("dev.kore.lanes.stream")
 class InMemoryEventStore(clock: Clock = Clock.systemUTC()) : EventStore {
     private val events = mutableListOf<StoredEvent>()
     private val listeners = mutableListOf<(StoredEvent) -> Unit>()
+    private val byKey = mutableMapOf<String, StoredEvent>()
     private var lastId: Long = clock.millis() * ID_ROOM_PER_MILLISECOND
 
     override fun append(event: NewEvent): StoredEvent {
         val stored: StoredEvent
         val notify: List<(StoredEvent) -> Unit>
         synchronized(this) {
+            event.key?.let { key -> byKey[key] }?.let { earlier ->
+                if (earlier.sameContentAs(event)) return earlier
+                throw IllegalArgumentException(
+                    "The request key \"${event.key}\" was used for an event with other content. Send the same content with that key, or send the new content with a new key.",
+                )
+            }
             lastId += 1
             stored = StoredEvent(lastId, event.kind, event.product, event.at, event.detail)
             events += stored
+            event.key?.let { byKey[it] = stored }
             notify = listeners.toList()
         }
         notify.forEach { notifyOne(it, stored) }
         return stored
     }
+
+    private fun StoredEvent.sameContentAs(event: NewEvent): Boolean =
+        kind == event.kind && product == event.product && at == event.at && detail == event.detail
 
     private fun notifyOne(listener: (StoredEvent) -> Unit, stored: StoredEvent) {
         try {

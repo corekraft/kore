@@ -91,6 +91,15 @@ class EventFeedTest {
     }
 
     @Test
+    fun `unsubscribes and rethrows when the first replay on start throws, so no listener stays subscribed`() {
+        store.add(event())
+        val feed = EventFeed(store, "alpha", afterId = 0L) { throw IllegalArgumentException("the event cannot be encoded") }
+
+        assertThatThrownBy { feed.start() }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(store.listenerCount()).isZero()
+    }
+
+    @Test
     fun `leaves the feed open when a send throws something other than an IOException or an IllegalStateException, so the store logs it`() {
         val sent = mutableListOf<Long>()
         val feed = EventFeed(store, "alpha", afterId = 0L) {

@@ -1,7 +1,7 @@
 ---
 status: accepted
 scope: domain
-summary: Lanes streams the events of one product as server-sent events, each with its id, and resumes a stream by the Last-Event-ID header. It keeps the events in memory until the database of Lanes lands, and append takes no request key yet because nothing calls it.
+summary: Lanes streams the events of one product as server-sent events, each with its id, and resumes a stream by the Last-Event-ID header. It keeps the events in memory until the database of Lanes lands, and append takes an optional request key.
 date: 2026-12-27
 last-verified: 2026-12-27
 ---
@@ -29,22 +29,25 @@ lands. That ticket must land before the flag `lanes-weights` is activated.
 - The event store is the interface `EventStore`. Its only form is
   `InMemoryEventStore`, until [feat(lanes): keep weights, audit entries and events in the database of Lanes](https://github.com/corekraft/kore/issues/8624)
   adds the database. A restart drops the events.
-- `append` takes no request key yet, because nothing calls it. The first caller
-  of `append` brings the key, and its own send-twice, stop-and-run and send-late
-  tests.
+- `append` takes an optional request key. A repeated key returns the stored
+  event and tells no listener again. The same key with other content is refused
+  with an error that names the fix. The stream route takes no key, so the wire
+  contract does not change.
 - A listener that throws does not stop the other listeners, and does not fail
   the append. The store logs the event id and the cause.
 - A feed closes when a send fails with an IOException or an
   IllegalStateException, and that failure does not escape. Any other exception
-  from a send reaches the store, which logs it, and the feed stays open.
+  from a send reaches the store, which logs it, and the feed stays open. If the
+  first replay of `start` throws, the feed unsubscribes and the exception reaches
+  the caller.
 
 ## Reason
 
 - The store keeps the events in memory now, because that is the step that can
   ship before the database. The database ticket removes the limit.
 - A caller that retries `append` after a failure can store an event twice
-  unless it brings a key. Nothing retries yet, so the key waits for the first
-  caller, which brings its own tests.
+  unless it brings a key, so the key is optional and a caller that retries
+  brings one.
 - The weight calls already keep a request key, as
   [A late weight call is refused by its key and version, and both last until a restart](0407-a-late-weight-call-is-refused-by-its-key-and-version-and-both-last-until-a-restart.md)
   records. The event store keeps none until a caller needs one.

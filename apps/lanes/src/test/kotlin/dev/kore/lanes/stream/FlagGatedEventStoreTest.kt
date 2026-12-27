@@ -19,6 +19,18 @@ class FlagGatedEventStoreTest {
     }
 
     @Test
+    fun `stores a repeated key once through the gate while the flag lanes-weights is on`() {
+        val gate = FlagGatedEventStore(flagOn, InMemoryEventStore())
+        val keyed = event.copy(key = "gate-1")
+
+        val first = requireNotNull(gate.append(keyed))
+        val second = requireNotNull(gate.append(keyed))
+
+        assertThat(second).isEqualTo(first)
+        assertThat(gate.after("alpha", afterId = 0L)).containsExactly(first)
+    }
+
+    @Test
     fun `stores and answers as the inner store while the flag lanes-weights is on`() {
         val gate = FlagGatedEventStore(flagOn, InMemoryEventStore())
 

@@ -5,6 +5,7 @@ data class NewEvent(
     val product: String,
     val at: String,
     val detail: Map<String, Any?>,
+    val key: String? = null,
 )
 
 data class StoredEvent(

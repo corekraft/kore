@@ -15,7 +15,12 @@ class EventFeed(
     @Synchronized
     fun start() {
         subscription = store.subscribe { catchUp() }
-        catchUp()
+        try {
+            catchUp()
+        } catch (failure: Exception) {
+            close()
+            throw failure
+        }
     }
 
     @Synchronized
