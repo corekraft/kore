@@ -14,7 +14,9 @@ import {
 } from "./suborg-api-token-write-support.js";
 
 const newerMessage =
-  "A newer version of API token billing-sync of suborg acme exists, so keep wrote nothing. Send again only if this value is still the newest token, and read the current version first with find.";
+  "A newer version of API token billing-sync of suborg acme exists, so keep wrote nothing. Read the current version with find. Then run rotate at that version, but only if this value is still the newest token.";
+const deletedMessage =
+  "The newest version of API token billing-sync of suborg acme was deleted or destroyed, so keep wrote nothing. If an operator restores that version in OpenBao, then run rotate at that version. If that version does not come back, keep the token under a new name and move its consumers to that name.";
 
 test("keeps the API token under its request ID in one write, with the value out of the log", async () => {
   const fake = fakeStore();
@@ -30,7 +32,7 @@ test("keeps the API token under its request ID in one write, with the value out 
   expect(fake.logs.join("\n")).not.toContain(acmeBilling.value);
 });
 
-test("keep writes only a token that does not exist yet, so a second keep with a new request ID is refused with the newer-version text", async () => {
+test("keep writes only a token that does not exist yet, so a second keep with a new request ID is refused with the find-then-rotate text", async () => {
   const fake = fakeStore();
   const writer = writerFor(fake);
   await writer.keep(acmeCaller, acmeBilling, requestA);
@@ -40,6 +42,17 @@ test("keep writes only a token that does not exist yet, so a second keep with a 
   expect(fake.calls).toContain("writeToken acme billing-sync expected 0");
   expect(fake.writes).toHaveLength(1);
   expect(fake.held.get("acme/billing-sync")?.version).toBe(1);
+});
+
+test("keep after the newest version was deleted or destroyed is refused with the one text that names the restore and the new name, not the newer-version text", async () => {
+  const fake = fakeStore();
+  const writer = writerFor(fake);
+  await writer.keep(acmeCaller, acmeBilling, requestA);
+  fake.deleteNewest("acme", "billing-sync");
+  await expect(writer.keep(acmeCaller, acmeBilling, requestB)).rejects.toThrow(
+    new Error(deletedMessage),
+  );
+  expect(fake.writes).toHaveLength(1);
 });
 
 test("refuses a caller of another suborg with one neutral message, whether or not the token exists, and touches no store", async () => {

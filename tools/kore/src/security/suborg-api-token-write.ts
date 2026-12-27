@@ -1,5 +1,5 @@
 import type { Caller, SecretRole } from "./secrets-api.js";
-import type { TokenStore } from "./secrets-openbao-store.js";
+import type { TokenKeys, TokenStore } from "./secrets-openbao-store.js";
 import {
   CheckAndSetRefused,
   checkRequestId,
@@ -14,7 +14,7 @@ const permittedName = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 const neutralRefusal =
   "The API token request was refused. Send a token of the suborg that the request names, then retry.";
 
-type WriteStore = Pick<TokenStore, "writeToken">;
+type WriteStore = Pick<TokenStore, "writeToken" | "readTokenKeys">;
 
 export interface SuborgApiTokenWriteOptions {
   store: WriteStore;
@@ -68,14 +68,37 @@ async function writeOnce(
     );
   } catch (error) {
     if (error instanceof CheckAndSetRefused) {
-      throw new Error(newerVersionRefusal(token, operation));
+      const current = await readCurrent(store, token);
+      throw new Error(
+        current === undefined
+          ? deletedNewestRefusal(token, operation)
+          : newerVersionRefusal(token, operation),
+      );
     }
     throw new Error(scrubbed(error, [token.value]));
   }
 }
 
+async function readCurrent(
+  store: WriteStore,
+  token: SuborgApiToken,
+): Promise<TokenKeys | undefined> {
+  try {
+    return await store.readTokenKeys(token.suborg, token.name);
+  } catch (error) {
+    throw new Error(scrubbed(error, [token.value]));
+  }
+}
+
 function newerVersionRefusal(token: SuborgApiToken, operation: "keep"): string {
-  return `A newer version of API token ${token.name} of suborg ${token.suborg} exists, so ${operation} wrote nothing. Send again only if this value is still the newest token, and read the current version first with find.`;
+  return `A newer version of API token ${token.name} of suborg ${token.suborg} exists, so ${operation} wrote nothing. Read the current version with find. Then run rotate at that version, but only if this value is still the newest token.`;
+}
+
+function deletedNewestRefusal(
+  token: SuborgApiToken,
+  operation: "keep",
+): string {
+  return `The newest version of API token ${token.name} of suborg ${token.suborg} was deleted or destroyed, so ${operation} wrote nothing. If an operator restores that version in OpenBao, then run rotate at that version. If that version does not come back, keep the token under a new name and move its consumers to that name.`;
 }
 
 function guardRequest(

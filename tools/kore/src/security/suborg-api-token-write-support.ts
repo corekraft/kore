@@ -38,21 +38,34 @@ export interface Write {
 }
 
 export interface Fake {
-  store: Pick<TokenStore, "writeToken">;
+  store: Pick<TokenStore, "writeToken" | "readTokenKeys">;
   writes: Write[];
   calls: string[];
   logs: string[];
   failure: { write?: string };
   held: Map<string, Held>;
+  deleteNewest: (suborg: string, name: string) => void;
 }
 
 export function fakeStore(): Fake {
   const held = new Map<string, Held>();
+  const deleted = new Set<string>();
   const writes: Write[] = [];
   const calls: string[] = [];
   const logs: string[] = [];
   const failure: { write?: string } = {};
-  const store: Pick<TokenStore, "writeToken"> = {
+  const store: Pick<TokenStore, "writeToken" | "readTokenKeys"> = {
+    async readTokenKeys(suborg, name) {
+      const key = `${suborg}/${name}`;
+      const current = held.get(key);
+      if (current === undefined || deleted.has(key)) {
+        return undefined;
+      }
+      return {
+        version: current.version,
+        keys: [`request-${current.requestId}`, "value"],
+      };
+    },
     async writeToken(suborg, name, value, requestId, expectedVersion) {
       calls.push(`writeToken ${suborg} ${name} expected ${expectedVersion}`);
       if (failure.write !== undefined) {
@@ -68,7 +81,10 @@ export function fakeStore(): Fake {
       return { version: current + 1 };
     },
   };
-  return { store, writes, calls, logs, failure, held };
+  const deleteNewest = (suborg: string, name: string) => {
+    deleted.add(`${suborg}/${name}`);
+  };
+  return { store, writes, calls, logs, failure, held, deleteNewest };
 }
 
 export function writerFor(fake: Fake, flagOn = true) {
