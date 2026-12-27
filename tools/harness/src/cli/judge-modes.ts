@@ -2,10 +2,12 @@ import { parseWriterMarker } from "../decision/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { GuardrailError, readInventory } from "../guardrail/index.js";
 import {
+  appFlagRefusalModeOf,
   JudgeError,
   mergedResultGateOn,
   modesFrom,
   upstreamGateModeOf,
+  type AppFlagRefusalMode,
   type ItemModes,
   type UpstreamMode,
 } from "../judge/index.js";
@@ -39,15 +41,41 @@ export async function checklistModes({
   }
 }
 
-export async function upstreamGateMode({
+interface GuardrailModes {
+  upstreamGate: UpstreamMode;
+  appFlagRefusals: AppFlagRefusalMode;
+}
+
+async function guardrailModes({
   deps,
-}: CommandContext): Promise<UpstreamMode> {
+}: CommandContext): Promise<GuardrailModes> {
   const main = await bundleMainRoot(deps);
   if (main === undefined) {
-    return "audit";
+    return { upstreamGate: "audit", appFlagRefusals: "audit" };
   }
   const inventory = await readInventory((path) => deps.fs.readFile(path), main);
-  return upstreamGateModeOf(inventory.guardrails);
+  return {
+    upstreamGate: upstreamGateModeOf(inventory.guardrails),
+    appFlagRefusals: appFlagRefusalModeOf(inventory.guardrails),
+  };
+}
+
+export async function upstreamGateMode(
+  context: CommandContext,
+): Promise<UpstreamMode> {
+  return (await guardrailModes(context)).upstreamGate;
+}
+
+export async function appFlagRefusalMode(
+  context: CommandContext,
+): Promise<AppFlagRefusalMode> {
+  return (await guardrailModes(context)).appFlagRefusals;
+}
+
+export async function precheckModes(
+  context: CommandContext,
+): Promise<GuardrailModes> {
+  return guardrailModes(context);
 }
 
 export function ownerStopReader(context: CommandContext) {

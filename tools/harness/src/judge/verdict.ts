@@ -10,7 +10,13 @@ import {
   uncheckedFailures,
 } from "./none-files.js";
 import { UPSTREAM_RULE, type UpstreamGate } from "./upstream-gate.js";
-import { featureFlaggedMismatch } from "./verdict-production.js";
+import {
+  appFlagAudits,
+  enforcedAppFlagRefusal,
+  featureFlaggedMismatch,
+  withAppFlagRefusals,
+  type AppFlagAudit,
+} from "./verdict-production.js";
 
 export { clusterFacing };
 
@@ -27,6 +33,7 @@ export interface Assessment {
     flags: string;
   };
   upstreamPass?: { file: string; rule: string };
+  appFlagAudits?: AppFlagAudit[];
 }
 
 const isUpstreamGate = (value: unknown): value is UpstreamGate =>
@@ -197,7 +204,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
     h["noBehaviouralDiff"] === true
       ? undefined
       : `no-behaviour-change, but the diff changes behaviour in: ${(h["behaviouralPaths"] as string[]).join(", ")}`,
-  "feature-flagged": featureFlaggedMismatch,
+  "feature-flagged": (h) => withAppFlagRefusals(featureFlaggedMismatch(h), h),
   "dark-launched": (h) => {
     if (h["flagOnlyInLocal"] === true) {
       return undefined;
@@ -259,7 +266,11 @@ export function assess(
   const excused = expandProven && pattern === "expand-contract";
   const effective = afterIdentity(pattern, hints, identityProven);
   const found = excused ? undefined : MISMATCH[pattern](effective);
-  const gates = pattern === "feature-flagged" ? upstreamGatesOf(effective) : [];
+  const gates =
+    pattern === "feature-flagged" && !enforcedAppFlagRefusal(effective)
+      ? upstreamGatesOf(effective)
+      : [];
+  const audits = appFlagAudits(effective);
   const held = found !== undefined && gates.length > 0;
   const enforced = effective["upstreamMode"] === "enforce";
   const mismatch = held && enforced ? undefined : found;
@@ -285,5 +296,6 @@ export function assess(
       ...(cluster ? [live] : []),
     ],
     ...upstreamReportOf(held, enforced, gates),
+    ...(audits.length === 0 ? {} : { appFlagAudits: audits }),
   };
 }
