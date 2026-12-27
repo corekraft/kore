@@ -123,14 +123,14 @@ class AgentSandboxWorkResultTest {
     }
 
     @Test
-    fun `a sandbox with no mark gets SANDBOX_NOT_MARKED`() {
+    fun `a sandbox with no mark gives WORK_SANDBOX`() {
         val stand = StandWithResult()
         withRealm(person = person, tickets = stand) {
             val id = sandboxOf(signIn = false)
 
             getResult(personToken(), id)
-                .andExpect(status().isForbidden)
-                .andExpect(jsonPath("$.code").value("SANDBOX_NOT_MARKED"))
+                .andExpect(status().isConflict)
+                .andExpect(jsonPath("$.code").value("WORK_SANDBOX"))
         }
     }
 
