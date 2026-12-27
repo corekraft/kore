@@ -17,6 +17,11 @@
 {{- $name := .Values.backupJobs.openbaoSnapshotCronJob }}
 {{- $openbaoNamespace := .Values.backupJobs.openbaoNamespace }}
 {{- $openbaoCluster := .Values.backupJobs.openbaoCluster }}
+{{- $tls := index (.Values.features | default dict) "openbao-listener-tls" }}
+{{- $openbaoAddress := .Values.backupJobs.openbaoAddress }}
+{{- if $tls }}
+{{- $openbaoAddress = required "backupJobs.openbaoTlsAddress must be set in the platform-config values while openbao-listener-tls is on, for example https://openbao-active.openbao:8200, or turn openbao-listener-tls off" .Values.backupJobs.openbaoTlsAddress }}
+{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -107,8 +112,11 @@ spec:
                 - {name: KORE_BACKUP_REGION, value: {{ $job.target.region | quote }}}
                 - {name: KORE_BACKUP_PATH_STYLE, value: {{ $job.target.pathStyle | quote }}}
                 - {name: KORE_BACKUP_KIND, value: {{ $job.target.kind | quote }}}
-                - {name: KORE_OPENBAO_ADDR, value: {{ .Values.backupJobs.openbaoAddress | quote }}}
+                - {name: KORE_OPENBAO_ADDR, value: {{ $openbaoAddress | quote }}}
                 - {name: KORE_OPENBAO_TOKEN_PATH, value: "/var/run/secrets/openbao/token"}
+                {{- if $tls }}
+                - {name: KORE_OPENBAO_CA_FILE, value: "/var/run/secrets/openbao-ca/ca.crt"}
+                {{- end }}
                 - {name: AWS_ACCESS_KEY_ID, valueFrom: {secretKeyRef: {name: {{ $credentialSecret | quote }}, key: AWS_ACCESS_KEY_ID}}}
                 - {name: AWS_SECRET_ACCESS_KEY, valueFrom: {secretKeyRef: {name: {{ $credentialSecret | quote }}, key: AWS_SECRET_ACCESS_KEY}}}
               resources:
@@ -120,6 +128,9 @@ spec:
                 capabilities: {drop: [ALL]}
               volumeMounts:
                 - {name: openbao-token, mountPath: /var/run/secrets/openbao, readOnly: true}
+                {{- if $tls }}
+                - {name: openbao-ca, mountPath: /var/run/secrets/openbao-ca, readOnly: true}
+                {{- end }}
           volumes:
             - name: openbao-token
               projected:
@@ -128,4 +139,11 @@ spec:
                       audience: {{ .Values.backupJobs.openbaoTokenAudience | quote }}
                       expirationSeconds: 3600
                       path: token
+            {{- if $tls }}
+            - name: openbao-ca
+              configMap:
+                name: {{ .Values.backupJobs.openbaoCaConfigMap | quote }}
+                items:
+                  - {key: ca.crt, path: ca.crt}
+            {{- end }}
 {{- end }}

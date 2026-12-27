@@ -40,6 +40,8 @@ backupJobs:
   openbaoNamespace: openbao
   openbaoCluster: openbao
   openbaoAddress: "http://openbao-active.openbao:8200"
+  openbaoTlsAddress: "https://openbao-active.openbao:8200"
+  openbaoCaConfigMap: openbao-ca
   openbaoTokenAudience: openbao
   openbaoSnapshotEgress: []
   resources: { cpu: 250m, memory: 384Mi }
