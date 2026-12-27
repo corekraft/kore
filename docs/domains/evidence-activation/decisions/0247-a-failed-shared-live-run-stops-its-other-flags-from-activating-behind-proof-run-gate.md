@@ -76,8 +76,8 @@ Its ruling builds the gate above. It also asks the Factory product for `harness 
 
 ## Refinement, 2026-12-27: the judge applies the run gate to an entry's proof
 
-For a flip that has an entry in `infra/activations.yaml`, the judge precheck picks the proof with the run gate of `flag activate`. It refuses the entry when the gate refuses the proof that the entry names, or when the pick names another proof. The refusal names the proof on the head, or says that no proof counts, and asks for a rerun under a new run name.
+For a flip that has an entry in `infra/activations.yaml`, the judge precheck picks the proof with the run gate of `flag activate`. It refuses the entry when the gate refuses the proof that the entry names, or when the pick names another proof. The entry names the proof that `flag activate` takes, so the gate applies to it. The refusal names the proof on the head, or says that no proof counts, and asks for a rerun under a new run name.
 
 This replaces the judge bullet in "What the gate does not change" for a flip with an entry. A flip with no entry is not refused by the gate. The judge lists it as an audit item.
 
-On `origin/main`, the judge precheck of the activation pattern refused each change of `infra/activations.yaml`. Thus, this gate refuses no change that `origin/main` accepted. The run gate in `flag activate` is the same code as on `origin/main`.
+On `origin/main`, the judge precheck of the activation pattern refused each change of `infra/activations.yaml`. Thus, this gate refuses no change that `origin/main` accepted. The judge now accepts a change to `infra/activations.yaml` whose new entries name the confirmed proof that the gate picks, which `origin/main` refused. The run gate in `flag activate` is the same code as on `origin/main`.
