@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 
@@ -29,12 +30,26 @@ class HcFailed(Exception):
     pass
 
 
-def say(sentence, run=subprocess.run):
+def work_folder():
+    return os.path.realpath(os.path.expanduser("~/work"))
+
+
+def ensure_waiting(run=subprocess.run):
     try:
-        before = terminal(run)
-        refuse_unless_waiting(before, run)
+        found = terminal(run)
+        refuse_unless_waiting(found, run)
     except HcFailed as failed:
         raise NotWaiting("%s. Run hc server status in the sandbox, open terminal main, then call again." % failed) from None
+    return found
+
+
+def is_working(run=subprocess.run):
+    status = terminal(run).get("status") or {}
+    return status.get("app") == "claude-code" and status.get("state") == "working"
+
+
+def say(sentence, run=subprocess.run):
+    before = ensure_waiting(run)
     try:
         sent = hc(run, SEND_SECONDS, "send", "--json", TERMINAL, sentence, shown=2)
         if not said_started(sent) and not began_after(terminal(run), before):
@@ -49,6 +64,8 @@ def hc(run, seconds, *arguments, shown=None):
         done = run(["hc", *arguments], stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace", timeout=seconds)
     except subprocess.TimeoutExpired:
         raise HcFailed("%s did not answer in %d seconds" % (command, seconds)) from None
+    except OSError as failed:
+        raise HcFailed("%s did not start: %s" % (command, failed)) from None
     if done.returncode == BLOCKED_EXIT and arguments[0] == "send":
         raise NotWaiting("A dialog opened in terminal main. The owner answers it, then call again.")
     if done.returncode:
@@ -60,10 +77,12 @@ def terminal(run):
     answer = hc(run, HC_SECONDS, "get", TERMINAL, "--json")
     try:
         found = json.loads(answer)
-    except ValueError:
+    except (ValueError, RecursionError):
         found = None
     if not isinstance(found, dict):
         raise HcFailed("hc get %s --json answered no JSON object" % TERMINAL)
+    if not all(isinstance(found.get(part) or {}, dict) for part in ("status", "foreground")) or type(found.get("turn") or 0) is not int:
+        raise HcFailed("hc get %s --json answered a status, a foreground program or a turn of an unknown kind" % TERMINAL)
     return found
 
 
@@ -75,6 +94,11 @@ def refuse_unless_waiting(found, run):
         raise NotWaiting(
             "No Claude Code waits for input in terminal main. The owner signs in to Claude Code there, answers "
             "each dialog and leaves it open. Then call again."
+        )
+    if (found.get("foreground") or {}).get("cwd") != work_folder():
+        raise NotWaiting(
+            "Claude Code in terminal main did not start in the folder ~/work. The owner ends it, types cd ~/work and "
+            "claude, and leaves it open. Then call again."
         )
     if not shows_an_empty_input_line(hc(run, HC_SECONDS, "read", TERMINAL, "--lines", "0")):
         raise NotWaiting(
@@ -94,10 +118,10 @@ def shows_an_empty_input_line(text):
 def said_started(answer):
     try:
         return json.loads(answer)["started"] is True
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, RecursionError):
         return False
 
 
 def began_after(found, before):
     status = found.get("status") or {}
-    return status.get("app") == "claude-code" and (status.get("state") in STARTED or found.get("turn", 0) > before.get("turn", 0))
+    return status.get("app") == "claude-code" and (status.get("state") in STARTED or (found.get("turn") or 0) > (before.get("turn") or 0))

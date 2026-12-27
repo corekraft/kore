@@ -209,7 +209,12 @@
               "type": "array",
               "items": { "type": "string", "minLength": 1 }
             },
-            "activeDeadlineSeconds": { "type": "integer", "minimum": 1 }
+            "activeDeadlineSeconds": { "type": "integer", "minimum": 1 },
+            "image": {
+              "description": "The kore-backup image the request hook runs, pinned by digest as name@sha256:<64 hex characters>. Empty by default; while backup-request-hook is on, an empty value refuses the render and names this value.",
+              "type": "string",
+              "pattern": "^$|^[a-z0-9][a-z0-9._/-]*@sha256:[0-9a-f]{64}$"
+            }
           }
         },
         "shadow": {
