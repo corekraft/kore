@@ -12,12 +12,12 @@ class WorkerIdentityOpenApiTest {
     private val document: JsonNode = JsonMapper().readTree(File("openapi/grants.openapi.json"))
 
     @Test
-    fun `the file lists the three worker identity operations with their answers`() {
+    fun `the file lists the three worker identity operations with only the answers that the routes give`() {
         val issue = operation("/api/v1/worker-identities", "post")
         assertEquals("issueWorkerIdentity", issue.text("operationId"))
-        assertEquals(setOf("200", "201", "400", "401", "403", "409", "422"), responseCodes(issue))
-        assertEquals("#/components/schemas/Problem", schemaRef(issue, "401"))
-        assertEquals("#/components/schemas/Problem", schemaRef(issue, "403"))
+        assertEquals(setOf("200", "201", "400", "409", "422"), responseCodes(issue)) {
+            "The answers of issueWorkerIdentity must hold no 401 and no 403, because the routes do not check the caller yet. Remove them from openapi/grants.openapi.json."
+        }
         assertEquals("#/components/schemas/WorkerIdentity", schemaRef(issue, "201"))
         assertEquals("#/components/schemas/WorkerIdentity", schemaRef(issue, "200"))
         assertEquals("#/components/schemas/Problem", schemaRef(issue, "400"))
@@ -29,17 +29,17 @@ class WorkerIdentityOpenApiTest {
 
         val read = operation(WORKER_IDENTITY_PATH, "get")
         assertEquals("readWorkerIdentity", read.text("operationId"))
-        assertEquals(setOf("200", "401", "403", "404"), responseCodes(read))
-        assertEquals("#/components/schemas/Problem", schemaRef(read, "401"))
-        assertEquals("#/components/schemas/Problem", schemaRef(read, "403"))
+        assertEquals(setOf("200", "404"), responseCodes(read)) {
+            "The answers of readWorkerIdentity must hold no 401 and no 403, because the routes do not check the caller yet. Remove them from openapi/grants.openapi.json."
+        }
         assertEquals("#/components/schemas/WorkerIdentity", schemaRef(read, "200"))
         assertEquals("#/components/schemas/Problem", schemaRef(read, "404"))
 
         val revoke = operation(WORKER_IDENTITY_PATH, "delete")
         assertEquals("revokeWorkerIdentity", revoke.text("operationId"))
-        assertEquals(setOf("204", "401", "403"), responseCodes(revoke))
-        assertEquals("#/components/schemas/Problem", schemaRef(revoke, "401"))
-        assertEquals("#/components/schemas/Problem", schemaRef(revoke, "403"))
+        assertEquals(setOf("204"), responseCodes(revoke)) {
+            "The answers of revokeWorkerIdentity must hold no 401 and no 403, because the routes do not check the caller yet. Remove them from openapi/grants.openapi.json."
+        }
         assertTrue(description(revoke, "204").contains("unknown")) {
             "The 204 answer of revokeWorkerIdentity must say that a repeat and an unknown id also answer 204."
         }
