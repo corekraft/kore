@@ -106,7 +106,7 @@ class SecurityConfiguration {
     @Order(Ordered.HIGHEST_PRECEDENCE)
     fun publisherIngestFilterChain(http: HttpSecurity): SecurityFilterChain =
         http
-            .securityMatcher(*BEARER_PATHS.toTypedArray())
+            .securityMatchers { matchers -> BEARER_PATHS.forEach { matchers.requestMatchers(it) } }
             .authorizeHttpRequests { it.anyRequest().permitAll() }
             .csrf { it.disable() }
             .build()
