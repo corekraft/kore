@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The Claude sign-in that the owner makes personally, through the terminal, in the unmodified Claude Code is the one credential that can exist inside one agent sandbox of kore-nonprod, after the conditions and limits of this record are in place.
+summary: The Claude sign-in that the owner makes personally, through the terminal, in the unmodified Claude Code is the one credential that can exist inside one agent sandbox of kore-nonprod, after the conditions and limits of this record are in place, and once in one sandbox of a scratch cluster for one test of a move.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -69,7 +69,7 @@ These can read it:
    the mark for sign-in. The start of the sandbox sets the mark. Suspend is off
    because the service refuses the suspend call. Substrate itself does not
    refuse a suspend. The service makes no golden snapshot from such a sandbox.
-   A test shows each refusal.
+   A test shows each refusal. The one test of a move is the only exception.
 3. The relay hardening reaches `main`
    ([`fix(agent-runtime): harden the terminal relay before the image is published or runs outside the trial`](https://github.com/corekraft/kore/issues/8424)).
    A recorded proof shows that no other actor and no other pod reaches the
@@ -150,7 +150,7 @@ No automatic copy does this.
 
 ### Limits of the exception
 
-- kore-nonprod only.
+- kore-nonprod only, except [the one test of a move](#one-test-of-a-move-on-a-scratch-cluster).
 - One sandbox first. A second sandbox needs a new word of owner-main, and each of
   these first:
   - a disk limit for each sandbox
@@ -170,6 +170,76 @@ gives each session its own agent sandbox. It ends a held agent sandbox after
 other, this record replaces these rules. The reason for many tickets
 is that only the owner can sign in. A new agent sandbox for each session needs
 the owner each time.
+
+### One test of a move on a scratch cluster
+
+The owner permits this test with a second yes for the exact plan. Owner-main
+ruled its limits on 2026-12-27. The owner wants to see that Claude Code, after a
+sign-in, writes an answer, moves to another worker and goes on. This section
+permits that test one time.
+
+For this test, this section stands in place of the conditions before the first
+real sign-in. It also stands in place of the limit "kore-nonprod only". It keeps
+conditions 4, 5 and 7.
+
+The snapshot of this test is a copy of the sign-in outside its sandbox. For this
+test only, this record permits that copy.
+
+#### The test
+
+- It runs on one scratch cluster on kore-agent-runner. A script drives Agent
+  Substrate directly. The agent-runtime service has no part in it. So the service
+  does not refuse the pause and does not delete the paused sandbox.
+- It uses one sandbox with the pinned, unmodified Claude Code. The sandbox holds
+  no ticket, no code, no GitHub credential and no other secret.
+- The owner signs in there in person. No agent types, reads or prints the
+  sign-in. No program on the way stores it.
+- The run records no input and no output of the sandbox terminal. It records
+  worker names, process ids, times, the state of the sandbox, the names of the
+  snapshot files and the result of each search. It records nothing from the
+  screen.
+- The sandbox reaches only the four hosts of condition 5.
+- There is one pause for each case: between two answers, and in the middle of an
+  answer. Each pause lasts 4 minutes or less. Then the same sandbox wakes on
+  another worker.
+- The script closes the object store for writes before the sign-in. So the
+  snapshot stays on the disk of that one node until the deletion. The script
+  opens the object store again only when the node holds no snapshot file.
+
+#### Who can read the sign-in
+
+The agent in the sandbox and the owner can read it. Root on kore-agent-runner,
+and each identity that controls the containers of that host, can read the
+sandbox and the snapshot. No technical limit stops them.
+
+#### The end, in the same sitting
+
+1. The owner runs `/logout` in the sandbox.
+2. The owner ends the Claude Code entry of this sign-in in the account settings.
+3. The run deletes the sandbox and the snapshot.
+4. A search of the node and of the object store finds no snapshot file. A made-up
+   marker text in the sandbox shows that the search works. The search finds the
+   marker in the snapshot before the deletion, and in no file after it.
+
+The search reads files. It does not read freed disk blocks or the memory of the
+host. So step 2 is the protection. No test shows that step 2 stops a copy.
+
+At a fault, the owner does step 2 first. Then the owner runs `/logout`, if the
+sandbox still answers. Then the run deletes. No second try runs on the same day.
+
+#### Before the test
+
+- This section is on `main`. It reaches `main` only after the second yes of the
+  owner for the exact plan.
+- The same path ran with a made-up secret and passed.
+- A run with no real account covers the path up to the sign-in prompt. It shows
+  that no log holds a made-up text that a person typed. It shows that a
+  connection to a host outside the list fails.
+- Owner-main read the run script and permits a real sign-in on this host.
+
+The exception ends with the sitting, after a pass, a fail or a stop, and at the
+latest on 2026-12-28 at 07:00Z. Another run needs a new change of this record.
+Nothing changes for kore-nonprod.
 
 ### When a marked agent sandbox ends
 
