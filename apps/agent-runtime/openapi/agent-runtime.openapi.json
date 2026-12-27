@@ -416,11 +416,15 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "WORK_NO_RESULT: the work is running or the result is refused, so no checked result is ready.",
+            "description": "WORK_NO_RESULT: the work has no checked result. WORK_SANDBOX: the agent sandbox takes no ticket work now. It needs the sign-in mark and the state HELD.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
             "description": "SANDBOX_EXPIRED: the agent sandbox that the caller can see expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "500": {
+            "description": "WORK_RECORD: the service cannot read the work record of the agent sandbox.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {

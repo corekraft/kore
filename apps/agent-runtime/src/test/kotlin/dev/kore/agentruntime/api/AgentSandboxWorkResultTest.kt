@@ -148,6 +148,7 @@ class AgentSandboxWorkResultTest {
             getResult(personToken(), id)
                 .andExpect(status().isNotFound)
                 .andExpect(jsonPath("$.code").value("WORK_NOT_STARTED"))
+                .andExpect(jsonPath("$.message").value("No work record exists for the sandbox. The state moves only when the caller sends the start call for the same ticket again."))
         }
     }
 
@@ -165,6 +166,7 @@ class AgentSandboxWorkResultTest {
             getResult(personToken(), id)
                 .andExpect(status().isConflict)
                 .andExpect(jsonPath("$.code").value("WORK_NO_RESULT"))
+                .andExpect(jsonPath("$.message").value("The work of this agent sandbox has no checked result. The state moves only when the caller sends the start call for the same ticket again."))
         }
     }
 

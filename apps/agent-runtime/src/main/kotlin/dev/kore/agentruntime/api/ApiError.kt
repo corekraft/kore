@@ -111,6 +111,10 @@ private const val WORK_RELAY_NEXT = "The relay to the agent sandbox failed, and 
 private const val WORK_OWNER_NEXT = "No owner login is set, so the service refuses the ticket of a person. " +
     "Put the GitHub login of the owner in the file owner-login of the ConfigMap agent-runtime-person, " +
     "then restart the service."
+private const val WORK_NO_RESULT_NEXT = "The work of this agent sandbox has no checked result. " +
+    "The state moves only when the caller sends the start call for the same ticket again."
+private const val WORK_NOT_STARTED_NEXT = "No work record exists for the sandbox. " +
+    "The state moves only when the caller sends the start call for the same ticket again."
 
 private const val OF_THE_PERSON = "dev.kore.agentruntime.api.ofThePerson"
 
@@ -338,11 +342,11 @@ class ApiErrors {
 
     @ExceptionHandler
     fun workNoResult(error: WorkNoResult): ResponseEntity<ApiError> =
-        refuse(HttpStatus.CONFLICT, "WORK_NO_RESULT", error, emptyMap())
+        refuse(HttpStatus.CONFLICT, "WORK_NO_RESULT", error, emptyMap(), message = WORK_NO_RESULT_NEXT)
 
     @ExceptionHandler
     fun workNotStarted(error: WorkNotStarted): ResponseEntity<ApiError> =
-        refuse(HttpStatus.NOT_FOUND, "WORK_NOT_STARTED", error, emptyMap())
+        refuse(HttpStatus.NOT_FOUND, "WORK_NOT_STARTED", error, emptyMap(), message = WORK_NOT_STARTED_NEXT)
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(

@@ -177,7 +177,7 @@ class OpenApiFileTest {
             answers["post $one/commands"],
         )
         assertEquals(
-            listOf("200", "401", "403", "404", "409", "410", "502"),
+            listOf("200", "401", "403", "404", "409", "410", "500", "502"),
             answers["get $one/work/result"],
         )
         assertEquals(
