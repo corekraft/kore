@@ -11,6 +11,7 @@ data class AuditEntry(
     val before: String,
     val after: String,
     val reason: String,
+    val key: String,
 )
 
 interface AuditStore {
@@ -30,9 +31,18 @@ class InMemoryAuditStore : AuditStore {
 }
 
 class AuditLog(private val store: AuditStore, private val clock: Clock) {
-    fun audit(caller: String, subject: String, before: String, after: String, reason: String) {
+    fun audit(caller: String, subject: String, before: String, after: String, reason: String, key: String) {
+        if (store.entries().any { it.key == key && it.subject == subject }) return
         store.append(
-            AuditEntry(caller = caller, subject = subject, at = clock.instant(), before = before, after = after, reason = reason),
+            AuditEntry(
+                caller = caller,
+                subject = subject,
+                at = clock.instant(),
+                before = before,
+                after = after,
+                reason = reason,
+                key = key,
+            ),
         )
     }
 }

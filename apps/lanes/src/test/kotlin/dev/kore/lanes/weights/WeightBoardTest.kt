@@ -1,6 +1,10 @@
 package dev.kore.lanes.weights
 
 import dev.kore.lanes.audit.AuditLog
+import dev.kore.lanes.audit.InMemoryAuditStore
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -211,7 +215,14 @@ class WeightBoardTest {
     fun `writes one audit entry for a change of weight from 0 to 3, with the reason`() {
         board.setWeight("key-a1", "alpha", 3, "owner sets alpha", 0)
 
-        verify(audit).audit(caller = "set-weight", subject = "weight/alpha", before = "0", after = "3", reason = "owner sets alpha")
+        verify(audit).audit(
+            caller = "set-weight",
+            subject = "weight/alpha",
+            before = "0",
+            after = "3",
+            reason = "owner sets alpha",
+            key = "key-a1",
+        )
     }
 
     @Test
@@ -220,14 +231,21 @@ class WeightBoardTest {
 
         board.setWeight("key-a2", "alpha", 5, "second", 1)
 
-        verify(audit).audit(caller = "set-weight", subject = "weight/alpha", before = "3", after = "5", reason = "second")
+        verify(audit).audit(
+            caller = "set-weight",
+            subject = "weight/alpha",
+            before = "3",
+            after = "5",
+            reason = "second",
+            key = "key-a2",
+        )
     }
 
     @Test
     fun `keeps the weight unwritten when the audit write fails, and the same call again stores the weight and one entry`() {
         doThrow(IllegalStateException("the audit store is down"))
             .doNothing()
-            .`when`(audit).audit(anyString(), anyString(), anyString(), anyString(), anyString())
+            .`when`(audit).audit(anyString(), anyString(), anyString(), anyString(), anyString(), anyString())
 
         assertThatThrownBy { board.setWeight("key-a3", "alpha", 3, "owner sets alpha", 0) }
             .isInstanceOf(IllegalStateException::class.java)
@@ -236,7 +254,28 @@ class WeightBoardTest {
         board.setWeight("key-a3", "alpha", 3, "owner sets alpha", 0)
 
         verify(store).append(WeightEntry("alpha", 3, "owner sets alpha", key = "key-a3", version = 0))
-        verify(audit, times(2)).audit(anyString(), anyString(), anyString(), anyString(), anyString())
+        verify(audit, times(2)).audit(anyString(), anyString(), anyString(), anyString(), anyString(), anyString())
+    }
+
+    @Test
+    fun `keeps one audit entry when the weight store throws once and the same call is retried with its key`() {
+        val auditStore = InMemoryAuditStore()
+        val boardWithAuditStore = WeightBoard(
+            store,
+            claims,
+            AuditLog(auditStore, Clock.fixed(Instant.parse("2026-12-23T12:00:00Z"), ZoneOffset.UTC)),
+        )
+        doThrow(IllegalStateException("the weight store is down"))
+            .doNothing()
+            .`when`(store).append(anyEntry())
+
+        assertThatThrownBy { boardWithAuditStore.setWeight("key-a4", "alpha", 3, "owner sets alpha", 0) }
+            .isInstanceOf(IllegalStateException::class.java)
+
+        val retry = boardWithAuditStore.setWeight("key-a4", "alpha", 3, "owner sets alpha", 0)
+
+        assertThat(retry).isEqualTo(SetWeightOutcome.Written)
+        assertThat(auditStore.entries().map { it.key to it.after }).containsExactly("key-a4" to "3")
     }
 
     @Test

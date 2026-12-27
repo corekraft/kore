@@ -34,7 +34,7 @@ class WeightBoardConcurrencyTest {
             start.countDown()
             callers.forEach { it.join() }
 
-            verify(audit, times(1)).audit("set-weight", "weight/alpha", "0", "3", "owner sets alpha")
+            verify(audit, times(1)).audit("set-weight", "weight/alpha", "0", "3", "owner sets alpha", "key-same")
             verifyNoMoreInteractions(audit)
             assertThat(outcomes).containsExactlyInAnyOrder(SetWeightOutcome.Written, SetWeightOutcome.Repeated)
         }

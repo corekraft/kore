@@ -49,6 +49,7 @@ class WeightBoard(
             before = (last?.weight ?: 0L).toString(),
             after = weight.toString(),
             reason = reason,
+            key = key,
         )
         store.append(WeightEntry(product, weight, reason, key, version))
         return SetWeightOutcome.Written
