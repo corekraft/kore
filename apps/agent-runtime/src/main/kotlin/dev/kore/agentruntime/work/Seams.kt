@@ -42,9 +42,13 @@ interface WorkRelay {
         sandbox: String,
         ticket: String,
         archive: ByteArray,
+        run: Int = 1,
     ): RelayState
 
-    fun read(sandbox: String): RelayState?
+    fun read(
+        sandbox: String,
+        run: Int = 1,
+    ): RelayState?
 }
 
 class RelayFailed : RuntimeException()
@@ -66,6 +70,7 @@ interface TicketWork {
     fun call(
         sandbox: String,
         ticket: Int,
+        furtherTickets: Boolean = false,
     ): WorkStatus
 
     fun resultBytes(sandbox: String): ByteArray
@@ -75,7 +80,9 @@ class SandboxRefusesWork : RuntimeException()
 
 class SecretInResult : RuntimeException()
 
-class WorkBusy : RuntimeException()
+class WorkBusy(val furtherTicket: Boolean = false) : RuntimeException()
+
+class WorkTicketTaken : RuntimeException()
 
 class WorkRecordUnreadable : RuntimeException()
 
