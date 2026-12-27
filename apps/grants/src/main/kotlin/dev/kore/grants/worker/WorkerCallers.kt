@@ -53,5 +53,12 @@ fun workerTokenValidator(issuer: String): OAuth2TokenValidator<Jwt> {
             OAuth2TokenValidatorResult.failure(OAuth2Error("invalid_token"))
         }
     }
-    return DelegatingOAuth2TokenValidator(JwtValidators.createDefaultWithIssuer(issuer), audience)
+    val expiry = OAuth2TokenValidator<Jwt> { jwt ->
+        if (jwt.expiresAt != null) {
+            OAuth2TokenValidatorResult.success()
+        } else {
+            OAuth2TokenValidatorResult.failure(OAuth2Error("invalid_token"))
+        }
+    }
+    return DelegatingOAuth2TokenValidator(JwtValidators.createDefaultWithIssuer(issuer), audience, expiry)
 }
