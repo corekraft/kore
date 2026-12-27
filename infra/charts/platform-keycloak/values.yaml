@@ -26,6 +26,10 @@ agentClients:
 agentRuntimeOperatorClient:
   disabled: false
   clientId: ""
+lanesServiceClient:
+  clientId: ""
+  issuer: ""
+  suborg: ""
 cliClient:
   enabled: false
   clientId: kore-cli

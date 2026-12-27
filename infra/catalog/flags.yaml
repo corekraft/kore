@@ -845,6 +845,11 @@
         "kind": "feature",
         "applies": ["local", "nonprod"]
       },
+      {
+        "name": "lanes-service-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
