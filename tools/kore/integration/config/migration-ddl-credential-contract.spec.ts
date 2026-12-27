@@ -264,14 +264,13 @@ test("the contract's table links the credential decision and the rotation decisi
   );
 });
 
-test("the contract names the unattended identity as option P of the credential decision, still open and not named", async () => {
+test("the contract names no unattended identity as open, because the pinned vault provider owns the engine", async () => {
   const text = await contract();
   assert.ok(
-    text.includes(
-      "option P of the [credential decision](https://github.com/corekraft/kore/issues/3454#issuecomment-7452809834) would need an unattended identity, with its own policy, lifetime and holder. No record names one.",
-    ),
-    "option P's unattended identity is named as open",
+    !text.includes("unattended identity"),
+    "no unattended identity is named as open",
   );
+  assert.ok(!text.includes("option P"), "option P is not named as open");
   assert.ok(
     !text.includes(
       "the identity that an apply needs to configure the engine is not named",
@@ -280,7 +279,7 @@ test("the contract names the unattended identity as option P of the credential d
   );
 });
 
-test("the decision record says each apply uses the operator token and opens only option P's unattended identity", async () => {
+test("the decision record says each apply uses the operator token and names no unattended identity as open", async () => {
   const record = await readFile(
     join(
       await findRoot(),
@@ -301,10 +300,8 @@ test("the decision record says each apply uses the operator token and opens only
     "the record links the operator token's decision, which sets the token",
   );
   assert.ok(
-    record.includes(
-      "Option P of the [credential decision](https://github.com/corekraft/kore/issues/3454#issuecomment-7452809834) would need an unattended identity",
-    ),
-    "the record opens option P's unattended identity",
+    !record.includes("unattended identity"),
+    "the record opens no unattended identity",
   );
   assert.ok(
     !record.includes(
