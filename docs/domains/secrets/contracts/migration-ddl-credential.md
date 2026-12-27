@@ -14,7 +14,8 @@ This page names each decision and issue below by its title, with its link.
 | [The OpenBao static seal key is a recorded exception to no plaintext on disk](../decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)                                                                                                                                           | The decision on the static seal that unseals OpenBao.                 |
 | [App migrations run before the rollout, expand first and contract after the soak](../../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)                                                                                                                 | The decision that runs the migration hook before the rollout.         |
 | [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](../decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md) | The decision that owns the Kubernetes auth method.                    |
-| [the owner's decision on five open choices for the migration DDL credential](https://github.com/corekraft/kore/issues/3352)                                                                                                                                                                                               | The owner's open choices, named by its subject.                       |
+| [Decision (credentials): the five choices for the migration DDL credential](https://github.com/corekraft/kore/issues/3454#issuecomment-7452809834)                                                                                                                                                                        | The decision on five choices. Its unattended identity stays open.     |
+| [Decision (rotation): the root login's password is rotated at setup and after each restore, with no interval](https://github.com/corekraft/kore/issues/2725#issuecomment-8083618722)                                                                                                                                      | The decision on the root login's rotation.                            |
 
 Secrets is the provider. It owns OpenBao's database engine and its Kubernetes auth. Database change safety is the requester. Its migration hook makes the calls.
 
@@ -78,7 +79,7 @@ The credential never goes to a Kubernetes Secret, a file, a log or argv. The mig
 The decisions named in the table settle the four points below. The contract does not depend on them:
 
 - **The root login.** The engine connects with a dedicated login. It has `CREATEROLE` and is not a superuser. Only OpenBao holds its password. OpenBao rotates it once at setup, and again after each restore. There is no periodic rotation.
-- **The engine's owner.** The pinned OpenTofu vault provider owns the engine's connection and its roles, beside the KV mount and the Kubernetes auth method.
+- **The engine's owner.** The pinned OpenTofu vault provider owns the engine's connection and its roles, beside the KV mount and the Kubernetes auth method. Each apply that configures the engine is an OpenTofu apply, and it uses the short-lived operator token. [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](../decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md) sets the token. `generate-root` makes it from the recovery shares. Stream it through stdin to the apply, never write it to disk, and revoke it after the run.
 - **The scope.** Each database claim gets its own engine.
 - **The first password.** The person who runs the apply ceremony supplies the root login's first value once, through stdin. After a restore, the cluster superuser resets the login, the person supplies a new first value, and OpenBao rotates it.
 
@@ -87,7 +88,7 @@ Still open. No decision assigns these yet:
 - who owns the `<service>-migrate` Kubernetes auth role, its policy and its revoke grant, and the audience of the projected token. A new decision settles them. The contract's wire facts do not change with that owner.
 - the Data services login. The composition declares no login for the engine yet. The flag stays off until then. The request is [request(data-services): a database claim makes a login for the OpenBao database engine behind dynamic-ddl-credential](https://github.com/corekraft/kore/issues/9268).
 - the restore role. Data protection and recovery receives [request(data-protection): accept the restore role of the database engine's root login (request from Secrets)](https://github.com/corekraft/kore/issues/9422). The repair does not wait for that answer.
-- the unattended identity: the identity that an apply needs to configure the engine is not named.
+- the unattended identity: option P of the [credential decision](https://github.com/corekraft/kore/issues/3454#issuecomment-7452809834) would need an unattended identity, with its own policy, lifetime and holder. No record names one.
 
 ## The contract test
 
