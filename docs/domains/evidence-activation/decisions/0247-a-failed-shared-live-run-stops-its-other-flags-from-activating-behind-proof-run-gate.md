@@ -73,3 +73,11 @@ Its ruling builds the gate above. It also asks the Factory product for `harness 
 - **The target is not met.** The target of 60 proofs a week is not met by this
   build, because nobody has timed a batch step yet. The issue stays open after
   the gate merges.
+
+## Refinement, 2026-12-27: the judge applies the run gate to an entry's proof
+
+For a flip that has an entry in `infra/activations.yaml`, the judge precheck picks the proof with the run gate of `flag activate`. It refuses the entry when the gate refuses the proof that the entry names, or when the pick names another proof. The refusal names the proof on the head, or says that no proof counts, and asks for a rerun under a new run name.
+
+This replaces the judge bullet in "What the gate does not change" for a flip with an entry. A flip with no entry is not refused by the gate. The judge lists it as an audit item.
+
+On `origin/main`, the judge did not compare an entry's proof with the proof on the head, so this refusal is new in the judge. The run gate in `flag activate` is the same code as on `origin/main`.

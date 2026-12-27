@@ -107,6 +107,21 @@ describe("an activation entry names the proof that the shared pick names", () =>
   });
 });
 
+describe("the missing-entry audit tells the owner which run name the gate accepts", () => {
+  it("names a run name that no refuted or inconclusive outcome names, when no proof counts", async () => {
+    const result = await activationCheck(
+      input({
+        files: [file(VPS)],
+        outcomes: outcomesOf(...NO_RERUN_CASE),
+        records: undefined,
+      }),
+    );
+    expect(result.entryAudits?.join(" ")).toContain(
+      "under a run name that no refuted or inconclusive outcome names",
+    );
+  });
+});
+
 describe("an activation entry names the proof that the shared pick names, with no entry and beside a clearance", () => {
   it("accepts a flip with no entry, and reports the run audit and the missing entry", async () => {
     const result = await activationCheck(

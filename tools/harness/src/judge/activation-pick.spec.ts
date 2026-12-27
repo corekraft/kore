@@ -68,7 +68,7 @@ function checkOf(repo: OutcomeRecords, idea: string, clearance = ACCEPT) {
   );
 }
 
-describe("the check names the first confirmed outcome it finds for a flip", () => {
+describe("the check names the rerun, not an outcome of a failed shared run", () => {
   const repo = recordsOf(
     { number: "0101", environment: "vps", source: "live-run", run: "run-7" },
     {
@@ -93,7 +93,7 @@ describe("the check names the first confirmed outcome it finds for a flip", () =
   });
 });
 
-describe("the check names the first confirmed outcome beside a clearance", () => {
+describe("the check names the clearance when the first outcome shares a failed run", () => {
   const repo = recordsOf(
     { number: "0101", environment: "vps", source: "live-run", run: "run-7" },
     {
@@ -165,7 +165,7 @@ describe("the check keeps a flip refused when no valid proof remains", () => {
   });
 });
 
-describe("the check names the local clearance before the nonprod outcome", () => {
+describe("the check names the nonprod outcome before the local clearance", () => {
   const repo = recordsOf(
     { number: "0101", environment: "nonprod", source: "live-run" },
     {
