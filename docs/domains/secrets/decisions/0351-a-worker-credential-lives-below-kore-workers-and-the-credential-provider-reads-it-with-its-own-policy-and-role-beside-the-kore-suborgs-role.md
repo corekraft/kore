@@ -15,7 +15,7 @@ Declared by: [feat(secrets): the credential provider's OpenTofu stack holds one 
 Refines:
 
 - [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md), for the path of a worker credential. That record does not cover that path.
-- [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md). This record adds one policy and one role to the objects that OpenTofu owns. Point 12 adds one worker-credential role for each suborg, in the API and in OpenBao.
+- [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md). This record adds one policy and one role to the objects that OpenTofu owns. Point 12 adds one worker-credential role for each suborg, in the API and in OpenBao. That record does not allow an object for each suborg in OpenBao. For the writes of worker credentials, point 12 departs from that rule.
 - [Application secrets never enter git, not even encrypted](0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md), for the caller of the secrets API. That record says "An agent or a person calls it". For a worker credential, only a person calls it.
 
 ## Context
@@ -55,6 +55,8 @@ If a worker credential sat below the suborg's own path, a reader of that suborg 
 - One read-only role for the provider is smaller than one role per suborg. The separation of suborgs is already a check of the worker record.
 - OpenTofu owns the policy and the role. OpenBao's self-initialization runs once, on the first start. It cannot add them to an OpenBao that is already initialised.
 - The policy and the role belong to the credential provider. They do not belong to the objects of the vault config. So they sit in a stack of their own. That keeps the provider's state apart from the vault config's state. A change to the provider does not touch the objects that the vault config owns.
+- The secrets API logs in to OpenBao with its own service account. It does not use a service account of a suborg. The one templated policy names a path from the namespace of the caller. It cannot keep this login to one suborg.
+- One role with one policy for each suborg keeps each login to one suborg. The separation between suborgs then holds in OpenBao. It does not depend only on the code of the API.
 
 ## Consequences
 
