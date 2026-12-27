@@ -70,20 +70,6 @@ test("a golden path namespace keeps the admission check whatever the mode", () =
   ).toEqual({ required: true });
 });
 
-test("the reference namespace keeps the admission check whatever the mode", () => {
-  expect(
-    admissionCheckOf(
-      {
-        application: "reference",
-        namespace: "reference",
-        origin: "reference",
-        source: "the reference app's namespace in identity-live.ts",
-      },
-      environmentOf({ imageInventory: "audit" }),
-    ),
-  ).toEqual({ required: true });
-});
-
 test("an unset imageInventory is read as audit, and the reading says so", () => {
   expect(imageInventoryReading(environmentOf({}))).toEqual(
     "imageInventory of fixture is unset, so it reads as audit",

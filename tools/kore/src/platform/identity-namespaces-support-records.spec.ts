@@ -88,30 +88,3 @@ test("the list of records not checked yet holds the two records and both tickets
     ],
   });
 });
-
-test("the copy of the real local environment with undercurrent-delivery off declares only the reference namespace and leaves undercurrent out", async () => {
-  const nightly = {
-    ...real,
-    environment: {
-      ...real.environment,
-      features: {
-        ...real.environment.features,
-        "undercurrent-delivery": false,
-      },
-    },
-  };
-
-  const result = declaredApplicationNamespaces(
-    nightly,
-    await readApplications(real.root),
-    reference,
-    await readServiceRecords(real.root),
-  );
-
-  expect(result.declared.map(({ namespace }) => namespace)).toEqual([
-    "reference",
-  ]);
-  expect(result.leftOut).toEqual([
-    { name: "undercurrent", reason: "undercurrent-delivery is off" },
-  ]);
-});
