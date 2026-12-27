@@ -125,7 +125,7 @@ class WorkerIdentityController(private val service: WorkerIdentityService) {
             )
         return problem(
             HttpStatus.BAD_REQUEST,
-            "The field `$field` does not hold a value of the type that the contract states.",
+            "The field `$field` is missing, or it cannot be read as the type that the contract states.",
             typeFixFor(field),
         )
     }
