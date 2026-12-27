@@ -302,7 +302,7 @@ test("the config delivery check names the opa-authorizer Application and no othe
   });
 });
 
-test("the config delivery check passes when no Application named opa-authorizer exists", async () => {
+test("the config delivery check passes when every listed Application is healthy and opa-authorizer is not among them", async () => {
   const check = argocdApplicationsCheck(
     {
       repository,

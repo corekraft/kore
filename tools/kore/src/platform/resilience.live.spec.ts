@@ -181,7 +181,7 @@ function authorizerTarget(repository: Repository, runner: Runner) {
 }
 
 test(
-  "an OPA authorizer outage is reported degraded for that component only, then recovers",
+  "an OPA authorizer outage is reported degraded for the authorizer, and for config delivery while its Application exists, then recovers",
   live,
   async () => {
     const { repository, runner, names } = await session(async (repo, run) => {
