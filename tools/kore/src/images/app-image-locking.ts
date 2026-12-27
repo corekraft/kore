@@ -1,4 +1,5 @@
 import {
+  appImageTrustFlag,
   featureEnabled,
   goldenPathAppImagesFlag,
   trustedAppSubjects,
@@ -59,9 +60,14 @@ export async function lockAppImage(
       `app image lock needs the flag ${goldenPathAppImagesFlag}, which is off for ${repository.environment.name}, so nothing was locked. To fix: only harness flag activate turns it on, after a recorded outcome; then rerun images lock`,
     );
   }
+  const environment = repository.environment.name;
+  if (!featureEnabled(repository.environment, appImageTrustFlag)) {
+    throw new Error(
+      `app image lock needs the flag ${appImageTrustFlag}, which is off for ${environment}, so nothing was locked. To fix: record the live-run outcome for ${appImageTrustFlag} in ${environment}, then run harness flag activate ${appImageTrustFlag} --environment ${environment}, then rerun images lock`,
+    );
+  }
   checkRequest(request);
   const { service, commit, frontend, bff, source: checkout } = request;
-  const environment = repository.environment.name;
   const source = await readServiceSourceRepository(
     repository.root,
     environment,
