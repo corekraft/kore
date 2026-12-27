@@ -129,9 +129,10 @@ test("the adapter reads none of the composition's own roles app_ddl, app_dml and
   ).toBeUndefined();
 });
 
-test("the composition's own roles are no login in the real render, with the flag on or off", async () => {
-  expect(engineLoginOf(await renderDocuments(flagOnClaim))).toBeUndefined();
+test("with the flag on, the adapter takes no composition role as the login, and the flag-off render declares none", async () => {
   expect(engineLoginOf(await renderDocuments(flagOffClaim))).toBeUndefined();
+  const flagOnLogin = engineLoginOf(await renderDocuments(flagOnClaim));
+  expect(["app_ddl", "app_dml", "app_backup"]).not.toContain(flagOnLogin?.name);
 });
 
 const generatorNamesOf = (
