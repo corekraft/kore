@@ -6,7 +6,7 @@ import { appDown } from "../app/index.js";
 import { retainedResources } from "../cluster/index.js";
 import { ProcessRunner, liveEnvironment } from "../runtime/index.js";
 import { timeoutDiagnostics } from "./storage-lifecycle-diagnostics.js";
-import { storageNamespaceManifest } from "./storage-namespace.js";
+import { storageNamespaceManifest } from "./storage-namespace-support.js";
 
 type Repository = Awaited<ReturnType<typeof loadRepository>>;
 type Kubectl = (args: string[], input?: string) => Promise<string>;

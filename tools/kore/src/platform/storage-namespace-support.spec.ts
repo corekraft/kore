@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { storageNamespaceManifest } from "./storage-namespace.js";
+import { storageNamespaceManifest } from "./storage-namespace-support.js";
 
 const SHARED_GATEWAY_LABEL = "platform.kore.dev/shared-gateway";
 
