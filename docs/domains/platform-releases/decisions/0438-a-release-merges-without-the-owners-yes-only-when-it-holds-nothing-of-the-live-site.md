@@ -7,7 +7,7 @@ last-verified: 2026-12-27
 
 # ADR 0438: A release merges without the owner's yes only when it holds nothing of the live site
 
-Refines: [A release pull request lands through the judge on a release content proof](../../factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md), which gives no owner or owner-main condition for a release pull request, and [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md), which leaves the owner no non-money decision. This record gives the owner's yes back for one release kind: a release that holds anything of the live site goes to the owner. It also refines [Merging is safe](../../../principles/changes/merging-is-safe.md) and [Agents have full autonomy, except for money](../../../principles/safety/agents-have-autonomy-except-for-money.md). Both let an agent merge on its own once its checks hold, so this record adds one recorded exception.
+Refines: [A release pull request lands through the judge on a release content proof](../../factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md), which gives no owner or owner-main condition for a release pull request, and [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md), which leaves the owner no non-money decision. This record gives the owner's yes back for changes to the live site. These are a release that holds anything of it, and a merge that changes it. A product activation through its recorded gates is not such a merge: the factory decides it ([The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)). The reason: a change to the live site can change what every user sees, and the money limit does not cover that. It also refines [Merging is safe](../../../principles/changes/merging-is-safe.md) and [Agents have full autonomy, except for money](../../../principles/safety/agents-have-autonomy-except-for-money.md). Both let an agent merge on its own once its checks hold, so this record adds one recorded exception.
 
 ## Status
 
@@ -71,7 +71,7 @@ These statements were checked in the source on 2026-12-27:
 - `infra/charts/golden-path-delivery/templates/service-records.yaml` reads `recordsPath`, which `values.yaml` sets to `infra/services` (line 5), at the same revision (line 23).
 - The ApplicationSet syncs by itself: `automated` with `prune` and `selfHeal` (lines 225 to 227).
 
-So prod reads the four paths of the exception from `main` at each merge, and a merge that changes one of them changes prod. A product activation through its recorded gates is not such a merge: the factory decides it ([The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)). owner-main reads it first. When the proof above does not show that nothing changes on prod, the owner decides before the merge. This does not apply to a product activation through its recorded gates.
+So prod reads the four paths of the exception from `main` at each merge, and a merge that changes one of them changes prod. owner-main reads it first. When the proof above does not show that nothing changes on prod, the owner decides before the merge. This does not apply to a product activation through its recorded gates.
 
 ## Open
 
