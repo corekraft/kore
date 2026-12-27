@@ -1,0 +1,111 @@
+package dev.kore.grants.worker
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.springframework.security.oauth2.jwt.BadJwtException
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.security.oauth2.jwt.JwtDecoder
+import java.time.Instant
+
+private const val REALM_ISSUER = "https://keycloak.example/realms/platform"
+
+class WorkerCallersTest {
+    private val now: Instant = Instant.now()
+
+    private fun token(
+        value: String = "token-agent-7",
+        issuer: String = REALM_ISSUER,
+        audience: List<String> = listOf("grants"),
+        expiresAt: Instant = now.plusSeconds(300),
+        claims: Map<String, String> = mapOf("azp" to "agent-7", "kore_suborg" to "acme"),
+    ): Jwt {
+        val builder = Jwt.withTokenValue(value)
+            .header("alg", "RS256")
+            .subject(value)
+            .issuer(issuer)
+            .audience(audience)
+            .issuedAt(now.minusSeconds(10))
+            .expiresAt(expiresAt)
+        claims.forEach { (name, claim) -> builder.claim(name, claim) }
+        return builder.build()
+    }
+
+    private fun callersKnowing(vararg tokens: Jwt): WorkerCallers {
+        val byValue = tokens.associateBy { it.tokenValue }
+        return WorkerCallers(JwtDecoder { value -> byValue[value] ?: throw BadJwtException("The token is not known.") })
+    }
+
+    @Test
+    fun `the validator accepts a token of the realm for the audience grants that has not expired`() {
+        assertFalse(workerTokenValidator(REALM_ISSUER).validate(token()).hasErrors())
+    }
+
+    @Test
+    fun `the validator refuses a token whose audience is another service`() {
+        assertTrue(workerTokenValidator(REALM_ISSUER).validate(token(audience = listOf("agent-runtime"))).hasErrors())
+    }
+
+    @Test
+    fun `the validator refuses a token of another issuer`() {
+        assertTrue(
+            workerTokenValidator(REALM_ISSUER).validate(token(issuer = "https://elsewhere.example/realms/other")).hasErrors(),
+        )
+    }
+
+    @Test
+    fun `the validator refuses an expired token`() {
+        assertTrue(workerTokenValidator(REALM_ISSUER).validate(token(expiresAt = now.minusSeconds(300))).hasErrors())
+    }
+
+    @Test
+    fun `a call with no bearer token is refused with 401 that names the header`() {
+        val missing = assertThrows(WorkerIdentityRefused::class.java) { callersKnowing().resolve(null) }
+        val wrongScheme = assertThrows(WorkerIdentityRefused::class.java) {
+            callersKnowing(token()).resolve("Basic token-agent-7")
+        }
+
+        assertEquals(RefusalCode.NO_VALID_TOKEN, missing.code)
+        assertEquals(401, missing.code.status)
+        assertTrue(missing.message.orEmpty().contains("Authorization"), missing.message)
+        assertEquals(RefusalCode.NO_VALID_TOKEN, wrongScheme.code)
+    }
+
+    @Test
+    fun `a call with a token that the decoder refuses is refused with 401`() {
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            callersKnowing(token()).resolve("Bearer token-unknown")
+        }
+
+        assertEquals(RefusalCode.NO_VALID_TOKEN, refusal.code)
+    }
+
+    @Test
+    fun `a token with no kore_suborg claim is refused with 401 that names the claim`() {
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            callersKnowing(token(claims = mapOf("azp" to "agent-7"))).resolve("Bearer token-agent-7")
+        }
+
+        assertEquals(RefusalCode.NO_VALID_TOKEN, refusal.code)
+        assertTrue(refusal.message.orEmpty().contains("kore_suborg"), refusal.message)
+    }
+
+    @Test
+    fun `a token with no azp claim is refused with 401 that names the claim`() {
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            callersKnowing(token(claims = mapOf("kore_suborg" to "acme"))).resolve("Bearer token-agent-7")
+        }
+
+        assertEquals(RefusalCode.NO_VALID_TOKEN, refusal.code)
+        assertTrue(refusal.message.orEmpty().contains("azp"), refusal.message)
+    }
+
+    @Test
+    fun `the caller of a valid token is its azp in its kore_suborg`() {
+        val caller = callersKnowing(token()).resolve("Bearer token-agent-7")
+
+        assertEquals(WorkerCaller(azp = "agent-7", suborg = "acme"), caller)
+    }
+}

@@ -7,13 +7,17 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mock
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import javax.sql.DataSource
 
 private val START: Instant = Instant.parse("2026-12-22T10:00:00Z")
+private const val REALM_ISSUER = "https://keycloak.example/realms/platform"
+private const val REALM_KEYS = "https://keycloak.example/realms/platform/protocol/openid-connect/certs"
 
 private class MovableClock(var now: Instant) : Clock() {
     override fun getZone(): ZoneId = ZoneId.of("UTC")
@@ -30,11 +34,14 @@ class WorkerIdentityTest {
     private val approved = mapOf(
         "acme" to SuborgApprovals(egress = setOf("api-example", "cdn-example"), secrets = setOf("github-token")),
     )
+    private val agent7 = WorkerCaller(azp = "agent-7", suborg = "acme")
+    private val agent9OfBeta = WorkerCaller(azp = "agent-9", suborg = "beta")
 
-    private fun service(approvals: Map<String, SuborgApprovals> = approved) =
+    private fun service(current: Map<String, SuborgApprovals> = approved) =
         WorkerIdentityService(
             clock = clock,
-            approvals = approvals,
+            approvals = { current },
+            issuingClients = setOf("agent-7", "agent-9"),
             newId = { "wid-${++nextId}" },
             log = { logLines += it },
         )
@@ -44,13 +51,14 @@ class WorkerIdentityTest {
         egress: Set<String> = setOf("api-example"),
         secrets: Set<String> = setOf("github-token"),
         expiresAt: Instant = START.plus(Duration.ofHours(2)),
+        requestedBy: String = "agent-7",
     ) = WorkerIdentityRequest(
         sandboxId = sandboxId,
         suborg = "acme",
         product = "kore",
         lane = "lane-a",
         idea = "idea-1",
-        requestedBy = "agent-7",
+        requestedBy = requestedBy,
         egress = egress,
         secrets = secrets,
         expiresAt = expiresAt,
@@ -58,7 +66,7 @@ class WorkerIdentityTest {
 
     @Test
     fun `issue grants exactly the asked names`() {
-        val identity = service().issue(request()).identity
+        val identity = service().issue(agent7, request()).identity
 
         assertEquals(setOf("api-example"), identity.request.egress)
         assertEquals(setOf("github-token"), identity.request.secrets)
@@ -68,27 +76,27 @@ class WorkerIdentityTest {
     fun `a name that is not approved for the suborg refuses the whole request and names it`() {
         val service = service()
         val refusal = assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request(egress = setOf("api-example", "evil-example")))
+            service.issue(agent7, request(egress = setOf("api-example", "evil-example")))
         }
 
         assertEquals(RefusalCode.GRANT_NOT_APPROVED, refusal.code)
         assertTrue(refusal.message!!.contains("evil-example"), refusal.message)
-        assertNull(service.read("wid-1"))
-        assertTrue(service.issue(request()).created, "the refused request must leave the sandbox id free")
+        assertNull(service.read(agent7, "wid-1"))
+        assertTrue(service.issue(agent7, request()).created, "the refused request must leave the sandbox id free")
     }
 
     @Test
     fun `a repeat returns the same identity and a different body is refused`() {
         val service = service()
-        val first = service.issue(request())
-        val repeat = service.issue(request())
+        val first = service.issue(agent7, request())
+        val repeat = service.issue(agent7, request())
 
         assertTrue(first.created)
         assertFalse(repeat.created)
         assertEquals(first.identity.workerIdentityId, repeat.identity.workerIdentityId)
 
         val different = assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request(egress = setOf("cdn-example")))
+            service.issue(agent7, request(egress = setOf("cdn-example")))
         }
         assertEquals(RefusalCode.SANDBOX_CONFLICT, different.code)
     }
@@ -96,10 +104,10 @@ class WorkerIdentityTest {
     @Test
     fun `refuses a sandbox id that another suborg holds and keeps the first identity`() {
         val service = service(approved + ("beta" to approved.getValue("acme")))
-        val first = service.issue(request()).identity
+        val first = service.issue(agent7, request()).identity
 
         val refusal = assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request().copy(suborg = "beta"))
+            service.issue(agent9OfBeta, request(requestedBy = "agent-9").copy(suborg = "beta"))
         }
 
         assertEquals(RefusalCode.SANDBOX_CONFLICT, refusal.code)
@@ -107,15 +115,28 @@ class WorkerIdentityTest {
     }
 
     @Test
+    fun `a sandbox id that another suborg holds is a conflict even when its identity is revoked`() {
+        val service = service(approved + ("beta" to approved.getValue("acme")))
+        val identity = service.issue(agent7, request()).identity.workerIdentityId
+        service.revoke(agent7, identity)
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(agent9OfBeta, request(requestedBy = "agent-9").copy(suborg = "beta"))
+        }
+
+        assertEquals(RefusalCode.SANDBOX_CONFLICT, refusal.code)
+    }
+
+    @Test
     fun `a revoked sandbox id gets no new identity and revoke is safe to repeat`() {
         val service = service()
-        val identity = service.issue(request()).identity.workerIdentityId
+        val identity = service.issue(agent7, request()).identity.workerIdentityId
 
-        service.revoke(identity)
-        service.revoke(identity)
+        service.revoke(agent7, identity)
+        service.revoke(agent7, identity)
 
-        assertEquals(WorkerIdentityState.REVOKED, service.read(identity)!!.state)
-        val refusal = assertThrows(WorkerIdentityRefused::class.java) { service.issue(request()) }
+        assertEquals(WorkerIdentityState.REVOKED, service.read(agent7, identity)!!.state)
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) { service.issue(agent7, request()) }
         assertEquals(RefusalCode.SANDBOX_ENDED, refusal.code)
         assertEquals(409, refusal.code.status)
     }
@@ -123,14 +144,14 @@ class WorkerIdentityTest {
     @Test
     fun `an identity is expired after its end time and an end time over 24 hours is refused`() {
         val service = service()
-        val identity = service.issue(request(expiresAt = START.plus(Duration.ofHours(1)))).identity.workerIdentityId
+        val identity = service.issue(agent7, request(expiresAt = START.plus(Duration.ofHours(1)))).identity.workerIdentityId
 
-        assertEquals(WorkerIdentityState.ACTIVE, service.read(identity)!!.state)
+        assertEquals(WorkerIdentityState.ACTIVE, service.read(agent7, identity)!!.state)
         clock.now = START.plus(Duration.ofHours(1))
-        assertEquals(WorkerIdentityState.EXPIRED, service.read(identity)!!.state)
+        assertEquals(WorkerIdentityState.EXPIRED, service.read(agent7, identity)!!.state)
 
         val tooLate = assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request(sandboxId = "sandbox-2", expiresAt = clock.now.plus(Duration.ofHours(24)).plusSeconds(1)))
+            service.issue(agent7, request(sandboxId = "sandbox-2", expiresAt = clock.now.plus(Duration.ofHours(24)).plusSeconds(1)))
         }
         assertEquals(RefusalCode.INVALID_EXPIRY, tooLate.code)
         assertEquals(400, tooLate.code.status)
@@ -141,28 +162,28 @@ class WorkerIdentityTest {
         val service = service(approved + ("beta" to SuborgApprovals(secrets = setOf("deploy-key"))))
 
         val unapproved = assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request(secrets = setOf("github-token", "other-token")))
+            service.issue(agent7, request(secrets = setOf("github-token", "other-token")))
         }
         assertEquals(RefusalCode.GRANT_NOT_APPROVED, unapproved.code)
         assertTrue(unapproved.message!!.contains("other-token"), unapproved.message)
 
         val otherSuborg = assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request(secrets = setOf("deploy-key")))
+            service.issue(agent7, request(secrets = setOf("deploy-key")))
         }
         assertEquals(RefusalCode.GRANT_NOT_APPROVED, otherSuborg.code)
         assertTrue(otherSuborg.message!!.contains("deploy-key"), otherSuborg.message)
 
-        assertNull(service.read("wid-1"))
+        assertNull(service.read(agent7, "wid-1"))
     }
 
     @Test
     fun `a repeat of the same body after the end time gets the ended sandbox refusal`() {
         val service = service()
         val body = request(expiresAt = START.plus(Duration.ofHours(1)))
-        service.issue(body)
+        service.issue(agent7, body)
         clock.now = START.plus(Duration.ofHours(1))
 
-        val refusal = assertThrows(WorkerIdentityRefused::class.java) { service.issue(body) }
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) { service.issue(agent7, body) }
 
         assertEquals(RefusalCode.SANDBOX_ENDED, refusal.code)
     }
@@ -172,17 +193,17 @@ class WorkerIdentityTest {
         val service = service()
 
         val refusal = assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request(expiresAt = clock.now))
+            service.issue(agent7, request(expiresAt = clock.now))
         }
 
         assertEquals(RefusalCode.INVALID_EXPIRY, refusal.code)
-        assertTrue(service.issue(request()).created)
+        assertTrue(service.issue(agent7, request()).created)
     }
 
     @Test
     fun `refuses a blank sandbox id without repeating it`() {
         val refusal = assertThrows(WorkerIdentityRefused::class.java) {
-            service().issue(request(sandboxId = "   "))
+            service().issue(agent7, request(sandboxId = "   "))
         }
 
         assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
@@ -194,31 +215,116 @@ class WorkerIdentityTest {
         val service = service()
 
         val refusal = assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request(sandboxId = "sandbox-1\nworker identity issued forged"))
+            service.issue(agent7, request(sandboxId = "sandbox-1\nworker identity issued forged"))
         }
 
         assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
         assertFalse(refusal.message.orEmpty().any { it.isISOControl() }, refusal.message)
-        assertEquals(listOf("worker identity refused code=INVALID_SANDBOX_ID"), logLines)
+        assertEquals(listOf("worker identity refused code=INVALID_SANDBOX_ID azp=agent-7"), logLines)
     }
 
     @Test
-    fun `each issue, refusal and revoke of a valid sandbox id writes one log line with its sandbox id`() {
+    fun `each issue, refusal and revoke of a valid sandbox id writes one log line with its sandbox id and azp`() {
         val service = service()
-        val identity = service.issue(request()).identity.workerIdentityId
+        val identity = service.issue(agent7, request()).identity.workerIdentityId
         assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request(sandboxId = "sandbox-2", egress = setOf("evil-example")))
+            service.issue(agent7, request(sandboxId = "sandbox-2", egress = setOf("evil-example")))
         }
-        service.revoke(identity)
+        service.revoke(agent7, identity)
 
         assertEquals(
             listOf(
-                "worker identity issued workerIdentityId=wid-1 sandboxId=sandbox-1",
-                "worker identity refused sandboxId=sandbox-2 code=GRANT_NOT_APPROVED",
-                "worker identity revoked workerIdentityId=wid-1 sandboxId=sandbox-1",
+                "worker identity issued workerIdentityId=wid-1 sandboxId=sandbox-1 azp=agent-7",
+                "worker identity refused sandboxId=sandbox-2 code=GRANT_NOT_APPROVED azp=agent-7",
+                "worker identity revoked workerIdentityId=wid-1 sandboxId=sandbox-1 azp=agent-7",
             ),
             logLines,
         )
+    }
+
+    @Test
+    fun `a client that is not on the issuing list is refused on issue, and the refusal names the client`() {
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service().issue(WorkerCaller(azp = "cdn-client", suborg = "acme"), request(requestedBy = "cdn-client"))
+        }
+
+        assertEquals(RefusalCode.CALLER_NOT_LISTED, refusal.code)
+        assertEquals(403, refusal.code.status)
+        assertTrue(refusal.message.orEmpty().contains("cdn-client"), refusal.message)
+        assertEquals(listOf("worker identity refused sandboxId=sandbox-1 code=CALLER_NOT_LISTED azp=cdn-client"), logLines)
+    }
+
+    @Test
+    fun `a body that names another requester than the caller is refused with 403`() {
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service().issue(agent7, request(requestedBy = "agent-9"))
+        }
+
+        assertEquals(RefusalCode.BODY_NOT_THE_CALLER, refusal.code)
+        assertEquals(403, refusal.code.status)
+    }
+
+    @Test
+    fun `a caller reads and revokes no identity of another suborg, and the identity stays active`() {
+        val service = service()
+        val identity = service.issue(agent7, request()).identity.workerIdentityId
+
+        val read = assertThrows(WorkerIdentityRefused::class.java) { service.read(agent9OfBeta, identity) }
+        val revoke = assertThrows(WorkerIdentityRefused::class.java) { service.revoke(agent9OfBeta, identity) }
+
+        assertEquals(RefusalCode.OTHER_SUBORG, read.code)
+        assertEquals(RefusalCode.OTHER_SUBORG, revoke.code)
+        assertEquals(WorkerIdentityState.ACTIVE, service.read(agent7, identity)!!.state)
+    }
+
+    @Test
+    fun `only a listed client can revoke, and a refused revoke changes nothing`() {
+        val service = service()
+        val identity = service.issue(agent7, request()).identity.workerIdentityId
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service.revoke(WorkerCaller(azp = "cdn-client", suborg = "acme"), identity)
+        }
+
+        assertEquals(RefusalCode.CALLER_NOT_LISTED, refusal.code)
+        assertEquals(WorkerIdentityState.ACTIVE, service.read(agent7, identity)!!.state)
+    }
+
+    @Test
+    fun `a withdrawn approval makes the identity revoked, and a new approval does not restore it`() {
+        var current = approved
+        val service = WorkerIdentityService(
+            clock = clock,
+            approvals = { current },
+            issuingClients = setOf("agent-7"),
+            newId = { "wid-1" },
+            log = { logLines += it },
+        )
+        val identity = service.issue(agent7, request()).identity.workerIdentityId
+
+        current = emptyMap()
+        assertEquals(WorkerIdentityState.REVOKED, service.read(agent7, identity)!!.state)
+
+        current = approved
+        assertEquals(WorkerIdentityState.REVOKED, service.read(agent7, identity)!!.state)
+    }
+
+    @Test
+    fun `a repeat after a withdrawn approval is refused as an ended sandbox`() {
+        var current = approved
+        val service = WorkerIdentityService(
+            clock = clock,
+            approvals = { current },
+            issuingClients = setOf("agent-7"),
+            newId = { "wid-1" },
+            log = { logLines += it },
+        )
+        service.issue(agent7, request())
+        current = emptyMap()
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) { service.issue(agent7, request()) }
+
+        assertEquals(RefusalCode.SANDBOX_ENDED, refusal.code)
     }
 
     @Test
@@ -233,27 +339,40 @@ class WorkerIdentityTest {
     }
 
     @Test
-    fun `grants refuses to start while the flag is on and names the ticket that lifts the refusal`() {
-        val runner = ApplicationContextRunner()
+    fun `grants starts with the flag on and the caller-token settings set`() {
+        ApplicationContextRunner()
             .withUserConfiguration(WorkerIdentityConfig::class.java)
             .withBean(Clock::class.java, { clock })
+            .withBean(DataSource::class.java, { mock(DataSource::class.java) })
+            .withPropertyValues(
+                "grants.worker-identity.enabled=true",
+                "grants.worker-identity.issuing-clients=agent-7",
+                "grants.worker-identity.caller-tokens.issuer=$REALM_ISSUER",
+                "grants.worker-identity.caller-tokens.jwk-set-uri=$REALM_KEYS",
+            )
+            .run { context ->
+                assertNull(context.startupFailure, "grants did not start with grants.worker-identity.enabled=true")
+                assertTrue(context.containsBean("workerIdentityService"))
+            }
+    }
 
-        runner.withPropertyValues("grants.worker-identity.enabled=true").run { context ->
-            val failure = context.startupFailure
-            assertNotNull(failure, "grants started with grants.worker-identity.enabled=true")
-            val messages = generateSequence<Throwable>(failure) { it.cause }
-                .mapNotNull { it.message }
-                .joinToString("\n")
-            assertTrue(messages.contains("grants.worker-identity.enabled"), messages)
-            assertTrue(
-                messages.contains("https://github.com/corekraft/kore/issues/8504"),
-                messages,
+    @Test
+    fun `grants refuses to start with the flag on and no issuer, and names the setting`() {
+        ApplicationContextRunner()
+            .withUserConfiguration(WorkerIdentityConfig::class.java)
+            .withBean(Clock::class.java, { clock })
+            .withBean(DataSource::class.java, { mock(DataSource::class.java) })
+            .withPropertyValues(
+                "grants.worker-identity.enabled=true",
+                "grants.worker-identity.caller-tokens.jwk-set-uri=$REALM_KEYS",
             )
-            assertTrue(
-                messages.contains("https://github.com/corekraft/kore/issues/8376"),
-                messages,
-            )
-        }
+            .run { context ->
+                val failure = assertNotNull(context.startupFailure, "grants started with no caller-token issuer")
+                val messages = generateSequence<Throwable>(failure) { it.cause }
+                    .mapNotNull { it.message }
+                    .joinToString("\n")
+                assertTrue(messages.contains("grants.worker-identity.caller-tokens.issuer"), messages)
+            }
     }
 
     @Test
@@ -261,13 +380,14 @@ class WorkerIdentityTest {
         val winner = WorkerIdentity("wid-winner", request(), issuedAt = START)
         val service = WorkerIdentityService(
             clock = clock,
-            approvals = approved,
+            approvals = { approved },
+            issuingClients = setOf("agent-7"),
             newId = { "wid-loser" },
             log = { logLines += it },
             store = RacingStore(winner),
         )
 
-        val outcome = service.issue(request())
+        val outcome = service.issue(agent7, request())
 
         assertEquals("wid-winner", outcome.identity.workerIdentityId)
         assertFalse(outcome.created)
@@ -278,14 +398,15 @@ class WorkerIdentityTest {
         val winner = WorkerIdentity("wid-winner", request(), issuedAt = START)
         val service = WorkerIdentityService(
             clock = clock,
-            approvals = approved,
+            approvals = { approved },
+            issuingClients = setOf("agent-7"),
             newId = { "wid-loser" },
             log = { logLines += it },
             store = RacingStore(winner),
         )
 
         val refused = assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request(egress = setOf("cdn-example")))
+            service.issue(agent7, request(egress = setOf("cdn-example")))
         }
 
         assertEquals(RefusalCode.SANDBOX_CONFLICT, refused.code)
