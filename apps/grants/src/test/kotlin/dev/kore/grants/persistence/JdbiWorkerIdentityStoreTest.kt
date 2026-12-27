@@ -26,6 +26,7 @@ private fun identity(sandboxId: String, id: String = "wid-$sandboxId"): WorkerId
             expiresAt = START.plus(Duration.ofHours(2)),
         ),
         issuedAt = START,
+        issuedByGeneration = 7L,
     )
 
 class JdbiWorkerIdentityStoreTest {
