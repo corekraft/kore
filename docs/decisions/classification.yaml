@@ -1630,6 +1630,6 @@
   "0438":
     {
       "home": "platform-releases",
-      "why": "Sets when a release pull request merges without the owner's yes: only when it holds nothing of the live site, under the four points of the record.",
+      "why": "Sets who decides a change to the live site, by a merge or a release, and which gates it needs; the owner is not asked.",
     },
 }
