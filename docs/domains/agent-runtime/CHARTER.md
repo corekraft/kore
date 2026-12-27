@@ -64,7 +64,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **Host and node** keeps kore-agent-runner, the VM that this domain leases
   capacity on. It is separate from kore-nonprod and does not join it as a node.
   How the lease works is still open. See
-  [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../host-node/decisions/0429-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md).
+  [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../host-node/decisions/0433-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md).
 - **Identity** owns the grants. Until the Grants service is delivered, the
   grants of the `factory` suborg are one interim list. Identity approves that
   list, and this domain reads it.

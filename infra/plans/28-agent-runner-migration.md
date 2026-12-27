@@ -26,7 +26,7 @@ The plan adds no code and changes no host. Its facts come from a read-only repor
 
 ### The join is dropped
 
-The owner decided on 2026-12-27 that kore-agent-runner does not join kore-nonprod as a node: [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../../docs/domains/host-node/decisions/0429-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md). That record names the points that are still open.
+The owner decided on 2026-12-27 that kore-agent-runner does not join kore-nonprod as a node: [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../../docs/domains/host-node/decisions/0433-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md). That record names the points that are still open.
 
 This plan had a node join in Stage 2. The join, its firewall rule, its taint, its kubelet reservation and its uninstall no longer apply. The answers of 2026-12-20 below stay as a record of the spike and of that day.
 
@@ -60,7 +60,7 @@ This plan had a node join in Stage 2. The join, its firewall rule, its taint, it
 ### Taints
 
 - No taint exists in code and none exists on the host.
-- No taint comes. [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../../docs/domains/host-node/decisions/0429-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md) drops the join.
+- No taint comes. [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../../docs/domains/host-node/decisions/0433-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md) drops the join.
 
 ### Kubelet reservation
 
@@ -340,4 +340,4 @@ Owner-main answered each open point and each conflict on 2026-12-20. Each answer
 ### Points still open
 
 - **The stop time.** No measured number exists yet. The measurement in [The stop time](#the-stop-time) sets it.
-- **The lease.** How agent-runtime leases capacity on kore-agent-runner is open. [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../../docs/domains/host-node/decisions/0429-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md) lists the points.
+- **The lease.** How agent-runtime leases capacity on kore-agent-runner is open. [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../../docs/domains/host-node/decisions/0433-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md) lists the points.

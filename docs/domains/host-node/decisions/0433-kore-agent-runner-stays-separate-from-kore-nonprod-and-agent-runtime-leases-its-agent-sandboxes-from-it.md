@@ -5,7 +5,7 @@ date: 2026-12-27
 last-verified: 2026-12-27
 ---
 
-# ADR 0429: kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it
+# ADR 0433: kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it
 
 Source: [`docs/domains/agent-runtime/CHARTER.md` § Next to other domains](../../agent-runtime/CHARTER.md#next-to-other-domains)
 

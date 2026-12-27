@@ -29,7 +29,7 @@ The flag adds no rule for kore-prod, so kore-prod still cannot reach kore-agent-
 [decision(host-node): join kore-agent-runner to kore-nonprod as a tainted node](https://github.com/corekraft/kore/issues/7333)
 approved build and merge only. The owner dropped the join on 2026-12-27, so nobody sets
 the flag, and a later change removes these rules. See
-[kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../../../../../docs/domains/host-node/decisions/0429-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md).
+[kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../../../../../docs/domains/host-node/decisions/0433-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md).
 
 ## Owner steps
 
