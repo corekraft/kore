@@ -103,6 +103,14 @@ describe("the publish of the lanes image is off behind the lanes-images flag", (
     expect(result.output()).toBe("");
   });
 
+  it("opens the refusal by naming the caller and the flag it cannot read", async () => {
+    const result = readFlag(await callerText(), `{}`);
+
+    expect(result.stderr).toMatch(
+      /^lanes-images cannot read lanes-images from /m,
+    );
+  });
+
   it("refuses a flag that is a string, not a JSON boolean", async () => {
     const result = readFlag(await callerText(), `{ "lanes-images": "false" }`);
 
