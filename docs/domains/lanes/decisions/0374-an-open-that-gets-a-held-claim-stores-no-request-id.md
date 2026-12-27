@@ -17,7 +17,7 @@ Every operation is safe to retry ([principle](../../../principles/safety/every-o
 
 An open that gets a held claim stores no request ID. It covers both outcomes: the open that returns the held claim, and the open refused as `leaf-already-claimed`. This is one exception to every operation is safe to retry. It is accepted for two reasons: no caller of the claim store exists yet, and the flag `lanes-claims` is off in every environment.
 
-The exception ends when the change of the ticket [store each completed claim request](https://github.com/corekraft/kore/issues/8601) is on `main`. That ticket must be on `main` before `lanes-claims` is on in any environment.
+The exception ends when the change of the ticket [feat(lanes): store each completed claim request, so a late repeat gets the stored result](https://github.com/corekraft/kore/issues/8601) is on `main`. That ticket must be on `main` before `lanes-claims` is on in any environment.
 
 ## Consequences
 
