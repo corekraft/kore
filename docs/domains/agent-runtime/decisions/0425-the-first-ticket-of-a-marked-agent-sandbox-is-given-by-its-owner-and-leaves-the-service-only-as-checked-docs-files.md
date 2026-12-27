@@ -108,4 +108,6 @@ tickets.
 
 ## Refinement 2026-12-27
 
-The owner of the sandbox may fetch the checked result by the API. The route is `GET /api/v1/agent-sandboxes/{id}/work/result`. It answers only the owner, the same way the start call checks the person. It answers exactly the stored bytes of the result, with the reader, the digest and the pull request unchanged. It gives no other text of the sandbox and answers with a fixed code when no checked result is ready.
+The owner of the sandbox may fetch the checked result by the API. The person needs the result, and no named operator reads files in the service pod for it, so the owner reads it directly through the route instead of waiting for a manual copy. This refinement replaces the earlier sentences "No API answer holds text of the sandbox" and "A result leaves the service only as a copy that a named operator makes".
+
+The route is `GET /api/v1/agent-sandboxes/{id}/work/result`. It answers only the owner, the same way the start call checks the person. It answers exactly the stored bytes of the result, with the reader, the digest and the pull request unchanged. It gives no other text of the sandbox and answers with a fixed code when no checked result is ready.

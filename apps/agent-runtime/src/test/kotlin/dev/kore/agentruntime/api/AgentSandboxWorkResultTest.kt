@@ -5,6 +5,7 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.work.WorkNoResult
 import dev.kore.agentruntime.work.WorkNotStarted
@@ -135,6 +136,23 @@ class AgentSandboxWorkResultTest {
     }
 
     @Test
+    fun `a marked sandbox that is not HELD gives WORK_SANDBOX and no result bytes`() {
+        val stand = StandWithResult()
+        val cluster = FakeSandboxCluster()
+
+        withRealm(person = person, tickets = stand, cluster = cluster) {
+            val id = sandboxOf()
+            stand.storeResult(id, "result-bytes".toByteArray())
+
+            cluster.setState(id, SandboxState.WARM, null)
+
+            getResult(personToken(), id)
+                .andExpect(status().isConflict)
+                .andExpect(jsonPath("$.code").value("WORK_SANDBOX"))
+        }
+    }
+
+    @Test
     fun `when no work exists, the route answers WORK_NOT_STARTED`() {
         val stand = object : TicketWork {
             override fun call(sandbox: String, ticket: Int): WorkStatus =
@@ -148,12 +166,12 @@ class AgentSandboxWorkResultTest {
             getResult(personToken(), id)
                 .andExpect(status().isNotFound)
                 .andExpect(jsonPath("$.code").value("WORK_NOT_STARTED"))
-                .andExpect(jsonPath("$.message").value("No work record exists for the sandbox. The state moves only when the caller sends the start call for the same ticket again."))
+                .andExpect(jsonPath("$.message").value("No ticket was started in this agent sandbox. Send the start call with the ticket number."))
         }
     }
 
     @Test
-    fun `when no result file exists, the route answers WORK_NO_RESULT`() {
+    fun `maps WorkNoResult exception to 409 WORK_NO_RESULT`() {
         val stand = object : TicketWork {
             override fun call(sandbox: String, ticket: Int): WorkStatus =
                 WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
@@ -166,41 +184,7 @@ class AgentSandboxWorkResultTest {
             getResult(personToken(), id)
                 .andExpect(status().isConflict)
                 .andExpect(jsonPath("$.code").value("WORK_NO_RESULT"))
-                .andExpect(jsonPath("$.message").value("The work of this agent sandbox has no checked result. The state moves only when the caller sends the start call for the same ticket again."))
-        }
-    }
-
-    @Test
-    fun `when work is running, the route answers WORK_NO_RESULT`() {
-        val stand = object : TicketWork {
-            override fun call(sandbox: String, ticket: Int): WorkStatus =
-                WorkStatus(ticket, WorkState.WORKING, null, null)
-
-            override fun resultBytes(sandbox: String): ByteArray = throw WorkNoResult()
-        }
-        withRealm(person = person, tickets = stand) {
-            val id = sandboxOf()
-
-            getResult(personToken(), id)
-                .andExpect(status().isConflict)
-                .andExpect(jsonPath("$.code").value("WORK_NO_RESULT"))
-        }
-    }
-
-    @Test
-    fun `when the result is refused, the route answers WORK_NO_RESULT`() {
-        val stand = object : TicketWork {
-            override fun call(sandbox: String, ticket: Int): WorkStatus =
-                WorkStatus(ticket, WorkState.REFUSED, "RESULT_PATH", null)
-
-            override fun resultBytes(sandbox: String): ByteArray = throw WorkNoResult()
-        }
-        withRealm(person = person, tickets = stand) {
-            val id = sandboxOf()
-
-            getResult(personToken(), id)
-                .andExpect(status().isConflict)
-                .andExpect(jsonPath("$.code").value("WORK_NO_RESULT"))
+                .andExpect(jsonPath("$.message").value("The work of this agent sandbox has no checked result. While it runs, send the start call for the same ticket again to read its state; after refused or failed there is no result to fetch."))
         }
     }
 

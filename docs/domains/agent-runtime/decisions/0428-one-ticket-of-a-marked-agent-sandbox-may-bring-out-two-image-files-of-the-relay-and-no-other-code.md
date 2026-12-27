@@ -88,4 +88,6 @@ The service and the reader treat each ticket as trusted input. Give only a ticke
 
 ## Refinement 2026-12-27
 
-The owner of the sandbox may fetch the checked result of this code way ticket by the API. The route is `GET /api/v1/agent-sandboxes/{id}/work/result`. It answers only the owner, the same way the start call checks the person. It answers exactly the stored bytes of the result, with the reader, the digest and the pull request unchanged. It gives no other text of the sandbox and answers with a fixed code when no checked result is ready.
+The owner of the sandbox may fetch the checked result of this code way ticket by the API. The person needs the result, and no named operator reads files in the service pod for it, so the owner reads it directly through the route instead of waiting for a manual copy. This refinement replaces the earlier sentence "A result for a ticket with a code way leaves the service only as a copy that a named operator makes, as ... It reaches `main` only after a reader has read its diff."
+
+The route is `GET /api/v1/agent-sandboxes/{id}/work/result`. It answers only the owner, the same way the start call checks the person. It answers exactly the stored bytes of the result, with the reader, the digest and the pull request unchanged. It gives no other text of the sandbox and answers with a fixed code when no checked result is ready.
