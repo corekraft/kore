@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.jwt.JwtException
 import java.time.Instant
 
 private const val REALM_ISSUER = "https://keycloak.example/realms/platform"
@@ -105,6 +106,32 @@ class WorkerCallersTest {
 
         assertEquals(RefusalCode.NO_VALID_TOKEN, refusal.code)
         assertTrue(refusal.message.orEmpty().contains("azp"), refusal.message)
+    }
+
+    @Test
+    fun `a key set that cannot be reached gets 503 that can be retried, and the cause is logged`() {
+        val cause = JwtException("The key set could not be read.")
+        val logged = mutableListOf<Throwable>()
+        val callers = WorkerCallers(JwtDecoder { _ -> throw cause }, log = { _, failure -> logged += failure })
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) { callers.resolve("Bearer token-agent-7") }
+
+        assertEquals(RefusalCode.KEY_SET_UNREACHABLE, refusal.code)
+        assertEquals(503, refusal.code.status)
+        assertTrue(refusal.code.retryable)
+        assertEquals(listOf<Throwable>(cause), logged)
+    }
+
+    @Test
+    fun `a token that is refused as bad gets 401 that cannot be retried, and nothing is logged`() {
+        val logged = mutableListOf<Throwable>()
+        val callers = WorkerCallers(JwtDecoder { _ -> throw BadJwtException("The token is expired.") }, log = { _, failure -> logged += failure })
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) { callers.resolve("Bearer token-agent-7") }
+
+        assertEquals(RefusalCode.NO_VALID_TOKEN, refusal.code)
+        assertFalse(refusal.code.retryable)
+        assertTrue(logged.isEmpty())
     }
 
     @Test

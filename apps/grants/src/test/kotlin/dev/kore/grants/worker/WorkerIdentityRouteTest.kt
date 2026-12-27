@@ -9,6 +9,7 @@ import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.jwt.JwtException
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
@@ -27,6 +28,7 @@ private const val TOKEN_AGENT_7 = "token-agent-7"
 private const val TOKEN_AGENT_9 = "token-agent-9"
 private const val TOKEN_CDN = "token-cdn"
 private const val TOKEN_NO_SUBORG = "token-no-suborg"
+private const val TOKEN_KEY_SET_DOWN = "token-key-set-down"
 
 private fun signedInAs(value: String, azp: String, suborg: String?): Jwt {
     val builder = Jwt.withTokenValue(value)
@@ -63,7 +65,10 @@ class WorkerIdentityRouteTest {
     )
 
     private val callers = WorkerCallers(
-        JwtDecoder { value -> tokens[value] ?: throw BadJwtException("The token is not known.") },
+        JwtDecoder { value ->
+            if (value == TOKEN_KEY_SET_DOWN) throw JwtException("The key set could not be read.")
+            tokens[value] ?: throw BadJwtException("The token is not known.")
+        },
     )
 
     private val mockMvc: MockMvc =
@@ -279,6 +284,15 @@ class WorkerIdentityRouteTest {
         assertTrue(noSuborg.contains("kore_suborg"), noSuborg)
 
         read("wid-route-1").andExpect(jsonPath("$.state").value("active"))
+    }
+
+    @Test
+    fun `a call that cannot reach the key set gets 503 that can be retried, and creates nothing`() {
+        issue(token = TOKEN_KEY_SET_DOWN)
+            .andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.code").value("KEY_SET_UNREACHABLE"))
+            .andExpect(jsonPath("$.retryable").value(true))
+        read("wid-route-1").andExpect(status().isNotFound())
     }
 
     @Test
