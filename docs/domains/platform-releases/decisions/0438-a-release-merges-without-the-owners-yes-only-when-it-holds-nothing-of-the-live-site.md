@@ -7,7 +7,7 @@ last-verified: 2026-12-27
 
 # ADR 0438: A release merges without the owner's yes only when it holds nothing of the live site
 
-Refines: [A release pull request lands through the judge on a release content proof](../../factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md). That record gives no owner or owner-main condition for a release pull request. This record adds the condition: a release that holds anything of the live site goes to the owner.
+Refines: [A release pull request lands through the judge on a release content proof](../../factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md), which gives no owner or owner-main condition for a release pull request, and [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md), which leaves the owner no non-money decision. This record gives the owner's yes back for one release kind: a release that holds anything of the live site goes to the owner.
 
 ## Status
 
@@ -28,7 +28,7 @@ A release pull request merges without the owner's yes only when all four points 
 
 Each other release goes to the owner.
 
-"In it" means each commit since the last release tag, not only the files of the release pull request.
+Points 2 and 3 cover each commit since the last release tag, not only the files of the release pull request.
 
 - A file of the live site is each file under `infra/environments/prod/`, `infra/services/` and `infra/charts/golden-path-workload/`.
 - A switch of the live site is a flag in the prod overlay or in `infra/environments/prod/flags/`.
@@ -41,7 +41,7 @@ A line in the prod overlay has no such exception, also when its flag is false.
 
 ### Switches of the test system
 
-Switches of the test system may be in a release. The approval for each one comes alone, after its proof on kore-local. Then an update of the test system can use the release. The way back is ready before that update.
+Switches of the test system may be in a release. The owner's approval for each one comes alone, after its proof on kore-local. Then an update of the test system can use the release. The way back is ready before that update.
 
 ## What a release does on prod by itself
 
