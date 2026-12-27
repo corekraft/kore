@@ -300,7 +300,7 @@ class GrantsWorkerGrantsTest {
         answer(200, activeBody())
         val settings = GrantsSettings.from(
             mapOf(
-                GrantsSettings.URL to "http://127.0.0.1:${server.address.port}/",
+                GrantsSettings.URL to "https://127.0.0.1:${server.address.port}/",
                 GrantsSettings.TOKEN_FILE to "/no/such/directory/token",
             ),
         )

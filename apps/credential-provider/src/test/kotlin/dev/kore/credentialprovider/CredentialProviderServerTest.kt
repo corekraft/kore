@@ -36,6 +36,7 @@ import javax.net.ssl.KeyManager
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSession
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
 
@@ -418,9 +419,9 @@ class CredentialProviderServerTest {
         val running = startIfEnabled(settingsOf(serverEnv(pki)), FakeGrants(), FakeStore()) {}!!
 
         try {
-            val (firstId, secondId) = sessionIdsOfTwoConnections(clientContext(pki, client), running.port)
+            val (first, second) = sessionsOfTwoConnections(clientContext(pki, client), running.port)
 
-            assertFalse(secondId.contentEquals(firstId), "the second connection resumed the first TLS session")
+            assertNotEquals(first.creationTime, second.creationTime, "the second connection resumed the first TLS session")
         } finally {
             running.close()
         }
@@ -432,9 +433,9 @@ class CredentialProviderServerTest {
         val client = pki.clientCredentials(CLIENT_IDENTITY)
 
         ResumingStandIn(client).use { standIn ->
-            val (firstId, secondId) = sessionIdsOfTwoConnections(clientContext(pki, client), standIn.port)
+            val (first, second) = sessionsOfTwoConnections(clientContext(pki, client), standIn.port)
 
-            assertTrue(secondId.contentEquals(firstId), "the stand-in did not resume the session, so the check cannot see a resumed one")
+            assertEquals(first.creationTime, second.creationTime, "the stand-in did not resume the session, so the check cannot see a resumed one")
         }
     }
 
@@ -513,16 +514,17 @@ class CredentialProviderServerTest {
         return SSLContext.getInstance("TLSv1.3").apply { init(keyManagersOf(client), trustFactory.trustManagers, null) }
     }
 
-    private fun sessionIdsOfTwoConnections(context: SSLContext, port: Int): Pair<ByteArray, ByteArray> {
+    private fun sessionsOfTwoConnections(context: SSLContext, port: Int): Pair<SSLSession, SSLSession> {
         val first = connect(context, port)
-        drain(first, Duration.ofMillis(300))
-        val firstId = first.session.id
+        drain(first, Duration.ofMillis(500))
+        val firstSession = first.session
         first.close()
 
         val second = connect(context, port)
-        val secondId = second.session.id
+        val secondSession = second.session
+        drain(second, Duration.ofMillis(500))
         second.close()
-        return firstId to secondId
+        return firstSession to secondSession
     }
 
     private fun connect(context: SSLContext, port: Int): SSLSocket {
