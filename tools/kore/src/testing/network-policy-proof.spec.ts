@@ -226,7 +226,7 @@ test("the connect probe dials the target's Service by its cluster name", () => {
   );
 });
 
-test("the connect probe sends a request and reads the target's answer, so a bare TCP connect does not count", () => {
+test("the connect probe sends a request and reads the answer of the target", () => {
   const script = connectCommand(enrolled.target).join(" ");
   assert.ok(script.includes("GET / HTTP/1.1"));
   assert.ok(script.includes('reply.endsWith("ok")'));
