@@ -212,3 +212,101 @@ test("the contract quotes, word for word, the message the hook throws when OpenB
     await stub.close();
   }
 });
+
+test("the contract states the form of the engine login's ADMIN OPTION grant, in one sentence", async () => {
+  assert.ok(
+    (await contract()).includes(
+      "A statement in `spec.bootstrap.initdb.postInitSQL` or `spec.bootstrap.initdb.postInitApplicationSQL` of the Cluster grants `app_ddl` to the login `WITH ADMIN OPTION`, in the form `GRANT app_ddl TO <login> WITH ADMIN OPTION`.",
+    ),
+    "the grant form the engine login's ADMIN OPTION rule reads",
+  );
+});
+
+test("the contract says each apply that configures the engine uses the short-lived operator token, and links the record that sets it", async () => {
+  const text = await contract();
+  assert.ok(
+    text.includes(
+      "Each apply that configures the engine is an OpenTofu apply, and it uses the short-lived operator token.",
+    ),
+    "each apply is an OpenTofu apply that uses the operator token",
+  );
+  assert.ok(
+    text.includes(
+      "](../decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md) sets the token.",
+    ),
+    "the operator token's record is linked and sets the token",
+  );
+  assert.ok(
+    text.includes(
+      "`generate-root` makes it from the recovery shares. Stream it through stdin to the apply, never write it to disk, and revoke it after the run.",
+    ),
+    "the operator token is made, passed, kept off disk and revoked as the record sets",
+  );
+});
+
+test("the contract's table links the credential decision and the rotation decision, and names no closed brief as open", async () => {
+  const text = await contract();
+  assert.ok(
+    text.includes(
+      "https://github.com/corekraft/kore/issues/3454#issuecomment-7452809834",
+    ),
+    "the credential decision is linked",
+  );
+  assert.ok(
+    text.includes(
+      "https://github.com/corekraft/kore/issues/2725#issuecomment-8083618722",
+    ),
+    "the rotation decision is linked",
+  );
+  assert.ok(
+    !text.includes("https://github.com/corekraft/kore/issues/3352"),
+    "the closed brief is no longer named as the owner's open choices",
+  );
+});
+
+test("the contract names no unattended identity as open, because the pinned vault provider owns the engine", async () => {
+  const text = await contract();
+  assert.ok(
+    !text.includes("unattended identity"),
+    "no unattended identity is named as open",
+  );
+  assert.ok(!text.includes("option P"), "option P is not named as open");
+  assert.ok(
+    !text.includes(
+      "the identity that an apply needs to configure the engine is not named",
+    ),
+    "the apply's identity is no longer called unnamed",
+  );
+});
+
+test("the decision record says each apply uses the operator token and names no unattended identity as open", async () => {
+  const record = await readFile(
+    join(
+      await findRoot(),
+      "docs/domains/secrets/decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md",
+    ),
+    "utf8",
+  );
+  assert.ok(
+    record.includes(
+      "Each apply that configures the engine is an OpenTofu apply, and it uses the short-lived operator token.",
+    ),
+    "the record names the identity each apply uses",
+  );
+  assert.ok(
+    record.includes(
+      "](0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md) sets the token.",
+    ),
+    "the record links the operator token's decision, which sets the token",
+  );
+  assert.ok(
+    !record.includes("unattended identity"),
+    "the record opens no unattended identity",
+  );
+  assert.ok(
+    !record.includes(
+      "The identity that an apply needs to configure the engine is not named",
+    ),
+    "the record no longer calls the apply's identity unnamed",
+  );
+});

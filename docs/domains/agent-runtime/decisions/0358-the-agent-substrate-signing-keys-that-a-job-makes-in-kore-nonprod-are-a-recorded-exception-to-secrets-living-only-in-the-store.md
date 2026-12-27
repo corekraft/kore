@@ -170,7 +170,7 @@ limits:
 - The same Job makes new keys there. A key of kore-nonprod never enters it.
 - No person or program copies a key out of the cluster, prints it or logs it.
 - Nothing outside the cluster trusts these keys.
-- The cluster holds no real account, token or sign-in.
+- The cluster holds no real account, token or sign-in. The [one test of a move](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#one-test-of-a-move-on-a-scratch-cluster) is the only exception.
 - The cluster runs on one machine, which the proof names. Its disk holds the
   keys. root on the host, and each process that can get root, can read them.
 - The API and each port of the cluster listen on the loopback address only.

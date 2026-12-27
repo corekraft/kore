@@ -9,7 +9,7 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on kore-nonprod makes and ends a claim through the API"],
+        "criteria": ["a live run on kore-nonprod makes and ends a claim through the API", "Not on in any environment before [feat(lanes): store each completed claim request, so a late repeat gets the stored result](https://github.com/corekraft/kore/issues/8601) is on main."],
         "soakHours": 24
       }
     },

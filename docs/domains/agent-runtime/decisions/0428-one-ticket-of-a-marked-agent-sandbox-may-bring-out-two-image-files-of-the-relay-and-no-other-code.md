@@ -46,7 +46,7 @@ is that ticket. It changes two files of the image folder and nothing else.
   leave. No new file, no deletion and no `docs/` file can leave with that ticket
   either.
 - Every other ticket keeps the rule of [`The first ticket of a marked agent sandbox is given by its owner and leaves the service only as checked docs files`](0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md): only Markdown files below `docs/`
-  may leave.
+  may leave. Changed by [the amendment of 2026-12-27](0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md#amendment-2026-12-27-many-tickets-in-one-sandbox-and-the-files-of-a-code-ticket).
 - The checks of a result stay for these two files: the secret forms, the UTF-8
   text, the characters, the file mode and the size limits.
 
@@ -72,16 +72,22 @@ The service and the reader treat each ticket as trusted input. Give only a ticke
   named operator makes, as [`The first ticket of a marked agent sandbox is given by its owner and leaves the service only as checked docs files`](0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md) says. It reaches `main` only after a reader
   has read its diff.
 - The list in code is the only way for code to leave. Adding a file to it, or a
-  ticket to it, is a change of this record.
+  ticket to it, is a change of this record. Changed by [the amendment of 2026-12-27](0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md#amendment-2026-12-27-many-tickets-in-one-sandbox-and-the-files-of-a-code-ticket).
 
 ## What this form leaves out
 
 - Code for any other ticket, and any other path: they come back with a later
   record, after a reader has checked what they change.
 - Deletion and new files for a ticket with a code way.
-- A route in the API that gives a checked file to a caller.
+- A route in the API that gives a checked file to a caller. See the refinement below.
 
 ## When to decide again
 
 - Before a second ticket with a code way, or a change of its list, write a new
   record.
+
+## Refinement 2026-12-27
+
+The owner of the sandbox may fetch the checked result of this code way ticket by the API. The person needs the result, and no named operator reads files in the service pod for it, so the owner reads it directly through the route instead of waiting for a manual copy. This refinement replaces one earlier sentence: "A result for a ticket with a code way leaves the service only as a copy that a named operator makes". The next rule stays: the result reaches main only after a reader reads its diff.
+
+The route is `GET /api/v1/agent-sandboxes/{id}/work/result`. It answers only the owner, the same way the start call checks the person. It answers exactly the stored bytes of the result, with the reader, the digest and the pull request unchanged. It gives no other text of the sandbox and answers with a fixed code when no checked result is ready.

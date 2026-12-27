@@ -1,5 +1,6 @@
 import contract from "./snapshot.schema.json" with { type: "json" };
 import { MANDATE_PATTERNS } from "./mandate-patterns.js";
+import { FORMATS } from "./snapshot-formats.js";
 
 type Node = Record<string, unknown>;
 
@@ -28,20 +29,11 @@ const KEYWORDS = new Set([
   "propertyNames",
 ]);
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const DATE_TIME =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
-
-const FORMATS: Record<string, (value: string) => boolean> = {
-  date: isCalendarDate,
-  "date-time": (value) =>
-    DATE_TIME.test(value) &&
-    isCalendarDate(value.slice(0, 10)) &&
-    !Number.isNaN(Date.parse(value)),
-};
-
 const PATTERNS = new Map<string, RegExp>([
-  ["^[a-z][a-z0-9-]{0,39}$", /^[a-z][a-z0-9-]{0,39}$/u],
+  [
+    "^(?![a-z0-9-]*[0-9a-f]{20})[a-z][a-z0-9-]{0,39}$",
+    /^(?![a-z0-9-]*[0-9a-f]{20})[a-z][a-z0-9-]{0,39}$/u,
+  ],
   ["^[^/]+$", /^[^/]+$/u],
   [
     "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
@@ -259,16 +251,19 @@ function checkObject(
   }
   const properties =
     (node["properties"] as Record<string, Node> | undefined) ?? {};
-  for (const [name, child] of Object.entries(value)) {
-    const childPath = `${path}.${name}`;
+  for (const [index, [name, child]] of Object.entries(value).entries()) {
+    let childPath = `${path}.${name}`;
     if (node["propertyNames"] !== undefined) {
-      visit(node["propertyNames"] as Node, name, childPath, root, errors);
+      const place = `${path}.<key ${index + 1}>`;
+      const before = errors.length;
+      visit(node["propertyNames"] as Node, name, place, root, errors);
+      childPath = errors.length > before ? place : childPath;
     }
     if (Object.hasOwn(properties, name)) {
       visit(properties[name] as Node, child, childPath, root, errors);
     } else if (node["additionalProperties"] === false) {
       errors.push(
-        `${childPath} is an unknown field. Remove it; the layout is in tools/harness/src/cockpit/snapshot.schema.json.`,
+        `${path} has an unknown field. Remove each field that the layout does not name; the layout is in tools/harness/src/cockpit/snapshot.schema.json.`,
       );
     } else if (isObject(node["additionalProperties"])) {
       visit(
@@ -306,15 +301,6 @@ function describe(value: unknown): string {
 
 function textOf(value: unknown): string {
   return typeof value === "string" ? value : JSON.stringify(value);
-}
-
-function isCalendarDate(text: string): boolean {
-  if (!DATE.test(text)) {
-    return false;
-  }
-  const [year = 0, month = 0, day = 0] = text.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

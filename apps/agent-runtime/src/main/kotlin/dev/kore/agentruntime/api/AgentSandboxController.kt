@@ -286,6 +286,28 @@ class AgentSandboxController(
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest)
     }
 
+    @GetMapping("/{id}/work/result")
+    fun workResult(
+        @PathVariable id: String,
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
+        if (!isThePerson(request)) {
+            val sandbox = requireHolder(id, request)
+            service.requireUnmarked(sandbox)
+            throw NotMarkedForAPerson(id)
+        }
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        val sandbox = service.get(id, person = true)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
+        val source = tickets ?: throw WorkOff()
+        val result = source.resultBytes(id)
+        response.contentType = "application/json"
+        response.outputStream.write(result)
+        response.outputStream.flush()
+    }
+
     private fun ticketWorkOn(suborg: String): Boolean =
         runCatching { flags.isOn(TICKET_WORK, suborg) }.getOrDefault(false)
 

@@ -24,6 +24,8 @@ const formerPinAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@47edb19a16c1ffd4be0596585c826df5bdc8f787";
 const correctedPinAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@94f8283ddb8769ee027a1c56ae20532fae62dd07";
+const turnOnPinAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc";
 
 const appSubjectsByEnvironment = {
   nonprod: [
@@ -38,6 +40,7 @@ const appSubjectsByEnvironment = {
     legacyFormAppSubject,
     formerPinAppSubject,
     correctedPinAppSubject,
+    turnOnPinAppSubject,
   ],
   prod: [
     previousAppSubject,
@@ -96,7 +99,7 @@ test("the nonprod and prod overlays read their own image-policy values, a copy o
     if (name === "nonprod") {
       assert.deepEqual(
         mirrorSubjectsOf(repository.imageTrustValues),
-        [formerPinAppSubject, correctedPinAppSubject],
+        [formerPinAppSubject, correctedPinAppSubject, turnOnPinAppSubject],
         name,
       );
     }
