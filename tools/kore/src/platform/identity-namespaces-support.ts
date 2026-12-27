@@ -140,10 +140,10 @@ export async function readApplications(root: string): Promise<string[]> {
 function leftOutReason(
   record: GoldenPathRecord,
   environment: Repository["environment"],
+  excludedServices: readonly string[],
 ): string | undefined {
-  const { environments } = record;
-  if (Array.isArray(environments) && !environments.includes(environment.name)) {
-    return `its spec.environments does not name ${environment.name}`;
+  if (excludedServices.includes(record.name)) {
+    return `app-env-record-filter leaves it out of ${environment.name}`;
   }
   if (
     record.name === undercurrentService &&
@@ -159,6 +159,7 @@ export function declaredApplicationNamespaces(
   applications: readonly string[],
   fixed: Readonly<Record<string, FixedNamespace>>,
   records: readonly GoldenPathRecord[],
+  excludedServices: readonly string[] = [],
 ): NamespaceDeclarations {
   const { environment } = repository;
   const declared: DeclaredNamespace[] = [];
@@ -168,7 +169,7 @@ export function declaredApplicationNamespaces(
   const leftOut: LeftOutRecord[] = [];
   const delivered: string[] = [];
   for (const record of records) {
-    const reason = leftOutReason(record, environment);
+    const reason = leftOutReason(record, environment, excludedServices);
     if (reason === undefined) {
       delivered.push(record.name);
     } else {

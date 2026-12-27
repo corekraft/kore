@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { evaluateAudit } from "../config/index.js";
-import { liveEnvironment } from "../runtime/index.js";
+import { evaluateAudit, type Repository } from "../config/index.js";
+import { liveEnvironment, type Runner } from "../runtime/index.js";
 import { deployedImage } from "./admission-probe.js";
+import { excludedServiceValues } from "./golden-path-delivery-excluded-services.js";
 import {
   constraints,
   live,
@@ -122,6 +123,26 @@ test(
   },
 );
 
+async function declarationsOf(repository: Repository, runner: Runner) {
+  const { excludedServices = [] } = await excludedServiceValues(
+    repository,
+    runner,
+    "HEAD",
+  );
+  return declaredApplicationNamespaces(
+    repository,
+    await readApplications(repository.root),
+    {
+      reference: {
+        namespace,
+        source: "the reference app's namespace in identity-live.ts",
+      },
+    },
+    await readServiceRecords(repository.root),
+    excludedServices,
+  );
+}
+
 function nextStep(
   environment: string,
   { application, source }: { application: string; source: string },
@@ -141,18 +162,10 @@ test(
   live,
   async () => {
     const { repository, runner } = await setup();
-    const { declared, undeclared, leftOut, failures } =
-      declaredApplicationNamespaces(
-        repository,
-        await readApplications(repository.root),
-        {
-          reference: {
-            namespace,
-            source: "the reference app's namespace in identity-live.ts",
-          },
-        },
-        await readServiceRecords(repository.root),
-      );
+    const { declared, undeclared, leftOut, failures } = await declarationsOf(
+      repository,
+      runner,
+    );
     console.log(imageInventoryReading(repository.environment));
     for (const { name, reason } of leftOut) {
       console.log(

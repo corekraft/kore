@@ -1,11 +1,16 @@
 import { beforeAll, expect, test } from "vitest";
 import { loadRepository, type Repository } from "../config/index.js";
+import { excludedServiceValues } from "./golden-path-delivery-excluded-services.js";
 import {
   declaredApplicationNamespaces,
   notCheckedYet,
   readApplications,
   readServiceRecords,
 } from "./identity-namespaces-support.js";
+import {
+  readEnvironmentFolders,
+  workingTreeGit,
+} from "./identity-namespaces-support-files.js";
 
 const reference = {
   reference: {
@@ -52,27 +57,25 @@ test("the real local environment declares the reference and undercurrent namespa
   expect(result.failures).toEqual([]);
 });
 
-test("every real record is checked or in the list of records not checked yet, in each environment it names", async () => {
+test("every real record is checked or in the list of records not checked yet, in each environment folder that has an environment.yaml", async () => {
   const records = await readServiceRecords(real.root);
   const applications = await readApplications(real.root);
-  const names = [
-    ...new Set(
-      records.flatMap(({ environments }) =>
-        Array.isArray(environments)
-          ? environments.filter(
-              (environment): environment is string =>
-                typeof environment === "string",
-            )
-          : [],
-      ),
-    ),
-  ];
 
-  for (const name of names) {
+  for (const name of await readEnvironmentFolders(real.root)) {
     const loaded = await loadRepository(name);
+    const { excludedServices = [] } = await excludedServiceValues(
+      loaded,
+      workingTreeGit(real.root),
+      "HEAD",
+    );
     expect(
-      declaredApplicationNamespaces(loaded, applications, reference, records)
-        .failures,
+      declaredApplicationNamespaces(
+        loaded,
+        applications,
+        reference,
+        records,
+        excludedServices,
+      ).failures,
       `environment ${name}`,
     ).toEqual([]);
   }

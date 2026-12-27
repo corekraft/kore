@@ -18,7 +18,12 @@ function repository(
   environment: Record<string, unknown> = {},
 ): Repository {
   return {
-    ...fakeRepository({ name: "fixture", features: {}, ...environment }),
+    ...fakeRepository({
+      name: "fixture",
+      provider: "managed",
+      features: {},
+      ...environment,
+    }),
     catalog: { components },
   } as unknown as Repository;
 }
@@ -142,22 +147,43 @@ test("a golden path record with no spec.environments is delivered to every envir
   ]);
 });
 
-test("a golden path record that does not name the environment is left out, and the note names why", () => {
+test("a golden path record that the record filter leaves out is left out, and the note names the filter", () => {
   const result = declaredApplicationNamespaces(
     repository([], {}),
     ["reference"],
     reference,
     [{ name: "golden-path-example", environments: ["other"] }],
+    ["golden-path-example"],
   );
 
   expect(result.leftOut).toEqual([
     {
       name: "golden-path-example",
-      reason: "its spec.environments does not name fixture",
+      reason: "app-env-record-filter leaves it out of fixture",
     },
   ]);
   expect(result.declared.map(({ namespace }) => namespace)).toEqual([
     "reference",
+  ]);
+});
+
+test("a golden path record that the record filter does not leave out is delivered, whatever its environments say", () => {
+  const result = declaredApplicationNamespaces(
+    repository([], {}),
+    ["golden-path-example"],
+    {},
+    [{ name: "golden-path-example", environments: ["other"] }],
+    [],
+  );
+
+  expect(result.leftOut).toEqual([]);
+  expect(result.declared).toEqual([
+    {
+      application: "golden-path-example",
+      namespace: "golden-path-example--fixture",
+      origin: "golden-path",
+      source: goldenSource("golden-path-example"),
+    },
   ]);
 });
 
@@ -242,12 +268,13 @@ test("a delivered record with no folder under apps/ and no place in the list fai
   ]);
 });
 
-test("a record that the environment does not name is not checked, so it cannot fail the list", () => {
+test("a record that the record filter leaves out is not checked, so it cannot fail the list", () => {
   const result = declaredApplicationNamespaces(
     repository([], {}),
     ["reference"],
     reference,
     [{ name: "new-service", environments: ["other"] }],
+    ["new-service"],
   );
 
   expect(result.failures).toEqual([]);
