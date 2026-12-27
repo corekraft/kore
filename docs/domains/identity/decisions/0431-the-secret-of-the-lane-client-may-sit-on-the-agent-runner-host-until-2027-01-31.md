@@ -26,9 +26,9 @@ The owner permitted the copy on the agent runner host on 2026-12-27. owner-main 
 - **Who ends it.** The identity lead ends it: it sets `disabled: true` on the client. A person deletes the credential on the host. The declaration and the Secret in the cluster go too.
 - **What replaces it.** An identity that needs no stored secret. The review in [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md) chooses between a SPIRE server and a caller inside the cluster.
 
-**Who can read it.** The record of the pull request above states the readers of the host copy: root on the host, each process that can get root, and the administrator of the computer that runs the host. The administrators of the realm in Keycloak can read the secret too. In the cluster, each identity that Kubernetes lets read Secrets in the namespace `keycloak` can read the Secret, on kore-nonprod and on kore-local.
+**Who can read it.** Root on the host, each process that can get root, and the administrator of the computer that runs the host can read the host copy. The administrators of the realm in Keycloak can read the secret too. In the cluster, each identity that Kubernetes lets read Secrets in the namespace `keycloak` can read the Secret, on kore-nonprod and on kore-local.
 
-**Rotation and revoke.** The record of that pull request holds the rotation steps through Keycloak. No test ran these steps yet. Until a test runs them, a leak has one answer: revoke. Set `disabled: true` on the client. A person then deletes the credential on the host. Delete the Secret in the cluster too. A token from before stays valid for 5 minutes at most.
+**Rotation and revoke.** No tested rotation route exists for this secret yet. Until one exists, a leak has one answer: revoke. Set `disabled: true` on the client. A person then deletes the credential on the host. Delete the Secret in the cluster too. A token from before stays valid for 5 minutes at most.
 
 The secret goes onto the host only when these limits work:
 
