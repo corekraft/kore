@@ -190,7 +190,7 @@ test("keeps the state that a newer run saved while this run was failing", async 
   expect(memory.state).toEqual(newer);
 });
 
-test("removes nothing and keeps no state when the person cannot be created", async () => {
+test("removes nothing and keeps the saved username when the person cannot be created", async () => {
   const { users, removed } = fakeUsers({ createFails: true });
   const { runner } = fakeRunner();
 
