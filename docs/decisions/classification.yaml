@@ -1607,6 +1607,11 @@
       "home": "agent-runtime",
       "why": "Gives the first ticket of a marked agent sandbox a smaller form, refining the agent-runtime record on the holding repository for that ticket only.",
     },
+  "0427":
+    {
+      "home": "platform",
+      "why": "Sets which sources the golden path workload chart admits to a service's pods and database, behind a flag.",
+    },
   "0428":
     {
       "home": "agent-runtime",

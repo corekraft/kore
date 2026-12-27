@@ -136,6 +136,7 @@
       "golden-path-service-identity": false,
       "golden-path-image-digest-env": false,
       "golden-path-external-frontend": false,
+      "golden-path-ingress-limit": false,
       "app-delivery": false,
       "app-image-trust": false,
       "shadow-migration": false,

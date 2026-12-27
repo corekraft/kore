@@ -184,7 +184,7 @@ async function verdictOf(
 ): Promise<Answer> {
   if (run.conclusion === "skipped") {
     input.stderr(
-      `The run ${run.url} was skipped, so nothing was posted. The post job of ${workflow} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo ${REPO}\`. When posts must run, set it to true, ${handPostOf(workflow, run.displayTitle)}, then start the watch again. The watch stops.\n`,
+      `The run ${run.url} was skipped, so nothing was posted. The post job of ${workflow} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo ${REPO}\`. Ask owner-main; do not set it yourself. When the variable is 'true' again, ${handPostOf(workflow, run.displayTitle)}, then start the watch again. The watch stops.\n`,
     );
     return 1;
   }

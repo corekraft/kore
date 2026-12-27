@@ -246,6 +246,8 @@ export {
 export { exists } from "./files.js";
 export { platformClaimErrors } from "./platform-claims.js";
 export { serviceSloFieldFlag } from "./service-slo.js";
+export { databasePodLabel } from "./database-composition.js";
+export { meshProbeCIDR } from "./mesh-probe.js";
 export {
   checkAppRecords,
   servicesDirectory,
