@@ -142,20 +142,15 @@ describe(absentRequester, () => {
     }
   });
 
-  test(
-    "the provider's secret reference kind keeps all four rules, loaded from its named module",
-    async () => {
-      const loaded: unknown = await import(providerKindModule);
-      assert.ok(
-        exportsSecretReferenceKind(loaded),
-        "the provider module exports secretReferenceKind, a function that takes a secret reference request",
-      );
-      assertReferenceHoldsNamesOnly(loaded.secretReferenceKind);
-      assertEveryServiceReferenceStaysInItsNamespace(
-        loaded.secretReferenceKind,
-      );
-      assertRefusesValue(loaded.secretReferenceKind);
-      assertRefusesOtherNamespace(loaded.secretReferenceKind);
-    },
-  );
+  test("the provider's secret reference kind keeps all four rules, loaded from its named module", async () => {
+    const loaded: unknown = await import(providerKindModule);
+    assert.ok(
+      exportsSecretReferenceKind(loaded),
+      "the provider module exports secretReferenceKind, a function that takes a secret reference request",
+    );
+    assertReferenceHoldsNamesOnly(loaded.secretReferenceKind);
+    assertEveryServiceReferenceStaysInItsNamespace(loaded.secretReferenceKind);
+    assertRefusesValue(loaded.secretReferenceKind);
+    assertRefusesOtherNamespace(loaded.secretReferenceKind);
+  });
 });
