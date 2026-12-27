@@ -269,6 +269,7 @@ export interface GoldenPathDeliveryValues {
   migrationHook?: boolean;
   dynamicDdlCredential?: boolean;
   undercurrentDelivery?: boolean;
+  flagServiceDelivery?: boolean;
   appDelivery?: boolean;
   appImageGhcrPull?: boolean;
   registryAddress?: string;

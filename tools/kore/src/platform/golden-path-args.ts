@@ -50,9 +50,7 @@ export function goldenPathArgs(
     ...(golden.dynamicDdlCredential
       ? ["--set", "dynamicDdlCredential=true"]
       : []),
-    ...(golden.undercurrentDelivery
-      ? ["--set", "undercurrentDelivery=true"]
-      : []),
+    ...holdBackArgs(golden),
     ...appImagesArgs(golden),
     ...appMigrationsArgs(repository, golden),
     ...excludedServicesArgs(golden),
@@ -68,6 +66,17 @@ export function goldenPathArgs(
     ...serviceEnvSecretsArgs(repository, golden),
     ...databaseOperatorArgs(golden),
     ...meshProbeArgs(golden),
+  ];
+}
+
+function holdBackArgs(golden: GoldenPathDeliveryValues): string[] {
+  return [
+    ...(golden.undercurrentDelivery
+      ? ["--set", "undercurrentDelivery=true"]
+      : []),
+    ...(golden.flagServiceDelivery
+      ? ["--set", "flagServiceDelivery=true"]
+      : []),
   ];
 }
 

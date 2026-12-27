@@ -14,18 +14,26 @@ spec:
     directory:
       recurse: false
       include: "*.json"
-{{- if .Values.undercurrentDelivery }}
-      exclude: "*.release.json"
-{{- else }}
+{{- if and (not .Values.undercurrentDelivery) (not .Values.flagServiceDelivery) }}
+      exclude: "{*.release.json,undercurrent.json,flag-service.json}"
+{{- else if not .Values.undercurrentDelivery }}
       exclude: "{*.release.json,undercurrent.json}"
+{{- else if not .Values.flagServiceDelivery }}
+      exclude: "{*.release.json,flag-service.json}"
+{{- else }}
+      exclude: "*.release.json"
 {{- end }}
 {{- else }}
     path: {{ .Values.recordsPath | quote }}
     directory:
       recurse: false
       include: "*.yaml"
-{{- if not .Values.undercurrentDelivery }}
+{{- if and (not .Values.undercurrentDelivery) (not .Values.flagServiceDelivery) }}
+      exclude: "{undercurrent.yaml,flag-service.yaml}"
+{{- else if not .Values.undercurrentDelivery }}
       exclude: "undercurrent.yaml"
+{{- else if not .Values.flagServiceDelivery }}
+      exclude: "flag-service.yaml"
 {{- end }}
 {{- end }}
   destination:
