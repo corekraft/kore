@@ -27,7 +27,7 @@ class WorkerCallersTest {
             .subject(value)
             .issuer(issuer)
             .audience(audience)
-            .issuedAt(now.minusSeconds(10))
+            .issuedAt(now.minusSeconds(600))
         expiresAt?.let { builder.expiresAt(it) }
         claims.forEach { (name, claim) -> builder.claim(name, claim) }
         return builder.build()
