@@ -12,6 +12,7 @@ enum class WorkerIdentityState { ACTIVE, REVOKED, EXPIRED }
 enum class RefusalCode(val status: Int, val retryable: Boolean = false) {
     NO_VALID_TOKEN(401),
     KEY_SET_UNREACHABLE(503, retryable = true),
+    APPROVALS_OUT_OF_DATE(503, retryable = true),
     CALLER_NOT_LISTED(403),
     BODY_NOT_THE_CALLER(403),
     OTHER_SUBORG(403),
@@ -43,6 +44,7 @@ data class WorkerIdentity(
     val workerIdentityId: String,
     val request: WorkerIdentityRequest,
     val issuedAt: Instant,
+    val issuedByGeneration: Long,
     val revokedAt: Instant? = null,
 )
 
@@ -56,6 +58,7 @@ class WorkerIdentityService(
     private val issuingClients: Set<String>,
     private val newId: () -> String,
     private val log: (String) -> Unit,
+    private val generation: Long,
     private val store: WorkerIdentityStore = InMemoryWorkerIdentityStore(),
 ) {
     @Synchronized
@@ -135,7 +138,7 @@ class WorkerIdentityService(
             )
         }
 
-        val identity = WorkerIdentity(newId(), request, issuedAt = now)
+        val identity = WorkerIdentity(newId(), request, issuedAt = now, issuedByGeneration = generation)
         if (!store.insertIfNoSandbox(identity)) return issue(caller, submitted)
         log("worker identity issued workerIdentityId=${identity.workerIdentityId} sandboxId=${request.sandboxId} azp=${caller.azp}")
         return IssueOutcome(identity, created = true)
@@ -152,8 +155,10 @@ class WorkerIdentityService(
 
     @Synchronized
     fun readBySandbox(sandboxId: String): WorkerIdentityView? {
-        val identity = store.findBySandbox(sandboxId) ?: return null
-        return WorkerIdentityView(identity, stateOf(identity, clock.instant()))
+        val found = store.findBySandbox(sandboxId) ?: return null
+        val now = clock.instant()
+        val identity = settle(null, found, now)
+        return WorkerIdentityView(identity, stateOf(identity, now))
     }
 
     @Synchronized
@@ -172,10 +177,19 @@ class WorkerIdentityService(
         log("worker identity revoked workerIdentityId=$workerIdentityId sandboxId=${identity.request.sandboxId} azp=${caller.azp}")
     }
 
-    private fun settle(caller: WorkerCaller, identity: WorkerIdentity, now: Instant): WorkerIdentity {
+    private fun settle(caller: WorkerCaller?, identity: WorkerIdentity, now: Instant): WorkerIdentity {
         if (identity.revokedAt != null || unapprovedName(identity.request) == null) return identity
-        store.revoke(identity.workerIdentityId, now)
-        log("worker identity revoked by a withdrawn approval workerIdentityId=${identity.workerIdentityId} sandboxId=${identity.request.sandboxId} azp=${caller.azp}")
+        val id = identity.workerIdentityId
+        if (generation < identity.issuedByGeneration) {
+            refuse(
+                caller,
+                "workerIdentityId=$id",
+                RefusalCode.APPROVALS_OUT_OF_DATE,
+                "Grants has older approvals than the process that issued the worker identity `$id`, so it cannot answer for that identity.",
+            )
+        }
+        store.revoke(id, now)
+        log("worker identity revoked by a withdrawn approval workerIdentityId=$id sandboxId=${identity.request.sandboxId}${caller.logTail()}")
         return identity.copy(revokedAt = now)
     }
 
@@ -216,8 +230,10 @@ class WorkerIdentityService(
         throw WorkerIdentityRefused(RefusalCode.INVALID_SANDBOX_ID, problem)
     }
 
-    private fun refuse(caller: WorkerCaller, subject: String, code: RefusalCode, message: String): Nothing {
-        log("worker identity refused $subject code=${code.name} azp=${caller.azp}")
+    private fun refuse(caller: WorkerCaller?, subject: String, code: RefusalCode, message: String): Nothing {
+        log("worker identity refused $subject code=${code.name}${caller.logTail()}")
         throw WorkerIdentityRefused(code, message)
     }
+
+    private fun WorkerCaller?.logTail(): String = this?.let { " azp=${it.azp}" }.orEmpty()
 }

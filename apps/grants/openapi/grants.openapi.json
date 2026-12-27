@@ -660,7 +660,7 @@
             }
           },
           "503": {
-            "description": "Grants could not read the key set of the realm, so it cannot check the token. Send the call again.",
+            "description": "Grants could not read the key set of the realm, or this process of Grants has older approvals than the process that issued the identity. The code is KEY_SET_UNREACHABLE or APPROVALS_OUT_OF_DATE. Send the call again.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -715,7 +715,7 @@
             }
           },
           "503": {
-            "description": "Grants could not read the key set of the realm, so it cannot check the token. Send the call again.",
+            "description": "Grants could not read the key set of the realm, or this process of Grants has older approvals than the process that issued the identity. The code is KEY_SET_UNREACHABLE or APPROVALS_OUT_OF_DATE. Send the call again.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

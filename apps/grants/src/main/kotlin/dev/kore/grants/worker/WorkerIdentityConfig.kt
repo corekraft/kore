@@ -51,6 +51,7 @@ class WorkerIdentityConfig {
             issuingClients = settings.issuingClients,
             newId = { "wid-${UUID.randomUUID()}" },
             log = { line -> logger.info(line) },
+            generation = store.nextGeneration(),
             store = store,
         )
 }
