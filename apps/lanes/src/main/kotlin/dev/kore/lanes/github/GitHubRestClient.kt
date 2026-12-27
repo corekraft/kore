@@ -43,12 +43,15 @@ internal class GitHubRestClient(
                     val result = parse("/graphql", response.body())
                     if (result.has("errors")) {
                         val errors = result.path("errors")
-                        val errorType = if (errors.isArray && errors.size() > 0) {
-                            errors[0].path("type").asText("unknown")
+                        if (errors.isArray && errors.size() > 0) {
+                            val firstError = errors[0]
+                            val errorType = firstError.path("type").asText("unknown")
+                            val errorMessage = firstError.path("message").asText(null)
+                            val reason = buildGraphQLErrorReason(errorType, errorMessage)
+                            throw GitHubRequestFailed("/graphql", null, reason = reason, method = "POST")
                         } else {
-                            "unknown"
+                            throw GitHubRequestFailed("/graphql", null, reason = "GraphQL error unknown. Compare the query with the GitHub schema and limits, then read again.", method = "POST")
                         }
-                        throw GitHubRequestFailed("/graphql", null, reason = "GraphQL error $errorType. Check that the credential can read the repository, then read again.", method = "POST")
                     }
                     result
                 }
@@ -60,6 +63,24 @@ internal class GitHubRestClient(
             Thread.currentThread().interrupt()
             throw GitHubRequestFailed("/graphql", null, method = "POST")
         }
+    }
+
+    private fun buildGraphQLErrorReason(errorType: String, errorMessage: String?): String {
+        val condensedMessage = if (errorMessage != null) {
+            val collapsed = errorMessage.replace(Regex("\\s+"), " ").trim()
+            if (collapsed.length > 200) collapsed.take(200) else collapsed
+        } else {
+            null
+        }
+
+        val messagePart = if (condensedMessage != null) """ "$condensedMessage"""" else ""
+        val fix = when (errorType) {
+            "FORBIDDEN", "NOT_FOUND" -> "Check that the credential can read the repository, then read again."
+            "RATE_LIMITED", "RATE_LIMIT" -> "GitHub limits the request rate. Wait, then read again."
+            else -> "Compare the query with the GitHub schema and limits, then read again."
+        }
+
+        return "GraphQL error $errorType$messagePart. $fix"
     }
 
     private fun send(path: String): HttpResponse<String> {

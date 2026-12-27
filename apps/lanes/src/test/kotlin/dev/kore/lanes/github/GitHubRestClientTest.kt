@@ -136,11 +136,11 @@ class GitHubRestClientTest {
 
     @Test
     fun `throws a failure with GraphQL error message when GraphQL response has errors`() {
-        answerWith(200, """{"errors":[{"type":"GRAPHQL_PARSE_FAILED"}]}""")
+        answerWith(200, """{"errors":[{"type":"GRAPHQL_PARSE_FAILED","message":"Parse error"}]}""")
 
         assertThatThrownBy { client(null).graphql("query { }") }
             .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
-                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error GRAPHQL_PARSE_FAILED. Check that the credential can read the repository, then read again.")
+                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error GRAPHQL_PARSE_FAILED \"Parse error\". Compare the query with the GitHub schema and limits, then read again.")
             }
     }
 
@@ -150,7 +150,79 @@ class GitHubRestClientTest {
 
         assertThatThrownBy { client(null).graphql("query { }") }
             .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
-                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error unknown. Check that the credential can read the repository, then read again.")
+                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error unknown \"error\". Compare the query with the GitHub schema and limits, then read again.")
+            }
+    }
+
+    @Test
+    fun `throws a failure with FORBIDDEN error type`() {
+        answerWith(200, """{"errors":[{"type":"FORBIDDEN","message":"Forbidden"}]}""")
+
+        assertThatThrownBy { client(null).graphql("query { }") }
+            .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
+                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error FORBIDDEN \"Forbidden\". Check that the credential can read the repository, then read again.")
+            }
+    }
+
+    @Test
+    fun `throws a failure with NOT_FOUND error type`() {
+        answerWith(200, """{"errors":[{"type":"NOT_FOUND","message":"Not found"}]}""")
+
+        assertThatThrownBy { client(null).graphql("query { }") }
+            .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
+                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error NOT_FOUND \"Not found\". Check that the credential can read the repository, then read again.")
+            }
+    }
+
+    @Test
+    fun `throws a failure with RATE_LIMITED error type`() {
+        answerWith(200, """{"errors":[{"type":"RATE_LIMITED","message":"Rate limit exceeded"}]}""")
+
+        assertThatThrownBy { client(null).graphql("query { }") }
+            .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
+                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error RATE_LIMITED \"Rate limit exceeded\". GitHub limits the request rate. Wait, then read again.")
+            }
+    }
+
+    @Test
+    fun `throws a failure with RATE_LIMIT error type`() {
+        answerWith(200, """{"errors":[{"type":"RATE_LIMIT","message":"Rate limit"}]}""")
+
+        assertThatThrownBy { client(null).graphql("query { }") }
+            .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
+                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error RATE_LIMIT \"Rate limit\". GitHub limits the request rate. Wait, then read again.")
+            }
+    }
+
+    @Test
+    fun `throws a failure with MAX_NODE_LIMIT_EXCEEDED error type`() {
+        answerWith(200, """{"errors":[{"type":"MAX_NODE_LIMIT_EXCEEDED","message":"Node limit exceeded"}]}""")
+
+        assertThatThrownBy { client(null).graphql("query { }") }
+            .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
+                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error MAX_NODE_LIMIT_EXCEEDED \"Node limit exceeded\". Compare the query with the GitHub schema and limits, then read again.")
+            }
+    }
+
+    @Test
+    fun `throws a failure with no message when GraphQL error has no message`() {
+        answerWith(200, """{"errors":[{"type":"CUSTOM_ERROR"}]}""")
+
+        assertThatThrownBy { client(null).graphql("query { }") }
+            .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
+                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error CUSTOM_ERROR. Compare the query with the GitHub schema and limits, then read again.")
+            }
+    }
+
+    @Test
+    fun `throws a failure with message condensed to 200 chars and line breaks replaced`() {
+        val jsonMessage = "A".repeat(150) + "\\n  \\t  " + "B".repeat(100)
+        answerWith(200, """{"errors":[{"type":"ERROR","message":"$jsonMessage"}]}""")
+
+        assertThatThrownBy { client(null).graphql("query { }") }
+            .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
+                val condensedMessage = "A".repeat(150) + " " + "B".repeat(49)
+                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error ERROR \"$condensedMessage\". Compare the query with the GitHub schema and limits, then read again.")
             }
     }
 }

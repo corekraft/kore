@@ -203,7 +203,7 @@ class GitHubAdapterPullRequestsTest {
 
             val refused = result as GitHubResult.Refused
             assertThat(refused.code).isEqualTo("github-unavailable")
-            assertThat(refused.message).isEqualTo("GitHub POST /graphql: GraphQL error GRAPHQL_PARSE_FAILED. Check that the credential can read the repository, then read again.")
+            assertThat(refused.message).isEqualTo("GitHub POST /graphql: GraphQL error GRAPHQL_PARSE_FAILED \"Parse error\". Compare the query with the GitHub schema and limits, then read again.")
         }
     }
 
