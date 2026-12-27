@@ -236,14 +236,12 @@ private fun <S, T> capped(source: List<S>?, limit: Int, make: (S) -> T): LaneLis
     source?.let { LaneList(total = it.size, items = it.take(limit).map(make)) }
 
 private fun itemOf(source: SourceItem): LaneItem {
-    val cutTitle = takeAtCharacter(source.title, MAX_ITEM_TITLE_CHARACTERS)
-    val title = if (shouldReplaceTitle(cutTitle)) "Title not shown" else cutTitle
+    val title = if (shouldReplaceTitle(source.title)) "Title not shown" else takeAtCharacter(source.title, MAX_ITEM_TITLE_CHARACTERS)
     return LaneItem(title, source.link)
 }
 
 private fun blockerOf(source: SourceBlocker): LaneBlocker {
-    val cutTitle = takeAtCharacter(source.title, MAX_ITEM_TITLE_CHARACTERS)
-    val title = if (shouldReplaceTitle(cutTitle)) "Title not shown" else cutTitle
+    val title = if (shouldReplaceTitle(source.title)) "Title not shown" else takeAtCharacter(source.title, MAX_ITEM_TITLE_CHARACTERS)
     return LaneBlocker(
         title = title,
         link = source.link,
