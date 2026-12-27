@@ -26,6 +26,8 @@ agentClients:
 agentRuntimeOperatorClient:
   disabled: false
   clientId: ""
+agentNonprodLaneClient:
+  disabled: false
 cliClient:
   enabled: false
   clientId: kore-cli
