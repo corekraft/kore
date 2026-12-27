@@ -205,14 +205,13 @@ class BooleanKindTest : ApiTest() {
     }
 
     @Test
-    fun `advance of a boolean flag before 24 hours at stage 0 gives STAGE_TOO_SHORT`() {
+    fun `advance of a boolean flag right after declare at stage 0 gives 200`() {
         declareBoolean()
 
         val result = advance(flag, 1)
 
-        assertEquals(422, result.status())
-        assertEquals("STAGE_TOO_SHORT", result.code())
-        assertEquals(0, stageOf())
+        assertEquals(200, result.status())
+        assertEquals(1, stageOf())
     }
 
     @Test

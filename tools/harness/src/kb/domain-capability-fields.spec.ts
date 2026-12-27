@@ -41,8 +41,20 @@ describe("statusOf", () => {
     expect(statusOf(new Map([["status", "shipped"]]), report)).toBeNull();
     expect(report).toHaveBeenCalledWith(
       "status shipped is not on the capability ladder",
-      "use one of decided, contract, built, proven, live",
+      "use one of decided, contract, built-dark, proven, live",
     );
+  });
+
+  it("reads the token built-dark as the built rung", () => {
+    const { report } = reporter();
+    expect(statusOf(new Map([["status", "built-dark"]]), report)).toBe("built");
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("still reads the token built as the built rung", () => {
+    const { report } = reporter();
+    expect(statusOf(new Map([["status", "built"]]), report)).toBe("built");
+    expect(report).not.toHaveBeenCalled();
   });
 });
 

@@ -15,6 +15,13 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 const UTC_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const ENVIRONMENT_PATTERN = /^[a-z][a-z0-9-]{0,39}$/;
+const SLUG_PATTERN = /^[a-z][a-z0-9-]{0,39}$/;
+const LANE_SLUG_PATTERN = /^[a-z0-9-]{1,40}$/;
+const LANE_PULL_URL_PATTERN = /^https:\/\/github\.com\/corekraft\/kore\/pull\/\d+$/;
+const RUN_ID_PATTERN = /^\d{1,20}$/;
+const HEAD_SHA_PATTERN = /^[0-9a-f]{8}$/;
+const FACTORY_URL_PATTERN = /^https:\/\/github\.com\/corekraft\/kore\/(issues|pull)\/\d+$/;
+const RUN_URL_PATTERN = /^https:\/\/github\.com\/corekraft\/kore\/actions\/runs\/\d+$/;
 const TICKET_URL_PATTERN = /^https:\/\/github\.com\/[^\s]+\/(issues|pull)\/\d+$/;
 
 export function checkSnapshot(text: string): Refusal[] {
@@ -55,7 +62,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function record(fields: Readonly<Record<string, Rule>>): Rule {
+function record(fields: Readonly<Record<string, Rule>>, optional: Readonly<Record<string, Rule>> = {}): Rule {
+  const allowed: Readonly<Record<string, Rule>> = { ...fields, ...optional };
   return (value, path) => {
     if (!isRecord(value)) return refuse(path, 'should be an object.');
     const present = (name: string) => Object.hasOwn(value, name);
@@ -64,9 +72,9 @@ function record(fields: Readonly<Record<string, Rule>>): Rule {
         .filter((name) => !present(name))
         .flatMap((name) => refuse(`${path}.${name}`, `${name} is required, but ${path} has no ${name}. Add it.`)),
       ...Object.keys(value)
-        .filter((name) => !Object.hasOwn(fields, name))
+        .filter((name) => !Object.hasOwn(allowed, name))
         .flatMap((name) => refuse(`${path}.${name}`, `${path}.${name} is an unknown field. Remove it.`)),
-      ...Object.entries(fields).flatMap(([name, rule]) => (present(name) ? rule(value[name], `${path}.${name}`) : [])),
+      ...Object.entries(allowed).flatMap(([name, rule]) => (present(name) ? rule(value[name], `${path}.${name}`) : [])),
     ];
   };
 }
@@ -130,10 +138,34 @@ const environment = guard(
   (value) => typeof value === 'string' && ENVIRONMENT_PATTERN.test(value),
   'should be an environment name, in lower case.',
 );
+const slug = guard(
+  (value) => typeof value === 'string' && SLUG_PATTERN.test(value),
+  'should be a slug in lower case, such as app-flags.',
+);
 const boolean = guard((value) => typeof value === 'boolean', 'should be true or false.');
 const minutes = wholeNumber(0, MAX_MINUTES);
 const optionalMinutes = nullable(minutes);
 const count = wholeNumber(0, Number.MAX_SAFE_INTEGER);
+const countOrUnknown = guard(
+  (value) => value === 'unknown' || (typeof value === 'number' && Number.isInteger(value) && value >= 0),
+  'should be a whole number of 0 or more, or the word unknown.',
+);
+const ageOrUnknown = guard(
+  (value) => value === 'none' || value === 'unknown' || (typeof value === 'number' && Number.isInteger(value) && value >= 0),
+  'should be a whole number of hours, or the word none or unknown.',
+);
+const mergedAtOrUnknown = guard(
+  (value) => typeof value === 'string' && (value === 'none' || value === 'unknown' || UTC_PATTERN.test(value)),
+  'should be an ISO 8601 UTC time, or the word none or unknown.',
+);
+const commitOrUnknown = guard(
+  (value) => value === 'unknown' || (typeof value === 'string' && /^[0-9a-f]{40}$/.test(value)),
+  'should be a 40-character commit, or the word unknown.',
+);
+const behindOrUnknown = guard(
+  (value) => value === true || value === false || value === 'unknown',
+  'should be true, false or the word unknown.',
+);
 
 const alias = record({ kind: oneOf(['ideafile', 'planfile', 'flagname', 'ticket', 'title']), name: text });
 const aliasList = list(alias);
@@ -180,12 +212,15 @@ const uptime = record({
   asOf: dateTime,
 });
 
-const service = record({
-  name: text,
-  ideas: list(idea),
-  features: list(feature),
-  uptime: mapOf(environment, uptime),
-});
+const service = record(
+  {
+    name: text,
+    ideas: list(idea),
+    features: list(feature),
+    uptime: mapOf(environment, uptime),
+  },
+  { domain: nullable(slug) },
+);
 
 const planStep = record({
   alias: text,
@@ -214,14 +249,135 @@ const change = record({
   observedAt: utcDateTime,
 });
 
-const snapshot = record({
+const mandate = record(
+  {
+    name: text,
+    label: text,
+    tickets: record({ closed: countOrUnknown, total: countOrUnknown }),
+    openPulls: countOrUnknown,
+    oldestOpenPullHours: ageOrUnknown,
+    lastMergedAt: mergedAtOrUnknown,
+  },
+  { release: record({ nonprodCommit: commitOrUnknown, mainHead: commitOrUnknown, behind: behindOrUnknown }) },
+);
+
+const spendUsd = nullable(
+  guard((value) => typeof value === 'number' && Number.isFinite(value) && value >= 0, 'should be a number of at least 0.'),
+);
+const productName = guard((value) => {
+  if (typeof value !== 'string' || value.includes('/')) return false;
+  const length = Array.from(value).length;
+  return length >= 1 && length <= MAX_TEXT_CHARACTERS;
+}, 'should be text of 1 to 80 characters with no slash.');
+const productLane = nullable(record({ working: count, blocked: count, spendTodayUsd: spendUsd, asOf: utcDateTime }));
+const product = record({ slug, name: productName, domains: list(slug), lane: productLane });
+
+const laneSlug = guard(
+  (value) => typeof value === 'string' && LANE_SLUG_PATTERN.test(value),
+  'should be a slug in lower case, such as agent-runtime.',
+);
+const optionalLaneSlug = nullable(laneSlug);
+const optionalCount = nullable(count);
+const pullUrl = guard(
+  (value) => typeof value === 'string' && value.length <= MAX_TEXT_CHARACTERS && LANE_PULL_URL_PATTERN.test(value),
+  'should be a pull request URL of the kore repository, with a number.',
+);
+
+const lane = record({
   schemaVersion: guard((value) => value === 1, 'should be the integer 1.'),
   observedAt: utcDateTime,
-  generatedAt: dateTime,
-  services: list(service),
-  plans: list(plan),
-  changes: list(change),
+  name: laneSlug,
+  goal: text,
+  now: text,
+  lastActivityAt: utcDateTime,
+  blockers: list(record({ text, sinceHours: optionalCount }), 5),
+  asks: list(record({ text, to: laneSlug }), 5),
+  pulls: list(
+    record({ title: text, url: pullUrl, checks: oneOf(['passing', 'failing', 'running', 'none']), waitingOn: optionalLaneSlug }),
+    10,
+  ),
+  writers: list(
+    record({
+      name: laneSlug,
+      runtime: oneOf(['host', 'sandbox']),
+      state: oneOf(['working', 'done', 'failed', 'stopped']),
+      startedAt: utcDateTime,
+      startMs: optionalCount,
+      memoryMb: optionalCount,
+      outcome: oneOf(['none', 'merged', 'sent-back', 'failed']),
+    }),
+    10,
+  ),
+  bench: list(record({ row: text, writers: count, startMs: optionalCount, memoryMb: optionalCount, outcome: text }), 20),
+  asOf: utcDateTime,
+  silent: boolean,
 });
+
+const factoryText = guard((value) => {
+  if (typeof value !== 'string' || value.includes('@')) return false;
+  const length = Array.from(value).length;
+  return length >= 1 && length <= MAX_TEXT_CHARACTERS;
+}, `should be text of 1 to ${String(MAX_TEXT_CHARACTERS)} characters with no @.`);
+const runId = nullable(
+  guard((value) => typeof value === 'string' && RUN_ID_PATTERN.test(value), 'should be a run id of at most 20 digits.'),
+);
+const runUrl = nullable(
+  guard(
+    (value) => typeof value === 'string' && value.length <= MAX_TEXT_CHARACTERS && RUN_URL_PATTERN.test(value),
+    'should be a run URL of the kore repository, with a number.',
+  ),
+);
+const headSha = nullable(
+  guard((value) => typeof value === 'string' && HEAD_SHA_PATTERN.test(value), 'should be 8 lowercase hex characters.'),
+);
+const ownerUrl = nullable(
+  guard(
+    (value) => typeof value === 'string' && value.length <= MAX_TEXT_CHARACTERS && FACTORY_URL_PATTERN.test(value),
+    'should be an issue or pull request URL of the kore repository, with a number.',
+  ),
+);
+const environmentState = oneOf(['up', 'down', 'unknown']);
+
+const factory = record({
+  schemaVersion: guard((value) => value === 1, 'should be the integer 1.'),
+  observedAt: utcDateTime,
+  main: record(
+    {
+      state: oneOf(['green', 'red', 'unknown']),
+      fullRun: runId,
+      pushRun: runId,
+      fullRunUrl: runUrl,
+      pushRunUrl: runUrl,
+      headSha,
+      checkedAt: utcDateTime,
+    },
+    { fullRunCompletedAt: optionalUtcDateTime, pushRunCompletedAt: optionalUtcDateTime },
+  ),
+  envs: record({ nonprod: environmentState, prod: environmentState }),
+  release: nullable(factoryText),
+  owner: list(record({ text: factoryText, url: ownerUrl }), 10),
+  totals: record({
+    openPulls: count,
+    openPullsOver2h: count,
+    merged24h: count,
+    ticketsByTier: list(record({ tier: laneSlug, open: count }), 20),
+    terminals: list(record({ host: laneSlug, live: count, working: count }), 4),
+  }),
+  asOf: utcDateTime,
+  stale: boolean,
+});
+
+const snapshot = record(
+  {
+    schemaVersion: guard((value) => value === 1, 'should be the integer 1.'),
+    observedAt: utcDateTime,
+    generatedAt: dateTime,
+    services: list(service),
+    plans: list(plan),
+    changes: list(change),
+  },
+  { mandates: list(mandate), products: list(product), lanes: list(lane), lanesLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER), factory },
+);
 
 function secretRefusals(value: unknown): Refusal[] {
   return findSecrets(value).flatMap((path) =>

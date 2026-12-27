@@ -1,0 +1,5 @@
+database:
+  storageSize: 1Gi
+  compatibilityVersion: 18
+  connectionSecretName: grants-db-connection
+  retentionPolicy: Retain

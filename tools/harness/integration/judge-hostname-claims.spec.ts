@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -120,6 +120,11 @@ async function judgeOf(origin: string) {
   await cp(join(repoRoot, "tools/kore/dist"), join(judge, "tools/kore/dist"), {
     recursive: true,
   });
+  await symlink(
+    join(repoRoot, "tools/kore/node_modules"),
+    join(judge, "tools/kore/node_modules"),
+    "dir",
+  );
   return { judge, mainLater };
 }
 
@@ -155,6 +160,23 @@ function apiOver(origin: string) {
     }
   };
 }
+
+const claimsOf = (
+  origin: string,
+  root: string,
+  mainSha: string,
+  headSha: string,
+  files: ChangedFile[],
+) =>
+  hostnameClaims({
+    api: apiOver(origin),
+    runner: new ProcessRunner(),
+    root,
+    repo: REPO,
+    mainSha,
+    headSha,
+    files,
+  });
 
 let scratch = "";
 let savedTmpdir: string | undefined;
@@ -217,29 +239,29 @@ const changed = (path: string): ChangedFile => ({
 describe.skipIf(!built)("the hostname claims over a real repository", () => {
   it("passes the first claim of a name while main is where the pull request began", async () => {
     const { origin, judge, shas } = await fixture();
-    const report = await hostnameClaims({
-      api: apiOver(origin),
-      runner: new ProcessRunner(),
-      root: judge,
-      repo: REPO,
-      mainSha: shas.base,
-      headSha: shas.prA,
-      files: [changed(LOGIN)],
-    });
+    const report = await claimsOf(origin, judge, shas.base, shas.prA, [
+      changed(LOGIN),
+    ]);
     expect(report).toEqual({ touches: true, behindBy: 0, refusals: [] });
+  }, 120_000);
+
+  it("refuses a claim, naming the package, when the judge's CLI has no node_modules to load it from", async () => {
+    const { origin, judge, shas } = await fixture();
+    await rm(join(judge, "tools/kore/node_modules"), { force: true });
+    const report = await claimsOf(origin, judge, shas.base, shas.prA, [
+      changed(LOGIN),
+    ]);
+    expect(report.touches).toBe(true);
+    expect(report.refusals.join("\n")).toMatch(
+      /the package yaml is not installed/,
+    );
   }, 120_000);
 
   it("refuses the second claim of the same name after the first merges, naming the holder and the update", async () => {
     const { origin, judge, shas } = await fixture();
-    const report = await hostnameClaims({
-      api: apiOver(origin),
-      runner: new ProcessRunner(),
-      root: judge,
-      repo: REPO,
-      mainSha: shas.withA,
-      headSha: shas.prB,
-      files: [changed(PORTAL)],
-    });
+    const report = await claimsOf(origin, judge, shas.withA, shas.prB, [
+      changed(PORTAL),
+    ]);
     expect(report.touches).toBe(true);
     expect(report.refusals.some((r) => r.includes("update from main"))).toBe(
       true,
@@ -259,41 +281,23 @@ describe.skipIf(!built)(
   () => {
     it("refuses a stale PR with distinct claims until it is brought up to date, then passes", async () => {
       const { origin, judge, shas } = await fixture();
-      const stale = await hostnameClaims({
-        api: apiOver(origin),
-        runner: new ProcessRunner(),
-        root: judge,
-        repo: REPO,
-        mainSha: shas.withA,
-        headSha: shas.prC,
-        files: [changed(SHOP)],
-      });
+      const stale = await claimsOf(origin, judge, shas.withA, shas.prC, [
+        changed(SHOP),
+      ]);
       expect(stale.refusals).toHaveLength(1);
       expect(stale.refusals[0]).toMatch(/1 commit behind main/);
       expect(stale.refusals[0]).toMatch(/update from main/);
-      const updated = await hostnameClaims({
-        api: apiOver(origin),
-        runner: new ProcessRunner(),
-        root: judge,
-        repo: REPO,
-        mainSha: shas.withA,
-        headSha: shas.prCAfter,
-        files: [changed(SHOP)],
-      });
+      const updated = await claimsOf(origin, judge, shas.withA, shas.prCAfter, [
+        changed(SHOP),
+      ]);
       expect(updated).toEqual({ touches: true, behindBy: 0, refusals: [] });
     }, 240_000);
 
     it("passes a stale PR that changes no claim", async () => {
       const { origin, judge, shas } = await fixture();
-      const report = await hostnameClaims({
-        api: apiOver(origin),
-        runner: new ProcessRunner(),
-        root: judge,
-        repo: REPO,
-        mainSha: shas.mainLater,
-        headSha: shas.prImage,
-        files: [changed(LOGIN)],
-      });
+      const report = await claimsOf(origin, judge, shas.mainLater, shas.prImage, [
+        changed(LOGIN),
+      ]);
       expect(report).toEqual({ touches: false, behindBy: 1, refusals: [] });
     }, 120_000);
 
@@ -303,15 +307,9 @@ describe.skipIf(!built)(
         recursive: true,
         force: true,
       });
-      const report = await hostnameClaims({
-        api: apiOver(origin),
-        runner: new ProcessRunner(),
-        root: judge,
-        repo: REPO,
-        mainSha: shas.base,
-        headSha: shas.prA,
-        files: [changed(LOGIN)],
-      });
+      const report = await claimsOf(origin, judge, shas.base, shas.prA, [
+        changed(LOGIN),
+      ]);
       expect(report.refusals[0]).toMatch(/npm run build in tools\/kore/);
     }, 120_000);
   },

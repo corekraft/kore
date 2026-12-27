@@ -1,6 +1,7 @@
-import type { Repository } from "../config/index.js";
+import { featureEnabled, type Repository } from "../config/index.js";
 import type { LockedImage } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
+import { attachmentFlag, attachmentGate } from "../kore-api/index.js";
 import {
   activateNamespace,
   bindCrossplaneSecrets,
@@ -31,6 +32,15 @@ export async function converge(
   image: LockedImage,
   options: AppUpOptions,
 ): Promise<void> {
+  if (featureEnabled(repository.environment, attachmentFlag)) {
+    await attachmentGate(
+      repository.root,
+      name,
+      repository.environment,
+      runner,
+      image,
+    );
+  }
   const generation = await assertAppAdmissible(repository, runner);
   await verifyImage(repository, runner, image, options.publicKey);
   const charts = await resolveCharts(repository, name);

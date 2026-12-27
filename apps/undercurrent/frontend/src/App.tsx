@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { BoardView } from './BoardView';
 import { CardList } from './CardList';
 import { readActivation, readAvailability, readCockpitSnapshot, readOnFlags, type CockpitReading } from './api';
-import { COCKPIT_SCREEN_FLAG, FLAGS_KEY } from './flags';
+import { COCKPIT_FACTORY_FLAG, COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG, FLAGS_KEY } from './flags';
+import { LaneRows } from './LaneRows';
 import { Ribbon } from './Ribbon';
+import { TopLine } from './TopLine';
 import { createQueryClient } from './query-client';
 import { HEARTBEAT_FLAG } from './heartbeat';
 import { useHeartbeat } from './use-heartbeat';
@@ -29,7 +31,7 @@ function useCockpit() {
   const cockpitOn = onFlags.includes(COCKPIT_SCREEN_FLAG);
   const availabilityOn = onFlags.includes(AVAILABILITY_FLAG);
   const heartbeat = useHeartbeat(cockpitOn && availabilityOn && onFlags.includes(HEARTBEAT_FLAG), currentFetch);
-  const { data: reading } = useQuery({
+  const { data: reading, isError: readingFailed } = useQuery({
     queryKey: COCKPIT_KEY,
     queryFn: async () => {
       const next = await readCockpitSnapshot(globalThis.fetch);
@@ -52,9 +54,12 @@ function useCockpit() {
     enabled: cockpitOn && activationOn,
     refetchInterval: COCKPIT_EVERY_MS,
   });
+  const loadState = { failed: readingFailed || reading?.kind === 'refused' };
   return {
     cockpitOn,
     reading,
+    lanes: cockpitOn && onFlags.includes(COCKPIT_LANES_FLAG) ? loadState : null,
+    topLine: cockpitOn && onFlags.includes(COCKPIT_FACTORY_FLAG) ? loadState : null,
     heartbeat,
     availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null,
     activation: cockpitOn && activationOn ? (activation ?? []) : null,
@@ -66,8 +71,18 @@ function Refusal({ reading }: { readonly reading: CockpitReading | undefined }) 
   return <p role="alert">The cockpit snapshot was refused: {reading.message}</p>;
 }
 
+function FailedBlocks({ topLine, lanes }: { readonly topLine: boolean; readonly lanes: boolean }) {
+  if (!topLine && !lanes) return null;
+  return (
+    <div className="cockpit-screen">
+      {topLine ? <TopLine factory={undefined} now={new Date()} failed /> : null}
+      {lanes ? <LaneRows lanes={undefined} now={new Date()} failed /> : null}
+    </div>
+  );
+}
+
 function Page() {
-  const { cockpitOn, reading, availability, heartbeat, activation } = useCockpit();
+  const { cockpitOn, reading, availability, heartbeat, activation, lanes, topLine } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
     return (
       <CardList
@@ -77,6 +92,8 @@ function Page() {
         availability={availability}
         heartbeat={heartbeat}
         activation={activation}
+        lanes={lanes}
+        topLine={topLine}
       />
     );
   }
@@ -84,6 +101,7 @@ function Page() {
     <>
       <Ribbon />
       {cockpitOn ? <Refusal reading={reading} /> : null}
+      <FailedBlocks topLine={topLine?.failed === true} lanes={lanes?.failed === true} />
       <BoardView />
     </>
   );

@@ -75,7 +75,7 @@
       "type": "boolean"
     },
     "migrationHook": {
-      "description": "Set by kore only while golden-path-databases, app-delivery and database-backups are all on. The sync then passes each record's spec.migration to its workload as a migration value, and the databases value with it, so the workload chart renders the migration hooks. Off, the sync passes no migration and no features value.",
+      "description": "Set by kore only while golden-path-databases, app-delivery, database-backups and backup-request-hook are all on. The sync then passes each record's spec.migration to its workload as a migration value, and the databases value with it, so the workload chart renders the migration hooks. Off, the sync passes no migration and no features value.",
       "type": "boolean"
     },
     "dynamicDdlCredential": {

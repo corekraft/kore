@@ -26,6 +26,22 @@ read signatures; it is resumable
 ([Rotate the registry credentials with an ordered, resumable command](../domains/images/decisions/0055-registry-credential-rotation.md)). It refuses an
 external registry, whose credentials belong to its provider.
 
+## App images workflow identity
+
+The images caller (`.github/workflows/images.yml`) pins `app-images.yml` by its
+full commit, and the certificate subject of a signature names that commit. So
+the nonprod and prod `image-policy` values must list the commit in
+`trust.appSubjects` before the caller's pin moves to it. Move the pin in two
+steps:
+
+1. Add the new commit to `trust.appSubjects` in the nonprod and prod
+   `image-policy` values. Keep every older commit in the list.
+2. Move the pin in `.github/workflows/images.yml` to the same commit.
+
+The list does not shrink in this step. A signature made by an older commit
+still names its subject, so it still verifies only while that subject stays
+listed.
+
 ## Registry certificate and CA
 
 The certificate is valid for ten years and the proxy reads it at start, so

@@ -66,7 +66,7 @@ beforeEach(() => {
 describe("checkRequest samples a default-tier writer into the experiment window", () => {
   it("runs a sampled writer on Sonnet at the window effort, and records the experiment override", async () => {
     await expect(checkRequest(request())).resolves.toMatchObject({
-      values: { model: "claude-sonnet-5-5", effort: "high" },
+      values: { model: "claude-sonnet-5-6", effort: "high" },
       tier: { tierSource: "override", tierReason: "experiment" },
     });
   });
@@ -86,7 +86,7 @@ describe("checkRequest samples a default-tier writer into the experiment window"
     await expect(
       checkRequest(request({ effort: "low" })),
     ).resolves.toMatchObject({
-      values: { model: "claude-sonnet-5-5", effort: "high" },
+      values: { model: "claude-sonnet-5-6", effort: "high" },
       tier: { tierSource: "override", tierReason: "experiment" },
     });
   });

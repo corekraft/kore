@@ -79,8 +79,8 @@ test("the Keycloak operator is a flag-gated chart that owns its CRDs, so with th
 
 test("the operator and server images are pinned by digest and named by the operator component, so the install deploys what was verified", async () => {
   const repository = await loadRepository("local");
-  const images = repository.approved.images.filter((i) =>
-    i.name.startsWith("keycloak"),
+  const images = repository.approved.images.filter(
+    (i) => i.component === "keycloak-operator",
   );
   assert.deepEqual(images.map((i) => i.name).sort(), [
     "keycloak-operator",

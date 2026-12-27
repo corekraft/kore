@@ -3,6 +3,7 @@ import {
   committedEnvironment,
   featureEnabled,
   isLocalProvider,
+  parseRecord,
   servicesDirectory,
 } from "../config/index.js";
 import { appMigrationValues } from "./golden-path-delivery-app-migrations.js";
@@ -43,7 +44,12 @@ function repositoryWith(features: Record<string, boolean>, name = "nonprod") {
 const flagsOn = { "golden-path-databases": true, "app-image-ghcr-pull": true };
 const { runner } = fakeRunner();
 
-beforeEach(() => {
+beforeEach(async () => {
+  const actual =
+    await vi.importActual<typeof import("../config/index.js")>(
+      "../config/index.js",
+    );
+  vi.mocked(parseRecord).mockImplementation(actual.parseRecord);
   vi.mocked(isLocalProvider).mockReturnValue(false);
   vi.mocked(featureEnabled).mockReturnValue(false);
   vi.mocked(committedEnvironment).mockImplementation(({ name }) => name);
@@ -197,12 +203,41 @@ test("composes nothing in a local environment, which runs from the app image loc
   expect(git).not.toHaveBeenCalled();
 });
 
-test("names the record file when it is not JSON-compatible YAML", async () => {
+test("names the record file when it is not valid YAML", async () => {
   tree({ "infra/services/ledger.yaml": "not: [valid" });
 
   await expect(
     appMigrationValues(repositoryWith(flagsOn), runner, revision),
   ).rejects.toThrow("infra/services/ledger.yaml");
+});
+
+test("names the record file when the record is empty, since it has no spec to read", async () => {
+  tree({ "infra/services/ledger.yaml": "" });
+  await expect(
+    appMigrationValues(repositoryWith(flagsOn), runner, revision),
+  ).rejects.toThrow("infra/services/ledger.yaml");
+});
+
+test("finds the command of a record in block style the same as of the same record in JSON", async () => {
+  tree({
+    "infra/services/ledger.yaml":
+      "metadata:\n  name: ledger\nspec:\n  migration:\n    command:\n      - node\n      - migrate.js\n",
+  });
+  const fromBlock = await appMigrationValues(
+    repositoryWith(flagsOn),
+    runner,
+    revision,
+  );
+  tree({
+    "infra/services/ledger.yaml": record({ migration: { command } }),
+  });
+  const fromJson = await appMigrationValues(
+    repositoryWith(flagsOn),
+    runner,
+    revision,
+  );
+  expect(fromBlock).toEqual(fromJson);
+  expect(fromBlock).toEqual({ appMigrations: ["ledger"] });
 });
 
 function withReleaseWait(on: boolean) {

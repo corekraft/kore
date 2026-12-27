@@ -2,6 +2,7 @@ import { internalGateway } from "./gateways.js";
 import {
   featureEnabled,
   platformDnsOn,
+  suborgIdentityRuleFlag,
   suborgNetworkPolicyFlag,
   suborgTenancyFlag,
 } from "./features.js";
@@ -40,9 +41,47 @@ export function suborgNetworkArgs(
 ): string[] {
   const serviceCidr = suborgServiceCidr(environment);
   const on = component === "kore-platform-apis" && suborgNetworkOn(environment);
-  return on && serviceCidr !== undefined
-    ? ["--set-string", `suborgNetwork.serviceCidr=${serviceCidr}`]
-    : [];
+  if (!on) {
+    return [];
+  }
+  const serviceArgs =
+    serviceCidr === undefined
+      ? []
+      : ["--set-string", `suborgNetwork.serviceCidr=${serviceCidr}`];
+  return [...serviceArgs, ...identityRangeArgs(environment)];
+}
+
+export function suborgIdentityRangeErrors(environment: Environment): string[] {
+  if (
+    !featureEnabled(environment, suborgIdentityRuleFlag) ||
+    unenrolledCallers(environment).length > 0
+  ) {
+    return [];
+  }
+  if (environment.provider === "k3d") {
+    return [
+      `flag suborg-identity-rule is on in the ${environment.name} overlay, but a k3d overlay cannot record unenrolledCallers yet; turn suborg-identity-rule off in the ${environment.name} overlay`,
+    ];
+  }
+  return [
+    `flag suborg-identity-rule is on in the ${environment.name} overlay but it records no cluster.unenrolledCallers, the address ranges of the callers with no mesh identity (the gateway on vps and managed-example, and Prometheus); set cluster.unenrolledCallers in the ${environment.name} overlay, or turn suborg-identity-rule off`,
+  ];
+}
+
+function identityRangeArgs(environment: Environment): string[] {
+  if (!featureEnabled(environment, suborgIdentityRuleFlag)) {
+    return [];
+  }
+  return unenrolledCallers(environment).flatMap((range, index) => [
+    "--set-string",
+    `suborgNetwork.unenrolledCallers[${index}]=${range}`,
+  ]);
+}
+
+function unenrolledCallers(environment: Environment): string[] {
+  const cluster = environment.cluster as
+    { unenrolledCallers?: string[] } | undefined;
+  return cluster?.unenrolledCallers ?? [];
 }
 
 export function suborgServiceRangeErrors(environment: Environment): string[] {

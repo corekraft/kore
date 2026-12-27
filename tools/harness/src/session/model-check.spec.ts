@@ -172,7 +172,7 @@ describe("modelRefusal and unknownModelRefusal say what drifted and how to relau
     vi.mocked(displayName).mockReturnValue(undefined);
 
     expect(unknownModelRefusal("image-trust-reader", "claude-future-9")).toBe(
-      "claude-future-9 has no display name the harness knows, so image-trust-reader's model cannot be verified. Nothing was started. Pass a model the harness names, such as claude-haiku-5-5 or claude-sonnet-5-5.",
+      "claude-future-9 has no display name the harness knows, so image-trust-reader's model cannot be verified. Nothing was started. Pass a model the harness names, such as claude-haiku-5-5 or claude-sonnet-5-6.",
     );
   });
 });

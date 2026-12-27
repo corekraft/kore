@@ -12,7 +12,7 @@ const FLAGS_NEEDING_CONFIG_MAP = [
   "platform-dns-host-address",
 ];
 const FIX =
-  "run mise run vps-apply from kore-agents with host-published-ports on in the vps overlay, which publishes the host's addresses to the cluster, then rerun the preflight";
+  "the host's addresses are published by the vps host run, which has no host to run on, because kore-vps expired; turn external-gateway and platform-dns-host-address off in the vps overlay, then rerun the preflight";
 
 export async function hostAddressProblems(
   repository: Repository,

@@ -1,4 +1,3 @@
-import { appDown, appStatus, appUpRelease } from "../app/index.js";
 import {
   clusterDestroy,
   clusterStatus,
@@ -11,25 +10,23 @@ import {
   bootstrapControllers,
   chartVersionRowPrefix,
   closeGateIfDegraded,
-  fetchCharts,
   platformClaimsStatus,
   platformDestroy,
   platformRender,
   platformStatusReport,
   platformStop,
   composePlatformDelivery,
-  shadowDigestPullRequest,
   readinessFailureSummary,
   uninstallGatedRelease,
-  writeDigestPullRequestFile,
 } from "../platform/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
+import { platformChartsAction } from "./commands-platform-charts.js";
 import { platformUpAction } from "./platform-up-action.js";
 import { boolFlag, stringFlag, throwawayAdminPasswordOption } from "./flags.js";
-import { imageLockFlag } from "./image-lock-flag.js";
 import { print } from "./output.js";
 
+export { appCommand } from "./commands-infra-app.js";
 export { backupCommand, dataCommand } from "./commands-backup.js";
 
 function destroyOptions(context: CommandContext): {
@@ -117,45 +114,6 @@ async function platformRenderWithLocks(
   return 0;
 }
 
-async function fetchChartsCommand(context: CommandContext): Promise<number> {
-  const cacheDirectory = stringFlag(context.parsed, "chart-cache");
-  if (cacheDirectory === undefined) {
-    throw new Error(
-      "platform fetch-charts needs --chart-cache <directory>: the directory the charts are written to, which kore platform render --offline --chart-cache reads. To fix: rerun with --chart-cache /path/to/cache",
-    );
-  }
-  const fetched = await fetchCharts(
-    context.repository,
-    context.runner,
-    cacheDirectory,
-  );
-  print({ fetched }, context.json);
-  return 0;
-}
-
-async function digestPrCommand(context: CommandContext): Promise<number> {
-  const tag = stringFlag(context.parsed, "tag");
-  if (tag === undefined) {
-    throw new Error(
-      "platform digest-pr needs --tag <vX.Y.Z>, the release whose lock set the body records. To fix: rerun with --tag v1.2.3, the tag of a published release",
-    );
-  }
-  if (boolFlag(context.parsed, "write")) {
-    const path = await writeDigestPullRequestFile(
-      context.runner,
-      context.repository,
-      tag,
-    );
-    print({ written: path }, context.json);
-    return 0;
-  }
-  print(
-    await shadowDigestPullRequest(context.runner, context.repository, tag),
-    context.json,
-  );
-  return 0;
-}
-
 export async function platformCommand(
   context: CommandContext,
 ): Promise<number> {
@@ -176,11 +134,9 @@ export async function platformCommand(
       ? 1
       : 0;
   }
-  if (context.action === "digest-pr") {
-    return await digestPrCommand(context);
-  }
-  if (context.action === "fetch-charts") {
-    return await fetchChartsCommand(context);
+  const chartsResult = await platformChartsAction(context);
+  if (chartsResult !== undefined) {
+    return chartsResult;
   }
   if (context.action === "render" && renderLocksGiven(context)) {
     return await platformRenderWithLocks(context);
@@ -243,45 +199,5 @@ async function platformUninstall(
       purgeData: boolFlag(context.parsed, "purge-data"),
     }),
     context.json,
-  );
-}
-
-export async function appCommand(context: CommandContext): Promise<number> {
-  const { repository, runner, json } = context;
-  const name = context.parsed.positional[0];
-  if (!name) {
-    throw new Error("application name is required");
-  }
-  if (context.action === "status") {
-    print(await appStatus(repository, runner, name), json);
-    return 0;
-  }
-  return await mutateAction(
-    context,
-    {
-      up: async (_context, mutationRunner) =>
-        await appUpRelease(
-          repository,
-          mutationRunner,
-          name,
-          imageLockFlag(context.parsed, repository.root),
-        ),
-      down: async (_context, mutationRunner) => {
-        const { retained, warnings } = await appDown(
-          repository,
-          mutationRunner,
-          name,
-        );
-        for (const warning of warnings) {
-          process.stderr.write(`warning: ${warning}\n`);
-        }
-        if (json) {
-          print({ name, retained, ...(warnings.length && { warnings }) }, json);
-        } else if (retained.length) {
-          print({ name, retained }, json);
-        }
-      },
-    },
-    `app ${context.action ?? ""} ${name}`,
   );
 }

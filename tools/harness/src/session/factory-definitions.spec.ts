@@ -35,6 +35,22 @@ describe("the ticket reviewer's safety pattern check", () => {
       /pattern[^\n]*cannot fit[^\n]*return[^\n]*feature-flagged/i,
     );
   });
+
+  it("gates the Runtime proof check on the runtime-proof-checks flag", () => {
+    expect(markdown).toContain("runtime-proof-checks");
+  });
+
+  it("returns a ticket with a runtime effect and no Runtime proof section", () => {
+    expect(markdown).toMatch(
+      /Runtime proof[^\n]*return|return[^\n]*Runtime proof/i,
+    );
+  });
+
+  it("names the six parts of a Runtime proof in order", () => {
+    expect(markdown).toMatch(
+      /kind of user[\s\S]*inside identity[\s\S]*outside identity[\s\S]*environment[\s\S]*action[\s\S]*expected result/i,
+    );
+  });
 });
 
 describe("every lab-graduated definition", () => {

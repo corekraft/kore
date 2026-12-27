@@ -32,6 +32,7 @@ import {
   carryJson,
   carryLines,
   repoHint,
+  squashBodyOf,
   targetOf,
   verdictOf,
 } from "./judge-merge-verdict.js";
@@ -183,6 +184,7 @@ async function squashMerge(
   { context, root, repo, pr, head }: ReleaseMerge,
   app: boolean,
 ): Promise<void> {
+  const body = await squashBodyOf(context, root, repo, pr);
   const done = await context.deps.runner.run(
     "gh",
     [
@@ -192,6 +194,8 @@ async function squashMerge(
       "--repo",
       repo,
       "--squash",
+      "--body",
+      body,
       "--match-head-commit",
       head,
     ],

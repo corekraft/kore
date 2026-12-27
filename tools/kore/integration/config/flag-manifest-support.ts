@@ -2,6 +2,7 @@ import { loadRepository, validateRepository } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
 export const vpsAppliedFlags = [
+  "agent-runtime-images",
   "agentgateway-mesh-enrollment",
   "autoscaling-defaults",
   "gateway-class-change-release",
@@ -30,6 +31,7 @@ export const vpsAppliedFlags = [
   "platform-argocd-delivery",
   "suborg-tenancy",
   "suborg-network-policy",
+  "suborg-identity-rule",
   "suborg-delivery-project",
   "suborg-secret-store",
   "suborg-image-policy",
@@ -75,6 +77,7 @@ export const vpsAppliedFlags = [
   "app-image-trust",
   "shadow-migration",
   "flag-service",
+  "grants-service",
   "app-sizing",
   "workload-defaults-admission",
   "policy-inventory",
@@ -90,6 +93,7 @@ export const vpsAppliedFlags = [
   "ledger-offsite-copy",
   "kore-api-restore-gate",
   "kore-api-attachment",
+  "kore-login",
   "openbao-snapshots",
   "dynamic-ddl-credential",
   "postgresql-image-mirror",
@@ -101,6 +105,7 @@ export const vpsAppliedFlags = [
   "k3s-packaged-addons-off",
   "k3s-upgrade-window",
   "kernel-reboot-in-window",
+  "platform-vps-remote-refusal",
   "platform-rollout-apply",
   "platform-rollout-shadow",
   "platform-rollout-remove",
@@ -112,8 +117,11 @@ export const vpsAppliedFlags = [
   "host-update-shadow",
   "image-scan-report",
   "mirror-legacy-signature",
+  "release-tag-guard",
+  "observability-query-data",
   "config-delivery-composer",
   "undercurrent-images",
+  "local-up-skip-without-identity",
 ];
 
 export async function withFeatures(

@@ -3,7 +3,7 @@ import type { CredentialPort } from "./credential.js";
 import { AdapterUnreachable, type ProductAdapter } from "./attach.js";
 import { attachmentKey, type AttachmentRecord } from "./record.js";
 import type { AttachmentRequest } from "./request-reader.js";
-import { memoryAsyncStore, type AsyncRecordStore } from "./store.js";
+import { memoryStore, type RecordStore } from "./store.js";
 import { withdrawMember } from "./withdraw.js";
 
 const agentInProd: AttachmentRecord = {
@@ -21,8 +21,8 @@ const agentInNonprod: AttachmentRecord = {
 
 const idFor = (requestId: string): string => `credential-for-${requestId}`;
 
-async function storeWith(seed: AttachmentRecord[]): Promise<AsyncRecordStore> {
-  const store = memoryAsyncStore();
+async function storeWith(seed: AttachmentRecord[]): Promise<RecordStore> {
+  const store = memoryStore();
   for (const record of seed) {
     await store.put(record);
   }

@@ -21,6 +21,7 @@ import {
   freshnessOf,
   memoryEvidence,
   storeWithBackups,
+  healthyAudit,
 } from "./backup-weekly-drill-support.js";
 
 test("a weekly drill restores the newest canary backup, checks its rows and records a passed weekly-canary drill of the canary database", async () => {
@@ -82,7 +83,10 @@ test("a canary whose restored rows differ from the fixed rows is recorded as a f
   const verdict = await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
     canary: canaryDeps(objects, {
-      restore: async () => [{ id: 1, label: "alpha" }],
+      restore: async () => ({
+        rows: [{ id: 1, label: "alpha" }],
+        audit: healthyAudit,
+      }),
     }),
     refuseOutsidePrefix: REFUSED_OUTSIDE_PREFIX,
     environment: VPS_ENVIRONMENT,

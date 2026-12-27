@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { run } from "../../src/cli/index.js";
 import {
+  SEND_BACK_CATEGORIES,
+  type SendBackCategory,
+} from "../../src/ledger/index.js";
+import {
   LEDGER_FILE as DEFAULT,
   ledgerHarness as harness,
 } from "../../src/testing/index.js";
@@ -24,18 +28,15 @@ const sendBackLine = (
     ...(category === undefined ? {} : { category }),
   })}\n`;
 
+const NONE_CATEGORIES = Object.fromEntries(
+  SEND_BACK_CATEGORIES.map((c) => [c, 0]),
+) as Record<SendBackCategory, number>;
+
+const cats = (n: Partial<Record<SendBackCategory, number>>) =>
+  SEND_BACK_CATEGORIES.map((c) => `${c} ${n[c] ?? 0}`).join(", ");
+
 const EXPECTED_PER_PR_HEAD = {
-  byCategory: {
-    declaration: 0,
-    "pattern-mismatch": 0,
-    "failed-check": 0,
-    conflict: 0,
-    "missing-proof": 2,
-    "rule-break": 0,
-    scope: 0,
-    "wrong-statement": 0,
-    other: 1,
-  },
+  byCategory: { ...NONE_CATEGORIES, "missing-proof": 2, other: 1 },
   legacy: 2,
   uncategorised: 0,
   otherThreshold: 0.1,
@@ -94,7 +95,7 @@ describe("flow report send-backs by category, legacy and the minimum (#1094)", (
     const { h, argv } = ledgerWithSendBacks();
     expect(await run(argv, h.deps)).toBe(0);
     expect(h.out()).toContain(
-      "Send-backs by category, per PR head: declaration 0, pattern-mismatch 0, failed-check 0, conflict 0, missing-proof 2, rule-break 0, scope 0, wrong-statement 0, other 1; legacy 2 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 3; other 33% of categorised, insufficient: 3 of 20 categorised send-backs needed",
+      `Send-backs by category, per PR head: ${cats({ "missing-proof": 2, other: 1 })}; legacy 2 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 3; other 33% of categorised, insufficient: 3 of 20 categorised send-backs needed`,
     );
     expect(h.out()).toContain("skipped 1 malformed ledger line(s)");
   });

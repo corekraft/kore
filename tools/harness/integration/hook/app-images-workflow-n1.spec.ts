@@ -166,7 +166,7 @@ describe("the n1 job gives kore n1 the base and the two executables of the image
 describe("the sign job needs n1 and gives its result to kore eval", () => {
   it("lists n1 in its needs", async () => {
     expect(jobText(await text(), "sign")).toContain(
-      "    needs: [base, n1, build-jib, build-image]\n",
+      "    needs: [base, n1, build-jib, build-image, scan]\n",
     );
   });
 

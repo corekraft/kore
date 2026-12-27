@@ -1,0 +1,11 @@
+- name: Render the spike access of the agent runner spike
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../roles/agent-runner-spike/defaults/main.yaml
+  tasks:
+    - name: Render the spike access objects
+      ansible.builtin.template:
+        src: ../roles/agent-runner-spike/templates/spike-access.yaml.j2
+        dest: "{{ out }}"
+        mode: "0600"

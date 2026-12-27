@@ -69,7 +69,7 @@ describe("writer cost: tokens priced by launch tier", () => {
     const r = writerCost(PRICED_EVENTS, WINDOW, OPTIONS);
 
     expect(r).toEqual({
-      pricesAsOf: "2026-11-17",
+      pricesAsOf: "2026-12-21",
       trailingDays: 7,
       minMergedChanges: 5,
       current: PRICED_CURRENT,

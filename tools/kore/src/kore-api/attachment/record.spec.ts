@@ -25,6 +25,15 @@ test("moves pending to attached, and repeating that move leaves one result, atta
   expect(repeat.record).toEqual(first.record);
 });
 
+test("keeps the domain of a record when it moves to another state", () => {
+  const withDomain: AttachmentRecord = { ...pending, domain: "undercurrent" };
+  const result = move(withDomain, "attached");
+  if (!result.ok) {
+    throw new Error(result.reason);
+  }
+  expect(result.record).toStrictEqual({ ...withDomain, state: "attached" });
+});
+
 test("refuses to move withdrawn to attached, and the reason names the move that is allowed", () => {
   const result = move(withdrawn, "attached");
   if (result.ok) {

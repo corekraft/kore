@@ -42,6 +42,7 @@ const FORMATS: Record<string, (value: string) => boolean> = {
 
 const PATTERNS = new Map<string, RegExp>([
   ["^[a-z][a-z0-9-]{0,39}$", /^[a-z][a-z0-9-]{0,39}$/u],
+  ["^[^/]+$", /^[^/]+$/u],
   [
     "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/u,

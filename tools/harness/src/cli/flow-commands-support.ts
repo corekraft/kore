@@ -11,7 +11,11 @@ import {
   type FlowReport,
   type SendBackTiers,
 } from "../flow/index.js";
-import type { Ledger } from "../ledger/index.js";
+import {
+  SEND_BACK_CATEGORIES,
+  type Ledger,
+  type SendBackCategory,
+} from "../ledger/index.js";
 import { EMPTY_ADVISOR, POPULATED_ADVISOR } from "./flow-advisor-support.js";
 import { contextWith } from "./command-support.js";
 import { EMPTY_REPORT_FIELDS } from "./flow-empty-cost-waiting.js";
@@ -51,17 +55,9 @@ export function ledgerOf(events: unknown[] = [], skipped = 0) {
 }
 
 const emptyCategories: CategoryCounts = {
-  byCategory: {
-    declaration: 0,
-    "pattern-mismatch": 0,
-    "failed-check": 0,
-    conflict: 0,
-    "missing-proof": 0,
-    "rule-break": 0,
-    scope: 0,
-    "wrong-statement": 0,
-    other: 0,
-  },
+  byCategory: Object.fromEntries(
+    SEND_BACK_CATEGORIES.map((c) => [c, 0]),
+  ) as Record<SendBackCategory, number>,
   legacy: 0,
   uncategorised: 0,
   otherThreshold: 0.1,
@@ -167,7 +163,7 @@ export function emptyReport(overrides: Partial<Record<string, unknown>> = {}) {
     tokensPerMergedChange: emptyTokensPerMergedChange,
     sendBacksPerMergedChange: emptyTokensPerMergedChange,
     leadTimePerMergedChange: emptyLeadTimePerMergedChange,
-    writerCost: { pricesAsOf: "2026-11-17", ...emptyTokensPerMergedChange },
+    writerCost: { pricesAsOf: "2026-12-21", ...emptyTokensPerMergedChange },
     writerArms: emptyWriterArms,
     sendBackTiers: EMPTY_SEND_BACK_TIERS,
     reviewRounds: emptyReviewRounds,

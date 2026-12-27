@@ -46,6 +46,10 @@ const ghCalls = (h: Harness) =>
   h.runner.calls.filter((c) => c.command === "gh").map((c) => c.args.join(" "));
 const merges = (h: Harness) =>
   ghCalls(h).filter((c) => c.startsWith("pr merge"));
+const SQUASH_BODY = /--body (.*) --match-head-commit/s;
+const withBodyPlaceholder = (call: string): string =>
+  call.replace(SQUASH_BODY, "--body <body> --match-head-commit");
+const trailerOf = (call: string): string => SQUASH_BODY.exec(call)?.[1] ?? "";
 
 describe("judge merge --repo gates a named repository on its full run", () => {
   it("refuses a head with no full run, merges nothing, and writes no ledger event", async () => {
@@ -60,9 +64,12 @@ describe("judge merge --repo gates a named repository on its full run", () => {
   it("squash-merges a head whose full run is green, with --repo on the merge call", async () => {
     const h = scenario();
     expect(await merge(h)).toBe(0);
-    expect(merges(h)).toEqual([
-      `pr merge 42 --repo ${UNDERCURRENT} --squash --match-head-commit ${HEAD_SHA}`,
+    expect(merges(h).map(withBodyPlaceholder)).toEqual([
+      `pr merge 42 --repo ${UNDERCURRENT} --squash --body <body> --match-head-commit ${HEAD_SHA}`,
     ]);
+    expect(trailerOf(merges(h)[0] ?? "")).toMatch(
+      /\n\nSafety-pattern: no-behaviour-change$/,
+    );
     expect(JSON.parse(h.out())).toMatchObject({ pr: 42, merged: true });
   });
 

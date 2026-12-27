@@ -1,5 +1,5 @@
 import { attachmentKey, type AttachmentRecord } from "./record.js";
-import type { AsyncRecordStore } from "./store.js";
+import type { RecordStore } from "./store.js";
 
 export interface SqlRow {
   record: string;
@@ -35,7 +35,7 @@ function parseRecord(row: SqlRow): AttachmentRecord {
   return JSON.parse(row.record) as AttachmentRecord;
 }
 
-export function sqlRecordStore(client: SqlClient): AsyncRecordStore {
+export function sqlRecordStore(client: SqlClient): RecordStore {
   return {
     async get(key) {
       const [row] = await client.query(selectByKeySql, [key]);

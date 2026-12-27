@@ -225,7 +225,21 @@ describe("postVerdict: a refusal of the verdict, the model or the author posts n
     const { ports } = portsFor();
 
     await expect(postVerdict(ports, STDIN, ON)).rejects.toThrow(
-      /model equals the brief's model \(claude-haiku-5-5\)/,
+      /same model family as the brief's model \(claude-haiku-5-5\)/,
+    );
+
+    nothingPosted();
+  });
+
+  it("refuses a Sonnet 5.6 verdict on a brief that Sonnet 5.5 wrote, as the same family", async () => {
+    vi.mocked(parseWriterMarker).mockReturnValue({
+      ...AUTHOR,
+      model: "claude-sonnet-5-5",
+    });
+    const { ports } = portsFor({ ...ENV, KORE_MODEL: "claude-sonnet-5-6" });
+
+    await expect(postVerdict(ports, STDIN, ON)).rejects.toThrow(
+      /same model family as the brief's model \(claude-sonnet-5-5\)/,
     );
 
     nothingPosted();

@@ -1,7 +1,7 @@
 const ISSUE_JOB = {
   file: "nightly.yml",
   name: "failure-issue",
-  needs: "integration",
+  needs: ["integration", "live"],
   gate: "always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'",
   permissions: { issues: "write", actions: "read", contents: "read" },
 } as const;
@@ -10,6 +10,21 @@ type Node = { [key: string]: string | Node };
 
 const isMap = (value: unknown): value is Node =>
   typeof value === "object" && value !== null;
+
+const needsOf = (value: unknown): string[] | undefined => {
+  if (Array.isArray(value)) {
+    return value
+      .map(String)
+      .map((name) => name.trim())
+      .sort();
+  }
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const flow = /^\[(.*)\]$/.exec(value.trim());
+  const names = flow ? (flow[1] ?? "").split(",") : [value];
+  return names.map((name) => name.trim()).sort();
+};
 
 export function issueJobProblems(
   file: string,
@@ -40,9 +55,13 @@ export function issueJobProblems(
       `${file}: job ${ISSUE_JOB.name} requests ${got || "no scope"}; it must request exactly ${expected.join(", ")}, so drop the rest`,
     );
   }
-  if (job["needs"] !== ISSUE_JOB.needs) {
+  const gotNeeds = needsOf(job["needs"]);
+  if (
+    gotNeeds === undefined ||
+    gotNeeds.join(" ") !== [...ISSUE_JOB.needs].sort().join(" ")
+  ) {
     problems.push(
-      `${file}: job ${ISSUE_JOB.name} must wait for the ${ISSUE_JOB.needs} job; add \`needs: ${ISSUE_JOB.needs}\``,
+      `${file}: job ${ISSUE_JOB.name} must wait for the ${ISSUE_JOB.needs.join(" and ")} jobs; add \`needs: [${ISSUE_JOB.needs.join(", ")}]\``,
     );
   }
   if (job["if"] !== ISSUE_JOB.gate) {

@@ -4,7 +4,7 @@ import {
   RETRO_CAP,
 } from "./retro-proposals.js";
 
-export const RETRO_MODEL = "claude-sonnet-5-5";
+export const RETRO_MODEL = "claude-sonnet-5-6";
 export const RETRO_EFFORT = "high";
 
 export const RETRO_REASON = "retro runs on Sonnet at high effort (ADR 0118)";

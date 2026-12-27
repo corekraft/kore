@@ -4,7 +4,6 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const scannedRoots = ['bff', 'frontend'];
 const skippedDirectories = new Set(['node_modules', 'dist', 'build', 'out', 'bin', '.gradle', '.git']);
@@ -20,6 +19,7 @@ const readerFixtures = new Set([
   'bff/src/main/kotlin/dev/kore/bff/cockpit/SnapshotRecordAppender.kt',
   'bff/src/main/kotlin/dev/kore/bff/cockpit/SnapshotRoute.kt',
   'bff/src/test/kotlin/dev/kore/bff/cockpit/PlanStoreEndToEndTest.kt',
+  'bff/src/test/kotlin/dev/kore/bff/cockpit/MandatesSectionTest.kt',
 ]);
 
 function walk(directory, found) {

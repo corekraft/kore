@@ -7,4 +7,7 @@ An app keeps its data apart from its workload, so a change to the workload never
 - Each claim that holds data declares a retention policy. The default keeps the data.
 - A removal of the app keeps its data. Only an explicit purge deletes data.
 
+One exception, for a limited time, is
+[agent-runtime on kore-nonprod](../../domains/agent-runtime/decisions/0363-agent-runtime-runs-on-kore-nonprod-as-a-platform-component-with-one-replica-for-a-limited-time.md).
+
 Part of the [Safety principles](README.md).

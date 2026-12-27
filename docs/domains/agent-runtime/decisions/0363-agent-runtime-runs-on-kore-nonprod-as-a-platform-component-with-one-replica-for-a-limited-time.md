@@ -1,0 +1,100 @@
+---
+status: accepted
+summary: "Three temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, it runs one replica, with Recreate and no disruption budget, and the claim of its records is in the workload release."
+date: 2026-12-23
+last-verified: 2026-12-23
+---
+
+# ADR 0363: agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time
+
+Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
+
+Refines: [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)
+
+## Context
+
+A Service record accepts only the components `frontend` and `bff`, so the golden
+path cannot deploy agent-runtime. The Substrate adapter of agent-runtime keeps
+its records in one directory, and only one instance can use that directory. The
+ticket
+[fix(agent-runtime): the Substrate adapter keeps its records through a restart](https://github.com/corekraft/kore/issues/8400)
+moved them there from memory.
+
+## Decision
+
+owner-main decided three exceptions on 2026-12-23. Each one applies to
+agent-runtime on kore-nonprod only.
+
+### A platform component installs the chart
+
+The component and its flag do not exist yet. The ticket
+[feat(agent-runtime): register the service in kore-nonprod with the flag off](https://github.com/corekraft/kore/issues/7369)
+adds them.
+
+- A platform component behind its own flag will install the chart of
+  agent-runtime. The flag will be off.
+- The component will have its own namespace.
+- The chart creates no namespace `agent-sandboxes` and grants no right on pods
+  or Secrets. Its one network policy is for the pod of the service.
+- The image will come by digest. The signature check of each other app image
+  will apply to its namespace.
+- The exception ends when the golden path can deploy a service component. The
+  ticket is [feat(app-release): the golden path deploys a service component with its own chart values, off](https://github.com/corekraft/kore/issues/8569).
+
+### The service runs one replica, with no rolling update and no budget
+
+The service does not follow three parts of
+[Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md):
+
+- It runs one replica, not two.
+- An update stops the old pod before the new pod starts (`Recreate`). No surge
+  pod starts.
+- It has no disruption budget.
+
+The reason is that only one instance can use the records.
+
+An update has these effects:
+
+- The API stops until the new pod is ready.
+- With Substrate, the records of the agent sandboxes stay on a retained volume of
+  the chart. The new pod reads them, so get, stop, the quota and the expiry sweep
+  still see the actors. No signed-in agent sandbox starts before this volume is
+  there. The platform component installs only that chart, a removal of the
+  release keeps the claim, and only a person deletes it.
+- The count against the limits of the node is in memory. The new pod does not
+  count the actors that started before the update.
+
+The service has no terminal route at this time. When it has one, an update
+closes each open terminal. Then do not update the service while a person is in a
+sign-in terminal.
+
+The exception ends when two instances can share the records. In each case it
+ends before the second lane moves to an agent sandbox, and before prod.
+
+The admission policy of the flag `workload-defaults-admission` does not read the
+namespace of this component. The policy matches only a namespace with the label
+`platform.kore.dev/activation-generation`. Only `kore app up` puts that
+label on a namespace. So the policy does not refuse the one replica or the
+missing budget, and it needs no exemption. A change that puts the label on
+this namespace adds an exemption first.
+
+### The volume of the records is in the workload release
+
+agent-runtime does not follow one part of
+[Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md).
+Its claim `agent-runtime-records` is in the workload chart, not in a resources
+release that is ready first. The reason: the platform component installs one
+chart. The data stays: the claim has `helm.sh/resource-policy: keep`, the class
+keeps the volume, and only a person deletes the claim. The exception ends when
+the golden path can deploy a service component, and in each case before prod.
+
+## Consequences
+
+- [It just works](../../../principles/platform/it-just-works.md) and
+  [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)
+  name this exception.
+- [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md)
+  names it too.
+- An update of agent-runtime on kore-nonprod is a short outage of its API, and
+  it loses the count against the limits of the node.
+- A later record supersedes this one when all three exceptions end.

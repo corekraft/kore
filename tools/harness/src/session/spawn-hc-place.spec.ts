@@ -13,7 +13,8 @@ import type { SessionRecord, SessionRegistry } from "./registry.js";
 import { reserve } from "./spawn-hc-place.js";
 import { isSessionClosed } from "./session-closed.js";
 import { sessionStuckStartFreesFor } from "./stuck-start-flag.js";
-import { place } from "./worktree.js";
+import { place, removeHint } from "./worktree.js";
+import { judgeKoreSetup } from "./judge-kore-setup.js";
 
 const opener = vi.hoisted(() => ({
   open: vi.fn<(deps: CliDeps) => Promise<SessionRegistry>>(),
@@ -23,6 +24,7 @@ vi.mock("./registry.js", () => ({ SessionRegistry: opener }));
 vi.mock("./worktree.js");
 vi.mock("./backend.js", () => ({ terminalsFor: vi.fn() }));
 vi.mock("./session-closed.js", () => ({ isSessionClosed: vi.fn() }));
+vi.mock("./judge-kore-setup.js", () => ({ judgeKoreSetup: vi.fn() }));
 vi.mock("./stuck-start-flag.js", () => ({
   sessionStuckStartFreesFor: vi.fn(),
 }));
@@ -44,6 +46,7 @@ beforeEach(() => {
   vi.mocked(mainRoot).mockResolvedValue("/main");
   vi.mocked(sessionStuckStartFreesFor).mockResolvedValue(false);
   vi.mocked(place).mockResolvedValue({ cwd: "/repo", left: "" });
+  vi.mocked(judgeKoreSetup).mockResolvedValue(undefined);
   terminals = new FakeTerminals();
   vi.mocked(terminalsFor).mockReturnValue(terminals);
 });
@@ -121,6 +124,41 @@ describe("reserve places the session and names the main checkout", () => {
       error:
         "Cannot find the main checkout to keep session state in. Run inside the repository or set KORE_ROOT to its root.",
     });
+  });
+});
+
+describe("reserve sets up the judge's kore CLI in the checkout it placed", () => {
+  it("runs the kore setup for a judge in the placed directory", async () => {
+    vi.mocked(judgeKoreSetup).mockResolvedValue(undefined);
+
+    await reserve(deps, {}, "pr7-judge", "judge");
+
+    expect(judgeKoreSetup).toHaveBeenCalledExactlyOnceWith(
+      deps,
+      "judge",
+      "/repo",
+    );
+  });
+
+  it("refuses a judge whose kore setup fails, naming the removal hint of its worktree", async () => {
+    const worktree = {
+      path: "/repo/.claude/worktrees/pr7-judge",
+      branch: "pr7-judge",
+    };
+    vi.mocked(place).mockResolvedValue({
+      cwd: worktree.path,
+      left: "",
+      worktree,
+    });
+    vi.mocked(judgeKoreSetup).mockResolvedValue(
+      "Building the kore CLI failed.",
+    );
+    vi.mocked(removeHint).mockReturnValue("HINT");
+
+    await expect(reserve(deps, {}, "pr7-judge", "judge")).resolves.toEqual({
+      error: "Building the kore CLI failed. HINT",
+    });
+    expect(removeHint).toHaveBeenCalledWith(worktree);
   });
 });
 

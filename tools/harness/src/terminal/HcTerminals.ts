@@ -60,6 +60,7 @@ function toTerminal(raw: HcTerminal): Terminal {
     state: raw.state,
     labels: { ...raw.labels },
     cwd: raw.cwd,
+    ...(raw.created_ms === undefined ? {} : { createdMs: raw.created_ms }),
     ...(typeof raw.name === "string" ? { name: raw.name } : {}),
     ...(typeof raw.parent === "string" ? { parent: raw.parent } : {}),
     ...(status === undefined ? {} : { status }),

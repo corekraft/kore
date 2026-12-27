@@ -1,7 +1,7 @@
 ---
 name: griller
 description: "Turns an idea or observation into reviewed tickets through grill-with-docs, to-spec and to-tickets, asking the answerer and advisor. Runs on the owner's machine or an agent host."
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 tools: Read, Grep, Glob, Bash, Skill
 disallowedTools: Edit, Write, NotebookEdit

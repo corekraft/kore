@@ -14,7 +14,10 @@ import {
   type ImmutabilityRecord,
 } from "./app-record-base.js";
 import { hostnameFileErrors, type HostnameCheck } from "./hostname-check.js";
-import { registrationPaths } from "./service-registrations.js";
+import {
+  registrationManifest,
+  registrationPaths,
+} from "./service-registrations.js";
 import { serviceReleaseSchema, serviceSpecSchema } from "./service-schema.js";
 
 export interface AppRecordCheck {
@@ -201,9 +204,7 @@ async function releaseWithoutSpecErrors(
       `${release.file}: the legacy registration ${registration} does not name the environment ${check.environment} in spec.environments; add ${check.environment} there, or add the spec file ${stem}.json beside the release file in ${servicesDirectory(check.environment)}`,
     ];
   }
-  const manifest: unknown = JSON.parse(
-    await readFile(join(check.root, registration), "utf8"),
-  );
+  const manifest = await registrationManifest(check.root, registration);
   return componentCrossErrors({
     releaseFile: release.file,
     specFile: registration,
@@ -228,9 +229,7 @@ async function namesEnvironment(
   file: string,
   environment: string,
 ): Promise<boolean> {
-  const manifest: unknown = JSON.parse(
-    await readFile(join(root, file), "utf8"),
-  );
+  const manifest = await registrationManifest(root, file);
   const spec = isRecord(manifest) ? manifest.spec : undefined;
   const environments = isRecord(spec) ? spec.environments : undefined;
   return Array.isArray(environments) && environments.includes(environment);

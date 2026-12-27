@@ -193,8 +193,7 @@ export const sendBackHelp: CommandHelp = {
       "The reason the writer reads, one or more sentences; it is trimmed and must not be empty. Give it with --reason or with --reason-file, not both.",
     "reason-file":
       "A file to read the reason from, by path; giving it together with --reason is refused.",
-    category:
-      "The category the send-back counts under, one of: declaration, pattern-mismatch, failed-check, conflict, missing-proof, rule-break, scope, wrong-statement, other.",
+    category: `The category the send-back counts under, one of: ${CATEGORY_LIST}.`,
     repo: "The owner/name of the repository whose PR is sent back, such as corekraft/undercurrent; without it, the main checkout's origin repository is named. For another repository (app mode) the reason is posted on that PR and no send-back event is recorded.",
   },
   operand: "The pull request number, a positive whole number.",

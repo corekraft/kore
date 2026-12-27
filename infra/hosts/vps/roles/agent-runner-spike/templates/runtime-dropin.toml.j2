@@ -1,0 +1,14 @@
+[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.'{{ item.handler }}']
+  runtime_type = '{{ item.runtime_type }}'
+{% if spike_runtime.kind == 'kata' %}
+  runtime_path = '{{ agent_runner_spike_kata_prefix }}/runtime-rs/bin/containerd-shim-kata-v2'
+  privileged_without_host_devices = true
+  pod_annotations = ['io.katacontainers.config.hypervisor.default_vcpus', 'io.katacontainers.config.hypervisor.default_memory']
+  container_annotations = ['io.kubernetes.container.terminationMessage*']
+{% endif %}
+
+[plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.'{{ item.handler }}'.options]
+{% if spike_runtime.kind == 'gvisor' %}
+  TypeUrl = 'io.containerd.runsc.v1.options'
+{% endif %}
+  ConfigPath = '{{ item.config }}'

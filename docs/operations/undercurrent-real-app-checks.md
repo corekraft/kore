@@ -109,14 +109,15 @@ Verify the signature of each image. Set the three variables first, then run the 
 export COMMIT="$(jq -r '.services.undercurrent.commit' .kore/state/environments/prod/app-images.lock.json)"
 export IMAGE="<the frontend or the bff reference from the lock, with its digest>"
 export SUBJECT="<the trusted subject that appSubjects names in the prod image policy>"
-cosign verify --certificate-identity "$SUBJECT" --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-github-workflow-repository corekraft/undercurrent --certificate-github-workflow-sha "$COMMIT" "$IMAGE"
+cosign verify --certificate-identity "$SUBJECT" --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-github-workflow-repository corekraft/kore --certificate-github-workflow-sha "$COMMIT" "$IMAGE"
 ```
 
 Expected result: exit status `0`, and no error line. The subject takes the form `https://github.com/corekraft/kore/.github/workflows/app-images.yml@<40 hex characters>`.
 
-- Verified by source: every flag in the command, from the [app image verify module](../../tools/kore/src/images/app-image-verify.ts). The module refuses any subject that does not match the form above.
+- Verified by source: every flag in the command except `--certificate-github-workflow-repository`, from the [app image verify module](../../tools/kore/src/images/app-image-verify.ts). The module refuses any subject that does not match the form above. The module takes the repository flag from the Service record, which names `corekraft/undercurrent`, so the module does not match this command for that flag.
 - Verified by source: the signing workflow `app-images.yml`, from the [app images workflow](../../.github/workflows/app-images.yml).
-- Assumption: the source repository is `corekraft/undercurrent`, from the Undercurrent record's `repository` field.
+- Assumption: the source repository is `corekraft/kore`, the repository of the signing workflow `app-images.yml`.
+- Live run, nonprod only: on the nonprod bff image, `corekraft/kore` passed and `corekraft/undercurrent` failed, with the subject in the nonprod image policy. No prod image has been run, so the repository value has no prod proof.
 
 ## Migrations
 

@@ -1,0 +1,158 @@
+- name: Check that the k3s binary exists before the pods of the devmapper classes are read
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: spike_devmapper_k3s_binary
+  check_mode: false
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Read the pods of each cluster with the RuntimeClass that it runs
+  ansible.builtin.command:
+    cmd: "k3s kubectl get pods -A -o 'jsonpath={range .items[*]}{.metadata.namespace}/{.metadata.name}={.spec.runtimeClassName}{\"\\n\"}{end}'"
+  register: spike_devmapper_pods
+  check_mode: false
+  changed_when: false
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+    - agent_runner_spike_devmapper_runtime_classes | length > 0
+    - spike_devmapper_k3s_binary.stat.exists
+
+- name: Fail when a pod runs with a RuntimeClass that the role marks as devmapper
+  ansible.builtin.assert:
+    that: spike_devmapper_pods_in_use | length == 0
+    fail_msg: "These pods run with a RuntimeClass of agent_runner_spike_devmapper_runtime_classes ({{ agent_runner_spike_devmapper_runtime_classes | join(', ') }}): {{ spike_devmapper_pods_in_use | join(', ') }}. Delete the pods with k3s kubectl delete pod, then run the role again."
+    quiet: true
+  vars:
+    spike_devmapper_pods_in_use: "{{ spike_devmapper_pods.stdout_lines | select('match', '.*=(' ~ (agent_runner_spike_devmapper_runtime_classes | join('|')) ~ ')$') | list }}"
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+    - agent_runner_spike_devmapper_runtime_classes | length > 0
+    - spike_devmapper_k3s_binary.stat.exists
+
+- name: Read the open count of the devmapper pool
+  ansible.builtin.command:
+    cmd: "dmsetup info --columns --noheadings --options open {{ agent_runner_spike_devmapper_pool }}"
+  register: spike_devmapper_pool_info
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Fail when the devmapper pool is in use
+  ansible.builtin.assert:
+    that: spike_devmapper_pool_info.rc != 0 or (spike_devmapper_pool_info.stdout | trim | int) == 0
+    fail_msg: "The pool {{ agent_runner_spike_devmapper_pool }} is in use: dmsetup shows {{ spike_devmapper_pool_info.stdout | trim }} open users. Delete the pods that run on the devmapper snapshotter, remove their images and snapshots with k3s ctr, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Read the loop devices that belong to the two files of the pool
+  ansible.builtin.command:
+    cmd: "losetup --associated {{ agent_runner_spike_devmapper_dir }}/{{ item }} --noheadings --output NAME"
+  loop:
+    - data.img
+    - metadata.img
+  register: spike_devmapper_loops
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Stat the unit of the devmapper pool
+  ansible.builtin.stat:
+    path: /etc/systemd/system/kore-agent-runner-spike-devmapper.service
+  register: spike_devmapper_unit_file
+  check_mode: false
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Stop and disable the unit of the devmapper pool
+  ansible.builtin.systemd:
+    name: kore-agent-runner-spike-devmapper.service
+    state: stopped
+    enabled: false
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+    - spike_devmapper_unit_file.stat.exists
+
+- name: Remove the unit of the devmapper pool
+  ansible.builtin.file:
+    path: /etc/systemd/system/kore-agent-runner-spike-devmapper.service
+    state: absent
+  register: spike_devmapper_unit_removed
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Reload systemd when the unit of the devmapper pool was removed
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+    - spike_devmapper_unit_removed.changed
+
+- name: Remove the script of the devmapper pool
+  ansible.builtin.file:
+    path: /usr/local/sbin/kore-agent-runner-spike-devmapper
+    state: absent
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Remove the file that loads the modules of the devmapper pool at each boot
+  ansible.builtin.file:
+    path: /etc/modules-load.d/kore-agent-runner-spike-devmapper.conf
+    state: absent
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Remove the containerd drop-in of the devmapper snapshotter
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_dropin_dir }}/20-devmapper.toml"
+    state: absent
+  notify: Restart k3s of the agent runner spike
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Restart k3s before the pool is removed
+  ansible.builtin.meta: flush_handlers
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Remove the devmapper pool
+  ansible.builtin.command:
+    cmd: "dmsetup remove {{ agent_runner_spike_devmapper_pool }}"
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+    - spike_devmapper_pool_info.rc == 0
+
+- name: Detach each loop device that belongs to the two files of the pool
+  ansible.builtin.command:
+    cmd: "losetup --detach {{ item }}"
+  loop: "{{ spike_devmapper_loops.results | map(attribute='stdout_lines') | flatten }}"
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)
+
+- name: Remove the folder of the devmapper pool with its two files
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_devmapper_dir }}"
+    state: absent
+  when:
+    - agent_runner_spike_devmapper_remove | bool
+    - not (agent_runner_spike_devmapper | bool)

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { tierDollarsIn, type WriterDollars } from "./writer-attribution.js";
+import {
+  tiersDollarsIn,
+  tierDollarsIn,
+  type WriterDollars,
+} from "./writer-attribution.js";
 
 const HAIKU = "claude-haiku-5-5";
 const SONNET = "claude-sonnet-5-5";
+const SONNET_6 = "claude-sonnet-5-6";
 
 const dollars = (
   changes: WriterDollars["changes"],
@@ -66,6 +71,29 @@ describe("tier dollars: a tier's all-in cost per merged change", () => {
         HAIKU,
       ),
     ).toBeNull();
+  });
+});
+
+describe("tiers dollars: several tiers read as one", () => {
+  it("reads the changes of every tier it is given as one tier, so Sonnet 5.5 and Sonnet 5.6 writers form one Sonnet tier", () => {
+    const r = tiersDollarsIn(
+      dollars([
+        { number: 100, tier: SONNET, writer: 2, reviewer: 0, unpriced: [] },
+        { number: 101, tier: SONNET_6, writer: 4, reviewer: 0, unpriced: [] },
+        { number: 102, tier: SONNET_6, writer: 6, reviewer: 0, unpriced: [] },
+        { number: 103, tier: HAIKU, writer: 9, reviewer: 0, unpriced: [] },
+      ]),
+      [SONNET, SONNET_6],
+    );
+
+    expect(r).toEqual({
+      writer: 4,
+      reviewer: 0,
+      judge: 0,
+      orchestrate: 0,
+      allIn: 4,
+      median: 4,
+    });
   });
 });
 

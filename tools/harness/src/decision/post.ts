@@ -8,7 +8,7 @@ import {
   type Sender,
 } from "../sender/index.js";
 import { DecisionError } from "./decision.js";
-import { modelOf } from "./post-brief.js";
+import { modelOf, sameModelFamily } from "./post-brief.js";
 import {
   briefDigest,
   parseWriterMarker,
@@ -85,9 +85,9 @@ export async function postVerdict(
       `Brief #${issue} carries no writer marker naming its model, so no verdict can be checked against the model that wrote it. Only a brief filed with \`harness decision post brief\` carries one, so this brief cannot be tested.`,
     );
   }
-  if (author.model === writer.model) {
+  if (sameModelFamily(author.model, writer.model)) {
     throw new DecisionError(
-      `The verdict's model equals the brief's model (${writer.model}), so the verdict is refused: a challenger runs on a different model from the researcher. Spawn the challenger on another model with \`harness session spawn --model\`, then rerun.`,
+      `The verdict's model (${writer.model}) is in the same model family as the brief's model (${author.model}), so the verdict is refused: a challenger runs on a different model family from the researcher. Spawn the challenger on another model with \`harness session spawn --model\`, then rerun.`,
     );
   }
   if (author.session === writer.session) {

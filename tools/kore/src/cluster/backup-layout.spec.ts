@@ -5,6 +5,7 @@ import {
   backupStamp,
   ledgerObject,
   parseBackupObject,
+  serviceBackupObject,
 } from "./backup-layout.js";
 
 const target = {
@@ -90,6 +91,65 @@ test("a key that backupObject could not have written is refused before anything 
   for (const key of refused) {
     expect(() => parseBackupObject(key, "vps")).toThrow(
       `"${key}" is not an object the vps backup target holds; use the key the backup printed, <environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`,
+    );
+  }
+});
+
+const serviceTarget = {
+  organization: "corekraft",
+  suborganization: "platform",
+  service: "flagger",
+  environment: "nonprod",
+  database: "flag-service-db",
+};
+const serviceKey =
+  "corekraft/platform/svc/flagger/environment=nonprod/database=flag-service-db/date=2026-11-23/2026-11-23T04-05-06Z.sql.age";
+
+test("a backup with a service path lives under its organization, suborganization and service, then under Hive partitions that end in the UTC day", () => {
+  expect(serviceBackupObject(serviceTarget, "2026-11-23T04-05-06Z")).toEqual({
+    object: serviceKey,
+    file: "2026-11-23T04-05-06Z.sql.age",
+    manifest: `${serviceKey}${MANIFEST_SUFFIX}`,
+  });
+});
+
+test("a service path refuses a part that could leave its prefix or add a partition, and names the part", () => {
+  for (const [label, value] of [
+    ["organization", "../other"],
+    ["suborganization", ""],
+    ["service", "a/b"],
+    ["database", "x=y"],
+  ] as const) {
+    expect(() =>
+      serviceBackupObject(
+        { ...serviceTarget, [label]: value },
+        "2026-11-23T04-05-06Z",
+      ),
+    ).toThrow(`invalid backup name "${value}" for ${label}`);
+  }
+});
+
+test("a key with a service path reads back into its parts", () => {
+  expect(parseBackupObject(serviceKey, "nonprod")).toEqual({
+    ...serviceTarget,
+    file: "2026-11-23T04-05-06Z.sql.age",
+    object: serviceKey,
+    manifest: `${serviceKey}${MANIFEST_SUFFIX}`,
+  });
+});
+
+test("a service path key of another environment, another day than its file, or another shape is refused, and the message names both layouts", () => {
+  const refused = [
+    serviceKey.replace("environment=nonprod", "environment=prod"),
+    serviceKey.replace("date=2026-11-23", "date=2026-11-22"),
+    serviceKey.replace("/svc/", "/app/"),
+    serviceKey.replace("database=", "db="),
+    serviceKey.replace("corekraft/", "../"),
+    `${serviceKey}/more`,
+  ];
+  for (const key of refused) {
+    expect(() => parseBackupObject(key, "nonprod")).toThrow(
+      "<organization>/<suborganization>/svc/<service>/environment=<environment>/database=<database>/date=<YYYY-MM-DD>/<UTC timestamp>.sql.age",
     );
   }
 });

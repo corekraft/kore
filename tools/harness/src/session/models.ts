@@ -8,9 +8,17 @@ const MODELS: Readonly<Record<string, KnownModel>> = {
     name: "Fable 5.2",
     pattern: /(?<![\w.])Fable 5\.2(?![\w.])/,
   },
+  "claude-opus-5-6": {
+    name: "Opus 5.6",
+    pattern: /(?<![\w.])Opus 5\.6(?![\w.])/,
+  },
   "claude-opus-5-5": {
     name: "Opus 5.5",
     pattern: /(?<![\w.])Opus 5\.5(?![\w.])/,
+  },
+  "claude-sonnet-5-6": {
+    name: "Sonnet 5.6",
+    pattern: /(?<![\w.])Sonnet 5\.6(?![\w.])/,
   },
   "claude-sonnet-5-5": {
     name: "Sonnet 5.5",

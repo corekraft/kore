@@ -1,0 +1,309 @@
+package dev.kore.credentialprovider
+
+import com.sun.net.httpserver.HttpServer
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.net.Authenticator
+import java.net.CookieHandler
+import java.net.InetSocketAddress
+import java.net.ProxySelector
+import java.net.ServerSocket
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import java.time.Instant
+import java.util.Optional
+import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLParameters
+
+private class ClientFault : RuntimeException("the client has a fault")
+
+private class FaultingClient : HttpClient() {
+    override fun cookieHandler(): Optional<CookieHandler> = Optional.empty()
+    override fun connectTimeout(): Optional<Duration> = Optional.empty()
+    override fun followRedirects(): HttpClient.Redirect = HttpClient.Redirect.NEVER
+    override fun proxy(): Optional<ProxySelector> = Optional.empty()
+    override fun sslContext(): SSLContext = SSLContext.getDefault()
+    override fun sslParameters(): SSLParameters = SSLParameters()
+    override fun authenticator(): Optional<Authenticator> = Optional.empty()
+    override fun version(): HttpClient.Version = HttpClient.Version.HTTP_1_1
+    override fun executor(): Optional<Executor> = Optional.empty()
+
+    override fun <T> send(request: HttpRequest, responseBodyHandler: HttpResponse.BodyHandler<T>): HttpResponse<T> =
+        throw ClientFault()
+
+    override fun <T> sendAsync(
+        request: HttpRequest,
+        responseBodyHandler: HttpResponse.BodyHandler<T>,
+    ): CompletableFuture<HttpResponse<T>> = CompletableFuture.failedFuture(ClientFault())
+
+    override fun <T> sendAsync(
+        request: HttpRequest,
+        responseBodyHandler: HttpResponse.BodyHandler<T>,
+        pushPromiseHandler: HttpResponse.PushPromiseHandler<T>?,
+    ): CompletableFuture<HttpResponse<T>> = CompletableFuture.failedFuture(ClientFault())
+}
+
+class GrantsWorkerGrantsTest {
+    private lateinit var server: HttpServer
+
+    @Volatile
+    private var askedQuery: String? = null
+
+    @Volatile
+    private var askedAuthorization: String? = null
+
+    private val release = CountDownLatch(1)
+
+    @BeforeEach
+    fun start() {
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.start()
+    }
+
+    @AfterEach
+    fun stop() {
+        release.countDown()
+        server.stop(0)
+    }
+
+    private fun answer(status: Int, body: String = "", location: String? = null) {
+        server.createContext("/api/v1/worker-identities") { exchange ->
+            askedQuery = exchange.requestURI.rawQuery
+            askedAuthorization = exchange.requestHeaders.getFirst("Authorization")
+            location?.let { exchange.responseHeaders.add("Location", it) }
+            val bytes = body.toByteArray()
+            exchange.sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
+            if (bytes.isNotEmpty()) exchange.responseBody.use { it.write(bytes) }
+            exchange.close()
+        }
+    }
+
+    private fun grants(bearerToken: () -> String? = { null }) =
+        GrantsWorkerGrants(java.net.URI.create("http://127.0.0.1:${server.address.port}/"), bearerToken)
+
+    private fun activeBody(state: String = "active") =
+        """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
+            """"expiresAt":"2026-12-22T11:00:00Z","state":"$state"}"""
+
+    @Test
+    fun `reads the worker identity of an active sandbox`() {
+        answer(200, activeBody())
+
+        val identity = grants().findBySandbox("alpha")!!
+
+        assertEquals("worker-alpha", identity.workerIdentityId)
+        assertEquals("acme", identity.suborg)
+        assertEquals(setOf("payments"), identity.secretNames)
+        assertEquals(Instant.parse("2026-12-22T11:00:00Z"), identity.endsAt)
+        assertFalse(identity.revoked)
+    }
+
+    @Test
+    fun `asks Grants for the named sandbox and sends the bearer token`() {
+        answer(200, activeBody())
+        val token = "token-${UUID.randomUUID()}"
+
+        grants { token }.findBySandbox("alpha")
+
+        assertEquals("sandboxId=alpha", askedQuery)
+        assertEquals("Bearer $token", askedAuthorization)
+    }
+
+    @Test
+    fun `returns no identity for a sandbox Grants does not know`() {
+        answer(404, """{"message":"No worker identity has sandbox id `alpha`."}""")
+
+        assertNull(grants().findBySandbox("alpha"))
+    }
+
+    @Test
+    fun `maps a revoked identity to revoked with no live secret names`() {
+        answer(200, activeBody("revoked"))
+
+        val identity = grants().findBySandbox("alpha")!!
+
+        assertTrue(identity.revoked)
+        assertEquals("worker-alpha", identity.workerIdentityId)
+        assertEquals(emptySet<String>(), identity.secretNames)
+    }
+
+    @Test
+    fun `maps an expired identity to revoked with no live secret names`() {
+        answer(
+            200,
+            """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
+                """"expiresAt":"2026-12-22T09:00:00Z","state":"expired"}""",
+        )
+
+        val identity = grants().findBySandbox("alpha")!!
+
+        assertTrue(identity.revoked)
+        assertEquals(emptySet<String>(), identity.secretNames)
+    }
+
+    @Test
+    fun `maps a state it does not know to revoked with no live secret names`() {
+        answer(200, activeBody("suspended"))
+
+        val identity = grants().findBySandbox("alpha")!!
+
+        assertTrue(identity.revoked)
+        assertEquals(emptySet<String>(), identity.secretNames)
+    }
+
+    @Test
+    fun `fails on a redirect instead of following it`() {
+        var followed = false
+        server.createContext("/elsewhere") { exchange ->
+            followed = true
+            val bytes = activeBody().toByteArray()
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+            exchange.close()
+        }
+        answer(302, location = "http://127.0.0.1:${server.address.port}/elsewhere")
+
+        assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+        assertFalse(followed)
+    }
+
+    @Test
+    fun `refuses an answer with no state, so it is not read as a revoked identity`() {
+        answer(
+            200,
+            """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
+                """"expiresAt":"2026-12-22T11:00:00Z"}""",
+        )
+
+        assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `fails as a port failure when the answer stalls after its headers`() {
+        server.createContext("/api/v1/worker-identities") { exchange ->
+            exchange.sendResponseHeaders(200, 1000)
+            exchange.responseBody.write("{".toByteArray())
+            exchange.responseBody.flush()
+            release.await(10, TimeUnit.SECONDS)
+            exchange.close()
+        }
+        val started = System.nanoTime()
+
+        val failure = assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(8))
+        assertTrue(failure.message!!.contains("did not finish answering"))
+    }
+
+    @Test
+    fun `passes a runtime fault of the exchange on, so it never gives an identity`() {
+        val client = FaultingClient()
+
+        assertThrows(ClientFault::class.java) {
+            GrantsWorkerGrants(java.net.URI.create("http://127.0.0.1:9/"), http = client).findBySandbox("alpha")
+        }
+    }
+
+    @Test
+    fun `a failed read is a port failure`() {
+        answer(302, location = "http://127.0.0.1:9/elsewhere")
+
+        assertThrows(PortFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `fails as a port failure when Grants cannot be reached`() {
+        val closed = ServerSocket(0).use { it.localPort }
+        val unreachable = GrantsWorkerGrants(java.net.URI.create("http://127.0.0.1:$closed/"))
+
+        assertThrows(PortFailure::class.java) { unreachable.findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `fails with a fail-closed answer when Grants answers a body that is not an identity`() {
+        answer(200, "not json")
+
+        assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `names the token variable when Grants refuses the token`() {
+        answer(401, """{"message":"unauthorized"}""")
+
+        val failure = assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+
+        assertTrue(failure.fix!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE"))
+    }
+
+    @Test
+    fun `names the token variable when the token file cannot be read`() {
+        answer(200, activeBody())
+        val settings = GrantsSettings.from(
+            mapOf(
+                GrantsSettings.URL to "http://127.0.0.1:${server.address.port}/",
+                GrantsSettings.TOKEN_FILE to "/no/such/directory/token",
+            ),
+        )
+
+        val failure = assertThrows(GrantsFailure::class.java) { settings.workerGrants().findBySandbox("alpha") }
+
+        assertTrue(failure.fix!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE"))
+    }
+
+    @Test
+    fun `refuses a token that is not a header value, and leaves the token out of the failure`() {
+        val token = "bad\ntoken-${UUID.randomUUID()}"
+
+        val failure = assertThrows(GrantsFailure::class.java) { grants { token }.findBySandbox("alpha") }
+
+        assertFalse(failure.message!!.contains("token-"))
+        assertFalse(failure.fix!!.contains("token-"))
+        assertTrue(failure.fix!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE"))
+        assertNull(askedQuery)
+    }
+
+    @Test
+    fun `refuses an active identity with no worker identity id, so no secret is released`() {
+        answer(
+            200,
+            """{"suborg":"acme","secrets":["payments"],"expiresAt":"2026-12-22T11:00:00Z","state":"active"}""",
+        )
+
+        assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `refuses an identity whose secret names are not a list of names`() {
+        answer(
+            200,
+            """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":"payments",""" +
+                """"expiresAt":"2026-12-22T11:00:00Z","state":"active"}""",
+        )
+
+        assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `refuses an identity whose end time is not an instant`() {
+        answer(
+            200,
+            """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
+                """"expiresAt":"next week","state":"active"}""",
+        )
+
+        assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+}

@@ -16,6 +16,7 @@ import {
 } from "../judge/index.js";
 import {
   bundleMainRoot,
+  modelFamilyOf,
   type Command,
   type CommandContext,
 } from "../runtime/index.js";
@@ -157,10 +158,12 @@ function coversOf(
       `PR #${pr} was written in part by session ${challenger.session}, so its verdict must come from another session. Spawn a new challenger with \`harness session spawn --model\`, then rerun.`,
     );
   }
-  const covers = models.filter((model) => model !== challenger.model);
+  const covers = models.filter(
+    (model) => modelFamilyOf(model) !== modelFamilyOf(challenger.model),
+  );
   if (covers.length === 0) {
     throw new JudgeError(
-      `PR #${pr} was written only on ${challenger.model}, so a challenger on ${challenger.model} covers none of it. Spawn a challenger on another model with \`harness session spawn --model\`, then rerun.`,
+      `PR #${pr} was written only in the model family of ${challenger.model}, so a challenger on ${challenger.model} covers none of it. Spawn a challenger on a model in another model family with \`harness session spawn --model\`, then rerun.`,
     );
   }
   return covers;

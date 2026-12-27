@@ -1,3 +1,4 @@
+import { checkCapabilityLine } from "../capability/index.js";
 import {
   gateActivation,
   gateNone,
@@ -8,6 +9,8 @@ import {
 export type Audit = { ok: true } | { ok: false; reason: string };
 
 export type Friction = "none-declared" | "pattern-false";
+
+export type KnownCapabilities = ReadonlyMap<string, ReadonlySet<string>>;
 
 const SAFETY_LINE = /^Safety pattern:/i;
 
@@ -21,6 +24,7 @@ export function auditDeclaration(
   body: string,
   noneOn = false,
   activationOn = false,
+  known?: KnownCapabilities,
 ): Audit {
   const declaration = gateActivation(
     gateNone(parseDeclaration(body), noneOn),
@@ -31,9 +35,14 @@ export function auditDeclaration(
   }
   const lines = visibleLinesOf(body);
   const found = lines.findIndex((line) => SAFETY_LINE.test(line));
-  return found >= 0 && found === lines.length - 1
-    ? { ok: true }
-    : { ok: false, reason: notLastReason(lines.slice(found + 1)) };
+  if (found < 0 || found !== lines.length - 1) {
+    return { ok: false, reason: notLastReason(lines.slice(found + 1)) };
+  }
+  if (known === undefined) {
+    return { ok: true };
+  }
+  const capability = checkCapabilityLine(visibleOf(body), known);
+  return capability.ok ? { ok: true } : { ok: false, reason: capability.error };
 }
 
 export type Moved = { ok: true; body: string } | { ok: false; reason: string };

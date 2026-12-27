@@ -1,0 +1,105 @@
+- name: Look up each command that the devmapper step runs
+  ansible.builtin.command:
+    cmd: "which {{ item }}"
+  loop:
+    - dmsetup
+    - losetup
+    - truncate
+    - modprobe
+  register: spike_devmapper_commands
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: agent_runner_spike_devmapper | bool
+
+- name: Fail when a command of the devmapper step is absent
+  ansible.builtin.assert:
+    that: item.rc == 0
+    fail_msg: "{{ item.item }} is not installed on this host, and the role installs nothing. Install the package that holds {{ item.item }} with apt (the package of dmsetup is dmsetup, of losetup util-linux, of truncate coreutils, of modprobe kmod), then run the role again."
+    quiet: true
+  loop: "{{ spike_devmapper_commands.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: agent_runner_spike_devmapper | bool
+
+- name: Load the modules of the devmapper pool at each boot
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/kore-agent-runner-spike-devmapper.conf
+    content: "loop\ndm_thin_pool\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: agent_runner_spike_devmapper | bool
+
+- name: Load the modules of the devmapper pool now
+  ansible.builtin.command:
+    cmd: "modprobe {{ item }}"
+    creates: "/sys/module/{{ item }}"
+  loop:
+    - loop
+    - dm_thin_pool
+  when: agent_runner_spike_devmapper | bool
+
+- name: Create the folder of the devmapper pool
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_devmapper_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: agent_runner_spike_devmapper | bool
+
+- name: Write the script that creates the devmapper pool
+  ansible.builtin.template:
+    src: devmapper.sh.j2
+    dest: /usr/local/sbin/kore-agent-runner-spike-devmapper
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_runner_spike_devmapper | bool
+
+- name: Write the unit that creates the devmapper pool before k3s
+  ansible.builtin.template:
+    src: devmapper.service.j2
+    dest: /etc/systemd/system/kore-agent-runner-spike-devmapper.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: spike_devmapper_unit
+  when: agent_runner_spike_devmapper | bool
+
+- name: Create the files, the loop devices and the pool when they are absent
+  ansible.builtin.command:
+    cmd: /usr/local/sbin/kore-agent-runner-spike-devmapper
+  register: spike_devmapper_run
+  changed_when: "'no change' not in spike_devmapper_run.stdout"
+  when: agent_runner_spike_devmapper | bool
+
+- name: Create the drop-in folder of the k3s containerd
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_dropin_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_runner_spike_devmapper | bool
+
+- name: Write the containerd drop-in of the devmapper snapshotter
+  ansible.builtin.template:
+    src: devmapper-dropin.toml.j2
+    dest: "{{ agent_runner_spike_dropin_dir }}/20-devmapper.toml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart k3s of the agent runner spike
+  when: agent_runner_spike_devmapper | bool
+
+- name: Enable and start the unit of the devmapper pool
+  ansible.builtin.systemd:
+    name: kore-agent-runner-spike-devmapper.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  when:
+    - agent_runner_spike_devmapper | bool
+    - not (ansible_check_mode and spike_devmapper_unit.changed)

@@ -1,0 +1,13 @@
+apiVersion: platform.kore.dev/v1alpha1
+kind: PostgreSQLInstance
+metadata:
+  name: grants-db
+  labels:
+    app.kubernetes.io/part-of: grants
+    platform.kore.dev/retention: {{ .Values.database.retentionPolicy | quote }}
+spec:
+  serviceClass: development
+  storageSize: {{ .Values.database.storageSize | quote }}
+  compatibilityVersion: {{ .Values.database.compatibilityVersion }}
+  connectionSecretName: {{ .Values.database.connectionSecretName | quote }}
+  retentionPolicy: {{ .Values.database.retentionPolicy | quote }}

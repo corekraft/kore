@@ -1,0 +1,5 @@
+[plugins.'io.containerd.snapshotter.v1.devmapper']
+  pool_name = '{{ agent_runner_spike_devmapper_pool }}'
+  root_path = '{{ agent_runner_spike_devmapper_dir }}/snapshotter'
+  base_image_size = '{{ agent_runner_spike_devmapper_base_image_size }}'
+  async_remove = false

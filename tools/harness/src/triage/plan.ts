@@ -1,3 +1,4 @@
+import { checkCapabilityLine } from "../capability/index.js";
 import { SHAPES } from "../plan/index.js";
 
 export const NEEDS_TRIAGE = "needs-triage";
@@ -17,6 +18,11 @@ export interface TriageIssue {
   readonly title: string;
   readonly body: string;
   readonly labels: readonly string[];
+}
+
+export interface TriageCapability {
+  readonly on: boolean;
+  readonly known: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 export interface TriagePlan {
@@ -52,6 +58,22 @@ function counted(kind: string, count: number): string[] {
 }
 
 export type Kind = "shape" | "product";
+
+function capabilityReason(
+  body: string,
+  capability: TriageCapability | undefined,
+): string[] {
+  if (capability?.on !== true) {
+    return [];
+  }
+  const checked = checkCapabilityLine(body, capability.known);
+  if (checked.ok) {
+    return [];
+  }
+  return [
+    `its Capability line is not valid: ${checked.error.replace(/\.$/, "")}`,
+  ];
+}
 
 function labelled(issue: TriageIssue, prefix: string): string[] {
   return issue.labels.filter((label) => label.startsWith(prefix));
@@ -99,6 +121,7 @@ export function planTriage(
   rejected = false,
   proposed: readonly string[] = [],
   charterOn = false,
+  capability?: TriageCapability,
 ): TriagePlan {
   const has = (label: string) => issue.labels.includes(label);
   const labels = { ...issue, labels: [...issue.labels, ...proposed] };
@@ -131,6 +154,7 @@ export function planTriage(
     ...HELD.filter(has).map((label) => `it is labelled ${label}`),
     ...counted("shape", shapes.length + shape.length),
     ...counted("product", products.length),
+    ...capabilityReason(issue.body, capability),
   ];
   if (reasons.length > 0) {
     return {

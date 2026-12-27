@@ -1,9 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parseRecord } from "../config/index.js";
 
 export interface ServiceSourceRepository {
   file: string;
   repository: string;
+  signingRepository: string;
 }
 
 const repositoryPattern = /^github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
@@ -39,25 +41,32 @@ async function readRecord(file: string): Promise<string | undefined> {
   }
 }
 
-function sourceRepositoryOf(
+async function sourceRepositoryOf(
   file: string,
   contents: string,
-): ServiceSourceRepository {
-  let record: { spec?: { repository?: unknown } } | null;
-  try {
-    record = JSON.parse(contents) as typeof record;
-  } catch {
-    throw new Error(
-      `Service record ${file} is not valid JSON; correct the file, then set spec.repository to ${repositoryForm}`,
-    );
-  }
+): Promise<ServiceSourceRepository> {
+  const record = (await parseRecord(file, contents)) as {
+    spec?: { repository?: unknown; signingRepository?: unknown };
+  } | null;
   const repository = record?.spec?.repository;
   if (typeof repository !== "string" || !repositoryPattern.test(repository)) {
     throw new Error(
       `Service record ${file} has no spec.repository of the form ${repositoryForm}; set spec.repository to the app's source repository in that form`,
     );
   }
-  return { file, repository };
+  const signingRepository = record?.spec?.signingRepository;
+  if (signingRepository === undefined) {
+    return { file, repository, signingRepository: repository };
+  }
+  if (
+    typeof signingRepository !== "string" ||
+    !repositoryPattern.test(signingRepository)
+  ) {
+    throw new Error(
+      `Service record ${file} has no spec.signingRepository of the form ${repositoryForm}; set spec.signingRepository to the repository that signs the app's images in that form, or remove the field so the signing repository is spec.repository`,
+    );
+  }
+  return { file, repository, signingRepository };
 }
 
 export async function readServiceSourceRepository(

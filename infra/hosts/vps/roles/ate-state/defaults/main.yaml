@@ -1,0 +1,8 @@
+ate_state_volume: false
+ate_state_remove: false
+ate_state_device: ""
+ate_state_size_gib: 30
+ate_state_label: ate-state
+ate_state_dir: /var/lib/ate
+ate_state_unit: var-lib-ate.mount
+ate_state_unit_dir: /etc/systemd/system

@@ -3,7 +3,7 @@ export const JUDGE_LABEL = "judge-ready";
 export const JUDGE_DEFAULTS_PATH =
   "infra/hosts/vps/roles/judge/defaults/main.yaml";
 export const JUDGE_REPOSITORY = "corekraft/kore";
-export const QUEUE_REPOSITORIES = [JUDGE_REPOSITORY, "corekraft/undercurrent"];
+export const QUEUE_REPOSITORIES = [JUDGE_REPOSITORY];
 
 export interface Candidate {
   readonly repo: string;

@@ -5,6 +5,8 @@ import tools.jackson.databind.JsonNode
 private val forbiddenFragments =
     listOf("ghp_", "github_pat_", "-----BEGIN", "/home/", "/Users/", "~/")
 
+internal fun containsRedaction(text: String): Boolean = forbiddenFragments.any { text.contains(it) }
+
 fun findSecrets(node: JsonNode): List<String> {
     val found = mutableListOf<String>()
     collectSecrets(node, "", found)
@@ -18,7 +20,7 @@ private fun collectSecrets(
 ) {
     when {
         node.isString -> {
-            if (forbiddenFragments.any { node.asString().contains(it) }) found += pointer
+            if (containsRedaction(node.asString())) found += pointer
         }
 
         node.isObject -> {
@@ -37,4 +39,4 @@ private fun collectSecrets(
     }
 }
 
-private fun escapePointerToken(key: String): String = key.replace("~", "~0").replace("/", "~1")
+internal fun escapePointerToken(key: String): String = key.replace("~", "~0").replace("/", "~1")

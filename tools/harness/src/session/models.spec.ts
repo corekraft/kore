@@ -8,6 +8,28 @@ describe("modelOnScreen", () => {
     });
   });
 
+  it("verifies an Opus 5.6 pane, and names an Opus 5.5 pane as a mismatch for it", () => {
+    expect(displayName("claude-opus-5-6")).toBe("Opus 5.6");
+    expect(modelOnScreen("claude-opus-5-6", "x Opus 5.6 · Max")).toEqual({
+      status: "verified",
+    });
+    expect(modelOnScreen("claude-opus-5-6", "Opus 5.5")).toEqual({
+      status: "mismatch",
+      seen: "Opus 5.5",
+    });
+  });
+
+  it("verifies a Sonnet 5.6 pane, and names a Sonnet 5.5 pane as a mismatch for it", () => {
+    expect(displayName("claude-sonnet-5-6")).toBe("Sonnet 5.6");
+    expect(modelOnScreen("claude-sonnet-5-6", "x Sonnet 5.6 · High")).toEqual({
+      status: "verified",
+    });
+    expect(modelOnScreen("claude-sonnet-5-6", "Sonnet 5.5")).toEqual({
+      status: "mismatch",
+      seen: "Sonnet 5.5",
+    });
+  });
+
   it("reports another known model as a mismatch naming it", () => {
     expect(modelOnScreen("claude-opus-5-5", "Haiku 5.5")).toEqual({
       status: "mismatch",

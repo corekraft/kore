@@ -247,7 +247,7 @@ describe("the decision-brief definitions (ADR 0191, plan 18)", () => {
   });
 
   it("declares the product lead on Sonnet at high, starting roles through hc and judges through session spawn", () => {
-    expect(found("product-lead").model).toBe("claude-sonnet-5-5");
+    expect(found("product-lead").model).toBe("claude-sonnet-5-6");
     expect(found("product-lead").effort).toBe("high");
     expect(body("product-lead")).toContain("hc run --bg");
     expect(body("product-lead")).toContain("session spawn --role judge");
@@ -255,7 +255,7 @@ describe("the decision-brief definitions (ADR 0191, plan 18)", () => {
   });
 
   it("declares the challenger on Sonnet at high, never Opus", () => {
-    expect(found("challenger").model).toBe("claude-sonnet-5-5");
+    expect(found("challenger").model).toBe("claude-sonnet-5-6");
     expect(found("challenger").effort).toBe("high");
   });
 
@@ -308,7 +308,7 @@ describe("the judgment definition", () => {
   const found = () => parseDefinition(body());
 
   it("declares Sonnet at high, as the owner directed on #873 (ADR 0121)", () => {
-    expect(found().model).toBe("claude-sonnet-5-5");
+    expect(found().model).toBe("claude-sonnet-5-6");
     expect(found().effort).toBe("high");
   });
 

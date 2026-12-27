@@ -4,12 +4,19 @@ import {
   freshnessRecordOf,
   type DrillStatusSource,
 } from "./backup-freshness.js";
-import { backupObject, backupStamp } from "./backup-layout.js";
+import {
+  backupObject,
+  backupStamp,
+  serviceBackupObject,
+  type BackupObject,
+  type ServicePath,
+} from "./backup-layout.js";
 import {
   buildBackupManifest,
   type BackupManifest,
   type BackupTargetKind,
 } from "./backup-manifest.js";
+import { ownTargetOf, type OwnTarget } from "./backup-database-target.js";
 import { backupRecipients } from "./backup-recipients.js";
 import type { ObjectStore } from "./backup-s3.js";
 import type { DumpResult } from "./backup-tools.js";
@@ -19,6 +26,7 @@ export interface BackupJob {
   namespace: string;
   cluster: string;
   database: string;
+  servicePath?: ServicePath | undefined;
   kind: BackupTargetKind;
   canary: boolean;
   recipients: readonly string[];
@@ -47,6 +55,7 @@ export interface BatchDatabase {
   postgresDatabase: string;
   host: string;
   user: string;
+  ownTarget?: OwnTarget | undefined;
   drillRecipient?: string | undefined;
 }
 
@@ -104,6 +113,7 @@ function batchDatabaseOf(entry: unknown, index: number): BatchDatabase {
     postgresDatabase: field("postgresDatabase"),
     host: field("host"),
     user: field("user"),
+    ownTarget: ownTargetOf(entry, index),
     drillRecipient: drillRecipientOf(entry, index),
   };
 }
@@ -179,6 +189,29 @@ export async function runBackupBatch(
   return batch;
 }
 
+function objectOf(job: BackupJob): BackupObject {
+  const stamp = backupStamp(job.now);
+  if (job.servicePath !== undefined) {
+    return serviceBackupObject(
+      {
+        ...job.servicePath,
+        environment: job.environment,
+        database: job.cluster,
+      },
+      stamp,
+    );
+  }
+  return backupObject(
+    {
+      environment: job.environment,
+      namespace: job.namespace,
+      cluster: job.cluster,
+      database: job.database,
+    },
+    stamp,
+  );
+}
+
 export async function runBackup(
   deps: BackupDeps,
   job: BackupJob,
@@ -188,15 +221,7 @@ export async function runBackup(
     recipients: job.recipients,
     drillRecipient: job.drillRecipient,
   });
-  const names = backupObject(
-    {
-      environment: job.environment,
-      namespace: job.namespace,
-      cluster: job.cluster,
-      database: job.database,
-    },
-    backupStamp(job.now),
-  );
+  const names = objectOf(job);
   const dump = await deps.dump(job.database);
   const ciphertext = await deps.encrypt(recipients, dump.plaintext);
   const manifest = buildBackupManifest({

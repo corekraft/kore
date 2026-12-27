@@ -76,9 +76,9 @@ describe("identities wizard --transfer sends the keychain, encrypted", () => {
       .filter((line) => line.startsWith("ssh "));
     expect(ssh).toHaveLength(2);
     expect(ssh[0]).toBe(
-      'ssh -- agent@kore-agents mise exec -- age-keygen -y "$HOME/.config/sops/age/keys.txt"',
+      'ssh -- agent@kore-agent-runner mise exec -- age-keygen -y "$HOME/.config/sops/age/keys.txt"',
     );
-    expect(ssh[1]).toContain("-- agent@kore-agents");
+    expect(ssh[1]).toContain("-- agent@kore-agent-runner");
     expect(ssh[1]).toContain(
       "mise exec -- sops --config /dev/null encrypt --age age1hostpublickeyfortests",
     );
@@ -185,9 +185,7 @@ describe("identities wizard --transfer stops before it sends", () => {
 
     expect(result.status).not.toBe(0);
     expect(result.stdout).toContain(`${HOST}`);
-    expect(result.stdout).toContain(
-      "ansible-playbook --diff site.yaml --limit kore-agents",
-    );
+    expect(result.stdout).not.toContain("site.yaml");
     expect(result.stdout).toContain(
       "ansible-playbook --diff epyc.yaml --limit kore-agent-runner",
     );
@@ -234,7 +232,7 @@ describe("identities wizard --transfer with the judge-queue flag off", () => {
 });
 
 describe("identities wizard --transfer with the judge-queue flag on", () => {
-  it("sends each agent identity and no judge item to kore-agents", () => {
+  it("sends each agent identity and no judge item to kore-agent-runner", () => {
     const box = sandbox();
     stock(box, EVERY_ITEM);
     setJudgeQueue(box, true);
@@ -248,7 +246,7 @@ describe("identities wizard --transfer with the judge-queue flag on", () => {
     );
   });
 
-  it("names the judge items it removes from kore-agents", () => {
+  it("names the judge items it removes from kore-agent-runner", () => {
     const box = sandbox();
     stock(box, EVERY_ITEM);
     setJudgeQueue(box, true);

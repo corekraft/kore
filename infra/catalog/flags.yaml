@@ -3,6 +3,11 @@
   "flags":
     [
       {
+        "name": "agent-runtime-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-mesh-enrollment",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -174,6 +179,12 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
         "requires": ["suborg-tenancy"]
+      },
+      {
+        "name": "suborg-identity-rule",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["suborg-tenancy", "suborg-network-policy"]
       },
       {
         "name": "suborg-delivery-project",
@@ -486,6 +497,13 @@
         "gates": ["apps/flagger/**"]
       },
       {
+        "name": "grants-service",
+        "kind": "feature",
+        "applies": ["local", "vps", "nonprod", "prod"],
+        "requires": ["app-delivery", "golden-path-databases"],
+        "gates": ["apps/grants/**"]
+      },
+      {
         "name": "app-delivery-bump-checklist",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
@@ -590,6 +608,11 @@
       },
       {
         "name": "kore-api-attachment",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "kore-login",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
@@ -700,6 +723,11 @@
         "applies": ["vps"]
       },
       {
+        "name": "platform-vps-remote-refusal",
+        "kind": "feature",
+        "applies": ["vps"]
+      },
+      {
         "name": "platform-rollout-apply",
         "kind": "feature",
         "applies": ["vps"]
@@ -742,6 +770,20 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "agent-sandbox-runtime-classes",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "vps", "managed-example", "prod"],
+        "reason": "only the agent sandbox node of kore-nonprod gets the handler of these RuntimeClass objects; each other environment keeps the key false."
+      },
+      {
+        "name": "agent-substrate",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "reason": "this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name; the record that permits their signing keys as a secrets-store exception, The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542), covers only kore-nonprod and one local proof cluster"
+      },
+      {
         "name": "signin-test-user-proof",
         "kind": "feature",
         "applies": ["nonprod"],
@@ -762,6 +804,11 @@
         "applies": ["prod"]
       },
       { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
+      {
+        "name": "agent-runner-fstrim-four-hours",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -1062,6 +1109,7 @@
         "applies": ["local"]
       },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
+      { "name": "runtime-proof-checks", "kind": "harness", "applies": ["local"] },
       { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
       {
         "name": "nonprod-clears-prod",
@@ -1089,6 +1137,11 @@
         "name": "mirror-legacy-signature",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "release-tag-guard",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "sealed-secrets",
@@ -1127,6 +1180,11 @@
         "requires": ["app-env-record-filter"]
       },
       {
+        "name": "observability-query-data",
+        "kind": "feature",
+        "applies": ["vps", "nonprod", "prod"]
+      },
+      {
         "name": "applied-revision-header",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
@@ -1149,6 +1207,11 @@
       },
       {
         "name": "undercurrent-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "local-up-skip-without-identity",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       }

@@ -4,7 +4,6 @@ import { assertExpectedCluster } from "./cluster.js";
 import { decryptBackup } from "./backup-restore.js";
 import {
   checkTargetRestore,
-  type ParsedObject,
   type TargetRestoreOptions,
 } from "./restore-target-checks.js";
 import { pullBackup } from "./restore-target-pull.js";
@@ -47,7 +46,7 @@ function scratchTaken(scratch: string, cluster: string): Error {
 async function refuseTakenScratch(
   repository: Repository,
   runner: Runner,
-  object: ParsedObject,
+  object: { namespace: string; cluster: string },
   scratch: string,
 ): Promise<void> {
   await assertExpectedCluster(repository, runner);
@@ -74,7 +73,7 @@ export async function restoreFromTarget(
   options: TargetRestoreOptions,
 ): Promise<TargetRestoreResult> {
   const checked = checkTargetRestore(repository, options);
-  if (options.into !== undefined) {
+  if (options.into !== undefined && "namespace" in checked.object) {
     await refuseTakenScratch(repository, runner, checked.object, options.into);
   }
   const { manifest, ciphertext } = await pullBackup(

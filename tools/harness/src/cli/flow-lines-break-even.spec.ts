@@ -39,7 +39,7 @@ const FIGURES = {
     noRework: { changes: 6, median: 0.27 },
     oneRound: { changes: 2, median: 1.17 },
   },
-  sonnet: { tier: SONNET, mergedChanges: 7, median: 0.93 },
+  sonnet: { tier: SONNET, tiers: [SONNET], mergedChanges: 7, median: 0.93 },
 };
 
 const OK: BreakEven = {
@@ -73,7 +73,7 @@ describe("breakEvenLine: the break-even beside the rework rate", () => {
         status: "insufficient merged changes",
         needed: 5,
         haiku: { tier: HAIKU, mergedChanges: 2 },
-        sonnet: { tier: SONNET, mergedChanges: 7 },
+        sonnet: { tier: SONNET, tiers: [SONNET], mergedChanges: 7 },
       },
       rounds(0.5),
     );
@@ -114,7 +114,7 @@ describe("breakEvenReportLines: the split date", () => {
     status: "insufficient merged changes",
     needed: 5,
     haiku: { tier: HAIKU, mergedChanges: 1 },
-    sonnet: { tier: SONNET, mergedChanges: 1 },
+    sonnet: { tier: SONNET, tiers: [SONNET], mergedChanges: 1 },
   };
   const SPLIT_LINE =
     "Haiku-Sonnet break-even not read: insufficient merged changes, claude-haiku-5-5 1 MC, claude-sonnet-5-5 1 MC, 5 needed in each tier; claude-haiku-5-5 rework 0.2 per merged change";

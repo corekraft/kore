@@ -200,3 +200,77 @@ describe("planning a reserved issue under the charter matcher", () => {
     );
   });
 });
+
+describe("planning an issue under the Capability check", () => {
+  const known = new Map([["alpha", new Set(["one", "two"])]]);
+  const NO_LINE =
+    "No Capability line. Add one line: Capability: <domain>/<slug>. Example: Capability: factory/capability-line.";
+  const READY = "Triage moved this issue to ready-for-agent";
+  const LABELS = ["shape:impl", "product-factory"];
+
+  function checked(body: string, labels = LABELS, reserved?: string) {
+    return planTriage(issue(labels, body), reserved, false, [], false, {
+      on: true,
+      known,
+    });
+  }
+
+  it("takes an issue with no line as before when no capability is given", () => {
+    const plan = planTriage(issue(LABELS), undefined);
+
+    expect(plan.outcome).toBe("ready-for-agent");
+  });
+
+  it("takes an issue with no line as before when the check is off", () => {
+    const plan = planTriage(issue(LABELS), undefined, false, [], false, {
+      on: false,
+      known,
+    });
+
+    expect(plan.outcome).toBe("ready-for-agent");
+  });
+
+  it("moves an issue with a valid Capability line to ready-for-agent", () => {
+    const plan = checked("Intro.\n\nCapability: alpha/one");
+
+    expect(plan.outcome).toBe("ready-for-agent");
+    expect(plan.message.startsWith(READY)).toBe(true);
+  });
+
+  it("keeps an issue with no Capability line in triage and names the line to add", () => {
+    const plan = checked("");
+
+    expect(plan.outcome).toBe("left");
+    expect(plan.add).toEqual([]);
+    expect(plan.remove).toEqual([]);
+    expect(plan.message).toBe(
+      `Triage could not triage this issue, so it keeps needs-triage: its Capability line is not valid: ${NO_LINE}`,
+    );
+  });
+
+  it("keeps an issue whose Capability line names an unknown slug, and lists the slugs", () => {
+    const plan = checked("Intro.\n\nCapability: alpha/nope");
+
+    expect(plan.outcome).toBe("left");
+    expect(plan.add).toEqual([]);
+    expect(plan.message).toBe(
+      "Triage could not triage this issue, so it keeps needs-triage: its Capability line is not valid: Unknown capability alpha/nope. The capabilities of alpha are: one, two. Use one of them, or add the entry to docs/domains/alpha/CAPABILITIES.md at state decided.",
+    );
+  });
+
+  it("gives the missing shape and the missing line as two reasons in one message", () => {
+    const plan = checked("", ["product-factory"]);
+
+    expect(plan.outcome).toBe("left");
+    expect(plan.message).toBe(
+      `Triage could not triage this issue, so it keeps needs-triage: it has no shape label; its Capability line is not valid: ${NO_LINE}`,
+    );
+  });
+
+  it("sends a reserved issue to the owner whether or not its Capability line is valid", () => {
+    const plan = checked("", LABELS, "destruction");
+
+    expect(plan.outcome).toBe("ready-for-human");
+    expect(plan.message).not.toContain("Capability");
+  });
+});

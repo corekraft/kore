@@ -94,6 +94,75 @@ export async function fetchMainChartLock(
     );
   }
   const runId = usable.workflow_run.id;
+  await downloadLock(root, runner, name, runId, output);
+  return { commit, path: output, artifact: name, runId };
+}
+
+const newestSearchLimit = 30;
+
+export interface NewestMainChartLock extends MainChartLock {
+  checkout: string;
+  passedOver: number;
+}
+
+async function newestMainCommits(
+  root: string,
+  runner: Runner,
+): Promise<string[]> {
+  const { stdout } = await runner.run(
+    "gh",
+    [
+      "api",
+      `repos/{owner}/{repo}/commits?sha=main&per_page=${newestSearchLimit}`,
+      "--jq",
+      ".[].sha",
+    ],
+    { cwd: root, capture: true },
+  );
+  return stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
+export async function fetchNewestMainChartLock(
+  runner: Runner,
+  options: { root: string; output: string },
+): Promise<NewestMainChartLock> {
+  const { root, output } = options;
+  const checkout = await commitOf(root, runner, "HEAD");
+  await requireSignIn(root, runner);
+  const commits = await newestMainCommits(root, runner);
+  for (const [passedOver, commit] of commits.entries()) {
+    const name = `${lockFile}-${commit}`;
+    const usable = (await artifactsNamed(root, runner, name)).find(
+      (artifact) => !artifact.expired,
+    );
+    if (usable !== undefined) {
+      const runId = usable.workflow_run.id;
+      await downloadLock(root, runner, name, runId, output);
+      return {
+        commit,
+        checkout,
+        path: output,
+        artifact: name,
+        runId,
+        passedOver,
+      };
+    }
+  }
+  throw new Error(
+    `${prefix} none of the newest ${commits.length} commits of main has a usable charts-main artifact (${lockFile}-<commit>); the charts-main job publishes one on each push to main, so wait for the newest push's charts-main run to finish green, then rerun`,
+  );
+}
+
+async function downloadLock(
+  root: string,
+  runner: Runner,
+  name: string,
+  runId: number,
+  output: string,
+): Promise<void> {
   const scratch = await mkdtemp(join(tmpdir(), "kore-main-chart-lock-"));
   try {
     await runner.run(
@@ -105,5 +174,4 @@ export async function fetchMainChartLock(
   } finally {
     await rm(scratch, { force: true, recursive: true });
   }
-  return { commit, path: output, artifact: name, runId };
 }

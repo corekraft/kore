@@ -2,7 +2,6 @@ package dev.kore.flagger.rollout
 
 import dev.kore.flagger.api.ApiTest
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.MvcResult
 import java.util.UUID
@@ -10,11 +9,6 @@ import java.util.UUID
 class StageThreeTest : ApiTest() {
     private fun stage(flag: String = "screen") =
         jdbc.sql("SELECT stage FROM flags WHERE app = :app AND flag = :flag").param("app", app).param("flag", flag).query(Int::class.java).single()
-
-    private fun MvcResult.message(): String = json().path("message").stringValue("")
-
-    private fun stageThreeNextStep() =
-        "Keep the flag at stage 3. Read the flag with GET /api/v1/apps/$app/flags/screen to see its stage."
 
     private fun later() = clock.instant().plusSeconds(3600).toString()
 
@@ -66,6 +60,13 @@ class StageThreeTest : ApiTest() {
         return result.json().path("revision").asLong()
     }
 
+    private fun atStageFour(flag: String = "screen"): Long {
+        val three = atStageThree(flag)
+        val result = recordedAdvance(flag, three, stage = 3)
+        check(result.status() == 200) { result.text() }
+        return result.json().path("revision").asLong()
+    }
+
     @Test
     fun `advance from stage 1 to 2 works with a confirmed stage 1 record and a stored group`() {
         val one = atStageOne()
@@ -105,7 +106,7 @@ class StageThreeTest : ApiTest() {
     }
 
     @Test
-    fun `advance from stage 3 gives AUDIENCE_INCOMPLETE and not STAGE_NOT_NEXT when a live group is stored, and the flag stays at stage 3`() {
+    fun `advance from stage 3 to 4 works with a confirmed stage 3 record and a live group stored, and the flag is at stage 4`() {
         val three = atStageThree()
         passTheStageMinimum()
         val grouped = nameGroup("screen", three)
@@ -113,25 +114,31 @@ class StageThreeTest : ApiTest() {
 
         val result = recordedAdvance("screen", grouped.json().path("revision").asLong(), stage = 3)
 
-        assertEquals(422, result.status(), result.text())
-        assertEquals("AUDIENCE_INCOMPLETE", result.code())
-        assertEquals("needs_statistical_check", result.json().path("detail").path("problem").stringValue())
-        assertTrue(result.message().endsWith(stageThreeNextStep()), result.message())
-        assertEquals(3, stage())
+        assertEquals(200, result.status(), result.text())
+        assertEquals(4, stage())
     }
 
     @Test
-    fun `advance from stage 3 gives AUDIENCE_INCOMPLETE and not STAGE_NOT_NEXT when no live audience is stored, and the flag stays at stage 3`() {
+    fun `advance from stage 3 to 4 works with a confirmed stage 3 record and no live audience, and the flag is at stage 4`() {
         val three = atStageThree()
         passTheStageMinimum()
 
         val result = recordedAdvance("screen", three, stage = 3)
 
+        assertEquals(200, result.status(), result.text())
+        assertEquals(4, stage())
+    }
+
+    @Test
+    fun `advance from stage 4 gives NO_CONFIRMED_RECORD with problem no_record, and the flag stays at stage 4`() {
+        val four = atStageFour()
+
+        val result = advance("screen", four, record = false)
+
         assertEquals(422, result.status(), result.text())
-        assertEquals("AUDIENCE_INCOMPLETE", result.code())
-        assertEquals("needs_statistical_check", result.json().path("detail").path("problem").stringValue())
-        assertTrue(result.message().endsWith(stageThreeNextStep()), result.message())
-        assertEquals(3, stage())
+        assertEquals("NO_CONFIRMED_RECORD", result.code())
+        assertEquals("no_record", result.json().path("detail").path("problem").stringValue())
+        assertEquals(4, stage())
     }
 
     @Test

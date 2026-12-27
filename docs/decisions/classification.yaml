@@ -1392,4 +1392,104 @@
       "home": "platform",
       "why": "Sets what proves a change for every domain and binds testing, the agent runtime, app flags and evidence and activation.",
     },
+  "0321":
+    {
+      "home": "cli",
+      "why": "The registration readers read each Service record as block-style YAML through one pinned yaml module, and refine the Kore CLI's JSON-compatible subset rule.",
+    },
+  "0324":
+    {
+      "home": "secrets",
+      "why": "The spike token file of kore-agent-runner is a recorded exception to the store rule, for the spike only.",
+    },
+  "0325":
+    {
+      "home": "cli",
+      "why": "kore login signs a person in with the device authorization grant as the public client kore-cli, which holds no secret and writes no token to a file.",
+    },
+  "0327":
+    {
+      "home": "agent-runtime",
+      "why": "Decides how a lead session in an agent sandbox starts and steers its writers, which only the agent runtime owns.",
+    },
+  "0331":
+    {
+      "home": "agent-runtime",
+      "why": "Decides how the spike cluster of the agent runtime trusts its writer image.",
+    },
+  "0332":
+    {
+      "home": "agent-runtime",
+      "why": "Chooses the runtime of the agent sandbox and the shape that each workload requests, which only the agent runtime owns.",
+    },
+  "0333":
+    {
+      "home": "identity",
+      "why": "A worker identity is a Grants record of Identity, which ends with its sandbox.",
+    },
+  "0334":
+    {
+      "home": "agent-runtime",
+      "why": "Sets the default shape, the overhead and the node limit of the agent sandbox, which only the agent runtime owns.",
+    },
+  "0335":
+    {
+      "home": "agent-runtime",
+      "why": "Adopts Agent Substrate under the one API of the agent runtime, which only the agent runtime owns.",
+    },
+  "0353":
+    {
+      "home": "agent-runtime",
+      "why": "Records the one sign-in that can exist inside an agent sandbox, which only the agent runtime owns.",
+    },
+  "0354":
+    {
+      "home": "secrets",
+      "why": "Records the age key of kore-agent-runner as an exception to secrets living only in the store, which only the secrets domain decides.",
+    },
+  "0356":
+    {
+      "home": "agent-runtime",
+      "why": "Sets who the caller of the agent-runtime API is, which only the agent runtime decides.",
+    },
+  "0358":
+    {
+      "home": "agent-runtime",
+      "why": "Records the signing keys that Agent Substrate holds in the cluster, which only the agent runtime uses.",
+    },
+  "0361":
+    {
+      "home": "agent-runtime",
+      "why": "Records the keys of the object store that only Agent Substrate of the agent runtime uses.",
+    },
+  "0362":
+    {
+      "home": "agent-runtime",
+      "why": "Records the GitHub App key that only the agent-runtime service uses.",
+    },
+  "0363":
+    {
+      "home": "agent-runtime",
+      "why": "Sets two temporary exceptions for how kore-nonprod runs the agent runtime service, which only the agent runtime owns.",
+    },
+  "0368":
+    {
+      "home": "agent-runtime",
+      "why": "Sets how Kore installs Agent Substrate, the sandbox platform that only the agent runtime owns.",
+    },
+  "0372":
+    {
+      "home": "host-node",
+      "why": "Sets the memory and vCPU sizes of the kore-epyc VMs, which the host owns.",
+    },
+  "0373":
+    {
+      "home": "agent-runtime",
+      "why": "Sets the hosts that an agent sandbox may reach, a policy that only the agent runtime service writes.",
+    },
+  "0375":
+    {
+      "home": "agent-runtime",
+      "why": "Sets how an agent sandbox ends and starts while the agent runtime has no archive adapter.",
+    },
 }

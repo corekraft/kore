@@ -61,6 +61,47 @@ describe("the judge's send-back grounds", () => {
   });
 });
 
+const PROOF_TITLE = "## The runtime proof and the intent";
+
+const proofStart = judge.indexOf(PROOF_TITLE);
+const proofNext =
+  proofStart === -1
+    ? -1
+    : judge.indexOf("\n## ", proofStart + PROOF_TITLE.length);
+const proofSection =
+  proofStart === -1
+    ? ""
+    : judge.slice(proofStart, proofNext === -1 ? undefined : proofNext);
+
+const proofFirstLine = proofSection
+  .split("\n")
+  .slice(1)
+  .find((line) => line.trim() !== "");
+
+describe("the judge's runtime proof and intent check", () => {
+  it("sits before the references section", () => {
+    expect(
+      proofStart,
+      `judge.md has the section "${PROOF_TITLE}"`,
+    ).toBeGreaterThan(-1);
+    expect(proofStart).toBeLessThan(judge.indexOf("\n## References"));
+  });
+
+  it("starts with the runtime-proof-checks flag, which it reads as true", () => {
+    expect(proofFirstLine).toContain("runtime-proof-checks");
+    expect(proofFirstLine).toContain("`true`");
+    expect(proofFirstLine).toContain("skip this section");
+  });
+
+  it("sends back a proof that does not show the intent as intent-mismatch", () => {
+    expect(proofSection).toContain("`intent-mismatch`");
+  });
+
+  it("asks the product envoy when the intent is not clear", () => {
+    expect(proofSection).toContain("product envoy");
+  });
+});
+
 describe("the judge's send-back count", () => {
   it("puts every fault in one send-back", () => {
     expect(rules).toContain("Put every fault in one send-back.");

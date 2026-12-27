@@ -229,6 +229,24 @@
         "components": ["kore-canary-prober"]
       },
       {
+        "name": "agent-sandbox-runtime-classes",
+        "step": 11,
+        "capability": "shared-configuration",
+        "components": ["kore-agent-sandbox-runtime-classes"]
+      },
+      {
+        "name": "agent-substrate",
+        "step": 11,
+        "capability": "controller",
+        "components":
+          [
+            "kore-agent-substrate-pools",
+            "kore-agent-substrate-signer",
+            "kore-agent-substrate-crds",
+            "kore-agent-substrate"
+          ]
+      },
+      {
         "name": "service-probes",
         "step": 11,
         "capability": "endpoint",

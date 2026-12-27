@@ -51,6 +51,7 @@ export const WRITER_LIVE: Terminal = {
   labels: { "kore-session": "s1", role: "writer" },
   cwd: RECORDED_CWD,
   argv: ["sh"],
+  createdMs: 1795349489426,
   turn: 0,
 };
 
@@ -62,6 +63,7 @@ export const WRITER_FINISHED: Terminal = {
   labels: { "kore-session": "s1", role: "writer", model: "sonnet" },
   cwd: RECORDED_CWD,
   argv: ["sh"],
+  createdMs: 1795349489426,
   turn: 0,
   exitCode: 0,
 };
@@ -74,6 +76,7 @@ export const SIBLING_FINISHED: Terminal = {
   labels: { "kore-session": "s2", role: "writer" },
   cwd: RECORDED_CWD,
   argv: ["sh"],
+  createdMs: 1795349490703,
   turn: 0,
   exitCode: 2,
 };
@@ -86,6 +89,7 @@ export const KILLED_SIBLING: Terminal = {
   labels: {},
   cwd: RECORDED_CWD,
   argv: ["sh"],
+  createdMs: 1795349491719,
   turn: 0,
 };
 
@@ -97,6 +101,7 @@ export const KILLED_CHILD: Terminal = {
   labels: {},
   cwd: RECORDED_CWD,
   argv: ["sh"],
+  createdMs: 1795349613431,
   turn: 0,
 };
 

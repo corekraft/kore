@@ -72,7 +72,7 @@ export async function lockAppImage(
     runner,
     service,
     entry,
-    source.repository,
+    source.signingRepository,
     trustedAppSubjects(repository),
   );
   if (verdict !== "ready") {

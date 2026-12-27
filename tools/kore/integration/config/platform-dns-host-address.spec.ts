@@ -74,14 +74,16 @@ async function renderPlatformDns(
   ]);
 }
 
-test("on vps with platform-dns and platform-dns-host-address both on and no kore-host-addresses ConfigMap, the render refuses and names the host command", async () => {
+test("on vps with platform-dns and platform-dns-host-address both on and no kore-host-addresses ConfigMap, the render refuses and says no playbook publishes it", async () => {
   const result = await renderPlatformDns("vps", {
     hostAddress: true,
   });
   assert.equal(result.ok, false);
   assert.match(result.stderr, /kore-host-addresses/);
   assert.match(result.stderr, /kore-system/);
-  assert.match(result.stderr, /mise run vps-apply/);
+  assert.match(result.stderr, /no playbook publishes it/);
+  assert.match(result.stderr, /platform-dns-host-address to false/);
+  assert.doesNotMatch(result.stderr, /mise run/);
 });
 
 test("on vps with both flags on and no ConfigMap, the refusal leaves nothing to apply", async () => {
@@ -102,7 +104,7 @@ test("on vps with platform-dns on and platform-dns-host-address off, the overlay
   assert.doesNotMatch(result.stdout, /kore-host-addresses/);
 });
 
-test("a render that requires the host-address ConfigMap refuses when no host command is named", async () => {
+test("a render that requires the host-address ConfigMap refuses with no host command to run, since no playbook publishes it", async () => {
   const repository = await loadRepository("local");
   const result = await helmTemplate([
     "kore-platform-dns",
@@ -116,7 +118,8 @@ test("a render that requires the host-address ConfigMap refuses when no host com
   ]);
   assert.equal(result.ok, false);
   assert.equal(result.stdout, "");
-  assert.match(result.stderr, /hostAddress\.command must name the host run/);
+  assert.match(result.stderr, /no playbook publishes it/);
+  assert.doesNotMatch(result.stderr, /mise run/);
 });
 
 test("local with both flags on renders without the host-address ConfigMap, because local does not require it", async () => {

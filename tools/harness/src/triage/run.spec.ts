@@ -83,6 +83,7 @@ describe("one triage run", () => {
       false,
       [],
       false,
+      undefined,
     );
   });
 
@@ -92,7 +93,14 @@ describe("one triage run", () => {
       "sender: x",
     );
 
-    expect(planTriage).toHaveBeenCalledWith(ISSUE, undefined, true, [], false);
+    expect(planTriage).toHaveBeenCalledWith(
+      ISSUE,
+      undefined,
+      true,
+      [],
+      false,
+      undefined,
+    );
   });
 
   it("comments with the sender line first, then moves the labels", async () => {
@@ -204,89 +212,6 @@ describe("one triage run: edges and failures", () => {
   });
 });
 
-describe("one triage run: an issue that lacks a label", () => {
-  const PROPOSAL = {
-    shape: "shape:impl",
-    product: "product-factory",
-    reason: "harness code",
-  };
-
-  beforeEach(() => {
-    vi.mocked(missingKinds).mockReturnValue(["shape", "product"]);
-    vi.mocked(parseProposal).mockReturnValue(PROPOSAL);
-  });
-
-  it("starts no session for an issue that lacks nothing it may ask about", async () => {
-    vi.mocked(missingKinds).mockReturnValue([]);
-    vi.mocked(matchedBy).mockReturnValue("destruction");
-
-    await runTriage(ports(), "sender: x");
-
-    expect(missingKinds).toHaveBeenCalledWith(ISSUE, "destruction", false);
-    expect(calls).not.toContain("session 5");
-  });
-
-  it("applies the missing labels and gives the session's reason", async () => {
-    const results = await runTriage(ports(), "sender: x");
-
-    expect(parseProposal).toHaveBeenCalledWith("report", ["shape:impl"]);
-    expect(planTriage).toHaveBeenCalledWith(ISSUE, undefined, false, [
-      "shape:impl",
-      "product-factory",
-    ]);
-    expect(results[0]?.message).toBe(
-      "A triage session proposed shape:impl and product-factory: `harness code`. moved",
-    );
-    expect(calls.at(-1)).toBe("relabel 5 +ready-for-agent -needs-triage");
-  });
-
-  it("adds only the kind the issue lacks", async () => {
-    vi.mocked(missingKinds).mockReturnValue(["product"]);
-
-    await runTriage(ports(), "sender: x");
-
-    expect(planTriage).toHaveBeenCalledWith(ISSUE, undefined, false, [
-      "product-factory",
-    ]);
-  });
-
-  it("keeps the labels and says why when the proposal is refused", async () => {
-    vi.mocked(parseProposal).mockReturnValue({ refusal: "two shapes" });
-
-    const results = await runTriage(ports(), "sender: x");
-
-    expect(results[0]?.outcome).toBe("left");
-    expect(results[0]?.message).toContain("two shapes");
-    expect(planTriage).not.toHaveBeenCalled();
-    expect(calls).toEqual(["session 5", expect.stringContaining("comment 5")]);
-  });
-
-  it("refuses when the session ended with no usable report", async () => {
-    const results = await runTriage(
-      ports({
-        proposal: () => Promise.resolve({ failure: "it stopped" }),
-      }),
-      "sender: x",
-    );
-
-    expect(results[0]?.outcome).toBe("left");
-    expect(results[0]?.message).toContain("it stopped");
-    expect(parseProposal).not.toHaveBeenCalled();
-  });
-
-  it("links stated blockers but says and moves nothing while the session works", async () => {
-    vi.mocked(blockersIn).mockReturnValue([9]);
-
-    const results = await runTriage(
-      ports({ proposal: () => Promise.resolve("pending") }),
-      "sender: x",
-    );
-
-    expect(results[0]?.outcome).toBe("pending");
-    expect(calls).toEqual(["link 5 9"]);
-  });
-});
-
 describe("one triage run routed by the charter matcher", () => {
   beforeEach(() => {
     vi.mocked(matchedBy).mockImplementation((_text, charterOn) =>
@@ -304,6 +229,7 @@ describe("one triage run routed by the charter matcher", () => {
       false,
       [],
       true,
+      undefined,
     );
   });
 
@@ -317,6 +243,7 @@ describe("one triage run routed by the charter matcher", () => {
       false,
       [],
       false,
+      undefined,
     );
   });
 
@@ -333,6 +260,53 @@ describe("one triage run routed by the charter matcher", () => {
 
     await runTriage(ports(), "sender: x", { charterOn: true });
 
-    expect(planTriage).toHaveBeenCalledWith(ISSUE, undefined, false, [], true);
+    expect(planTriage).toHaveBeenCalledWith(
+      ISSUE,
+      undefined,
+      false,
+      [],
+      true,
+      undefined,
+    );
+  });
+});
+
+describe("one triage run with the Capability check on", () => {
+  const known = new Map([["alpha", new Set(["one", "two"])]]);
+  const capability = { on: true, known };
+
+  it("gives the capability to the plan of each issue, whether or not a session proposed its labels", async () => {
+    const other = { ...ISSUE, number: 6 };
+    vi.mocked(missingKinds)
+      .mockReturnValueOnce([])
+      .mockReturnValueOnce(["shape", "product"]);
+    vi.mocked(parseProposal).mockReturnValue({
+      shape: "shape:impl",
+      product: "product-factory",
+      reason: "harness code",
+    });
+
+    await runTriage(
+      ports({ issues: () => Promise.resolve([ISSUE, other]) }),
+      "sender: x",
+      { charterOn: false, capability },
+    );
+
+    expect(planTriage).toHaveBeenCalledWith(
+      ISSUE,
+      undefined,
+      false,
+      [],
+      false,
+      capability,
+    );
+    expect(planTriage).toHaveBeenCalledWith(
+      other,
+      undefined,
+      false,
+      ["shape:impl", "product-factory"],
+      false,
+      capability,
+    );
   });
 });

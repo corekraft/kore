@@ -13,10 +13,13 @@ vi.mock("./source.js", () => ({ evidenceSource: vi.fn() }));
 vi.mock("./tree.js", () => ({ repositoryTree: vi.fn() }));
 
 describe("capability barrel", () => {
-  it("exposes exactly the status run, the evidence source, the repository tree, the decided-by ADR resolver and the known capability slugs", () => {
+  it("exposes exactly the status run, the evidence source, the repository tree, the decided-by ADR resolver, the known capability slugs and the Capability line check", () => {
     expect(Object.keys(capability).sort()).toEqual([
+      "CAPABILITY_LINE_FORMAT",
+      "FORMAT_REFUSAL",
       "capabilityCheck",
       "capabilityStatus",
+      "checkCapabilityLine",
       "decidedByStatuses",
       "evidenceSource",
       "knownCapabilities",

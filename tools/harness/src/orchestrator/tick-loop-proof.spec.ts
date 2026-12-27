@@ -104,7 +104,7 @@ describe("LoopProofs starting a run", () => {
       name: "loop-proof-openbao-20261204",
       issue: 3277,
       worktree: true,
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       brief: "brief",
     });
     expect(loopProofBrief).toHaveBeenCalledWith("openbao", false);

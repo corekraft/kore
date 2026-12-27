@@ -19,6 +19,7 @@ vi.mock("./markers.js", () => ({
 }));
 vi.mock("./post-brief.js", () => ({
   modelOf: vi.fn(() => "claude-haiku-5-5"),
+  sameModelFamily: vi.fn(() => false),
 }));
 vi.mock("./verdict-once.js", () => ({ postOnce: vi.fn() }));
 vi.mock("./verdict-rerun.js", () => ({ postOrResume: vi.fn() }));

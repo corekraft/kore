@@ -11,6 +11,8 @@ Source: [`infra/plans/15-next-horizon.md` § Step 4](../../../../infra/plans/15-
 
 Refines: [Serve static frontends in the cluster as signed images](../../golden-path/decisions/0045-static-frontends-as-signed-images.md) and [Run the BFF on the JVM with the Java agent and a build-time AOT cache](../../golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)
 
+> Refined by [The Keycloak image keeps the vendor runtime shell](0323-the-keycloak-image-keeps-the-vendor-runtime-shell.md): the Keycloak image's base is the vendor runtime of Keycloak 26.8.2, which keeps its shell. It is not distroless; Kore's layer adds no shell tooling.
+
 > Refined by [Run the Kotlin BFF on the OL9 GraalVM base so it starts on x86-64-v2 hosts](../../golden-path/decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md): the BFF's Jib base is the OL9 variant of GraalVM 25.0.2, which starts on x86-64-v2 hosts. It is not distroless; the Kotlin BFF row in the follow-up table stays open.
 
 ## Context

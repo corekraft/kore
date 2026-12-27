@@ -18,4 +18,3 @@ hostAddress:
   required: false
   configMap: kore-host-addresses
   namespace: kore-system
-  command: ""

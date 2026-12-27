@@ -59,6 +59,63 @@ describe("auditDeclaration", () => {
     vi.mocked(parseDeclaration).mockReturnValue(VALID);
     expect(auditDeclaration("").ok).toBe(false);
   });
+
+  it("passes a body with no Capability line when no capability map is given", () => {
+    vi.mocked(parseDeclaration).mockReturnValue(VALID);
+    expect(
+      auditDeclaration("Refs #1\n\nSafety pattern: no-behaviour-change\n"),
+    ).toEqual({ ok: true });
+  });
+});
+
+describe("auditDeclaration checks the Capability line when a capability map is given", () => {
+  const known = new Map<string, Set<string>>([
+    ["factory", new Set(["capability-line", "ticket-check"])],
+  ]);
+  const withMap = (body: string) => auditDeclaration(body, false, false, known);
+  const SAFETY = "Safety pattern: no-behaviour-change\n";
+
+  beforeEach(() => {
+    vi.mocked(parseDeclaration).mockReturnValue(VALID);
+  });
+
+  it("passes a body whose Capability line names a slug the map holds", () => {
+    expect(withMap(`Capability: factory/capability-line\n\n${SAFETY}`)).toEqual(
+      {
+        ok: true,
+      },
+    );
+  });
+
+  it("refuses a body with no Capability line, and names the line to add", () => {
+    expect(withMap(`Refs #1\n\n${SAFETY}`)).toEqual({
+      ok: false,
+      reason:
+        "No Capability line. Add one line: Capability: <domain>/<slug>. Example: Capability: factory/capability-line.",
+    });
+  });
+
+  it("refuses a body whose Capability slug the map does not hold, and lists the capabilities of its domain", () => {
+    expect(withMap(`Capability: factory/missing\n\n${SAFETY}`)).toEqual({
+      ok: false,
+      reason:
+        "Unknown capability factory/missing. The capabilities of factory are: capability-line, ticket-check. Use one of them, or add the entry to docs/domains/factory/CAPABILITIES.md at state decided.",
+    });
+  });
+
+  it("does not count a Capability line that sits inside an HTML comment", () => {
+    expect(
+      withMap(`<!-- Capability: factory/capability-line -->\n\n${SAFETY}`).ok,
+    ).toBe(false);
+  });
+
+  it("reports a misplaced Safety pattern line before it checks the Capability line", () => {
+    expect(
+      withMap(`Capability: factory/missing\n${SAFETY}Idea: x\n`),
+    ).toMatchObject({
+      reason: expect.stringContaining("is present but not the last line"),
+    });
+  });
 });
 
 describe("movedDeclaration moves the one Safety pattern line to the end when that is the only problem", () => {

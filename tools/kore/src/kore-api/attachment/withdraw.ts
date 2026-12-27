@@ -1,11 +1,11 @@
 import { AdapterUnreachable, type ProductAdapter } from "./attach.js";
 import type { CredentialPort } from "./credential.js";
 import { attachmentKey, move, type AttachmentRecord } from "./record.js";
-import type { AsyncRecordStore } from "./store.js";
+import type { RecordStore } from "./store.js";
 
 export async function withdrawMember(
   member: string,
-  store: AsyncRecordStore,
+  store: RecordStore,
   adapterFor: (product: string) => ProductAdapter,
   credentials: CredentialPort,
 ): Promise<void> {
@@ -26,7 +26,7 @@ export async function withdrawMember(
 
 async function withdrawRecord(
   record: AttachmentRecord,
-  store: AsyncRecordStore,
+  store: RecordStore,
   adapter: ProductAdapter,
   credentials: CredentialPort,
 ): Promise<void> {

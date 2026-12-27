@@ -17,7 +17,7 @@ export type { LoopProofPorts } from "./tick-step.js";
 export const LOOP_PROOFS_FLAG = "loop-live-proofs";
 
 const TRACKING_ISSUE = 3277;
-const MODEL = "claude-sonnet-5-5";
+const MODEL = "claude-sonnet-5-6";
 const PANE = /^loop-proof-(.+)-(\d{8})$/;
 
 export function loopProofsOn(fs: FileSystem, root: string): Promise<boolean> {

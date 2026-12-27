@@ -59,14 +59,13 @@ class StageTooLongTest : ApiTest() {
     }
 
     @Test
-    fun `a stage whose clock never started is refused with STAGE_TOO_SHORT and not STAGE_TOO_LONG`() {
+    fun `a stage whose clock never started is not refused for time`() {
         declareFlag("screen")
         jdbc.sql("UPDATE flags SET stage_clock_starts_at = NULL WHERE app = :app AND flag = 'screen'").param("app", app).update()
         nameUser("screen", "user-a", 1)
 
-        val code = advance("screen", 2).code()
-
-        assertEquals("STAGE_TOO_SHORT", code)
+        assertEquals(200, advance("screen", 2).status())
+        assertEquals(1, stage())
     }
 
     @Test

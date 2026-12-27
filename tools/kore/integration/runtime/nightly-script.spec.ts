@@ -1,23 +1,49 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import {
   ctx,
   fakes,
   hasGnuTimeout,
+  outside,
   run,
   useNightlySandbox,
 } from "../../src/testing/index.js";
 
 useNightlySandbox();
 
+test("the scratch overlay turns undercurrent-delivery off, because the local overlay pairs it on with suborg-tenancy off, which the platform up check refuses, and the local overlay keeps it on", () => {
+  fakes();
+  const snapshot = join(ctx.dir, "snapshot-kore.sh");
+  writeFileSync(
+    snapshot,
+    `#!/usr/bin/env bash
+cp "${ctx.repo}/infra/environments/nightly/environment.yaml" "${outside("overlay-environment")}"
+exec "${join(ctx.dir, "fake.sh")}" "$@"
+`,
+    { mode: 0o755 },
+  );
+  const { status } = run(["test:live:a"], [], {
+    KORE_NIGHTLY_KORE: `${snapshot} kore`,
+  });
+  expect(status).toBe(0);
+  const scratch = readFileSync(outside("overlay-environment"), "utf8");
+  expect(scratch).toContain('"undercurrent-delivery": false');
+  expect(scratch).not.toContain('"undercurrent-delivery": true');
+  const local = readFileSync(
+    join(ctx.repo, "infra/environments/local/environment.yaml"),
+    "utf8",
+  );
+  expect(local).toContain('"undercurrent-delivery": true');
+});
+
 test("the cluster stays up while the suites run, and cleanup runs last", () => {
   const { status, calls } = run(["test:live:a", "test:live:b"]);
   expect(status).toBe(0);
   expect(calls).toEqual([
     expect.stringMatching(
-      /^kore local fetch-lock --output \S+\/platform-charts\.lock\.json$/,
+      /^kore local fetch-lock --output \S+\/platform-charts\.lock\.json --newest-on-main$/,
     ),
     expect.stringMatching(
       /^gh release download --pattern template-images\.lock\.json --dir \S+$/,

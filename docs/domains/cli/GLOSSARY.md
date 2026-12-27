@@ -63,6 +63,12 @@ The one injectable interface every external process runs through, so every
 command is testable with a fake and without a cluster.
 _Avoid_: Shell, exec helper
 
+**Device authorization grant**:
+The sign-in that `kore login` runs. The CLI asks the identity provider for a
+code, the person approves the code in a browser, and the CLI then holds a token
+for its short life. The CLI's client, `kore-cli`, holds no secret.
+_Avoid_: Device login, token flow
+
 **Watchdog**:
 The clock the **Runner** keeps on one child process: at its timeout it sends
 SIGTERM, then SIGKILL after a grace period, so a hung tool fails and names

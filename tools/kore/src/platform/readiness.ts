@@ -38,6 +38,8 @@ const EXISTENCE_KINDS = [
   "configmap/",
   "clusterrole/",
   "clusterrolebinding/",
+  "runtimeclass/",
+  "sandboxconfig/",
 ];
 const AVAILABLE_TEMPLATE = "{{if .status.availableReplicas}}available{{end}}";
 const GATEKEEPER_OBJECT =
@@ -111,9 +113,7 @@ function nativeCheck(
   return {
     condition,
     run: async (timeout) => {
-      await runner.run("kubectl", [...base, ...args(timeout)], {
-        capture,
-      });
+      await runner.run("kubectl", [...base, ...args(timeout)], { capture });
     },
   };
 }

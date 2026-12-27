@@ -98,7 +98,7 @@ describe("RetroLaunch pane", () => {
 
     await new RetroLaunch(fake).run();
 
-    expect(RETRO_MODEL).toBe("claude-sonnet-5-5");
+    expect(RETRO_MODEL).toBe("claude-sonnet-5-6");
     expect(RETRO_EFFORT).toBe("high");
     expect(panes).toEqual([
       {

@@ -1,8 +1,87 @@
 ---
 status: active
-summary: The capabilities Lanes offers. None is listed yet. Each enters when the first ticket names it.
+summary: The capabilities Lanes offers, seven of them, each decided by the decision that sets the envoy, the lane lead and the owner's weights. Each enters when the first ticket names it.
 last-verified: 2026-12-19
-capabilities: []
+capabilities:
+  [
+    {
+      id: wayfinder,
+      title: "An agent claims one ready leaf, and the claim shows on the issue until it ends",
+      status: decided,
+      flag: none,
+      flag-reason: "The flag of this capability comes with its first implementation ticket.",
+      products: [lanes],
+      items: [],
+      decided-by: [318],
+      environments: {},
+    },
+    {
+      id: weights-and-queues,
+      title: "The owner sets one weight for each product, an envoy orders its queue, and a free slot goes to the product furthest below its share",
+      status: decided,
+      flag: none,
+      flag-reason: "The flag of this capability comes with its first implementation ticket.",
+      products: [lanes],
+      items: [],
+      decided-by: [318],
+      environments: {},
+    },
+    {
+      id: requests,
+      title: "A request moves from received to live, and Lanes records its idea-to-live time and its spend",
+      status: decided,
+      flag: none,
+      flag-reason: "The flag of this capability comes with its first implementation ticket.",
+      products: [lanes],
+      items: [],
+      decided-by: [318],
+      environments: {},
+    },
+    {
+      id: rules-on-events,
+      title: "Each mechanical move is a rule in git that fires on one event and writes one timeline line",
+      status: decided,
+      flag: none,
+      flag-reason: "The flag of this capability comes with its first implementation ticket.",
+      products: [lanes],
+      items: [],
+      decided-by: [318],
+      environments: {},
+    },
+    {
+      id: owner-digest,
+      title: "The owner reads one daily comment on one pinned issue and replies veto or steer",
+      status: decided,
+      flag: none,
+      flag-reason: "The flag of this capability comes with its first implementation ticket.",
+      products: [lanes],
+      items: [],
+      decided-by: [318],
+      environments: {},
+    },
+    {
+      id: lanes-view,
+      title: "A person sees each product as one line of five stations with each request as a dot",
+      status: decided,
+      flag: none,
+      flag-reason: "The flag of this capability comes with its first implementation ticket.",
+      products: [lanes],
+      items: [],
+      decided-by: [318],
+      environments: {},
+    },
+    {
+      id: product-roles,
+      title: "A product envoy and a lane lead run one product through the tools of Lanes",
+      status: decided,
+      flag: none,
+      flag-reason: "The flag of this capability comes with its first implementation ticket.",
+      products: [lanes],
+      items: [],
+      decided-by: [318],
+      environments: {},
+    },
+  ]
 ---
 
 # Lanes capabilities
@@ -10,16 +89,8 @@ capabilities: []
 A capability enters this file when the first ticket names it, with its slug and
 its state, as
 [A product is long-lived and has one lane, and each ticket names one capability](../../decisions/0315-a-product-is-long-lived-and-has-one-lane-and-each-ticket-names-one-capability.md)
-requires. No ticket names one yet.
-
-## Not yet a capability
-
-Each entry is decided by
+requires. The seven capabilities above are each decided by
 [A product envoy and a lane lead run each product, the owner sets weights, and Lanes moves work by events](../../decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md).
+Each one's flag comes with its first implementation ticket.
 
-- **Wayfinder**: the ticket graph and the claims API.
-- **Weights and queues**: through the API and the MCP server.
-- **Requests**: states, idea-to-live and spend.
-- **Rules on events**: the state machines and the timeline.
-- **The owner digest**.
-- **The lanes view**.
+The ticket that names the seven capabilities, each with its `Capability: lanes/<slug>` line, is [docs(lanes): enter the seven capabilities of Lanes at state decided](https://github.com/corekraft/kore/issues/7448).

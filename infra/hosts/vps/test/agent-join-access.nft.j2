@@ -1,0 +1,4 @@
+{% set nonprod = epyc_vms | selectattr('name', 'equalto', 'kore-nonprod') | first %}
+{% set agents = epyc_vms | selectattr('name', 'equalto', 'kore-agent-runner') | first %}
+iifname "{{ nonprod.bridge }}" oifname "{{ agents.bridge }}" ip saddr {{ nonprod.address }} ip daddr {{ agents.address }} tcp dport 10250 accept
+iifname "{{ nonprod.bridge }}" oifname "{{ agents.bridge }}" ip saddr {{ nonprod.address }} ip daddr {{ agents.address }} udp dport 8472 accept

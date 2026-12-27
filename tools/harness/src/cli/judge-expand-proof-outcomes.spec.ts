@@ -4,6 +4,7 @@ import { type IdeaRecord, outcomeSection } from "../idea/index.js";
 import { headOutcomes } from "../judge/index.js";
 import {
   flagsAdded,
+  proofRulesOnMain,
   verifiedFlagsOnMain,
 } from "./judge-expand-proof-outcomes.js";
 
@@ -143,5 +144,91 @@ describe("verifiedFlagsOnMain counts only a confirmed verification in the enviro
     ideasOn(["docs/ideas/0007-new.md", CONFIRMED_LOCAL]);
     await verifiedFlagsOnMain(API, REPO, LOCAL);
     expect(headOutcomes).toHaveBeenCalledWith(API, REPO, "main");
+  });
+});
+
+describe("verifiedFlagsOnMain counts a flag off local only by a live run in its own environment", () => {
+  const VPS_LIVE = {
+    ...CONFIRMED_LOCAL,
+    Environment: "vps",
+    Source: "live-run",
+  };
+
+  it("counts a vps-only flag that a confirmed vps live run proves on main", async () => {
+    ideasOn(["docs/ideas/0007-new.md", VPS_LIVE]);
+    expect(await verifiedFlagsOnMain(API, REPO, "vps", true)).toEqual(
+      new Set(["new-flag"]),
+    );
+  });
+
+  it("does not count a vps outcome whose source is an owner waiver", async () => {
+    ideasOn([
+      "docs/ideas/0007-new.md",
+      { ...VPS_LIVE, Source: "owner-waiver" },
+    ]);
+    expect(
+      (await verifiedFlagsOnMain(API, REPO, "vps", true)).has("new-flag"),
+    ).toBe(false);
+  });
+});
+
+function catalogWith(applies: string[]): string {
+  return JSON.stringify({
+    flags: [{ name: "new-flag", kind: "feature", applies }],
+  });
+}
+
+function rulesFor(text: string) {
+  return proofRulesOnMain(
+    vi.fn(async (_args: readonly string[]) => text),
+    REPO,
+    42,
+    ["new-flag"],
+    LOCAL,
+  );
+}
+
+describe("proofRulesOnMain gives each added flag the environment that proves it", () => {
+  it.each([
+    [["local", "vps"], { environment: "local", names: LOCAL, live: false }],
+    [
+      ["vps", "managed-example", "nonprod", "prod"],
+      { environment: "vps", names: "vps", live: true },
+    ],
+    [
+      ["prod", "nonprod"],
+      { environment: "nonprod", names: "nonprod", live: true },
+    ],
+  ])(
+    "gives a flag that applies to %j the lowest environment on the ladder that proves it",
+    async (applies, rule) => {
+      expect(await rulesFor(catalogWith(applies))).toEqual({
+        kind: "rules",
+        rules: new Map([["new-flag", rule]]),
+      });
+    },
+  );
+
+  it.each([
+    [
+      "the catalog on main does not list the flag",
+      JSON.stringify({ flags: [] }),
+      "is not listed in infra/catalog/flags.yaml on main",
+    ],
+    [
+      "the flag applies to no environment on the ladder",
+      catalogWith(["epyc-only"]),
+      "applies to none of local, vps, managed-example, nonprod, prod",
+    ],
+    [
+      "the catalog on main is not readable",
+      "not json",
+      "infra/catalog/flags.yaml on main cannot be read",
+    ],
+  ])("refuses when %s, and names the fix", async (_case, text, fragment) => {
+    expect(await rulesFor(text)).toEqual({
+      kind: "refused",
+      refusals: [expect.stringContaining(`${fragment}`)],
+    });
   });
 });

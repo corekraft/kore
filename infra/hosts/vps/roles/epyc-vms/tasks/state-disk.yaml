@@ -1,0 +1,64 @@
+- name: Make the state disk volume of {{ vm.name }}
+  vars:
+    epyc_state_volume: "{{ vm.name }}-atestate"
+  block:
+    - name: Read the state disk volume of {{ vm.name }}
+      ansible.builtin.command: incus storage volume show default {{ epyc_state_volume }}
+      register: epyc_state_volume_info
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Create the state disk volume of {{ vm.name }}
+      ansible.builtin.command:
+        argv:
+          - incus
+          - storage
+          - volume
+          - create
+          - default
+          - "{{ epyc_state_volume }}"
+          - --type=block
+          - size={{ vm.state_disk }}
+      when: epyc_state_volume_info.rc != 0
+      changed_when: true
+  rescue:
+    - name: Stop and say why the state disk is not made
+      ansible.builtin.fail:
+        msg: >-
+          The state disk of {{ vm.name }} is not made:
+          {{ ansible_failed_result.stderr | default(ansible_failed_result.msg) }}. Run `lvs` on kore-epyc
+          to read the free space of the thin pool, then run the play again.
+
+- name: Attach the state disk of {{ vm.name }}
+  vars:
+    epyc_state_volume: "{{ vm.name }}-atestate"
+  block:
+    - name: Read the devices of {{ vm.name }}
+      ansible.builtin.command: incus config device list {{ vm.name }}
+      register: epyc_state_devices
+      check_mode: false
+      changed_when: false
+      failed_when: epyc_state_devices.rc != 0 and not ansible_check_mode
+
+    - name: Add the state disk device to {{ vm.name }}
+      ansible.builtin.command:
+        argv:
+          - incus
+          - config
+          - device
+          - add
+          - "{{ vm.name }}"
+          - atestate
+          - disk
+          - pool=default
+          - source={{ epyc_state_volume }}
+      when: "'atestate' not in epyc_state_devices.stdout_lines"
+      changed_when: true
+  rescue:
+    - name: Stop and say why the state disk is not attached
+      ansible.builtin.fail:
+        msg: >-
+          The state disk of {{ vm.name }} is not attached:
+          {{ ansible_failed_result.stderr | default(ansible_failed_result.msg) }}. Run `incus info
+          --show-log {{ vm.name }}` on kore-epyc to read why, then run the play again.

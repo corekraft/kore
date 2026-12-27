@@ -5,6 +5,7 @@ const KEYWORDS = new Set([
   'title',
   'description',
   'x-maxFileBytes',
+  'x-schemaFile',
   'type',
   'enum',
   'format',
@@ -48,12 +49,17 @@ const TYPES = {
 };
 
 const REF_PREFIX = '#/$defs/';
+const DEFAULT_SCHEMA_FILE = 'schema/snapshot.schema.json';
+
+function sizeName(bytes) {
+  return bytes % 1024 === 0 ? `${bytes / 1024} KiB` : `${bytes} bytes`;
+}
 
 export function checkSnapshot(schema, text) {
   const cap = schema['x-maxFileBytes'];
   const bytes = Buffer.byteLength(text, 'utf8');
   if (bytes > cap) {
-    return [{ path: '$', message: `The document is ${bytes} bytes, over the ${cap}-byte cap (64 KiB). Remove what the layout does not need.` }];
+    return [{ path: '$', message: `The document is ${bytes} bytes, over the ${cap}-byte cap (${sizeName(cap)}). Remove what the layout does not need.` }];
   }
   let value;
   try {
@@ -162,7 +168,7 @@ function checkObject(node, value, path, root, errors) {
     if (Object.hasOwn(properties, name)) {
       visit(properties[name], child, childPath, root, errors);
     } else if (node.additionalProperties === false) {
-      errors.push({ path: childPath, message: `${childPath} is an unknown field. Remove it; the layout is in schema/snapshot.schema.json.` });
+      errors.push({ path: childPath, message: `${childPath} is an unknown field. Remove it; the layout is in ${root['x-schemaFile'] ?? DEFAULT_SCHEMA_FILE}.` });
     } else if (isObject(node.additionalProperties)) {
       visit(node.additionalProperties, child, childPath, root, errors);
     }

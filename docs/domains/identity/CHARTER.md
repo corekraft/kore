@@ -4,6 +4,7 @@ summary: Identity and access gives each workload a dedicated ServiceAccount that
 last-verified: 2026-11-30
 owns:
   [
+    "apps/credential-provider/**",
     "apps/grants/**",
     "docs/domains/identity/**",
     "infra/charts/grants/**",

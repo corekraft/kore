@@ -97,6 +97,118 @@ export interface Service {
 
 export type SnapshotSource = 'live' | 'file';
 
+export type MandateCount = number | 'unknown';
+export type MandateAge = number | 'none' | 'unknown';
+export type MandateBehind = boolean | 'unknown';
+
+export interface MandateRelease {
+  nonprodCommit: string;
+  mainHead: string;
+  behind: MandateBehind;
+}
+
+export interface Mandate {
+  name: string;
+  label: string;
+  tickets: { closed: MandateCount; total: MandateCount };
+  openPulls: MandateCount;
+  oldestOpenPullHours: MandateAge;
+  lastMergedAt: string;
+  release?: MandateRelease;
+}
+
+export interface LaneBlocker {
+  text: string;
+  sinceHours: number | null;
+}
+
+export interface LaneAsk {
+  text: string;
+  to: string;
+}
+
+export interface LanePull {
+  title: string;
+  url: string;
+  checks: 'passing' | 'failing' | 'running' | 'none';
+  waitingOn: string | null;
+}
+
+export interface LaneWriter {
+  name: string;
+  runtime: 'host' | 'sandbox';
+  state: 'working' | 'done' | 'failed' | 'stopped';
+  startedAt: string;
+  startMs: number | null;
+  memoryMb: number | null;
+  outcome: 'none' | 'merged' | 'sent-back' | 'failed';
+}
+
+export interface LaneBenchRow {
+  row: string;
+  writers: number;
+  startMs: number | null;
+  memoryMb: number | null;
+  outcome: string;
+}
+
+export interface Lane {
+  schemaVersion: number;
+  observedAt: string;
+  name: string;
+  goal: string;
+  now: string;
+  lastActivityAt: string;
+  blockers: LaneBlocker[];
+  asks: LaneAsk[];
+  pulls: LanePull[];
+  writers: LaneWriter[];
+  bench: LaneBenchRow[];
+  asOf: string;
+  silent: boolean;
+}
+
+export type FactoryMainState = 'green' | 'red' | 'unknown';
+export type FactoryEnvironmentState = 'up' | 'down' | 'unknown';
+
+export interface FactoryOwnerItem {
+  text: string;
+  url: string | null;
+}
+
+export interface FactoryTotals {
+  openPulls: number;
+  openPullsOver2h: number;
+  merged24h: number;
+  ticketsByTier: { tier: string; open: number }[];
+  terminals: { host: string; live: number; working: number }[];
+}
+
+export interface FactoryRecord {
+  schemaVersion: number;
+  observedAt: string;
+  main: {
+    state: FactoryMainState;
+    fullRun: string | null;
+    pushRun: string | null;
+    fullRunUrl: string | null;
+    pushRunUrl: string | null;
+    headSha: string | null;
+    checkedAt: string;
+    fullRunCompletedAt?: string | null;
+    pushRunCompletedAt?: string | null;
+  };
+  envs: { nonprod: FactoryEnvironmentState; prod: FactoryEnvironmentState };
+  release: string | null;
+  owner: FactoryOwnerItem[];
+  totals: FactoryTotals;
+}
+
+export interface Factory extends FactoryRecord {
+  asOf: string;
+  stale: boolean;
+}
+
 export interface Snapshot {
   schemaVersion: number;
   observedAt: string;
@@ -104,6 +216,10 @@ export interface Snapshot {
   services: Service[];
   plans: Plan[];
   changes: ChangeRecord[];
+  mandates?: Mandate[];
+  lanes?: Lane[];
+  lanesLeftOut?: number;
+  factory?: Factory;
 }
 
 export function planOf(snapshot: Snapshot, service: Service): Plan | undefined {

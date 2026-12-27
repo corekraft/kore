@@ -1,6 +1,16 @@
 import type { Fetch } from "./ingest.js";
 import type { IssueCount, MandateSource, OpenPulls } from "./mandates.js";
 import {
+  countFailureOf,
+  countsOf,
+  countsQueryBody,
+} from "./mandate-github-counts.js";
+import {
+  type MergedRead,
+  mergedReadOf,
+  nextPageOnce,
+} from "./mandate-github-merged.js";
+import {
   type IssueLabels,
   type PullPage,
   earliestOf,
@@ -29,11 +39,6 @@ export interface GithubMandateInput {
 interface Reply {
   status: number;
   body: unknown;
-}
-
-interface MergedRead {
-  qualifiers: string;
-  pages: PullPage[];
 }
 
 interface Snapshot {
@@ -67,16 +72,16 @@ export function githubMandateSourceOf(
     },
 
     async issueCount(label): Promise<IssueCount | null> {
-      const closed = await reads.search(`is:closed label:"${label}"`, {
-        per_page: "1",
+      const reply = await reads.get(`${API}/graphql`, {
+        method: "POST",
+        body: countsQueryBody(repo, label),
       });
-      const total = await reads.search(`label:"${label}"`, { per_page: "1" });
-      const closedCount = countOf(closed);
-      const totalCount = countOf(total);
-      if (closedCount === null || totalCount === null) {
+      const counts = reply?.status === 200 ? countsOf(reply.body) : null;
+      if (counts === null) {
+        warn(countFailureOf(label, reply, repo));
         return null;
       }
-      return { closed: closedCount, total: totalCount };
+      return counts;
     },
 
     async openPulls(label): Promise<OpenPulls | null> {
@@ -96,7 +101,13 @@ export function githubMandateSourceOf(
       if (merged === null || !labelsReady) {
         return null;
       }
-      return lastMergeOf(label, merged, { repo, labels, reads, learn, warn });
+      return lastMergeOf(label, merged, {
+        repo,
+        labels,
+        reads,
+        learn,
+        warn,
+      });
     },
 
     async branchHead(branchRepo, branch) {
@@ -132,17 +143,6 @@ function readsOf(
     }
   }
 
-  async function search(
-    qualifiers: string,
-    extra: Record<string, string> = {},
-  ): Promise<Reply | null> {
-    const query = new URLSearchParams({
-      q: `repo:${repo} is:issue ${qualifiers}`,
-      ...extra,
-    });
-    return get(`${API}/search/issues?${query.toString()}`);
-  }
-
   async function pullPage(
     qualifiers: string,
     what: string,
@@ -173,7 +173,7 @@ function readsOf(
     return labels;
   }
 
-  return { get, search, pullPage, labelsOf };
+  return { get, pullPage, labelsOf };
 }
 
 function labelsLearnerOf(
@@ -222,7 +222,7 @@ async function snapshotOf(
   const labelsReady = await learn([open, first]);
   return {
     open,
-    merged: first === null ? null : { qualifiers, pages: [first] },
+    merged: first === null ? null : mergedReadOf(first, qualifiers),
     labelsReady,
   };
 }
@@ -264,20 +264,26 @@ async function lastMergeOf(
       context.warn(capWarningOf(label));
       return null;
     }
-    const next = await context.reads.pullPage(
-      merged.qualifiers,
-      mergedWhatOf(context.repo),
-      last.endCursor,
-    );
-    if (next === null || !(await context.learn([next]))) {
+    const readPage = (after: string) =>
+      context.reads.pullPage(
+        merged.qualifiers,
+        mergedWhatOf(context.repo),
+        after,
+      );
+    if (
+      !(await nextPageOnce(merged, last.endCursor, readPage, context.learn))
+    ) {
       return null;
     }
-    merged.pages.push(next);
   }
 }
 
 function mergedWhatOf(repo: string): string {
   return `The merged pull requests of ${repo} in the last 30 days`;
+}
+
+function capWarningOf(label: string): string {
+  return `The last merge of ${label} is unknown: the merged pull requests of the last 30 days, read in five pages of 100, do not reach back to a merge of ${label}. The reader stops at five pages to keep within the GitHub rate limit. Change the page cap in tools/harness/src/cockpit/mandate-github.ts only after a rate-limit check, then run the command again.`;
 }
 
 function failureOf(what: string, reply: Reply | null, repo: string): string {
@@ -290,15 +296,6 @@ function failureOf(what: string, reply: Reply | null, repo: string): string {
   return `${what} could not be read: GitHub returned an error in its answer. Run the command again. If it repeats, check the query in tools/harness/src/cockpit/mandate-github.ts.`;
 }
 
-function countOf(reply: Reply | null): number | null {
-  if (reply?.status !== 200 || !isRecord(reply.body)) {
-    return null;
-  }
-  return typeof reply.body.total_count === "number"
-    ? reply.body.total_count
-    : null;
-}
-
 function shaOf(body: unknown): string | null {
   return isRecord(body) && typeof body.sha === "string" ? body.sha : null;
 }
@@ -309,10 +306,6 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
     value ??= read();
     return value;
   };
-}
-
-function capWarningOf(label: string): string {
-  return `The last merge of ${label} is unknown: the merged pull requests of the last 30 days, read in five pages of 100, do not reach back to a merge of ${label}. The reader stops at five pages to keep within the GitHub rate limit. Change the page cap in tools/harness/src/cockpit/mandate-github.ts only after a rate-limit check, then run the command again.`;
 }
 
 function sinceDate(): string {

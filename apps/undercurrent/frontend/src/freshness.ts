@@ -1,6 +1,7 @@
 const PROMISED_AGE_MINUTES = { idea: 30, activation: 30, uptime: 6 } as const;
 const STALE_AFTER_PROMISES = 2;
 const PAGE_GREY_AFTER_MINUTES = 30;
+const FACTORY_STALE_AFTER_MINUTES = 30;
 const MINUTE_MS = 60_000;
 
 export type FieldKind = keyof typeof PROMISED_AGE_MINUTES;
@@ -12,6 +13,10 @@ export function freshnessOf(kind: FieldKind, asOf: string | null | undefined, no
 
 export function isPageGrey(observedAt: string | null | undefined, now: Date): boolean {
   return ageFreshness(observedAt, PAGE_GREY_AFTER_MINUTES * MINUTE_MS, now) !== 'fresh';
+}
+
+export function isFactoryStale(asOf: string, now: Date): boolean {
+  return ageFreshness(asOf, FACTORY_STALE_AFTER_MINUTES * MINUTE_MS, now) !== 'fresh';
 }
 
 function ageFreshness(stamp: string | null | undefined, limitMs: number, now: Date): Freshness {

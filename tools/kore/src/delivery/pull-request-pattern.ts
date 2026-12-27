@@ -35,6 +35,45 @@ export function squashMessage(title: string, bodies: string[]): string {
   return `${[title.trim(), ...kept].join("\n\n")}\n`;
 }
 
+export interface SquashCandidate {
+  name: string;
+  message: string;
+}
+
+export interface SquashCandidateInput {
+  title: string;
+  body: string;
+  commitBodies: string[];
+}
+
+const DECLARATION = /^[ \t]*Safety pattern:[ \t]*(\S+)[ \t]*$/im;
+const HTML_COMMENT = /<!--[\s\S]*?-->/g;
+
+export function squashCandidates(
+  input: SquashCandidateInput,
+): SquashCandidate[] {
+  return [
+    {
+      name: "commit-messages",
+      message: squashMessage(input.title, input.commitBodies),
+    },
+    {
+      name: "pull-request-body",
+      message: judgeMessage(input.title, input.body),
+    },
+  ];
+}
+
+function judgeMessage(title: string, body: string): string {
+  const declared = DECLARATION.exec(body.replace(HTML_COMMENT, ""))?.[1];
+  if (declared === undefined) {
+    throw new Error(
+      "The pull request body has no line `Safety pattern: <name>`, so the judge would refuse the merge. Add the line to the pull request body, then rerun the check.",
+    );
+  }
+  return `${title.trim()}\n\n${body.trim()}\n\nSafety-pattern: ${declared}\n`;
+}
+
 export function identitySourceFlag(
   overlayText: string,
   overlayPath: string,

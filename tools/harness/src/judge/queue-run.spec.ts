@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { nextCandidate, type Candidate } from "./queue.js";
-import { holdText, runQueue } from "./queue-run.js";
+import { runQueue } from "./queue-run.js";
 
 vi.mock("./queue.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./queue.js")>()),
@@ -10,81 +10,52 @@ vi.mock("./queue.js", async (importOriginal) => ({
 const KORE = "corekraft/kore";
 const UNDERCURRENT = "corekraft/undercurrent";
 const HEAD = "a".repeat(40);
-const NEXT_HEAD = "b".repeat(40);
 const kore = (number: number): Candidate => ({
   repo: KORE,
   number,
   head: HEAD,
 });
-const undercurrent = (number: number, head = HEAD): Candidate => ({
+const undercurrent = (number: number): Candidate => ({
   repo: UNDERCURRENT,
   number,
-  head,
+  head: HEAD,
 });
 
-function portsWith(
-  heads: Candidate[],
-  { live = 0, comments = [] as string[] } = {},
-) {
+function portsWith(heads: Candidate[], { live = 0 } = {}) {
   return {
     openHeads: vi.fn((repo: string) =>
       Promise.resolve(heads.filter((c) => c.repo === repo)),
     ),
     liveJudges: vi.fn(() => Promise.resolve(live)),
-    commentBodies: vi.fn(() => Promise.resolve(comments)),
+    commentBodies: vi.fn((_candidate: Candidate) => Promise.resolve([])),
     postHold: vi.fn((_candidate: Candidate, _text: string) =>
       Promise.resolve(),
     ),
   };
 }
 
-describe("the queue holds each undercurrent head once, and no corekraft/kore head", () => {
-  it("posts one hold on each undercurrent head and none on a corekraft/kore head", async () => {
+describe("the queue reads corekraft/kore only", () => {
+  it("lists no pull request of corekraft/undercurrent, and comments on none", async () => {
     const ports = portsWith([kore(7), undercurrent(3)]);
 
-    const report = await runQueue(ports);
-
-    expect(ports.postHold).toHaveBeenCalledTimes(1);
-    expect(ports.postHold).toHaveBeenCalledWith(
-      undercurrent(3),
-      holdText(HEAD),
-    );
-    expect(report.holds).toEqual([undercurrent(3)]);
-  });
-
-  it("posts no second hold for a head that a hold already names", async () => {
-    const ports = portsWith([undercurrent(3)], { comments: [holdText(HEAD)] });
-
     await runQueue(ports);
 
+    expect(ports.openHeads).toHaveBeenCalledTimes(1);
+    expect(ports.openHeads).toHaveBeenCalledWith(KORE);
+    expect(ports.openHeads).not.toHaveBeenCalledWith(UNDERCURRENT);
+    expect(ports.commentBodies).not.toHaveBeenCalled();
     expect(ports.postHold).not.toHaveBeenCalled();
-  });
-
-  it("posts a hold for a new head of a pull request whose earlier head was held", async () => {
-    const ports = portsWith([undercurrent(3, NEXT_HEAD)], {
-      comments: [holdText(HEAD)],
-    });
-
-    await runQueue(ports);
-
-    expect(ports.postHold).toHaveBeenCalledWith(
-      undercurrent(3, NEXT_HEAD),
-      holdText(NEXT_HEAD),
-    );
   });
 });
 
 describe("the queue picks at most one head, and only while no judge is live", () => {
-  it("picks the head that nextCandidate chooses from every listed head, with no head judged yet", async () => {
+  it("picks the head that nextCandidate chooses from the heads of corekraft/kore, with no head judged yet", async () => {
     vi.mocked(nextCandidate).mockReturnValue(kore(7));
     const ports = portsWith([undercurrent(3), kore(7)]);
 
     const report = await runQueue(ports);
 
-    expect(nextCandidate).toHaveBeenCalledWith(
-      [kore(7), undercurrent(3)],
-      new Set<string>(),
-    );
+    expect(nextCandidate).toHaveBeenCalledWith([kore(7)], new Set<string>());
     expect(report.picked).toEqual(kore(7));
   });
 

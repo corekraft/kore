@@ -2,7 +2,6 @@ package dev.kore.bff.cockpit
 
 import dev.kore.bff.flags.FlagStates
 import dev.kore.bff.records.SubjectKind
-import java.security.MessageDigest
 import java.time.Instant
 import javax.sql.DataSource
 import org.jdbi.v3.core.Handle
@@ -14,6 +13,8 @@ import tools.jackson.databind.node.ObjectNode
 internal const val RECORDS_FLAG = "undercurrent.cockpit-records"
 
 internal const val COCKPIT_SOURCE = "cockpit"
+
+internal const val MANDATES_KEY = "undercurrent:mandates"
 
 private const val RECORDS_OFF =
     "The ingest is on and the records flag is off, so nothing is stored. " +
@@ -29,23 +30,23 @@ private data class Posted(
     val schemaVersion: Long,
 )
 
-private const val INSERT_SUBJECT =
+internal const val INSERT_SUBJECT =
     "INSERT INTO subject (subjectKey) VALUES (:subjectKey) ON CONFLICT (subjectKey) DO NOTHING"
 
-private const val LOCK_SUBJECT =
+internal const val LOCK_SUBJECT =
     "SELECT subjectKey FROM subject WHERE subjectKey = :subjectKey FOR UPDATE"
 
-private const val NEWEST_RECORD =
+internal const val NEWEST_RECORD =
     "SELECT recordId AS newest_id, CAST(body AS TEXT) AS newest_body FROM record " +
         "WHERE subjectKey = :subjectKey ORDER BY recordId DESC LIMIT 1"
 
-private const val INSERT_RECORD =
+internal const val INSERT_RECORD =
     "INSERT INTO record (subjectKey, kind, body, schemaVersion, observedAt, source, sourceVersion, " +
         "supersedesId) VALUES (:subjectKey, :kind, CAST(:body AS JSONB), :schemaVersion, " +
         "CAST(:observedAt AS TIMESTAMPTZ), :source, :sourceVersion, :supersedesId) " +
         "ON CONFLICT (subjectKey, source, sourceVersion, observedAt) DO NOTHING"
 
-private const val UPSERT_HEARTBEAT =
+internal const val UPSERT_HEARTBEAT =
     "INSERT INTO heartbeat (source, lastPostAt) VALUES (:source, CAST(:postedAt AS TIMESTAMPTZ)) " +
         "ON CONFLICT (source) DO UPDATE SET lastPostAt = EXCLUDED.lastPostAt"
 
@@ -70,6 +71,12 @@ class SnapshotRecordAppender(
                 }
             }
             for (plan in post.json.get("plans")) appendPlan(handle, plan, posted)
+            val mandates = post.json.get("mandates")
+            if (mandates == null) {
+                clearMandates(handle, posted)
+            } else {
+                appendMandates(handle, mandates, posted)
+            }
             handle
                 .createUpdate(UPSERT_HEARTBEAT)
                 .bind("source", COCKPIT_SOURCE)
@@ -87,6 +94,32 @@ class SnapshotRecordAppender(
     ) {
         val body = (item as ObjectNode).deepCopy().apply { remove(AS_OF) }
         appendSubject(handle, item.get("subjectKey").asString(), body, kind, posted)
+    }
+
+    private fun clearMandates(
+        handle: Handle,
+        posted: Posted,
+    ) {
+        val stored =
+            handle.createQuery(NEWEST_RECORD).bind("subjectKey", MANDATES_KEY).mapToMap().findOne()
+        if (stored.isPresent) {
+            appendSubject(
+                handle,
+                MANDATES_KEY,
+                MAPPER.createObjectNode(),
+                SubjectKind.MANDATES,
+                posted,
+            )
+        }
+    }
+
+    private fun appendMandates(
+        handle: Handle,
+        mandates: JsonNode,
+        posted: Posted,
+    ) {
+        val body = MAPPER.createObjectNode().set("mandates", mandates)
+        appendSubject(handle, MANDATES_KEY, body, SubjectKind.MANDATES, posted)
     }
 
     private fun appendPlan(
@@ -152,35 +185,4 @@ class SnapshotRecordAppender(
             .bindByType("supersedesId", newestId, Long::class.javaObjectType)
             .execute()
     }
-
-    private fun digestOf(body: JsonNode): String {
-        val text = MAPPER.writeValueAsString(sortedKeys(body))
-        return MessageDigest.getInstance("SHA-256")
-            .digest(text.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-    }
-
-    private fun sortedKeys(node: JsonNode): JsonNode =
-        when {
-            node.isObject -> {
-                MAPPER.createObjectNode().also { sorted ->
-                    node
-                        .properties()
-                        .sortedBy { it.key }
-                        .forEach { (name, value) ->
-                            sorted.set(name, sortedKeys(value))
-                        }
-                }
-            }
-
-            node.isArray -> {
-                MAPPER.createArrayNode().also { sorted ->
-                    node.forEach { sorted.add(sortedKeys(it)) }
-                }
-            }
-
-            else -> {
-                node
-            }
-        }
 }

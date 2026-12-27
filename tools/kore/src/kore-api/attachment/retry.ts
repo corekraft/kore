@@ -1,10 +1,10 @@
 import { AdapterUnreachable, attach, type ProductAdapter } from "./attach.js";
 import { move, type AttachmentRecord } from "./record.js";
 import type { AttachmentRequest } from "./request-reader.js";
-import type { AsyncRecordStore } from "./store.js";
+import type { RecordStore } from "./store.js";
 
 export async function retryPending(
-  store: AsyncRecordStore,
+  store: RecordStore,
   adapterFor: (product: string) => ProductAdapter,
 ): Promise<void> {
   for (const record of await store.list()) {
@@ -21,7 +21,7 @@ export async function retryPending(
 
 async function retryWithdraw(
   record: AttachmentRecord,
-  store: AsyncRecordStore,
+  store: RecordStore,
   adapter: ProductAdapter,
 ): Promise<void> {
   try {

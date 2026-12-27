@@ -15,6 +15,34 @@ function merged(ref: number, at: string) {
   return pullNode(`Refs #${ref}`, { mergedAt: at, updatedAt: at });
 }
 
+describe("two reads of the merged pages at the same time", () => {
+  it("reads the next page once when two labels need it at the same time", async () => {
+    const { source, requested } = sourceWith({
+      [SECOND_PAGE]: searchReply([
+        merged(7165, "2026-12-16T09:00:00Z"),
+        merged(7170, "2026-12-15T09:00:00Z"),
+      ]),
+      [MERGED_PULLS]: searchReply([merged(7171, "2026-12-18T11:00:00Z")], true),
+      [OPEN_PULLS]: searchReply([]),
+      [ISSUE_LABELS]: issuesReply({
+        7165: ["tier:now-1"],
+        7170: ["tier:now-2"],
+        7171: ["tier:now-3"],
+      }),
+    });
+
+    const answers = await Promise.all([
+      source.lastMergedAt("tier:now-1"),
+      source.lastMergedAt("tier:now-2"),
+    ]);
+
+    expect(answers).toEqual(["2026-12-16T09:00:00Z", "2026-12-15T09:00:00Z"]);
+    expect(
+      requested.filter((call) => call.body.includes(SECOND_PAGE)),
+    ).toHaveLength(1);
+  });
+});
+
 describe("the second page of merged pull requests", () => {
   it("reads the second page to find the last merge of a label that the first page does not hold", async () => {
     const { source, warnings } = sourceWith({

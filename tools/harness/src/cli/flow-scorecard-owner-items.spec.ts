@@ -20,9 +20,6 @@ const REPO = "o/r";
 const RUNNER = {} as Runner;
 const url = (number: number) => `https://github.com/o/r/issues/${number}`;
 
-let issues: unknown;
-let pages: unknown;
-
 function issue(number: number, labels: string[], title = `title ${number}`) {
   return {
     number,
@@ -30,6 +27,25 @@ function issue(number: number, labels: string[], title = `title ${number}`) {
     url: url(number),
     labels: labels.map((name) => ({ name })),
   };
+}
+
+type Issue = ReturnType<typeof issue>;
+
+let issues: Issue[];
+let pages: unknown;
+
+function openIssues(args: readonly string[]): Issue[] {
+  const flag = (name: string) => {
+    const at = args.indexOf(name);
+    return at === -1 ? undefined : args[at + 1];
+  };
+  const label = flag("--label");
+  return issues
+    .filter(
+      (item) =>
+        label === undefined || item.labels.some(({ name }) => name === label),
+    )
+    .slice(0, Number(flag("--limit")));
 }
 
 const page = (name: string) => ({ name, type: "file" });
@@ -42,8 +58,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   issues = [];
   pages = [];
-  vi.mocked(ghJson).mockImplementation(async (_, what) =>
-    what === "open owner items" ? issues : pages,
+  vi.mocked(ghJson).mockImplementation(async (_, what, args) =>
+    what === "open owner items" ? openIssues(args) : pages,
   );
 });
 
@@ -75,7 +91,32 @@ describe("the open owner items that have no decision page", () => {
 
   it("lists an item that carries both owner labels once", async () => {
     issues = [issue(103, ["decision:one-way-wait", "ready-for-human"])];
-    expect(await read()).toMatchObject({ count: 1 });
+    expect(await read()).toEqual({
+      count: 1,
+      items: [{ number: 103, title: "title 103", url: url(103) }],
+    });
+  });
+
+  it("asks gh for the open issues once per owner label", async () => {
+    await read();
+    const labels = vi
+      .mocked(ghJson)
+      .mock.calls.filter(([, what]) => what === "open owner items")
+      .map(([, , args]) => args[args.indexOf("--label") + 1]);
+    expect(labels).toEqual(["decision:one-way-wait", "ready-for-human"]);
+  });
+
+  it("finds an owner item that sits past the first 1000 open issues", async () => {
+    issues = [
+      ...Array.from({ length: 1000 }, (_, index) =>
+        issue(index + 1, ["product-factory"]),
+      ),
+      issue(1500, ["ready-for-human"], "Late item"),
+    ];
+    expect(await read()).toEqual({
+      count: 1,
+      items: [{ number: 1500, title: "Late item", url: url(1500) }],
+    });
   });
 
   it("reads the pages with a GET of decisions on the owner-pages branch", async () => {
@@ -120,10 +161,16 @@ describe("the owner-pages read", () => {
     });
   });
 
-  it("refuses an open issue read of 1000 items, since the list may be short", async () => {
-    issues = Array.from({ length: 1000 }, (_, index) => issue(index + 1, []));
+  it("refuses a full page of one owner label, since that list may be short", async () => {
+    issues = Array.from({ length: 1000 }, (_, index) =>
+      issue(index + 1, ["decision:one-way-wait"]),
+    );
     const found = await read();
-    expect(found).toEqual({ error: expect.stringContaining("1000") });
+    expect(found).toEqual({
+      error: expect.stringContaining(
+        "1000 open issues with the label decision:one-way-wait",
+      ),
+    });
   });
 
   it("refuses a pages read of 1000 entries, since the list may be short", async () => {

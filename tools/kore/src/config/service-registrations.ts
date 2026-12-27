@@ -8,6 +8,7 @@ import {
 } from "./features.js";
 import { platformPlan } from "./platform-domain.js";
 import type { Environment } from "./types.js";
+import { parseRecord } from "./yaml-record.js";
 
 export const serviceRegistrationsDirectory = "infra/services";
 
@@ -15,6 +16,7 @@ const environmentServicesDirectory = (environment: string): string =>
   `infra/environments/${environment}/services`;
 
 const serviceObservabilityComponent = "kore-service-observability";
+const observabilityQueryDataFlag = "observability-query-data";
 
 const dnsLabel = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
 const maxNameLength = 61;
@@ -41,18 +43,18 @@ interface Registration {
   relative: string;
 }
 
+export async function registrationManifest(
+  root: string,
+  relative: string,
+): Promise<unknown> {
+  return parseRecord(relative, await readFile(`${root}/${relative}`, "utf8"));
+}
+
 async function registrationRecord(
   root: string,
   relative: string,
 ): Promise<ServiceRecord> {
-  let manifest: unknown;
-  try {
-    manifest = JSON.parse(await readFile(`${root}/${relative}`, "utf8"));
-  } catch (error) {
-    throw new Error(
-      `${relative}: registrations must use JSON-compatible YAML: ${String(error)}`,
-    );
-  }
+  const manifest = await registrationManifest(root, relative);
   const record = (
     typeof manifest === "object" && manifest !== null ? manifest : {}
   ) as {
@@ -207,7 +209,7 @@ export async function registrationPaths(
 }
 
 export function registeredServiceHelmArgs(
-  environment: Pick<Environment, "features">,
+  environment: Pick<Environment, "features" | "name">,
   component: string,
   names: readonly string[],
 ): string[] {
@@ -217,5 +219,11 @@ export function registeredServiceHelmArgs(
   ) {
     return [];
   }
-  return ["--set-json", `services=${JSON.stringify(names)}`];
+  return [
+    "--set-json",
+    `services=${JSON.stringify(names)}`,
+    ...(featureEnabled(environment, observabilityQueryDataFlag)
+      ? ["--set-string", `environment=${environment.name}`]
+      : []),
+  ];
 }

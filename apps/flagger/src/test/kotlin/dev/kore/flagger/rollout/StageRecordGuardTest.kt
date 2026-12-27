@@ -46,8 +46,8 @@ class StageRecordGuardTest : ApiTest() {
 
         val result = advance("screen", 4, record = false)
 
-        assertEquals(422, result.status())
-        assertEquals("STAGE_TOO_SHORT", result.code())
+        assertEquals(200, result.status())
+        assertEquals(1, stage())
     }
 
     @Test

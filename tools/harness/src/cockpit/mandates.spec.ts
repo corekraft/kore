@@ -29,6 +29,7 @@ function everyAnswer(): MandateAnswers {
       "tier:now-2": true,
       "tier:now-3": true,
       "tier:next-6": true,
+      "mandate:attachments": true,
     },
     issues: {
       "tier:now-1": { closed: 12, total: 15 },
@@ -36,6 +37,7 @@ function everyAnswer(): MandateAnswers {
       "tier:now-2": { closed: 7, total: 7 },
       "tier:now-3": { closed: 5, total: 9 },
       "tier:next-6": { closed: 4, total: 6 },
+      "mandate:attachments": { closed: 2, total: 3 },
     },
     pulls: {
       "tier:now-1": { count: 2, oldestCreatedAt: "2026-12-17T10:00:00Z" },
@@ -43,6 +45,10 @@ function everyAnswer(): MandateAnswers {
       "tier:now-2": { count: 0, oldestCreatedAt: null },
       "tier:now-3": { count: 3, oldestCreatedAt: "2026-12-18T10:00:00Z" },
       "tier:next-6": { count: 1, oldestCreatedAt: "2026-12-18T12:00:00Z" },
+      "mandate:attachments": {
+        count: 1,
+        oldestCreatedAt: "2026-12-19T08:00:00Z",
+      },
     },
     merged: {
       "tier:now-1": "2026-12-18T09:30:00Z",
@@ -50,6 +56,7 @@ function everyAnswer(): MandateAnswers {
       "tier:now-2": "2026-12-10T12:00:00Z",
       "tier:now-3": "2026-12-17T16:45:00Z",
       "tier:next-6": "2026-12-16T08:00:00Z",
+      "mandate:attachments": "2026-12-18T14:00:00Z",
     },
     heads: {
       "corekraft/undercurrent@main": COMMIT_B,
@@ -90,7 +97,14 @@ const EXPECTED_ROWS = [
     oldestOpenPullHours: "none",
     lastMergedAt: "none",
   },
-  { name: "attachments", label: "pending", ...UNKNOWN_FACTS },
+  {
+    name: "attachments",
+    label: "mandate:attachments",
+    tickets: { closed: 2, total: 3 },
+    openPulls: 1,
+    oldestOpenPullHours: 2,
+    lastMergedAt: "2026-12-18T14:00:00Z",
+  },
   {
     name: "identities",
     label: "tier:next-6",
@@ -202,16 +216,19 @@ describe("the tier labels of the rows", () => {
     expect(row.tickets).toEqual({ closed: 4, total: 6 });
   });
 
-  it("names the attachments row pending, with no count, until a tier label is set", async () => {
+  it("shows the attachments row unknown, with no count, while GitHub has no mandate:attachments label", async () => {
+    const answers = everyAnswer();
+    answers.labels["mandate:attachments"] = false;
+
     const rows = await mandatesOf({
-      source: sourceOf(everyAnswer()),
+      source: sourceOf(answers),
       observedAt: OBSERVED,
       releaseCommit: COMMIT_A,
     });
 
     expect(rowNamed(rows, "attachments")).toEqual({
       name: "attachments",
-      label: "pending",
+      label: "unknown",
       ...UNKNOWN_FACTS,
     });
   });

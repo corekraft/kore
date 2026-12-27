@@ -3,7 +3,7 @@
   "kind": "ServiceRelease",
   "metadata": { "name": "undercurrent" },
   "spec": {
-    "commit": "fc8ee104c73fc48a199f701a17ebf485a2a46c1a",
+    "commit": "2834ba59c1ec9022b9768e397ecef5e77bd2d9a8",
     "components": {
       "frontend": {
         "digest": "sha256:4abd654928fa8d77ad1e75ef104b27a75275ab801e7da7c9016231201d361d2b",

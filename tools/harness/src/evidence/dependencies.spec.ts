@@ -39,10 +39,10 @@ describe("touchedPackages names the packages whose files a change touches", () =
     ]);
   });
 
-  it("names tools/harness for a change to the YAML lint suite under ast-grep, which the harness tier runs", () => {
+  it("names tools/kore and tools/harness for a change to the YAML lint suite under ast-grep, which the harness tier runs and the YAML scalar lint parses with the yaml module of tools/kore", () => {
     expect(
       touchedPackages(["ast-grep/tests/lint-yaml-flow.integration.test.mjs"]),
-    ).toEqual(["tools/harness"]);
+    ).toEqual(["tools/kore", "tools/harness"]);
   });
 
   it("names tools/kore for a change under infra/, whose validate task needs tools/kore's tsc", () => {

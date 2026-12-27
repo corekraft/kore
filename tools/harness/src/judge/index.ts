@@ -220,12 +220,7 @@ export {
   parseCandidates,
   type Candidate,
 } from "./queue.js";
-export {
-  holdText,
-  runQueue,
-  type QueuePorts,
-  type QueueReport,
-} from "./queue-run.js";
+export { runQueue, type QueuePorts, type QueueReport } from "./queue-run.js";
 export { mainRedGate, type GateOutcome } from "./main-red-gate.js";
 export { readMainRed, type MainRedRead } from "./main-red-read.js";
 export { fixOf, MAIN_RED_RULE, redSummaryOf, type RedRun } from "./main-red.js";

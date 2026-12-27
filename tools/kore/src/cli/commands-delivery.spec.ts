@@ -6,7 +6,7 @@ import {
   type EvalReport,
 } from "../delivery/index.js";
 import { evalCommand } from "./commands-delivery.js";
-import { fakeContext, parsedArgs } from "./cli-support.js";
+import { fakeContext, parsedArgs, sharedRunner } from "./cli-support.js";
 import { print } from "./output.js";
 
 vi.mock("node:fs/promises");
@@ -31,6 +31,11 @@ const report: EvalReport = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.spyOn(sharedRunner, "run").mockResolvedValue({
+    stdout: "/work/leads\n\n",
+    stderr: "",
+    code: 0,
+  });
   vi.mocked(evaluateApp).mockResolvedValue(report);
   vi.mocked(gitAppSource).mockReturnValue({
     flagsText: async () => undefined,

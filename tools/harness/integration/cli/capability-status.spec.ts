@@ -244,7 +244,7 @@ describe("evidence through the command table", () => {
     expect(first.writes[0]?.text).toBe(
       DOCUMENT.replace(
         'status: "decided", flag: none',
-        'status: "built", flag: none',
+        'status: "built-dark", flag: none',
       ),
     );
     const second = depsOf(files, runnerOf());

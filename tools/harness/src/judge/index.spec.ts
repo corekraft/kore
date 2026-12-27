@@ -138,7 +138,6 @@ const EXPORTED: readonly string[] = [
   "hasJudgeApproval",
   "hasSentBack",
   "headOutcomes",
-  "holdText",
   "hostnameClaims",
   "isLightPullRequest",
   "job",

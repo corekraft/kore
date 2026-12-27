@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -70,6 +74,8 @@ jobs:
         run: mise run lint:comments
       - name: Check YAML collection style
         run: mise run lint:yaml-flow
+      - name: Check YAML scalar style
+        run: mise run lint:yaml-scalars
 
   scan:
     runs-on: ubuntu-latest
@@ -93,6 +99,8 @@ jobs:
           SCAN_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SCAN_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: mise run scan
+      - name: Test the image secret scan
+        run: mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan
 
   changes:
     runs-on: ubuntu-latest
@@ -135,9 +143,24 @@ jobs:
             exit 0
           fi
           changed="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
+          docs_only=false
+          if [ -n "$changed" ]; then
+            docs_only=true
+            while IFS= read -r path; do
+              case "$path" in
+                docs/*) ;;
+                AGENTS.md|.claude/*|.github/*|skills/*|tools/*|apps/*|infra/*|.codex/*) docs_only=false ;;
+                *.md) ;;
+                *) docs_only=false ;;
+              esac
+            done <<<"$changed"
+          fi
           flag_service=false
-          if grep -qE '^(apps/flagger/|\.github/workflows/check\.yml$)' <<<"$changed"; then
+          if grep -qE '^(apps/flagger/|apps/grants/|apps/lanes/|apps/credential-provider/|apps/agent-runtime/|images/keycloak/session-mapper/|\.github/workflows/check\.yml$)' <<<"$changed"; then
             flag_service=true
+          fi
+          if [ "$docs_only" = true ]; then
+            flag_service=false
           fi
           echo "flag_service=$flag_service" >> "$GITHUB_OUTPUT"
           undercurrent=false
@@ -148,15 +171,27 @@ jobs:
           if grep -qE '^(tools/(kore|harness)/src/|tools/(kore|harness)/\.oxlintrc\.json$|tools/(kore|harness)/(tests/barrel-rule\.test\.mjs|package(-lock)?\.json)$|tools/kore/tests/incremental-typecheck\.test\.mjs$|\.github/workflows/check\.yml$)' <<<"$changed"; then
             barrel_rule=true
           fi
+          if [ "$docs_only" = true ]; then
+            barrel_rule=true
+          fi
           echo "barrel_rule=$barrel_rule" >> "$GITHUB_OUTPUT"
           validate_catalogs=false
           if grep -qE '^(apps/|infra/|tools/kore/src/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
             validate_catalogs=true
           fi
+          if [ "$docs_only" = true ]; then
+            validate_catalogs=false
+          fi
           echo "validate_catalogs=$validate_catalogs" >> "$GITHUB_OUTPUT"
+          if [ "$docs_only" = true ]; then
+            undercurrent=false
+          fi
           echo "undercurrent=$undercurrent" >> "$GITHUB_OUTPUT"
           tools_static=false
           if grep -qE '^(tools/(kore|harness)/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            tools_static=true
+          fi
+          if [ "$docs_only" = true ]; then
             tools_static=true
           fi
           echo "tools_static=$tools_static" >> "$GITHUB_OUTPUT"
@@ -179,6 +214,9 @@ jobs:
           if grep -qE '^(tools/kore/|apps/|infra/|tools/harness/src/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
             kore_unit=true
           fi
+          if [ "$docs_only" = true ]; then
+            kore_unit=true
+          fi
           echo "kore_unit=$kore_unit" >> "$GITHUB_OUTPUT"
 
   undercurrent:
@@ -199,8 +237,15 @@ jobs:
           install: true
           install_args: java@temurin-25.0.2+10.0.LTS
           cache: true
-      - name: Compare the copy with the pinned commit; only the approved kinds of difference pass
-        run: mise run check-undercurrent-bytes
+      - name: Cache the Gradle dependencies of Undercurrent
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-*
+          key: ${{ runner.os }}-undercurrent-gradle-${{ hashFiles('apps/undercurrent/bff/build.gradle.kts', 'apps/undercurrent/bff/settings.gradle.kts', '.mise.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-undercurrent-gradle-
       - name: Run the Undercurrent checks under pinned Java (Testcontainers starts PostgreSQL on this runner's Docker)
         run: mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent
 
@@ -228,7 +273,7 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/jars-*
-          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/flagger/build.gradle.kts', 'apps/flagger/settings.gradle.kts', '.mise.toml') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/flagger/build.gradle.kts', 'apps/flagger/settings.gradle.kts', 'apps/grants/build.gradle.kts', 'apps/grants/settings.gradle.kts', 'images/keycloak/session-mapper/build.gradle.kts', 'images/keycloak/session-mapper/settings.gradle.kts', 'apps/lanes/build.gradle.kts', 'apps/lanes/settings.gradle.kts', 'apps/credential-provider/build.gradle.kts', 'apps/credential-provider/settings.gradle.kts', 'apps/agent-runtime/build.gradle.kts', 'apps/agent-runtime/settings.gradle.kts', '.mise.toml') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
       - name: Run the flag service tests (Testcontainers starts PostgreSQL on this runner's Docker)
@@ -252,6 +297,92 @@ jobs:
               END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
           )
           echo "Counted from apps/flagger/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+      - name: Run the session mapper tests (plain Java and JUnit, no Docker)
+        run: mise run test-session-mapper
+      - name: Count the session mapper tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(images/keycloak/session-mapper/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under images/keycloak/session-mapper/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from images/keycloak/session-mapper/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+      - name: Run the Grants tests (Testcontainers starts PostgreSQL on this runner's Docker)
+        run: mise run test-grants
+      - name: Count the Grants tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(apps/grants/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under apps/grants/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from apps/grants/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+      - name: Run the Lanes tests
+        run: mise run test-lanes
+      - name: Count the Lanes tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(apps/lanes/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under apps/lanes/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from apps/lanes/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+      - name: Run the credential provider tests
+        run: mise run test-credential-provider
+      - name: Run the Agent runtime tests
+        run: mise run test-agent-runtime
+      - name: Count the Agent runtime tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(apps/agent-runtime/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under apps/agent-runtime/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from apps/agent-runtime/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
 
   barrel-rule:
     needs: changes

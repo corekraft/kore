@@ -22,7 +22,7 @@ const GIT_ENV = Object.fromEntries(
 const EVALS_DIR = fileURLToPath(new URL(".", import.meta.url));
 export const EVAL_MODEL = "claude-opus-5-5";
 export const SKILL_SAMPLES = 3;
-const LIGHT_MODEL = "claude-sonnet-5-5";
+const LIGHT_MODEL = "claude-sonnet-5-6";
 const JUDGE_SOURCE = ".claude/agents/judge.md";
 const JUDGE_WRITES = [
   "Bash(node skills/bin/harness.mjs judge approve:*)",

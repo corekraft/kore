@@ -65,3 +65,13 @@ test("a key that does not carry the backup layout is never selected and does not
   ];
   expect(prunableBackups([...sixteenDays().slice(2), ...stray])).toEqual([]);
 });
+
+test("a backup in a folder for its day counts toward its database, not toward its day", () => {
+  const partition =
+    "corekraft/platform/svc/flagger/environment=nonprod/database=flag-service-db";
+  const keys = Array.from({ length: 16 }, (_, index) => {
+    const day = `2026-11-${String(index + 1).padStart(2, "0")}`;
+    return `${partition}/date=${day}/${day}T02-00-00Z.sql.age`;
+  });
+  expect(prunableBackups(keys)).toEqual(keys.slice(0, 2));
+});

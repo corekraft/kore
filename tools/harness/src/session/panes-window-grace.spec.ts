@@ -239,7 +239,7 @@ describe("the window notice names its sender", () => {
   it("starts with a sender line, since no hc tag reaches a pane the wrapper stops", () => {
     expect(
       WINDOW_NOTICE.startsWith(
-        "sender: the reboot window (harness panes stop --window)",
+        "sender: a scheduled host reboot stop (harness panes stop --window",
       ),
     ).toBe(true);
   });

@@ -2,6 +2,7 @@ import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
+import type { UndeclaredAppFlag } from "./feature-flags.js";
 import type { ClosedIssue } from "./none-evidence.js";
 import {
   addedFailures,
@@ -196,6 +197,13 @@ function overlayEditSuffix(hints: Hints): string {
     : "";
 }
 
+function undeclaredAppFlagsMismatch(flags: UndeclaredAppFlag[]): string {
+  const turned = flags.map((f) => `${f.flag} in ${f.environment}`).join(", ");
+  const files = [...new Set(flags.map((f) => f.file))].join(", ");
+  const pronoun = flags.length === 1 ? "it" : "them";
+  return `feature-flagged, but the diff turns on ${turned}, and no file declares ${pronoun}. The tool looked in ${files}. Declare each flag in that file with the value off in one change, then turn it on in a later change with its activation entry`;
+}
+
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   activation: activationMismatch,
   none: noneMismatch,
@@ -203,10 +211,16 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
     h["noBehaviouralDiff"] === true
       ? undefined
       : `no-behaviour-change, but the diff changes behaviour in: ${(h["behaviouralPaths"] as string[]).join(", ")}`,
-  "feature-flagged": (h) =>
-    h["flagPresentAndOff"] === true
-      ? undefined
-      : `feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay${overlayEditSuffix(h)}`,
+  "feature-flagged": (h) => {
+    if (h["flagPresentAndOff"] === true) {
+      return undefined;
+    }
+    const undeclared = h["undeclaredAppFlags"] as
+      UndeclaredAppFlag[] | undefined;
+    return undeclared === undefined || undeclared.length === 0
+      ? `feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay${overlayEditSuffix(h)}`
+      : undeclaredAppFlagsMismatch(undeclared);
+  },
   "dark-launched": (h) => {
     if (h["flagOnlyInLocal"] === true) {
       return undefined;
