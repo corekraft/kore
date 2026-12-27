@@ -181,6 +181,8 @@ expand-contract, an expiry date as YYYY-MM-DD, and a complete rollout (kind flag
 canary or dark-launch; criteria; soakHours of at least 1). It refuses a pattern
 the diff contradicts: a migration under migrations/ forces expand-contract, a new
 flag forces feature-flagged, and only tests and docs may claim no-behaviour-change.
+A commit that only turns a flag on declares activation: it passes when it changes no
+file of the app but tests and docs, and the report then attests no-behaviour-change.
 It refuses a version already published for another digest. A flag past its
 expiry only warns and never fails. --version is the manifest semver plus the
 commit SHA; --digest is the candidate image's sha256.
