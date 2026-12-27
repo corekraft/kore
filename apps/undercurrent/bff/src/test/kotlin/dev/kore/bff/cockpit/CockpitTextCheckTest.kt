@@ -11,9 +11,9 @@ internal val textsWithAPathStart =
 internal const val REWORD_ANSWER =
     "Remove each path, network address, local name, e-mail sign, token, owner name and long " +
         "run of letters and digits. Reword a word that starts with /, and use only an allowed " +
-        "link of https://github.com/corekraft/kore/. A name holds no run of 20 or more hex " +
-        "characters. The rules are in apps/undercurrent/schema/text-rules.json. Then send the " +
-        "record again."
+        "link of https://github.com/corekraft/kore/. A name is 1 to 40 lower-case letters, " +
+        "digits and hyphens, and it holds no run of 20 or more hex characters. The rules are " +
+        "in apps/undercurrent/schema/text-rules.json. Then send the record again."
 
 private val otherTextsWithAPathStart =
     listOf(

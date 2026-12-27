@@ -28,6 +28,37 @@ export const RULE_SHAPES: Record<string, RegExp> = {
   "relative-path": /[\w.-]+\/[\w.-]+\/|[\w-]+\/[\w-]+\.[a-z]{1,5}\b/u,
 };
 
+const RULE_FIXES: Record<string, string> = {
+  "at-sign": "Remove the at sign (@), which can name an e-mail address.",
+  ipv4: "Remove the IPv4 network address.",
+  ipv6: "Remove the IPv6 network address.",
+  "home-path": "Remove the file path that starts at a home folder.",
+  "drive-path": "Remove the file path that starts at a drive letter.",
+  "local-name":
+    "Remove the local host name, which ends in .internal, .local or .ts.net.",
+  "token-fragment": "Remove the token prefix or the key header.",
+  "token-shape":
+    "Remove the token, the key, or the password or secret assignment.",
+  "long-run": "Remove the run of 32 or more letters, digits and symbols.",
+  "long-token": "Remove the run of 32 or more letters, digits and symbols.",
+  "path-start": "Reword a word that starts with /.",
+  "web-address":
+    "Remove the web address, or use an allowed link of https://github.com/corekraft/kore/.",
+  "owner-name": "Remove the owner name.",
+  "name-part": "Remove the owner name.",
+  "relative-path": "Remove the relative file path.",
+};
+
+export function fixOfRule(name: string): string {
+  const fix = RULE_FIXES[name];
+  if (fix === undefined) {
+    throw new Error(
+      `No fix is written for the rule ${name}. Add it to RULE_FIXES in tools/harness/src/cockpit/text-rules.ts.`,
+    );
+  }
+  return fix;
+}
+
 export const LINK_SHAPE =
   /https:\/\/github\.com\/(?<repository>(?!\.{1,2}(?![\w.-]))[\w.-]+\/(?!\.{1,2}(?![\w.-]))[\w.-]+)\/(?:(?:issues|pull|actions\/runs)\/[0-9]+|commit\/[0-9a-f]{7,40}|blob\/main\/(?<path>(?!\.{1,2}(?![\w.-]))[\w.-]+(?:\/(?!\.{1,2}(?![\w.-]))[\w.-]+)*))(?:#issuecomment-[0-9]+)?(?![\w/\\#?%&=@+~-])(?!\.\w)/gu;
 

@@ -16,27 +16,32 @@ export function holdsTokenFragment(text: string): boolean {
 }
 
 export function findSecrets(snapshot: unknown): string[] {
-  const found: string[] = [];
+  return [...findBrokenRules(snapshot).keys()];
+}
+
+export function findBrokenRules(snapshot: unknown): Map<string, string[]> {
+  const found = new Map<string, string[]>();
   collectRejected(snapshot, "$", "", found);
   return found;
 }
 
-function isRefused(text: string, field: string): boolean {
+function rulesBrokenBy(text: string, field: string): string[] {
   if (isCommitValue(text, field)) {
-    return false;
+    return [];
   }
-  return brokenRulesOf(text, "snapshot").length > 0;
+  return brokenRulesOf(text, "snapshot");
 }
 
 function collectRejected(
   node: unknown,
   place: string,
   field: string,
-  found: string[],
+  found: Map<string, string[]>,
 ): void {
   if (typeof node === "string") {
-    if (isRefused(node, field)) {
-      found.push(place);
+    const rules = rulesBrokenBy(node, field);
+    if (rules.length > 0) {
+      found.set(place, rules);
     }
     return;
   }
@@ -48,10 +53,10 @@ function collectRejected(
   }
   if (typeof node === "object" && node !== null) {
     Object.entries(node).forEach(([key, value], index) => {
-      const refused = isRefused(key, "");
-      const child = `${place}.${refused ? `<key ${index + 1}>` : key}`;
-      if (refused) {
-        found.push(child);
+      const rules = rulesBrokenBy(key, "");
+      const child = `${place}.${rules.length > 0 ? `<key ${index + 1}>` : key}`;
+      if (rules.length > 0) {
+        found.set(child, rules);
       }
       collectRejected(value, child, key, found);
     });

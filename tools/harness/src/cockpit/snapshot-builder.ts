@@ -4,8 +4,13 @@ import {
   type PlanBlockInput,
   type PlanBlockStep,
 } from "./plan-block.js";
-import { findSecrets, holdsTokenFragment, isLeftOutLink } from "./redaction.js";
+import {
+  findBrokenRules,
+  holdsTokenFragment,
+  isLeftOutLink,
+} from "./redaction.js";
 import { checkSnapshot } from "./snapshot-check.js";
+import { fixOfRule } from "./text-rules.js";
 import type { MandateRow } from "./mandates.js";
 import { UNDERCURRENT_SERVICE, type UptimeField } from "./uptime-publish.js";
 
@@ -42,6 +47,7 @@ export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
       [
         `No plan names the service ${UNDERCURRENT_SERVICE}, so the uptime field has no service to sit in. Add the ${UNDERCURRENT_SERVICE} plan to tools/kore/src/config/service-plans.txt, then run the command again.`,
       ],
+      new Map(),
     );
   }
   const snapshot: CockpitSnapshot = {
@@ -63,21 +69,34 @@ export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
     changes: [],
     ...(input.mandates === undefined ? {} : { mandates: input.mandates }),
   };
-  const secrets = findSecrets(snapshot);
-  if (secrets.length > 0) {
-    throw new SnapshotRefusal(secrets, []);
+  const secrets = findBrokenRules(snapshot);
+  if (secrets.size > 0) {
+    throw new SnapshotRefusal([...secrets.keys()], [], secrets);
   }
   const problems = problemsOf(snapshot);
   if (problems.length > 0) {
-    throw new SnapshotRefusal([], problems);
+    throw new SnapshotRefusal([], problems, new Map());
   }
   return snapshot;
+}
+
+export function brokenRuleLinesOf(
+  brokenRules: ReadonlyMap<string, string[]>,
+  notice: string,
+): string[] {
+  return [...brokenRules].flatMap(([path, rules]) =>
+    rules.map(
+      (rule) =>
+        `refused: ${path} breaks the rule ${rule}. ${fixOfRule(rule)} ${notice}\n`,
+    ),
+  );
 }
 
 export class SnapshotRefusal extends Error {
   constructor(
     readonly secretPaths: string[],
     readonly schemaProblems: string[],
+    readonly brokenRules: ReadonlyMap<string, string[]>,
   ) {
     super(
       secretPaths.length > 0

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import examples from "../../../../apps/undercurrent/schema/text-examples.json" with { type: "json" };
-import { findSecrets, isLeftOutLink } from "./redaction.js";
+import { findBrokenRules, findSecrets, isLeftOutLink } from "./redaction.js";
 
 const RESOLVES_OUTSIDE_CORE = [
   "https://github.com/corekraft/../other/invented",
@@ -314,5 +314,31 @@ describe("isLeftOutLink leaves out each web address that is not an allowed link"
       .map((each) => each.parts.join("")),
   )("keeps the allowed link %j", (url) => {
     expect(isLeftOutLink(url)).toBe(false);
+  });
+});
+
+describe("findBrokenRules names the rule that refuses each path", () => {
+  const address = ["10.20.", "30.40"].join("");
+
+  it("names the ipv4 rule for a network address", () => {
+    expect(findBrokenRules({ title: `Reach ${address} first` })).toEqual(
+      new Map([["$.title", ["ipv4"]]]),
+    );
+  });
+
+  it("names each rule that one path breaks, in the order of the list", () => {
+    expect(findBrokenRules({ title: "Read /home/agent/notes" })).toEqual(
+      new Map([["$.title", ["home-path", "path-start"]]]),
+    );
+  });
+
+  it("names the rule of a refused key, and gives the place of the key", () => {
+    expect(findBrokenRules({ [address]: 1 })).toEqual(
+      new Map([["$.<key 1>", ["ipv4"]]]),
+    );
+  });
+
+  it("names no rule for a clean title", () => {
+    expect(findBrokenRules({ title: "Show the cockpit" })).toEqual(new Map());
   });
 });

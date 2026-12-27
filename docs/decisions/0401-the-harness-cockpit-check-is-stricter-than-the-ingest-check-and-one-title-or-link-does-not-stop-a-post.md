@@ -53,8 +53,9 @@ data for every lane and every plan.
 
 - A title belongs to a pull request or a ticket, and its writer is often not the
   session that posts. One title must not empty the screen.
-- The screen shows links of corekraft only. One link in one step must not hide
-  every plan.
+- The screen shows links of corekraft/kore only. That repository is public. A
+  link to another repository can name a repository that is not public. One link
+  in one step must not hide every plan.
 - The harness refuses a text before it leaves the host, and names the source.
   The writer can then reword it at once. A change of the ingest applies to each
   sender at once, so it goes in stages: first a report, then a refusal.

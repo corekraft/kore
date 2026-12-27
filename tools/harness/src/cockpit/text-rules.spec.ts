@@ -4,6 +4,7 @@ import list from "../../../../apps/undercurrent/schema/text-rules.json" with { t
 import held from "./text-rules.json" with { type: "json" };
 import {
   brokenRulesOf,
+  fixOfRule,
   isSlug,
   LINK_SHAPE,
   RULE_SHAPES,
@@ -98,6 +99,21 @@ describe("the patterns that the harness writes out", () => {
     );
     expect(written(SLUG_SHAPE)).toEqual(
       written(new RegExp(list.slugPattern, "u")),
+    );
+  });
+});
+
+describe("each rule of the list names the fix that a refusal prints", () => {
+  it.each(Object.keys(RULE_SHAPES))(
+    "gives the rule %s a fix that starts with Remove or Reword",
+    (rule) => {
+      expect(fixOfRule(rule)).toMatch(/^(Remove|Reword) /u);
+    },
+  );
+
+  it("refuses a rule with no fix, and names the table that needs it", () => {
+    expect(() => fixOfRule("no-such-rule")).toThrow(
+      "No fix is written for the rule no-such-rule. Add it to RULE_FIXES in tools/harness/src/cockpit/text-rules.ts.",
     );
   });
 });

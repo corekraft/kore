@@ -35,7 +35,7 @@ export const publishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "--dry-run is missing, a plan holds a token, a key, a private path, a word that starts with / or a web address that is not an allowed link of https://github.com/corekraft/kore/, a plan has no Purpose section, COCKPIT_TARGET is not nonprod or prod, or neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set for a post, or the snapshot fails the contract; the reason is printed to stderr and nothing is printed to stdout",
+        "--dry-run is missing, a plan holds a file path, a network address, a local host name, an at sign (@), a token, a key, an owner name, a long run of letters and digits, a word that starts with /, or a web address that is not an allowed link of https://github.com/corekraft/kore/, a plan has no Purpose section, COCKPIT_TARGET is not nonprod or prod, or neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set for a post, or the snapshot fails the contract; the reason is printed to stderr and nothing is printed to stdout",
     },
   ],
   effects: {
