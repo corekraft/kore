@@ -68,7 +68,7 @@ const undercurrentSpec = {
       version: 18,
       size: "1Gi",
       retentionPolicy: "Retain",
-      backup: false,
+      backup: true,
     },
   ],
   migration: {

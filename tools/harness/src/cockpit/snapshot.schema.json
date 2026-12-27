@@ -34,11 +34,11 @@
   "$defs": {
     "slug": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+      "pattern": "^(?![a-z0-9-]*[0-9a-f]{20})[a-z][a-z0-9-]{0,39}$"
     },
     "nullableSlug": {
       "type": ["string", "null"],
-      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+      "pattern": "^(?![a-z0-9-]*[0-9a-f]{20})[a-z][a-z0-9-]{0,39}$"
     },
     "productName": {
       "type": "string",
@@ -161,7 +161,7 @@
     },
     "envName": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+      "pattern": "^(?![a-z0-9-]*[0-9a-f]{20})[a-z][a-z0-9-]{0,39}$"
     },
     "utcDateTime": {
       "type": "string",

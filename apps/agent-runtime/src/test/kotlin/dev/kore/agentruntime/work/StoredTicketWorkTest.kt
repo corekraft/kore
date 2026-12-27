@@ -539,7 +539,7 @@ class StoredTicketWorkTest {
         assertThrows<WorkRecordUnreadable> { work().resultBytes("sb") }
     }
 
-    private val namedBody ="Change the file.\n\n## Files\n\n- `apps/web/src/x.kt`\n"
+    private val namedBody = "Change the file.\n\n## Files\n\n- `apps/web/src/x.kt`\n"
 
     private fun namedWork(body: String) =
         StoredTicketWork(

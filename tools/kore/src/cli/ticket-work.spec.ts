@@ -200,3 +200,24 @@ describe("kore ticket-work call", () => {
     );
   });
 });
+
+describe("kore ticket-work path of a refused result", () => {
+  test("prints the path that a refused result changed, so the person sees which file the rule refused", async () => {
+    const { deps } = fakeDeps({
+      status: 200,
+      body: {
+        ticket: 1234,
+        state: "refused",
+        code: "RESULT_PATH",
+        digest: null,
+        path: "apps/web/src/x.kt",
+      },
+    });
+    const printed: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: unknown) => {
+      printed.push(String(line));
+    });
+    await ticketWorkCommand(context(baseArgs), deps);
+    expect(printed).toContain("path: apps/web/src/x.kt");
+  });
+});
