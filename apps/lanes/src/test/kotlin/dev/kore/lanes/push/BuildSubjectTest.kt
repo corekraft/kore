@@ -566,16 +566,15 @@ class BuildSubjectTest {
     }
 
     @Test
-    fun `accepts a list item with a token that crosses the cut position, replaces with neutral, and no token prefix leaks`() {
-        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
-        val title = "a".repeat(70) + " " + token
+    fun `accepts a list item with an AWS key that crosses the cut position, replaces with neutral, and no key prefix leaks`() {
+        val keyId = listOf("AKIA", "IOSFODNN7EXAMPLE").joinToString("")
+        val title = "a".repeat(70) + " " + keyId
         val fields = SourceFields(currentWork = listOf(item(title = title)), fieldsReadAt = readAt)
 
         val subject = builtWith(fields)
 
         val itemTitle = subject.currentWork?.items?.single()?.title ?: ""
         assertThat(itemTitle).isEqualTo("Title not shown")
-        assertThat(subject.toJson()).doesNotContain("ghp")
-        assertThat(subject.toJson()).doesNotContain(token)
+        assertThat(subject.toJson()).doesNotContain("AKIA")
     }
 }
