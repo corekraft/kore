@@ -7,7 +7,7 @@ class FakeAllowancePort : AllowancePort {
     val recordedCalls: List<AllowanceCall>
         get() = calls.toList()
 
-    fun allowGive(sandboxId: String, ticketNumber: Int) {
+    fun allow(sandboxId: String, ticketNumber: Int) {
         allowedGives.add(sandboxId to ticketNumber)
     }
 

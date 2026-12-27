@@ -17,7 +17,7 @@ class FakeAllowancePortTest {
 
     @Test
     fun `allows configured gives`() {
-        port.allowGive("sandbox-id", 123)
+        port.allow("sandbox-id", 123)
 
         val result = port.allowGive("sandbox-id", 123)
 
@@ -26,9 +26,9 @@ class FakeAllowancePortTest {
 
     @Test
     fun `records all calls`() {
-        port.allowGive("sandbox-id", 123)
-        port.allowGive("sandbox-id", 124)
-        port.allowGive("sandbox-id", 123)
+        port.allow("sandbox-id", 123)
+        port.allow("sandbox-id", 124)
+        port.allow("sandbox-id", 123)
 
         assertThat(port.recordedCalls).hasSize(3)
         assertThat(port.recordedCalls[0].sandboxId).isEqualTo("sandbox-id")

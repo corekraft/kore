@@ -19,7 +19,7 @@ class WorkServiceTest {
 
     @Test
     fun `gives a ticket when allowance allows and agent-runtime accepts`() {
-        allowance.allowGive("sandbox-id", 123)
+        allowance.allow("sandbox-id", 123)
         agentRuntime.holdWork("sandbox-id", 123, "digest-abc", state = "working")
 
         val result = service.give("sandbox-id", 123, "digest-abc")
@@ -32,7 +32,7 @@ class WorkServiceTest {
 
     @Test
     fun `returns the agent-runtime refusal code when it refuses`() {
-        allowance.allowGive("sandbox-id", 123)
+        allowance.allow("sandbox-id", 123)
 
         val result = service.give("sandbox-id", 123, "digest-abc")
 
