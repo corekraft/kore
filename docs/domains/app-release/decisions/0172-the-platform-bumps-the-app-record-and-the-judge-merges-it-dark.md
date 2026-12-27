@@ -2,7 +2,7 @@
 status: accepted
 summary: The platform polls each application's repository for signed candidates, copies one into the cluster registry, opens a bump pull request through its own identity, and the judge merges it by a deterministic checklist; Argo CD deploys it dark, and a deploy that is not healthy in 15 minutes is reverted through git and its digest is never bumped again.
 date: 2026-12-02
-last-verified: 2026-12-02
+last-verified: 2026-12-27
 ---
 
 # ADR 0172: The platform bumps the app record and the judge merges it dark
@@ -144,3 +144,14 @@ record holds no digest, repository or rejected list.
 - The existing namespace form `<service>--<environment>` in the ApplicationSet
   conflicts with record 13 (a namespace per suborg, no environment in names);
   concept 6 settles it.
+
+## Dated change, 2026-12-27: the place of the pass and the registry
+
+This change keeps each rule of this record. It changes the place of the pass, the registry that the pass checks, and one item of the judge's checklist. It also adds the prod bump rule below. Where this section and the text above differ, this section holds.
+
+- **Place.** The pass does not run on `kore-agents`, and the tailnet forward named in the Decision above is not its place. The pass runs as a job inside the cluster of kore-nonprod. The job reads the key of the `kore-platform` App from the secrets store of that environment. The proof of the pass runs on kore-local against a stand-in for GitHub.
+- **Registry.** On kore-nonprod and kore-prod, a pod pulls a public app image from ghcr.io by digest, as [A managed pod pulls an app image from ghcr.io by digest](0266-a-managed-pod-pulls-an-app-image-from-ghcr-io-by-digest.md) sets out for those two environments. So the pass copies nothing there. The pass and the checklist verify the digest at ghcr.io. The checklist item "it exists in the vps registry" now reads "it exists in the registry that the environment pulls from". The signature and attestation checks stay.
+- **App and key.** The `kore-platform` App and its rights stay as this record writes them. The owner creates the App when its key has a place in the secrets store.
+- **Prod.** kore-prod gets no second pass and no App key. The same pass opens the prod bump as a separate pull request. It does so only for a digest that ran healthy on kore-nonprod. owner-main reads that pull request before the merge. This is an exception to the rule above that a bump merges with no ask of the owner.
+
+The release rule that governs a release on prod is in [A release merges without the owner's yes only when it holds nothing of the live site](../../platform-releases/decisions/0438-a-release-merges-without-the-owners-yes-only-when-it-holds-nothing-of-the-live-site.md).
