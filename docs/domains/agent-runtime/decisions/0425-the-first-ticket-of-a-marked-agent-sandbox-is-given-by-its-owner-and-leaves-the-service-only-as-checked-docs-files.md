@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: For the first ticket of a marked agent sandbox, its owner gives the work with their own sign-in (as a bridge, an agent session can use that sign-in), the service gives only docs/ and the ticket text, and only checked Markdown files below docs/ leave the service, copied by a named operator.
+summary: For the first ticket of a marked agent sandbox, and for the three text tickets that When to decide again names, its owner gives the work with their own sign-in (as a bridge, an agent session can use that sign-in), the service gives only docs/ and the ticket text, and only checked Markdown files below docs/ leave the service, copied by a named operator.
 date: 2026-12-26
 last-verified: 2026-12-26
 ---
@@ -12,7 +12,7 @@ Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.m
 Refines:
 
 - [agent-runtime does all of GitHub for a marked agent sandbox, and a result reaches kore only after a reader accepts it](0360-agent-runtime-does-all-of-github-for-a-marked-agent-sandbox-and-a-result-reaches-kore-only-after-a-reader-accepts-it.md).
-  It refines that record for the first ticket only. Each later ticket keeps the design of that record until a later record decides it.
+  It refines that record for the first ticket and for the three text tickets that When to decide again names. Each later ticket keeps the design of that record until a later record decides it.
 - [Agents have their own identity for each role and act for a person only by token exchange](../../identity/decisions/0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md)
 
 ## Context
@@ -26,7 +26,7 @@ says.
 The first ticket needs one sandbox and one result. The holding repository and the
 GitHub App of the earlier record are more than that ticket needs. This record
 gives the first ticket a smaller form and keeps the earlier design for later
-tickets.
+tickets. On 2026-12-27 the owner said yes to three more text tickets after the move test, one sign-in each, so this form holds for them too.
 
 ## Decision
 
@@ -109,7 +109,7 @@ A confirmation by the helper is not the same proof as a confirmation by the pers
 ## Consequences
 
 - The holding repository and the GitHub App of the earlier record are not built
-  for the first ticket.
+  for the first ticket. The same holds for the three text tickets that When to decide again names.
 - A result leaves the service only as a copy that a named operator makes. It
   reaches `main` only after a reader has read its diff.
 - The service still reads the ticket and the folder `docs/` of `main` from
