@@ -413,18 +413,6 @@ class GitHubRequestSourceTest {
         }
     }
 
-    @Test
-    fun `sends the credential when configured from environment variable`() {
-        credentialValue = "env-credential"
-        credentialConfigured = true
-        RequestListingStub { StubAnswer(200, "[]") }.use { stub ->
-            reader(stub).read()
-
-            assertThat(stub.hits).isNotEmpty()
-            assertThat(stub.hits[0].authorization).isEqualTo("Bearer env-credential")
-        }
-    }
-
     private val mapper = JsonMapper.builder().build()
 
     private fun pageOf(target: String): Int = target.substringAfterLast("page=").toInt()

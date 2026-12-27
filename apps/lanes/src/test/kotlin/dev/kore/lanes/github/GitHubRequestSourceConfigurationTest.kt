@@ -1,28 +1,22 @@
 package dev.kore.lanes.github
 
+import dev.kore.lanes.credentials.CredentialSource
 import dev.kore.lanes.line.RequestRead
 import dev.kore.lanes.line.RequestSource
+import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
-import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.ApplicationContext
-import org.springframework.context.annotation.Bean
-import org.springframework.test.context.TestPropertySource
 import org.springframework.beans.factory.annotation.Autowired
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@TestPropertySource(properties = ["lanes.github.base-url=http://localhost:9999"])
 class GitHubRequestSourceConfigurationTest {
-    @TestConfiguration
-    class TestConfig {
-        @Bean
-        fun testStub(): RequestListingStub = RequestListingStub { StubAnswer(200, "[]") }
-    }
-
     @Autowired
     private lateinit var context: ApplicationContext
+
+    private val configuration = GitHubPortConfiguration()
 
     @Test
     fun `the application context holds the GitHubRequestSource as the RequestSource bean`() {
@@ -30,19 +24,39 @@ class GitHubRequestSourceConfigurationTest {
     }
 
     @Test
-    fun `the reader makes no call to GitHub while the flag lanes-view is off`() {
+    fun `sends the credential from the environment when no credential file is configured`() {
+        val testCredential = "env-test-credential"
         RequestListingStub { StubAnswer(200, "[]") }.use { stub ->
-            val stubUrl = stub.baseUrl
-            val source = GitHubRequestSource(
-                baseUrl = stubUrl,
+            val environment: (String) -> String? = { key ->
+                when (key) {
+                    "LANES_GITHUB" -> testCredential
+                    else -> null
+                }
+            }
+
+            val source = configuration.requestSourceFor(
+                flags = { true },
+                credentialFile = "",
+                baseUrl = stub.baseUrl,
                 repository = "test/test",
-                credentials = object : dev.kore.lanes.credentials.CredentialSource {
-                    override fun read(reference: String): String? = null
-                },
-                credentialConfigured = false,
+                environment = environment,
+            )
+
+            assertThat(source.read()).isInstanceOf(RequestRead.Done::class.java)
+            assertThat(stub.hits).isNotEmpty()
+            assertThat(stub.hits[0].authorization).isEqualTo("Bearer $testCredential")
+        }
+    }
+
+    @Test
+    fun `refuses to read while the flag lanes-view is off with no network call`() {
+        RequestListingStub { StubAnswer(200, "[]") }.use { stub ->
+            val source = configuration.requestSourceFor(
                 flags = { false },
-                log = {},
-                now = { java.time.Instant.now() },
+                credentialFile = "",
+                baseUrl = stub.baseUrl,
+                repository = "test/test",
+                environment = { null },
             )
 
             assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->

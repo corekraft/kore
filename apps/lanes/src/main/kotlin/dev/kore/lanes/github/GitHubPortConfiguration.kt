@@ -36,20 +36,25 @@ class GitHubPortConfiguration {
         @Value("\${lanes.github.credential-file:}") credentialFile: String,
         @Value("\${lanes.github.base-url:https://api.github.com}") baseUrl: String,
         @Value("\${lanes.github.repository:corekraft/kore}") repository: String,
+    ): RequestSource = requestSourceFor(flags, credentialFile, baseUrl, repository, System::getenv)
+
+    internal fun requestSourceFor(
+        flags: FlagSource,
+        credentialFile: String,
+        baseUrl: String,
+        repository: String,
+        environment: (String) -> String?,
     ): RequestSource {
         val log = LoggerFactory.getLogger("dev.kore.lanes.github")
-        val credentialConfigured = isCredentialConfigured(credentialFile)
+        val credentialConfigured = chartCredentialConfigured(credentialFile, environment, GitHubPortSelector.REFERENCE)
         return GitHubRequestSource(
             baseUrl = baseUrl,
             repository = repository,
-            credentials = ChartCredentialSource(credentialFile, environment = System::getenv),
+            credentials = ChartCredentialSource(credentialFile, environment = environment),
             credentialConfigured = credentialConfigured,
             flags = flags,
             log = log::info,
             now = Instant::now,
         )
     }
-
-    private fun isCredentialConfigured(filePath: String): Boolean =
-        chartCredentialConfigured(filePath, System::getenv, GitHubPortSelector.REFERENCE)
 }
