@@ -116,3 +116,9 @@ The stored dumps reach the free storage limit about 12 months after the first up
 A dump may be compressed with gzip before age encrypts it. The write side that does so is a later change, tracked by [feat(undercurrent): compress a dump before age encrypts it, with the ratio measured](https://github.com/corekraft/kore/issues/5840), and it sits behind a default-off flag. The manifest names the compression in an optional `compression` field. A manifest with no such field is a plain backup, and every backup written before this refinement is one. A manifest that names any other compression is refused, and nothing is decrypted from it. The byte read of a gzip object is the only path that reads it as bytes. The text path refuses a gzip object, so a compressed object is never read as text.
 
 The compression ratio is not measured here. It needs a live run on a real dump, and the issue above keeps its estimate open until that run is recorded.
+
+## Refinement, 2026-12-27: an OpenBao snapshot uses the same manifest shape and age encryption, with a sealKeyId
+
+An OpenBao snapshot uses the same manifest shape and the same age encryption with armor as a database copy. Its manifest adds a `sealKeyId`, which is the value of `current_key_id` in the seal config of OpenBao. The manifest never holds the seal key or a hash of it. A restore checks the `sealKeyId` before any decryption, and refuses a snapshot whose `sealKeyId` is not the one of the OpenBao it restores into.
+
+An older snapshot restores only into an OpenBao whose current_key_id is the sealKeyId of the snapshot. Nobody deletes an old seal key while a snapshot with its sealKeyId exists. Secrets decides the rotation and the custody of an old key. No rotation happens before that decision.
