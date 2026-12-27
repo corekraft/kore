@@ -9,7 +9,7 @@ This page names each decision and issue below by its title, with its link.
 | [Contract (Secrets): how a migration asks OpenBao for a short-lived DDL credential](https://github.com/corekraft/kore/issues/3222)                                                                                                                                                                                        | This contract.                                                        |
 | [Capability request (Secrets): OpenBao issues the migration DDL credential on demand, behind its own flag](https://github.com/corekraft/kore/issues/2725)                                                                                                                                                                 | The provider's request.                                               |
 | [Capability request (Database change safety): the migration hook reads a short-lived DDL credential, behind its own flag](https://github.com/corekraft/kore/issues/2726)                                                                                                                                                  | The requester's request.                                              |
-| [The migration DDL credential is issued on demand by OpenBao's database engine, behind dynamic-ddl-credential](../decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md)                                                                          | The decision that sets the flag and leaves the owner's choices open.  |
+| [The migration DDL credential is issued on demand by OpenBao's database engine, behind dynamic-ddl-credential](../decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md)                                                                          | The decision that sets the flag. Three of its points stay open.       |
 | [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](../decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)                                                                                                    | The decision that keeps the DML role static and names the owner role. |
 | [The OpenBao static seal key is a recorded exception to no plaintext on disk](../decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)                                                                                                                                           | The decision on the static seal that unseals OpenBao.                 |
 | [App migrations run before the rollout, expand first and contract after the soak](../../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)                                                                                                                 | The decision that runs the migration hook before the rollout.         |
@@ -55,6 +55,10 @@ The consumer relies on four fields of the step 2 response: `lease_id` (string), 
 
 The login is a member of the owner role `app`, as the DDL role is today. PostgreSQL refuses to drop a role that still owns objects. So, before its first DDL statement the hook runs `SET ROLE app`. The objects the migration creates then belong to `app`. The login owns nothing, so OpenBao drops it when the lease ends. The live proof checks that OpenBao drops the expired login.
 
+## The engine login's grant
+
+A statement in `spec.bootstrap.initdb.postInitSQL` or `spec.bootstrap.initdb.postInitApplicationSQL` of the Cluster grants a role to the login `WITH ADMIN OPTION`, in the form `GRANT <owner role> TO <login> WITH ADMIN OPTION`.
+
 ## Sealed or refused
 
 - **Sealed.** A sealed OpenBao answers `503` to the login and to the read, and issues no credential. The hook exits nonzero before any migration statement, so the hook writes no `schema_migrations` row. Its message names the cause, a sealed OpenBao. The message reads `OpenBao is sealed: unseal it through the static seal, as the secrets domain's static seal key decision records, then rerun the sync.`
@@ -71,14 +75,19 @@ The credential never goes to a Kubernetes Secret, a file, a log or argv. The mig
 
 ## What stays open
 
-The contract does not depend on these. The owner decides them in the owner's decision named in the table, and in the decision that sets the flag. The contract holds whichever way they go:
+The decisions named in the table settle the four points below. The contract does not depend on them:
 
-- who holds the database engine's root login that may create roles, and how it rotates;
-- who owns the engine's configuration;
-- the scope: one engine for the platform, or one per database claim;
-- who sets the root login's first password, and who repairs it after a restore.
+- **The root login.** The engine connects with a dedicated login. It has `CREATEROLE` and is not a superuser. Only OpenBao holds its password. OpenBao rotates it once at setup, and again after each restore. There is no periodic rotation.
+- **The engine's owner.** The pinned OpenTofu vault provider owns the engine's connection and its roles, beside the KV mount and the Kubernetes auth method.
+- **The scope.** Each database claim gets its own engine.
+- **The first password.** The person who runs the apply ceremony supplies the root login's first value once, through stdin. After a restore, the cluster superuser resets the login, the person supplies a new first value, and OpenBao rotates it.
 
-No decision assigns these yet: who owns the `<service>-migrate` Kubernetes auth role, its policy and its revoke grant, and the audience of the projected token. The engine's configuration owner, or a new decision, settles them. The contract's wire facts do not change with that owner.
+Still open. No decision assigns these yet:
+
+- who owns the `<service>-migrate` Kubernetes auth role, its policy and its revoke grant, and the audience of the projected token. A new decision settles them. The contract's wire facts do not change with that owner.
+- the Data services login. The composition declares no login for the engine yet. The flag stays off until then. The request is [request(data-services): a database claim makes a login for the OpenBao database engine behind dynamic-ddl-credential](https://github.com/corekraft/kore/issues/9268).
+- the restore role. Data protection and recovery receives [request(data-protection): accept the restore role of the database engine's root login (request from Secrets)](https://github.com/corekraft/kore/issues/9422). The repair does not wait for that answer.
+- the unattended identity: the identity that an apply needs to configure the engine is not named.
 
 ## The contract test
 
