@@ -111,7 +111,7 @@ describe("activation check takes a flip on a proof that shares its run with anot
     );
     expect(result.runAudits).toEqual([
       expect.stringContaining(
-        "the run gate cannot be read: GitHub returned 502 for 0103. Fix the unreadable outcome record or clearance that the error names, then rerun",
+        "the run gate cannot be read: GitHub returned 502 for 0103. Fix the source that the error names, then rerun",
       ),
     ]);
   });

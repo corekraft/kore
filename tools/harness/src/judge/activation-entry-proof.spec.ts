@@ -274,7 +274,7 @@ describe("an activation entry names the proof that flag activate picks, when eve
     );
   });
 
-  it("refuses the whole check, naming the overlays and the repair, when the overlays at the head cannot be read", async () => {
+  it("refuses the entry, naming the overlays and the repair, when the overlays at the head cannot be read", async () => {
     const message =
       "The environment overlays cannot be listed at infra/environments on the head: gh api failed. Check gh auth status, then rerun.";
     const result = await activationCheck(
@@ -287,7 +287,8 @@ describe("an activation entry names the proof that flag activate picks, when eve
         records: entryPair("0101"),
       }),
     );
-    expect(result).toEqual({ flips: [], refusals: [message] });
+    const refusal = `in-cluster-ca in vps: the run gate cannot be read: ${message.replace(/\.$/, "")}. Fix the source that the error names, then rerun`;
+    expect(result).toEqual({ flips: [], refusals: [refusal] });
   });
 });
 
@@ -313,7 +314,7 @@ describe("an activation entry names the proof that the shared pick names, when a
     );
     expect(result.flips).toEqual([]);
     expect(result.refusals.join(" ")).toContain(
-      "the run gate cannot be read: GitHub returned 502 for 0101. Fix the unreadable outcome record or clearance that the error names, then rerun",
+      "the run gate cannot be read: GitHub returned 502 for 0101. Fix the source that the error names, then rerun",
     );
   });
 });

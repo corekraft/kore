@@ -85,7 +85,9 @@ describe("hintsOf fails the production turn-on check when the overlay listing ca
     );
     expect(hints["productionTurnOn"]).toEqual({
       result: "fail",
-      detail: expect.stringContaining("infra/environments"),
+      detail: expect.stringContaining(
+        "infra/environments could not be read, so no production overlay is known: HTTP 500: listing failed. Check that the environment listing reads at the merge base, then rerun the precheck",
+      ),
     });
   });
 });

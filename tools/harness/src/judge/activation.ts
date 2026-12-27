@@ -120,7 +120,7 @@ function targetOf(input: ActivationInput, flip: Flip): ProofTarget {
 }
 
 function unreadableRunGate(flip: Flip, error: string): string {
-  return `${flip.flag} in ${flip.environment}: the run gate cannot be read: ${error.replace(/\.$/, "")}. Fix the unreadable outcome record or clearance that the error names, then rerun`;
+  return `${flip.flag} in ${flip.environment}: the run gate cannot be read: ${error.replace(/\.$/, "")}. Fix the source that the error names, then rerun`;
 }
 
 async function runAuditOf(
@@ -162,6 +162,10 @@ function missingEntry(flip: Flip, idea: string): string {
   return `${flip.flag} in ${flip.environment} is a production overlay, so its activation needs an entry in ${ACTIVATION_RECORDS} whose proof is ${idea}, the confirmed outcome on the head. The check reports this and does not refuse it; add that entry before the turn-on`;
 }
 
+function unreadableEntry(flip: Flip, idea: string, error: string): string {
+  return `${flip.flag} in ${flip.environment} is a production overlay with no entry in ${ACTIVATION_RECORDS}, and its run gate cannot be read: ${error.replace(/\.$/, "")}. The entry would name ${idea}. Fix the source that the error names, then rerun. The check reports this and does not refuse it`;
+}
+
 function noCountingProof(flip: Flip, pickRefusals: readonly string[]): string {
   const reasons =
     pickRefusals.length > 0 ? ` Refused: ${pickRefusals.join("; ")}.` : "";
@@ -171,13 +175,17 @@ function noCountingProof(flip: Flip, pickRefusals: readonly string[]): string {
 function sharedPickOf(
   input: ActivationInput,
   flip: Flip,
-  named: readonly OverlayName[],
+  named: Try<readonly OverlayName[]>,
 ): Promise<Try<ActivationProof>> {
+  if (!named.ok) {
+    return Promise.resolve({ ok: false, error: named.error });
+  }
+  const names = named.value;
   return attempt(() =>
     pickActivationProof(
       input.outcomes,
       flip.flag,
-      outcomeNamesOf(named, flip),
+      outcomeNamesOf(names, flip),
       flip.environment,
       {
         release: undefined,
@@ -223,7 +231,7 @@ async function flipRefusals(
   input: ActivationInput,
   flip: Flip,
   entries: readonly ActivationEntry[],
-  named: readonly OverlayName[],
+  named: Try<readonly OverlayName[]>,
 ): Promise<FlipRead> {
   const pair = input.overlays.find((o) => o.environment === flip.environment);
   const requires = await attempt(() => input.requires(flip.flag));
@@ -254,15 +262,20 @@ async function flipRefusals(
   if (!flip.production) {
     return { refusals: [] };
   }
-  if (shared.ok && shared.value.proof === undefined) {
+  if (!shared.ok) {
+    return {
+      refusals: [],
+      entryAudit: unreadableEntry(flip, proven.idea, shared.error),
+    };
+  }
+  if (shared.value.proof === undefined) {
     const entryAudit = noCountingProof(flip, shared.value.refused);
     return { refusals: [], entryAudit };
   }
-  const idea =
-    shared.ok && shared.value.proof !== undefined
-      ? shared.value.proof.idea
-      : proven.idea;
-  return { refusals: [], entryAudit: missingEntry(flip, idea) };
+  return {
+    refusals: [],
+    entryAudit: missingEntry(flip, shared.value.proof.idea),
+  };
 }
 
 export async function activationCheck(
@@ -279,23 +292,15 @@ export async function activationCheck(
   if (stop.value !== undefined) {
     return refused([stop.value]);
   }
-  const names =
+  const names: Try<readonly OverlayName[]> =
     rule.flips.length === 0
-      ? { ok: true as const, value: [] }
+      ? { ok: true, value: [] }
       : await attempt(() => input.environments());
-  if (!names.ok) {
-    return refused([names.error]);
-  }
   const refusals = await decisionRefusals(input, rule.flips);
   const runAudits: string[] = [];
   const entryAudits: string[] = [];
   for (const flip of rule.flips) {
-    const read = await flipRefusals(
-      input,
-      flip,
-      rule.entries ?? [],
-      names.value,
-    );
+    const read = await flipRefusals(input, flip, rule.entries ?? [], names);
     refusals.push(...read.refusals);
     if (read.entryAudit !== undefined) {
       entryAudits.push(read.entryAudit);
