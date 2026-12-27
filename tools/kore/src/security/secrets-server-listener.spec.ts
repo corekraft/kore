@@ -1,9 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { expect, test, vi } from "vitest";
+import type { Transport } from "./secrets-openbao-store.js";
 import { secretsListener, SecretsServerFailure } from "./secrets-server.js";
 import {
   fakeOpenBao,
+  json,
   optionsWith,
   path,
   value,
@@ -128,6 +130,33 @@ test("answers 500 and logs the fix text of a server failure, which holds no valu
   for (const [line] of log.mock.calls) {
     expect(String(line)).not.toContain(value);
   }
+});
+
+test("a login answer that is no JSON puts no part of the answer in the log", async () => {
+  const answer = "made-up-login-answer-9d1f";
+  const transport = vi.fn<Transport>(async (input) => {
+    if (new URL(input).pathname === "/v1/auth/kubernetes/login") {
+      return new Response(`not json ${answer}`, { status: 200 });
+    }
+    return json(403, { errors: ["permission denied"] });
+  });
+  const log = vi.fn();
+  const res = listenerResponse();
+  await secretsListener(optionsWith(transport, { log }))(
+    listenerRequest(
+      "PUT",
+      path,
+      [Buffer.from(JSON.stringify({ value }))],
+      writerToken,
+    ),
+    res as unknown as ServerResponse,
+  );
+  const lines = log.mock.calls.map(([line]) => String(line));
+  expect(lines).toContain("the login failed with SyntaxError");
+  for (const line of lines) {
+    expect(line).not.toContain(answer);
+  }
+  expect(String(res.end.mock.calls[0]![0])).not.toContain(answer);
 });
 
 test("answers 500 when something fails inside the server, and logs only the kind of the failure", async () => {

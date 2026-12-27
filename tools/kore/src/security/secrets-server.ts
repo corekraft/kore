@@ -65,7 +65,7 @@ function storeFor(suborg: string, options: ServerOptions): SecretDeleteStore {
   });
   const token = once(() =>
     login(suborg).catch((error: unknown) => {
-      options.log(error instanceof Error ? error.message : "the login failed");
+      options.log(`the login failed with ${failureDetail(error)}`);
       throw error;
     }),
   );
