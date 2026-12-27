@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { beforeAll, expect, test } from "vitest";
 import { loadRepository, type Repository } from "../config/index.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
 import { declaredApplicationNamespaces } from "./identity-namespaces.js";
@@ -171,9 +171,13 @@ test("every folder with no declaration is named, so a reader sees what is not en
   expect(result.undeclared).toEqual(["agent-runtime", "flagger"]);
 });
 
-test("the real catalog and the real local environment declare the reference namespace and the undercurrent namespace, and name each app with none", async () => {
-  const real = await loadRepository("local");
+let real: Repository;
 
+beforeAll(async () => {
+  real = await loadRepository("local");
+});
+
+test("the real catalog and the real local environment declare the reference namespace and the undercurrent namespace, and name each app with none", () => {
   const result = declaredApplicationNamespaces(
     real,
     [
@@ -201,8 +205,7 @@ test("the real catalog and the real local environment declare the reference name
   ]);
 });
 
-test("the real local environment copied with undercurrent-delivery off declares only the reference namespace", async () => {
-  const real = await loadRepository("local");
+test("the real local environment copied with undercurrent-delivery off declares only the reference namespace", () => {
   const nightly = {
     ...real,
     environment: {
