@@ -70,6 +70,24 @@ class EventFeedTest {
         assertThat(sent).containsExactly(1L)
         assertThat(store.listenerCount()).isZero()
     }
+
+    @Test
+    fun `closes the feed when a send throws something other than an IOException, and the failure does not escape`() {
+        store.add(event())
+        store.add(event())
+        val sent = mutableListOf<Long>()
+        val feed = EventFeed(store, "alpha", afterId = 0L) {
+            sent += it.id
+            throw IllegalStateException("the response has completed")
+        }
+
+        feed.start()
+        store.add(event())
+        store.notifyWith(3L)
+
+        assertThat(sent).containsExactly(1L)
+        assertThat(store.listenerCount()).isZero()
+    }
 }
 
 private class ListEventStore : EventStore {

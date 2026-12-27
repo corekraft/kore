@@ -47,6 +47,18 @@ class InMemoryEventStoreTest {
     }
 
     @Test
+    fun `a listener that throws neither stops the other listeners nor fails the append`() {
+        val seen = mutableListOf<Long>()
+        store.subscribe { throw IllegalStateException("the listener is broken") }
+        store.subscribe { seen += it.id }
+
+        val stored = store.append(event("alpha"))
+
+        assertThat(seen).containsExactly(stored.id)
+        assertThat(store.after("alpha", afterId = 0L).map { it.id }).containsExactly(stored.id)
+    }
+
+    @Test
     fun `does not repeat an id after a restart, so a resume with an id from before the restart gets the new events`() {
         val beforeRestart = InMemoryEventStore(clockAt("2026-12-23T09:00:00Z"))
         beforeRestart.append(event("alpha"))

@@ -1,7 +1,5 @@
 package dev.kore.lanes.stream
 
-import java.io.IOException
-
 class EventFeed(
     private val store: EventStore,
     private val product: String,
@@ -25,7 +23,7 @@ class EventFeed(
             if (event.kind in STREAMED_KINDS) {
                 try {
                     send(event)
-                } catch (failure: IOException) {
+                } catch (failure: Exception) {
                     close()
                     return
                 }

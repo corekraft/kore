@@ -1,6 +1,9 @@
 package dev.kore.lanes.stream
 
 import java.time.Clock
+import org.slf4j.LoggerFactory
+
+private val log = LoggerFactory.getLogger("dev.kore.lanes.stream")
 
 class InMemoryEventStore(clock: Clock = Clock.systemUTC()) : EventStore {
     private val events = mutableListOf<StoredEvent>()
@@ -16,8 +19,20 @@ class InMemoryEventStore(clock: Clock = Clock.systemUTC()) : EventStore {
             events += stored
             notify = listeners.toList()
         }
-        notify.forEach { it(stored) }
+        notify.forEach { notifyOne(it, stored) }
         return stored
+    }
+
+    private fun notifyOne(listener: (StoredEvent) -> Unit, stored: StoredEvent) {
+        try {
+            listener(stored)
+        } catch (failure: Exception) {
+            log.error(
+                "A listener of the event store failed on event {}. The event stays stored, and the other listeners still hear it. The cause follows.",
+                stored.id,
+                failure,
+            )
+        }
     }
 
     override fun after(product: String, afterId: Long): List<StoredEvent> =
