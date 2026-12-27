@@ -10,24 +10,29 @@ interface GitHubTestServer : AutoCloseable {
     val requests: List<GitHubStub.Request>
 }
 
+data class TestRequest(val method: String, val path: String, val authorization: String?, val body: String = "")
+
 class GitHubStub(private val mode: StubMode = StubMode.ANSWERS_FROM_ROUTES) : GitHubTestServer {
     data class Request(val method: String, val path: String, val authorization: String?)
 
-    private val received = mutableListOf<Request>()
+    private val received = mutableListOf<TestRequest>()
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
 
-    override val requests: List<Request>
-        get() = synchronized(received) { received.toList() }
+    override val requests: List<GitHubStub.Request>
+        get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
+
+    fun testRequests(): List<TestRequest> = synchronized(received) { received.toList() }
 
     init {
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.path
+            val body = exchange.requestBody.bufferedReader().readText()
             synchronized(received) {
-                received += Request(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"))
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
             }
-            val (status, body) = answer(path)
-            val bytes = body.toByteArray()
+            val (status, responseBody) = answer(path, body)
+            val bytes = responseBody.toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(status, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
@@ -35,7 +40,7 @@ class GitHubStub(private val mode: StubMode = StubMode.ANSWERS_FROM_ROUTES) : Gi
         server.start()
     }
 
-    private fun answer(path: String): Pair<Int, String> =
+    private fun answer(path: String, body: String = ""): Pair<Int, String> =
         when (mode) {
             StubMode.EVERY_REQUEST_SERVER_ERROR -> 500 to """{"message":"Server Error"}"""
             StubMode.EVERY_ISSUE_NOT_FOUND -> NOT_FOUND
@@ -69,24 +74,24 @@ class GitHubStub(private val mode: StubMode = StubMode.ANSWERS_FROM_ROUTES) : Gi
 }
 
 class GitHubStubForPullRequests : GitHubTestServer {
-    private data class Request(val method: String, val path: String, val authorization: String?)
-
-    private val received = mutableListOf<Request>()
+    private val received = mutableListOf<TestRequest>()
     private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
     override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
 
     override val requests: List<GitHubStub.Request>
         get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
 
+    fun testRequests(): List<TestRequest> = synchronized(received) { received.toList() }
+
     init {
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.path
-            val query = exchange.requestURI.query ?: ""
+            val body = exchange.requestBody.bufferedReader().readText()
             synchronized(received) {
-                received += Request(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"))
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
             }
-            val (status, body) = answer(path, query)
-            val bytes = body.toByteArray()
+            val (status, responseBody) = answer(path, body)
+            val bytes = responseBody.toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(status, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
@@ -94,29 +99,78 @@ class GitHubStubForPullRequests : GitHubTestServer {
         server.start()
     }
 
-    private fun answer(path: String, query: String): Pair<Int, String> {
+    private fun answer(path: String, body: String): Pair<Int, String> {
         return when {
-            path == "/graphql" -> handleGraphQL()
-            path == "/repos/corekraft/kore/pulls" && query.contains("page=2") -> 200 to "[]"
-            path == "/repos/corekraft/kore/pulls" -> 200 to pullsResponse()
+            path == "/graphql" -> handleGraphQL(body)
             else -> 404 to """{"message":"Not Found"}"""
         }
     }
 
-    private fun handleGraphQL(): Pair<Int, String> {
-        return 200 to """{"data":{"repository":{"pullRequests":{"nodes":[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"nodes":[{"number":11,"title":"Make the claim","url":"https://github.com/corekraft/kore/issues/11","labels":{"nodes":[{"name":"product-alpha"}]}},{"number":12,"title":"Show the weights","url":"https://github.com/corekraft/kore/issues/12","labels":{"nodes":[{"name":"product-beta"}]}}]}},{"number":31,"title":"Write the docs","url":"https://github.com/corekraft/kore/pull/31","closingIssuesReferences":{"nodes":[]}}]}}}}"""
+    private fun handleGraphQL(body: String): Pair<Int, String> {
+        return try {
+            if (body.isEmpty()) return 400 to """{"errors":[{"message":"Bad Request"}]}"""
+            200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":11,"title":"Make the claim","url":"https://github.com/corekraft/kore/issues/11","labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-alpha"}]}},{"number":12,"title":"Show the weights","url":"https://github.com/corekraft/kore/issues/12","labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-beta"}]}}]}},{"number":31,"title":"Write the docs","url":"https://github.com/corekraft/kore/pull/31","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}]}}}}"""
+        } catch (e: Exception) {
+            400 to """{"errors":[{"message":"Bad Request"}]}"""
+        }
     }
-
-    private fun pullsResponse(): String =
-        """[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30"},{"number":31,"title":"Write the docs","url":"https://github.com/corekraft/kore/pull/31"}]"""
 
     override fun close() = server.stop(0)
 }
 
 class GitHubStubForPullRequestsWithPagination : GitHubTestServer {
-    private data class Request(val method: String, val path: String, val authorization: String?)
+    private val received = mutableListOf<TestRequest>()
+    private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
 
-    private val received = mutableListOf<Request>()
+    override val requests: List<GitHubStub.Request>
+        get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
+
+    fun testRequests(): List<TestRequest> = synchronized(received) { received.toList() }
+
+    init {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val body = exchange.requestBody.bufferedReader().readText()
+            synchronized(received) {
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+            }
+            val (status, responseBody) = answer(path, body)
+            val bytes = responseBody.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+    }
+
+    private fun answer(path: String, body: String): Pair<Int, String> {
+        return when {
+            path == "/graphql" -> handleGraphQL(body)
+            else -> 404 to """{"message":"Not Found"}"""
+        }
+    }
+
+    private fun handleGraphQL(body: String): Pair<Int, String> {
+        return try {
+            if (body.isEmpty()) return 400 to """{"errors":[{"message":"Bad Request"}]}"""
+            val cursorMatch = body.substringAfter("\"after\"").take(50)
+            val hasSecondCursor = cursorMatch.contains("cursor2")
+            if (hasSecondCursor) {
+                200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":32,"title":"PR 32","url":"https://github.com/corekraft/kore/pull/32","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}]}}}}"""
+            } else {
+                200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":true,"endCursor":"cursor2"},"nodes":[{"number":30,"title":"PR 30","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}},{"number":31,"title":"PR 31","url":"https://github.com/corekraft/kore/pull/31","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}]}}}}"""
+            }
+        } catch (e: Exception) {
+            400 to """{"errors":[{"message":"Bad Request"}]}"""
+        }
+    }
+
+    override fun close() = server.stop(0)
+}
+
+class GitHubStubWithGraphQLError : GitHubTestServer {
+    private val received = mutableListOf<TestRequest>()
     private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
     override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
 
@@ -126,12 +180,15 @@ class GitHubStubForPullRequestsWithPagination : GitHubTestServer {
     init {
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.path
-            val query = exchange.requestURI.query ?: ""
+            val body = exchange.requestBody.bufferedReader().readText()
             synchronized(received) {
-                received += Request(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"))
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
             }
-            val (status, body) = answer(path, query)
-            val bytes = body.toByteArray()
+            val (status, responseBody) = when {
+                path == "/graphql" -> 200 to """{"errors":[{"message":"Server error"}]}"""
+                else -> 404 to """{"message":"Not Found"}"""
+            }
+            val bytes = responseBody.toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(status, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
@@ -139,15 +196,94 @@ class GitHubStubForPullRequestsWithPagination : GitHubTestServer {
         server.start()
     }
 
-    private fun answer(path: String, query: String): Pair<Int, String> {
-        return when {
-            path == "/graphql" -> handleGraphQL()
-            else -> 404 to """{"message":"Not Found"}"""
+    override fun close() = server.stop(0)
+}
+
+class GitHubStubWithMissingRepository : GitHubTestServer {
+    private val received = mutableListOf<TestRequest>()
+    private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
+
+    override val requests: List<GitHubStub.Request>
+        get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
+
+    init {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val body = exchange.requestBody.bufferedReader().readText()
+            synchronized(received) {
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+            }
+            val (status, responseBody) = when {
+                path == "/graphql" -> 200 to """{"data":{"repository":null}}"""
+                else -> 404 to """{"message":"Not Found"}"""
+            }
+            val bytes = responseBody.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
         }
+        server.start()
     }
 
-    private fun handleGraphQL(): Pair<Int, String> {
-        return 200 to """{"data":{"repository":{"pullRequests":{"nodes":[{"number":30,"title":"PR 30","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"nodes":[]}},{"number":31,"title":"PR 31","url":"https://github.com/corekraft/kore/pull/31","closingIssuesReferences":{"nodes":[]}},{"number":32,"title":"PR 32","url":"https://github.com/corekraft/kore/pull/32","closingIssuesReferences":{"nodes":[]}}]}}}}"""
+    override fun close() = server.stop(0)
+}
+
+class GitHubStubWithCutIssuesList : GitHubTestServer {
+    private val received = mutableListOf<TestRequest>()
+    private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
+
+    override val requests: List<GitHubStub.Request>
+        get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
+
+    init {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val body = exchange.requestBody.bufferedReader().readText()
+            synchronized(received) {
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+            }
+            val (status, responseBody) = when {
+                path == "/graphql" -> 200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":true,"endCursor":"cursor1"},"nodes":[{"number":11,"title":"Make the claim","url":"https://github.com/corekraft/kore/issues/11","labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-alpha"}]}}]}}]}}}}"""
+                else -> 404 to """{"message":"Not Found"}"""
+            }
+            val bytes = responseBody.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+    }
+
+    override fun close() = server.stop(0)
+}
+
+class GitHubStubWithCutLabelsList : GitHubTestServer {
+    private val received = mutableListOf<TestRequest>()
+    private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
+
+    override val requests: List<GitHubStub.Request>
+        get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
+
+    init {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val body = exchange.requestBody.bufferedReader().readText()
+            synchronized(received) {
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+            }
+            val (status, responseBody) = when {
+                path == "/graphql" -> 200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":11,"title":"Make the claim","url":"https://github.com/corekraft/kore/issues/11","labels":{"pageInfo":{"hasNextPage":true,"endCursor":"labelCursor1"},"nodes":[{"name":"product-alpha"}]}}]}}]}}}}"""
+                else -> 404 to """{"message":"Not Found"}"""
+            }
+            val bytes = responseBody.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
     }
 
     override fun close() = server.stop(0)

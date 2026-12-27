@@ -55,4 +55,56 @@ class GitHubAdapterPullRequestsTest {
             assertThat(stub.requests).isEmpty()
         }
     }
+
+    @Test
+    fun `refuses with github-unavailable when GraphQL response has errors`() {
+        GitHubStubWithGraphQLError().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
+
+    @Test
+    fun `refuses with github-unavailable when data_repository is absent`() {
+        GitHubStubWithMissingRepository().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
+
+    @Test
+    fun `refuses when a linked issue list has more pages`() {
+        GitHubStubWithCutIssuesList().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
+
+    @Test
+    fun `refuses when a label list has more pages`() {
+        GitHubStubWithCutLabelsList().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
+
+    @Test
+    fun `parses valid GraphQL JSON variables from request`() {
+        val stub = GitHubStubForPullRequests()
+        try {
+            adapter(stub).openPullRequests()
+
+            val testRequests = stub.testRequests()
+            assertThat(testRequests).isNotEmpty()
+            val graphqlRequest = testRequests.first { it.path == "/graphql" }
+            assertThat(graphqlRequest.body).contains("\"query\"")
+            assertThat(graphqlRequest.body).contains("\"variables\"")
+        } finally {
+            stub.close()
+        }
+    }
 }
