@@ -1627,4 +1627,9 @@
       "home": "host-node",
       "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
     },
+  "0439":
+    {
+      "home": "images",
+      "why": "Makes the image of apps/lanes a public package, because its sources are public and a public package cannot become private again.",
+    },
 }
