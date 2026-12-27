@@ -5,11 +5,7 @@ import type {
   WeeklyRestoreDrillInputs,
   WeeklyRestoreDrillVerdict,
 } from "./backup-drill.js";
-import {
-  NotBuiltError,
-  databaseBackupsFlag,
-  openbaoSnapshotsFlag,
-} from "./backup-records.js";
+import { NotBuiltError, databaseBackupsFlag } from "./backup-records.js";
 import {
   freshnessRecorder,
   parseBatchDatabases,
@@ -33,7 +29,6 @@ export interface BackupProgramInput {
   now: Date;
   clock?: () => Date;
   weeklyDrill?: WeeklyDrillDeps | undefined;
-  openbaoSnapshot?: { features: Record<string, boolean> } | undefined;
 }
 
 const passwordDirWithoutDatabases =
@@ -43,7 +38,6 @@ const credentialsDirWithoutDatabases =
   "--credentials-dir is only used with --databases, where an entry can name its own bucket; a single database uses the shared target";
 
 const unbuiltModes = new Map<string, { flag: string; ticket: number }>([
-  ["openbao-snapshot", { flag: openbaoSnapshotsFlag, ticket: 1659 }],
   ["weekly-restore-drill", { flag: databaseBackupsFlag, ticket: 1663 }],
 ]);
 
@@ -84,6 +78,7 @@ function parseBackupArgs(argv: readonly string[]) {
       canary: { type: "boolean" },
       mode: { type: "string" },
       "seal-key-id": { type: "string" },
+      "openbao-snapshots": { type: "string" },
       databases: { type: "string" },
       "password-dir": { type: "string" },
       "credentials-dir": { type: "string" },
@@ -197,10 +192,7 @@ export async function backupProgram(
   ) {
     return await weeklyRestoreDrill(input, input.weeklyDrill, values);
   }
-  if (
-    values.mode === "openbao-snapshot" &&
-    input.openbaoSnapshot?.features[openbaoSnapshotsFlag] === true
-  ) {
+  if (values.mode === "openbao-snapshot") {
     const wiring = await import("./backup-openbao-wiring.js");
     return await wiring.runOpenBaoSnapshotFromFlags(input, values);
   }
@@ -265,9 +257,7 @@ export async function backupMain(
     values.mode === "weekly-restore-drill"
       ? await loadWeeklyDrill(input, values)
       : undefined;
-  const wiring = await import("./backup-openbao-wiring.js");
-  const openbaoSnapshot = await wiring.openbaoSnapshotWiringOf(values);
-  return await backupProgram({ ...input, weeklyDrill, openbaoSnapshot });
+  return await backupProgram({ ...input, weeklyDrill });
 }
 
 export function reportBackup(

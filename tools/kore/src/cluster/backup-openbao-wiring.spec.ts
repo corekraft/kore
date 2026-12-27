@@ -1,15 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { loadRepository } from "../config/index.js";
 import { backupConfigFromEnv } from "./backup-config.js";
 import { openbaoClient, runOpenBaoSnapshot } from "./backup-openbao.js";
-import {
-  openbaoSnapshotWiringOf,
-  runOpenBaoSnapshotFromFlags,
-} from "./backup-openbao-wiring.js";
+import { runOpenBaoSnapshotFromFlags } from "./backup-openbao-wiring.js";
 import { openbaoFetchFor } from "./backup-openbao-tls.js";
 import { fakeRunner } from "./cluster-support.js";
 
-vi.mock("../config/index.js");
 vi.mock("./backup-config.js");
 vi.mock("./backup-openbao.js");
 vi.mock("./backup-openbao-tls.js");
@@ -26,6 +21,7 @@ const FLAGS = {
   namespace: "openbao",
   cluster: "openbao",
   "seal-key-id": "kore-vps-static-seal-1",
+  "openbao-snapshots": "on",
   recipient: RECIPIENTS,
 };
 
@@ -110,26 +106,43 @@ test("no OpenBao address refuses before anything is read, and names the variable
   expect(runOpenBaoSnapshot).not.toHaveBeenCalled();
 });
 
-test("the features of an environment are the ones its overlay declares, and an overlay that declares none has an empty map", async () => {
-  vi.mocked(loadRepository).mockResolvedValueOnce({
-    environment: { features: { "openbao-snapshots": true } },
-  } as unknown as Awaited<ReturnType<typeof loadRepository>>);
-  await expect(openbaoSnapshotWiringOf(FLAGS)).resolves.toEqual({
-    features: { "openbao-snapshots": true },
-  });
-  vi.mocked(loadRepository).mockResolvedValueOnce({
-    environment: {},
-  } as unknown as Awaited<ReturnType<typeof loadRepository>>);
-  await expect(openbaoSnapshotWiringOf(FLAGS)).resolves.toEqual({
-    features: {},
-  });
+test("a run with no openbao-snapshots value refuses before anything is read, and names the flag the chart hands in", async () => {
+  const { "openbao-snapshots": _flag, ...withoutFlag } = FLAGS;
+  await expect(
+    runOpenBaoSnapshotFromFlags(
+      {
+        env: {
+          KORE_OPENBAO_ADDR: ADDRESS,
+          KORE_OPENBAO_TOKEN_PATH: TOKEN_PATH,
+        },
+        runner: fakeRunner().runner,
+        now: NOW,
+      },
+      withoutFlag,
+    ),
+  ).rejects.toThrow(
+    "--openbao-snapshots is required: the chart hands the openbao-snapshots flag state to the job, so a run with no value refuses before anything is read",
+  );
+  expect(runOpenBaoSnapshot).not.toHaveBeenCalled();
 });
 
-test("a command that is not the openbao-snapshot mode reads no features", async () => {
+test("a run with openbao-snapshots off refuses before anything is read, and says the chart renders the job only while the flag is on", async () => {
   await expect(
-    openbaoSnapshotWiringOf({ ...FLAGS, mode: "backup" }),
-  ).resolves.toBeUndefined();
-  expect(loadRepository).not.toHaveBeenCalled();
+    runOpenBaoSnapshotFromFlags(
+      {
+        env: {
+          KORE_OPENBAO_ADDR: ADDRESS,
+          KORE_OPENBAO_TOKEN_PATH: TOKEN_PATH,
+        },
+        runner: fakeRunner().runner,
+        now: NOW,
+      },
+      { ...FLAGS, "openbao-snapshots": "off" },
+    ),
+  ).rejects.toThrow(
+    "--openbao-snapshots is off, so the openbao-snapshot mode refuses before anything is read: the chart renders the job only while the flag is on",
+  );
+  expect(runOpenBaoSnapshot).not.toHaveBeenCalled();
 });
 
 const HTTPS_ADDRESS = "https://openbao.example:8200";

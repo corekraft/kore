@@ -1,9 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { backupMain, backupProgram } from "./backup-main.js";
-import {
-  openbaoSnapshotWiringOf,
-  runOpenBaoSnapshotFromFlags,
-} from "./backup-openbao-wiring.js";
+import { runOpenBaoSnapshotFromFlags } from "./backup-openbao-wiring.js";
 import { fakeRunner } from "./cluster-support.js";
 
 vi.mock("./backup-openbao-wiring.js");
@@ -28,21 +25,17 @@ const openbaoArgv = [
   "age1recovery",
   "--seal-key-id",
   "kore-vps-static-seal-1",
+  "--openbao-snapshots",
+  "on",
   "--mode",
   "openbao-snapshot",
 ];
 
-test("with openbao-snapshots on, the openbao-snapshot mode runs the snapshot with its flags and returns its outcome", async () => {
+test("the openbao-snapshot mode runs the snapshot with the flag state and names it passes, and returns its outcome", async () => {
   vi.mocked(runOpenBaoSnapshotFromFlags).mockResolvedValue(SNAPSHOT_OUTCOME);
   const runner = fakeRunner().runner;
   await expect(
-    backupProgram({
-      argv: openbaoArgv,
-      env: {},
-      runner,
-      now: NOW,
-      openbaoSnapshot: { features: { "openbao-snapshots": true } },
-    }),
+    backupProgram({ argv: openbaoArgv, env: {}, runner, now: NOW }),
   ).resolves.toEqual(SNAPSHOT_OUTCOME);
   expect(runOpenBaoSnapshotFromFlags).toHaveBeenCalledWith(
     expect.objectContaining({ env: {}, runner, now: NOW }),
@@ -51,30 +44,13 @@ test("with openbao-snapshots on, the openbao-snapshot mode runs the snapshot wit
       namespace: "openbao",
       cluster: "openbao",
       "seal-key-id": "kore-vps-static-seal-1",
+      "openbao-snapshots": "on",
       recipient: RECIPIENTS,
     }),
   );
 });
 
-test("with openbao-snapshots off, the openbao-snapshot mode refuses before anything runs, even when the features are handed in", async () => {
-  await expect(
-    backupProgram({
-      argv: openbaoArgv,
-      env: {},
-      runner: fakeRunner().runner,
-      now: NOW,
-      openbaoSnapshot: { features: { "openbao-snapshots": false } },
-    }),
-  ).rejects.toThrow(
-    "kore-backup --mode openbao-snapshot is not built yet: it is gated by the flag openbao-snapshots and built by #1659, so it refuses until then",
-  );
-  expect(runOpenBaoSnapshotFromFlags).not.toHaveBeenCalled();
-});
-
-test("the entry point reads the environment's features for the openbao-snapshot mode, then runs the snapshot where the flag is on", async () => {
-  vi.mocked(openbaoSnapshotWiringOf).mockResolvedValue({
-    features: { "openbao-snapshots": true },
-  });
+test("the entry point runs the openbao-snapshot mode from its arguments alone, and reads no environment", async () => {
   vi.mocked(runOpenBaoSnapshotFromFlags).mockResolvedValue(SNAPSHOT_OUTCOME);
   await expect(
     backupMain({
@@ -84,7 +60,8 @@ test("the entry point reads the environment's features for the openbao-snapshot 
       now: NOW,
     }),
   ).resolves.toEqual(SNAPSHOT_OUTCOME);
-  expect(openbaoSnapshotWiringOf).toHaveBeenCalledWith(
-    expect.objectContaining({ mode: "openbao-snapshot", environment: "vps" }),
+  expect(runOpenBaoSnapshotFromFlags).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ "openbao-snapshots": "on" }),
   );
 });

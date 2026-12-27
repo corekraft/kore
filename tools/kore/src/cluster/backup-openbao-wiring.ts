@@ -1,5 +1,4 @@
 import { readFile } from "node:fs/promises";
-import { loadRepository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { backupConfigFromEnv, type BackupConfig } from "./backup-config.js";
 import { openbaoSnapshotRecorderOf } from "./backup-freshness-api.js";
@@ -92,6 +91,7 @@ export interface OpenBaoSnapshotFlags {
   namespace?: string | undefined;
   cluster?: string | undefined;
   "seal-key-id"?: string | undefined;
+  "openbao-snapshots"?: string | undefined;
   recipient?: string[] | undefined;
 }
 
@@ -102,22 +102,29 @@ function requiredText(value: string | undefined, name: string): string {
   return value;
 }
 
-export async function openbaoSnapshotWiringOf(
-  flags: OpenBaoSnapshotFlags,
-): Promise<{ features: Record<string, boolean> } | undefined> {
-  if (flags.mode !== openbaoSnapshotMode) {
-    return undefined;
+function refuseFlagState(value: string | undefined): void {
+  if (value === undefined) {
+    throw new Error(
+      "--openbao-snapshots is required: the chart hands the openbao-snapshots flag state to the job, so a run with no value refuses before anything is read",
+    );
   }
-  const repository = await loadRepository(
-    requiredText(flags.environment, "environment"),
-  );
-  return { features: repository.environment.features ?? {} };
+  if (value === "off") {
+    throw new Error(
+      "--openbao-snapshots is off, so the openbao-snapshot mode refuses before anything is read: the chart renders the job only while the flag is on",
+    );
+  }
+  if (value !== "on") {
+    throw new Error(
+      `--openbao-snapshots must be on or off, not "${value}", so nothing was read`,
+    );
+  }
 }
 
 export async function runOpenBaoSnapshotFromFlags(
   input: { env: NodeJS.ProcessEnv; runner: Runner; now: Date },
   flags: OpenBaoSnapshotFlags,
 ): Promise<OpenBaoSnapshotOutcome> {
+  refuseFlagState(flags["openbao-snapshots"]);
   return await runOpenBaoSnapshotFor({
     ...input,
     environment: requiredText(flags.environment, "environment"),
