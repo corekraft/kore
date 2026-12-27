@@ -22,6 +22,7 @@ import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLPeerUnverifiedException
@@ -29,6 +30,7 @@ import javax.net.ssl.SSLPeerUnverifiedException
 private const val FETCH_LIMIT_MILLIS = 3500L
 private const val URI_NAME_TYPE = 6
 private val CONNECTION_MAX_AGE: Duration = Duration.ofMinutes(10)
+private val CONNECTION_GRACE: Duration = Duration.ofSeconds(5)
 
 class RunningServer internal constructor(private val server: Server) : AutoCloseable {
     val port: Int
@@ -70,6 +72,8 @@ fun startIfEnabled(
     val server = try {
         NettyServerBuilder.forPort(settings.port)
             .sslContext(sslContext)
+            .maxConnectionAge(maxConnectionAge.toMillis(), TimeUnit.MILLISECONDS)
+            .maxConnectionAgeGrace(CONNECTION_GRACE.toMillis(), TimeUnit.MILLISECONDS)
             .addService(service)
             .build()
             .start()
@@ -83,7 +87,7 @@ fun startIfEnabled(
 }
 
 internal fun limitLine(uri: String, actorSpiffeId: String): String =
-    "credential fetch of $uri for $actorSpiffeId did not finish within " +
+    "credential fetch of ${escaped(uri)} for ${escaped(actorSpiffeId)} did not finish within " +
         "$FETCH_LIMIT_MILLIS milliseconds, so the caller got no value. No decision line of this fetch " +
         "is written after this line. Check that Grants and OpenBao answer in time."
 
@@ -108,19 +112,7 @@ internal class CredentialProviderService(
         val ticket = FetchTicket()
         val deadline = Deadline.afterMillis(FETCH_LIMIT_MILLIS)
         val fetch = fetches.submit(Callable { provider.fetch(request.uri, request.actorSpiffeId, ticket, deadline) })
-        val result = try {
-            fetch.get(deadline.remainingNanos(), TimeUnit.NANOSECONDS)
-        } catch (limit: TimeoutException) {
-            deadline.expire()
-            ticket.close()
-            fetch.cancel(true)
-            writeLine(limitLine(request.uri, request.actorSpiffeId))
-            null
-        } catch (failed: ExecutionException) {
-            val fault = failed.cause as? ProviderFault ?: throw failed
-            writeLine(fault.message.orEmpty())
-            null
-        }
+        val result = answerOf(fetch, ticket, deadline, request)
         when (result) {
             is FetchResult.Value -> {
                 responder.onNext(
@@ -132,6 +124,40 @@ internal class CredentialProviderService(
                 responder.onError(Status.PERMISSION_DENIED.withDescription("the fetch is refused").asRuntimeException())
             else -> responder.onError(Status.UNAVAILABLE.asRuntimeException())
         }
+    }
+
+    private fun answerOf(
+        fetch: Future<FetchResult>,
+        ticket: FetchTicket,
+        deadline: Deadline,
+        request: FetchSecretRequest,
+    ): FetchResult? =
+        try {
+            fetch.get(deadline.remainingNanos(), TimeUnit.NANOSECONDS)
+        } catch (limit: TimeoutException) {
+            deadline.expire()
+            if (ticket.close()) {
+                finishedAnswer(fetch)
+            } else {
+                fetch.cancel(true)
+                writeLine(limitLine(request.uri, request.actorSpiffeId))
+                null
+            }
+        } catch (failed: ExecutionException) {
+            faultAnswer(failed)
+        }
+
+    private fun finishedAnswer(fetch: Future<FetchResult>): FetchResult? =
+        try {
+            fetch.get()
+        } catch (failed: ExecutionException) {
+            faultAnswer(failed)
+        }
+
+    private fun faultAnswer(failed: ExecutionException): FetchResult? {
+        val fault = failed.cause as? ProviderFault ?: throw failed
+        writeLine(fault.message.orEmpty())
+        return null
     }
 }
 
@@ -146,9 +172,9 @@ internal class ClientIdentityInterceptor(
     ): ServerCall.Listener<Req> {
         if (!carries(call)) {
             writeLine(
-                "client refused: the client certificate holds no URI name equal to $expected. " +
+                "client refused: the client certificate must hold exactly one URI name, which must equal $expected. " +
                     "Set ${ProviderSettings.CLIENT_SPIFFE_ID} to the SPIFFE ID of the client, " +
-                    "or give the client a certificate with that SPIFFE ID.",
+                    "or give the client a certificate with exactly that one URI name.",
             )
             call.close(Status.PERMISSION_DENIED, Metadata())
             return object : ServerCall.Listener<Req>() {}
@@ -163,8 +189,9 @@ internal class ClientIdentityInterceptor(
         } catch (unverified: SSLPeerUnverifiedException) {
             null
         } ?: return false
-        return certificate.subjectAlternativeNames.orEmpty().any { name ->
-            (name[0] as? Int) == URI_NAME_TYPE && name[1] == expected
+        val uriNames = certificate.subjectAlternativeNames.orEmpty().filter { name ->
+            (name[0] as? Int) == URI_NAME_TYPE
         }
+        return uriNames.size == 1 && uriNames.single()[1] == expected
     }
 }

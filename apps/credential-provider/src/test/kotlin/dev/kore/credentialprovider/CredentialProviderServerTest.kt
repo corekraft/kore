@@ -32,8 +32,10 @@ import java.time.Instant
 import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.KeyManager
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
 
@@ -414,21 +416,25 @@ class CredentialProviderServerTest {
         val pki = TestPki(dir)
         val client = pki.clientCredentials(CLIENT_IDENTITY)
         val running = startIfEnabled(settingsOf(serverEnv(pki)), FakeGrants(), FakeStore()) {}!!
-        val context = clientContext(pki, client)
 
         try {
-            val first = connect(context, running.port)
-            drain(first, Duration.ofMillis(300))
-            val firstSession = first.session
-            first.close()
+            val (firstId, secondId) = sessionIdsOfTwoConnections(clientContext(pki, client), running.port)
 
-            val second = connect(context, running.port)
-            val secondSession = second.session
-            second.close()
-
-            assertFalse(secondSession.id.contentEquals(firstSession.id), "the second connection resumed the first TLS session")
+            assertFalse(secondId.contentEquals(firstId), "the second connection resumed the first TLS session")
         } finally {
             running.close()
+        }
+    }
+
+    @Test
+    fun `sees a resumed TLS session as resumed, so the refusal above can fail`() {
+        val pki = TestPki(dir)
+        val client = pki.clientCredentials(CLIENT_IDENTITY)
+
+        ResumingStandIn(client).use { standIn ->
+            val (firstId, secondId) = sessionIdsOfTwoConnections(clientContext(pki, client), standIn.port)
+
+            assertTrue(secondId.contentEquals(firstId), "the stand-in did not resume the session, so the check cannot see a resumed one")
         }
     }
 
@@ -499,22 +505,31 @@ class CredentialProviderServerTest {
     }
 
     private fun clientContext(pki: TestPki, client: Pair<PrivateKey, Array<X509Certificate>>): SSLContext {
-        val keys = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
-            load(null, null)
-            setKeyEntry("client", client.first, CharArray(0), arrayOf<Certificate>(*client.second))
-        }
         val trusted = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
             load(null, null)
             setCertificateEntry("client-ca", pki.caCert)
         }
-        val keyFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(keys, CharArray(0)) }
         val trustFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trusted) }
-        return SSLContext.getInstance("TLSv1.3").apply { init(keyFactory.keyManagers, trustFactory.trustManagers, null) }
+        return SSLContext.getInstance("TLSv1.3").apply { init(keyManagersOf(client), trustFactory.trustManagers, null) }
+    }
+
+    private fun sessionIdsOfTwoConnections(context: SSLContext, port: Int): Pair<ByteArray, ByteArray> {
+        val first = connect(context, port)
+        drain(first, Duration.ofMillis(300))
+        val firstId = first.session.id
+        first.close()
+
+        val second = connect(context, port)
+        val secondId = second.session.id
+        second.close()
+        return firstId to secondId
     }
 
     private fun connect(context: SSLContext, port: Int): SSLSocket {
         val socket = context.socketFactory.createSocket("localhost", port) as SSLSocket
         socket.startHandshake()
+        socket.outputStream.write(HTTP2_PREFACE)
+        socket.outputStream.flush()
         return socket
     }
 
@@ -608,6 +623,49 @@ private class StoppableGrants : WorkerGrants {
         } finally {
             stopped.countDown()
         }
+    }
+}
+
+private val HTTP2_PREFACE: ByteArray =
+    "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n".toByteArray() + byteArrayOf(0, 0, 0, 4, 0, 0, 0, 0, 0)
+
+private fun keyManagersOf(client: Pair<PrivateKey, Array<X509Certificate>>): Array<KeyManager> {
+    val keys = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+        load(null, null)
+        setKeyEntry("client", client.first, CharArray(0), arrayOf<Certificate>(*client.second))
+    }
+    return KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(keys, CharArray(0)) }.keyManagers
+}
+
+private class ResumingStandIn(client: Pair<PrivateKey, Array<X509Certificate>>) : AutoCloseable {
+    private val server: SSLServerSocket = SSLContext.getInstance("TLSv1.3")
+        .apply { init(keyManagersOf(client), null, null) }
+        .serverSocketFactory
+        .createServerSocket(0) as SSLServerSocket
+    val port: Int = server.localPort
+
+    init {
+        Thread {
+            repeat(2) {
+                (server.accept() as SSLSocket).use { socket ->
+                    socket.startHandshake()
+                    socket.soTimeout = 300
+                    try {
+                        while (socket.inputStream.read() >= 0) {
+                        }
+                    } catch (timeout: SocketTimeoutException) {
+                    } catch (closed: IOException) {
+                    }
+                }
+            }
+        }.apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    override fun close() {
+        server.close()
     }
 }
 

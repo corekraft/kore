@@ -35,6 +35,8 @@ internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) 
         SslContextBuilder.forServer(keyManagerFactory(BundleKeyManager(bundle, writeLine)))
             .trustManager(trustManagerFactory(ClientCaTrustManager(clientCa, writeLine)))
             .clientAuth(ClientAuth.REQUIRE)
+            .sessionCacheSize(0)
+            .sessionTimeout(0)
             .protocols("TLSv1.3"),
     ).build()
 
