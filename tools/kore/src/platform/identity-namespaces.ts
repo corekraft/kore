@@ -76,7 +76,7 @@ function declarationsOf(
   }
   if (featureEnabled(repository.environment, suborgTenancyFlag)) {
     throw new Error(
-      `suborg-tenancy is on in environment ${repository.environment.name}, so the golden path names the namespace of ${application} by its organization. This check does not read that name yet. Turn suborg-tenancy off for this check, or teach the check the organization name.`,
+      `suborg-tenancy is on in environment ${repository.environment.name}, so the golden path names the namespace of ${application} by its organization. Teach this check to read the organization name of each Service record, as the golden-path delivery chart does.`,
     );
   }
   return [

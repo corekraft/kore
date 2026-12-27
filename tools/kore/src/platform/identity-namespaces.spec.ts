@@ -122,6 +122,21 @@ test("an app delivered by the golden path declares no namespace while its gate i
   expect(result.undeclared).toEqual(["undercurrent"]);
 });
 
+test("an app delivered by the golden path under suborg tenancy is refused, because its namespace is the organization", () => {
+  expect(() =>
+    declaredApplicationNamespaces(
+      repository([], {
+        name: "nonprod",
+        features: { "undercurrent-delivery": true, "suborg-tenancy": true },
+      }),
+      ["undercurrent"],
+      {},
+    ),
+  ).toThrow(
+    "suborg-tenancy is on in environment nonprod, so the golden path names the namespace of undercurrent by its organization. Teach this check to read the organization name of each Service record, as the golden-path delivery chart does.",
+  );
+});
+
 test("an empty list of declared namespaces is a failure that names the environment", () => {
   const result = declaredApplicationNamespaces(
     repository([], { name: "local" }),

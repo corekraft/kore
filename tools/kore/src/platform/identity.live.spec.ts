@@ -162,19 +162,19 @@ test(
         const detail = error instanceof Error ? error.message : String(error);
         failures.push(
           /NotFound|not found/i.test(detail)
-            ? `${target} does not exist in the cluster, though ${source} declares it`
-            : `${target} cannot be read from the cluster, though ${source} declares it: ${detail}`,
+            ? `${target} does not exist in the cluster, though ${source} declares it. Run \`kore platform up\` to create it, or remove its declaration if the app is no longer wanted.`
+            : `${target} cannot be read from the cluster, though ${source} declares it: ${detail}. Check the kube context of the environment in its environment.yaml, then run this test again.`,
         );
         continue;
       }
       if (labels["policy.sigstore.dev/include"] !== "true") {
         failures.push(
-          `${target} is not enrolled in image admission, though ${source} declares it`,
+          `${target} is not enrolled in image admission, though ${source} declares it. Run \`kore platform up\` to enrol it.`,
         );
       }
       if (labels["istio.io/dataplane-mode"] !== "ambient") {
         failures.push(
-          `${target} is not in the ambient mesh, though ${source} declares it`,
+          `${target} is not in the ambient mesh, though ${source} declares it. Run \`kore platform up\` to put it in the ambient mesh.`,
         );
       }
     }
