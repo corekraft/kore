@@ -74,24 +74,43 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   not off-host". The off-host target is an S3-compatible bucket outside the box's
   failure domain: the Cloudflare R2 buckets `kore-backups` for the database
   backups, `kore-stage-ledger` for the stage-ledger copy and
-  `kore-flagger-backups` for the Flagger backups, made by
+  `kore-flagger-backups`, which stays unused, since no database can use it as
+  its own bucket and validation refuses an own backup target. The Flagger
+  database's backups go into `kore-backups` under the shared key form
+  `<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`. The
+  buckets are made by
   `infra/tofu/stacks/backup-bucket`, each locked for 13 days and expired at 14
   ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
   `kore validate` checks the declaration: its fields, an off-host endpoint that
   names the box or its cluster, a backup flag on without a target, and a target
   with no usable age recipient in `.sops.yaml`. The vps overlay declares the
-  off-host target with a placeholder endpoint. When a backup flag is on,
+  interim target with a placeholder endpoint. When a backup flag is on,
   `kore validate` checks the run-time value `KORE_BACKUP_ENDPOINT` instead.
   The job's inputs still read the placeholder until that substitution lands,
   so no backup flag turns on before it does. Both backup flags are off in
   every overlay.
-- **A bucket for one database (built, dark).** An entry in
-  `backup.databaseTargets` sends one database to its own bucket, with its own
-  credential Secret and service path. `kore backup write-credential
---environment <env> --database <claim name>` applies that Secret from stdin. A
-  missing Secret fails the backup of that database only. A restore finds the
-  bucket through the entry, so keep the entry while its backups are needed. No
-  overlay declares an entry yet.
+- **A bucket for one database (validation).** An entry in
+  `backup.databaseTargets` would send one database to its own bucket, with its
+  own credential Secret and service path. While `database-backups` is on,
+  `kore validate` refuses each entry, naming
+  [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927):
+  no database may have its own backup target, so remove the entry. An own target
+  has no allowed source for its keys. With the flag off, validation accepts an
+  entry and no backup job runs. No overlay may declare an entry.
+- **Own-target write (refused).** `kore backup write-credential --environment
+<env> --database <claim name>` refuses for every database, after the
+  `database-backups` check, so nothing is read or applied. The refusal names
+  [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927).
+  The refusal is final: no database gets its own backup target, bucket, path or
+  key. A second S3 write identity for one database, in a Secret on the box, is
+  not allowed: it sits outside the secrets store, and no recorded exception names
+  it. Nobody makes a `<Secret>-read` file.
+  The main target's write command applies only in the `vps` environment, where
+  the SeaweedFS write identity is covered by
+  [Application secrets never enter git, not even encrypted](../domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md).
+  The write command applies only for a vps target of kind `interim`. It refuses
+  each other kind and reads nothing. Every other environment refuses it and
+  applies nothing.
 - **Who holds what.** The box holds only public recipients and a write-only
   credential, so it can write backups and never read or delete them. Restore,
   decryption and deletion run only on the controller, which holds the read and
@@ -146,6 +165,14 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   database before it reports the failure, so the same command reruns; if the drop fails,
   the error names the database and the command that drops it.
   It runs only while `database-backups` is on.
+  Nobody restores a backup under a service path. `kore data restore --from`
+  refuses such a key, naming
+  [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927),
+  before it reads any identity or credential. To restore from the shared target,
+  pass `--from` a key of that target, if one exists, in the form
+  `<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`. The
+  refusal is final, as for the write command above. The restore of the shared
+  target is unchanged.
 - **Status.** The `backups` row for vps (**planned**) is audit-only: it warns but
   does not close admission or change the exit status.
 - **Manual copy.** `kore data export --environment <name>` stays a manual extra

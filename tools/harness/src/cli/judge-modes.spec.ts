@@ -9,7 +9,12 @@ import {
 } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
-import { checklistModes, upstreamGateMode } from "./judge-modes.js";
+import {
+  appFlagRefusalMode,
+  checklistModes,
+  precheckModes,
+  upstreamGateMode,
+} from "./judge-modes.js";
 
 vi.mock("../guardrail/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../guardrail/index.js")>()),
@@ -104,6 +109,34 @@ describe("checklistModes gives each checklist item the mode the main checkout's 
     vi.mocked(readInventory).mockRejectedValue(failure);
 
     await expect(checklistModes(contextFor())).rejects.toBe(failure);
+  });
+});
+
+describe("appFlagRefusalMode gives the mode of the judge-app-flag-refusals row, audit when there is no checkout", () => {
+  it("returns enforce only when the inventory names the row in enforce", async () => {
+    vi.mocked(readInventory).mockResolvedValue({
+      guardrails: [{ rule: "judge-app-flag-refusals", mode: "enforce" }],
+    } as never);
+    await expect(appFlagRefusalMode(contextFor())).resolves.toBe("enforce");
+  });
+
+  it("returns audit when there is no main checkout to read", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(undefined);
+    await expect(appFlagRefusalMode(contextFor())).resolves.toBe("audit");
+    expect(readInventory).not.toHaveBeenCalled();
+  });
+});
+
+describe("precheckModes gives the upstream gate and the app flag refusal modes together", () => {
+  it("returns both modes the inventory names", async () => {
+    vi.mocked(upstreamGateModeOf).mockReturnValue("enforce");
+    vi.mocked(readInventory).mockResolvedValue({
+      guardrails: [{ rule: "judge-app-flag-refusals", mode: "enforce" }],
+    } as never);
+    await expect(precheckModes(contextFor())).resolves.toEqual({
+      upstreamGate: "enforce",
+      appFlagRefusals: "enforce",
+    });
   });
 });
 

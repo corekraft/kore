@@ -2,7 +2,12 @@ import type { FileSystem } from "../runtime/index.js";
 import { PlanBlockError, type PlanBlockInput } from "./plan-block.js";
 import type { UptimeCheck } from "./uptime-tiles.js";
 import { readPlanCatalog, serviceNamesOf } from "./plan-catalog.js";
-import { postSnapshotOf, requestOidcTokenOf, type Fetch } from "./ingest.js";
+import {
+  ingestUrlOf,
+  postSnapshotOf,
+  requestOidcTokenOf,
+  type Fetch,
+} from "./ingest.js";
 import { sizeLinesOf } from "./post-size.js";
 import type { MandateRow } from "./mandates.js";
 import {
@@ -15,15 +20,16 @@ export type PlanInput = PlanBlockInput;
 
 export type Outcome =
   | { ok: true; stdout: string; stderr?: string[] }
-  | { ok: false; stderr: string[] };
+  | { ok: false; stderr: string[]; maybeDispatched?: true };
 
 const PRINTED_NOTICE =
-  "No snapshot is printed; remove it from the plan and run the command again.";
+  "No snapshot is printed; reword that text in the plan, then run the command again.";
 const POSTED_NOTICE =
-  "Nothing is posted; remove it from the plan and run the command again.";
+  "Nothing is posted; reword that text in the plan, then run the command again.";
 
 type SnapshotRead =
-  { ok: true; snapshot: CockpitSnapshot } | { ok: false; stderr: string[] };
+  | { ok: true; snapshot: CockpitSnapshot; leftOut: string[] }
+  | { ok: false; stderr: string[] };
 
 type PlanRead =
   { ok: true; plans: PlanInput[] } | { ok: false; stderr: string[] };
@@ -77,9 +83,11 @@ async function snapshotOf(options: SnapshotOptions): Promise<SnapshotRead> {
   if (!read.ok) {
     return read;
   }
+  const leftOut: string[] = [];
   try {
     return {
       ok: true,
+      leftOut,
       snapshot: buildSnapshot({
         observedAt,
         plans: read.plans,
@@ -88,6 +96,7 @@ async function snapshotOf(options: SnapshotOptions): Promise<SnapshotRead> {
             ? undefined
             : { environment: uptime.environment, field: uptime.field },
         mandates,
+        onLeftOut: (line) => leftOut.push(line),
       }),
     };
   } catch (error) {
@@ -107,7 +116,7 @@ function refusalLines(refusal: SnapshotRefusal, notice: string): string[] {
   }
   return refusal.secretPaths.map(
     (path) =>
-      `refused: ${path} holds a token, a key or a private path. ${notice}\n`,
+      `refused: ${path} holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. ${notice}\n`,
   );
 }
 
@@ -129,7 +138,7 @@ export async function dryRunOf(
   if (!read.ok) {
     return read;
   }
-  const notice = problemLinesOf(uptime);
+  const notice = [...read.leftOut, ...problemLinesOf(uptime)];
   const stdout = `${JSON.stringify(read.snapshot, null, 2)}\n`;
   return notice.length > 0
     ? { ok: true, stdout, stderr: notice }
@@ -173,7 +182,7 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
   if (!read.ok) {
     return read;
   }
-  const { snapshot } = read;
+  const { snapshot, leftOut } = read;
   if (snapshot.plans.length === 0) {
     return {
       ok: false,
@@ -192,15 +201,11 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
       ),
     };
   }
-  const url = env.COCKPIT_INGEST_URL;
-  if (!url) {
-    return {
-      ok: false,
-      stderr: [
-        "COCKPIT_INGEST_URL is not set. Set it to the Undercurrent ingest address, then run the command again.\n",
-      ],
-    };
+  const address = ingestUrlOf(env);
+  if (!address.ok) {
+    return { ok: false, stderr: [`${address.problem}\n`] };
   }
+  const url = address.url;
   const token = await requestOidcTokenOf(env, fetch);
   if (!token.ok) {
     return { ok: false, stderr: [`${token.problem}\n`] };
@@ -219,6 +224,6 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
   return {
     ok: true,
     stdout: `Posted the snapshot of ${count} service${count === 1 ? "" : "s"} to Undercurrent (status ${posted.status}).\n`,
-    stderr: [...sizeLinesOf(body), ...problemLinesOf(uptime)],
+    stderr: [...leftOut, ...sizeLinesOf(body), ...problemLinesOf(uptime)],
   };
 }

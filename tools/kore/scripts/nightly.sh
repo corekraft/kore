@@ -267,7 +267,7 @@ elif ! suites="$(bash -c "$discover_cmd")"; then
   exit 1
 fi
 destructive_suites=(test:live:signer test:live:lifecycle)
-excluded_suites=(test:live:footprint test:live:golden-path-load test:live:golden-path-rollout test:live:golden-path-k3s-restart test:live:delivery-stage test:live:alert-delivery test:live:golden-path-signin test:live:golden-path-token test:live:backstage-delivery test:live:external-dns test:live:suborg-openbao test:live:canary)
+excluded_suites=(test:live:footprint test:live:golden-path-load test:live:golden-path-rollout test:live:golden-path-k3s-restart test:live:delivery-stage test:live:alert-delivery test:live:golden-path-signin test:live:golden-path-token test:live:backstage-delivery test:live:external-dns test:live:suborg-openbao test:live:canary test:live:argocd-registry-trust)
 suites_all="$suites"
 for excluded in "${excluded_suites[@]}"; do
   if printf '%s\n' "$suites_all" | grep -qxF "$excluded"; then
@@ -293,6 +293,7 @@ if ! run_stage "fetch the newest main chart lock" "${kore_cmd[@]}" local fetch-l
   exit 1
 fi
 locks=(--platform-chart-lock "$chart_lock" --platform-template-lock "$template_lock")
+export KORE_PLATFORM_CHART_LOCK="$chart_lock" KORE_PLATFORM_TEMPLATE_LOCK="$template_lock"
 
 run_stage "clean start: purge any old profile" "${kore_cmd[@]}" local down --environment "$environment" --prune --purge-data
 if run_stage "clean local up" "${kore_cmd[@]}" local up --environment "$environment" "${locks[@]}" &&

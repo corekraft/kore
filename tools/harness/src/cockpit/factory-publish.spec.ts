@@ -16,7 +16,10 @@ vi.mock("./lane-publish.js", () => ({
   unsafeTextsOf: vi.fn(),
 }));
 
-const PARTS = {} as Exclude<Awaited<ReturnType<typeof factoryPartsOf>>, string>;
+const PARTS = { main: { causes: [] } } as unknown as Exclude<
+  Awaited<ReturnType<typeof factoryPartsOf>>,
+  string
+>;
 const ISSUE = "https://github.com/corekraft/kore/issues/7";
 const PULL = "https://github.com/corekraft/kore/pull/31";
 const RECORD = {
@@ -95,7 +98,7 @@ describe("the checked factory record", () => {
 
     expect(await checkedFactoryRecordOf(INPUT)).toEqual(
       refusal(
-        "The factory record is not clean. Nothing is posted. Fix the source of each field, a release tag, a tier label or a host name:\n$.totals.terminals[0].host: path or address rule\n$.release: owner name or secret rule\n",
+        "The factory record is not clean. Nothing is posted. Fix the source of each field, a release tag, a tier label or a host name. Remove a token, an owner name, an email address or a file path, and reword a word that starts with / or a web address outside https://github.com/corekraft/. Then run the command again:\n$.totals.terminals[0].host: path or address rule\n$.release: owner name or secret rule\n",
       ),
     );
     expect(checkedFile).not.toHaveBeenCalled();
@@ -127,6 +130,32 @@ describe("the dry run of the factory record", () => {
     expect(await factoryDryRunOf(INPUT)).toEqual({
       ok: true,
       stdout: `${JSON.stringify(RECORD, null, 2)}\n`,
+    });
+  });
+
+  it("says on stderr why main is not known", async () => {
+    const parts = { main: { causes: ["gh cannot. Run it again."] } };
+    vi.mocked(factoryPartsOf).mockResolvedValue(
+      parts as unknown as typeof PARTS,
+    );
+
+    expect(await factoryDryRunOf(INPUT)).toMatchObject({
+      stderr: ["The state of main is not known. gh cannot. Run it again.\n"],
+    });
+  });
+
+  it("says why main is not known and which title it replaced", async () => {
+    const parts = { main: { causes: ["gh cannot. Run it again."] } };
+    vi.mocked(factoryPartsOf).mockResolvedValue(
+      parts as unknown as typeof PARTS,
+    );
+    vi.mocked(unsafeTextsOf).mockResolvedValue([TITLE]);
+
+    expect(await factoryDryRunOf(INPUT)).toMatchObject({
+      stderr: [
+        "The state of main is not known. gh cannot. Run it again.\n",
+        NOTICE,
+      ],
     });
   });
 

@@ -122,7 +122,7 @@ export function readAuthors(body: string): Author[] {
 
 export interface SelfChangeView {
   body: string;
-  comments: { author: string; body: string; createdAt: string }[];
+  comments: { author?: string | undefined; body: string; createdAt: string }[];
   headSha: string;
 }
 

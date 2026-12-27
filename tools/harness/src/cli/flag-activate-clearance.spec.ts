@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  activationProofWithRunGate,
+  pickActivationProof,
   readManifestText,
   clearanceAccepted,
-  clearanceProof,
   flagRequires,
   readOverlay,
   withFlagOn,
@@ -23,9 +22,8 @@ vi.mock("./flag-activate-messages.js", async (importOriginal) => ({
 vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
-  activationProofWithRunGate: vi.fn(),
+  pickActivationProof: vi.fn(),
   clearanceAccepted: vi.fn(),
-  clearanceProof: vi.fn(),
   flagRequires: vi.fn(),
   proofEnvironments: vi.fn(
     (_fs: unknown, _root: string, target: { environment: string }) =>
@@ -59,14 +57,12 @@ beforeEach(() => {
     features: { [FLAG]: false },
     production: false,
   });
-  vi.mocked(activationProofWithRunGate).mockResolvedValue({
-    proof: undefined,
-    refused: [],
-  });
   vi.mocked(clearanceAccepted).mockResolvedValue(true);
-  vi.mocked(clearanceProof).mockImplementation(
-    async (_repo, _flag, _environment, accepted) =>
-      (await accepted()) ? CLEARANCE : undefined,
+  vi.mocked(pickActivationProof).mockImplementation(
+    async (_repo, _flag, _outcome, _environment, pick) => ({
+      proof: (await pick.clearance()) ? CLEARANCE : undefined,
+      refused: [],
+    }),
   );
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
@@ -114,7 +110,10 @@ describe("flag activate accepts a clearance in a non-local environment", () => {
 
 describe("flag activate still refuses without an accepted clearance", () => {
   it("refuses a non-local flag with no clearance on record, leaving the overlay unchanged", async () => {
-    vi.mocked(clearanceProof).mockResolvedValue(undefined);
+    vi.mocked(pickActivationProof).mockResolvedValue({
+      proof: undefined,
+      refused: [],
+    });
     const { context, err, writeFile } = flagContext(CLEARED_IN);
     expect(await activate.run(context)).toBe(1);
     expect(err()).toBe("NO OUTCOME MESSAGE\n");
@@ -130,14 +129,18 @@ describe("flag activate still refuses without an accepted clearance", () => {
   });
 
   it("asks the clearance lookup for local, which never accepts one, so local still needs its own live run", async () => {
-    vi.mocked(clearanceProof).mockResolvedValue(undefined);
+    vi.mocked(pickActivationProof).mockResolvedValue({
+      proof: undefined,
+      refused: [],
+    });
     const { context, err, writeFile } = flagContext("local");
     expect(await activate.run(context)).toBe(1);
-    expect(clearanceProof).toHaveBeenCalledWith(
+    expect(pickActivationProof).toHaveBeenCalledWith(
       expect.anything(),
       FLAG,
+      expect.anything(),
       "local",
-      expect.any(Function),
+      expect.objectContaining({ clearance: expect.any(Function) }),
     );
     expect(err()).toBe("NO OUTCOME MESSAGE\n");
     expect(writeFile).not.toHaveBeenCalled();
@@ -146,7 +149,10 @@ describe("flag activate still refuses without an accepted clearance", () => {
 
 describe("flag activate names the clearance in a refusal when a local overlay accepts one", () => {
   it("passes true to the refusal message for a non-local environment", async () => {
-    vi.mocked(clearanceProof).mockResolvedValue(undefined);
+    vi.mocked(pickActivationProof).mockResolvedValue({
+      proof: undefined,
+      refused: [],
+    });
     expect(await activate.run(flagContext(CLEARED_IN).context)).toBe(1);
     expect(noOutcomeMessage).toHaveBeenLastCalledWith(
       FLAG,
@@ -158,7 +164,10 @@ describe("flag activate names the clearance in a refusal when a local overlay ac
   });
 
   it("passes false when no local overlay accepts one, and never asks for local", async () => {
-    vi.mocked(clearanceProof).mockResolvedValue(undefined);
+    vi.mocked(pickActivationProof).mockResolvedValue({
+      proof: undefined,
+      refused: [],
+    });
     vi.mocked(clearanceAccepted).mockResolvedValue(false);
     expect(await activate.run(flagContext(CLEARED_IN).context)).toBe(1);
     expect(noOutcomeMessage).toHaveBeenLastCalledWith(
@@ -181,8 +190,7 @@ describe("flag activate names the clearance in a refusal when a local overlay ac
   });
 
   it("adds the clearance to a chart-lock refusal when a local overlay accepts one", async () => {
-    vi.mocked(clearanceProof).mockResolvedValue(undefined);
-    vi.mocked(activationProofWithRunGate).mockResolvedValue({
+    vi.mocked(pickActivationProof).mockResolvedValue({
       proof: undefined,
       refused: ["docs/ideas/0002-proof.md: its main-lock charts differ"],
     });

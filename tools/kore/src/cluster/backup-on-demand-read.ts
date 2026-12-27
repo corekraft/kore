@@ -4,6 +4,7 @@ import {
   dailyBackupCronJob,
   freshnessConfigMap,
   freshnessNamespace,
+  isBackupRecord,
   type FreshnessRecord,
 } from "./backup-records.js";
 
@@ -40,19 +41,6 @@ function isMissing(error: unknown): boolean {
   return (
     error instanceof CommandError &&
     /NotFound|not found/.test(error.result.stderr)
-  );
-}
-
-function isBackupRecord(value: unknown): value is FreshnessRecord {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const fields = value as Record<string, unknown>;
-  return (
-    typeof fields["database"] === "string" &&
-    typeof fields["manifestDigest"] === "string" &&
-    typeof fields["sizeBytes"] === "number" &&
-    typeof fields["time"] === "string"
   );
 }
 

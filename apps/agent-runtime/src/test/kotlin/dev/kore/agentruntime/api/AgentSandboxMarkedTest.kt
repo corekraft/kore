@@ -21,6 +21,7 @@ private const val ONE = "/api/v1/agent-sandboxes/{id}"
 
 private val OPEN_TO_AN_AGENT_CLIENT = setOf(
     "get /api/v1/agent-sandboxes",
+    "get /api/v1/agent-sandboxes/owner-notices",
     "post /api/v1/agent-sandboxes",
     "get $ONE",
     "delete $ONE",
@@ -30,6 +31,7 @@ private val OPEN_TO_AN_AGENT_CLIENT = setOf(
 
 private val REFUSED_TO_AN_AGENT_CLIENT = mapOf(
     "post $ONE/commands" to """{"command": "id"}""",
+    "post $ONE/work" to """{"ticket": 1234}""",
     "get $ONE/terminal" to "",
 )
 

@@ -39,10 +39,23 @@ describe("parsePrComments reads a REST comment's account", () => {
     ]);
   });
 
-  it("reads a comment with no user as an empty author with no type", () => {
-    expect(
-      parsePrComments(JSON.stringify([[{ body: "x", created_at: "t" }]])),
-    ).toEqual([{ body: "x", author: "", createdAt: "t" }]);
+  it("reads a comment with no user key as having no author", () => {
+    const parsed = parsePrComments(
+      JSON.stringify([[{ body: "x", created_at: "t" }]]),
+    );
+    expect(parsed).toEqual([{ body: "x", createdAt: "t" }]);
+    expect(parsed?.[0]?.author).toBeUndefined();
+  });
+
+  it("reads a comment of a deleted account, whose user is null, as the empty name", () => {
+    const DELETED_ACCOUNT_COMMENT = {
+      body: "looks good",
+      created_at: "2026-11-14T13:00:00Z",
+      user: null,
+      performed_via_github_app: null,
+    };
+    const parsed = parsePrComments(JSON.stringify([[DELETED_ACCOUNT_COMMENT]]));
+    expect(parsed?.[0]?.author).toBe("");
   });
 });
 

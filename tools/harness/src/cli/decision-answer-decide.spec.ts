@@ -82,6 +82,7 @@ beforeEach(() => {
 describe("decideOne reads the route the decision's body and comments give, with the flag", () => {
   it("asks twoWayOf for the route from the decision's body and its comment bodies, with the flag on", async () => {
     await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      trust: undefined,
       twoWayOn: true,
       readingOn: true,
     });
@@ -97,6 +98,7 @@ describe("decideOne reads the route the decision's body and comments give, with 
     vi.mocked(twoWayOf).mockReturnValue(true);
 
     await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      trust: undefined,
       twoWayOn: true,
       readingOn: true,
     });
@@ -118,6 +120,7 @@ describe("decideOne reads the route the decision's body and comments give, with 
 
   it("hands decideAnswer readingRules on with the readback flag, so the reading rules act", async () => {
     await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      trust: undefined,
       twoWayOn: true,
       readingOn: true,
     });
@@ -131,6 +134,7 @@ describe("decideOne reads the route the decision's body and comments give, with 
     vi.mocked(twoWayOf).mockReturnValue(true);
 
     await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      trust: undefined,
       twoWayOn: false,
       readingOn: false,
     });
@@ -142,6 +146,7 @@ describe("decideOne reads the route the decision's body and comments give, with 
 
   it("returns decideAnswer's action as its value", async () => {
     const result = await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      trust: undefined,
       twoWayOn: false,
       readingOn: false,
     });
@@ -155,6 +160,7 @@ describe("decideOne takes the reading rules from decision-free-text-readback, no
     vi.mocked(twoWayOf).mockReturnValue(true);
 
     await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      trust: undefined,
       twoWayOn: true,
       readingOn: false,
     });
@@ -166,6 +172,7 @@ describe("decideOne takes the reading rules from decision-free-text-readback, no
 
   it("takes readingRules from the readback flag alone, not from the two-way check", async () => {
     await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      trust: undefined,
       twoWayOn: false,
       readingOn: true,
     });
@@ -181,6 +188,7 @@ describe("decideOne decides nothing when the comments cannot be read", () => {
     vi.mocked(ghJson).mockResolvedValue("gh issue view failed: not found");
 
     const result = await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      trust: undefined,
       twoWayOn: true,
       readingOn: true,
     });
@@ -206,6 +214,7 @@ describe("decideOne hands decideAnswer what the decision and its comments give",
     const graph = [DECISION];
 
     await decideOne(context(), SCOPE, graph, DECISION, {
+      trust: undefined,
       twoWayOn: false,
       readingOn: false,
     });
@@ -233,6 +242,7 @@ describe("decideOne hands decideAnswer what the decision and its comments give",
     vi.mocked(parseBrief).mockReturnValue({ missing: [] });
 
     await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      trust: undefined,
       twoWayOn: false,
       readingOn: false,
     });
@@ -246,6 +256,7 @@ describe("decideOne hands decideAnswer what the decision and its comments give",
 describe("decideOne with the charter matcher on", () => {
   it("asks twoWayOf for the route with the charter matcher on", async () => {
     await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      trust: undefined,
       twoWayOn: true,
       readingOn: false,
       charterOn: true,
@@ -258,6 +269,7 @@ describe("decideOne with the charter matcher on", () => {
 describe("decideOne with the unreadable verdict flag", () => {
   it("asks twoWayOf for the route with the unreadable verdict flag on, after the charter flag", async () => {
     await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      trust: undefined,
       twoWayOn: true,
       readingOn: false,
       charterOn: false,
@@ -269,6 +281,7 @@ describe("decideOne with the unreadable verdict flag", () => {
 
   it("keeps main's call while the unreadable verdict flag is off", async () => {
     await decideOne(context(), SCOPE, [DECISION], DECISION, {
+      trust: undefined,
       twoWayOn: true,
       readingOn: false,
       charterOn: true,

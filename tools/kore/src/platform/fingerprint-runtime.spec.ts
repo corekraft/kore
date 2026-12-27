@@ -64,3 +64,11 @@ test("a setup version is one more argument, so that a new actor template changes
     }),
   ).toEqual(["--set-string", "substrateSetupVersion=0123456789abcdef"]);
 });
+
+test("an API address version is one more argument, so that a new address upgrades the release", () => {
+  expect(
+    helmRuntimeArgs(fakeComponent({ name: "kore-agent-runtime" }), {
+      apiAddressVersion: "0123456789abcdef",
+    }),
+  ).toEqual(["--set-string", "kubernetesApiAddressVersion=0123456789abcdef"]);
+});

@@ -40,7 +40,8 @@ const absent = commandFailure(
 beforeEach(() => {
   vi.mocked(isLocalProvider).mockReturnValue(false);
   vi.mocked(featureEnabled).mockImplementation(
-    (_environment, flag) => flag !== admissionDenyFlag,
+    (_environment, flag) =>
+      flag !== admissionDenyFlag && flag !== "database-backups",
   );
   vi.mocked(declaredGateParameters).mockResolvedValue(undefined);
 });
@@ -106,6 +107,40 @@ test("the gate stays dryrun while application-admission-deny is off, the default
   expect(admissionGate(repository, "closed").spec.enforcementAction).toBe(
     "dryrun",
   );
+});
+
+test("while database-backups is off, the gate lists the same platform namespaces as main and names no backup namespace", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+
+  const names = admissionGate(repository, "closed").spec.parameters
+    .platformNamespaces;
+
+  expect(JSON.stringify(names)).toBe(
+    JSON.stringify([
+      "kube-node-lease",
+      "kube-public",
+      "kube-system",
+      "registry-ns",
+    ]),
+  );
+});
+
+test("while database-backups is on, the gate also lists the backup job namespace and the freshness namespace", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "database-backups",
+  );
+
+  const names = admissionGate(repository, "closed").spec.parameters
+    .platformNamespaces;
+
+  expect(names).toEqual([
+    "kore-backup",
+    "kore-backup-freshness",
+    "kube-node-lease",
+    "kube-public",
+    "kube-system",
+    "registry-ns",
+  ]);
 });
 
 test("the gate names the controllers that keep admitted workloads running while it is closed", () => {

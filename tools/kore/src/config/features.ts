@@ -18,6 +18,8 @@ export function featureHelmArgs(
 
 export const renderSkipsFlagOffFlag = "render-skips-flag-off";
 
+export const argocdRegistryTrustFlag = "argocd-registry-trust";
+
 export const ingressFlag = "ingress-agentgateway";
 
 export const recordOrganizationHostFlag = "record-organization-host";
@@ -160,6 +162,8 @@ export const platformPortalFlag = "platform-portal";
 export const keychainSecretReadFlag = "keychain-secret-read";
 
 export const keycloakWaitFlag = "platform-keycloak-wait";
+
+export const backstageStartupProbeFlag = "backstage-startup-probe";
 
 export const keycloakRealmWaitFlag = "platform-keycloak-realm-wait";
 

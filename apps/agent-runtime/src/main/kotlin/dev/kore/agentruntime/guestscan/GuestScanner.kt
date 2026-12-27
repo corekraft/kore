@@ -1,9 +1,11 @@
 package dev.kore.agentruntime.guestscan
 
+import dev.kore.agentruntime.credentials.ClaudeCredentialForms
+
 data class Finding(val place: String)
 
 object TokenPrefixes {
-    val modelKey: String = listOf("sk", "ant", "").joinToString("-")
+    val modelKey: String = ClaudeCredentialForms.prefix
     val gitHost: String = listOf("ghp", "").joinToString("_")
     val ghClient: String = listOf("gho", "").joinToString("_")
     val all: List<String> = listOf(modelKey, gitHost, ghClient)

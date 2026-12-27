@@ -209,6 +209,20 @@ export interface Factory extends FactoryRecord {
   stale: boolean;
 }
 
+export interface ProductLane {
+  working: number;
+  blocked: number;
+  spendTodayUsd: number;
+  asOf: string;
+}
+
+export interface Product {
+  slug: string;
+  name: string;
+  domains: string[];
+  lane: ProductLane | null;
+}
+
 export interface Snapshot {
   schemaVersion: number;
   observedAt: string;
@@ -220,6 +234,7 @@ export interface Snapshot {
   lanes?: Lane[];
   lanesLeftOut?: number;
   factory?: Factory;
+  products?: Product[];
 }
 
 export function planOf(snapshot: Snapshot, service: Service): Plan | undefined {
