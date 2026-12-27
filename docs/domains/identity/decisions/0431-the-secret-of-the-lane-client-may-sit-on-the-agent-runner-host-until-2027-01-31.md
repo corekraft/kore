@@ -15,7 +15,7 @@ Source: [feat(identity): nonprod declares the lane client of agent-runtime, off 
 
 [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md) permits one temporary client secret for one caller outside the cluster. It keeps the secret in no file, unless owner-main accepts a recorded exception first. The record of [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514) states how the host holds the secret.
 
-The owner permitted this exception on 2026-12-27.
+The owner permitted the copy on the agent runner host on 2026-12-27. owner-main decided the throwaway secret of the test on kore-local.
 
 ## Decision
 
@@ -26,9 +26,9 @@ The owner permitted this exception on 2026-12-27.
 - **Who ends it.** The identity lead ends it: it sets `disabled: true` on the client. A person deletes the credential on the host. The declaration and the Secret in the cluster go too.
 - **What replaces it.** An identity that needs no stored secret. The review in [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md) chooses between a SPIRE server and a caller inside the cluster.
 
-**Who can read it.** The record of [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514) states the readers of the host copy: root on the host, and each process that can get root. In the cluster, each identity that Kubernetes lets read Secrets in the namespace `keycloak` can read the Secret, on kore-nonprod and on kore-local.
+**Who can read it.** The record of the pull request above states the readers of the host copy: root on the host, each process that can get root, and the administrator of the computer that runs the host. The administrators of the realm in Keycloak can read the secret too. In the cluster, each identity that Kubernetes lets read Secrets in the namespace `keycloak` can read the Secret, on kore-nonprod and on kore-local.
 
-**Rotation and revoke.** This client has no rotation route yet. The rotation steps of [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514) use the Secrets API, and this secret does not use it. A leak has one answer: revoke. Set `disabled: true` on the client. A person then deletes the credential on the host. Delete the Secret in the cluster too. A token from before stays valid for 5 minutes at most.
+**Rotation and revoke.** The record of that pull request holds the rotation steps through Keycloak. No test ran these steps yet. Until a test runs them, a leak has one answer: revoke. Set `disabled: true` on the client. A person then deletes the credential on the host. Delete the Secret in the cluster too. A token from before stays valid for 5 minutes at most.
 
 The secret goes onto the host only when these limits work:
 
@@ -45,5 +45,5 @@ A person puts the secret on the host, and only after a go of owner-main. The sec
 - After 2027-01-31, this secret needs a new decision of the owner.
 - A ticket reminds the identity lead on 2027-01-24.
 - This record changes one limit of [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md): the secret does not go through the Secrets API. Each other limit stays.
-- With the flag of this client on, the platform realm keeps the events of client logins and their errors. It keeps them for every client, for 14 days at most. This setting stays after the flag goes off, until a person removes it.
+- While this client is on, the platform realm keeps the events of client logins and their errors, for 14 days at most. This holds for every client, and it stays until a person removes it.
 - On kore-local, a test of this client uses a throwaway secret in the Secret agent-nonprod-lane-oidc.
