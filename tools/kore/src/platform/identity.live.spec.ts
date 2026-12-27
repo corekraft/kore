@@ -13,7 +13,7 @@ import {
   setup,
   viaGateway,
 } from "./identity-live.js";
-import { declaredApplicationNamespaces } from "./identity-namespaces.js";
+import { declaredApplicationNamespaces } from "./identity-namespaces-support.js";
 import { workloadVerdict } from "./workload-probe.js";
 
 test(
@@ -128,7 +128,7 @@ function nextStep(
   if (source.startsWith("component ")) {
     return `Run \`kore platform up --environment ${environment}\` to ${action}.`;
   }
-  return `Check which flag or composition sets this namespace, since \`kore platform up\` may not ${action} for ${source}. Then run \`kore platform up --environment ${environment}\`.`;
+  return `Correct what creates this namespace: ${source}. Then run \`kore platform up --environment ${environment}\` to ${action}.`;
 }
 
 test(

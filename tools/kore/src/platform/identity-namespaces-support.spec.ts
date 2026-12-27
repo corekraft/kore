@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from "vitest";
 import { loadRepository, type Repository } from "../config/index.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
-import { declaredApplicationNamespaces } from "./identity-namespaces.js";
+import { declaredApplicationNamespaces } from "./identity-namespaces-support.js";
 
 const reference = {
   reference: {
