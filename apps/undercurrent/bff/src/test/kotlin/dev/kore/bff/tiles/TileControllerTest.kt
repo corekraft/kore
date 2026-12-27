@@ -44,14 +44,19 @@ private fun snapshotAnswering(board: TileBoard): TileSnapshot = mockk {
     every { read() } returns board
 }
 
+private fun signinTestAnswering(refuses: Boolean): SigninTestWrites = mockk {
+    every { refuses(any()) } returns refuses
+}
+
 private fun mockMvcFor(
     store: TileStore,
     signin: SigninSettings = SigninSettings.Disabled,
     prober: ProberCredentialCheck = mockk(),
     probeLimit: ProbeWriteLimit = mockk(),
     snapshot: TileSnapshot = mockk(),
+    signinTest: SigninTestWrites = signinTestAnswering(refuses = false),
 ): MockMvc {
-    val controller = TileController(store, snapshot, signin, prober, probeLimit)
+    val controller = TileController(store, snapshot, signin, prober, probeLimit, signinTest)
     return MockMvcBuilders.standaloneSetup(controller).build()
 }
 
@@ -429,6 +434,86 @@ class TileControllerTest :
 
                 response.status shouldBe 400
                 response.contentAsString shouldContain "color is required"
+            }
+        }
+
+        describe("the sign-in test write refusal of the tile write route") {
+            it(
+                "answers 403 with the refusal's error, and stores nothing, to a sign-in test write"
+            ) {
+                val store = mockk<TileStore>()
+
+                val response =
+                    mockMvcFor(store, SIGNIN_ON, signinTest = signinTestAnswering(refuses = true))
+                        .writeTile(
+                            RED_TILE,
+                            writer = Principal { "kore-signin-test-probe" },
+                            writeHeader = "1",
+                        )
+
+                response.status shouldBe 403
+                response.contentAsString shouldContain "Sign in with another user name to write"
+                verify(exactly = 0) { store.append(any()) }
+            }
+
+            it(
+                "answers 403 to a sign-in test write to the probe cell without asking the probe limit"
+            ) {
+                val store = mockk<TileStore>()
+                val limit = mockk<ProbeWriteLimit>()
+
+                val response =
+                    mockMvcFor(
+                            store,
+                            SIGNIN_ON,
+                            probeLimit = limit,
+                            signinTest = signinTestAnswering(refuses = true),
+                        )
+                        .writeTile(
+                            cellBody(-1, -1),
+                            writer = Principal { "kore-signin-test-probe" },
+                            writeHeader = "1",
+                        )
+
+                response.status shouldBe 403
+                verify(exactly = 0) { store.append(any()) }
+            }
+
+            it(
+                "answers 403 to a body it cannot read from a sign-in test user, and stores nothing"
+            ) {
+                val store = mockk<TileStore>()
+
+                val response =
+                    mockMvcFor(store, SIGNIN_ON, signinTest = signinTestAnswering(refuses = true))
+                        .writeTile(
+                            "{",
+                            writer = Principal { "kore-signin-test-probe" },
+                            writeHeader = "1",
+                        )
+
+                response.status shouldBe 403
+                verify(exactly = 0) { store.append(any()) }
+            }
+
+            it(
+                "leaves a bearer write to the prober's own check, whatever the sign-in test rule says"
+            ) {
+                val store = storeAnswering(9L)
+                val rule = signinTestAnswering(refuses = true)
+
+                val response =
+                    mockMvcFor(
+                            store,
+                            SIGNIN_ON,
+                            proberAnswering(true),
+                            signinTest = rule,
+                        )
+                        .writeTile(RED_TILE, authorization = PROBER_AUTHORIZATION)
+
+                response.status shouldBe 201
+                verify(exactly = 0) { rule.refuses(any()) }
+                verify(exactly = 1) { store.append(RED) }
             }
         }
 
