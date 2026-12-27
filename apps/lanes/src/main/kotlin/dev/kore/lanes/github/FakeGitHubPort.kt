@@ -8,6 +8,7 @@ class FakeGitHubPort : GitHubPort {
     private val held = mutableMapOf<Int, Held>()
     private val heldPullRequests = mutableListOf<HeldPullRequest>()
     private val recorded = mutableListOf<GitHubCall>()
+    private var refuseOpenPullRequests = false
 
     val calls: List<GitHubCall>
         get() = recorded.toList()
@@ -29,8 +30,18 @@ class FakeGitHubPort : GitHubPort {
         heldPullRequests += HeldPullRequest(number, title, linkedIssues)
     }
 
-    override fun openPullRequests(): GitHubResult<List<PullRequestView>> =
-        GitHubResult.Done(
+    fun refuseOpenPullRequests() {
+        refuseOpenPullRequests = true
+    }
+
+    override fun openPullRequests(): GitHubResult<List<PullRequestView>> {
+        if (refuseOpenPullRequests) {
+            return GitHubResult.Refused(
+                code = "pull-requests-refused",
+                message = "The test called refuseOpenPullRequests. Remove that call to read the pull requests.",
+            )
+        }
+        return GitHubResult.Done(
             heldPullRequests.map { pullRequest ->
                 PullRequestView(
                     number = pullRequest.number,
@@ -40,6 +51,7 @@ class FakeGitHubPort : GitHubPort {
                 )
             },
         )
+    }
 
     private fun linkedIssue(number: Int): LinkedIssue? =
         held[number]?.let { LinkedIssue(number, it.title, "https://github.com/corekraft/kore/issues/$number", it.view.labels) }
