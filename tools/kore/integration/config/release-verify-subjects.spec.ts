@@ -20,7 +20,15 @@ const penultimateAppSubject =
 const newestAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@b0cf702dce033b19dff40c4dfa73359fc1606c2c";
 const scanningAppSubject =
-  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@b5e4e12e7aae9a466664c3e5f0e2e6e2b025365b";
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@7004ac19c1838f2f3d9bdfc85202f900b8a6c9c5";
+const legacyFormAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@f74adba696a53b244ebcb99276517051710a8299";
+const formerPinAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@47edb19a16c1ffd4be0596585c826df5bdc8f787";
+const correctedPinAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@94f8283ddb8769ee027a1c56ae20532fae62dd07";
+const turnOnPinAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc";
 const releaseSubjects = [
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.1.1",
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.2.0",
@@ -52,6 +60,14 @@ for (const environment of ["nonprod", "prod"]) {
       penultimateAppSubject,
       newestAppSubject,
       scanningAppSubject,
+      ...(environment === "nonprod"
+        ? [
+            legacyFormAppSubject,
+            formerPinAppSubject,
+            correctedPinAppSubject,
+            turnOnPinAppSubject,
+          ]
+        : []),
     ]);
   });
 }

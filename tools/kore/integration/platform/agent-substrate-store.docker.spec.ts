@@ -92,16 +92,30 @@ function itsAccessControl(stores: Stores) {
       ),
     ).toBe("403");
   });
+}
 
-  test("refuses a put while the identities are the closed ones", async () => {
-    expect(
-      await status(stores.limited.ip, "/ate-golden/x", [
-        "-X",
-        "PUT",
-        "--data-binary",
-        "x",
-      ]),
-    ).toBe("403");
+const listed = (ip: string) => status(ip, "/ate-golden?list-type=2");
+
+const written = (ip: string) =>
+  status(ip, "/ate-golden/switch", ["-X", "PUT", "--data-binary", "x"]);
+
+function itsWriteSwitch(stores: Stores) {
+  test("lets the writer list the bucket and refuses its put while the identities are the closed ones", async () => {
+    const answers = [
+      await listed(stores.limited.ip),
+      await written(stores.limited.ip),
+    ];
+
+    expect(answers).toEqual(["200", "403"]);
+  });
+
+  test("lets the writer list the bucket and put while the identities are the open ones", async () => {
+    const answers = [
+      await listed(stores.open.ip),
+      await written(stores.open.ip),
+    ];
+
+    expect(answers).toEqual(["200", "200"]);
   });
 }
 
@@ -239,6 +253,7 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_STORE"] === "1")(
 
     itsOneOpenPort(stores);
     itsAccessControl(stores);
+    itsWriteSwitch(stores);
     itsConnectionBounds(stores);
     itsResources(stores);
   },

@@ -30,6 +30,7 @@ export { readReport, reportPath } from "./report-file.js";
 export { panes } from "./panes.js";
 export { readerAppToken, roleToken, roleTokensOn } from "./role-token.js";
 export { nodeLinkTree } from "./link-tree.js";
+export { definitionPaths, type GitText } from "./definition-paths.js";
 import { check, checkHelp } from "./check.js";
 import { execCommand } from "./exec.js";
 import { prune } from "./prune.js";
@@ -108,7 +109,7 @@ const pruneCommand: Command = {
   summary:
     "list each git worktree with the verdict a prune would give it, would remove or kept with its reason; an optional worktree name limits it to that one; --apply removes each merged clean agent worktree and deletes its branch, recording each first",
   operand: "name",
-  options: { apply: "boolean" },
+  options: { apply: "boolean", "require-check": "boolean" },
   help: pruneHelp,
   run: prune,
 };

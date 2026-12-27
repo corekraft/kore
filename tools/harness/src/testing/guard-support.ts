@@ -45,6 +45,13 @@ export const decide = async (call: unknown): Promise<Result> => ({
   ...(await evaluate(call, ctx)),
 });
 
+export const decideFrom =
+  (cwd: string) =>
+  async (call: unknown): Promise<Result> => ({
+    message: "",
+    ...(await evaluate(call, { ...ctx, cwd })),
+  });
+
 export const bash = (command: string) =>
   decide({ tool_name: "Bash", tool_input: { command } });
 export const write = (file_path: string, content: string) =>

@@ -26,6 +26,8 @@ agent-runtime:
   expiry:
     idle-hours: 2
     alive-hours: 24
+    sign-in-idle-hours: 24
+    sign-in-alive-hours: 168
     sweep-seconds: 60
   links:
     telemetry-base: https://telemetry.invalid

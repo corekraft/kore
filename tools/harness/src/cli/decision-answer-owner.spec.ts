@@ -19,7 +19,7 @@ const DECISION: IssueInput = {
   body: "a brief",
   blockedBy: [],
 };
-const FLAGS = { twoWayOn: false, readingOn: false };
+const FLAGS = { twoWayOn: false, readingOn: false, trust: undefined };
 
 function context() {
   return contextWith({ runner: { run: vi.fn() }, env: { KORE_ROLE: "lead" } });

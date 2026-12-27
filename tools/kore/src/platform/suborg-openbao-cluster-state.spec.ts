@@ -86,7 +86,7 @@ function healthy(requestId: string): Record<string, Reply> {
       stdout: '["kore-suborgs"]',
     },
     [roleReadCommand]: roleRead(
-      { bound_service_account_names: ["suborg-reader"] },
+      { bound_service_account_names: ["kore-secret-reader"] },
       requestId,
     ),
     "bao auth list -format=json": {
@@ -110,7 +110,7 @@ describe("configSnapshot is the same while OpenBao is unchanged", () => {
   it("keeps a role's data, and leaves its response envelope and request_id out", async () => {
     const snapshot = await snapshotOf(healthy("req-1"));
     expect(snapshot).toContain(
-      '{"bound_service_account_names":["suborg-reader"]}',
+      '{"bound_service_account_names":["kore-secret-reader"]}',
     );
     expect(snapshot).not.toContain("req-1");
   });
@@ -136,7 +136,7 @@ describe("configSnapshot changes when the configuration does", () => {
         stdout: '["kore-suborgs","proof-three"]',
       },
       "bao read -format=json auth/kubernetes/role/proof-three": roleRead(
-        { bound_service_account_names: ["suborg-reader"] },
+        { bound_service_account_names: ["kore-secret-reader"] },
         "req-3",
       ),
     };
@@ -149,7 +149,7 @@ describe("configSnapshot changes when the configuration does", () => {
     const rebound = {
       ...healthy("req-1"),
       [roleReadCommand]: roleRead(
-        { bound_service_account_names: ["suborg-reader", "intruder"] },
+        { bound_service_account_names: ["kore-secret-reader", "intruder"] },
         "req-1",
       ),
     };

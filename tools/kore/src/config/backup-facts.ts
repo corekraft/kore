@@ -61,3 +61,31 @@ export function backupFacts(
   }
   return { targetKind, services };
 }
+
+function declaredBackupNames(manifest: unknown): string[] {
+  if (!isRecord(manifest) || !isRecord(manifest.spec)) {
+    return [];
+  }
+  const databases = manifest.spec.databases;
+  return Array.isArray(databases)
+    ? databases
+        .filter(isDatabaseEntry)
+        .filter((entry) => entry.backup === true)
+        .map((entry) => entry.name)
+    : [];
+}
+
+export function backupGaps(
+  records: readonly ServiceFactRecord[],
+  facts: BackupFacts,
+): string[] {
+  return records.flatMap(({ name, manifest }) => {
+    const held = facts.services[name]?.backedUpDatabases ?? [];
+    return declaredBackupNames(manifest)
+      .filter((database) => !held.includes(database))
+      .map(
+        (database) =>
+          `the backup facts do not hold database ${database} of service ${name}, but its record sets backup: true, so the daily backup would skip it. The facts come from the records the environment delivers: fix the record, or set database-backups off until the facts hold the database`,
+      );
+  });
+}

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
 import {
+  approvedImageList,
   findRoot,
   imageListErrors,
   loadRepository,
@@ -35,7 +36,9 @@ test("nonprod and prod declare the platform mirror that vps declares", async () 
 
 test("nonprod and prod exempt the same namespaces from enrollment as vps, so the verifier's own namespaces stay out of enrollment", async () => {
   const vps = await loadRepository("vps");
-  const vpsNamespaces = Object.keys(vps.environment.enrollmentExemptions ?? {}).sort();
+  const vpsNamespaces = Object.keys(
+    vps.environment.enrollmentExemptions ?? {},
+  ).sort();
   for (const name of ["nonprod", "prod"]) {
     const repository = await loadRepository(name, undefined, mirrorValuesOn);
     assert.deepEqual(
@@ -49,6 +52,23 @@ test("nonprod and prod exempt the same namespaces from enrollment as vps, so the
 test("nonprod and prod pass the image list check against the platform mirror they declare", async () => {
   for (const name of ["nonprod", "prod"]) {
     const repository = await loadRepository(name, undefined, mirrorValuesOn);
+    assert.deepEqual(await imageListErrors(repository), [], name);
+  }
+});
+
+test("nonprod and prod approve the agent-runtime service and sandbox images, and the image list check passes with them", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const repository = await loadRepository(name, undefined, mirrorValuesOn);
+    const names = approvedImageList(repository).map((entry) => entry.name);
+    for (const image of [
+      "agent-runtime-service",
+      "agent-runtime-agent-sandbox",
+    ]) {
+      assert.ok(
+        names.includes(image),
+        `${name}: ${image} is approved for the release mirror`,
+      );
+    }
     assert.deepEqual(await imageListErrors(repository), [], name);
   }
 });

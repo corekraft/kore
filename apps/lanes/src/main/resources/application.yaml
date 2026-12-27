@@ -20,3 +20,5 @@ lanes:
   admission:
     node-cpu-millis: 16000
     node-memory-mib: 21280
+  undercurrent:
+    token-file: /var/run/secrets/undercurrent/token
