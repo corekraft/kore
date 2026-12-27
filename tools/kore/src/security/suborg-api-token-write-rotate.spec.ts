@@ -111,6 +111,9 @@ test("a failed roll stays visible, and a run with the same request ID skips the 
   expect(first.rolled).toEqual(["billing-report-job"]);
   expect(first.failed.map((item) => item.consumer)).toEqual(["billing-job"]);
   expect(fake.logs.join("\n")).toContain("Consumer billing-job did not roll");
+  expect(fake.logs.join("\n")).toContain(
+    "Run rotate again with the same request ID and the same expected version.",
+  );
   const retry = consumerFleet();
   const second = await writer.rotate(
     acmeCaller,

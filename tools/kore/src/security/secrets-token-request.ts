@@ -1,3 +1,5 @@
+import type { SuborgApiToken } from "./suborg-api-token-store.js";
+
 export const TOKEN_SERVICE = "kore-api-tokens";
 
 export const RESERVED_PREFIX = "kore-";
@@ -10,6 +12,14 @@ export function isReservedName(name: string): boolean {
 
 export function reservedSuborgRefusal(suborg: string): string {
   return `The suborg ${suborg} starts with ${RESERVED_PREFIX}, which the platform reserves. Rename the suborg, then retry.`;
+}
+
+export function aheadVersionRefusal(
+  token: SuborgApiToken,
+  current: number,
+  expectedVersion: number,
+): string {
+  return `The expected version of API token ${token.name} of suborg ${token.suborg} is ${expectedVersion}, which is above its current version ${current}, so rotate wrote nothing. Read the current version with find, then retry at that version.`;
 }
 
 const requestIdForm =

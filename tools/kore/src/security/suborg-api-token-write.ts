@@ -1,6 +1,7 @@
 import type { Caller, SecretRole, SecretSummary } from "./secrets-api.js";
 import type { TokenKeys, TokenStore } from "./secrets-openbao-store.js";
 import {
+  aheadVersionRefusal,
   CheckAndSetRefused,
   checkRequestId,
   isReservedName,
@@ -179,7 +180,7 @@ async function writeOnce(
     throw new Error(
       after === undefined
         ? deletedNewestRefusal(token, operation)
-        : newerVersionRefusal(token, operation),
+        : staleText(after.version, token, attempt),
     );
   }
 }
@@ -190,9 +191,16 @@ function resumeAt(
   attempt: Attempt,
 ): Written {
   if (current.version !== attempt.expectedVersion + 1) {
-    throw new Error(newerVersionRefusal(token, attempt.operation));
+    throw new Error(staleText(current.version, token, attempt));
   }
   return { version: current.version, resumed: true };
+}
+
+function staleText(now: number, token: SuborgApiToken, attempt: Attempt) {
+  if (attempt.operation === "rotate" && attempt.expectedVersion > now) {
+    return aheadVersionRefusal(token, now, attempt.expectedVersion);
+  }
+  return newerVersionRefusal(token, attempt.operation);
 }
 
 async function rollConsumers(
@@ -215,7 +223,7 @@ async function rollConsumers(
       const message = scrubbed(error, [token.value, ...held]);
       failed.push({ consumer, message });
       log(
-        `Consumer ${consumer} did not roll to API token ${token.name} of suborg ${token.suborg} at version ${version}: ${message}`,
+        `Consumer ${consumer} did not roll to API token ${token.name} of suborg ${token.suborg} at version ${version}. Run rotate again with the same request ID and the same expected version. Cause: ${message}`,
       );
     }
   }
