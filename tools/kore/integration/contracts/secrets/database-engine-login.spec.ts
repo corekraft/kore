@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
-import { renderDocuments } from "./database-engine-login-render.js";
+import { at, renderDocuments } from "./database-engine-login-render.js";
 import {
   brokenEngineLoginRenders,
+  grantingEngineLoginRender,
+} from "./database-engine-login-fixtures.js";
+import {
   checkEngineLoginContract,
   engineLoginOf,
   flagOffClaim,
   flagOnClaim,
-  grantingEngineLoginRender,
 } from "./database-engine-login-support.js";
 
 const flagOnDeclaresLogin =
@@ -70,6 +72,83 @@ test("the adapter reads no ADMIN OPTION grant from a statement that omits WITH A
 
 test("the composition renders no login with the flag off", async () => {
   expect(engineLoginOf(await renderDocuments(flagOffClaim))).toBeUndefined();
+});
+
+test("the adapter reads a managed role that is not a composition role as the login, even when it omits createrole", () => {
+  expect(
+    engineLoginOf([
+      {
+        kind: "Cluster",
+        spec: {
+          managed: {
+            roles: [
+              { name: "acme_billing_engine", ensure: "present", login: true },
+            ],
+          },
+        },
+      },
+    ]),
+  ).toEqual({
+    name: "acme_billing_engine",
+    createRole: false,
+    superuser: false,
+    adminOptionOn: [],
+    passwordSecret: undefined,
+  });
+});
+
+test("the adapter reads none of the composition's own roles app_ddl, app_dml and app_backup as the login", () => {
+  expect(
+    engineLoginOf([
+      {
+        kind: "Cluster",
+        spec: {
+          managed: {
+            roles: [
+              {
+                name: "app_ddl",
+                ensure: "present",
+                login: true,
+                inRoles: ["app"],
+              },
+              {
+                name: "app_dml",
+                ensure: "present",
+                login: true,
+                passwordSecret: { name: "acme-dml" },
+              },
+              {
+                name: "app_backup",
+                ensure: "present",
+                login: true,
+                passwordSecret: { name: "acme-backup" },
+              },
+            ],
+          },
+        },
+      },
+    ]),
+  ).toBeUndefined();
+});
+
+test("the composition's own roles are no login in the real render, with the flag on or off", async () => {
+  expect(engineLoginOf(await renderDocuments(flagOnClaim))).toBeUndefined();
+  expect(engineLoginOf(await renderDocuments(flagOffClaim))).toBeUndefined();
+});
+
+const generatorNamesOf = (
+  documents: Awaited<ReturnType<typeof renderDocuments>>,
+) =>
+  documents
+    .filter((doc) => doc.kind === "Password" || doc.kind === "ExternalSecret")
+    .map((doc) => String(at(doc, "metadata", "name")));
+
+test("with the flag on, the real composition adds no Password or ExternalSecret that the flag-off render lacks", async () => {
+  const flagOffNames = generatorNamesOf(await renderDocuments(flagOffClaim));
+  const added = generatorNamesOf(await renderDocuments(flagOnClaim)).filter(
+    (name) => !flagOffNames.includes(name),
+  );
+  expect(added).toEqual([]);
 });
 
 test("the contract passes a composition whose Cluster grants the owner role WITH ADMIN OPTION", async () => {

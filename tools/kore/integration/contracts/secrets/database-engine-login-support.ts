@@ -1,10 +1,8 @@
 import {
   at,
   type EngineLoginClaim,
-  isRecord,
   managedRolesOf,
   type RenderedDocument,
-  renderDocuments,
 } from "./database-engine-login-render.js";
 
 export interface EngineLogin {
@@ -63,16 +61,25 @@ const adminOptionRolesOf = (
       return match?.[2] === login && granted !== undefined ? [granted] : [];
     });
 
+const compositionRoles: ReadonlySet<string> = new Set([
+  "app_ddl",
+  "app_dml",
+  "app_backup",
+]);
+
+const isLogin = (role: Record<string, unknown>): boolean =>
+  typeof role.name !== "string" || !compositionRoles.has(role.name);
+
 export function engineLoginOf(
   documents: RenderedDocument[],
 ): EngineLogin | undefined {
-  const role = managedRolesOf(documents).find((item) => "createrole" in item);
+  const role = managedRolesOf(documents).find(isLogin);
   if (role === undefined) {
     return undefined;
   }
   if (typeof role.name !== "string") {
     throw new Error(
-      "A managed role that sets createrole has no name. Name the login in spec.managed.roles of the Cluster in infra/apis/postgresql, for example <database>_engine.",
+      "A managed role of the Cluster has no name. Name it in spec.managed.roles of the Cluster in infra/apis/postgresql, for example <database>_engine.",
     );
   }
   const passwordSecret = at(role, "passwordSecret", "name");
@@ -97,11 +104,28 @@ const writesSecretFor = (
 ): boolean =>
   documents.some(
     (doc) =>
-      doc.kind === "Secret" &&
-      (at(doc, "metadata", "name") === login.name ||
-        at(doc, "stringData", "username") === login.name ||
-        decoded(at(doc, "data", "username")) === login.name),
+      (doc.kind === "Secret" &&
+        (at(doc, "metadata", "name") === login.name ||
+          at(doc, "stringData", "username") === login.name ||
+          decoded(at(doc, "data", "username")) === login.name)) ||
+      (doc.kind === "ExternalSecret" &&
+        (at(doc, "spec", "target", "name") === login.name ||
+          at(doc, "spec", "target", "template", "data", "username") ===
+            login.name)),
   );
+
+const generatorKeys = (documents: RenderedDocument[]): string[] =>
+  documents
+    .filter((doc) => doc.kind === "Password" || doc.kind === "ExternalSecret")
+    .map((doc) => `${String(doc.kind)} ${String(at(doc, "metadata", "name"))}`);
+
+const generatorsAddedByFlag = (
+  declared: RenderedDocument[],
+  undeclared: RenderedDocument[],
+): string[] => {
+  const before = new Set(generatorKeys(undeclared));
+  return generatorKeys(declared).filter((key) => !before.has(key));
+};
 
 export async function checkEngineLoginContract(
   render: EngineLoginRender,
@@ -121,7 +145,9 @@ export async function checkEngineLoginContract(
     ],
     [
       engineLoginContractRules.noSecret,
-      login !== undefined && !writesSecretFor(declared, login),
+      login !== undefined &&
+        !writesSecretFor(declared, login) &&
+        generatorsAddedByFlag(declared, undeclared).length === 0,
     ],
     [
       engineLoginContractRules.noPassword,
@@ -131,173 +157,3 @@ export async function checkEngineLoginContract(
   ];
   return holds.filter(([, ok]) => !ok).map(([rule]) => rule);
 }
-
-interface ManagedRole {
-  name: string;
-  ensure: string;
-  login: boolean;
-  createrole: boolean;
-  superuser: boolean;
-  passwordSecret?: { name: string };
-}
-
-const referenceLogin = (claim: EngineLoginClaim): ManagedRole => ({
-  name: `${claim.database}_engine`,
-  ensure: "present",
-  login: true,
-  createrole: true,
-  superuser: false,
-});
-
-function withCluster(
-  documents: RenderedDocument[],
-  change: (cluster: RenderedDocument) => RenderedDocument,
-): RenderedDocument[] {
-  return documents.map((doc) => (doc.kind === "Cluster" ? change(doc) : doc));
-}
-
-function withManagedRole(
-  documents: RenderedDocument[],
-  role: ManagedRole,
-): RenderedDocument[] {
-  return withCluster(documents, (cluster) => {
-    const spec = isRecord(cluster.spec) ? cluster.spec : {};
-    const managed = isRecord(spec.managed) ? spec.managed : {};
-    const roles = Array.isArray(managed.roles) ? managed.roles : [];
-    return {
-      ...cluster,
-      spec: { ...spec, managed: { ...managed, roles: [...roles, role] } },
-    };
-  });
-}
-
-function withInitdbStatement(
-  documents: RenderedDocument[],
-  statement: string,
-): RenderedDocument[] {
-  return withCluster(documents, (cluster) => {
-    const spec = isRecord(cluster.spec) ? cluster.spec : {};
-    const bootstrap = isRecord(spec.bootstrap) ? spec.bootstrap : {};
-    const initdb = isRecord(bootstrap.initdb) ? bootstrap.initdb : {};
-    const postInitSQL = Array.isArray(initdb.postInitSQL)
-      ? initdb.postInitSQL
-      : [];
-    return {
-      ...cluster,
-      spec: {
-        ...spec,
-        bootstrap: {
-          ...bootstrap,
-          initdb: { ...initdb, postInitSQL: [...postInitSQL, statement] },
-        },
-      },
-    };
-  });
-}
-
-const declaringLogin =
-  (change: (role: ManagedRole) => ManagedRole): EngineLoginRender =>
-  async (claim) => {
-    const documents = await renderDocuments(claim);
-    return claim.flagOn
-      ? withManagedRole(documents, change(referenceLogin(claim)))
-      : documents;
-  };
-
-const declaringLoginGranting =
-  (grant: (claim: EngineLoginClaim) => string): EngineLoginRender =>
-  async (claim) => {
-    const documents = await renderDocuments(claim);
-    return claim.flagOn
-      ? withInitdbStatement(
-          withManagedRole(documents, referenceLogin(claim)),
-          grant(claim),
-        )
-      : documents;
-  };
-
-export const grantingEngineLoginRender = declaringLoginGranting(
-  (claim) =>
-    `GRANT ${claim.ownerRole} TO ${referenceLogin(claim).name} WITH ADMIN OPTION`,
-);
-
-export const brokenEngineLoginRenders: ReadonlyArray<{
-  description: string;
-  render: EngineLoginRender;
-  violations: string[];
-}> = [
-  {
-    description: "grants the login SUPERUSER rights",
-    render: declaringLogin((role) => ({ ...role, superuser: true })),
-    violations: [
-      engineLoginContractRules.noSuperuser,
-      engineLoginContractRules.adminOption,
-    ],
-  },
-  {
-    description: "leaves the login without CREATEROLE",
-    render: declaringLogin((role) => ({ ...role, createrole: false })),
-    violations: [
-      engineLoginContractRules.canCreateRoles,
-      engineLoginContractRules.adminOption,
-    ],
-  },
-  {
-    description: "writes a real Secret for the login",
-    render: async (claim) => {
-      const documents = await renderDocuments(claim);
-      if (!claim.flagOn) {
-        return documents;
-      }
-      const login = referenceLogin(claim);
-      return [
-        ...withManagedRole(documents, login),
-        {
-          apiVersion: "v1",
-          kind: "Secret",
-          metadata: {
-            name: `${claim.database}-engine-password`,
-            namespace: "kore-contract",
-          },
-          type: "Opaque",
-          stringData: { username: login.name },
-        },
-      ];
-    },
-    violations: [
-      engineLoginContractRules.adminOption,
-      engineLoginContractRules.noSecret,
-    ],
-  },
-  {
-    description:
-      "points the login at an existing password Secret, and writes none",
-    render: declaringLogin((role) => ({
-      ...role,
-      passwordSecret: { name: `${role.name}-password` },
-    })),
-    violations: [
-      engineLoginContractRules.adminOption,
-      engineLoginContractRules.noPassword,
-    ],
-  },
-  {
-    description: "renders the login while the flag is off",
-    render: async (claim) =>
-      withManagedRole(
-        await renderDocuments({ ...claim, flagOn: true }),
-        referenceLogin(claim),
-      ),
-    violations: [
-      engineLoginContractRules.adminOption,
-      engineLoginContractRules.flagOff,
-    ],
-  },
-  {
-    description: "grants the owner role to the login without WITH ADMIN OPTION",
-    render: declaringLoginGranting(
-      (claim) => `GRANT ${claim.ownerRole} TO ${referenceLogin(claim).name}`,
-    ),
-    violations: [engineLoginContractRules.adminOption],
-  },
-];
