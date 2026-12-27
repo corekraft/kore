@@ -86,7 +86,7 @@ export async function mergeBaseOf(
   ).trim();
 }
 
-const OVERLAY = /^infra\/environments\/[^/]+\/environment\.yaml$/;
+export const OVERLAY = /^infra\/environments\/[^/]+\/environment\.yaml$/;
 
 const lines = (text: string): string[] =>
   text.split("\n").filter((line) => line.length > 0);
@@ -114,17 +114,20 @@ export async function baseFlagConstants(
   return (await flagConstantsOf(api, repo, mergeBase)).constants;
 }
 
-export async function baseOverlays(
+export interface OverlayText {
+  environment: string;
+  text: string;
+}
+
+export async function overlayTextsAt(
   api: Api,
   repo: string,
-  baseSha: string,
-  headSha: string,
-): Promise<BaseOverlay[]> {
-  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  ref: string,
+): Promise<OverlayText[]> {
   const environments = lines(
     await api([
       "api",
-      `repos/${repo}/contents/infra/environments?ref=${mergeBase}`,
+      `repos/${repo}/contents/infra/environments?ref=${ref}`,
       "--jq",
       '.[] | select(.type == "dir") | .name',
     ]),
@@ -134,7 +137,7 @@ export async function baseOverlays(
       (
         await api([
           "api",
-          `repos/${repo}/contents/infra/environments/${environment}?ref=${mergeBase}`,
+          `repos/${repo}/contents/infra/environments/${environment}?ref=${ref}`,
           "--jq",
           '.[] | select(.type == "file" and .name == "environment.yaml") | .path',
         ])
@@ -145,11 +148,24 @@ export async function baseOverlays(
   return Promise.all(
     paths.map(async (path) => ({
       environment: path.split("/")[2] ?? "",
-      features: featuresOf(
-        await api([...RAW, `repos/${repo}/contents/${path}?ref=${mergeBase}`]),
-      ),
+      text: await api([...RAW, `repos/${repo}/contents/${path}?ref=${ref}`]),
     })),
   );
+}
+
+export async function baseOverlays(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+): Promise<BaseOverlay[]> {
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  const overlays = await overlayTextsAt(api, repo, mergeBase);
+  return overlays.map(({ environment, text }) => ({
+    environment,
+    features: featuresOf(text),
+    production: /"production"\s*:\s*true\b/.test(text),
+  }));
 }
 
 export interface FlagSources {

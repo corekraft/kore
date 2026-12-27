@@ -119,12 +119,51 @@ function jwtPool() {
   };
 }
 
+const randomHex = (bytes) => randomBytes(bytes).toString("hex");
+const keyPair = () => ({
+  accessKey: randomHex(10),
+  secretKey: randomHex(20),
+});
+
+const goldenBucket = "ate-golden";
+const goldenAtespace = "agent-runtime";
+
+function storeKeys() {
+  const writer = keyPair();
+  const reader = keyPair();
+  const tags = `${goldenBucket}/atespaces/${goldenAtespace}/tags/*`;
+  const identities = (writerActions) =>
+    JSON.stringify({
+      identities: [
+        {
+          name: "substrate-writer",
+          credentials: [writer],
+          actions: writerActions.map((action) => `${action}:${goldenBucket}`),
+        },
+        {
+          name: "golden-digest-reader",
+          credentials: [reader],
+          actions: [`Read:${tags}`, `List:${tags}`],
+        },
+      ],
+    });
+  return {
+    "s3-closed.json": identities(["Read", "List"]),
+    "s3-open.json": identities(["Read", "List", "Write", "Tagging"]),
+    "writer-access-key-id": writer.accessKey,
+    "writer-secret-access-key": writer.secretKey,
+    "reader-access-key-id": reader.accessKey,
+    "reader-secret-access-key": reader.secretKey,
+  };
+}
+
 const pools = [
   [signer, "service-dns-ca-pool", signerPool],
   [signer, "pod-identity-ca-pool", signerPool],
   [signer, "postgres-ca-pool", signerPool],
   ["ate-system", "actor-id-jwt-pool", jwtPool],
   ["ate-system", "actor-id-ca-pool", actorCaPool],
+  ["ate-system", "ate-golden-store", storeKeys],
 ];
 
 function nextStep(status, namespace) {
@@ -137,10 +176,17 @@ function nextStep(status, namespace) {
   return "fix that cause";
 }
 
+function redacted(message, values) {
+  return [...values]
+    .sort((a, b) => b.length - a.length)
+    .reduce((text, value) => text.replaceAll(value, "<redacted>"), message);
+}
+
 export async function createPools({ fetch, token, log }) {
   for (const [namespace, name, make] of pools) {
+    const made = make();
     const data = Object.fromEntries(
-      Object.entries(make()).map(([entry, value]) => [
+      Object.entries(made).map(([entry, value]) => [
         entry,
         Buffer.from(value).toString("base64"),
       ]),
@@ -165,7 +211,10 @@ export async function createPools({ fetch, token, log }) {
       const { message = "no message" } = await response
         .json()
         .catch(() => ({}));
-      const cause = message.replaceAll(data.pool, "<redacted>");
+      const cause = redacted(message, [
+        ...Object.values(data),
+        ...Object.values(made),
+      ]);
       throw new Error(
         `the cluster refused the create of Secret ${namespace}/${name} with status ${status}: ${cause}; ${nextStep(status, namespace)}, then run \`kore platform up --environment <environment>\` again, which keeps each Secret that exists`,
       );

@@ -56,8 +56,11 @@ afterEach(async () => {
   );
 });
 
+let local: ReturnType<typeof loadRepository> | undefined;
+const localRepository = () => (local ??= loadRepository("local"));
+
 async function component(name: string) {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   return {
     repository,
     component: repository.catalog.components.find((c) => c.name === name)!,

@@ -62,9 +62,33 @@ export function goldenPathArgs(
     ...(golden.goldenPathExternalFrontend
       ? ["--set", "goldenPathExternalFrontend=true"]
       : []),
+    ...(golden.goldenPathIngressLimit
+      ? ["--set", "goldenPathIngressLimit=true"]
+      : []),
     ...sessionClaimPruneGuardArgs(repository, golden),
     ...serviceEnvSecretsArgs(repository, golden),
+    ...databaseOperatorArgs(golden),
+    ...meshProbeArgs(golden),
   ];
+}
+
+function databaseOperatorArgs(golden: GoldenPathDeliveryValues): string[] {
+  const operator = golden.ingress.databaseOperator;
+  return operator === undefined
+    ? []
+    : [
+        "--set-string",
+        `ingress.databaseOperator.namespace=${operator.namespace}`,
+        "--set-string",
+        `ingress.databaseOperator.podLabel=${operator.podLabel}`,
+      ];
+}
+
+function meshProbeArgs(golden: GoldenPathDeliveryValues): string[] {
+  const probe = golden.ingress.meshProbeCIDR;
+  return probe === undefined
+    ? []
+    : ["--set-string", `ingress.meshProbeCIDR=${probe}`];
 }
 
 type ServiceEnvSecretsValues = GoldenPathDeliveryValues & {

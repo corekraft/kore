@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { noFirstValueFacts } from "./secrets-first-value-gate.js";
 import {
   assertNoValueInLogLine,
   handleSecretsRequest,
@@ -31,15 +32,30 @@ const list = (token?: string): SecretsRequest => ({
   authorization: bearer(token),
 });
 
-function dependencies() {
+const allFacts = {
+  restoreDrillPassed: true,
+  snapshotJobRan: true,
+  offBoxCopiesConfirmed: true,
+};
+
+function dependencies(
+  options: { flagOn?: boolean; facts?: Record<string, boolean> } = {},
+) {
   const write = vi.fn(async () => ({ version: 3 }));
   const listed = vi.fn(async () => [
     { name: "billing/api-key", versions: [1, 2, 3] },
   ]);
   const log = vi.fn();
   const verifier = { verify: async (token: string) => tokens[token] };
+  const firstValue = { read: async () => options.facts ?? allFacts };
   return {
-    deps: { verifier, store: { write, list: listed }, log },
+    deps: {
+      verifier,
+      store: { write, list: listed },
+      log,
+      flagOn: () => options.flagOn ?? true,
+      firstValue,
+    },
     write,
     listed,
     log,
@@ -168,4 +184,55 @@ test("a log line that holds the value fails the check, and a line without it pas
       value,
     ),
   ).not.toThrow();
+});
+
+test("answers no route while the secrets-api flag is off, names the flag, and never reaches the store", async () => {
+  const { deps, write, listed } = dependencies({ flagOn: false });
+  const written = await handleSecretsRequest(put("token-acme-writer"), deps);
+  const listing = await handleSecretsRequest(list("token-acme-reader"), deps);
+  expect(written.status).toBe(404);
+  expect(listing.status).toBe(404);
+  expect(JSON.stringify(written.body)).toContain("`secrets-api`");
+  expect(JSON.stringify(written.body)).toContain("harness flag activate");
+  expect(write).not.toHaveBeenCalled();
+  expect(listed).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["restoreDrillPassed", "a restore drill of an OpenBao snapshot passed"],
+  ["snapshotJobRan", "the OpenBao snapshot job ran"],
+  ["offBoxCopiesConfirmed", "the owner confirmed the off-box copies"],
+])(
+  "refuses the first value while %s is missing, names that fact, and writes nothing",
+  async (missingFact, description) => {
+    const facts = { ...allFacts, [missingFact]: false };
+    const { deps, write } = dependencies({ facts });
+    const response = await handleSecretsRequest(put("token-acme-writer"), deps);
+    expect(response.status).toBe(409);
+    const text = JSON.stringify(response.body);
+    expect(text).toContain(`\`${missingFact}\``);
+    expect(text).toContain(description);
+    expect(write).not.toHaveBeenCalled();
+  },
+);
+
+test("accepts the first value once all three facts hold", async () => {
+  const { deps, write } = dependencies({ facts: allFacts });
+  const response = await handleSecretsRequest(put("token-acme-writer"), deps);
+  expect(response.status).toBe(200);
+  expect(write).toHaveBeenCalledWith("acme/billing/api-key", value);
+});
+
+test("with the stub, which gives no fact, refuses the first value and names all three facts", async () => {
+  const { deps, write } = dependencies();
+  const response = await handleSecretsRequest(put("token-acme-writer"), {
+    ...deps,
+    firstValue: noFirstValueFacts,
+  });
+  expect(response.status).toBe(409);
+  const text = JSON.stringify(response.body);
+  expect(text).toContain("`restoreDrillPassed`");
+  expect(text).toContain("`snapshotJobRan`");
+  expect(text).toContain("`offBoxCopiesConfirmed`");
+  expect(write).not.toHaveBeenCalled();
 });

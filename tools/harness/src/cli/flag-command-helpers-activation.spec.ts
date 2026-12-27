@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  activationProofWithRunGate,
   clearanceAccepted,
-  clearanceProof,
+  pickActivationProof,
   proofEnvironments,
   type Overlay,
   type ReleaseLock,
@@ -14,9 +13,8 @@ import { fakeContext } from "./command-support.js";
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("../judge/index.js");
 vi.mock("../flag/index.js", () => ({
-  activationProofWithRunGate: vi.fn(),
+  pickActivationProof: vi.fn(),
   clearanceAccepted: vi.fn(),
-  clearanceProof: vi.fn(),
   proofEnvironments: vi.fn(),
 }));
 
@@ -29,11 +27,6 @@ const PROOF = {
   idea: "0001",
   path: "docs/ideas/0001-proof.md",
   source: "live-run" as const,
-};
-const CLEARANCE = {
-  idea: "0002",
-  path: "docs/ideas/0002-proof.md",
-  source: "release-gate-clearance" as const,
 };
 
 const vpsOverlay: Overlay = {
@@ -54,14 +47,13 @@ const ask: ActivationAsk = {
 beforeEach(() => {
   vi.mocked(proofEnvironments).mockResolvedValue(OUTCOME_ENVIRONMENTS);
   vi.mocked(clearanceAccepted).mockResolvedValue(false);
-  vi.mocked(activationProofWithRunGate).mockResolvedValue({
+  vi.mocked(pickActivationProof).mockResolvedValue({
     proof: PROOF,
     refused: [],
   });
-  vi.mocked(clearanceProof).mockResolvedValue(undefined);
 });
 
-describe("activationFor asks the scan for the proof of a flag", () => {
+describe("activationFor asks the shared pick for the proof of a flag", () => {
   it("builds the outcome repository on the base the root names, with the context's clock", async () => {
     const { context } = fakeContext();
     await activationFor(context, "/repo", ask);
@@ -72,13 +64,14 @@ describe("activationFor asks the scan for the proof of a flag", () => {
     );
   });
 
-  it("asks about the flag, the outcome environments, the release lock and production", async () => {
+  it("asks about the flag, the outcome environments, the environment, the release lock and production", async () => {
     const { context } = fakeContext();
     await activationFor(context, "/repo", ask);
-    expect(activationProofWithRunGate).toHaveBeenCalledWith(
+    expect(pickActivationProof).toHaveBeenCalledWith(
       expect.any(IdeaRepository),
       FLAG,
       OUTCOME_ENVIRONMENTS,
+      "vps",
       expect.objectContaining({ release: RELEASE, production: true }),
     );
   });
@@ -93,56 +86,19 @@ describe("activationFor asks the scan for the proof of a flag", () => {
     );
   });
 
-  it("returns the scan's answer unchanged, refusals included", async () => {
+  it("returns the shared pick's answer unchanged, refusals included", async () => {
     const answer = { proof: undefined, refused: ["a refused live run"] };
-    vi.mocked(activationProofWithRunGate).mockResolvedValue(answer);
+    vi.mocked(pickActivationProof).mockResolvedValue(answer);
     const { context } = fakeContext();
     expect(await activationFor(context, "/repo", ask)).toEqual(answer);
   });
-});
 
-describe("activationFor falls back to a clearance when the scan finds no proof", () => {
-  beforeEach(() => {
-    vi.mocked(activationProofWithRunGate).mockResolvedValue({
-      proof: undefined,
-      refused: [],
-    });
-    vi.mocked(clearanceProof).mockResolvedValue(CLEARANCE);
-  });
-
-  it("returns the clearance, asking for it by the flag and the environment", async () => {
-    const { context } = fakeContext();
-    expect(await activationFor(context, "/repo", ask)).toEqual({
-      proof: CLEARANCE,
-      refused: [],
-    });
-    expect(clearanceProof).toHaveBeenCalledWith(
-      expect.any(IdeaRepository),
-      FLAG,
-      "vps",
-      expect.any(Function),
-    );
-  });
-
-  it("reads clearance acceptance from the base when the clearance lookup asks", async () => {
+  it("reads clearance acceptance from the base when the shared pick asks", async () => {
     vi.mocked(clearanceAccepted).mockResolvedValue(true);
     const { context } = fakeContext();
     await activationFor(context, "/repo", ask);
-    const accepted = vi.mocked(clearanceProof).mock.calls[0]?.[3];
-    expect(await accepted?.()).toBe(true);
+    const pick = vi.mocked(pickActivationProof).mock.calls[0]?.[4];
+    expect(await pick?.clearance()).toBe(true);
     expect(clearanceAccepted).toHaveBeenCalledWith(context.deps.fs, "/repo");
-  });
-
-  it("does not look for a clearance when the scan found a proof", async () => {
-    vi.mocked(activationProofWithRunGate).mockResolvedValue({
-      proof: PROOF,
-      refused: [],
-    });
-    const { context } = fakeContext();
-    expect(await activationFor(context, "/repo", ask)).toEqual({
-      proof: PROOF,
-      refused: [],
-    });
-    expect(clearanceProof).not.toHaveBeenCalled();
   });
 });

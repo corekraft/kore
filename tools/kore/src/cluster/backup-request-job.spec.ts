@@ -54,6 +54,20 @@ test("names the Job once per namespace and labels it with the request, so a seco
   });
 });
 
+test("returns the uid the API server gave the Job it created, so the request can record it", async () => {
+  const { request: api } = fakeApi({
+    [`GET ${cronJobPath}`]: cronJob(),
+    [`GET ${jobsPath}/${jobName}`]: json(404, {}),
+    [`POST ${jobsPath}`]: json(201, { metadata: { uid: "uid-new" } }),
+  });
+
+  await expect(startBackupRun(api, requestObject())).resolves.toEqual({
+    job: jobName,
+    uid: "uid-new",
+    created: true,
+  });
+});
+
 test("refuses a request whose namespace claims no database in the CronJob, and names the fix", async () => {
   const claimless = template();
   (

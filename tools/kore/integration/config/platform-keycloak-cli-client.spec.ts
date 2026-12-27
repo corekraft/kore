@@ -120,9 +120,12 @@ test("the kore-cli Client holds no secret, no redirect URI, no web origin and no
   assert.equal(/^\s*clientSecret:/m.test(rendered), false);
 });
 
-test("the kore-cli Client orphans on delete and is never pruned by a sync, like the agent clients", async () => {
+test("the kore-cli Client keeps the orphan rule and is never pruned by a sync, like the agent clients", async () => {
   const document = await cliClientDocument();
-  assert.equal(fieldOf(document, "deletionPolicy"), "Orphan");
+  assert.equal(
+    fieldOf(document, "managementPolicies"),
+    '["Observe", "Create", "Update", "LateInitialize"]',
+  );
   assert.match(document, /argocd\.argoproj\.io\/sync-options: Prune=false/);
   assert.match(document, /kind: ClusterProviderConfig\n\s+name: keycloak/);
 });

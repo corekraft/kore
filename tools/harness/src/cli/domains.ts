@@ -3,12 +3,12 @@ import { guardrailCliCommands } from "./guardrail-commands.js";
 import { measurement } from "./measurement.js";
 import { records } from "./records.js";
 import { hostDomains } from "./host.js";
-import { harnessCommands } from "./harness-commands.js";
+import { harnessDomains } from "./harness-commands.js";
 import { planning } from "./planning.js";
 import type { Command } from "../runtime/index.js";
 
 export const domains = {
-  harness: harnessCommands,
+  ...harnessDomains,
   ...planning,
   adr: adrCommands,
   guardrail: guardrailCliCommands,

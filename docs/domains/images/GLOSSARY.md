@@ -96,6 +96,14 @@ known before admission can check them ([The seed manifest](decisions/0026-seed-m
 It is the first of the two approved lists.
 _Avoid_: Seed list (alone), bootstrap image list
 
+**Next digest**:
+The one newer digest that an approved platform image may name, in the `next`
+field of its approved entry. Each name has at most one. The next digest comes
+from the same upstream repository as the approved image and has signed
+provenance. Only the release mirror reads it, and it leaves the entry when the
+pin moves to it ([Platform image mirror](decisions/0033-platform-image-mirror.md#refinement-a-next-digest-is-mirrored-before-its-pin-moves)).
+_Avoid_: Pending digest, staged digest, canary image
+
 **Platform image inventory**:
 The record of every running platform image, taken before the
 [admission gate](../shared-domain-terms-operator-portal-to-kore-cli.md#from-admission-policy) opens ([Inventory running platform images before the gate opens](decisions/0056-platform-image-inventory.md#decision)).

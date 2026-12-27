@@ -3,12 +3,14 @@ package dev.kore.grants.worker
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 private val MAX_LIFETIME: Duration = Duration.ofHours(24)
 
 enum class WorkerIdentityState { ACTIVE, REVOKED, EXPIRED }
 
 enum class RefusalCode(val status: Int) {
+    INVALID_SANDBOX_ID(400),
     INVALID_EXPIRY(400),
     SANDBOX_ENDED(409),
     SANDBOX_CONFLICT(409),
@@ -48,15 +50,15 @@ class WorkerIdentityService(
     private val approvals: Map<String, SuborgApprovals>,
     private val newId: () -> String,
     private val log: (String) -> Unit,
+    private val store: WorkerIdentityStore = InMemoryWorkerIdentityStore(),
 ) {
-    private val identitiesById = mutableMapOf<String, WorkerIdentity>()
-    private val idsBySandbox = mutableMapOf<String, String>()
-
     @Synchronized
-    fun issue(request: WorkerIdentityRequest): IssueOutcome {
-        val now = clock.instant()
-        idsBySandbox[request.sandboxId]?.let { id ->
-            val existing = identitiesById.getValue(id)
+    fun issue(submitted: WorkerIdentityRequest): IssueOutcome {
+        refuseBadSandboxId(submitted.sandboxId)
+        val request = submitted.copy(expiresAt = submitted.expiresAt.truncatedTo(ChronoUnit.MICROS))
+        val now = clock.instant().truncatedTo(ChronoUnit.MICROS)
+        store.findBySandbox(request.sandboxId)?.let { existing ->
+            val id = existing.workerIdentityId
             val state = stateOf(existing, now)
             if (state != WorkerIdentityState.ACTIVE) {
                 refuse(
@@ -98,28 +100,27 @@ class WorkerIdentityService(
         }
 
         val identity = WorkerIdentity(newId(), request, issuedAt = now)
-        identitiesById[identity.workerIdentityId] = identity
-        idsBySandbox[request.sandboxId] = identity.workerIdentityId
+        if (!store.insertIfNoSandbox(identity)) return issue(submitted)
         log("worker identity issued workerIdentityId=${identity.workerIdentityId} sandboxId=${request.sandboxId}")
         return IssueOutcome(identity, created = true)
     }
 
     @Synchronized
     fun read(workerIdentityId: String): WorkerIdentityView? {
-        val identity = identitiesById[workerIdentityId] ?: return null
+        val identity = store.findById(workerIdentityId) ?: return null
         return WorkerIdentityView(identity, stateOf(identity, clock.instant()))
     }
 
     @Synchronized
     fun readBySandbox(sandboxId: String): WorkerIdentityView? {
-        val workerIdentityId = idsBySandbox[sandboxId] ?: return null
-        return read(workerIdentityId)
+        val identity = store.findBySandbox(sandboxId) ?: return null
+        return WorkerIdentityView(identity, stateOf(identity, clock.instant()))
     }
 
     @Synchronized
     fun revoke(workerIdentityId: String) {
-        val identity = identitiesById[workerIdentityId] ?: return
-        identitiesById[workerIdentityId] = identity.copy(revokedAt = identity.revokedAt ?: clock.instant())
+        val identity = store.findById(workerIdentityId) ?: return
+        store.revoke(workerIdentityId, clock.instant().truncatedTo(ChronoUnit.MICROS))
         log("worker identity revoked workerIdentityId=$workerIdentityId sandboxId=${identity.request.sandboxId}")
     }
 
@@ -135,6 +136,18 @@ class WorkerIdentityService(
         request.egress.sorted().firstOrNull { it !in approval.egress }?.let { return "egress" to it }
         request.secrets.sorted().firstOrNull { it !in approval.secrets }?.let { return "secrets" to it }
         return null
+    }
+
+    private fun refuseBadSandboxId(sandboxId: String) {
+        val problem = when {
+            sandboxId.isBlank() -> "The sandbox id is blank. Send a sandbox id that is not blank."
+            sandboxId.any { it.isISOControl() } ->
+                "The sandbox id has a control character, and a line break in it would split a log line. " +
+                    "Send a sandbox id with no control character."
+            else -> return
+        }
+        log("worker identity refused code=${RefusalCode.INVALID_SANDBOX_ID.name}")
+        throw WorkerIdentityRefused(RefusalCode.INVALID_SANDBOX_ID, problem)
     }
 
     private fun refuse(sandboxId: String, code: RefusalCode, message: String): Nothing {

@@ -159,6 +159,54 @@ class OwnRulesTest(ScanCase):
         self.assertLessEqual({"claude-token", "age-secret-key"}, {finding["rule"] for finding in findings})
 
 
+def database(rest):
+    return "jdbc:" + "postgresql://" + rest
+
+
+class LocalDatabaseAddressTest(ScanCase):
+    def given(self, content):
+        seen = []
+        data = content.encode() if isinstance(content, str) else content
+        self.scan(self.image([("app/settings", data)]), fake_scanner(seen=seen))
+        return b"".join(seen)
+
+    def test_hides_a_plain_local_address_that_ends_its_line_or_string_from_the_database_rule(self):
+        for rest in ("localhost", "127.0.0.1:5432", "localhost/app", "localhost:5432/app_db-1"):
+            for end in ("", "\n", "\r\nnext", "\x00?x", "\x08\x00\x05", "\t\x00\x05", "\x0c\x01\x00"):
+                with self.subTest(rest=rest, end=end):
+                    self.assertNotIn(b"jdbc:", self.given("url: " + database(rest) + end))
+
+    def test_shows_the_database_rule_an_address_that_another_byte_follows(self):
+        for after in ("\u00e9?x", "\x0bx", "\x0cx", "\tx", "\t\tx", "\rx", "\x08x", "\x02\x00", "\x7f", " \n"):
+            with self.subTest(after=after):
+                self.assertIn(b"jdbc:", self.given(database("localhost/app") + after))
+
+    def test_shows_the_database_rule_each_address_of_a_utf_16_text(self):
+        for encoding in ("utf-16-le", "utf-16-be"):
+            for text in (database("localhost/app"), database("localhost/app") + "\tx"):
+                with self.subTest(encoding=encoding, text=text):
+                    self.assertIn(b"jdbc:", self.given(text.encode(encoding)))
+
+    def test_shows_the_database_rule_each_address_that_is_more_than_a_plain_local_one(self):
+        more = ("localhost/", "localhost/a/b", "localhost/a?", "localhost:x", "localhost.example", "localhost@db", "127.0.0.2", "[::1]/a")
+        after = ("localhost,db/a", "localhost/a x", 'localhost/a"', "localhost/a;x", "localhost/a}", "localhost/a\tx")
+        for rest in (*more, *after):
+            with self.subTest(rest=rest):
+                self.assertIn(database(rest).encode(), self.given(database(rest) + "\n"))
+
+    def test_keeps_a_database_finding_with_an_empty_or_missing_raw_value(self):
+        for result in ({}, {"Raw": ""}, {"Raw": None}):
+            with self.subTest(result=result):
+
+                def run(command):
+                    file = next(pathlib.Path(command[-1]).iterdir())
+                    source = {"Filesystem": {"file": str(file), "line": 1}}
+                    line = json.dumps({"SourceMetadata": {"Data": source}, "DetectorName": "JDBC", **result})
+                    return 183, line, json.dumps(FINISHED)
+
+                self.assertEqual(["JDBC"], [finding["rule"] for finding in self.scan(self.image([("app/settings", b"x")]), run)])
+
+
 class StopsTest(ScanCase):
     def refused(self, run):
         with self.assertRaises(scan.ScanError) as raised:

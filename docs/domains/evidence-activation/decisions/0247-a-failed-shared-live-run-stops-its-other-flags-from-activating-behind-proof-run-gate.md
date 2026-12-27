@@ -73,3 +73,32 @@ Its ruling builds the gate above. It also asks the Factory product for `harness 
 - **The target is not met.** The target of 60 proofs a week is not met by this
   build, because nobody has timed a batch step yet. The issue stays open after
   the gate merges.
+
+## Refinement, 2026-12-27: the judge applies the run gate to an entry's proof
+
+For a flip that has an entry in `infra/activations.yaml`, the judge precheck picks the proof with the run gate of `flag activate`. It refuses the entry when the gate refuses the proof that the entry names, or when the pick names another proof. The entry names the proof that `flag activate` takes, so the gate applies to it. The refusal names the proof on the head, or says that no proof counts, and asks for a rerun under a new run name.
+
+This replaces the judge bullet in "What the gate does not change" for a flip with an entry. A flip with no entry is not refused by the gate. The judge lists it as an audit item.
+
+On `origin/main`, the judge precheck of the activation pattern refused each change of `infra/activations.yaml`. Thus, this gate refuses no change that `origin/main` accepted. The judge now accepts a change to `infra/activations.yaml` whose new entries name the confirmed proof that the gate picks, which `origin/main` refused. The run gate in `flag activate` is the same code as on `origin/main`.
+
+## Refinement, 2026-12-27: the new refusals of the judge, and their audit items
+
+This refinement sorts each refusal that the judge adds, against `origin/main`. A refusal that `origin/main` already makes for the same change is not new. A new refusal starts as an audit item. [The judge precheck treats developer tooling as no behaviour change](../../factory/decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) and [Guardrails change automatically and activate with approval](../../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md) require audit first.
+
+Refusals that stay refusals, and are not new, because `origin/main` refuses every change to `infra/activations.yaml`:
+
+- An entry that names a proof other than the confirmed outcome on the head.
+- An entry whose proof does not count on the head.
+- An entry for a flip, when the judge cannot read the run gate of that flip.
+- An entry that the records check refuses, for example one with no activation time.
+
+An invalid entry is still refused, as on `origin/main`. The stack accepts only a valid entry, which `origin/main` refuses.
+
+Audit items, not refusals. The reason is the same for each: `origin/main` accepts the turn-on, so a refusal would stop a change that `origin/main` accepts.
+
+- A production turn-on with no entry, where the judge cannot read the run gate, or cannot list the overlays. `origin/main` has no entry check. The judge lists it under `judge-activation-entry`. The item names the source of the error, and its fix.
+- An overlay where the judge cannot read the features map, under feature-flagged or under a pattern other than none. `origin/main` refuses such an overlay under none only. Under feature-flagged and the other patterns, `origin/main` does not refuse it.
+- An overlay listing that the judge cannot read, under a pattern other than feature-flagged or none. `origin/main` reads no overlay under those patterns.
+
+Under none, the judge refuses an unreadable overlay and an unreadable listing, as `origin/main` does. Under feature-flagged, the judge still stops the run on an unreadable listing, as `origin/main` does. The judge lists the two audit items under `judge-production-turn-on`. Each item names the path or the listing that the judge cannot read, and its fix.
