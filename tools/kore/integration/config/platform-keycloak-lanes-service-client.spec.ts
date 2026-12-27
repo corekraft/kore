@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { parseAllDocuments } from "yaml";
 import { test } from "vitest";
-import { componentValues, featureHelmArgs, loadRepository, platformHelmArgs } from "../../src/config/index.js";
+import { componentValues, featureHelmArgs, findRoot, loadRepository, platformHelmArgs } from "../../src/config/index.js";
 
 const run = promisify(execFile);
 const flag = "lanes-service-client";
@@ -13,6 +13,9 @@ const subject = "system:serviceaccount:lanes--local:lanes";
 const issuer = "https://kubernetes.default.svc.cluster.local";
 const orphan = ["Observe", "Create", "Update", "LateInitialize"];
 const ownedKinds = ["AudienceProtocolMapper", "Client", "Execution", "HardcodedClaimProtocolMapper", "KubernetesIdentityProvider"];
+const disabled = { "lanesServiceClient.disabled": true };
+
+type Values = Record<string, string | boolean>;
 
 interface Resource {
   kind: string;
@@ -20,17 +23,23 @@ interface Resource {
   spec: { managementPolicies?: string[]; writeConnectionSecretToRef?: unknown; forProvider: Record<string, unknown> };
 }
 
-async function render(name: string, flagOn: boolean | undefined, values: Record<string, string> = {}): Promise<string> {
+async function render(name: string, flagOn: boolean | undefined, values: Values = {}): Promise<string> {
   const base = await loadRepository(name);
   const repository = flagOn === undefined ? base : { ...base, environment: { ...base.environment, features: { ...base.environment.features, [flag]: flagOn } } };
   const component = repository.catalog.components.find((candidate) => candidate.name === "kore-platform-keycloak")!;
   const valuesArgs = componentValues(repository, component).flatMap((file) => ["--values", join(repository.root, file)]);
-  const sets = Object.entries(values).flatMap(([key, value]) => ["--set-string", `${key}=${value}`]);
+  const sets = Object.entries(values).flatMap(([key, value]) => (typeof value === "boolean" ? ["--set", `${key}=${value}`] : ["--set-string", `${key}=${value}`]));
   const { stdout } = await run("helm", ["template", component.name, join(repository.root, "infra/charts/platform-keycloak"), "--namespace", component.namespace, ...valuesArgs, ...featureHelmArgs(repository.environment), ...platformHelmArgs(repository.environment, component.name), ...sets]);
   return stdout;
 }
 
-async function resources(name: string, flagOn: boolean | undefined, values: Record<string, string> = {}): Promise<Resource[]> {
+function withoutEnabled(resource: Resource): unknown {
+  const forProvider = { ...resource.spec.forProvider };
+  delete forProvider.enabled;
+  return { ...resource, spec: { ...resource.spec, forProvider } };
+}
+
+async function resources(name: string, flagOn: boolean | undefined, values: Values = {}): Promise<Resource[]> {
   return parseAllDocuments(await render(name, flagOn, values))
     .map((document) => document.toJS() as Resource | null)
     .filter((document): document is Resource => document?.metadata?.name?.startsWith("lanes-service") === true);
@@ -61,6 +70,27 @@ test.each(["local", "nonprod"])("with the flag off, %s renders no object of the 
 
 test("with the flag on, the render names the five objects of the Lanes service client and no other object of that name", async () => {
   assert.deepEqual((await localOn()).map((resource) => resource.kind).sort(), ownedKinds);
+});
+
+test("with the flag off and disabled true, the five objects still render and the Client is disabled", async () => {
+  const owned = await resources("local", false, disabled);
+  assert.deepEqual(owned.map((resource) => resource.kind).sort(), ownedKinds);
+  assert.equal(owned.find((resource) => resource.kind === "Client")?.spec.forProvider.enabled, false);
+});
+
+test("with the flag on and disabled true, the Client is disabled too", async () => {
+  const owned = await resources("local", true, disabled);
+  assert.equal(owned.find((resource) => resource.kind === "Client")?.spec.forProvider.enabled, false);
+});
+
+test("with the flag on and disabled false, the Client is enabled", async () => {
+  assert.equal((await one("Client")).spec.forProvider.enabled, true);
+});
+
+test("disabled changes only the Client's enabled, so the five objects match the enabled render with the flag on and off", async () => {
+  const enabledOwned = (await localOn()).map(withoutEnabled);
+  assert.deepEqual((await resources("local", true, disabled)).map(withoutEnabled), enabledOwned);
+  assert.deepEqual((await resources("local", false, disabled)).map(withoutEnabled), enabledOwned);
 });
 
 test("the Client takes federated-jwt as its client authenticator, and no client secret", async () => {
@@ -142,4 +172,23 @@ test.each([
   ["an empty issuer", "lanesServiceClient.issuer", "", /The Lanes service client has no issuer\. Set lanesServiceClient\.issuer to the issuer of the cluster's ServiceAccount tokens\./],
 ])("refuses %s, and names the value to set", async (_label, key, value, message) => {
   await assert.rejects(render("local", true, { [key]: value }), message);
+});
+
+test("with disabled true and the flag off, an empty issuer still fails the render, because the objects still render", async () => {
+  await assert.rejects(
+    render("local", false, { ...disabled, "lanesServiceClient.issuer": "" }),
+    /The Lanes service client has no issuer\. Set lanesServiceClient\.issuer/,
+  );
+});
+
+test("the schema refuses a disabled value that is a string, and a misspelled key such as disable, so the render fails", async () => {
+  const chart = join(await findRoot(), "infra/charts/platform-keycloak");
+  await assert.rejects(
+    run("helm", ["template", "kore-platform-keycloak", chart, "--namespace", "keycloak", "--set-string", "lanesServiceClient.disabled=false"]),
+    /at '\/lanesServiceClient\/disabled'/,
+  );
+  await assert.rejects(
+    run("helm", ["template", "kore-platform-keycloak", chart, "--namespace", "keycloak", "--set", "lanesServiceClient.disable=true"]),
+    /additional properties 'disable' not allowed/,
+  );
 });
