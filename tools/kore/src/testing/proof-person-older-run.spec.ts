@@ -30,6 +30,10 @@ vi.mock("./keycloak-test-user.js", () => ({
   defaultRealm: "platform",
   KeycloakTestUsers: { connect: vi.fn() },
 }));
+vi.mock(
+  "node:fs/promises",
+  async () => (await import("./memory-files.fixtures.js")).memoryFilesPromises,
+);
 
 const kubeContext = "k3d-kore-local";
 
