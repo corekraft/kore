@@ -113,6 +113,25 @@ function mappingText(deps: SecretsServerDeps, path: string): string {
   }
 }
 
+function openApiDocumentOf(deps: SecretsServerDeps): Record<string, unknown> {
+  const path = deps.openApiPath;
+  let text: string;
+  try {
+    text = deps.readFile(path);
+  } catch {
+    throw new SecretsServerFailure(
+      `The OpenAPI document ${path} cannot be read. A new image build is the fix: rebuild the image so that the document is in place, then restart the server.`,
+    );
+  }
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw new SecretsServerFailure(
+      `The OpenAPI document ${path} is not JSON. A new image build is the fix: rebuild the image with a valid document, then restart the server.`,
+    );
+  }
+}
+
 function mappingSetting(text: string, path: string): TokenMapping[] {
   let parsed: unknown;
   try {
@@ -200,10 +219,7 @@ export function secretsServerSettings(
       verifier,
       openBaoAddress: requiredSetting(variables, "SECRETS_API_OPENBAO_ADDRESS"),
       readServiceAccountToken: async () => deps.readFile(tokenFile).trim(),
-      openApiDocument: JSON.parse(deps.readFile(deps.openApiPath)) as Record<
-        string,
-        unknown
-      >,
+      openApiDocument: openApiDocumentOf(deps),
       flagOn: flagSetting(variables),
       firstValue: noFirstValueFacts,
       restorableBackup: refusesEveryRestorableBackup,

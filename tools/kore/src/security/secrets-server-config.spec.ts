@@ -193,6 +193,27 @@ describe("secretsServerSettings mapping file", () => {
   });
 });
 
+describe("secretsServerSettings OpenAPI document", () => {
+  test("refuses an OpenAPI document the server cannot read, as a server failure that names the file and the fix", () => {
+    const readable = { ...files };
+    delete readable[openApiPath];
+    const failure = () =>
+      secretsServerSettings(variables, depsWith({}, readable));
+    expect(failure).toThrow(SecretsServerFailure);
+    expect(failure).toThrow(/\/app\/dist\/secrets-api.openapi.json/);
+    expect(failure).toThrow(/new image build/);
+  });
+
+  test("refuses an OpenAPI document that is not JSON, as a server failure that names the file and the fix", () => {
+    const readable = { ...files, [openApiPath]: "openapi: 3.1.0" };
+    const failure = () =>
+      secretsServerSettings(variables, depsWith({}, readable));
+    expect(failure).toThrow(SecretsServerFailure);
+    expect(failure).toThrow(/\/app\/dist\/secrets-api.openapi.json/);
+    expect(failure).toThrow(/new image build/);
+  });
+});
+
 describe("signingKeysFor", () => {
   test("fetches the signing keys once, and fetches them again after five minutes", async () => {
     let clock = 0;
