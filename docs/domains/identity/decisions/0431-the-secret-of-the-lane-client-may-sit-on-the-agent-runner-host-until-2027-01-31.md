@@ -40,3 +40,5 @@ A person puts the secret on the host, and only after a go of owner-main. The sec
 - After 2027-01-31, this secret needs a new decision of the owner.
 - A ticket reminds the identity lead on 2027-01-24.
 - This record changes one limit of ADR 0366: the secret does not go through the Secrets API. Each other limit stays.
+- With the flag of this client on, the platform realm keeps the events of client logins and their errors. It keeps them for every client, for 14 days at most. This setting stays after the flag goes off, until a person removes it.
+- On kore-local, a test of this client uses a throwaway secret in the Secret agent-nonprod-lane-oidc.
