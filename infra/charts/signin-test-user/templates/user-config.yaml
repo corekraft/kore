@@ -30,20 +30,24 @@ data:
     kquiet() {
       curl -s -o /dev/null -w '%{http_code}' --cacert $SA/ca.crt -K /tmp/kauth.conf "$@"
     }
+    made_user=0
+    made_secret=0
     cleanup() {
-      kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
-      kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null
+      if [ "$made_user" = "1" ]; then
+        kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
+      fi
+      if [ "$made_secret" = "1" ]; then
+        kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null
+      fi
     }
     trap cleanup EXIT
     trap 'exit 143' TERM
     trap 'exit 130' INT
-    kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
-    kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null
     i=0
-    until [ "$(kapi -X GET "$USERS/signin-check-proof")" = "404" ]; do
+    until [ "$(kapi -X GET "$USERS/signin-check-proof")" = "404" ] && [ "$(kapi -X GET "$SECRETS/signin-test-password")" = "404" ]; do
       i=$((i + 1))
       if [ "$i" -gt 60 ]; then
-        echo "a leftover User is not gone"
+        echo "another sign-in check still holds the test User or its password Secret; this run stopped and deleted nothing"
         exit 1
       fi
       sleep 5
@@ -58,11 +62,13 @@ data:
       echo "the password Secret was not created, HTTP $code"
       exit 1
     fi
+    made_secret=1
     code=$(printf '{"apiVersion":"user.keycloak.m.crossplane.io/v1alpha1","kind":"User","metadata":{"name":"signin-check-proof","namespace":"%s"},"spec":{"providerConfigRef":{"kind":"ClusterProviderConfig","name":"{{ .Values.providerConfig }}"},"forProvider":{"realmId":"{{ .Values.realm }}","username":"kore-signin-test-proof","enabled":true,"firstName":"Sign-in","lastName":"Check","email":"kore-signin-test-proof@example.invalid","emailVerified":true,"requiredActions":[],"initialPassword":[{"valueSecretRef":{"name":"signin-test-password","key":"password"}}]}}}' "$NS" | kquiet -X POST "$USERS" -H 'Content-Type: application/json' --data-binary @-)
     if [ "$code" != "201" ]; then
       echo "the User was not created, HTTP $code"
       exit 1
     fi
+    made_user=1
     i=0
     until kapi -X GET "$USERS/signin-check-proof" >/dev/null && tr -d ' \n' < /tmp/kapi.out | grep -o '{[^{}]*"type":"Ready"[^{}]*}' | grep -q '"status":"True"'; do
       i=$((i + 1))
@@ -130,7 +136,9 @@ data:
       fi
       sleep 5
     done
+    made_user=0
     kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null
+    made_secret=0
     echo "the User and the password Secret are deleted"
     J2=/tmp/jar.second
     rm -f "$J2"
