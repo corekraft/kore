@@ -16,18 +16,26 @@ import org.junit.jupiter.api.io.TempDir
 import substrate.credprovider.v1.CredentialProviderGrpc
 import substrate.credprovider.v1.FetchSecretRequest
 import substrate.credprovider.v1.FetchSecretResponse
+import java.io.IOException
 import java.net.ServerSocket
+import java.net.SocketTimeoutException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.PrivateKey
+import java.security.cert.Certificate
+import java.security.cert.X509Certificate
 import java.time.Duration
 import java.time.Instant
-import java.security.KeyPairGenerator
-import java.security.PrivateKey
-import java.security.cert.X509Certificate
 import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.TrustManagerFactory
 
 class CredentialProviderServerTest {
     @TempDir
@@ -159,18 +167,13 @@ class CredentialProviderServerTest {
             it.fetchSecret(request("alpha"))
         }
         val release = CountDownLatch(1)
-        val stalled = object : WorkerGrants {
-            override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity? {
-                release.await(10, TimeUnit.SECONDS)
-                return null
-            }
-        }
+        val lateStore = LateStore(release)
         val lines = mutableListOf<String>()
         var started = 0L
 
         try {
             val error = assertThrows(StatusRuntimeException::class.java) {
-                withFetch(pki, stalled, storeHolding(freshSecret()), right, lines) {
+                withFetch(pki, FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600))), lateStore, right, lines) {
                     started = System.nanoTime()
                     it.fetchSecret(request("alpha"))
                 }
@@ -180,6 +183,9 @@ class CredentialProviderServerTest {
             assertNull(error.status.description)
             assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(4))
             assertTrue(lines.any { it.contains("got no value") }, lines.toString())
+            release.countDown()
+            assertTrue(lateStore.returned.await(5, TimeUnit.SECONDS), "the store did not answer after the limit")
+            Thread.sleep(200)
             assertFalse(lines.any { it.contains("result=value") }, lines.toString())
         } finally {
             release.countDown()
@@ -201,7 +207,7 @@ class CredentialProviderServerTest {
         assertEquals(Status.Code.UNAVAILABLE, error.status.code)
         assertTrue(grants.stopped.await(1, TimeUnit.SECONDS), "the Grants call kept running after the fetch limit")
         assertTrue(store.reads.isEmpty(), store.reads.toString())
-        assertFalse(lines.any { it.contains("result=value") }, lines.toString())
+        assertFalse(lines.any { it.contains("credential decision") }, lines.toString())
     }
 
     @Test
@@ -403,12 +409,135 @@ class CredentialProviderServerTest {
         assertNull(running)
     }
 
+    @Test
+    fun `refuses to resume a TLS session, so each connection runs a full handshake`() {
+        val pki = TestPki(dir)
+        val client = pki.clientCredentials(CLIENT_IDENTITY)
+        val running = startIfEnabled(settingsOf(serverEnv(pki)), FakeGrants(), FakeStore()) {}!!
+        val context = clientContext(pki, client)
+
+        try {
+            val first = connect(context, running.port)
+            drain(first, Duration.ofMillis(300))
+            val firstSession = first.session
+            first.close()
+
+            val second = connect(context, running.port)
+            val secondSession = second.session
+            second.close()
+
+            assertFalse(secondSession.id.contentEquals(firstSession.id), "the second connection resumed the first TLS session")
+        } finally {
+            running.close()
+        }
+    }
+
+    @Test
+    fun `closes a connection once it passes its maximum age`() {
+        val pki = TestPki(dir)
+        val client = pki.clientCredentials(CLIENT_IDENTITY)
+        val running = startIfEnabled(settingsOf(serverEnv(pki)), FakeGrants(), FakeStore(), maxConnectionAge = Duration.ofMillis(500)) {}!!
+        val socket = connect(clientContext(pki, client), running.port)
+
+        try {
+            assertTrue(drain(socket, Duration.ofSeconds(15)), "the connection stayed open past its maximum age")
+        } finally {
+            socket.close()
+            running.close()
+        }
+    }
+
+    @Test
+    fun `refuses a client certificate with a second URI name, even when the SPIFFE ID is one of them`() {
+        val pki = TestPki(dir)
+        val double = pki.clientCredentials(CLIENT_IDENTITY, "spiffe://cluster.local/ns/other/sa/other")
+        val grants = FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600)))
+        val store = storeHolding(freshSecret())
+        val lines = mutableListOf<String>()
+
+        val error = assertThrows(StatusRuntimeException::class.java) {
+            withFetch(pki, grants, store, double, lines) { it.fetchSecret(request("alpha")) }
+        }
+
+        assertEquals(Status.Code.PERMISSION_DENIED, error.status.code)
+        assertTrue(grants.asked.isEmpty(), grants.asked.toString())
+        assertTrue(store.reads.isEmpty(), store.reads.toString())
+        assertTrue(lines.any { it.contains("exactly one URI name") }, lines.toString())
+    }
+
+    @Test
+    fun `writes no decision line after the fetch limit, even when Grants answers late`() {
+        val pki = TestPki(dir)
+        val right = pki.clientCredentials(CLIENT_IDENTITY)
+        val release = CountDownLatch(1)
+        val lateGrants = LateGrants(release, identity("alpha", endsAt = Instant.now().plusSeconds(3600)))
+        val lines = mutableListOf<String>()
+
+        try {
+            val error = assertThrows(StatusRuntimeException::class.java) {
+                withFetch(pki, lateGrants, storeHolding(freshSecret()), right, lines) { it.fetchSecret(request("alpha")) }
+            }
+
+            assertEquals(Status.Code.UNAVAILABLE, error.status.code)
+            release.countDown()
+            assertTrue(lateGrants.returned.await(5, TimeUnit.SECONDS), "Grants did not answer after the limit")
+            Thread.sleep(200)
+            assertFalse(lines.any { it.contains("credential decision") }, lines.toString())
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun `escapes each line break in the URI and the actor of a timed-out fetch, so the log keeps one line`() {
+        val line = limitLine("ate-secret://kore/acme/pay\nments", "spiffe://substrate-actor.local/actor/a\r\nb")
+
+        assertFalse(line.contains('\n'), line)
+        assertFalse(line.contains('\r'), line)
+        assertTrue(line.contains("pay\\nments"), line)
+        assertTrue(line.contains("actor/a\\r\\nb"), line)
+    }
+
+    private fun clientContext(pki: TestPki, client: Pair<PrivateKey, Array<X509Certificate>>): SSLContext {
+        val keys = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setKeyEntry("client", client.first, CharArray(0), arrayOf<Certificate>(*client.second))
+        }
+        val trusted = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setCertificateEntry("client-ca", pki.caCert)
+        }
+        val keyFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(keys, CharArray(0)) }
+        val trustFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trusted) }
+        return SSLContext.getInstance("TLSv1.3").apply { init(keyFactory.keyManagers, trustFactory.trustManagers, null) }
+    }
+
+    private fun connect(context: SSLContext, port: Int): SSLSocket {
+        val socket = context.socketFactory.createSocket("localhost", port) as SSLSocket
+        socket.startHandshake()
+        return socket
+    }
+
+    private fun drain(socket: SSLSocket, within: Duration): Boolean {
+        socket.soTimeout = within.toMillis().toInt()
+        val input = socket.inputStream
+        return try {
+            while (input.read() >= 0) {
+            }
+            true
+        } catch (stalled: SocketTimeoutException) {
+            false
+        } catch (closed: IOException) {
+            true
+        }
+    }
+
     private fun serverEnv(pki: TestPki, enabled: String = "true") = mapOf(
         "KORE_CREDENTIAL_PROVIDER_ENABLED" to enabled,
         "KORE_CREDENTIAL_PROVIDER_TLS_BUNDLE" to pki.bundle.toString(),
         "KORE_CREDENTIAL_PROVIDER_CLIENT_CA" to pki.caFile.toString(),
         "KORE_CREDENTIAL_PROVIDER_ATESPACE" to ATESPACE,
-        "KORE_CREDENTIAL_PROVIDER_GRANTS_URL" to "http://127.0.0.1:9",
+        "KORE_CREDENTIAL_PROVIDER_GRANTS_URL" to "https://127.0.0.1:9",
         "KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS" to "https://127.0.0.1:9",
         "KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE" to Files.createTempFile("token", "").toString(),
     )
@@ -478,6 +607,36 @@ private class StoppableGrants : WorkerGrants {
             return identity(sandboxId, endsAt = Instant.now().plusSeconds(3600))
         } finally {
             stopped.countDown()
+        }
+    }
+}
+
+private class LateStore(private val release: CountDownLatch) : SecretStore {
+    val returned = CountDownLatch(1)
+
+    override fun read(suborg: String, grantName: String, deadline: Deadline): ByteArray? {
+        awaitRelease(release)
+        returned.countDown()
+        return freshSecret().toByteArray()
+    }
+}
+
+private class LateGrants(private val release: CountDownLatch, private val answer: WorkerIdentity) : WorkerGrants {
+    val returned = CountDownLatch(1)
+
+    override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity? {
+        awaitRelease(release)
+        returned.countDown()
+        return answer
+    }
+}
+
+private fun awaitRelease(release: CountDownLatch) {
+    while (release.count > 0) {
+        try {
+            release.await()
+        } catch (interrupted: InterruptedException) {
+            continue
         }
     }
 }

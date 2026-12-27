@@ -28,6 +28,7 @@ internal fun grantsHttpClient(): HttpClient = HttpClient.newBuilder()
 class GrantsWorkerGrants(
     private val baseUrl: URI,
     private val bearerToken: () -> String? = { null },
+    limit: Duration = TIMEOUT,
     private val http: HttpClient = grantsHttpClient(),
 ) : WorkerGrants {
     private val mapper = ObjectMapper()

@@ -18,6 +18,7 @@ import java.io.IOException
 import java.nio.file.Path
 import java.security.cert.X509Certificate
 import java.time.Clock
+import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -27,6 +28,7 @@ import javax.net.ssl.SSLPeerUnverifiedException
 
 private const val FETCH_LIMIT_MILLIS = 3500L
 private const val URI_NAME_TYPE = 6
+private val CONNECTION_MAX_AGE: Duration = Duration.ofMinutes(10)
 
 class RunningServer internal constructor(private val server: Server) : AutoCloseable {
     val port: Int
@@ -46,6 +48,7 @@ fun startIfEnabled(
     settings: ProviderSettings,
     grants: WorkerGrants,
     store: SecretStore,
+    maxConnectionAge: Duration = CONNECTION_MAX_AGE,
     writeLine: (String) -> Unit,
 ): RunningServer? {
     if (!settings.enabled) return null
@@ -79,6 +82,11 @@ fun startIfEnabled(
     return RunningServer(server)
 }
 
+internal fun limitLine(uri: String, actorSpiffeId: String): String =
+    "credential fetch of $uri for $actorSpiffeId did not finish within " +
+        "$FETCH_LIMIT_MILLIS milliseconds, so the caller got no value. No decision line of this fetch " +
+        "is written after this line. Check that Grants and OpenBao answer in time."
+
 private fun checkTlsFile(variable: String, path: Path, whatItHolds: String, load: () -> Unit) {
     try {
         load()
@@ -106,11 +114,7 @@ internal class CredentialProviderService(
             deadline.expire()
             ticket.close()
             fetch.cancel(true)
-            writeLine(
-                "credential fetch of ${request.uri} for ${request.actorSpiffeId} did not finish within " +
-                    "$FETCH_LIMIT_MILLIS milliseconds, so the caller got no value. No decision line of this fetch " +
-                    "is written after this line. Check that Grants and OpenBao answer in time.",
-            )
+            writeLine(limitLine(request.uri, request.actorSpiffeId))
             null
         } catch (failed: ExecutionException) {
             val fault = failed.cause as? ProviderFault ?: throw failed

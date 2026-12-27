@@ -12,8 +12,9 @@ class FetchTicket {
     private val lock = Any()
     private var open = true
 
-    fun close() {
+    fun close(): Boolean {
         synchronized(lock) { open = false }
+        return false
     }
 
     fun write(writeLine: (String) -> Unit, line: String) {
