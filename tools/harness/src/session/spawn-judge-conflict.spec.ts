@@ -9,9 +9,16 @@ import {
   trustOf,
 } from "../judge/index.js";
 import { signedBody } from "../sender/index.js";
-import { overlay, testHarness } from "../testing/index.js";
 import { FAILED } from "./output.js";
 import { CONFLICT_TEXT, judgeConflictRefusal } from "./spawn-judge-conflict.js";
+import {
+  HEAD,
+  LEDGER,
+  RERUN,
+  deps,
+  postsOf,
+  viewOf,
+} from "./spawn-judge-conflict-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
@@ -28,52 +35,6 @@ vi.mock("../sender/index.js", async (importOriginal) => ({
   signedBody: vi.fn(),
 }));
 vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
-
-const HEAD = "abc1234def5678";
-const LEDGER = { ledger: true };
-const RERUN = "harness session spawn --role judge";
-
-interface Done {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-type Run = (
-  command: string,
-  args: string[],
-  options: { cwd: string },
-) => Promise<Done>;
-
-function deps(view: string, code = 0) {
-  return {
-    env: {} as Record<string, string | undefined>,
-    root: vi.fn(() => Promise.resolve("/main")),
-    runner: {
-      run: vi.fn<Run>(() =>
-        Promise.resolve({ code, stdout: view, stderr: "gh broke" }),
-      ),
-    },
-    stderr: vi.fn<(text: string) => void>(),
-    fs: {} as never,
-    clock: { now: () => new Date(0), sleep: () => Promise.resolve() },
-    ids: {} as never,
-  };
-}
-
-function viewOf(mergeable: string, bodies: string[] = []): string {
-  return JSON.stringify({
-    headRefOid: HEAD,
-    mergeable,
-    comments: bodies.map((body) => ({ body })),
-  });
-}
-
-function postsOf(d: ReturnType<typeof deps>): unknown[][] {
-  return d.runner.run.mock.calls.filter(
-    ([, args]) => args[0] === "pr" && args[1] === "comment",
-  );
-}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -255,114 +216,6 @@ describe("session spawn does not repost a conflict send-back on a rerun", () => 
       undefined,
     );
     expect(postsOf(d)).toEqual([]);
-    expect(recordSendBackEvent).toHaveBeenCalledOnce();
-  });
-});
-
-describe("session spawn starts a judge whose merge state is not a conflict", () => {
-  it("starts the judge without posting when the pull request is mergeable", async () => {
-    const d = deps(viewOf("MERGEABLE"));
-
-    expect(await judgeConflictRefusal(d, "judge", "7")).toBeUndefined();
-    expect(postsOf(d)).toEqual([]);
-    expect(recordSendBackEvent).not.toHaveBeenCalled();
-  });
-
-  it("starts the judge without posting when the merge state is unknown", async () => {
-    const d = deps(viewOf("UNKNOWN"));
-
-    expect(await judgeConflictRefusal(d, "judge", "7")).toBeUndefined();
-    expect(postsOf(d)).toEqual([]);
-    expect(d.stderr).not.toHaveBeenCalled();
-  });
-
-  it("starts the judge with a warning, and posts nothing, when gh cannot read the merge state", async () => {
-    const d = deps("", 1);
-
-    expect(await judgeConflictRefusal(d, "judge", "7")).toBeUndefined();
-    expect(postsOf(d)).toEqual([]);
-    expect(d.stderr).toHaveBeenCalledExactlyOnceWith(
-      "Could not read the merge state of the pull request given to --pr 7 (gh broke), so the judge starts without the conflict check. Check `gh auth status` and the number given to --pr.\n",
-    );
-  });
-
-  it("starts the judge with a warning when gh prints a view that is not JSON", async () => {
-    const d = deps("not json");
-
-    expect(await judgeConflictRefusal(d, "judge", "7")).toBeUndefined();
-    expect(d.stderr).toHaveBeenCalledOnce();
-  });
-});
-
-describe("session spawn reads the merge state only for a judge given a pull request", () => {
-  it("reads the named pull request's head, merge state and comments through gh, in the origin repository", async () => {
-    const d = deps(viewOf("MERGEABLE"));
-
-    await judgeConflictRefusal(d, "judge", "7");
-
-    expect(d.runner.run).toHaveBeenCalledExactlyOnceWith(
-      "gh",
-      [
-        "pr",
-        "view",
-        "7",
-        "--repo",
-        "corekraft/kore",
-        "--json",
-        "headRefOid,mergeable,comments",
-      ],
-      { cwd: "/main" },
-    );
-  });
-
-  it("reads nothing for a judge spawned without a pull request", async () => {
-    const d = deps(viewOf("CONFLICTING"));
-
-    expect(await judgeConflictRefusal(d, "judge", undefined)).toBeUndefined();
-    expect(d.runner.run).not.toHaveBeenCalled();
-  });
-
-  it("reads nothing for a role other than judge, even with a pull request", async () => {
-    const d = deps(viewOf("CONFLICTING"));
-
-    expect(await judgeConflictRefusal(d, "writer", "7")).toBeUndefined();
-    expect(d.runner.run).not.toHaveBeenCalled();
-  });
-});
-
-describe("session spawn posts the conflict send-back for every session", () => {
-  it("posts the conflict for a product-lead session with the judge-role-check flag on", async () => {
-    const { deps: checkout } = testHarness({
-      files: {
-        "/repo/.git/HEAD": "ref",
-        "/repo/infra/environments/local/environment.yaml": overlay({
-          "judge-role-check": true,
-        }),
-      },
-    });
-    const base = deps(viewOf("CONFLICTING"));
-    const asLead = {
-      ...base,
-      fs: checkout.fs,
-      bundleUrl: "file:///repo/skills/bin/harness.mjs",
-      processes: {
-        pid: 2,
-        entry: async (pid: number) =>
-          pid === 2
-            ? { parent: 3, name: "node", program: "n" }
-            : { parent: 0, name: "claude", program: "claude" },
-        startValues: async () =>
-          new Map([
-            ["KORE_ROLE", "product-lead"],
-            ["KORE_AGENT", "lead"],
-          ]),
-      },
-    };
-
-    const refusal = await judgeConflictRefusal(asLead, "judge", "7");
-
-    expect(refusal).toEqual({ error: CONFLICT_TEXT, code: FAILED });
-    expect(postsOf(base)).toHaveLength(1);
     expect(recordSendBackEvent).toHaveBeenCalledOnce();
   });
 });
