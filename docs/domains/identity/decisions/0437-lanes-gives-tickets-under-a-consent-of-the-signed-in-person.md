@@ -13,6 +13,7 @@ Refines:
 - [An agent client with the audience agent-runtime has standard token exchange off](0365-an-agent-client-with-the-audience-agent-runtime-has-standard-token-exchange-off.md), an agent client with the audience agent-runtime has standard token exchange off
 - [One named person opens the terminal of a marked agent sandbox](../../agent-runtime/decisions/0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md). Lanes gives tickets while the person is away.
 - [The first ticket of a marked agent sandbox is given by its owner and leaves the service only as checked docs files](../../agent-runtime/decisions/0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md). Lanes gives tickets while the person is away.
+- [agent-runtime does all of GitHub for a marked agent sandbox, and a result reaches kore only after a reader accepts it](../../agent-runtime/decisions/0360-agent-runtime-does-all-of-github-for-a-marked-agent-sandbox-and-a-result-reaches-kore-only-after-a-reader-accepts-it.md). A ticket that Lanes gives changes three of its rules.
 
 Source: [docs(identity): record the consent under which Lanes gives tickets](https://github.com/corekraft/kore/issues/9495)
 
@@ -126,7 +127,13 @@ For each accepted ticket, agent-runtime records the Lanes client, the consent nu
 
 Kore keeps no token and no refresh token of the person. The consent is a record, not a credential. It gives nothing to a caller without the identity of Lanes. This record says nothing about the Claude sign-in. [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](../../agent-runtime/decisions/0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md) covers it.
 
-## What two records change
+## What three records change
+
+In [agent-runtime does all of GitHub for a marked agent sandbox, and a result reaches kore only after a reader accepts it](../../agent-runtime/decisions/0360-agent-runtime-does-all-of-github-for-a-marked-agent-sandbox-and-a-result-reaches-kore-only-after-a-reader-accepts-it.md), for a ticket that Lanes gives:
+
+- "Its body holds only the number of the ticket": the give of Lanes also sends the sum of the ticket text.
+- "The same number again does not start the work again": a new give of the same ticket starts it again, and it counts. A repeated request id does not.
+- "The service writes only to a private holding repository": the service writes nothing to GitHub for this result. Lanes takes it, and a reader still reads it before anything is public.
 
 In [The first ticket of a marked agent sandbox is given by its owner and leaves the service only as checked docs files](../../agent-runtime/decisions/0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md):
 
