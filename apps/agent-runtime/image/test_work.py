@@ -200,6 +200,36 @@ class WorkTest(WorkCase):
         self.assertIn("8519", str(refused.exception))
         self.assertEqual(TICKET, self.read("ticket.md"))
 
+    def test_takes_the_next_ticket_over_a_closed_run_once_claude_waits(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.claude.works = False
+        self.assertEqual({"state": "closed"}, self.work.close(8519))
+        self.assertEqual({"state": "working"}, self.work.start(8520, "next", SOURCE))
+        self.assertEqual("next", self.read("ticket.md"))
+        self.assertEqual(2, len(self.claude.said))
+
+    def test_refuses_the_next_ticket_over_a_closed_run_while_claude_does_not_wait(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.work.close(8519)
+        self.claude.waits = False
+        with self.assertRaises(claude_input.NotWaiting):
+            self.work.start(8520, "next", SOURCE)
+        self.assertEqual(TICKET, self.read("ticket.md"))
+        self.claude.waits = True
+        self.assertEqual({"state": "working"}, self.work.start(8520, "next", SOURCE))
+
+    def test_keeps_the_close_of_a_run_over_a_restart(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.work.close(8519)
+        self.restart()
+        self.assertEqual({"state": "working"}, self.work.start(8520, "next", SOURCE))
+
+    def test_closes_no_run_that_is_not_the_open_one(self):
+        self.work.start(8519, TICKET, SOURCE)
+        with self.assertRaises(work.Replaced):
+            self.work.close(8520)
+        self.assertEqual(TICKET, self.read("ticket.md"))
+
     def test_replaces_the_source_and_the_marker_for_a_new_number_after_an_end(self):
         self.work.start(8519, TICKET, SOURCE)
         os.mkdir(self.path("source", "locked"))

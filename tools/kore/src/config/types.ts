@@ -107,6 +107,7 @@ export interface FlagEntry {
   pending?: boolean;
   notApplicable?: string[];
   reason?: string;
+  gates?: string[];
 }
 
 export interface FlagManifest {

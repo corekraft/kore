@@ -7,7 +7,7 @@ import {
   isLocalProvider,
   migrationWaitsForReleaseFlag,
   parseRecord,
-  serviceRegistrationsDirectory,
+  serviceRecordFiles,
   servicesDirectory,
   type GoldenPathDeliveryValues,
   type Repository,
@@ -38,6 +38,18 @@ export async function listing(
     `${directory}/`,
   ]);
   return output.split("\n").filter((file) => file !== "");
+}
+
+export function serviceRecordFilesAt(
+  repository: Repository,
+  runner: Runner,
+  revision: string,
+  environment: string,
+): Promise<string[]> {
+  return serviceRecordFiles(
+    (folder) => listing(repository, runner, revision, folder),
+    environment,
+  );
 }
 
 function hasCommand(spec: Record<string, unknown>): boolean {
@@ -101,17 +113,17 @@ export async function appMigrationValues(
   }
   const directory = servicesDirectory(committedEnvironment(environment));
   const inEnvironment = await listing(repository, runner, revision, directory);
-  const inRegistrations = await listing(
+  const inRegistrations = await serviceRecordFilesAt(
     repository,
     runner,
     revision,
-    serviceRegistrationsDirectory,
+    environment.name,
   );
   const records = [
     ...inEnvironment.filter(
       (file) => file.endsWith(".json") && !file.endsWith(releaseSuffix),
     ),
-    ...inRegistrations.filter((file) => file.endsWith(".yaml")),
+    ...inRegistrations,
   ];
   const releases = new Set(
     inEnvironment
