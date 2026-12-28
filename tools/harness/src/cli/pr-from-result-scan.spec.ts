@@ -136,13 +136,16 @@ describe("the worktree of a diff that the scan refuses", () => {
     await expect(scanOrDiscard(runner, fs, TARGET)).rejects.toThrow(
       "found a secret",
     );
-    expect(run).toHaveBeenCalledWith(
-      "git",
-      ["worktree", "remove", "--force", WORKTREE],
-      {
-        cwd: ROOT,
-      },
-    );
+    const gitCalls = run.mock.calls.filter(([command]) => command === "git");
+    expect(gitCalls).toEqual([
+      [
+        "git",
+        ["worktree", "remove", "--force", WORKTREE],
+        {
+          cwd: ROOT,
+        },
+      ],
+    ]);
     expect(remove).toHaveBeenCalledWith(recordOf(ROOT, BRANCH));
   });
 
