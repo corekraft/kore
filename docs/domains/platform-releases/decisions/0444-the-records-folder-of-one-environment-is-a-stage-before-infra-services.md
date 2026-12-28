@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: The records folder of one environment is a stage before infra/services. Only local and nonprod set it, and prod never reads it, so kore and the delivery chart refuse it for prod.
 date: 2026-12-28
 last-verified: 2026-12-28
@@ -9,7 +9,7 @@ last-verified: 2026-12-28
 
 ## Status
 
-Proposed on 2026-12-28. The owner-main session decides it before a merge.
+Accepted on 2026-12-28.
 
 ## Context
 
