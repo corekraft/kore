@@ -13,6 +13,7 @@ import {
 import { exists } from "./files.js";
 import { flagManifestErrors } from "./flag-manifest.js";
 import { k3sPinErrors } from "./k3s-pin.js";
+import { koreLocalSubstrateErrors } from "./kore-local-substrate.js";
 import { loadRunTimeFile, runTimeFilePath, runTimeValues } from "./run-time.js";
 import { hostPortTableErrors } from "./overlay-port-table.js";
 import { providerFlagErrors } from "./provider-flag-errors.js";
@@ -196,6 +197,7 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
     ...suborgServiceRangeErrors(environment),
     ...suborgIdentityRangeErrors(environment),
     ...flagManifestErrors(repository),
+    ...koreLocalSubstrateErrors(repository),
     ...backupTargetErrors(repository),
     ...(await encryptedSecretFileErrors(repository.root, environment)),
     ...(await backupEndpointErrors(
