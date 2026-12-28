@@ -10,11 +10,11 @@ import { localFlagOn } from "./pr-open-review.js";
 export const QUICK_CHECKS_FLAG = "pr-open-quick-checks";
 
 const PRETTIER = "tools/kore/node_modules/.bin/prettier";
-const FORMATTED = /\.(ts|tsx|js|mjs|cjs|json|md|ya?ml)$/;
+const HOOK_FORMATTED =
+  /^tools\/(kore\/src\/.*|harness\/(src|tests)\/.*)\.ts$|^tools\/(kore|harness)\/(package\.json|tsconfig\.json|\.oxlintrc\.json|\.prettierrc\.json|vitest\.config\.ts)$/;
 const COMMANDS_FILE = "tools/kore/src/cli/commands.ts";
 const README_COMMANDS_SPEC = "tools/kore/src/cli/readme-commands.spec.ts";
 const MISSING_COMMAND = "is missing from the README Commands section";
-const HELM_TEMPLATE = /(^|\/)templates\//;
 
 function baseOf({ options }: CommandContext): string {
   const base = options["base"];
@@ -71,9 +71,7 @@ async function formatRefusals(
   files: readonly string[],
 ): Promise<void> {
   const { deps } = context;
-  const checked = files.filter(
-    (name) => FORMATTED.test(name) && !HELM_TEMPLATE.test(name),
-  );
+  const checked = files.filter((name) => HOOK_FORMATTED.test(name));
   for (const file of checked) {
     const done = await deps.runner.run(PRETTIER, ["--check", file], {
       cwd: await deps.root(),

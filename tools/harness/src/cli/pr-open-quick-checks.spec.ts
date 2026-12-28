@@ -207,4 +207,16 @@ describe("pr open quick checks check the named base, refuse a named head, and sa
       "npm --prefix tools/kore ci",
     );
   });
+
+  it("does not check a file the hook does not format, such as the flag catalog", async () => {
+    const catalog = "infra/catalog/flags.yaml";
+    const { context } = contextWith([catalog], {
+      [`tools/kore/node_modules/.bin/prettier --check ${catalog}`]: {
+        code: 1,
+        stdout: "",
+        stderr: `[warn] ${catalog}`,
+      },
+    });
+    await expect(quickChecksOf(context, VALID_BODY)).resolves.toBeUndefined();
+  });
 });
