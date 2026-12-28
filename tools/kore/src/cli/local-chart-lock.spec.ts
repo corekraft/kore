@@ -6,6 +6,7 @@ import {
   composeChartDelivery,
   composeGoldenPathDelivery,
   composeSuborgDelivery,
+  fetchLocalStartLocks,
   fetchMainChartLock,
   upChartLockDrift,
 } from "../platform/index.js";
@@ -32,6 +33,7 @@ vi.mock("../platform/index.js", () => ({
   composeSuborgDelivery: vi.fn(),
   upChartLockDrift: vi.fn(),
   fetchMainChartLock: vi.fn(),
+  fetchLocalStartLocks: vi.fn(),
 }));
 vi.mock("./flags.js");
 vi.mock("./output.js");
@@ -81,6 +83,9 @@ beforeEach(() => {
   vi.mocked(composeGoldenPathDelivery).mockResolvedValue(delivered);
   vi.mocked(composeSuborgDelivery).mockImplementation(async (repo) => repo);
   vi.mocked(upChartLockDrift).mockResolvedValue([row]);
+  vi.mocked(fetchLocalStartLocks).mockImplementation(
+    async (_repository, _runner, given) => given,
+  );
 });
 
 afterEach(() => {
@@ -102,6 +107,23 @@ test("both locks are composed in order, the chart lock compared with the checkou
   );
   expect(composeSuborgDelivery).toHaveBeenCalledWith(delivered, runner);
   expect(stderr).not.toHaveBeenCalled();
+});
+
+test("the locks the start fetched are the ones composed, not the flags", async () => {
+  vi.mocked(fetchLocalStartLocks).mockResolvedValue({
+    chartLock: "fetched/charts.json",
+    templateLock: "fetched/templates.json",
+  });
+  await up();
+  expect(composeChartDelivery).toHaveBeenCalledWith(
+    repository,
+    "fetched/charts.json",
+  );
+  expect(composeGoldenPathDelivery).toHaveBeenCalledWith(
+    charts,
+    runner,
+    "fetched/templates.json",
+  );
 });
 
 test("a chart lock that differs from the checkout is a warning by default, since running ahead of the last release is normal outside a proof", async () => {
