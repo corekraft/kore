@@ -99,7 +99,11 @@ The count, the end time and the stop belong to the consent, not to a client. All
 
 The service makes the count file for a new consent number only within 60 minutes after the start time of the consent. After that, a missing file refuses each give under that number, for ever.
 
-A repeated request id does not count twice. A new give of the same ticket, for example after a red run, counts again.
+A repeated request id does not count twice. A new give of a ticket that the consent already gave starts no work and counts nothing: the answer is the state that the sandbox holds for it.
+
+The rule counts one ticket once, so that one ticket cannot spend several of the tickets of the consent. The sandbox keeps one record per ticket, so a repeated give gets that record and starts no second run.
+
+A run that ends red (its state is refused, or failed with a code other than WORK_NOT_STARTED) does not run again under its own ticket number. A give of that number returns the red state. To go on, the person to whom the sandbox belongs closes the red ticket with the close route of the sandbox, which needs the flag agent-runtime.ticket-work-repeat. Then the client gives another ticket of the queue under the same consent, and that give counts. With the flag off, the red run stays in the sandbox.
 
 ### Revoke and stop
 
@@ -111,7 +115,7 @@ The call can only stop. No call makes, widens, extends or restarts a consent. A 
 
 The stop takes effect at the next call. From then on agent-runtime refuses every call of each Lanes client under that number, also with a token that is still valid.
 
-The service keeps the stop in the same file as the count of that number. A stop makes the file when it does not exist. The service writes and syncs the stop before it answers stopped. An unreadable file refuses. A restart keeps the stop.
+The service keeps the stop in its own file, `<number>.stop.json`, and also marks it in the count file of that number as `stopped`. The service writes and syncs the stop file first, then sets the mark, and it makes the count file when that file is missing. The service writes and syncs the stop before it answers stopped. A stop refuses every call of each Lanes client under that number: the give, the state and the result. Each call refuses while either the stop file or the mark stands, so a lost stop file alone does not open the consent again, and a lost mark alone does not either. A file that cannot be checked refuses each call. A restart keeps the stop.
 
 The call needs no merge. It needs a token of the person. With Keycloak down, the person gets no new token. Then only a token that the person still holds works, for at most 5 minutes, and only while the service can check it.
 
@@ -129,7 +133,7 @@ The console step alone does not hold. The provider of the platform checks each c
 
 Keycloak gives no new token while the client is off, and an old token lives 5 minutes at most. The console step is a recorded exception to one owner for each resource. The reason: it works in about a minute and needs no merge.
 
-The flag `agent-runtime.ticket-work-lanes` controls the calls of Lanes. It is off. With this flag off, agent-runtime refuses each call of Lanes. The flag `agent-runtime.ticket-work` stops all ticket work. owner-main lets the flag on in kore-nonprod, on the yes of the owner of 2026-12-27. Each other environment needs a new yes of the owner.
+The flag `agent-runtime.ticket-work-lanes` controls the calls of Lanes. It is off. With this flag off, agent-runtime refuses each call of Lanes. The flag `agent-runtime.ticket-work` stops all ticket work. owner-main lets the flag on in kore-nonprod, on the yes of the owner of 2026-12-27. Each other environment needs a new yes of the owner. Outside kore-local the flag stays off until both later steps, the check of who set the queue label and "end not after the sign-in end", are in the code, each with a test.
 
 ### What the service writes
 
@@ -144,7 +148,7 @@ Kore keeps no token and no refresh token of the person. The consent is a record,
 In [agent-runtime does all of GitHub for a marked agent sandbox, and a result reaches kore only after a reader accepts it](../../agent-runtime/decisions/0360-agent-runtime-does-all-of-github-for-a-marked-agent-sandbox-and-a-result-reaches-kore-only-after-a-reader-accepts-it.md), for a ticket that Lanes gives:
 
 - "Its body holds only the number of the ticket": the give of Lanes also sends the sum of the ticket text.
-- "The same number again does not start the work again": a new give of the same ticket starts it again, and it counts. A repeated request id does not.
+- "The same number again does not start the work again": a new give of the same ticket starts no work and counts nothing, with any request id.
 - "The service writes only to a private holding repository": the service writes nothing to GitHub for this result. Lanes takes it, and a reader still reads it before anything is public.
 
 In [The first ticket of a marked agent sandbox is given by its owner and leaves the service only as checked docs files](../../agent-runtime/decisions/0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md):
@@ -190,6 +194,8 @@ The flag goes on only when each of these holds:
 - A test gives with two clients under one number, and agent-runtime refuses the 26th give, whichever client calls.
 - A test shows that agent-runtime refuses a client that the consent does not name.
 - A test shows that after the stop agent-runtime refuses both clients.
+- Outside kore-local, the later step "the check of who set the queue label" is in the code, with a test. Until then, the queue label is not checked for its setter.
+- Outside kore-local, the later step "end not after the sign-in end" is in the code, with a test. Until then, a consent can end after the sign-in of the person in the agent sandbox that it names.
 - A live run on kore-local shows that agent-runtime refuses the 26th give.
 - A live run on kore-local shows the stop: after it, agent-runtime refuses a give with a token from before the stop.
 - One test turned the Keycloak client of each Lanes client off.

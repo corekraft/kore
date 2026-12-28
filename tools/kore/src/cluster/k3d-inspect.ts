@@ -35,3 +35,48 @@ export async function inspectPortMappings(
   }
   return (mappings ?? {}) as PortMappings;
 }
+
+export interface NodeMount {
+  Type?: string;
+  Name?: string;
+  Destination?: string;
+}
+
+export type NodeMounts =
+  { readable: true; mounts: NodeMount[] } | { readable: false; reason: string };
+
+export async function inspectNodeMounts(
+  runner: Runner,
+  node: string,
+): Promise<NodeMounts> {
+  let stdout: string;
+  try {
+    ({ stdout } = await runner.run("docker", ["inspect", node], {
+      capture: true,
+    }));
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return {
+        readable: false,
+        reason: error.result.stderr.trim() || error.message,
+      };
+    }
+    throw error;
+  }
+  let inspected: unknown;
+  try {
+    inspected = JSON.parse(stdout);
+  } catch (error) {
+    throw new Error(
+      `docker inspect ${node} printed unreadable output, not JSON: ${stdout.slice(0, 80)}`,
+      { cause: error },
+    );
+  }
+  if (!Array.isArray(inspected)) {
+    throw new Error(
+      `docker inspect ${node} printed unreadable output: expected a JSON list`,
+    );
+  }
+  const [container] = inspected as { Mounts?: NodeMount[] }[];
+  return { readable: true, mounts: container?.Mounts ?? [] };
+}

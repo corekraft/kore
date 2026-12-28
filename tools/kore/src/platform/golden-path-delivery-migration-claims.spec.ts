@@ -33,6 +33,7 @@ function committed(records: Record<string, object>) {
     if (args[0] === "ls-tree") {
       return Object.keys(records)
         .map((name) => `infra/services/${name}.yaml`)
+        .filter(() => args[4] === "infra/services/")
         .join("\n");
     }
     const name = /infra\/services\/(.*)\.yaml$/.exec(args[1]!)![1]!;

@@ -33,6 +33,8 @@ export function requireBackupRequestHook(env: NodeJS.ProcessEnv): void {
   );
 }
 
+const metricsReadLimitMilliseconds = 5_000;
+
 export function probeStatus(beat: Beat, path: string | undefined): number {
   if (path === "/readyz") {
     return beat.beatWithin(readyLimitMilliseconds) ? 200 : 503;
@@ -123,20 +125,61 @@ export async function watchRequestsUntilStopped(
       "KUBERNETES_SERVICE_HOST is not set, so the request watcher cannot reach the API server: run the request watcher in a pod of the cluster, because Kubernetes sets that variable in every pod",
     );
   }
-  requireBackupRequestHook(env);
+  const watched = requestsWatchedOf(env);
+  if (watched) {
+    requireBackupRequestHook(env);
+  }
   const expected = expectedDatabasesOf(env);
   const beat = createBeat(() => Date.now());
   const probes = await listenForProbes(beat, probePort(env), async () =>
     backupMetricsText(
       expected,
-      await readFreshnessRecords(inClusterApiRequest(env)),
+      await readFreshnessRecords(
+        inClusterApiRequest(env, metricsReadLimitMilliseconds),
+      ),
     ),
   );
   try {
-    await watchRequestsWithin(env, stop.signal, () => beat.beat());
+    if (watched) {
+      await watchRequestsWithin(env, stop.signal, () => beat.beat());
+    } else {
+      await keepBeating(stop.signal, () => beat.beat());
+    }
   } finally {
     await closeProbes(probes);
   }
+}
+
+export function requestsWatchedOf(env: NodeJS.ProcessEnv): boolean {
+  const raw = env["KORE_WATCH_REQUESTS"];
+  if (raw === undefined || raw === "on") {
+    return true;
+  }
+  if (raw === "off") {
+    return false;
+  }
+  throw new Error(
+    `KORE_WATCH_REQUESTS is "${raw}", which is neither on nor off: set it to on while backup-request-hook is on, or to off while it is off`,
+  );
+}
+
+const idleBeatMilliseconds = 30_000;
+
+export function keepBeating(
+  signal: AbortSignal,
+  beat: () => void,
+): Promise<void> {
+  return new Promise((finished) => {
+    if (signal.aborted) {
+      finished();
+      return;
+    }
+    const timer = setInterval(beat, idleBeatMilliseconds);
+    signal.addEventListener("abort", () => {
+      clearInterval(timer);
+      finished();
+    });
+  });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

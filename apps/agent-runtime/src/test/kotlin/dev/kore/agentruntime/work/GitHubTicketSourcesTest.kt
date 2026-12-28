@@ -105,6 +105,13 @@ class GitHubTicketSourcesTest {
     }
 
     @Test
+    fun `gives the names of the labels of the ticket, read in the same answer as its title and body`() {
+        val source = sources(issue = issue(extra = ""","labels":[{"name":"made-up-queue"},{"name":"bug"}]""")).read(7)
+
+        assertEquals(listOf("made-up-queue", "bug"), source.labels)
+    }
+
+    @Test
     fun `reads the issue and the commit from the API host and the zip from the source host`() {
         val archive = zipOf(mapOf("$TOP/docs/a.md" to ByteArray(1)))
         val asked = mutableListOf<String>()

@@ -60,11 +60,17 @@ test("with the flag on, the local render makes the user config whose check reads
 
 test("with the flag on, the Job mounts the local CA bundle, and every curl of the check trusts it and never skips the certificate check", async () => {
   const text = await renderLocal(true);
-  expect(text).toMatch(/- name: local-ca\n\s+configMap:\n\s+name: "kore-local-ca"/);
+  expect(text).toMatch(
+    /- name: local-ca\n\s+configMap:\n\s+name: "kore-local-ca"/,
+  );
   expect(text).toMatch(/mountPath: \/local-ca\n\s+readOnly: true/);
-  expect(text).toContain('    CA="/local-ca/bundle.crt"');
+  expect(text).toContain(
+    "    cat /etc/ssl/certs/ca-certificates.crt /local-ca/bundle.crt > /tmp/ca.crt",
+  );
+  expect(text).toContain("    CA=/tmp/ca.crt");
   const curls = text.split("\n").filter((line) => line.includes("curl "));
   expect(curls.length).toBeGreaterThan(0);
   expect(curls.filter((line) => !line.includes("--cacert"))).toEqual([]);
   expect(text).not.toMatch(/curl[^\n]* (-k|--insecure)\b/);
+  expect("    curl -k https://x").toMatch(/curl[^\n]* (-k|--insecure)\b/);
 });

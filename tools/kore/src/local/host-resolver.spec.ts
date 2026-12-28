@@ -99,7 +99,7 @@ test("with no terminal nothing is asked, the work still completes, and the next 
   vi.mocked(ensureResolver).mockResolvedValue({
     status: "skipped",
     path: resolverPath,
-    next: "no terminal to ask on, so the file was not installed; run kore dns install --environment local",
+    next: "no terminal to ask on, so the file was not installed; a start without a terminal is complete without it. Only to make kore.internal names resolve on this machine, run kore dns install --environment local in a terminal",
   });
   const { runner } = fakeRunner();
 
@@ -117,7 +117,7 @@ test("with no terminal nothing is asked, the work still completes, and the next 
   );
   expect(calls).toEqual(["up"]);
   expect(stderr).toEqual([
-    "next: no terminal to ask on, so the file was not installed; run kore dns install --environment local\n",
+    "next: no terminal to ask on, so the file was not installed; a start without a terminal is complete without it. Only to make kore.internal names resolve on this machine, run kore dns install --environment local in a terminal\n",
   ]);
 });
 

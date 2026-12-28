@@ -48,6 +48,7 @@ const runtimeNames = [
   "ensureClosedAdmissionGate",
   "envOption",
   "fetchCharts",
+  "fetchLocalStartLocks",
   "fetchMainChartLock",
   "fetchNewestMainChartLock",
   "goldenPathArgs",

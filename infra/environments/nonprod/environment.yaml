@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "environment-records-stage": false,
       "agent-runtime-images": false,
       "secret-reference-kind": false,
       "egress-credential-provider": false,
@@ -77,7 +78,9 @@
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": true,
       "agent-runtime-operator-client": true,
+      "agent-nonprod-lane-client": false,
       "agent-runtime-owner-client": true,
+      "lanes-token-scopes": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
@@ -186,6 +189,8 @@
         ["infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml"],
       "kore-local-tls":
         ["infra/environments/nonprod/values/kore-local-tls.yaml"],
+      "kore-signin-test-user":
+        ["infra/environments/nonprod/values/signin-test-user.yaml"],
       "kore-platform-keycloak":
         ["infra/environments/nonprod/values/platform-keycloak.yaml"],
       "kore-image-policy":

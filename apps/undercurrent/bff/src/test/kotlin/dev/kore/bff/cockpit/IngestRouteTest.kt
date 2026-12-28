@@ -11,6 +11,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import java.io.File
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 
 private fun allWell(): ObjectNode = fixtureSnapshot("all-well")
@@ -179,4 +180,60 @@ class IngestRouteTest :
                 appender.posts.shouldBeEmpty()
             }
         }
+
+        describe("IngestRoute.post with a platform card that no plan names") {
+            it(
+                "refuses a card whose name holds a home-directory path with 422 and stores nothing"
+            ) {
+                val appender = RecordingAppender()
+                val snapshot = allWell().withPlatformCard(name = "/home/agent/card")
+
+                val result = IngestRoute(appender).post(snapshot)
+
+                result shouldBe IngestResult.Redacted(listOf("/services/1/name"))
+                result.httpStatus shouldBe 422
+                appender.posts.shouldBeEmpty()
+            }
+
+            it(
+                "refuses a card whose feature holds a home-directory path with 422 and stores nothing"
+            ) {
+                val appender = RecordingAppender()
+                val snapshot =
+                    allWell().withPlatformCard(name = "Flagger", feature = "/home/agent/f")
+
+                val result = IngestRoute(appender).post(snapshot)
+
+                result shouldBe IngestResult.Redacted(listOf("/services/1/features/0/name"))
+                appender.posts.shouldBeEmpty()
+            }
+
+            it("refuses a card with an e-mail sign in its name when the text check is on") {
+                val appender = RecordingAppender()
+                val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val snapshot = allWell().withPlatformCard(name = "Flagger for someone@example")
+
+                val result = IngestRoute(appender, check).post(snapshot)
+
+                (result as IngestResult.Redacted).pointers shouldBe listOf("/services/1/name")
+                appender.posts.shouldBeEmpty()
+            }
+        }
     })
+
+private fun ObjectNode.withPlatformCard(
+    name: String,
+    feature: String = "new-search",
+): ObjectNode = also {
+    val card =
+        ObjectMapper()
+            .readTree(
+                """{"name":"$name","ideas":[],"features":[{"name":"$feature","group":null,""" +
+                    """"cells":{"kore-nonprod":{"cell":"off","since":null,"reason":null}},""" +
+                    """"asOf":"2026-12-16T10:00:00Z","subjectKey":"flagger:flag:new-search",""" +
+                    """"lastChange":null,"aliases":[]}],"uptime":{"kore-nonprod":{"state":"unknown",""" +
+                    """"lastRecord":null,"strip":[],"worstDay":null,"deploys":null,""" +
+                    """"asOf":"2026-12-16T10:00:00Z"}}}"""
+            )
+    (it.get("services") as ArrayNode).add(card)
+}

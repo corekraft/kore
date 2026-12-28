@@ -37,7 +37,7 @@ export async function ensureResolver(
     return {
       status: "skipped",
       path: target.path,
-      next: `no terminal to ask on, so ${target.path} was not installed; run kore dns install --environment ${environment.name} in a terminal to make ${target.zone} names resolve`,
+      next: `no terminal to ask on, so ${target.path} was not installed; a start without a terminal is complete without it. Only to make ${target.zone} names resolve on this machine, run kore dns install --environment ${environment.name} in a terminal`,
     };
   }
   const ask = options.confirm;

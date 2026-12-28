@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: The hand-posted lanes take the 65536-byte cap of the snapshot before the lane subjects, and a lane subject turns grey after ninety minutes without a report.
 date: 2026-12-28
 last-verified: 2026-12-28
