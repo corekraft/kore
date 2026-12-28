@@ -141,6 +141,13 @@ export async function closeBootstrapLogin(
     await createAccount(context, runner);
   }
   const removal = await removeOpenBaoBootstrapLogin(repository, runner);
+  if (removal.status === "paused") {
+    return {
+      happened: "pause",
+      result: "paused",
+      message: `close removed nothing. ${removal.message}`,
+    };
+  }
   return {
     happened: "close",
     result: removal.status === "removed" ? "removed" : "not proved",

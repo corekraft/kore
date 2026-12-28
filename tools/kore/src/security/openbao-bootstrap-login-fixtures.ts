@@ -1,6 +1,12 @@
 import { vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
+import {
+  operatorLoginPath,
+  pathOfReadKey,
+  readKeysOf,
+  repoRoot,
+} from "./openbao-bootstrap-removal-fixtures.js";
 
 export const loginToken = "made-up-login-token-123";
 
@@ -15,6 +21,7 @@ export interface ClusterState {
   mountPresent: boolean;
   ordinaryOk: boolean;
   policyEnded: boolean;
+  missingPaths: string[];
 }
 
 function ok(stdout: string): RunResult {
@@ -40,7 +47,11 @@ function ordinaryLines(state: ClusterState): string {
   ].join("\n");
 }
 
-function removalLines(state: ClusterState): string {
+function readLines(reads: string[], missing: string[]): string[] {
+  return reads.map((key) => `${key}=${missing.includes(key) ? "2" : "0"}`);
+}
+
+function removalLines(state: ClusterState, script: string): string {
   if (!state.mountPresent) {
     return ["login_code=2", `login_message=${refusedMessage}`].join("\n");
   }
@@ -51,10 +62,22 @@ function removalLines(state: ClusterState): string {
       `sanitized_message=${deniedSanitizedMessage}`,
     ].join("\n");
   }
+  const reads = readKeysOf(script);
+  const missing = reads.filter((key) =>
+    state.missingPaths.includes(pathOfReadKey(key)),
+  );
+  if (missing.length > 0) {
+    return [
+      "login_code=0",
+      "sanitized_code=0",
+      ...readLines(reads, missing),
+    ].join("\n");
+  }
   state.mountPresent = false;
   return [
     "login_code=0",
     "sanitized_code=0",
+    ...readLines(reads, []),
     "mount_code=0",
     "seal_code=0",
     "old_code=2",
@@ -70,6 +93,7 @@ export function clusterWith(initial: Partial<ClusterState> = {}) {
     mountPresent: true,
     ordinaryOk: true,
     policyEnded: false,
+    missingPaths: [],
     ...initial,
   };
   const run = vi.fn<Runner["run"]>(async (_command, args) => {
@@ -98,7 +122,7 @@ export function clusterWith(initial: Partial<ClusterState> = {}) {
       return ok(
         script.includes("auth/kubernetes/login")
           ? ordinaryLines(state)
-          : removalLines(state),
+          : removalLines(state, script),
       );
     }
     return ok("");
@@ -111,12 +135,13 @@ export function openBaoRepository(
   features: Record<string, boolean> = { openbao: true },
 ): Repository {
   return {
-    root: "/repo",
+    root: repoRoot,
     environment: {
       name,
       provider: "managed",
       kubeContext: "kore-nonprod",
       features,
+      componentValues: { openbao: [operatorLoginPath] },
     },
   } as unknown as Repository;
 }

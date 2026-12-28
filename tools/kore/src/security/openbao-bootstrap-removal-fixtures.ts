@@ -1,8 +1,14 @@
+import { fileURLToPath } from "node:url";
 import { vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
 export const loginToken = "made-up-login-token-123";
+
+export const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
+
+export const operatorLoginPath =
+  "infra/environments/nonprod/values/openbao-operator-login.yaml";
 
 export const refusedMessage =
   "Error writing data to auth/bootstrap/login: Error making API request. Code: 403. Errors: * permission denied";
@@ -29,6 +35,20 @@ const defaults: Record<string, string> = {
   ordinary_message: "",
 };
 
+export function readKeysOf(script: string): string[] {
+  return [...script.matchAll(/echo "((?:role|policy)_.+?_code)=/g)].map(
+    (match) => match[1] ?? "",
+  );
+}
+
+export function pathOfReadKey(key: string): string {
+  const name = key.replace(/_code$/, "");
+  if (name.startsWith("role_")) {
+    return `auth/kubernetes/role/${name.slice("role_".length)}`;
+  }
+  return `sys/policies/acl/${name.slice("policy_".length)}`;
+}
+
 export function runnerWith(
   overrides: Record<string, string> = {},
   options: { accountPresent?: boolean } = {},
@@ -45,9 +65,12 @@ export function runnerWith(
     }
     if (args.includes("exec")) {
       const script = String(args.at(-1) ?? "");
+      const reads = readKeysOf(script)
+        .filter((key) => !(key in states))
+        .map((key) => `${key}=0`);
       const output = script.includes("auth/kubernetes/login")
         ? ordinaryLines
-        : lines;
+        : [...lines, ...reads];
       return { stdout: `${output.join("\n")}\n`, stderr: "", code: 0 };
     }
     if (args.includes("serviceaccount") && args.includes("get")) {
@@ -66,8 +89,13 @@ export function runnerWith(
 
 export function repository(kubeContext: string | undefined): Repository {
   return {
-    root: "/repo",
-    environment: { name: "local", provider: "k3d", kubeContext },
+    root: repoRoot,
+    environment: {
+      name: "local",
+      provider: "k3d",
+      kubeContext,
+      componentValues: { openbao: [operatorLoginPath] },
+    },
   } as unknown as Repository;
 }
 

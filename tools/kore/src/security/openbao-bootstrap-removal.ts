@@ -11,6 +11,7 @@ import {
   ordinaryScript,
   removalScript,
 } from "./openbao-bootstrap-removal-scripts.js";
+import { loginNamesOf } from "./openbao-bootstrap-names.js";
 import {
   isDenied,
   noAnswer,
@@ -29,7 +30,7 @@ const recoveryRunbook =
 const policyEndedMessage = `The bootstrap policy has ended, 8 hours after the setup. The setup works. The mount \`bootstrap\` stays, and its login has no right any more. The recovery shares can remove it, as [the runbook](${recoveryRunbook}) says. Do not install again. Nothing is removed by this run.`;
 
 export interface BootstrapRemovalOutcome {
-  status: "removed" | "not-removed-by-this-run";
+  status: "removed" | "not-removed-by-this-run" | "paused";
   message: string;
 }
 
@@ -131,16 +132,48 @@ function requireSecondLoginRefused(states: States): void {
   }
 }
 
-function readRemoval(states: States): "removed" | "login-denied" {
+type Verdict =
+  | { kind: "removed" }
+  | { kind: "login-denied" }
+  | { kind: "missing"; paths: string[] };
+
+function missingReads(states: States): string[] {
+  const paths: string[] = [];
+  for (const key of states.keys()) {
+    const match = /^(role|policy)_(.+)_code$/.exec(key);
+    if (match === null) {
+      continue;
+    }
+    const name = match[2] ?? "";
+    const path =
+      match[1] === "role"
+        ? `auth/kubernetes/role/${name}`
+        : `sys/policies/acl/${name}`;
+    const code = stateOf(states, key);
+    if (code === undefined) {
+      throw noAnswer(`The read of ${path}`);
+    }
+    if (code !== "0") {
+      paths.push(path);
+    }
+  }
+  return paths;
+}
+
+function readRemoval(states: States): Verdict {
   if (requireLogin(states) === "login-denied") {
-    return "login-denied";
+    return { kind: "login-denied" };
   }
   requirePolicyLive(states);
+  const paths = missingReads(states);
+  if (paths.length > 0) {
+    return { kind: "missing", paths };
+  }
   requireMountDisabled(states);
   requireSealReads(states);
   requireOldTokenRefused(states);
   requireSecondLoginRefused(states);
-  return "removed";
+  return { kind: "removed" };
 }
 
 export async function ordinaryStates(
@@ -187,18 +220,25 @@ export async function removeOpenBaoBootstrapLogin(
     { serviceAccount: account, namespace, audience, duration: "900s" },
     runner,
   );
-  const states = await runInPod(context, removalScript, token, runner);
-  let verdict: "removed" | "login-denied";
+  const names = await loginNamesOf(repository.root, repository.environment);
+  const states = await runInPod(context, removalScript(names), token, runner);
+  let verdict: Verdict;
   try {
     verdict = readRemoval(states);
   } catch (failure) {
     await removeAccount(context, runner);
     throw failure;
   }
-  if (verdict === "login-denied") {
+  if (verdict.kind === "login-denied") {
     return ordinaryLoginReading(context, runner);
   }
   await removeAccount(context, runner);
+  if (verdict.kind === "missing") {
+    return {
+      status: "paused",
+      message: `The login cannot read ${verdict.paths.join(", ")}. Nothing is disabled, so the mount bootstrap stays. Make each named path exist, then run kore openbao-bootstrap close again.`,
+    };
+  }
   return {
     status: "removed",
     message:
