@@ -101,7 +101,7 @@ export function hostList(hosts: unknown): string[] {
   return ["--set-json", `egress.hosts=${JSON.stringify(hosts)}`];
 }
 
-export async function rendered(values: string[] = []): Promise<Manifest[]> {
+export async function renderText(values: string[] = []): Promise<string> {
   const { stdout } = await run("helm", [
     "template",
     "kore-agent-substrate",
@@ -112,7 +112,11 @@ export async function rendered(values: string[] = []): Promise<Manifest[]> {
     "caller.namespace=agent-runtime",
     ...values,
   ]);
-  return documents(stdout);
+  return stdout;
+}
+
+export async function rendered(values: string[] = []): Promise<Manifest[]> {
+  return documents(await renderText(values));
 }
 
 export async function upstream(): Promise<Manifest[]> {

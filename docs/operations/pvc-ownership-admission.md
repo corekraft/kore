@@ -90,13 +90,13 @@ time, in its own pull request, as [A repeatable constraint promotion and rollbac
 4. **The constraint is promoted by a reviewed edit.** In a pull request, change
    `enforcementAction: dryrun` to `enforcementAction: deny` in
    `infra/charts/kore-pvc-ownership/templates/korepvcownership.yaml`. Run
-   `mise run test-gatekeeper` and `mise run validate`, then apply with
-   `kore platform up --environment <name>`.
+   `mise run test-gatekeeper` and `mise run validate`. Then merge it. Then follow
+   [Where Argo CD owns the constraint](policy-changes.md#where-argo-cd-owns-the-constraint).
 5. **Verify.** `kore platform status --environment <name>` must stay ready, and
    `kore app up <name> --environment <name>` must succeed for each application.
 
 **Rollback.** Revert the promotion pull request, or set `enforcementAction` back
-to `dryrun`, then run `kore platform up` and `kore platform status` as above.
+to `dryrun`. Then apply it as in step 4, and run `kore platform status` as above.
 
 This change ran no live audit: the cluster was not reachable from the writer's
 environment. Its evidence is the gator suite (`mise run test-gatekeeper`), the

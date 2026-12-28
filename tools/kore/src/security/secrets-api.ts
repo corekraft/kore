@@ -4,6 +4,11 @@ import {
   type FirstValueFactsPort,
 } from "./secrets-first-value-gate.js";
 import { SECRETS_API_FLAG } from "./secrets-openbao-store.js";
+import {
+  isReservedName,
+  reservedServiceRefusal,
+  reservedSuborgRefusal,
+} from "./secrets-token-request.js";
 
 export type SecretRole = "read" | "write";
 
@@ -152,6 +157,9 @@ async function writeSecret(
       error: `The service and name must be lower-case letters, digits and hyphens, such as billing/api-key. Rename ${service}/${name}.`,
     });
   }
+  if (isReservedName(service)) {
+    return reply(deps, request, 400, { error: reservedServiceRefusal });
+  }
   const value = parseValue(request.body);
   if (value === undefined) {
     return reply(deps, request, 400, {
@@ -207,6 +215,11 @@ export async function handleSecretsRequest(
   const refused = await checkCaller(request, route, deps);
   if (refused !== undefined) {
     return refused;
+  }
+  if (isReservedName(route.suborg)) {
+    return reply(deps, request, 400, {
+      error: reservedSuborgRefusal(route.suborg),
+    });
   }
   if (route.kind === "list") {
     return reply(deps, request, 200, {

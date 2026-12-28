@@ -11,14 +11,19 @@ private val LINE_BREAKS = setOf('\r'.code.toByte(), '\n'.code.toByte())
 class FetchTicket {
     private val lock = Any()
     private var open = true
+    private var written = false
 
-    fun close() {
-        synchronized(lock) { open = false }
+    fun close(): Boolean = synchronized(lock) {
+        open = false
+        written
     }
 
     fun write(writeLine: (String) -> Unit, line: String) {
         synchronized(lock) {
-            if (open) writeLine(line)
+            if (open) {
+                writeLine(line)
+                written = true
+            }
         }
     }
 }
@@ -97,7 +102,14 @@ class CredentialProvider(
             )
         }
 
-        val bytes = port("SecretStore", deadline) { store.read(uri.suborg, uri.grantName, deadline) }
+        val stored = port("SecretStore", deadline) { store.read(uri.suborg, uri.grantName, deadline) }
+        if (deadline.passed()) {
+            throw Outage(
+                "the store answered after the fetch reached its time limit",
+                "Retry the fetch. The whole fetch has a time limit of 3.5 seconds.",
+            )
+        }
+        val bytes = stored
             ?: throw Refusal(
                 "the secret store holds no value for grant ${uri.grantName} in suborg ${uri.suborg}",
                 "Write the value through the secrets API of the Secrets product.",
@@ -162,8 +174,8 @@ class CredentialProvider(
         var grantName = "none"
 
         fun line(outcome: String): String =
-            "credential decision sandboxId=$sandboxId workerIdentityId=$workerIdentityId " +
-                "suborg=$suborg grant=$grantName result=$outcome"
+            "credential decision sandboxId=${escaped(sandboxId)} workerIdentityId=${escaped(workerIdentityId)} " +
+                "suborg=${escaped(suborg)} grant=${escaped(grantName)} result=$outcome"
     }
 }
 
@@ -192,8 +204,18 @@ private fun outcomeOf(result: FetchResult): String = when (result) {
     is FetchResult.Unavailable -> "unavailable reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
 }
 
-private fun escaped(text: String): String =
-    text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+internal fun escaped(text: String): String = buildString {
+    for (char in text) {
+        when {
+            char == '\\' -> append("\\\\")
+            char == '"' -> append("\\\"")
+            char == '\n' -> append("\\n")
+            char == '\r' -> append("\\r")
+            char.isISOControl() -> append("\\u").append("%04x".format(char.code))
+            else -> append(char)
+        }
+    }
+}
 
 private fun checkName(value: String, what: String): String {
     if (!NAME_FORM.matches(value)) {

@@ -155,26 +155,18 @@ test.each([
   expect(fake.live.size).toBe(0);
 });
 
-test("leaves one person at most when a run stops, and removes it on the next run", async () => {
+test("removes the person and the saved state when a run stops at the rollout, so the next run has none to remove", async () => {
   const { state, fake } = await startRun();
 
   await stopAtRollout(state, fake);
-  expect(fake.live.size).toBe(1);
+  expect(fake.removed).toEqual(["subject-1"]);
+  expect(await readdir(state)).toEqual([]);
 
   await run(state, fake);
 
+  expect(fake.removed).toEqual(["subject-1", "subject-2"]);
   expect(fake.peak()).toBe(1);
   expect(fake.live.size).toBe(0);
-});
-
-test("leaves the state directory with only the state file while a run is stopped, and empty after it", async () => {
-  const { state, fake } = await startRun();
-
-  await stopAtRollout(state, fake);
-  expect(await readdir(state)).toEqual([stateFileName]);
-
-  await run(state, fake);
-
   expect(await readdir(state)).toEqual([]);
 });
 

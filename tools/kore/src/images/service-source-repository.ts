@@ -6,6 +6,7 @@ export interface ServiceSourceRepository {
   file: string;
   repository: string;
   signingRepository: string;
+  declaresFrontend: boolean;
 }
 
 const repositoryPattern = /^github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
@@ -46,8 +47,13 @@ async function sourceRepositoryOf(
   contents: string,
 ): Promise<ServiceSourceRepository> {
   const record = (await parseRecord(file, contents)) as {
-    spec?: { repository?: unknown; signingRepository?: unknown };
+    spec?: {
+      repository?: unknown;
+      signingRepository?: unknown;
+      components?: unknown;
+    };
   } | null;
+  const declaresFrontend = declaresFrontendOf(record?.spec?.components);
   const repository = record?.spec?.repository;
   if (typeof repository !== "string" || !repositoryPattern.test(repository)) {
     throw new Error(
@@ -56,7 +62,12 @@ async function sourceRepositoryOf(
   }
   const signingRepository = record?.spec?.signingRepository;
   if (signingRepository === undefined) {
-    return { file, repository, signingRepository: repository };
+    return {
+      file,
+      repository,
+      signingRepository: repository,
+      declaresFrontend,
+    };
   }
   if (
     typeof signingRepository !== "string" ||
@@ -66,7 +77,16 @@ async function sourceRepositoryOf(
       `Service record ${file} has no spec.signingRepository of the form ${repositoryForm}; set spec.signingRepository to the repository that signs the app's images in that form, or remove the field so the signing repository is spec.repository`,
     );
   }
-  return { file, repository, signingRepository };
+  return { file, repository, signingRepository, declaresFrontend };
+}
+
+function declaresFrontendOf(components: unknown): boolean {
+  if (components === undefined) {
+    return true;
+  }
+  return typeof components === "object" && components !== null
+    ? "frontend" in components
+    : true;
 }
 
 export async function readServiceSourceRepository(
