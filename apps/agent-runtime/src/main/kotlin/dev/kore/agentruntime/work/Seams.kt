@@ -11,6 +11,8 @@ class TicketSource(
 
 fun interface TicketSources {
     fun read(ticket: Int): TicketSource
+
+    fun readFromTicketFiles(ticket: Int): TicketSource = read(ticket)
 }
 
 class TicketNotUsable : RuntimeException()
@@ -19,7 +21,7 @@ class OwnerLoginNotSet : RuntimeException()
 
 class SourceUnreadable(message: String? = null, val retry: Boolean = true) : RuntimeException(message)
 
-class SourceTooLarge : RuntimeException()
+class SourceTooLarge(val files: Boolean = false) : RuntimeException()
 
 sealed interface RelayState {
     data object Working : RelayState
@@ -42,9 +44,13 @@ interface WorkRelay {
         sandbox: String,
         ticket: String,
         archive: ByteArray,
+        run: Int = 1,
     ): RelayState
 
-    fun read(sandbox: String): RelayState?
+    fun read(
+        sandbox: String,
+        run: Int = 1,
+    ): RelayState?
 }
 
 class RelayFailed : RuntimeException()
@@ -60,12 +66,15 @@ data class WorkStatus(
     val state: WorkState,
     val code: String?,
     val digest: String?,
+    val path: String? = null,
 )
 
 interface TicketWork {
     fun call(
         sandbox: String,
         ticket: Int,
+        files: Boolean = false,
+        furtherTickets: Boolean = false,
     ): WorkStatus
 
     fun resultBytes(sandbox: String): ByteArray
@@ -75,7 +84,9 @@ class SandboxRefusesWork : RuntimeException()
 
 class SecretInResult : RuntimeException()
 
-class WorkBusy : RuntimeException()
+class WorkBusy(val furtherTicket: Boolean = false) : RuntimeException()
+
+class WorkTicketTaken : RuntimeException()
 
 class WorkRecordUnreadable : RuntimeException()
 

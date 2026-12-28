@@ -23,24 +23,23 @@ const AGE_ARGUMENTS = [
 const ARMORED =
   "-----BEGIN AGE ENCRYPTED FILE-----\nFAKE\n-----END AGE ENCRYPTED FILE-----\n";
 
-function runnerThatAnswers(stdout: string): Runner {
-  return {
-    run: vi.fn().mockResolvedValue({ stdout, stderr: "", code: 0 }),
-  };
+function ageThatAnswers(stdout: string): { runner: Runner; run: unknown } {
+  const run = vi.fn().mockResolvedValue({ stdout, stderr: "", code: 0 });
+  return { runner: { run }, run };
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   exportArgs.ageArguments.mockReturnValue(AGE_ARGUMENTS);
 });
 
 test("encrypts the snapshot to each recipient through age, and returns the armored text", async () => {
-  const runner = runnerThatAnswers(ARMORED);
+  const { runner, run } = ageThatAnswers(ARMORED);
 
   const text = await encryptSnapshot(runner, RECIPIENTS, SNAPSHOT);
 
   expect(exportArgs.ageArguments).toHaveBeenCalledWith(RECIPIENTS);
-  expect(runner.run).toHaveBeenCalledWith("age", AGE_ARGUMENTS, {
+  expect(run).toHaveBeenCalledWith("age", AGE_ARGUMENTS, {
     capture: true,
     inputBytes: SNAPSHOT,
   });
@@ -52,18 +51,17 @@ test("refuses an incomplete snapshot before age runs, so nothing is encrypted", 
   checks.assertCompleteSnapshot.mockImplementation(() => {
     throw new Error("OpenBao returned a snapshot with no raft/snapshot");
   });
-  const runner = runnerThatAnswers(ARMORED);
+  const { runner, run } = ageThatAnswers(ARMORED);
 
   await expect(encryptSnapshot(runner, RECIPIENTS, SNAPSHOT)).rejects.toThrow(
     "OpenBao returned a snapshot with no raft/snapshot",
   );
-  expect(runner.run).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
 });
 
 test("a failing age run rejects with its error, and returns no text", async () => {
-  const runner: Runner = {
-    run: vi.fn().mockRejectedValue(new Error("age exited with code 1")),
-  };
+  const run = vi.fn().mockRejectedValue(new Error("age exited with code 1"));
+  const runner: Runner = { run };
 
   await expect(encryptSnapshot(runner, RECIPIENTS, SNAPSHOT)).rejects.toThrow(
     "age exited with code 1",
@@ -75,7 +73,7 @@ test("refuses age output that is not armored, and returns no text", async () => 
   checks.assertArmoredAge.mockImplementation(() => {
     throw new Error("age returned output that is not armored");
   });
-  const runner = runnerThatAnswers("plain bytes, not age armor");
+  const { runner } = ageThatAnswers("plain bytes, not age armor");
 
   await expect(encryptSnapshot(runner, RECIPIENTS, SNAPSHOT)).rejects.toThrow(
     "age returned output that is not armored",
