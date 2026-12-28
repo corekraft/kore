@@ -25,7 +25,9 @@ for workflow in "${workflows[@]}"; do
       | jq -r --arg head "$head" '.workflow_runs[] | select(.head_sha != $head) | .id' \
       | while read -r run; do
           echo "Cancel run $run of $workflow: an older head of the release pull request is replaced by $head."
-          gh run cancel "$run"
+          if ! gh run cancel "$run"; then
+            echo "::warning::gh run cancel refused run $run of $workflow. The run may still run beside the checks of $head; cancel it by hand if it does."
+          fi
         done
   done
 done

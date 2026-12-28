@@ -104,6 +104,7 @@ const FAKE_GH = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$FAKE_LOG"
 case "$1" in
   pr) printf '%s\\n' "$FAKE_PRS" ;;
+  run) if [ "$FAKE_CANCEL_FAILS" = 1 ]; then exit 1; fi ;;
   api)
     case "$*" in
       *status=queued*) printf '%s\\n' "$FAKE_OLD_RUNS" ;;
@@ -344,6 +345,19 @@ describe("the release checks start script", () => {
     expect(run.status, run.stderr).toBe(0);
     expect(run.calls).toContain("run cancel 11");
     expect(run.calls).not.toContain("run cancel 12");
+  });
+
+  it("a refused cancel prints a warning and still starts both workflows", () => {
+    const run = start({
+      FAKE_CANCEL_FAILS: "1",
+      FAKE_OLD_RUNS: JSON.stringify({
+        workflow_runs: [{ id: 11, head_sha: OLD }],
+      }),
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain("::warning::gh run cancel refused run 11");
+    expect(run.calls).toContain(`workflow run check.yml --ref ${BRANCH}`);
+    expect(run.calls).toContain(`workflow run integration.yml --ref ${BRANCH}`);
   });
 
   it("starts no run of a workflow that already runs on the head", () => {
