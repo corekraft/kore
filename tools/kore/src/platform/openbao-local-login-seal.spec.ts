@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import type { Runner, RunResult } from "../runtime/index.js";
+import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import { ProofCalls } from "./openbao-local-login-calls.js";
 import { SealKey } from "./openbao-local-login-seal.js";
 
@@ -19,7 +19,11 @@ function nodeWith(answer: (call: Call) => RunResult): {
     run: vi.fn(async (command: string, args: readonly string[]) => {
       const call: Call = { command, args };
       calls.push(call);
-      return answer(call);
+      const result = answer(call);
+      if (result.code !== 0) {
+        throw new CommandError(command, args, result);
+      }
+      return result;
     }),
   } as unknown as Runner;
   return { seal: new SealKey(new ProofCalls(runner)), calls };

@@ -95,6 +95,27 @@ describe("LocalLoginProof", () => {
   });
 });
 
+describe("LocalLoginProof: the values files", () => {
+  test("installs the five values files of the release, in the release order", async () => {
+    const { runner, calls } = cluster();
+    const { deps } = depsFor(runner);
+
+    await new LocalLoginProof(deps).run();
+
+    const install = calls.find(isHelmUpgrade);
+    const values = (install?.args ?? []).flatMap((arg, index, args) =>
+      args[index - 1] === "--values" ? [arg] : [],
+    );
+    expect(values).toEqual([
+      "/repo/infra/environments/common/values/openbao.yaml",
+      "/repo/infra/environments/common/values/openbao-auth-delegator.yaml",
+      "/repo/infra/environments/common/values/openbao-memory-seal.yaml",
+      "/repo/infra/environments/local/values/openbao-server-config.yaml",
+      "/repo/infra/environments/local/values/openbao-operator-login.yaml",
+    ]);
+  });
+});
+
 describe("LocalLoginProof: the seal key", () => {
   test("makes the seal key on the node before the install, and makes no Kubernetes Secret", async () => {
     const { runner, calls } = cluster();

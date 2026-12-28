@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Runner, RunResult } from "../runtime/index.js";
+import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import type { ProofDeps } from "./openbao-local-login-proof.js";
 
 export type Options = Parameters<Runner["run"]>[2];
@@ -19,6 +19,8 @@ export interface Scenario {
   planDeletes?: boolean;
   leaseSeconds?: number;
   sealedForever?: boolean;
+  loginFailure?: { stderr: string; code: number };
+  refusalAfterRemoval?: string;
 }
 
 type Answer = (call: Call) => RunResult | Promise<RunResult>;
@@ -66,6 +68,23 @@ function forwardUntilAbort(options: Options): Promise<RunResult> {
   });
 }
 
+function loginAnswer(scenario: Scenario, removed: boolean): RunResult {
+  if (removed) {
+    return fail(scenario.refusalAfterRemoval ?? "permission denied", 2);
+  }
+  if (scenario.loginFailure !== undefined) {
+    return fail(scenario.loginFailure.stderr, scenario.loginFailure.code);
+  }
+  return ok(
+    JSON.stringify({
+      auth: {
+        client_token: token,
+        lease_duration: scenario.leaseSeconds ?? 900,
+      },
+    }),
+  );
+}
+
 function setupRules(scenario: Scenario, state: { removed: boolean }): Rule[] {
   return [
     [(call) => call.command === "git", () => ok(`${commit}\n`)],
@@ -88,17 +107,7 @@ function setupRules(scenario: Scenario, state: { removed: boolean }): Rule[] {
     [includes("create token"), () => ok(`${jwt}\n`)],
     [
       includes("auth/bootstrap/login"),
-      () =>
-        state.removed
-          ? fail("no handler for route", 2)
-          : ok(
-              JSON.stringify({
-                auth: {
-                  client_token: token,
-                  lease_duration: scenario.leaseSeconds ?? 900,
-                },
-              }),
-            ),
+      () => loginAnswer(scenario, state.removed),
     ],
     [includes("kube-root-ca.crt"), () => ok("ca-public-pem")],
     [includes("port-forward"), (call) => forwardUntilAbort(call.options)],
@@ -144,7 +153,11 @@ export function cluster(scenario: Scenario = {}): Cluster {
         const call: Call = { command, args, input: options?.input, options };
         calls.push(call);
         const rule = rules.find(([matches]) => matches(call));
-        return rule ? rule[1](call) : ok();
+        const result = rule ? await rule[1](call) : ok();
+        if (result.code !== 0) {
+          throw new CommandError(command, args, result);
+        }
+        return result;
       },
     ),
   } as unknown as Runner;
@@ -167,6 +180,7 @@ export function depsFor(
       sleep: vi.fn(async () => undefined),
       remove: vi.fn(async () => undefined),
       waitForPort: vi.fn(async () => undefined),
+      portListens: vi.fn(async () => false),
       ...overrides,
     },
   };

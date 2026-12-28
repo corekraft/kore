@@ -24,10 +24,12 @@ export const chart = {
   name: "openbao",
   version: "0.30.8",
 };
+export const expectedClusterName = "kore-local";
 export const installValues = [
   "infra/environments/common/values/openbao.yaml",
   "infra/environments/common/values/openbao-auth-delegator.yaml",
-  "infra/environments/local/values/openbao.yaml",
+  "infra/environments/common/values/openbao-memory-seal.yaml",
+  "infra/environments/local/values/openbao-server-config.yaml",
   "infra/environments/local/values/openbao-operator-login.yaml",
 ];
 export const serverAddress = "http://127.0.0.1:8200";

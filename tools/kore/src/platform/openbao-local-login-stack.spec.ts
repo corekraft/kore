@@ -1,7 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
-import type { Runner, RunResult } from "../runtime/index.js";
+import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import { ProofCalls } from "./openbao-local-login-calls.js";
-import { applyVaultStack } from "./openbao-local-login-stack.js";
+import {
+  applyVaultStack,
+  type StackOptions,
+} from "./openbao-local-login-stack.js";
 
 interface Recorded {
   line: string;
@@ -25,32 +28,70 @@ function planJson(actions: string[][]): string {
   });
 }
 
-function stackWith(plan: Plan): { runner: Runner; recorded: Recorded[] } {
+function answer(line: string, plan: Plan): RunResult {
+  if (line.includes("get configmap")) {
+    return ok("ca-pem\n");
+  }
+  if (line.includes(" show ")) {
+    return ok(planJson(plan.actions));
+  }
+  if (line.includes("-detailed-exitcode")) {
+    return { stdout: "", stderr: "", code: plan.secondPlanCode ?? 0 };
+  }
+  return ok();
+}
+
+function stackWith(
+  plan: Plan,
+  forwardStderr?: string,
+): { runner: Runner; recorded: Recorded[] } {
   const recorded: Recorded[] = [];
   const runner = {
     run: async (
       command: string,
       args: readonly string[],
-      options?: { env?: NodeJS.ProcessEnv },
+      options?: { env?: NodeJS.ProcessEnv; signal?: AbortSignal },
     ): Promise<RunResult> => {
       const line = [command, ...args].join(" ");
       recorded.push({ line, env: options?.env });
-      if (line.includes("get configmap")) {
-        return ok("ca-pem\n");
+      if (line.includes("port-forward")) {
+        if (forwardStderr !== undefined) {
+          throw new CommandError(command, args, {
+            stdout: "",
+            stderr: forwardStderr,
+            code: 1,
+          });
+        }
+        return new Promise<RunResult>((_, reject) => {
+          options?.signal?.addEventListener(
+            "abort",
+            () =>
+              reject(
+                new CommandError(command, args, {
+                  stdout: "",
+                  stderr: "",
+                  code: 143,
+                }),
+              ),
+            { once: true },
+          );
+        });
       }
-      if (line.includes(" show ")) {
-        return ok(planJson(plan.actions));
+      const result = answer(line, plan);
+      if (result.code !== 0) {
+        throw new CommandError(command, args, result);
       }
-      if (line.includes("-detailed-exitcode")) {
-        return { stdout: "", stderr: "", code: plan.secondPlanCode ?? 0 };
-      }
-      return ok();
+      return result;
     },
   } as unknown as Runner;
   return { runner, recorded };
 }
 
-function optionsFor(runner: Runner, apply: boolean) {
+function optionsFor(
+  runner: Runner,
+  apply: boolean,
+  overrides: Partial<StackOptions> = {},
+): StackOptions {
   return {
     runner,
     calls: new ProofCalls(runner),
@@ -60,6 +101,8 @@ function optionsFor(runner: Runner, apply: boolean) {
     token,
     print: vi.fn(),
     waitForPort: vi.fn(async () => undefined),
+    portListens: vi.fn(async () => false),
+    ...overrides,
   };
 }
 
@@ -128,5 +171,46 @@ describe("applyVaultStack: the apply", () => {
       expect(env?.VAULT_TOKEN).toBe(token);
       expect(line).not.toContain(token);
     }
+  });
+
+  test("names kore-local as the expected cluster name in every tofu command", async () => {
+    const { runner, recorded } = stackWith({ actions: [["create"]] });
+
+    await applyVaultStack(optionsFor(runner, true));
+
+    const tofu = recorded.filter(({ line }) => line.startsWith("tofu "));
+    expect(tofu.length).toBeGreaterThan(0);
+    for (const { env } of tofu) {
+      expect(env?.TF_VAR_expected_cluster_name).toBe("kore-local");
+    }
+  });
+});
+
+describe("applyVaultStack: the port forward", () => {
+  test("refuses to start when port 18200 already has a listener, before the port forward runs", async () => {
+    const { runner, recorded } = stackWith({ actions: [["create"]] });
+
+    const options = optionsFor(runner, true, { portListens: async () => true });
+
+    await expect(applyVaultStack(options)).rejects.toThrow(
+      /Port 18200 on 127\.0\.0\.1 already has a listener/,
+    );
+    expect(recorded.some(({ line }) => line.includes("port-forward"))).toBe(
+      false,
+    );
+  });
+
+  test("fails with the error of the port forward when it stops before the port opens", async () => {
+    const { runner } = stackWith(
+      { actions: [["create"]] },
+      "error: unable to listen on any of the requested ports",
+    );
+    const options = optionsFor(runner, true, {
+      waitForPort: () => new Promise<void>(() => undefined),
+    });
+
+    await expect(applyVaultStack(options)).rejects.toThrow(
+      "unable to listen on any of the requested ports",
+    );
   });
 });

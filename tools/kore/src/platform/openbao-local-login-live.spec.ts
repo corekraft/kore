@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { ProofDeps } from "./openbao-local-login-proof.js";
-import { rm } from "node:fs/promises";
+import { access, rm } from "node:fs/promises";
 import { runLocalLoginProof } from "./openbao-local-login-live.js";
 
 const captured = vi.hoisted(() => ({ deps: [] as ProofDeps[] }));
@@ -14,11 +14,13 @@ vi.mock("../runtime/index.js", () => ({
 }));
 
 vi.mock("node:fs/promises", () => ({
+  access: vi.fn(async () => undefined),
   mkdtemp: vi.fn(async () => "/scratch/proof"),
   rm: vi.fn(async () => undefined),
 }));
 
 vi.mock("./openbao-local-login-stack.js", () => ({
+  portListens: vi.fn(async () => false),
   waitForPort: vi.fn(async () => undefined),
 }));
 
@@ -65,6 +67,17 @@ describe("runLocalLoginProof: the proof it builds", () => {
 
     latestDeps().print("step 1 make-seal-key: seal key made");
     expect(print).toHaveBeenCalledWith("step 1 make-seal-key: seal key made");
+  });
+
+  test("refuses a values file that is not on disk, before it builds the proof", async () => {
+    vi.mocked(access).mockRejectedValueOnce(new Error("ENOENT"));
+
+    await expect(
+      runLocalLoginProof({ apply: false, print: vi.fn() }),
+    ).rejects.toThrow(
+      "The values file infra/environments/common/values/openbao.yaml is missing from /repo",
+    );
+    expect(captured.deps).toHaveLength(0);
   });
 
   test("removes the scratch folder it asks for, recursively and by force", async () => {

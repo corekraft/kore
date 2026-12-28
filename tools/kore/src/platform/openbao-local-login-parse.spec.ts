@@ -1,11 +1,56 @@
 import { describe, expect, test } from "vitest";
 import {
   isUnsealed,
+  loginOf,
   parseJson,
   parseLogin,
   plannedChanges,
+  refusalOf,
   shareCount,
 } from "./openbao-local-login-parse.js";
+
+describe("loginOf", () => {
+  test("reads a login that OpenBao refuses for permission as a refusal, with the line that says why", () => {
+    const login = loginOf({
+      stdout: "",
+      stderr: "* permission denied",
+      code: 2,
+    });
+
+    expect(login).toEqual({
+      accepted: false,
+      reason: "* permission denied",
+    });
+  });
+
+  test("throws the error of a failed command that is not a refusal, such as a sealed server", () => {
+    expect(() =>
+      loginOf({ stdout: "", stderr: "Vault is sealed", code: 2 }),
+    ).toThrow("bao write login failed with exit code 2: Vault is sealed");
+  });
+});
+
+describe("refusalOf", () => {
+  test("reads a permission denied answer of OpenBao as a refusal, and names its line", () => {
+    expect(
+      refusalOf(
+        "Error writing data to auth/bootstrap/login: Error making API request.\n\n* permission denied",
+      ),
+    ).toEqual({ reason: "* permission denied" });
+  });
+
+  test("reads a no handler for route answer of OpenBao as a refusal, and names its line", () => {
+    expect(
+      refusalOf('Error: no handler for route "auth/bootstrap/login"'),
+    ).toEqual({
+      reason: 'Error: no handler for route "auth/bootstrap/login"',
+    });
+  });
+
+  test("reads any other failure, such as a sealed server, as no refusal", () => {
+    expect(refusalOf("Vault is sealed")).toBeUndefined();
+  });
+});
 
 describe("parseJson", () => {
   test("refuses an answer that is not a JSON object", () => {

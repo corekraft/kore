@@ -1,4 +1,9 @@
-import type { RunResult, Runner } from "../runtime/index.js";
+import {
+  CommandError,
+  CommandTimeoutError,
+  type RunResult,
+  type Runner,
+} from "../runtime/index.js";
 import {
   proofContext,
   proofNamespace,
@@ -14,7 +19,17 @@ export function redact(text: string): string {
 }
 
 export function reasonOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return redact(error instanceof Error ? error.message : String(error));
+}
+
+function failedResult(error: unknown): RunResult {
+  if (
+    error instanceof CommandError &&
+    !(error instanceof CommandTimeoutError)
+  ) {
+    return error.result;
+  }
+  throw error;
 }
 
 export function runEnvironment(): NodeJS.ProcessEnv {
@@ -41,24 +56,28 @@ export function failure(label: string, result: RunResult): Error {
 export class ProofCalls {
   constructor(private readonly runner: Runner) {}
 
-  podRun(script: string, input?: string): Promise<RunResult> {
-    return this.runner.run(
-      "kubectl",
-      [
-        "--context",
-        proofContext,
-        "exec",
-        "--stdin",
-        "--namespace",
-        proofNamespace,
-        proofPod,
-        "--",
-        "sh",
-        "-c",
-        script,
-      ],
-      input === undefined ? { capture: true } : { capture: true, input },
-    );
+  async podRun(script: string, input?: string): Promise<RunResult> {
+    try {
+      return await this.runner.run(
+        "kubectl",
+        [
+          "--context",
+          proofContext,
+          "exec",
+          "--stdin",
+          "--namespace",
+          proofNamespace,
+          proofPod,
+          "--",
+          "sh",
+          "-c",
+          script,
+        ],
+        input === undefined ? { capture: true } : { capture: true, input },
+      );
+    } catch (error) {
+      return failedResult(error);
+    }
   }
 
   async podText(script: string): Promise<string> {
@@ -109,11 +128,18 @@ export class ProofCalls {
     return result.stdout;
   }
 
-  raw(
+  async raw(
     command: string,
     args: string[],
     options: { input?: string; env?: NodeJS.ProcessEnv } = {},
   ): Promise<RunResult> {
-    return this.runner.run(command, args, { capture: true, ...options });
+    try {
+      return await this.runner.run(command, args, {
+        capture: true,
+        ...options,
+      });
+    } catch (error) {
+      return failedResult(error);
+    }
   }
 }

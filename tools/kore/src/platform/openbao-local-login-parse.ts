@@ -1,8 +1,11 @@
-export interface Login {
-  accepted: boolean;
-  token?: string;
-  seconds?: number;
-}
+import type { RunResult } from "../runtime/index.js";
+import { failure } from "./openbao-local-login-calls.js";
+
+export type Login =
+  | { accepted: true; token: string; seconds: number }
+  | { accepted: false; reason: string };
+
+const refusalWords = /permission denied|no handler for route/i;
 
 export interface PlannedChange {
   address: string;
@@ -28,6 +31,25 @@ export function parseLogin(stdout: string): Login {
     token: auth.client_token,
     seconds: Number(auth.lease_duration),
   };
+}
+
+export function refusalOf(stderr: string): { reason: string } | undefined {
+  const reason = stderr
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => refusalWords.test(line));
+  return reason === undefined ? undefined : { reason };
+}
+
+export function loginOf(result: RunResult): Login {
+  if (result.code === 0) {
+    return parseLogin(result.stdout);
+  }
+  const refusal = refusalOf(result.stderr);
+  if (refusal === undefined) {
+    throw failure("bao write login", result);
+  }
+  return { accepted: false, ...refusal };
 }
 
 export function shareCount(stdout: string): number {
