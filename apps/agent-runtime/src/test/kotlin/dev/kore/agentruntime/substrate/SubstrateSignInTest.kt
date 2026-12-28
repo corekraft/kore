@@ -78,7 +78,8 @@ class SubstrateSignInTest {
         command,
         AgentRuntimeSettings.Substrate(atespace = "trial-space", template = "sandbox-template"),
         SandboxRecordFiles(directory),
-    ) { _, _ -> CommandResult("", "", 0) }
+        ActorChannel { _, _ -> CommandResult("", "", 0) },
+    )
 
     private fun service(
         command: AteCommand = ate,

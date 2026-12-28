@@ -24,6 +24,7 @@ vi.mock("./kore-repository.js");
 vi.mock("./golden-path-delivery-app-lock.js");
 vi.mock("./golden-path-delivery-database-claims.js");
 vi.mock("./golden-path-delivery-undercurrent.js");
+vi.mock("./golden-path-delivery-lanes.js");
 
 const sha = "a".repeat(40);
 const digest = (c: string) => `sha256:${c.repeat(64)}`;

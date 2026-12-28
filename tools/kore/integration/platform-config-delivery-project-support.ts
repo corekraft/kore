@@ -163,6 +163,18 @@ const syncWaveAndCaArgs = (delivery: {
   ...(delivery.inClusterCa === true ? ["--set", "inClusterCa=true"] : []),
 ];
 
+function constraintAdmissionArgs(delivery: {
+  pvcOwnership?: true;
+  signinTestUserGuard?: true;
+}): string[] {
+  return [
+    ...(delivery.pvcOwnership === true ? ["--set", "pvcOwnership=true"] : []),
+    ...(delivery.signinTestUserGuard === true
+      ? ["--set", "signinTestUserGuard=true"]
+      : []),
+  ];
+}
+
 export async function renderDelivery(
   repository: Repository,
   extra: string[] = [],
@@ -196,9 +208,7 @@ export async function renderDelivery(
     ...(chartDelivery.workloadDefaults === true
       ? ["--set", "workloadDefaults=true"]
       : []),
-    ...(chartDelivery.pvcOwnership === true
-      ? ["--set", "pvcOwnership=true"]
-      : []),
+    ...constraintAdmissionArgs(chartDelivery),
     ...(chartDelivery.listenerSetHostnameOwnership === true
       ? ["--set", "listenerSetHostnameOwnership=true"]
       : []),

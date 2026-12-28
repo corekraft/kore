@@ -125,6 +125,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/grants-image-
 description = "Run the config spec of the agent sandbox image: the Dockerfile creates the folder of the Claude managed settings for root alone and copies the settings file into it, and the settings file turns off the claude.ai connectors, Artifacts, and the nonessential traffic and telemetry of Claude Code. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-managed-settings.spec.ts"
 
+[tasks.test-integration-certificate-capture-sops]
+description = "Run the config spec of the certificate capture: the creation rules of nonprod and prod in .sops.yaml list exactly two recipients, the environment's own first and the owner recovery recipient second, and the capture encrypts to that second recipient. It reads the real .sops.yaml through the real parser. No cluster and no network"
+run = "npm --prefix tools/kore run test:integration -- integration/config/certificate-capture-sops.spec.ts"
+
 [tasks.test-integration-nightly-script]
 description = "Run the nightly script spec with fake kore, gh, sops and sudo commands: the locks it fetches reach each local up and each live suite, and the stages run in order. No cluster, no network"
 run = "npm --prefix tools/kore run test:integration -- integration/runtime/nightly-script.spec.ts"
@@ -476,6 +480,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/agent-
 [tasks.test-integration-agent-runtime-flag-file]
 description = "Run the config specs of the flag file of the agent-runtime service, rendered by helm alone: the file of an environment reaches the pod's ConfigMap, an environment with no file renders as before, and a file of the wrong shape stops the render. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-flags.spec.ts integration/config/agent-runtime-pod-access.spec.ts"
+
+[tasks.test-integration-agent-runtime-nonprod-flags]
+description = "Run the config spec of the nonprod flag file of agent-runtime: the file names exactly the flags that apps/agent-runtime/flags.yaml declares, and each flag has its nonprod value. Reads files only, no helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-nonprod-flags.spec.ts"
 
 [tasks.test-integration-agent-runtime-chart]
 description = "Run the config spec of the agent-runtime chart, rendered by helm alone: the pod mounts the ConfigMap of the person as optional and read only at the directory that the service reads, and grants no right on pods or Secrets. No cluster and no Docker"
@@ -884,6 +892,18 @@ run = "opa test --v0-compatible infra/charts/signin-test-user/files -v"
 [tasks.test-integration-signin-test-user-sweeper]
 description = "Run the sign-in test user sweeper spec that spawns the sweeper script under stub commands. It starts a process, so it belongs to the integration tier, not the unit tier"
 run = "npm --prefix tools/kore run test:integration -- integration/signin-test-user-sweeper-run.spec.ts"
+
+[tasks.test-integration-signin-test-user-local-render]
+description = "Render the sign-in test user chart for the local environment with helm alone, no cluster: the flag off makes no object, and the flag on makes the proof Job and the user config with the local Undercurrent and Keycloak addresses"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-local-render.spec.ts"
+
+[tasks.test-integration-signin-test-user-flag-off]
+description = "Load each environment with the repository loader and check that, with the sign-in test user flag off, the sign-in test user component is not enabled and its flag is declared false. No cluster, no render"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-flag-off.spec.ts"
+
+[tasks.test-integration-signin-test-user-guard]
+description = "Render the platform delivery with helm alone, no cluster: with the sign-in test user flag on, the AppProject admits exactly the group and kind of its guard constraint; off, the guard name appears in no rendered object in the four environments that compose a delivery, and managed-example composes none"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-config-delivery-signin-guard.spec.ts"
 
 [tasks.release-closing-words]
 description = "Remove the closing words from the body of each open release pull request, so a merge of it closes no ticket. The release-please job runs it after each release-please run. Needs GITHUB_REPOSITORY and a GH_TOKEN that can read and edit pull requests"
