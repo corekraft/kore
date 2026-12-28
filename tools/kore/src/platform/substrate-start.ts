@@ -87,10 +87,18 @@ async function recoverOrProve(
   needed: boolean,
 ): Promise<void> {
   const live = await ports.readSettings();
-  if (!sameSettings(live, closedWith(configuredSettings.sandboxApi))) {
-    await closeWindow(ports, configuredSettings);
-  } else if (!needed) {
+  const restored = closedWith(configuredSettings.sandboxApi);
+  if (!needed && sameSettings(live, restored)) {
     await requireClosedProof(ports);
+    return;
+  }
+  if (sameSettings(live, closedWith(false))) {
+    await requireClosedProof(ports);
+  } else {
+    await closeAndProve(ports);
+  }
+  if (!needed) {
+    await ports.applySettings(restored);
   }
 }
 
@@ -106,14 +114,6 @@ async function openForWork(ports: SubstrateStartPorts): Promise<unknown> {
   } catch (error) {
     return error;
   }
-}
-
-async function closeWindow(
-  ports: SubstrateStartPorts,
-  configuredSettings: SubstrateSettings,
-): Promise<void> {
-  await closeAndProve(ports);
-  await ports.applySettings(closedWith(configuredSettings.sandboxApi));
 }
 
 async function closeAndProve(ports: SubstrateStartPorts): Promise<void> {
