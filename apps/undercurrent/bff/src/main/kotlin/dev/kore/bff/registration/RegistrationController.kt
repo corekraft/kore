@@ -39,16 +39,25 @@ class RegistrationConfiguration {
     ): RegistrationRoute {
         val settings = SessionStoreSettings.from { environment.getProperty(it) }
         val pool =
-            HikariDataSource().apply {
-                hikariSettings.copyStateTo(this)
-                poolName = "registration"
-                jdbcUrl = settings.url
-                username = settings.username
-                password = settings.password()
-            }
+            registrationPool(hikariSettings, settings.url, settings.username, settings.password())
         return RegistrationRoute(credential, RegistrationRecordAppender(pool))
     }
 }
+
+internal fun registrationPool(
+    hikariSettings: HikariConfig,
+    url: String,
+    username: String,
+    password: String,
+): HikariDataSource =
+    HikariDataSource().apply {
+        hikariSettings.copyStateTo(this)
+        poolName = "registration"
+        jdbcUrl = url
+        this.username = username
+        this.password = password
+        initializationFailTimeout = -1
+    }
 
 @RestController
 class RegistrationController(

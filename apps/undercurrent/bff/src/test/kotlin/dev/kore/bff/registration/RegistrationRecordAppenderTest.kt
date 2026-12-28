@@ -1,6 +1,6 @@
 package dev.kore.bff.registration
 
-import com.zaxxer.hikari.HikariDataSource
+import com.zaxxer.hikari.HikariConfig
 import dev.kore.bff.PostgresForTests
 import dev.kore.bff.TestDatabase
 import dev.kore.bff.cockpit.AppendResult
@@ -49,15 +49,6 @@ private fun TestDatabase.execute(sql: String) {
         connection.createStatement().use { statement -> statement.execute(sql) }
     }
 }
-
-private fun unreachablePool(): HikariDataSource =
-    HikariDataSource().apply {
-        jdbcUrl = "jdbc:postgresql://127.0.0.1:1/records"
-        username = "records"
-        password = ""
-        connectionTimeout = 250
-        initializationFailTimeout = -1
-    }
 
 class RegistrationRecordAppenderTest :
     DescribeSpec({
@@ -168,8 +159,13 @@ class RegistrationRecordAppenderTest :
                 ) shouldBe listOf(listOf("t"), listOf("f"))
             }
 
-            it("answers unavailable when the database connection fails") {
-                unreachablePool().use { pool ->
+            it(
+                "answers unavailable when the database is down at first use, with the production pool settings"
+            ) {
+                val hikari = HikariConfig().apply { connectionTimeout = 250 }
+                val address = "jdbc:" + "postgresql://127.0.0.1:1/" + "records"
+                registrationPool(hikari, address, "records", "").use { pool ->
+                    pool.initializationFailTimeout shouldBe -1L
                     RegistrationRecordAppender(pool).append(reportAt(NEWER)) shouldBe
                         AppendResult.Unavailable("The records database is down.")
                 }
