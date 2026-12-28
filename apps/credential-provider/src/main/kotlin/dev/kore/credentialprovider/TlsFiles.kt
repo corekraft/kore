@@ -1,9 +1,12 @@
 package dev.kore.credentialprovider
 
 import io.grpc.netty.GrpcSslContexts
+import io.netty.buffer.ByteBufAllocator
+import io.netty.handler.ssl.ApplicationProtocolNegotiator
 import io.netty.handler.ssl.ClientAuth
 import io.netty.handler.ssl.SslContext
 import io.netty.handler.ssl.SslContextBuilder
+import io.netty.handler.ssl.SslProvider
 import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
@@ -22,6 +25,7 @@ import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.KeyManagerFactorySpi
 import javax.net.ssl.ManagerFactoryParameters
 import javax.net.ssl.SSLEngine
+import javax.net.ssl.SSLSessionContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.TrustManagerFactorySpi
@@ -30,13 +34,37 @@ import javax.net.ssl.X509ExtendedTrustManager
 
 private const val SERVER_ALIAS = "credential-provider"
 
-internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) -> Unit): SslContext =
-    GrpcSslContexts.configure(
-        SslContextBuilder.forServer(keyManagerFactory(BundleKeyManager(bundle, writeLine)))
-            .trustManager(trustManagerFactory(ClientCaTrustManager(clientCa, writeLine)))
-            .clientAuth(ClientAuth.REQUIRE)
-            .protocols("TLSv1.3"),
-    ).build()
+internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) -> Unit): SslContext {
+    val keys = keyManagerFactory(BundleKeyManager(bundle, writeLine))
+    val trust = trustManagerFactory(ClientCaTrustManager(clientCa, writeLine))
+    return FreshSslContext {
+        GrpcSslContexts.configure(
+            SslContextBuilder.forServer(keys)
+                .trustManager(trust)
+                .clientAuth(ClientAuth.REQUIRE)
+                .protocols("TLSv1.3"),
+            SslProvider.JDK,
+        ).build()
+    }
+}
+
+internal class FreshSslContext(private val build: () -> SslContext) : SslContext() {
+    private val template: SslContext = build()
+
+    override fun isClient(): Boolean = template.isClient()
+
+    override fun cipherSuites(): List<String> = template.cipherSuites()
+
+    override fun applicationProtocolNegotiator(): ApplicationProtocolNegotiator =
+        template.applicationProtocolNegotiator()
+
+    override fun sessionContext(): SSLSessionContext = template.sessionContext()
+
+    override fun newEngine(alloc: ByteBufAllocator): SSLEngine = build().newEngine(alloc)
+
+    override fun newEngine(alloc: ByteBufAllocator, peerHost: String, peerPort: Int): SSLEngine =
+        build().newEngine(alloc, peerHost, peerPort)
+}
 
 internal class CurrentFile<T>(
     private val path: Path,
@@ -57,7 +85,7 @@ internal class CurrentFile<T>(
             return value
         } catch (failure: Exception) {
             writeLine(
-                "$variable names \"$path\", which cannot be used for a new connection: ${failure.message}. " +
+                "$variable names \"${escaped(path.toString())}\", which cannot be used for a new connection: ${escaped(failure.message.toString())}. " +
                     "Set $variable to $whatItHolds.",
             )
             throw failure

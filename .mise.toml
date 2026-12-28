@@ -165,6 +165,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/platfo
 description = "Run the config specs of the agent clients and of the kore-cli client in the platform Keycloak chart, rendered by helm alone: each Client keeps the orphan rule and is never pruned by a sync, and the mappers of an agent client with an audience keep it too. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-agent-clients.spec.ts integration/config/platform-keycloak-cli-client.spec.ts"
 
+[tasks.test-integration-identity-lanes-platform-token]
+description = "Run the contract spec of the platform token of the Lanes pod, rendered by helm alone: with no value the pod projects no token for the platform realm audience, and the tests that expect the token with its audience, its 600-second life and a read-only mount are skipped until the Lanes chart delivers them. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/identity/lanes-platform-token.spec.ts"
+
 [tasks.test-integration-agent-runtime-operator-client]
 description = "Run the config spec of the agent-runtime-operator client in the platform Keycloak chart, rendered by helm alone: the flag is off in local and nonprod and in no other overlay, the client takes the client credentials grant with a 300-second token, the audience of agent-runtime and the suborg factory, the default scope basic only, no optional scope, and its secret written to agent-runtime-operator-oidc. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-operator-client.spec.ts integration/config/agent-runtime-operator-client-switch.spec.ts"
@@ -217,6 +221,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/underc
 description = "Run the config spec that holds the sign-out text of Undercurrent to the longest sign-in that the platform realm allows: the screen must say the realm's ssoSessionMaxLifespan in whole hours. Reads the files, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-sign-out-text.spec.ts"
 
+[tasks.test-integration-undercurrent-database-claim]
+description = "Run the config specs of the Undercurrent database claim: the committed Service record declares undercurrent-db with backup true, keeps its data, passes the Service schema against an overlay that declares a backup target, and a database entry without size names size. The registry copy of the record declares the same backup value. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-database-claim.spec.ts integration/config/service-registrations.spec.ts"
+
 [tasks.test-integration-overlay-feature-keys]
 description = "Run the config spec that keeps each overlay's features map free of a flag name that appears twice: both readers keep the last value, so the earlier entry has no effect. Reads the overlay files, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/overlay-feature-keys.spec.ts"
@@ -251,7 +259,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/keyclo
 
 [tasks.test-integration-mirror-images]
 description = "Run the integration specs that check the approved image list against each platform mirror: managed-example, nonprod, prod and vps, the agent substrate mirror, and the managed lock. Each image needs a mirror rewrite or an exemption in every mirror environment. Reads the catalog and renders charts with helm; no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/config-mirror.spec.ts integration/config/config-nonprod-prod-mirror.spec.ts integration/config/agent-substrate-nonprod-mirror.spec.ts integration/config/vps-gated-layers-load.spec.ts integration/images/managed-lock.spec.ts integration/config/agent-runtime-next-digest.spec.ts"
+run = "npm --prefix tools/kore run test:integration -- integration/config/config-mirror.spec.ts integration/config/config-nonprod-prod-mirror.spec.ts integration/config/agent-substrate-nonprod-mirror.spec.ts integration/config/vps-gated-layers-load.spec.ts integration/images/managed-lock.spec.ts"
 
 [tasks.test-kotlin-bff-app-flags]
 description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
@@ -308,6 +316,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/contracts/pol
 [tasks.test-integration-openbao-memory-seal]
 description = "Run the integration spec of the OpenBao component on kore-nonprod and kore-prod alone: the openbao flag is off in every overlay, with the flag off the OpenBao render has no memory-only seal path, the memory-only seal file names its path and no key file under /etc, and the readiness is its StatefulSet. The overlay wiring and the flag-on render tests come in a later pull request. Renders the OpenBao chart with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-memory-seal.spec.ts"
+
+[tasks.test-integration-suborg-api-token-openbao]
+description = "Run the suborg API token store against a scratch OpenBao of the pinned image in Docker, with made-up values: the subkeys read returns the key names of a token and no value, the request key is written in the same check-and-set write as the value, and the real server refuses a write at a stale version. Starts and stops its own container by id. Needs Docker"
+run = "KORE_CHECK_SUBORG_TOKEN_OPENBAO=1 npm --prefix tools/kore run test:integration -- integration/secrets/suborg-api-token-openbao.docker.spec.ts"
 
 [tasks.test-integration-openbao-catalog]
 description = "Run the integration spec of the OpenBao catalog declaration: the component declares its layers filtered by valuesFlags, and the nonprod server config is gated by the openbao flag. Reads the catalog, no cluster and no Docker"
@@ -400,6 +412,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 [tasks.test-integration-secrets-api-flag]
 description = "Run the integration spec of the secrets-api flag alone: its catalog entry, and its off value in each overlay it applies to. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/secrets-api-flag.spec.ts"
+
+[tasks.test-integration-secrets-database-engine-login]
+description = "Run the specs of the database claim's login from OpenBao's database engine: the render of the postgresql chart with helm, with the flag on and off, in the local and the database routes compositions, and the contract of the login. The flag gives the DDL role a disabled password and stops its generated password. The contract reads the login from the Cluster's initdb SQL, where its CREATE ROLE statement and its grant of app_ddl WITH ADMIN OPTION are, and takes the owner role from bootstrap.initdb.owner. It fails a render that names the login in spec.managed.roles, the Secrets of each render, and each broken render, including one that writes a real Secret. The flag-on contract is skipped while the flag-on render declares no login"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/secrets/database-engine-login-render.spec.ts integration/contracts/secrets/database-engine-login.spec.ts"
 
 [tasks.test-integration-cockpit-publish]
 description = "Run the integration spec of the agents role's cockpit publish timer alone: the flag gate, the ten-minute timer, the dispatch command and the refused-dispatch line. No cluster and no host"
@@ -658,6 +674,10 @@ run = ["mise run test-integration-kore", "mise run test-integration-harness"]
 description = "Run the integration tier of tools/kore alone: the integration merge check's integration-kore job"
 run = "mise install trufflehog && mise exec -- npm --prefix tools/kore run test:integration"
 
+[tasks.test-integration-scanner-options]
+description = "Run the scanner spec alone: the pinned TruffleHog runs each secret scan's options on a scratch folder, a scratch repository and the publish text, and a local listener records that no scan sends a verification request to the control detector's endpoint. The npm script sets KORE_CHECK_SCANNER_OPTIONS=1, so a missing scanner fails. Runs in the scan job of check.yml after npm ci"
+run = "npm --prefix tools/kore run test:scanner-options"
+
 [tasks.test-integration-harness]
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
 run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration"
@@ -796,8 +816,8 @@ description = "Run tofu validate in every infra/tofu/stacks directory that holds
 run = "infra/tofu/validate-stacks.sh"
 
 [tasks.test-integration-credential-provider-stack]
-description = "Run the config spec of the credential provider's OpenTofu stack: its one policy reads only kore-workers below each suborg, its one Kubernetes-auth role binds the credential-provider ServiceAccount with 60-second single-use tokens, and it declares no mount or auth method. Its offline tofu test runs against a mock provider. Its apply script runs from scratch git checkouts against a stub OpenBao with made-up values. It refuses each flag, head of main and suborg list that it checks, and it reads no token yet: no cluster, no apply to a real OpenBao"
-run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/credential-provider-stack.spec.ts"
+description = "Run the config spec of the credential provider's OpenTofu stack: its one policy reads only kore-workers below each suborg, its one Kubernetes-auth role binds the credential-provider ServiceAccount with 60-second single-use tokens, and it declares no mount or auth method. Its offline tofu test runs against a mock provider. Its apply script runs from scratch git checkouts against a stub OpenBao with made-up values. It refuses each flag, head of main, suborg list, stack change and hidden git bit that it checks. It reads the operator token from stdin, and it applies nothing yet: no cluster, no apply to a real OpenBao"
+run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/credential-provider-stack.spec.ts integration/diagnostics/credential-provider-stack-clean.spec.ts"
 
 [tasks.test-opa]
 description = "Run colocated Rego policy specifications with the OPA CLI; the image-policy chart's rules run as Rego v0, the way Policy Controller parses them"
@@ -819,10 +839,10 @@ description = "Check and unit test Prometheus rule files with promtool"
 run = ["promtool check rules infra/observability/config/files/flagged-rules/collector-health.yaml", "promtool check rules infra/observability/config/files/rules/services.yaml", "promtool check rules infra/observability/config/files/flagged-rules/agentgateway-data-plane.yaml", "promtool test rules infra/observability/config/tests/platform.test.yaml", "promtool test rules infra/observability/config/tests/services.test.yaml", "node --test infra/observability/config/tests/render-service-alert-rules.test.mjs", "node infra/observability/config/tests/render-service-alert-rules.mjs infra/observability/config/tests/rendered/service-alerts.rules.yaml", "promtool check rules infra/observability/config/tests/rendered/service-alerts.rules.yaml", "promtool test rules infra/observability/config/tests/service-alerts.test.yaml"]
 
 [tasks.scan-secrets]
-description = "Scan git history and tracked files for secrets with TruffleHog (verification needs network); .kore/ and SOPS ciphertext are excluded. A pull request's history scan reads only its own commits; any other run reads the history of the checked-out commit, never every branch (tools/kore/scripts/secret-history.sh, ADR 0197)"
+description = "Scan git history and tracked files for secrets with TruffleHog (the scan runs offline and asks no provider about a finding); .kore/ and SOPS ciphertext are excluded. A pull request's history scan reads only its own commits; any other run reads the history of the checked-out commit, never every branch (tools/kore/scripts/secret-history.sh, ADR 0197)"
 run = [
   "tools/kore/scripts/secret-history.sh --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude --no-update --fail --no-color",
-  "git ls-files -z -- ':!CHANGELOG.md' ':!infra/catalog/semconv/model/url/registry.yaml' | xargs -0 trufflehog filesystem --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude-tree --no-update --fail --no-color",
+  "git ls-files -z -- ':!CHANGELOG.md' ':!infra/catalog/semconv/model/url/registry.yaml' | xargs -0 trufflehog filesystem --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude-tree --no-update --no-verification --fail --no-color",
 ]
 
 [tasks.scan-vulns]

@@ -14,7 +14,7 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import java.time.Instant
 
-private const val BODY_PATTERN = """{%s"sandboxId":"%s","suborg":"%s","product":"kore","lane":"lane-a","idea":"idea-1","requestedBy":"agent-7","egress":%s,"secrets":["github-token"],"expiresAt":"%s"}"""
+private const val BODY_PATTERN = """{%s"sandboxId":"%s","suborg":"%s","product":"kore","lane":"lane-a","idea":"idea-1","requestedBy":"launcher","egress":%s,"secrets":["github-token"],"expiresAt":"%s"}"""
 
 private val WORKER_IDENTITY_FIELDS = listOf("workerIdentityId", "sandboxId", "suborg", "product", "lane", "idea", "requestedBy", "egress", "secrets", "expiresAt", "state")
 

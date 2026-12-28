@@ -30,7 +30,7 @@ class WeightsController(
     ): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, SET_WEIGHT_SCOPE)
-        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        if (verdict !is GateVerdict.Admitted) return ResponseEntity.status((verdict as GateVerdict.Refused).status).body(verdict.error)
         val key = try {
             parseIdempotencyKey(idempotencyKey)
         } catch (refusal: WeightRefused) {
@@ -41,7 +41,7 @@ class WeightsController(
         } catch (refusal: WeightRefused) {
             return ResponseEntity.badRequest().body(refusal.error)
         }
-        return when (val outcome = board.setWeight(key, product, request.weight, request.reason, request.version)) {
+        return when (val outcome = board.setWeight(key, product, request.weight, request.reason, request.version, verdict.identity)) {
             is SetWeightOutcome.StaleVersion -> ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(staleVersion(product, request.version, outcome.current))
             SetWeightOutcome.KeyReused -> ResponseEntity.badRequest().body(keyReused())

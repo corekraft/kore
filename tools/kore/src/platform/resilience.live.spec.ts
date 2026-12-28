@@ -14,14 +14,20 @@ import {
 } from "../runtime/index.js";
 import { scaleDeployment } from "./admission-probe.js";
 import {
+  applicationExists,
+  applicationNames,
   type ApplicationTarget,
   deploymentStatus,
   describeReplicas,
+  expectedOutageRows,
+  notReadyLines,
+  notReadyNames,
+  outageSettled,
   printApplication,
   restoreDeclaredPolicy,
   withSelfHealPaused,
 } from "./resilience-outage-support.js";
-import { platformStatus } from "./status.js";
+import { type ComponentStatus, platformStatus } from "./status.js";
 
 const restartable = ["cert-manager", "gatekeeper", "crossplane"];
 
@@ -138,25 +144,22 @@ async function awaitOutage(
   repository: Repository,
   names: readonly string[],
   application: ApplicationTarget,
-  namespace: string,
-  deployment: string,
-): Promise<string[]> {
+  workload: { namespace: string; deployment: string },
+  expected: readonly string[],
+): Promise<ComponentStatus[]> {
   try {
     return await until("status to report the outage", async () => {
       const rows = await platformStatus(repository, application.runner, names);
-      const row = rows.find(({ name }) => name === "opa-authorizer");
       const replicas = await describeReplicas(
         application,
-        namespace,
-        deployment,
+        workload.namespace,
+        workload.deployment,
       );
-      application.log(
-        `${new Date().toISOString()} opa-authorizer ${row?.status ?? "missing"}: ${row?.detail ?? ""}; ${replicas}`,
-      );
-      const broken = rows
-        .filter(({ status }) => status !== "ready")
-        .map(({ name }) => name);
-      return broken.length > 0 ? broken : undefined;
+      for (const line of notReadyLines(rows)) {
+        application.log(`${new Date().toISOString()} ${line}`);
+      }
+      application.log(`${new Date().toISOString()} ${replicas}`);
+      return outageSettled(notReadyNames(rows), expected) ? rows : undefined;
     });
   } catch (error) {
     await printApplication(application).catch((printError: unknown) =>
@@ -165,6 +168,19 @@ async function awaitOutage(
       ),
     );
     throw error;
+  }
+}
+
+function assertOutageRows(
+  rows: readonly ComponentStatus[],
+  expected: readonly string[],
+): void {
+  assert.deepEqual(notReadyNames(rows), expected);
+  if (expected.includes("kore-config-delivery")) {
+    const delivery = rows.find(({ name }) => name === "kore-config-delivery");
+    assert.deepEqual(applicationNames(delivery?.detail ?? ""), [
+      "opa-authorizer",
+    ]);
   }
 }
 
@@ -178,7 +194,7 @@ function authorizerTarget(repository: Repository, runner: Runner) {
 }
 
 test(
-  "an OPA authorizer outage is reported degraded for that component only, then recovers",
+  "an OPA authorizer outage is reported degraded for the authorizer, and for config delivery while its Application exists, then recovers",
   live,
   async () => {
     const { repository, runner, names } = await session(async (repo, run) => {
@@ -221,16 +237,19 @@ test(
 
     try {
       await withSelfHealPaused(application, async () => {
+        const expected = expectedOutageRows(
+          await applicationExists(application),
+        );
         try {
           await scale(0);
-          const broken = await awaitOutage(
+          const rows = await awaitOutage(
             repository,
             names,
             application,
-            namespace,
-            deployment,
+            { namespace, deployment },
+            expected,
           );
-          assert.deepEqual(broken, ["opa-authorizer"]);
+          assertOutageRows(rows, expected);
         } finally {
           await scale(original);
         }

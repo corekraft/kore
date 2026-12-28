@@ -38,9 +38,10 @@ class TicketLeakTest {
             sandbox: String,
             ticket: String,
             archive: ByteArray,
+            run: Int,
         ): RelayState = answer
 
-        override fun read(sandbox: String): RelayState? = answer
+        override fun read(sandbox: String, run: Int): RelayState? = answer
     }
 
     private fun work(answer: RelayState): StoredTicketWork =
