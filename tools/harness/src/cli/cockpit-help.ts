@@ -2,7 +2,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const publishHelp: CommandHelp = {
   purpose:
-    "Builds the cockpit snapshot of each registered service that has a plan, from the plan file the plan catalog names, and prints it as one JSON document. Only the plan block is built: each service's ideas and features are empty, and changes is empty, because this run reads no GitHub issue and no flag. Each service's uptime is empty, except the undercurrent service when --tiles-url names an environment. Before it prints, it runs the redaction check and the snapshot contract check, and it prints nothing when either one refuses. A step link that is a github.com issue or pull link that is not an allowed link of https://github.com/corekraft/kore/ is left out of the step, and stderr names the step and never prints the link.",
+    "Builds the cockpit snapshot of each registered service that has a plan, from the plan file the plan catalog names, and prints it as one JSON document. For a service with a plan, only the plan block is built: each service's ideas are empty, and changes is empty, because this run reads no GitHub issue and no flag. With --platform-commit, it also lists each platform service of kore-nonprod at that commit: each component whose readiness names a deployment, a statefulset or a daemonset. Its uptime state is unknown. A component whose feature flag is not true at that commit has one feature, named for the flag, that is off. A service that has a plan is listed once, with its plan. A component with a displayName in the checkout's catalog is named by it, then its catalog name. A line that names the commit and the read time comes before the platform services. Without --platform-commit, the platform services are left out and nothing about them is printed. When the commit cannot be read, stderr says why. The uptime of each service with a plan is empty, except the undercurrent service when --tiles-url names an environment. Before it prints, it runs the redaction check and the snapshot contract check, and it prints nothing when either one refuses. A step link that is a github.com issue or pull link that is not an allowed link of https://github.com/corekraft/kore/ is left out of the step, and stderr names the step and never prints the link.",
   when: "To see the plan block that the cockpit would show for each service, before anything posts to Undercurrent.",
   whenNot:
     "To post a snapshot by hand. The post runs in a workflow, and it stays off until COCKPIT_PUBLISH is 1. Set COCKPIT_TARGET to nonprod or prod to select the ingest address. When COCKPIT_TARGET is unset, COCKPIT_INGEST_URL names the ingest address, and with neither variable set the post is refused. When both are set, COCKPIT_TARGET wins.",
@@ -13,12 +13,20 @@ export const publishHelp: CommandHelp = {
       "Checks this tiles route from outside, with three tries and a five second timeout per try. The check passes on HTTP 200 with a numeric seq. Its field goes into the uptime of the undercurrent service, under the environment named by --environment, in the same snapshot. A failed check posts a down field and prints the problem of the last try to stderr; it never stops the post.",
     environment:
       "The environment name that the tiles check is filed under, such as kore-nonprod. Required with --tiles-url.",
+    "platform-commit":
+      "The full 40 character commit that kore-nonprod runs. The records infra/catalog/components.yaml and infra/environments/nonprod/environment.yaml are read at that commit with git, never from the working tree. The commit must be in this clone: fetch it first with git fetch --depth=1 origin <commit>. An empty value leaves the platform services out.",
   },
   examples: [
     {
       command: "harness cockpit publish --dry-run",
       shows:
         "one JSON snapshot whose plans list holds the plan block of each service that has a plan",
+    },
+    {
+      command:
+        "harness cockpit publish --dry-run --platform-commit d4e9e2cc963b32d33fd5a18371e0fe2bdaaa3039",
+      shows:
+        "the snapshot with each platform service of kore-nonprod at that commit, its uptime state unknown",
     },
     {
       command:
@@ -41,7 +49,7 @@ export const publishHelp: CommandHelp = {
   effects: {
     kind: "read-only",
     detail:
-      "Reads the service records, the plan catalog and the plan files it names. It writes no file, makes no network call and reads no credential.",
+      "Reads the service records, the plan catalog and the plan files it names. With --platform-commit, it also reads the two platform records at that commit through git, from this clone. It writes no file, makes no network call and reads no credential.",
   },
   seeAlso: ["plan active"],
 };
