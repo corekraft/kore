@@ -7,6 +7,12 @@ vi.mock("node:fs/promises", () => ({
   rm: vi.fn(() => Promise.resolve()),
 }));
 
+vi.mock("./judge-shared.js", () => ({ failed: vi.fn() }));
+
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class JudgeError extends Error {},
+}));
+
 const WT = "/work/review-bundle-line";
 const SCRATCH = "/tmp/harness-bundle-1";
 const HEAD = "aaaa111122223333444455556666777788889999";

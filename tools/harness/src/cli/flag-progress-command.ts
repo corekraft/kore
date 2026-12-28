@@ -4,6 +4,7 @@ import {
   FlagError,
   proofEnvironments,
   progressOf,
+  proofMeasuringRule,
   readManifest,
   readOverlay,
   recordedProofs,
@@ -13,7 +14,7 @@ import { guarded, releaseLock, root, text } from "./flag-command-helpers.js";
 
 const progressHelp: CommandHelp = {
   purpose:
-    "Reports, for one environment, every flag that applies to it: whether it is on, which proof it rests on (a live run, an owner waiver, or none), which requirements it still waits on, and the next flag to prove. Environment flags are reported apart from feature flags and never counted as features (ADR 0148). An outcome is matched by the overlay's name or its kubeContext (vps by kore-vps), and every environment overlay is read; the kubeContext counts only when it is not REQUIRED, is not the name of a different overlay, and no other overlay sets it. An outcome under any other environment does not count. The flags the manifest marks not applicable or pending, and a harness flag outside local, are excluded with the reason. A flag the manifest marks retired is left out of the report as neither a row nor an excluded flag. In a production environment an owner waiver does not count (ADR 0147).",
+    "Reports, for one environment, every flag that applies to it: whether it is on, which proof it rests on (a live run, an owner waiver, the measurement proof of a flag that local measures, or none), which requirements it still waits on, and the next flag to prove. Environment flags are reported apart from feature flags and never counted as features (ADR 0148). An outcome is matched by the overlay's name or its kubeContext (vps by kore-vps), and every environment overlay is read; the kubeContext counts only when it is not REQUIRED, is not the name of a different overlay, and no other overlay sets it. An outcome under any other environment does not count. The flags the manifest marks not applicable or pending, and a harness flag outside local, are excluded with the reason. A flag the manifest marks retired is left out of the report as neither a row nor an excluded flag. In a production environment an owner waiver does not count (ADR 0147).",
   when: "To see how far an environment is from every applicable flag on, or which flag to prove next, before a live run.",
   whenNot:
     "To turn a flag on: use flag activate, which refuses without proof. To fail when a flag on in an overlay has no proof: use flag audit.",
@@ -72,6 +73,7 @@ async function progressFlags(context: CommandContext): Promise<number> {
     await releaseLock(context, base),
     production,
   );
+  const measures = await proofMeasuringRule(deps.fs, base);
   const report = progressOf({
     environment,
     path: overlay.path,
@@ -79,6 +81,7 @@ async function progressFlags(context: CommandContext): Promise<number> {
     manifest,
     features: overlay.features,
     proofs,
+    measures: (flag) => measures(flag, overlay),
   });
   deps.stdout(json ? `${JSON.stringify(report)}\n` : renderProgress(report));
   return 0;

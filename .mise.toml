@@ -54,6 +54,10 @@ run = "node --test templates/static-frontend/test/flags.spec.js"
 description = "Run the config spec of the Alpine packages of the static frontend template: the packages at their pinned versions, root for the apk line alone, the base image's user after it, and no apk upgrade. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/static-template.spec.ts"
 
+[tasks.test-integration-local-up-flag-gate]
+description = "Run the integration spec of local up's flag gate on the real flag catalog and the real local overlay: grants-service gates apps/grants/** and is off in local, so local up skips grants. Fake runner and fake image build; the image lock is a temporary copy under .kore/tmp. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/local-up-flag-gate.spec.ts"
+
 [tasks.test-kotlin-bff-flags]
 description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
@@ -715,7 +719,7 @@ description = "Bundle the harness CLI into skills/bin/harness.mjs (a build outpu
 run = "npm --prefix tools/harness run build"
 
 [tasks.harness-test]
-description = "Run the harness unit tests with the coverage threshold. Builds the harness bundle first, since the budget check runs it. Four workers, as the CI unit-harness job sets"
+description = "Run the harness unit tests with the coverage threshold. Builds the harness bundle first, since the budget check runs it. Four workers, as the CI unit jobs of full.yml set"
 env = { KORE_TEST_WORKERS = "4" }
 run = [
   "npm --prefix tools/harness run build",
@@ -723,7 +727,7 @@ run = [
 ]
 
 [tasks.harness-test-sharded]
-description = "Run the harness unit tests as two shards, each with its own budget check, then merge the shards' coverage and check the same thresholds as harness-test. The merged coverage equals one unsharded harness-test run on the same commit. Four workers, as the CI unit-harness job sets"
+description = "Run the harness unit tests as two shards, each with its own budget check, then check that the shards ran each spec file once, then merge the shards' coverage and check the same thresholds as harness-test. The merged coverage equals one unsharded harness-test run on the same commit. Four workers, as the CI shard jobs of full.yml set"
 env = { KORE_TEST_WORKERS = "4" }
 run = [
   "npm --prefix tools/harness run build",
@@ -732,6 +736,24 @@ run = [
   "KORE_UNIT_REPORT=test-results/unit-1.json npm --prefix tools/harness run test:budget",
   "KORE_UNIT_SHARD=2/2 npm --prefix tools/harness run test:unit:shard",
   "KORE_UNIT_REPORT=test-results/unit-2.json npm --prefix tools/harness run test:budget",
+  "npm --prefix tools/harness run test:unit:shards",
+  "npm --prefix tools/harness run test:unit:merge",
+  "npm --prefix tools/harness run test:specs",
+]
+
+[tasks.harness-test-shard]
+description = "Run one shard of the harness unit tests and its budget check, as one CI shard job of full.yml sets it: KORE_UNIT_SHARD names the shard, such as 1/2, and KORE_UNIT_REPORT its report. Four workers, as the CI shard jobs set"
+env = { KORE_TEST_WORKERS = "4" }
+run = [
+  "npm --prefix tools/harness run build",
+  "npm --prefix tools/harness run test:unit:shard",
+  "npm --prefix tools/harness run test:budget",
+]
+
+[tasks.harness-test-merge]
+description = "Check the two shard jobs of full.yml: each passed on one main commit, and together they ran each spec file once. Then merge the shards' coverage and check the thresholds as harness-test does, and run the unit-specs check. The merge job of full.yml runs it, with UNIT_SHARD_JOBS and UNIT_SHARD_MAIN set"
+run = [
+  "npm --prefix tools/harness run test:unit:shards:jobs",
   "npm --prefix tools/harness run test:unit:merge",
   "npm --prefix tools/harness run test:specs",
 ]

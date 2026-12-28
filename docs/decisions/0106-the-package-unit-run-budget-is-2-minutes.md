@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: A package's whole unit run must finish under 120 s instead of 20 s (240 s for tools/harness), a ceiling against regression on the owner's decision of 2026-11-14.
 date: 2026-11-14
-last-verified: 2026-12-16
+last-verified: 2026-12-27
 ---
 
 # ADR 0106: The package unit-run budget is 2 minutes
@@ -19,6 +19,8 @@ Refines: [Unit tests mock everything outside the unit and integration tests gate
 > Refined for tools/harness, 2026-12-16, until the unit run has two shards: the limit is 240 s, not 200 s. The reason: [run 49801337619](https://github.com/corekraft/kore/actions/runs/49801337619) passed all 19692 tests and failed at 203.8 s on a slow runner. The [shard ticket](https://github.com/corekraft/kore/issues/5872) splits the run, and [its follow-up](https://github.com/corekraft/kore/issues/5873) sets the final limit for each shard.
 
 > Refined 2026-12-16 for tools/harness, by [Run the tools/harness unit specs as two shards with a budget report per shard and one merged coverage check](https://github.com/corekraft/kore/issues/5872): when the tools/harness unit run is sharded in CI, the harness budget applies to each shard's own run, not to the sum of the shards. The shard count is two, and the CI workflow sets it. No other package is sharded. The limit is the one the refinement above sets.
+
+> Refined 2026-12-27 for tools/harness, by [Split unit-harness into two shard jobs and one coverage merge job](https://github.com/corekraft/kore/issues/5873). The limit of each shard is 150000 ms, not 240000 ms. The limit of an unsharded run stays 240000 ms. The reason: [Make the tools/harness unit run fit its package time budget with a margin](https://github.com/corekraft/kore/issues/5060) needs each shard under 150 s. The budget check reads the shard that wrote each report.
 
 ## Context
 
