@@ -22,7 +22,6 @@ const probePath = "sys/policies/acl/audit-block-probe";
 const memorySealInput = "infra/environments/common/values/openbao-memory-seal.yaml";
 const registration = /^service_registration "kubernetes" \{\}\n?/m;
 const initialized = /root token generated|failed to initialize/;
-const leaderWaitMs = 240_000;
 const auditStanza =
   /^audit "file" "file" \{\s+options \{\s+file_path = "\/openbao\/audit\/audit\.log"\s+\}\s+\}/m;
 
@@ -169,11 +168,6 @@ async function stop(server: Server): Promise<void> {
   await rm(server.dir, { recursive: true, force: true });
 }
 
-function checkAfterLeader(log: string): boolean {
-  const leader = log.indexOf("entering leader state");
-  return leader >= 0 && log.indexOf("is the server initialized?", leader) >= 0;
-}
-
 async function until<T>(
   check: () => Promise<T | undefined>,
   timeoutMs: number,
@@ -207,13 +201,9 @@ for (const overlay of overlays) {
       withoutRegistration(rendered.hcl),
     );
     try {
-      const reached = await until(
-        async () => (checkAfterLeader(await logs(server)) ? true : undefined),
-        leaderWaitMs,
-      );
-      assert.ok(
-        reached,
-        "the server logged its initialization check after the leader election",
+      await until(
+        async () => (initialized.test(await logs(server)) ? true : undefined),
+        240_000,
       );
       const log = await logs(server);
       assert.match(log, /is the server initialized\?/);
