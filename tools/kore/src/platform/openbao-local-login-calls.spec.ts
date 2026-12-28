@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { Runner, RunResult } from "../runtime/index.js";
+import {
+  CommandError,
+  CommandTimeoutError,
+  type Runner,
+  type RunResult,
+} from "../runtime/index.js";
 import {
   ProofCalls,
   reasonOf,
@@ -23,6 +28,9 @@ function recording(result: RunResult): { runner: Runner; calls: Recorded[] } {
       options?: { input?: string; env?: NodeJS.ProcessEnv },
     ) => {
       calls.push({ command, args, input: options?.input, env: options?.env });
+      if (result.code !== 0) {
+        throw new CommandError(command, args, result);
+      }
       return result;
     },
   } as unknown as Runner;
@@ -91,6 +99,55 @@ describe("ProofCalls: the pod and the cluster", () => {
   });
 });
 
+describe("ProofCalls: a command that fails", () => {
+  test("hands back the exit code and the output of a pod command that fails, instead of rejecting", async () => {
+    const failed = { stdout: "sealed\n", stderr: "pod is sealed", code: 2 };
+    const { runner } = recording(failed);
+
+    await expect(new ProofCalls(runner).podRun("bao status")).resolves.toEqual(
+      failed,
+    );
+  });
+
+  test("hands back the exit code of a raw command that fails, instead of rejecting", async () => {
+    const { runner } = recording({ stdout: "", stderr: "not found", code: 1 });
+
+    await expect(
+      new ProofCalls(runner).raw("helm", ["uninstall", "openbao"]),
+    ).resolves.toMatchObject({ code: 1, stderr: "not found" });
+  });
+
+  test("still rejects a failure that is not a command result, such as a missing program", async () => {
+    const runner = {
+      run: async () => {
+        throw new Error("spawn kubectl ENOENT");
+      },
+    } as unknown as Runner;
+
+    await expect(new ProofCalls(runner).podRun("true")).rejects.toThrow(
+      "spawn kubectl ENOENT",
+    );
+  });
+
+  test("still rejects a command that timed out, because it hung rather than failed", async () => {
+    const runner = {
+      run: async (command: string, args: readonly string[]) => {
+        throw new CommandTimeoutError(
+          command,
+          args,
+          { stdout: "", stderr: "", code: 1 },
+          1000,
+          false,
+        );
+      },
+    } as unknown as Runner;
+
+    await expect(new ProofCalls(runner).raw("tofu", ["plan"])).rejects.toThrow(
+      "timed out after 1000ms",
+    );
+  });
+});
+
 describe("ProofCalls: the token", () => {
   test("sends a token to the pod on standard input and keeps it out of the arguments", async () => {
     const { runner, calls } = recording(succeeds());
@@ -114,6 +171,12 @@ describe("reasonOf", () => {
   test("reads the message of an error and the text of anything else", () => {
     expect(reasonOf(new Error("the stack failed"))).toBe("the stack failed");
     expect(reasonOf("plain text")).toBe("plain text");
+  });
+
+  test("redacts the addresses and tokens in the message it returns", () => {
+    expect(
+      reasonOf(new Error("refused at https://10.0.0.1:8200 with hvs.abc")),
+    ).toBe("refused at <address> with <token>");
   });
 });
 

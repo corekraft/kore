@@ -7,6 +7,7 @@ import {
   type ProofCalls,
 } from "./openbao-local-login-calls.js";
 import {
+  expectedClusterName,
   proofContext,
   proofNamespace,
   proofService,
@@ -27,6 +28,7 @@ export interface StackOptions {
   token: string;
   print(line: string): void;
   waitForPort(port: number): Promise<void>;
+  portListens(port: number): Promise<boolean>;
 }
 
 export interface StackResult {
@@ -37,6 +39,11 @@ export interface StackResult {
 export async function applyVaultStack(
   options: StackOptions,
 ): Promise<StackResult> {
+  if (await options.portListens(vaultPort)) {
+    throw new Error(
+      `Port ${vaultPort} on 127.0.0.1 already has a listener. The port forward to the OpenBao service cannot take that port, and the login token would reach the other listener. Stop the process that listens on port ${vaultPort}, then run the proof again.`,
+    );
+  }
   const ca = (
     await options.calls.kubectl("get configmap", [
       "get",
@@ -62,13 +69,40 @@ export async function applyVaultStack(
     ],
     { capture: true, signal: forward.signal },
   );
-  running.catch(() => undefined);
+  const forwardFailure = running.then(
+    () => {
+      throw new Error(
+        `The port forward to the OpenBao service stopped before the proof ended, so the login token could reach another listener on port ${vaultPort}. Run the proof again, and check that the service ${proofService} exists in namespace ${proofNamespace} on ${proofContext}.`,
+      );
+    },
+    (error: unknown) => {
+      throw error;
+    },
+  );
+  forwardFailure.catch(() => undefined);
   try {
-    await options.waitForPort(vaultPort);
-    return await planAndApply(options, `http://127.0.0.1:${vaultPort}`, ca);
+    await Promise.race([options.waitForPort(vaultPort), forwardFailure]);
+    return await Promise.race([
+      planAndApply(options, `http://127.0.0.1:${vaultPort}`, ca),
+      forwardFailure,
+    ]);
   } finally {
     forward.abort();
   }
+}
+
+export function portListens(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect(port, "127.0.0.1");
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once("error", () => {
+      socket.destroy();
+      resolve(false);
+    });
+  });
 }
 
 async function planAndApply(
@@ -80,6 +114,7 @@ async function planAndApply(
     ...runEnvironment(),
     TF_DATA_DIR: join(options.workdir, "data"),
     TF_VAR_vault_address: address,
+    TF_VAR_expected_cluster_name: expectedClusterName,
     TF_VAR_kubernetes_ca_cert: ca,
     VAULT_ADDR: address,
     VAULT_TOKEN: options.token,

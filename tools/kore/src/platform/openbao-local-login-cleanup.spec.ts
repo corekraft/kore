@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { Runner, RunResult } from "../runtime/index.js";
+import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import {
   deleteNamespace,
   removeRelease,
@@ -11,6 +11,9 @@ function calling(result: RunResult): { calls: ProofCalls; lines: string[] } {
   const runner = {
     run: async (command: string, args: readonly string[]) => {
       lines.push([command, ...args].join(" "));
+      if (result.code !== 0) {
+        throw new CommandError(command, args, result);
+      }
       return result;
     },
   } as unknown as Runner;

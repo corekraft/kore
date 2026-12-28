@@ -41,6 +41,7 @@ export interface ProofDeps {
   sleep: (ms: number) => Promise<void>;
   remove: (path: string) => Promise<void>;
   waitForPort: (port: number) => Promise<void>;
+  portListens: (port: number) => Promise<boolean>;
 }
 
 export class LocalLoginProof {
@@ -226,6 +227,7 @@ export class LocalLoginProof {
       token: this.token,
       print: this.deps.print,
       waitForPort: this.deps.waitForPort,
+      portListens: this.deps.portListens,
     });
     this.planOnly = !result.applied;
     return result.summary;

@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Runner, RunResult } from "../runtime/index.js";
+import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import type { ProofDeps } from "./openbao-local-login-proof.js";
 
 export type Options = Parameters<Runner["run"]>[2];
@@ -144,7 +144,11 @@ export function cluster(scenario: Scenario = {}): Cluster {
         const call: Call = { command, args, input: options?.input, options };
         calls.push(call);
         const rule = rules.find(([matches]) => matches(call));
-        return rule ? rule[1](call) : ok();
+        const result = rule ? await rule[1](call) : ok();
+        if (result.code !== 0) {
+          throw new CommandError(command, args, result);
+        }
+        return result;
       },
     ),
   } as unknown as Runner;
@@ -167,6 +171,7 @@ export function depsFor(
       sleep: vi.fn(async () => undefined),
       remove: vi.fn(async () => undefined),
       waitForPort: vi.fn(async () => undefined),
+      portListens: vi.fn(async () => false),
       ...overrides,
     },
   };
