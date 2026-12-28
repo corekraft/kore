@@ -13,12 +13,14 @@ const PRETTIER = "tools/kore/node_modules/.bin/prettier";
 const FORMATTED = /\.(ts|tsx|js|mjs|cjs|json|md|ya?ml)$/;
 const COMMANDS_FILE = "tools/kore/src/cli/commands.ts";
 const README_COMMANDS_SPEC = "tools/kore/src/cli/readme-commands.spec.ts";
+const MISSING_COMMAND = "is missing from the README Commands section";
+const HELM_TEMPLATE = /^infra\/charts\/.*\/templates\//;
 
 async function changedFiles(context: CommandContext): Promise<string[]> {
   const { deps } = context;
   const done = await deps.runner.run(
     "git",
-    ["diff", "--name-only", "origin/main...HEAD"],
+    ["diff", "--name-only", "--diff-filter=d", "origin/main...HEAD"],
     { cwd: await deps.root() },
   );
   if (done.code !== 0) {
@@ -55,7 +57,10 @@ async function formatRefusals(
   files: readonly string[],
 ): Promise<void> {
   const { deps } = context;
-  for (const file of files.filter((name) => FORMATTED.test(name))) {
+  const checked = files.filter(
+    (name) => FORMATTED.test(name) && !HELM_TEMPLATE.test(name),
+  );
+  for (const file of checked) {
     const done = await deps.runner.run(PRETTIER, ["--check", file], {
       cwd: await deps.root(),
     });
@@ -85,11 +90,18 @@ async function readmeRefusal(
     ["run", "test-related", README_COMMANDS_SPEC],
     { cwd: await deps.root() },
   );
-  if (done.code !== 0) {
+  if (done.code === 0) {
+    return;
+  }
+  const output = `${done.stdout}${done.stderr}`.trim();
+  if (output.includes(MISSING_COMMAND)) {
     throw new JudgeError(
-      `The README Commands section does not name every kore command: ${done.stdout.trim()}. Name each missing \`kore <name>\` in the README.md Commands section, then rerun \`harness pr open\`.`,
+      `The README Commands section does not name every kore command: ${output}. Name each missing \`kore <name>\` in the README.md Commands section, then rerun \`harness pr open\`.`,
     );
   }
+  throw new JudgeError(
+    `The README check could not run: ${output}. Fix the failure it names, then rerun \`harness pr open\`.`,
+  );
 }
 
 export async function quickChecksOf(

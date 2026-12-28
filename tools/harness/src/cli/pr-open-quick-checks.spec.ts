@@ -17,12 +17,23 @@ const VALID_BODY = "Summary.\n\nSafety pattern: no-behaviour-change\n";
 
 type Result = { code: number; stdout: string; stderr: string };
 
-function contextWith(changed: string[], results: Record<string, Result>) {
+function contextWith(
+  changed: string[],
+  results: Record<string, Result>,
+  deleted: string[] = [],
+) {
   const run = vi.fn(
     async (command: string, args: string[]): Promise<Result> => {
       const key = [command, ...args].join(" ");
-      if (key === "git diff --name-only origin/main...HEAD") {
+      if (key === "git diff --name-only --diff-filter=d origin/main...HEAD") {
         return { code: 0, stdout: changed.join("\n"), stderr: "" };
+      }
+      if (key === "git diff --name-only origin/main...HEAD") {
+        return {
+          code: 0,
+          stdout: [...changed, ...deleted].join("\n"),
+          stderr: "",
+        };
       }
       return results[key] ?? { code: 0, stdout: "", stderr: "" };
     },
@@ -49,12 +60,13 @@ beforeEach(() => {
 
 describe("pr open quick checks, behind the pr-open-quick-checks flag", () => {
   it("refuses a body with no Safety pattern line, names the declaration reason, and checks no file", async () => {
-    const { context, run } = contextWith([], {});
+    const file = "tools/harness/src/cli/example.ts";
+    const { context, run } = contextWith([file], {});
     await expect(quickChecksOf(context, "Summary.\n")).rejects.toThrow(
       "PR body declaration",
     );
     expect(run).not.toHaveBeenCalledWith(
-      expect.stringContaining("prettier"),
+      "tools/kore/node_modules/.bin/prettier",
       expect.anything(),
       expect.anything(),
     );
@@ -97,5 +109,47 @@ describe("pr open quick checks, behind the pr-open-quick-checks flag", () => {
     await expect(quickChecksOf(context, VALID_BODY)).rejects.toThrow(
       "README.md Commands section",
     );
+  });
+});
+
+describe("pr open quick checks skip files the format check cannot read, and name only the README repair that applies", () => {
+  it("does not check a file the PR deletes, so a deleted file never refuses the PR", async () => {
+    const gone = "tools/harness/src/cli/gone.ts";
+    const { context } = contextWith(
+      [],
+      {
+        [`tools/kore/node_modules/.bin/prettier --check ${gone}`]: {
+          code: 2,
+          stdout: "",
+          stderr: `[error] No files matching the pattern were found: "${gone}".`,
+        },
+      },
+      [gone],
+    );
+    await expect(quickChecksOf(context, VALID_BODY)).resolves.toBeUndefined();
+  });
+
+  it("does not check a Helm chart template, which is not plain YAML", async () => {
+    const template =
+      "infra/charts/agent-runtime-certificate/templates/certificate.yaml";
+    const { context } = contextWith([template], {
+      [`tools/kore/node_modules/.bin/prettier --check ${template}`]: {
+        code: 2,
+        stdout: "",
+        stderr: "[error] SyntaxError: unexpected token in template",
+      },
+    });
+    await expect(quickChecksOf(context, VALID_BODY)).resolves.toBeUndefined();
+  });
+
+  it("reports a README check that fails for another reason with its output, and names no README repair", async () => {
+    const { context } = contextWith(["tools/kore/src/cli/commands.ts"], {
+      "mise run test-related tools/kore/src/cli/readme-commands.spec.ts": {
+        code: 1,
+        stdout: "",
+        stderr: "error TS2304: Cannot find name 'missingThing'.",
+      },
+    });
+    await expect(quickChecksOf(context, VALID_BODY)).rejects.toThrow("TS2304");
   });
 });

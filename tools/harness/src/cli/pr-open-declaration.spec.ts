@@ -8,6 +8,11 @@ import {
   renderedDeclaration,
   type DeclarationInput,
 } from "./pr-open-declaration.js";
+import { quickChecksOf } from "./pr-open-quick-checks.js";
+
+vi.mock("./pr-open-quick-checks.js", () => ({
+  quickChecksOf: vi.fn(),
+}));
 
 vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
@@ -51,6 +56,8 @@ beforeEach(() => {
   vi.mocked(activationOn).mockResolvedValue(true);
   vi.mocked(bundleMainRoot).mockReset();
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
+  vi.mocked(quickChecksOf).mockReset();
+  vi.mocked(quickChecksOf).mockResolvedValue(undefined);
 });
 
 describe("renderedDeclaration renders the body the reader gives, with the declared pattern", () => {
@@ -189,6 +196,19 @@ describe("renderedDeclaration lets the renderer refuse a declaration", () => {
     vi.mocked(renderPrBody).mockImplementation(() => {
       throw refusal;
     });
+    await expect(renderedDeclaration(contextOf(), INPUT)).rejects.toBe(refusal);
+  });
+});
+
+describe("renderedDeclaration runs the quick checks on the body it renders", () => {
+  it("hands the quick checks the rendered body, so they check what pr open sends", async () => {
+    await renderedDeclaration(contextOf(), INPUT);
+    expect(quickChecksOf).toHaveBeenCalledWith(expect.anything(), "RENDERED\n");
+  });
+
+  it("rejects when the quick checks refuse, so pr open opens nothing", async () => {
+    const refusal = new Error("PR body declaration: names no Safety pattern");
+    vi.mocked(quickChecksOf).mockRejectedValue(refusal);
     await expect(renderedDeclaration(contextOf(), INPUT)).rejects.toBe(refusal);
   });
 });
