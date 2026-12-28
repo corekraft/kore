@@ -156,6 +156,51 @@ class GitHubAdapter(
         }
     }
 
+    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> =
+        try {
+            val leaves = mutableListOf<Int>()
+            var page = 1
+            var hasMore = true
+            while (hasMore) {
+                val path = "issues?labels=product-$productSlug&state=open&per_page=100&page=$page"
+                val response = rest.get(path) ?: return unavailable(GitHubRequestFailed(path, 404, reason = "GitHub answered 404 to GET $path. Check the repository name and the read right of the credential, then read again.", method = "GET"))
+                if (!response.isArray) return unavailable(GitHubRequestFailed(path, null, reason = "response not array. The answer does not match the request. Read again later.", method = "GET"))
+                if (response.isEmpty) {
+                    hasMore = false
+                } else {
+                    for (issueNode in response) {
+                        val pullRequestField = issueNode.path("pull_request")
+                        if (!pullRequestField.isNull && !pullRequestField.isMissingNode) {
+                            continue
+                        }
+                        val subIssuesSummary = issueNode.path("sub_issues_summary")
+                        if (subIssuesSummary.isNull || subIssuesSummary.isMissingNode) {
+                            return unavailable(GitHubRequestFailed(path, null, reason = "absent sub_issues_summary. Lanes cannot tell which issues are leaves. Check the base address and the GitHub API version, then read again.", method = "GET"))
+                        }
+                        val totalField = subIssuesSummary.path("total")
+                        if (totalField.isNull || totalField.isMissingNode) {
+                            return unavailable(GitHubRequestFailed(path, null, reason = "absent total. Lanes cannot tell which issues are leaves. Check the base address and the GitHub API version, then read again.", method = "GET"))
+                        }
+                        if (!totalField.isIntegralNumber || !totalField.canConvertToInt()) {
+                            return unavailable(GitHubRequestFailed(path, null, reason = "total not integral. Lanes cannot tell which issues are leaves. Check the base address and the GitHub API version, then read again.", method = "GET"))
+                        }
+                        val totalCount = totalField.asInt()
+                        if (totalCount == 0) {
+                            leaves += issueNode.path("number").asInt()
+                        }
+                    }
+                    if (response.size() < 100) {
+                        hasMore = false
+                    } else {
+                        page += 1
+                    }
+                }
+            }
+            GitHubResult.Done(leaves.sorted())
+        } catch (failure: GitHubRequestFailed) {
+            unavailable(failure)
+        }
+
     private fun tooManyBlockers(number: Int): GitHubResult.Refused =
         GitHubResult.Refused(
             code = "too-many-blockers",
