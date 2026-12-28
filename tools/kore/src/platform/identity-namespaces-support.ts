@@ -4,6 +4,8 @@ import {
   enabledComponents,
   featureEnabled,
   parseRecord,
+  recordFolderFiles,
+  serviceRecordFiles,
   suborgTenancyFlag,
   type Repository,
 } from "../config/index.js";
@@ -61,13 +63,10 @@ const goldenSource = (application: string): string =>
 export async function readServiceRecords(
   root: string,
 ): Promise<GoldenPathRecord[]> {
-  const directory = join(root, "infra", "services");
-  const files = (await readdir(directory)).filter((file) =>
-    file.endsWith(".yaml"),
-  );
   const records: GoldenPathRecord[] = [];
-  for (const file of files.sort()) {
-    const relative = `infra/services/${file}`;
+  for (const relative of await serviceRecordFiles((folder) =>
+    recordFolderFiles(root, folder),
+  )) {
     const manifest = (await parseRecord(
       relative,
       await readFile(join(root, relative), "utf8"),
