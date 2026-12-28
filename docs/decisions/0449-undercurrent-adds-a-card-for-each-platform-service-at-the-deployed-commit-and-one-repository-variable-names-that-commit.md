@@ -24,6 +24,7 @@ The publisher reads those components at one commit. That commit is the commit th
 - The commit comes from one repository variable, `COCKPIT_PLATFORM_COMMIT`. The publish workflow reads the variable, and fetches the commit when the value is a full commit. When the variable is unset, the publisher output does not change.
 - The line that names the commit and the read time stays an entry of `services`. The snapshot contract has no field for it, and this record does not change the contract. The publish message does not count that line as a service.
 - A platform card adds no missing item to the verdict, because it has no plan, no idea and no measured uptime. A stale measured reading of a card still counts, and adds the same stale item as a service. This refines [Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots](0281-undercurrent-shows-each-service-as-a-cockpit-of-progress-activation-and-uptime-and-a-publisher-sends-it-redacted-snapshots.md).
+- At the size limit of the answer, platform cards give way first, after the lanes, the lane subjects and the sandboxes. Lanes, lane subjects and sandboxes show work that runs now. A platform card repeats what the catalog declares, and the answer says how many cards it left out.
 
 ## Consequences
 
