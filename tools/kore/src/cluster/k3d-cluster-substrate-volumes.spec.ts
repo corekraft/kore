@@ -8,6 +8,7 @@ import {
 } from "../images/index.js";
 import { CommandError } from "../runtime/index.js";
 import { clusterUp } from "./cluster.js";
+import { assertRunningK3dMatchesOverlay } from "./k3d-cluster.js";
 import {
   commandLines,
   fakeK3d,
@@ -149,4 +150,63 @@ test("a server node that docker cannot inspect is refused before any change, nam
     commandLines(run).filter((line) => line.startsWith("k3d cluster")),
   ).toEqual([LIST]);
   expect(writeK3dRegistriesConfig).not.toHaveBeenCalled();
+});
+
+test("a server node that docker cannot inspect names Docker's own stderr in the refusal", async () => {
+  const { runner } = fakeRunner((command, args) => {
+    if (command === "docker") {
+      throw new CommandError("docker", [...args], {
+        stdout: "",
+        stderr:
+          "Cannot connect to the Docker daemon at unix:///var/run/docker.sock",
+        code: 1,
+      });
+    }
+    return command === "k3d" && args[1] === "list"
+      ? JSON.stringify([k3dEntry(1)])
+      : "";
+  });
+  const error: unknown = await clusterUp(
+    agentSubstrate,
+    runner,
+    READINESS,
+    "/home/u",
+    FREE_PORTS,
+  ).catch((caught: unknown) => caught);
+  expect((error as Error).message).toContain(
+    "Cannot connect to the Docker daemon at unix:///var/run/docker.sock",
+  );
+  expect(writeK3dRegistriesConfig).not.toHaveBeenCalled();
+});
+
+test("a running cluster whose server node mounts neither Substrate volume is refused, naming each missing volume", async () => {
+  const { runner } = existingCluster([], 1);
+  const error: unknown = await assertRunningK3dMatchesOverlay(
+    agentSubstrate,
+    runner,
+  ).catch((caught: unknown) => caught);
+  const message = (error as Error).message;
+  expect(message).toContain(
+    "k3d-kore-local-ate at /var/lib/ate on k3d-kore-local-server-0",
+  );
+  expect(message).toContain(
+    "k3d-kore-local-atelet at /var/lib/atelet on k3d-kore-local-server-0",
+  );
+});
+
+test("a running cluster whose server node mounts both Substrate volumes is not refused", async () => {
+  const { runner } = existingCluster(substrateMounts);
+  await expect(
+    assertRunningK3dMatchesOverlay(agentSubstrate, runner),
+  ).resolves.toBeUndefined();
+});
+
+test("while agent-substrate is off, a running cluster without the Substrate volumes is not inspected", async () => {
+  const { runner, run } = existingCluster([], 1);
+  await expect(
+    assertRunningK3dMatchesOverlay(repository, runner),
+  ).resolves.toBeUndefined();
+  expect(
+    commandLines(run).filter((line) => line.startsWith("docker ")),
+  ).toEqual([]);
 });

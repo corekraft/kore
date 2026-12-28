@@ -1,9 +1,5 @@
 import type { Environment, K3dCluster, Repository } from "../config/index.js";
-import {
-  driftListingMappingsFlag,
-  featureEnabled,
-  k3dSecretsEncryptionFlag,
-} from "../config/index.js";
+import { featureEnabled, k3dSecretsEncryptionFlag } from "../config/index.js";
 import {
   k3dTrustDirectory,
   koreManagesRegistryAuth,
@@ -15,8 +11,10 @@ import { CommandError, type Runner } from "../runtime/index.js";
 import { ClusterUnavailableError } from "./cluster-unavailable.js";
 import { apiHostAddress } from "./k3d-drift.js";
 import {
+  checkRunning,
   refuseDrift,
   refuseMissingSubstrateVolumes,
+  runningListingChecked,
   substrateVolumeArgs,
 } from "./k3d-listing.js";
 import { activePorts, checkHostPorts, type PortProbe } from "./k3d-ports.js";
@@ -287,12 +285,13 @@ export async function assertRunningK3dMatchesOverlay(
   runner: Runner,
 ): Promise<void> {
   const { environment } = repository;
-  if (!featureEnabled(environment, driftListingMappingsFlag)) {
+  if (!runningListingChecked(environment)) {
     return;
   }
   const info = await listOrUnavailable(environment, runner);
   if (info.state === "running" && info.entry !== undefined) {
-    await refuseDrift(runner, environment, k3dCluster(environment), info.entry);
+    const cluster = k3dCluster(environment);
+    await checkRunning(runner, environment, cluster, info.entry);
   }
 }
 

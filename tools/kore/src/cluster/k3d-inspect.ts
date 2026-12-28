@@ -42,10 +42,13 @@ export interface NodeMount {
   Destination?: string;
 }
 
+export type NodeMounts =
+  { readable: true; mounts: NodeMount[] } | { readable: false; reason: string };
+
 export async function inspectNodeMounts(
   runner: Runner,
   node: string,
-): Promise<NodeMount[] | undefined> {
+): Promise<NodeMounts> {
   let stdout: string;
   try {
     ({ stdout } = await runner.run("docker", ["inspect", node], {
@@ -53,7 +56,10 @@ export async function inspectNodeMounts(
     }));
   } catch (error) {
     if (error instanceof CommandError) {
-      return undefined;
+      return {
+        readable: false,
+        reason: error.result.stderr.trim() || error.message,
+      };
     }
     throw error;
   }
@@ -72,5 +78,5 @@ export async function inspectNodeMounts(
     );
   }
   const [container] = inspected as { Mounts?: NodeMount[] }[];
-  return container?.Mounts ?? [];
+  return { readable: true, mounts: container?.Mounts ?? [] };
 }

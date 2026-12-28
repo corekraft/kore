@@ -1,7 +1,11 @@
 import { expect, test } from "vitest";
 import { CommandError } from "../runtime/index.js";
 import { commandLines, fakeRunner } from "./cluster-support.js";
-import { inspectPortMappings, loadBalancerContainer } from "./k3d-inspect.js";
+import {
+  inspectNodeMounts,
+  inspectPortMappings,
+  loadBalancerContainer,
+} from "./k3d-inspect.js";
 
 const INSPECT =
   "docker inspect --format {{json .NetworkSettings.Ports}} k3d-kore-local-serverlb";
@@ -49,4 +53,35 @@ test("unreadable inspect output is named and never read as no bindings", async (
   await expect(inspectPortMappings(runner, "kore-local")).rejects.toThrow(
     `docker ${INSPECT.slice("docker ".length)} printed unreadable output, not JSON: not json`,
   );
+});
+
+test("a server node whose mounts docker reports is read as readable, with those mounts", async () => {
+  const { runner } = fakeRunner(
+    () =>
+      '[{"Mounts":[{"Type":"volume","Name":"k3d-kore-local-ate","Destination":"/var/lib/ate"}]}]',
+  );
+  expect(await inspectNodeMounts(runner, "k3d-kore-local-server-0")).toEqual({
+    readable: true,
+    mounts: [
+      {
+        Type: "volume",
+        Name: "k3d-kore-local-ate",
+        Destination: "/var/lib/ate",
+      },
+    ],
+  });
+});
+
+test("a server node that docker cannot inspect is read as unreadable, with Docker's own stderr as the reason", async () => {
+  const { runner } = fakeRunner(() => {
+    throw new CommandError("docker", ["inspect"], {
+      stdout: "",
+      stderr: "Error: No such object: k3d-kore-local-server-0",
+      code: 1,
+    });
+  });
+  expect(await inspectNodeMounts(runner, "k3d-kore-local-server-0")).toEqual({
+    readable: false,
+    reason: "Error: No such object: k3d-kore-local-server-0",
+  });
 });

@@ -113,13 +113,13 @@ export async function refuseMissingSubstrateVolumes(
   const missing: string[] = [];
   const unreadable: string[] = [];
   for (const node of serverNodes) {
-    const mounts = await inspectNodeMounts(runner, node);
-    if (mounts === undefined) {
-      unreadable.push(node);
+    const inspected = await inspectNodeMounts(runner, node);
+    if (!inspected.readable) {
+      unreadable.push(`${node} (${inspected.reason})`);
       continue;
     }
     for (const volume of substrateVolumes(cluster.clusterName)) {
-      if (!mountsVolume(mounts, volume)) {
+      if (!mountsVolume(inspected.mounts, volume)) {
         missing.push(`${volume.name} at ${volume.destination} on ${node}`);
       }
     }
@@ -133,5 +133,24 @@ export async function refuseMissingSubstrateVolumes(
     throw new Error(
       `k3d cluster ${cluster.clusterName} does not mount ${missing.join(", ")}. Nothing was changed. To fix: delete the cluster and make it again: run \`kore cluster destroy --environment ${environment.name} --yes --purge-data\`, then \`kore cluster up --environment ${environment.name}\`. This deletes the databases and all data of the cluster.`,
     );
+  }
+}
+
+export function runningListingChecked(environment: Environment): boolean {
+  return (
+    featureEnabled(environment, driftListingMappingsFlag) ||
+    featureEnabled(environment, "agent-substrate")
+  );
+}
+
+export async function checkRunning(
+  runner: Runner,
+  environment: Environment,
+  cluster: K3dCluster,
+  entry: Record<string, unknown>,
+): Promise<void> {
+  await refuseMissingSubstrateVolumes(environment, runner, entry);
+  if (featureEnabled(environment, driftListingMappingsFlag)) {
+    await refuseDrift(runner, environment, cluster, entry);
   }
 }
