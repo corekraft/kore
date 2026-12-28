@@ -23,10 +23,10 @@ import {
   withWorld,
 } from "./secrets-api-image-support.js";
 
-test("the image job refuses a release that already holds the lock file, before it pushes", async () => {
+test("the release job refuses a release that already holds the lock file, before it pushes", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   const check = stepPosition(job, RELEASE_CHECK);
-  assert.ok(check >= 0, `the image job has the step ${RELEASE_CHECK}`);
+  assert.ok(check >= 0, `the release job has the step ${RELEASE_CHECK}`);
   assert.ok(check < stepPosition(job, PUSH), "the check comes before the push");
   assert.match(
     stepOf(job, RELEASE_CHECK),
@@ -45,7 +45,7 @@ test("the image job refuses a release that already holds the lock file, before i
   });
 });
 
-test("the image job refuses an unclear answer from the release, before it pushes", async () => {
+test("the release job refuses an unclear answer from the release, before it pushes", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   assert.ok(
     stepPosition(job, RELEASE_CHECK) < stepPosition(job, PUSH),
@@ -67,10 +67,10 @@ test("the image job refuses an unclear answer from the release, before it pushes
   });
 });
 
-test("the image job refuses a registry tag that names another digest than the scanned file, before it pushes", async () => {
+test("the release job refuses a registry tag that names another digest than the scanned file, before it pushes", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   const check = stepPosition(job, REGISTRY_CHECK);
-  assert.ok(check >= 0, `the image job has the step ${REGISTRY_CHECK}`);
+  assert.ok(check >= 0, `the release job has the step ${REGISTRY_CHECK}`);
   assert.ok(check < stepPosition(job, PUSH), "the check comes before the push");
   assert.match(
     stepOf(job, REGISTRY_CHECK),
@@ -85,7 +85,7 @@ test("the image job refuses a registry tag that names another digest than the sc
   });
 });
 
-test("the image job refuses an unclear answer from the registry, before it pushes", async () => {
+test("the release job refuses an unclear answer from the registry, before it pushes", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   assert.ok(
     stepPosition(job, REGISTRY_CHECK) < stepPosition(job, PUSH),
@@ -106,7 +106,7 @@ test("the image job refuses an unclear answer from the registry, before it pushe
   });
 });
 
-test("the image job refuses an error that says not found but names no registry code, before it pushes", async () => {
+test("the release job refuses an error that says not found but names no registry code, before it pushes", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   await withWorld(async (world) => {
     await writeFile(join(world.registry, "missing-binary"), "");
@@ -117,7 +117,7 @@ test("the image job refuses an error that says not found but names no registry c
   });
 });
 
-test("the image job accepts a NAME_UNKNOWN answer as an absent tag, and records no tag as present", async () => {
+test("the release job accepts a NAME_UNKNOWN answer as an absent tag, and records no tag as present", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   await withWorld(async (world) => {
     await writeFile(join(world.registry, "name-unknown"), "");
@@ -162,10 +162,10 @@ test("the failed read of the release and the failed read of the registry, before
   });
 });
 
-test("the image job has two messages that ask for a rerun, both failed reads; a scan mismatch asks for no rerun and says to release a new tag", async () => {
+test("the release job has two messages that ask for a rerun, both failed reads; a scan mismatch asks for no rerun and says to release a new tag", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   const messages = job.split("\n").filter((line) => /rerun/i.test(line));
-  assert.equal(messages.length, 2, `the image job asks for a rerun in: ${messages.join("\n")}`);
+  assert.equal(messages.length, 2, `the release job asks for a rerun in: ${messages.join("\n")}`);
   const mismatch = stepOf(job, SCAN_CHECK);
   assert.ok(
     mismatch.includes(`${MISMATCH_FIX}" >&2`),
@@ -179,7 +179,7 @@ test("the image job has two messages that ask for a rerun, both failed reads; a 
   }
 });
 
-test("the image job never tells a reader to rerun the workflow", async () => {
+test("the release job never tells a reader to rerun the workflow", async () => {
   assert.doesNotMatch(jobText(await releaseWorkflow(), JOB), /rerun the workflow/i);
 });
 

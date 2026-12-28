@@ -88,17 +88,17 @@ function scanViolations({ build, publish }: Jobs): string[] {
   }
   if (push < 0) {
     violations.push(
-      "the publish job pushes the downloaded image file with crane push",
+      "the release job pushes the downloaded image file with crane push",
     );
   }
   if (download < 0 || (check >= 0 && download > check)) {
     violations.push(
-      "the publish job downloads the image files before it checks them",
+      "the release job downloads the image files before it checks them",
     );
   }
   if (check < 0 || (push >= 0 && check > push)) {
     violations.push(
-      "the publish job checks that the scan passed each file before it pushes it",
+      "the release job checks that the scan passed each file before it pushes it",
     );
   }
   if (scan >= 0) {
@@ -239,13 +239,13 @@ test("the scan check reports a copy with no check that the scan passed the file 
   const violations = scanViolations(withoutCheck(await releaseJobs()));
   assert.ok(
     violations.includes(
-      "the publish job checks that the scan passed each file before it pushes it",
+      "the release job checks that the scan passed each file before it pushes it",
     ),
     `the copy is refused: ${violations.join("; ")}`,
   );
 });
 
-test("the image job refuses a scanned file whose sum the scan did not list, and pushes nothing", async () => {
+test("the release job refuses a scanned file whose sum the scan did not list, and pushes nothing", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   await withWorld(async (world) => {
     await writeFile(join(world.scan, "scanned"), `secrets-api ${"0".repeat(64)}\n`);

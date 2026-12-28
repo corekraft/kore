@@ -213,7 +213,7 @@ export function runSteps(job: string, names: string[], world: RerunWorld) {
   const script = names
     .map((name) => {
       const step = stepOf(job, name);
-      assert.notEqual(step, "", `the image job has the step ${name}`);
+      assert.notEqual(step, "", `the release job has the step ${name}`);
       return runBody(step);
     })
     .join("\n");
