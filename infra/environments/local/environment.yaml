@@ -254,6 +254,7 @@
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
       "agent-runtime-operator-client": false,
+      "agent-nonprod-lane-client": false,
       "agent-runtime-owner-client": false,
       "proof-run-gate": true,
       "verdict-carry": true,
