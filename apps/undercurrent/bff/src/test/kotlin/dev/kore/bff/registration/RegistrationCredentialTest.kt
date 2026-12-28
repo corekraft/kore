@@ -319,7 +319,8 @@ class RegistrationCredentialTest :
             }
 
             it(
-                "refuses a valid token when the key set address is plain http on a host that is not loopback and logs its name"
+                "refuses a valid token when the key set address is plain http on a host that is " +
+                    "not loopback and logs its name"
             ) {
                 val token = signedWith(key, claims())
                 val outcome =
