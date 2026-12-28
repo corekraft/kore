@@ -17,7 +17,7 @@ export interface TokenMapping {
 export interface KeycloakVerifierOptions {
   issuer: string;
   audience: string;
-  keys: () => Promise<readonly SigningKey[]>;
+  keys: (keyId?: string) => Promise<readonly SigningKey[]>;
   now: () => number;
   mapping: readonly TokenMapping[];
   log: (line: string) => void;
@@ -91,7 +91,7 @@ async function signedClaims(
     return undefined;
   }
   const kid = header.kid;
-  const key = (await options.keys()).find(
+  const key = (await options.keys(kid)).find(
     (candidate) => (candidate as { kid?: unknown }).kid === kid,
   );
   if (key === undefined) {

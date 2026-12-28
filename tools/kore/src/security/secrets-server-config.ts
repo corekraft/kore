@@ -28,6 +28,22 @@ const defaultPort = 8080;
 const defaultServiceTokenFile = "/var/run/secrets/openbao/token";
 const maxBodyBytes = 65536;
 const keyCacheMilliseconds = 5 * 60 * 1000;
+const unknownKeyReadMilliseconds = 30 * 1000;
+
+function needsRead(
+  cached: { keys: SigningKey[]; loadedAt: number },
+  keyId: string | undefined,
+  now: number,
+): boolean {
+  const age = now - cached.loadedAt;
+  if (age >= keyCacheMilliseconds) {
+    return true;
+  }
+  const unknown =
+    keyId !== undefined &&
+    !cached.keys.some((key) => (key as { kid?: unknown }).kid === keyId);
+  return unknown && age >= unknownKeyReadMilliseconds;
+}
 
 function requiredSetting(
   variables: Variables,
@@ -156,13 +172,11 @@ function mappingSetting(text: string, path: string): TokenMapping[] {
 export function signingKeysFor(
   url: string,
   deps: SecretsServerDeps,
-): () => Promise<SigningKey[]> {
+): (keyId?: string) => Promise<SigningKey[]> {
   let cached: { keys: SigningKey[]; loadedAt: number } | undefined;
-  return async () => {
-    if (
-      cached !== undefined &&
-      deps.now() - cached.loadedAt < keyCacheMilliseconds
-    ) {
+  return async (keyId) => {
+    const now = deps.now();
+    if (cached !== undefined && !needsRead(cached, keyId, now)) {
       return cached.keys;
     }
     let response: Response;
@@ -195,7 +209,7 @@ export function signingKeysFor(
         `The key set at ${url} holds no key list. Check that the chart value \`keycloak.jwksUrl\` names the realm's certs endpoint, then retry.`,
       );
     }
-    cached = { keys: keys as SigningKey[], loadedAt: deps.now() };
+    cached = { keys: keys as SigningKey[], loadedAt: now };
     return cached.keys;
   };
 }
