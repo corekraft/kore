@@ -575,3 +575,127 @@ class GitHubStubWithNoDataField : GitHubTestServer {
 
     override fun close() = server.stop(0)
 }
+
+class GitHubStubForOpenLeaves : GitHubTestServer {
+    private val received = mutableListOf<TestRequest>()
+    private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
+
+    override val requests: List<GitHubStub.Request>
+        get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
+
+    fun testRequests(): List<TestRequest> = synchronized(received) { received.toList() }
+
+    init {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val body = exchange.requestBody.bufferedReader().readText()
+            synchronized(received) {
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+            }
+            val (status, responseBody) = answer(path, body)
+            val bytes = responseBody.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+    }
+
+    private fun answer(path: String, body: String): Pair<Int, String> {
+        return when {
+            path == "/graphql" -> handleGraphQL(body)
+            else -> 404 to """{"message":"Not Found"}"""
+        }
+    }
+
+    private fun handleGraphQL(body: String): Pair<Int, String> {
+        return try {
+            if (body.isEmpty()) return 400 to """{"errors":[{"message":"Bad Request"}]}"""
+            val cursorMatch = body.substringAfter("\"after\"").take(50)
+            val hasSecondCursor = cursorMatch.contains("cursor2")
+            val labelMatch = body.substringAfter("labelName")
+            val isAlpha = labelMatch.contains("alpha")
+            val isBeta = labelMatch.contains("beta")
+            val isMissing = labelMatch.contains("missing")
+
+            return when {
+                isMissing -> 200 to """{"data":{"repository":null}}"""
+                hasSecondCursor -> {
+                    if (isAlpha) {
+                        200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":25,"subIssues":{"totalCount":0}},{"number":26,"subIssues":{"totalCount":0}}]}}}}"""
+                    } else if (isBeta) {
+                        200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":27,"subIssues":{"totalCount":0}}]}}}}"""
+                    } else {
+                        200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}"""
+                    }
+                }
+                else -> {
+                    if (isAlpha) {
+                        200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":true,"endCursor":"cursor2"},"nodes":[{"number":21,"subIssues":{"totalCount":0}},{"number":22,"subIssues":{"totalCount":0}},{"number":23,"subIssues":{"totalCount":2}},{"number":24,"subIssues":{"totalCount":0}}]}}}}"""
+                    } else if (isBeta) {
+                        200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":true,"endCursor":"cursor2"},"nodes":[{"number":27,"subIssues":{"totalCount":0}},{"number":28,"subIssues":{"totalCount":1}}]}}}}"""
+                    } else {
+                        200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}"""
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            400 to """{"errors":[{"message":"Bad Request"}]}"""
+        }
+    }
+
+    override fun close() = server.stop(0)
+}
+
+class GitHubStubForOpenLeavesWithPagination : GitHubTestServer {
+    private val received = mutableListOf<TestRequest>()
+    private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
+
+    override val requests: List<GitHubStub.Request>
+        get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
+
+    fun testRequests(): List<TestRequest> = synchronized(received) { received.toList() }
+
+    init {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val body = exchange.requestBody.bufferedReader().readText()
+            synchronized(received) {
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+            }
+            val (status, responseBody) = answer(path, body)
+            val bytes = responseBody.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+    }
+
+    private fun answer(path: String, body: String): Pair<Int, String> {
+        return when {
+            path == "/graphql" -> handleGraphQL(body)
+            else -> 404 to """{"message":"Not Found"}"""
+        }
+    }
+
+    private fun handleGraphQL(body: String): Pair<Int, String> {
+        return try {
+            if (body.isEmpty()) return 400 to """{"errors":[{"message":"Bad Request"}]}"""
+            val cursorMatch = body.substringAfter("\"after\"").take(50)
+            val hasSecondCursor = cursorMatch.contains("cursor2")
+
+            if (hasSecondCursor) {
+                200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":31,"subIssues":{"totalCount":0}},{"number":32,"subIssues":{"totalCount":0}}]}}}}"""
+            } else {
+                200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":true,"endCursor":"cursor2"},"nodes":[{"number":21,"subIssues":{"totalCount":0}},{"number":22,"subIssues":{"totalCount":0}},{"number":23,"subIssues":{"totalCount":1}}]}}}}"""
+            }
+        } catch (e: Exception) {
+            400 to """{"errors":[{"message":"Bad Request"}]}"""
+        }
+    }
+
+    override fun close() = server.stop(0)
+}
