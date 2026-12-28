@@ -24,3 +24,9 @@ class ClaimsStoreSeam {
     @Bean
     fun claimStore(): ClaimStore = ClaimStore(ClaimsDatabase.migratedJdbc()) { flagName -> flagName == "lanes-claims" }
 }
+
+@TestConfiguration(proxyBeanMethods = false)
+class DatabaseClaimsStoreSeam {
+    @Bean
+    fun claimStore(): ClaimStore = ClaimStore(ClaimsDatabase.migratedJdbc()) { flagName -> flagName == "lanes-claims" }
+}
