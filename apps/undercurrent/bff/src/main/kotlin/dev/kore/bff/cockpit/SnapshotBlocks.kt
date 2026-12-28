@@ -70,8 +70,18 @@ object SnapshotBlocks {
         extras.factory?.let {
             set(FACTORY_FIELD, factoryNode(it, asOf(it, extras.heartbeats), now))
         }
-        extras.lanes?.let { putLanes(it, extras.heartbeats, now) }
+        extras.lanes?.let { putLanes(it, extras.heartbeats, now, laneSubjectsBytes(extras.laneSubjects)) }
         extras.laneSubjects?.let { putLaneSubjects(it) }
+    }
+
+    private fun laneSubjectsBytes(records: List<LatestRecord>?): Int {
+        if (records == null) return 0
+        val emptyListBytes = ",\"$LANE_SUBJECTS_FIELD\":[]".length
+        return if (records.isEmpty()) {
+            emptyListBytes
+        } else {
+            emptyListBytes + leftOutBytes(LANE_SUBJECTS_LEFT_OUT_FIELD, records.size)
+        }
     }
 
     private fun ObjectNode.putLaneSubjects(records: List<LatestRecord>) {
@@ -91,11 +101,12 @@ object SnapshotBlocks {
         records: List<LatestRecord>,
         heartbeats: Map<String, Instant>,
         now: Instant,
+        reservedBytes: Int,
     ) {
         val newestFirst = records.sortedByDescending { asOf(it, heartbeats) }
         val nodes = newestFirst.map { laneNode(it, asOf(it, heartbeats), now) }
         val lanes = putArray(LANES_FIELD)
-        val fitting = countThatFits(bytesOf(this), nodes.map { bytesOf(it) }, LEFT_OUT_FIELD)
+        val fitting = countThatFits(bytesOf(this) + reservedBytes, nodes.map { bytesOf(it) }, LEFT_OUT_FIELD)
         newestFirst
             .zip(nodes)
             .take(fitting)

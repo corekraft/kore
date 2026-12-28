@@ -43,8 +43,8 @@ private fun registration(id: Long, product: String, ticket: String): LatestRecor
         Instant.parse(STORED_AT),
     )
 
-private fun handPostedLane(id: Long): LatestRecord =
-    LatestRecord(id, "lane:undercurrent-lead", "lane", MAPPER.readTree("""{"name":"undercurrent-lead","goal":"ship"}"""), Instant.parse(STORED_AT))
+private fun handPostedLane(id: Long, goal: String = "ship"): LatestRecord =
+    LatestRecord(id, "lane:undercurrent-lead", "lane", MAPPER.readTree("""{"name":"undercurrent-lead","goal":"$goal"}"""), Instant.parse(STORED_AT))
 
 private fun planRecord(): LatestRecord =
     LatestRecord(1, PLAN_KEY, "plan", MAPPER.readTree(PLAN_BODY), Instant.parse(STORED_AT))
@@ -82,6 +82,9 @@ private fun largeRegistration(id: Long, product: String): LatestRecord {
             """"requests":[$requests]}"""
     return LatestRecord(id, "registration/lane/$product", "lane", MAPPER.readTree(body), Instant.parse(STORED_AT))
 }
+
+private fun goalThatFillsTheCap(): String =
+    "g".repeat(BYTE_CAP - answerBytes(listOf(handPostedLane(7, goal = "")), FLAGS_WITH_LANES_ONLY).size)
 
 private fun handLane(id: Long, name: String): LatestRecord =
     LatestRecord(
@@ -177,6 +180,30 @@ class SnapshotLaneSubjectsTest :
                 val records = listOf(registration(8, "undercurrent", UNDERCURRENT_TICKET))
 
                 answer(records, FLAGS_WITH_LANE_SUBJECTS).has("laneSubjectsLeftOut") shouldBe false
+            }
+
+            it("keeps the answer inside 65536 bytes when the hand-posted lanes fill the cap, and still counts each lane subject") {
+                val records =
+                    listOf(
+                        handPostedLane(7, goal = goalThatFillsTheCap()),
+                        registration(8, "undercurrent", UNDERCURRENT_TICKET),
+                    )
+
+                val bytes = answerBytes(records, FLAGS_WITH_LANES_AND_LANE_SUBJECTS)
+                val answer = MAPPER.readTree(bytes)
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                answer.get("lanes").size() + answer.path("lanesLeftOut").asInt() shouldBe 1
+                answer.get("laneSubjects").size() + answer.path("laneSubjectsLeftOut").asInt() shouldBe 1
+            }
+
+            it("keeps a hand-posted lane that fills the cap while the lane subjects flag is off") {
+                val bytes = answerBytes(listOf(handPostedLane(7, goal = goalThatFillsTheCap())), FLAGS_WITH_LANES_ONLY)
+                val answer = MAPPER.readTree(bytes)
+
+                bytes.size shouldBe BYTE_CAP
+                answer.get("lanes").size() shouldBe 1
+                answer.has("lanesLeftOut") shouldBe false
             }
         }
     })

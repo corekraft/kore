@@ -39,6 +39,7 @@ function Row({ row, now }: { readonly row: LaneSubjectRow; readonly now: Date })
     <li className="lane-row" aria-label={row.product} data-state={row.grey ? 'grey' : 'ok'}>
       <div className="lane-head">
         <span className="lane-name">{row.product}</span>
+        {row.grey ? <span className="lane-silent">silent</span> : null}
       </div>
       <div className="lane-facts">
         <Fact name="Reported">
@@ -63,15 +64,25 @@ function Row({ row, now }: { readonly row: LaneSubjectRow; readonly now: Date })
   );
 }
 
-export function LaneSubjectRows({ subjects, now }: { readonly subjects: readonly LaneSubject[] | undefined; readonly now: Date }) {
-  if (subjects === undefined || subjects.length === 0) return null;
+export function LaneSubjectRows({
+  subjects,
+  now,
+  leftOut = 0,
+}: {
+  readonly subjects: readonly LaneSubject[] | undefined;
+  readonly now: Date;
+  readonly leftOut?: number;
+}) {
+  const shown = subjects ?? [];
+  if (shown.length === 0 && leftOut === 0) return null;
   return (
     <section className="lane-section lane-subjects" aria-label="Lane subjects">
       <ul className="lane-list">
-        {subjectRowsOf(subjects, now).map((row) => (
+        {subjectRowsOf(shown, now).map((row) => (
           <Row key={row.product} row={row} now={now} />
         ))}
       </ul>
+      {leftOut > 0 ? <p className="lane-missing">Lane subjects left out to stay under the size limit: {leftOut}</p> : null}
     </section>
   );
 }

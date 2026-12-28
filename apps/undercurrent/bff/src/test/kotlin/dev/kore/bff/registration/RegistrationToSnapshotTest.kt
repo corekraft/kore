@@ -107,8 +107,10 @@ class RegistrationToSnapshotTest :
             it("answers 404 for the same stored report while the lane subjects flag is off") {
                 val database = PostgresForTests.migratedDatabase()
                 withPool(database) { pool ->
-                    registrationRoute(RegistrationRecordAppender(pool))
-                        .answer(true, testBearer()) { REGISTERED_REPORT.toByteArray() }
+                    val registration =
+                        registrationRoute(RegistrationRecordAppender(pool))
+                            .answer(true, testBearer()) { REGISTERED_REPORT.toByteArray() }
+                    withClue(registration.json) { registration.status shouldBe 202 }
 
                     val result =
                         MockMvcBuilders.standaloneSetup(
