@@ -194,11 +194,11 @@ describe("closeKilledWindowOnUp", () => {
   });
 
   test("on kore-nonprod the close reads and writes nothing", async () => {
-    const runner: Runner = {
+    const runner = {
       run: vi.fn(async () => {
         throw new Error("no call expected");
       }),
-    };
+    } satisfies Runner;
 
     await closeKilledWindowOnUp(upRepository("nonprod"), runner);
 

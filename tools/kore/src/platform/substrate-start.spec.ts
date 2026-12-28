@@ -73,7 +73,7 @@ function fakePorts(
 ) {
   const events: string[] = [];
   let live: SubstrateSettings = closed;
-  const ports: SubstrateStartPorts = {
+  const ports = {
     readSettings: vi.fn(async () => live),
     applySettings: vi.fn(async (settings: SubstrateSettings) => {
       if (failOpening && settings.storeWrites) {
@@ -99,7 +99,7 @@ function fakePorts(
       events.push("verify");
     }),
     ...overrides,
-  };
+  } satisfies SubstrateStartPorts;
   return { ports, events, live: () => live };
 }
 

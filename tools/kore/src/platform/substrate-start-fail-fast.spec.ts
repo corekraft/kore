@@ -30,7 +30,7 @@ describe("startSubstrate when the work hits a fail-fast stop on kore-local", () 
     );
     const events: string[] = [];
     let live: SubstrateSettings = closed;
-    const ports: SubstrateStartPorts = {
+    const ports = {
       readSettings: vi.fn(async () => live),
       applySettings: vi.fn(async (settings: SubstrateSettings) => {
         events.push(
@@ -57,7 +57,7 @@ describe("startSubstrate when the work hits a fail-fast stop on kore-local", () 
       verify: vi.fn(async () => {
         events.push("verify");
       }),
-    };
+    } satisfies SubstrateStartPorts;
 
     await expect(
       startSubstrate({

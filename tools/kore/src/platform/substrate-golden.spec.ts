@@ -20,11 +20,11 @@ const otherTemplate = "sandbox-fedcba987654";
 const logsCommand =
   "kubectl --context k3d-kore-local logs job/golden-digest-record-0 --namespace cron-ns";
 
-function markerPorts(read: GoldenMarkerPorts["readMarker"]): GoldenMarkerPorts {
-  return { readMarker: vi.fn(read) };
+function markerPorts(read: GoldenMarkerPorts["readMarker"]) {
+  return { readMarker: vi.fn(read) } satisfies GoldenMarkerPorts;
 }
 
-function jobs(overrides: Partial<GoldenJobs> = {}): GoldenJobs {
+function jobs(overrides: Partial<GoldenJobs> = {}) {
   return {
     readRun: vi.fn(async (): Promise<GoldenRun | undefined> => undefined),
     writeRun: vi.fn(async () => undefined),
@@ -38,7 +38,7 @@ function jobs(overrides: Partial<GoldenJobs> = {}): GoldenJobs {
     clearRun: vi.fn(async () => undefined),
     kubeContext: "k3d-kore-local",
     ...overrides,
-  };
+  } satisfies GoldenJobs;
 }
 
 function steppingClock(): GoldenClock & { milliseconds(): number } {

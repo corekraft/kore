@@ -22,7 +22,7 @@ const closed: SubstrateSettings = {
   sandboxApi: true,
 };
 
-function ports(overrides: Partial<SubstrateStartPorts>): SubstrateStartPorts {
+function ports(overrides: Partial<SubstrateStartPorts>) {
   let live = closed;
   return {
     readSettings: vi.fn(async () => live),
@@ -41,7 +41,7 @@ function ports(overrides: Partial<SubstrateStartPorts>): SubstrateStartPorts {
     work: vi.fn(async () => undefined),
     verify: vi.fn(async () => undefined),
     ...overrides,
-  };
+  } satisfies SubstrateStartPorts;
 }
 
 describe("startSubstrate when the work fails and the close fails too on kore-local", () => {
