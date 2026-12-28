@@ -31,7 +31,7 @@ After release-please writes the open release pull request on `main`, the job `re
 
 Two limits apply to a dispatch on any other branch:
 
-1. `check.yml` runs on a dispatch only on `main` and on the release branch. On any other branch, the first step of each job of `check.yml` ends that job red and names the branch. No job is skipped, because a skipped job counts as passing.
+1. `check.yml` runs on a dispatch only on `main` and on the release branch. On any other branch, some jobs end red at their first step, and each one names the branch. These are `fast`, `scan`, `changes`, `knowledge-base` and `check`. GitHub does not run a job that needs `changes`. A skipped job counts as passing. For this reason `check` runs the refusal as its own first step and ends red.
 2. `integration.yml` on any other branch gives no range. It runs every job, as it did before this decision.
 
 The job holds `actions: write` and reads the job token. It uses no secret and no key. A GitHub App token or a personal token would add a secret, so neither is used.

@@ -1,0 +1,22 @@
+{{- if index ($.Values.features | default dict) "lanes-token-scopes" }}
+{{- range $scope := include "platform-keycloak.laneScopes" . | fromJsonArray }}
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientScope
+metadata:
+  name: lanes-scope-{{ $scope }}
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    name: {{ $scope }}
+    description: Lanes scope {{ $scope }}
+    includeInTokenScope: true
+{{- end }}
+{{- end }}

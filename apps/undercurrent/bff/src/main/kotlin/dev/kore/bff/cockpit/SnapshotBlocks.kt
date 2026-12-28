@@ -4,6 +4,7 @@ import java.time.Duration
 import java.time.Instant
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 
 internal const val LANE_SOURCE_PREFIX = "lane:"
@@ -14,6 +15,8 @@ private val MAPPER = JsonMapper.builder().build()
 private const val ANSWER_BYTE_CAP = 65_536
 private const val LANES_FIELD = "lanes"
 private const val LEFT_OUT_FIELD = "lanesLeftOut"
+private const val CARDS_LEFT_OUT_FIELD = "cardsLeftOut"
+private const val SERVICES_FIELD = "services"
 private const val FACTORY_FIELD = "factory"
 private const val LANE_SUBJECTS_FIELD = "laneSubjects"
 private const val LANE_SUBJECTS_LEFT_OUT_FIELD = "laneSubjectsLeftOut"
@@ -25,6 +28,7 @@ data class SnapshotExtras(
     val lanes: List<LatestRecord>?,
     val factory: LatestRecord?,
     val heartbeats: Map<String, Instant>,
+    val cards: List<ObjectNode> = emptyList(),
     val laneSubjects: List<LatestRecord>? = null,
     val sandboxRecords: List<LatestRecord>? = null,
 ) {
@@ -62,11 +66,6 @@ object SnapshotBlocks {
             putBlocks(extras, now)
         }
 
-    private fun asOf(
-        record: LatestRecord,
-        heartbeats: Map<String, Instant>,
-    ): Instant = heartbeats[record.subjectKey] ?: record.observedAt
-
     private fun ObjectNode.putBlocks(
         extras: SnapshotExtras,
         now: Instant,
@@ -86,6 +85,7 @@ object SnapshotBlocks {
         }
         extras.laneSubjects?.let { putLaneSubjects(it, sandboxesBytes) }
         sandboxes?.let { putSandboxes(it) }
+        putCards(extras.cards)
     }
 
     private fun ObjectNode.putSandboxes(list: SandboxList) {
@@ -145,6 +145,17 @@ object SnapshotBlocks {
             .sortedBy { (record, _) -> record.subjectKey.removePrefix(LANE_SOURCE_PREFIX) }
             .forEach { (_, node) -> lanes.add(node) }
         if (fitting < records.size) put(LEFT_OUT_FIELD, records.size - fitting)
+    }
+
+    private fun ObjectNode.putCards(cards: List<ObjectNode>) {
+        if (cards.isEmpty()) return
+        val services = get(SERVICES_FIELD) as ArrayNode
+        val built = mutableSetOf<String>()
+        services.forEach { built.add(it.get("name").asString()) }
+        val shown = cards.filterNot { it.get("name").asString() in built }
+        val fitting = countThatFits(bytesOf(this), shown.map { bytesOf(it) }, CARDS_LEFT_OUT_FIELD)
+        shown.take(fitting).forEach { services.add(it) }
+        if (fitting < shown.size) put(CARDS_LEFT_OUT_FIELD, shown.size - fitting)
     }
 
     private fun laneNode(

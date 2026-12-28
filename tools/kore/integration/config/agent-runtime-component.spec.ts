@@ -233,8 +233,8 @@ test("refuses the service where agent substrate is off", async () => {
   );
 });
 
-test.each(["local", "vps", "managed-example", "prod"])(
-  "refuses the flag turned on in %s, because it applies to nonprod only",
+test.each(["vps", "managed-example", "prod"])(
+  "refuses the flag turned on in %s, because it applies to nonprod and kore-local only",
   async (environment) => {
     const repository = withService(await loadRepository(environment));
 
