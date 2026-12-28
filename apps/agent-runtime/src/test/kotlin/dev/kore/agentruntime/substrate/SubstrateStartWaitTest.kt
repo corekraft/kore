@@ -65,6 +65,7 @@ class SubstrateStartWaitTest {
         settings,
         SandboxRecordFiles(directory),
         RouterChannel(open, "router.invalid", settings) { waits },
+        startWaits = { waits },
     )
 
     private fun startAndRun(cluster: SubstrateSandboxCluster): CommandResult {
@@ -180,10 +181,36 @@ class SubstrateStartWaitTest {
         sandbox.refusals = 1
 
         cluster.resume("7")
+        assertEquals(emptyList<String>(), sandbox.received)
         val failed = assertThrows(SubstrateFailed::class.java) { cluster.run("7", "true") }
 
         assertTrue("atenet-router answered 503" in failed.message.orEmpty(), failed.message)
         assertEquals(listOf("POST /commands"), sandbox.received)
+    }
+
+    @Test
+    fun `with the flag off, a resume asks the channel for no wait`() {
+        val asked = mutableListOf<String>()
+        val channel = object : ActorChannel {
+            override fun run(actor: String, command: String) = CommandResult("", "", 0)
+
+            override fun awaitListening(actor: String) {
+                asked += actor
+            }
+        }
+        val cluster = SubstrateSandboxCluster(
+            ate,
+            settings,
+            SandboxRecordFiles(directory),
+            channel,
+            startWaits = { false },
+        )
+        cluster.create(spec, "session-1", Instant.parse("2026-12-22T22:00:00Z"))
+        asked.clear()
+
+        cluster.resume("7")
+
+        assertEquals(emptyList<String>(), asked)
     }
 
     @Test

@@ -142,11 +142,10 @@ class AgentRuntimeConfiguration {
             "The flag $SUBSTRATE is on and $outside. A sign-in must not live longer than the decision records allow."
         }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
-        val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate) {
-            flags.isOn(START_WAITS, CLUSTER_SUBJECT)
-        }
+        val startWaits = { flags.isOn(START_WAITS, CLUSTER_SUBJECT) }
+        val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate, startWaits)
         val records = SandboxRecordFiles(Path.of(substrate.records))
-        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel)
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel, startWaits)
     }
 
     @Bean
