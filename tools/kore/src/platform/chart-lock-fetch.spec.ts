@@ -215,6 +215,17 @@ test("a failed download removes its scratch directory and writes nothing to the 
   expect(copyFile).not.toHaveBeenCalled();
 });
 
+test("the download scratch is made beside the named path, so the lock never goes through the system temp directory", async () => {
+  const { runner } = scripted({
+    [head]: `${sha}\n`,
+    [auth]: "",
+    [list]: listing(artifact()),
+    [download]: "",
+  });
+  await fetchMainChartLock(runner, { root, output });
+  expect(mkdtemp).toHaveBeenCalledWith("charts/.fetch-");
+});
+
 const lockFile = "platform-charts.lock.json";
 const newer = "9c1e0d7b3a5f4e2d8c6b1a0f9e8d7c6b5a4f3e2d";
 const older = "5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c";
