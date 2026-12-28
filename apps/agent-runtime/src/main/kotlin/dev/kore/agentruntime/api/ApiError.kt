@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.consent.ConsentRefused
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
@@ -18,6 +19,7 @@ import dev.kore.agentruntime.work.WorkResultUntaken
 import dev.kore.agentruntime.work.WorkRuns
 import dev.kore.agentruntime.work.WorkTicketTaken
 import dev.kore.agentruntime.work.WorkNoResult
+import dev.kore.agentruntime.work.WorkNotHeld
 import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkRecordUnreadable
 import dev.kore.agentruntime.work.WorkRefusal
@@ -210,6 +212,10 @@ class ApiErrors {
         val detail = if (left == null) emptyMap() else mapOf("id" to left)
         return refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", SandboxActionFailed(next), detail, retry = error.retry)
     }
+
+    @ExceptionHandler
+    fun consentRefused(error: ConsentRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, error.code, error, emptyMap())
 
     @ExceptionHandler
     fun notTheHolder(error: NotTheHolder): ResponseEntity<ApiError> =
@@ -447,6 +453,10 @@ class ApiErrors {
     @ExceptionHandler
     fun workNotStarted(error: WorkNotStarted): ResponseEntity<ApiError> =
         refuse(HttpStatus.NOT_FOUND, "WORK_NOT_STARTED", error, emptyMap(), message = WORK_NOT_STARTED_NEXT)
+
+    @ExceptionHandler
+    fun workNotHeld(error: WorkNotHeld): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_NOT_HELD", error, emptyMap())
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(

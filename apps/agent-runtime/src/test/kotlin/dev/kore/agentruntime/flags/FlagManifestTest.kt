@@ -49,6 +49,14 @@ class FlagManifestTest {
     }
 
     @Test
+    fun `flags yaml declares the flag of the ticket work of Lanes under a consent, and it is off`() {
+        val manifest = FlagManifest.bundled()
+
+        assertTrue(TICKET_WORK_LANES in manifest.names)
+        assertFalse(manifest.isOn(TICKET_WORK_LANES, "agent-nonprod-lane"))
+    }
+
+    @Test
     fun `flags yaml declares the flag of the key set time limit, and it is off`() {
         val manifest = FlagManifest.bundled()
 
