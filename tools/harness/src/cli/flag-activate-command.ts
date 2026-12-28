@@ -262,7 +262,7 @@ const activateHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "the flag is on in the overlay and its proof is named; with --source merge-run, the flag is on and the merge is its run, with no proof named; a rerun on a flag already on only repairs a missing ledger event. With flag-cleanup-tickets on in local, a cleanup ticket that cannot open is a warning on stderr that names the command to run again, and the exit stays 0",
+        "the flag is on in the overlay and its proof is named; with --source merge-run, the flag is on and the merge is its run, with no proof named; a rerun on a flag already on repairs a missing ledger event, and adds a record when the proof changes to measurement or from measurement. With flag-cleanup-tickets on in local, a cleanup ticket that cannot open is a warning on stderr that names the command to run again, and the exit stays 0",
     },
     {
       code: 1,
@@ -277,7 +277,7 @@ const activateHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "when the flag is off, rewrites its false entry to true in infra/environments/<environment>/environment.yaml and appends one flag.activated event to the ledger; it also adds one record of the activation to infra/activations.yaml, which the capability status reads from git, once per flag and environment; with --source merge-run it rewrites the entry and appends one flag.activation-pending event, and restores the entry if that append fails; a refused run writes nothing",
+      "when the flag is off, rewrites its false entry to true in infra/environments/<environment>/environment.yaml and appends one flag.activated event to the ledger; it also adds one record of the activation to infra/activations.yaml, which the capability status reads from git, once per flag and environment, and again when its proof changes to measurement or from measurement; with --source merge-run it rewrites the entry and appends one flag.activation-pending event, and restores the entry if that append fails; a refused run writes nothing",
   },
   seeAlso: ["flag audit", "outcome record", "judge replay-none"],
 };

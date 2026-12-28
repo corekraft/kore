@@ -77,5 +77,5 @@ export async function measuredFlagsNote(
   if (names.length === 0) {
     return undefined;
   }
-  return `Flags on in local under the measurement proof: ${names.join(", ")}. Their proofs are in ${ACTIVATION_RECORDS}. Run ${PROGRESS} to see each flag and its proof.\n`;
+  return `Flags on in local under the measurement proof: ${names.join(", ")}. Run ${PROGRESS} to see each feature flag and environment flag and its proof. The proof of a harness flag is in ${ACTIVATION_RECORDS}.\n`;
 }

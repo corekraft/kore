@@ -50,7 +50,7 @@ describe("measuredFlagsNote", () => {
         "retired-flag": false,
       }),
     ).toBe(
-      "Flags on in local under the measurement proof: ingress-agentgateway, review-delta. Their proofs are in infra/activations.yaml. Run `harness flag progress --environment local` to see each flag and its proof.\n",
+      "Flags on in local under the measurement proof: ingress-agentgateway, review-delta. Run `harness flag progress --environment local` to see each feature flag and environment flag and its proof. The proof of a harness flag is in infra/activations.yaml.\n",
     );
   });
 
@@ -110,7 +110,7 @@ describe("measuredFlagsNote names a flag by its last record in local", () => {
       ),
     );
     expect(await measuredFlagsNote(ROOT, { "review-delta": true })).toBe(
-      "Flags on in local under the measurement proof: review-delta. Their proofs are in infra/activations.yaml. Run `harness flag progress --environment local` to see each flag and its proof.\n",
+      "Flags on in local under the measurement proof: review-delta. Run `harness flag progress --environment local` to see each feature flag and environment flag and its proof. The proof of a harness flag is in infra/activations.yaml.\n",
     );
   });
 });
