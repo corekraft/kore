@@ -4,6 +4,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -50,6 +51,27 @@ class WorkloadChartConsentTest {
         assertTrue((container["env"] as List<*>).any { it.at("name") == "AGENTRUNTIME_CONSENTFILE" })
         assertTrue((container["volumeMounts"] as List<*>).any { it.at("name") == "consent" && it.at("readOnly") == true })
         assertTrue((deployment.at("spec", "template", "spec", "volumes") as List<*>).any { it.at("name") == "consent" })
+    }
+
+    @Test
+    fun `a chart without a consent renders no consent part`(@TempDir folder: Path) {
+        val values = folder.resolve("values.yaml")
+        Files.writeString(values, "")
+        val output = folder.resolve("render.yaml")
+        val errors = folder.resolve("errors.txt")
+
+        val helm = ProcessBuilder(command + listOf("--values", values.toString()))
+            .redirectOutput(output.toFile())
+            .redirectError(errors.toFile())
+            .start()
+
+        assertTrue(helm.waitFor(5, TimeUnit.MINUTES), "helm did not end in 5 minutes. Run the command by hand.")
+        assertEquals(0, helm.exitValue(), "helm failed: ${Files.readString(errors)}")
+        val render = Files.readString(output)
+        val documents = Yaml().loadAll(render).mapNotNull { it as? Map<*, *> }
+
+        assertTrue(documents.any { it["kind"] == "Deployment" }, "The render has no Deployment, so the check below would pass on an empty render. Run the command by hand.")
+        assertFalse(render.contains("consent", ignoreCase = true), "The render without a consent value still names consent. Search the render for consent and remove each part that renders it.")
     }
 
     private fun Any?.at(vararg keys: String): Any? = keys.fold(this) { node, key -> (node as? Map<*, *>)?.get(key) }
