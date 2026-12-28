@@ -1622,6 +1622,11 @@
       "home": "agent-runtime",
       "why": "Lets one ticket of a marked agent sandbox bring out two image files of the relay, refining the agent-runtime record on the first ticket for that one ticket only.",
     },
+  "0447":
+    {
+      "home": "agent-runtime",
+      "why": "Lets a start of an unmarked agent sandbox take a ticket, a brief and a state behind a flag that is off, and leaves the rules of the first ticket of a marked agent sandbox unchanged.",
+    },
   "0429":
     {
       "home": "images",

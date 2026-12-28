@@ -588,6 +588,17 @@
             "default": false,
             "description": "Marks the agent sandbox for sign-in. No call removes the mark, and the service does not suspend a marked agent sandbox."
           },
+          "work": {
+            "type": "object",
+            "description": "Needs the flag agent-runtime.start-with-work on, and signIn false. The service reads the ticket, then writes three files into the new agent sandbox: ~/start/ticket.md (the title and the body of the ticket), ~/start/brief.md and ~/start/state.md. A caller reads them with POST .../commands. A repeat of the start with the same Idempotency-Key gives the same agent sandbox and writes no file again. The text of the brief and the state is not logged, and no secret may be in it.",
+            "required": ["ticket", "brief"],
+            "additionalProperties": false,
+            "properties": {
+              "ticket": { "type": "integer", "minimum": 1, "maximum": 2147483647, "description": "The number of the ticket. Its title and body are written to ~/start/ticket.md." },
+              "brief": { "type": "string", "description": "The text of the brief, at most 32768 bytes in UTF-8, written to ~/start/brief.md." },
+              "state": { "type": "string", "description": "The state of an earlier work, at most 32768 bytes in UTF-8, written to ~/start/state.md. Leave it out to write an empty file." }
+            }
+          },
           "preset": { "type": "string", "description": "The name of a tested shape: writer-4gi. Send preset or shape, not both." },
           "shape": { "$ref": "#/components/schemas/WorkloadShape", "description": "Send preset or shape, not both." },
           "services": {
