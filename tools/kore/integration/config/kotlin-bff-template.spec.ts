@@ -17,12 +17,30 @@ test("the Kotlin BFF template pins its Gradle plugins to exact versions", async 
     script,
     /id\("org\.jetbrains\.kotlin\.jvm"\) version "2\.4\.21"/,
   );
-  assert.match(script, /id\("org\.springframework\.boot"\) version "4\.1\.2"/);
+  assert.match(script, /id\("org\.springframework\.boot"\) version "4\.1\.4"/);
   assert.match(
     script,
     /id\("com\.google\.cloud\.tools\.jib"\) version "3\.5\.4"/,
   );
   assert.doesNotMatch(script, /version "[^"]*[+[(]|latest/);
+});
+
+test("the Kotlin BFF template pins the Jackson 2 core, databind and jsr310 artifacts to 2.22.3 in constraints, since its runtime class path holds them", async () => {
+  const script = await read(build);
+  assert.match(
+    script,
+    /constraints \{\s*implementation\("com\.fasterxml\.jackson\.core:jackson-core:2\.22\.3"\)\s*implementation\("com\.fasterxml\.jackson\.core:jackson-databind:2\.22\.3"\)\s*implementation\("com\.fasterxml\.jackson\.datatype:jackson-datatype-jsr310:2\.22\.3"\)\s*\}/,
+  );
+});
+
+test("the Kotlin BFF template pins every Spring Boot artifact to 4.1.4, with none left on 4.1.2", async () => {
+  const script = await read(build);
+  assert.match(script, /spring-boot-starter-test:4\.1\.4"/);
+  assert.match(script, /spring-boot-starter-security:4\.1\.4"/);
+  assert.match(script, /spring-boot-starter-oauth2-client:4\.1\.4"/);
+  assert.match(script, /spring-boot-starter-jdbc:4\.1\.4"/);
+  assert.match(script, /spring-boot-starter-session-jdbc:4\.1\.4"/);
+  assert.doesNotMatch(script, /4\.1\.2/);
 });
 
 test("the Kotlin BFF template pins the OpenFeature SDK and the OFREP provider to exact versions in strictly constraints", async () => {
@@ -37,11 +55,11 @@ test("the Kotlin BFF template pins the OpenFeature SDK and the OFREP provider to
   );
 });
 
-test("Jib builds the BFF on the x86-64-v2 GraalVM JDK base (25.0.2 on OL9) pinned by tag and digest", async () => {
+test("Jib builds the BFF on the x86-64-v2 GraalVM JDK base (25.0.5.1 on OL9) pinned by tag and digest", async () => {
   const script = await read(build);
   assert.match(
     script,
-    /val graalvmBase =\s*"ghcr\.io\/graalvm\/jdk-community:25\.0\.2-ol9@sha256:3a9d4b5ef050893a6bfd683ecff0b0de3da3b89d40fda513c9acf9932dec0d9d"/,
+    /val graalvmBase =\s*"ghcr\.io\/graalvm\/jdk-community:25i6-25\.0\.5\.1-ol9@sha256:d143925e6a183eb378a75e36e92cae1a1a971546e2180d9c08d55048a003ab49"/,
   );
   assert.doesNotMatch(
     script,
@@ -201,7 +219,7 @@ test("the compatibility table records each Kotlin BFF template pin with full dig
   }
   assert.ok(
     table.includes(
-      "sha256:3a9d4b5ef050893a6bfd683ecff0b0de3da3b89d40fda513c9acf9932dec0d9d",
+      "sha256:d143925e6a183eb378a75e36e92cae1a1a971546e2180d9c08d55048a003ab49",
     ),
   );
   assert.ok(
@@ -211,7 +229,7 @@ test("the compatibility table records each Kotlin BFF template pin with full dig
   );
   assert.match(
     table,
-    /crane digest ghcr\.io\/graalvm\/jdk-community:25\.0\.2-ol9/,
+    /crane digest ghcr\.io\/graalvm\/jdk-community:25i6-25\.0\.5\.1-ol9/,
   );
   assert.match(table, /checksums\.txt/);
 });

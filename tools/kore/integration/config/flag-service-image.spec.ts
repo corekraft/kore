@@ -19,6 +19,8 @@ async function exists(path: string): Promise<boolean> {
 
 const build = "apps/flagger/build.gradle.kts";
 const template = "templates/kotlin-bff/build.gradle.kts";
+const CURRENT_BASE =
+  "ghcr.io/graalvm/jdk-community:25i6-25.0.5.1-ol9@sha256:d143925e6a183eb378a75e36e92cae1a1a971546e2180d9c08d55048a003ab49";
 
 function graalvmBaseOf(script: string): string | undefined {
   return /val graalvmBase =\s*"([^"]+)"/.exec(script)?.[1];
@@ -40,8 +42,18 @@ test("the flag service image starts from the GraalVM base that the Kotlin BFF te
     "apps/flagger/build.gradle.kts must set val graalvmBase to an image reference",
   );
   assert.equal(base, graalvmBaseOf(await read(template)));
+  assert.equal(base, CURRENT_BASE);
   assert.match(base, /@sha256:[0-9a-f]{64}$/);
   assert.match(await read(build), /image = graalvmBase/);
+});
+
+test("the flag service Gradle build uses Spring Boot 4.1.4 for the plugin, the starters and the test starter", async () => {
+  const script = await read(build);
+  assert.match(script, /id\("org\.springframework\.boot"\) version "4\.1\.4"/);
+  assert.match(script, /spring-boot-starter-jdbc:4\.1\.4"/);
+  assert.match(script, /spring-boot-starter-test:4\.1\.4"/);
+  assert.match(script, /spring-boot-opentelemetry", version = "4\.1\.4"/);
+  assert.doesNotMatch(script, /4\.1\.2/);
 });
 
 test("the flag service image runs unprivileged as user 65532 with the template's fixed file times", async () => {
