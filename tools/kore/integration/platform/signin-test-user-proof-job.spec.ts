@@ -4,6 +4,7 @@ import {
   documentOf,
   renderRefusal,
   renderSignin,
+  runCheck,
   timeout,
   waveOf,
 } from "./signin-test-user-support.js";
@@ -35,6 +36,15 @@ describe("the sign-in test user proof Job: the sign-in and the Secret", () => {
       const create = script.indexOf('"kind":"Secret"');
       expect(gone).toBeGreaterThan(-1);
       expect(create).toBeGreaterThan(gone);
+      const run = runCheck(script, {});
+      const secretPost = run.calls.findIndex(
+        (call) => call.includes("-X POST") && call.includes("/secrets"),
+      );
+      const firstDelete = run.calls.findIndex((call) =>
+        call.includes("-X DELETE"),
+      );
+      expect(secretPost).toBeGreaterThan(-1);
+      expect(firstDelete === -1 || firstDelete > secretPost).toBe(true);
     },
     timeout,
   );

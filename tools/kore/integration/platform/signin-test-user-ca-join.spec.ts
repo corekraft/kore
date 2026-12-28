@@ -66,7 +66,7 @@ function checkScript(rendered: string): string {
   return body.join("\n");
 }
 
-function curlStub(log: string, marker: string): string {
+function curlStub(log: string, marker: string, deleted: string): string {
   return [
     "#!/bin/sh",
     'ca=""; out=""; want=0; prev=""',
@@ -84,14 +84,14 @@ function curlStub(log: string, marker: string): string {
     '    case "$*" in',
     `      *"-X POST"*"/users"*) touch ${marker}; code=201 ;;`,
     '      *"-X POST"*"/secrets"*) code=201 ;;',
-    `      *"-X DELETE"*"/users/"*) rm -f ${marker} ;;`,
+    `      *"-X DELETE"*"/users/"*) rm -f ${marker}; touch ${deleted} ;;`,
     `      *"/users/signin-check-proof"*) if [ -f ${marker} ]; then body='{"type":"Ready","status":"True"}'; else code=404; body='{}'; fi ;;`,
     "      *) code=404; body='{}' ;;",
     "    esac ;;",
     "  *keycloak.platform.kore.internal*) body='' ;;",
     "  *undercurrent.canary.kore.internal*)",
     '    case "$*" in',
-    `      *"/api/whoami"*) body='{"signedIn":true}' ;;`,
+    `      *"/api/whoami"*) if [ -f ${deleted} ]; then body='{"signedIn":false}'; else body='{"signedIn":true}'; fi ;;`,
     "      *\"/api/\"*) body='' ;;",
     `      *) body='<form action="https://keycloak.platform.kore.internal/realms/platform/login-actions/session">' ;;`,
     "    esac ;;",
@@ -99,7 +99,7 @@ function curlStub(log: string, marker: string): string {
     'if [ -n "$out" ] && [ "$out" != /dev/null ]; then printf \'%s\' "$body" > "$out"; fi',
     'if [ "$want" = 1 ]; then',
     '  case "$*" in',
-    "    *redirect_url*) printf '%s' \"302 https://undercurrent.canary.kore.internal/cb\" ;;",
+    `    *redirect_url*) if [ -f ${deleted} ]; then printf '%s' "200 "; else printf '%s' "302 https://undercurrent.canary.kore.internal/cb"; fi ;;`,
     "    *) printf '%s' \"$code\" ;;",
     "  esac",
     "fi",
@@ -125,6 +125,7 @@ function runCheck(script: string, options: { dropLocalCa: boolean }): Run {
   }
   const log = join(dir, "calls.log");
   const marker = join(dir, "user-exists");
+  const deleted = join(dir, "user-deleted");
   const system = join(dir, "system.crt");
   writeFileSync(join(sa, "token"), "token");
   writeFileSync(join(sa, "ca.crt"), "api");
@@ -138,7 +139,7 @@ function runCheck(script: string, options: { dropLocalCa: boolean }): Run {
     .replaceAll("/local-ca/bundle.crt", join(localCa, "bundle.crt"))
     .replaceAll("/etc/ssl/certs/ca-certificates.crt", system);
   writeFileSync(join(dir, "check.sh"), rewritten);
-  writeFileSync(join(bin, "curl"), curlStub(log, marker));
+  writeFileSync(join(bin, "curl"), curlStub(log, marker, deleted));
   writeFileSync(join(bin, "sleep"), "#!/bin/sh\nexit 0\n");
   chmodSync(join(bin, "curl"), 0o755);
   chmodSync(join(bin, "sleep"), 0o755);
@@ -175,6 +176,10 @@ describe("the sign-in test user check trusts the joined CA bundle", () => {
         expect(call).toMatch(/CA-FILE-TEXT: system local /);
         expect(call).not.toMatch(/ (-k|--insecure) /);
       }
+      expect(result.status).toBe(0);
+      expect(result.output).toContain(
+        "second sign-in: the login page refused the deleted user, and no session exists",
+      );
       expect(" curl -k https://x ").toMatch(/ (-k|--insecure) /);
     },
     timeout,
