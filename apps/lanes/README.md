@@ -51,7 +51,7 @@ Every other route is denied until a later ticket permits it. The route `/probe/r
 
 ## Database configuration
 
-The service stores claims in a PostgreSQL database when the property `spring.datasource.url` is set. The database connection requires three properties: `spring.datasource.url`, `spring.datasource.username` and `spring.datasource.password`. When these are not set, the service starts without a durable store; the route `/claims` returns 404 when the flag is off, and 503 when the flag is on. The database schema is created by running the `migrate` command in the `app/lanes/src/main/kotlin/dev/kore/lanes/migration/Migrate.kt` file. The command reads the connection details from environment variables: `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` and `PGSSLMODE`. The command creates the `schema_migrations` table and applies any pending migrations.
+The service stores claims in a PostgreSQL database when the property `spring.datasource.url` is set. The database connection requires three properties: `spring.datasource.url`, `spring.datasource.username` and `spring.datasource.password`. When these are not set, the service starts without a durable store; the route `/claims` returns 404 when the flag is off, and 503 when the flag is on. The migrate command creates the database schema. Its class is `dev.kore.lanes.migration.MigrateKt`, in `apps/lanes/src/main/kotlin/dev/kore/lanes/migration/Migrate.kt`.
 
 ## App flags
 
