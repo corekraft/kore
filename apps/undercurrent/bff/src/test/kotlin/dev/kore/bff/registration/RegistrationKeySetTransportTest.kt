@@ -8,6 +8,7 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import java.io.ByteArrayInputStream
 import java.net.URI
 import java.net.http.HttpRequest
@@ -131,6 +132,43 @@ class RegistrationKeySetTransportTest :
                         )()
                     }
                 error.message.orEmpty() shouldContain "UNDERCURRENT_REGISTRATION_TOKEN_FILE"
+            }
+
+            it("accepts a token that ends with a final line break") {
+                val sent = mutableListOf<HttpRequest>()
+                keySetFetcher(
+                    keySetAddress,
+                    bearer = bearerFrom(tokenFileWith("$tokenValue\n")),
+                    send = answering(sent),
+                )()
+                authorizationSent(sent) shouldBe listOf("Bearer $tokenValue")
+            }
+
+            it(
+                "refuses a token file with two lines, and no error or log line holds any part of the value"
+            ) {
+                val firstLine = listOf("first", "line").joinToString("-")
+                val secondLine = listOf("second", "line").joinToString("-")
+                var message = ""
+                val logged =
+                    loggedBy(Logger.ROOT_LOGGER_NAME) {
+                        message =
+                            shouldThrow<IllegalStateException> {
+                                    keySetFetcher(
+                                        keySetAddress,
+                                        bearer =
+                                            bearerFrom(tokenFileWith("$firstLine\n$secondLine")),
+                                        send = answering(mutableListOf()),
+                                    )()
+                                }
+                                .message
+                                .orEmpty()
+                    }
+                message shouldContain "UNDERCURRENT_REGISTRATION_TOKEN_FILE"
+                for (part in listOf(firstLine, secondLine, "first", "second")) {
+                    message shouldNotContain part
+                    logged shouldNotContain part
+                }
             }
         }
 

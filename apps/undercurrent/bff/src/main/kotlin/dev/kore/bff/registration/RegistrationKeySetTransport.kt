@@ -59,9 +59,9 @@ private fun noCertificateMessage(caFile: Path): String =
 internal fun bearerFrom(tokenFile: Path?): () -> String? = { tokenFile?.let { readToken(it) } }
 
 private fun readToken(tokenFile: Path): String {
-    val token =
+    val content =
         try {
-            Files.readString(tokenFile).trim()
+            Files.readString(tokenFile)
         } catch (unreadable: IOException) {
             throw IllegalStateException(
                 "The token file $tokenFile cannot be read: ${unreadable.javaClass.simpleName}. " +
@@ -69,9 +69,17 @@ private fun readToken(tokenFile: Path): String {
                 unreadable,
             )
         }
+    val token = content.removeSuffix("\r\n").removeSuffix("\n")
     check(token.isNotEmpty()) {
         "The token file $tokenFile is empty. " +
             "Set UNDERCURRENT_REGISTRATION_TOKEN_FILE to the file that the projected token is mounted at."
     }
+    check(token.all { it in visibleAscii }) {
+        "The token file $tokenFile holds a character that is not visible ASCII, or more than one line. " +
+            "Set UNDERCURRENT_REGISTRATION_TOKEN_FILE to a file that holds only the token, " +
+            "with at most one line break at its end."
+    }
     return token
 }
+
+private val visibleAscii = '!'..'~'
