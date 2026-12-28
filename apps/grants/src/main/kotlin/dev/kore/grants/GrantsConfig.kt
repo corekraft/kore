@@ -1,8 +1,8 @@
 package dev.kore.grants
 
-import dev.kore.grants.decisions.InMemoryPolicyStore
 import dev.kore.grants.decisions.PolicyStore
 import dev.kore.grants.persistence.JdbiGrantStore
+import dev.kore.grants.persistence.JdbiPolicyStore
 import dev.kore.grants.provider.IdentityProviderPort
 import dev.kore.grants.provider.RecordingIdentityProvider
 import dev.kore.grants.service.GrantService
@@ -28,7 +28,7 @@ class GrantsConfig {
     fun grantStore(urlCheck: DataSourceUrlCheck, dataSource: DataSource): JdbiGrantStore = JdbiGrantStore(Jdbi.create(dataSource))
 
     @Bean
-    fun policyStore(): PolicyStore = InMemoryPolicyStore()
+    fun policyStore(urlCheck: DataSourceUrlCheck, dataSource: DataSource): PolicyStore = JdbiPolicyStore(Jdbi.create(dataSource))
 
     @Bean
     fun identityProvider(): IdentityProviderPort = RecordingIdentityProvider()
