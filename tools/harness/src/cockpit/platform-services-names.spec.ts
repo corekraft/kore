@@ -24,7 +24,7 @@ const CHECKOUT_NAMES = JSON.stringify({
       displayName: "Metrics",
     },
     { name: "argocd", displayName: "Delivery (Argo CD)" },
-    { name: "argocd-empty", displayName: "" },
+    { name: "agentgateway", displayName: "" },
   ],
 });
 
@@ -101,7 +101,7 @@ describe("platformServicesOf marks a component off only when its feature flag is
   });
 });
 
-describe("platformServicesOf reads each record at the commit, never from the working tree", () => {
+describe("platformServicesOf reads the components and the features at the commit", () => {
   it("runs git show of the components and of the environment at the commit, from the repository root", async () => {
     const { runner, run } = gitAt(HEALTHY);
 
@@ -157,6 +157,10 @@ describe("platformServicesOf names a component by its displayName from the check
         expect.objectContaining({
           name: "oci-registry",
           label: "oci-registry",
+        }),
+        expect.objectContaining({
+          name: "agentgateway",
+          label: "agentgateway",
         }),
       ]),
     });

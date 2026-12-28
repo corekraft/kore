@@ -38,6 +38,32 @@ describe("buildSnapshot names the subject of each off feature by its component a
   });
 });
 
+describe("buildSnapshot lists the cards with a display name first, each group in its input order", () => {
+  it("puts each card with a display name before each card with a plain name, and keeps each group's input order", () => {
+    const services = servicesOf([
+      { name: "oci-registry", label: "oci-registry", offFlag: undefined },
+      {
+        name: "metrics-server",
+        label: "Metrics · metrics-server",
+        offFlag: undefined,
+      },
+      { name: "argocd", label: "argocd", offFlag: undefined },
+      {
+        name: "agentgateway",
+        label: "Gateway · agentgateway",
+        offFlag: undefined,
+      },
+    ]);
+
+    expect(services.map((service) => service.name)).toEqual([
+      "Metrics · metrics-server",
+      "Gateway · agentgateway",
+      "oci-registry",
+      "argocd",
+    ]);
+  });
+});
+
 describe("buildSnapshot keys the platform cell and the uptime by kore-nonprod", () => {
   it("names the environment of an off cell and of the uptime as kore-nonprod", () => {
     const [service] = servicesOf([
