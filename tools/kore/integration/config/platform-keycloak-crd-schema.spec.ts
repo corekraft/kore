@@ -62,10 +62,22 @@ const agentClients = {
       credential: "client-secret",
       displayName: "Reports agent",
     },
+    {
+      name: "agent-lanes-undercurrent",
+      clientId: "spiffe://kore.test/ns/lanes--nonprod/sa/undercurrent",
+      credential: "client-secret",
+      displayName: "Undercurrent lanes",
+      audience: "lanes",
+      suborg: "factory",
+      product: "undercurrent",
+      scopes: ["read", "write-lane-record"],
+    },
   ],
 };
 
 const everyClientOn = [
+  "--set",
+  "features.lanes-token-scopes=true",
   "--set",
   "cliClient.enabled=true",
   "--set",
@@ -214,8 +226,8 @@ test("each provider object of the render with every client on has no unknown fie
   );
   assert.equal(
     objects.length,
-    19,
-    "the render holds 19 provider objects: 18 managed objects and the ClusterProviderConfig",
+    32,
+    "the render holds 32 provider objects: 31 managed objects and the ClusterProviderConfig",
   );
   assert.deepEqual(
     objects.flatMap((object) => objectProblems(object, fixture)),
