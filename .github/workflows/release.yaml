@@ -585,7 +585,7 @@ jobs:
             file="$SCAN_DIR/$name.tar"
             sum="$(sha256sum "$file" | cut -d ' ' -f 1)"
             if ! grep -qxF "$name $sum" "$SCAN_DIR/scanned"; then
-              echo "$name: the scan did not pass the image file (sha256 $sum), so nothing is pushed, signed or locked. Rerun all jobs; if the registry then refuses the tag, release a new tag." >&2
+              echo "$name: the scan did not pass the image file (sha256 $sum), so nothing is pushed, signed or locked. Release a new tag." >&2
               exit 1
             fi
           done 3< "$SCAN_DIR/images.ndjson"

@@ -14,8 +14,7 @@ const REGISTRY_CHECK =
 const SCAN_CHECK = "Refuse an image file that the scan did not pass";
 const SCAN = "Scan the saved image files for secrets, before any upload";
 const READ_FIX = "rerun the failed jobs, not all jobs";
-const MISMATCH_FIX =
-  "rerun all jobs; if the registry then refuses the tag, release a new tag.";
+const MISMATCH_FIX = "Release a new tag.";
 const PUSH = "Push each scanned image file with crane";
 const LOCK_WRITE = "Write the image lock, with one entry for each image";
 const TAG = "v1.2.3";
@@ -214,14 +213,14 @@ test("each refusal before the push names its fix", async () => {
   }
 });
 
-test("the image job has three messages that ask for a rerun: a failed read reruns the failed jobs, and a scan mismatch reruns all jobs and ends at the new tag", async () => {
+test("the image job has two messages that ask for a rerun, both failed reads; a scan mismatch asks for no rerun and says to release a new tag", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   const messages = job.split("\n").filter((line) => /rerun/i.test(line));
-  assert.equal(messages.length, 3, `the image job asks for a rerun in: ${messages.join("\n")}`);
+  assert.equal(messages.length, 2, `the image job asks for a rerun in: ${messages.join("\n")}`);
   const mismatch = stepOf(job, SCAN_CHECK);
   assert.ok(
-    mismatch.toLowerCase().includes(`${MISMATCH_FIX}" >&2`),
-    "the scan mismatch reruns all jobs, and ends at: release a new tag.",
+    mismatch.includes(`${MISMATCH_FIX}" >&2`),
+    "the scan mismatch says to release a new tag, and asks for no rerun",
   );
   for (const name of [RELEASE_CHECK, REGISTRY_CHECK]) {
     assert.ok(
