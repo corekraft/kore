@@ -12,9 +12,11 @@ export const identityIssuer = "https://sso.example.test/realms/kore";
 export const callerAudience = "secrets-api";
 export const callerGroup = "acme-operators";
 export const callerClient = "acme-cli";
+export const serviceClient = "acme-service";
 
 const callerMapping: TokenMapping[] = [
   { suborg: "acme", group: callerGroup, roles: ["read"] },
+  { suborg: "acme", client: serviceClient, roles: ["read"] },
 ];
 
 const mappedCaller: Caller = { suborg: "acme", roles: ["read"] };
@@ -24,9 +26,11 @@ const keyId = "identity-key-1";
 
 export const identityRules = {
   carriesClaims:
-    "the caller token holds the audience secrets-api, its groups and its azp",
+    "the caller token holds the audience secrets-api and a group or an azp",
   accepted:
-    "a caller token with the audience secrets-api, its groups and its azp is accepted as the mapped suborg",
+    "a caller token with the audience secrets-api and a mapped group is accepted as the mapped suborg",
+  acceptedByClient:
+    "a caller token with the audience secrets-api and an azp, but no groups, is accepted as the mapped suborg",
   wrongAudience: "a token with another audience is refused",
   wrongIssuer: "a token from another issuer is refused",
   oldToken: "an old token is refused",
@@ -75,15 +79,15 @@ export function createIdentityIssuerStub(
     },
     issue(overrides: Claims = {}) {
       const now = nowSeconds();
-      const claims = claimsOf({
+      const issuedClaims = claimsOf({
         iss: identityIssuer,
         aud: callerAudience,
         azp: callerClient,
         groups: [callerGroup],
         iat: now,
         exp: now + lifetimeSeconds,
-        ...overrides,
       });
+      const claims = { ...issuedClaims, ...overrides };
       const signingInput = `${encode({ alg: "RS256", typ: "JWT", kid: keyId })}.${encode(claims)}`;
       const signature = sign(
         "sha256",
@@ -114,11 +118,10 @@ const carriesContractClaims = (claims: Claims): boolean => {
     ? claims.aud
     : [claims.aud];
   const groups: unknown[] = Array.isArray(claims.groups) ? claims.groups : [];
+  const hasClient = typeof claims.azp === "string" && claims.azp !== "";
   return (
     audiences.includes(callerAudience) &&
-    groups.includes(callerGroup) &&
-    typeof claims.azp === "string" &&
-    claims.azp !== ""
+    (groups.includes(callerGroup) || hasClient)
   );
 };
 
@@ -159,6 +162,15 @@ export async function checkCallerTokenContract(
   if (!isMappedCaller(await verifier.verify(issuer.issue()))) {
     violations.push(identityRules.accepted);
   }
+  if (
+    !isMappedCaller(
+      await verifier.verify(
+        issuer.issue({ groups: undefined, azp: serviceClient }),
+      ),
+    )
+  ) {
+    violations.push(identityRules.acceptedByClient);
+  }
   for (const { rule, overrides } of refusals()) {
     if ((await verifier.verify(issuer.issue(overrides))) !== undefined) {
       violations.push(rule);
@@ -187,13 +199,8 @@ export const brokenIdentityIssuers: ReadonlyArray<{
     breaks: identityRules.accepted,
   },
   {
-    description: "leaves the groups claim out of every token",
-    defect: { claims: without("groups") },
-    breaks: identityRules.carriesClaims,
-  },
-  {
-    description: "leaves the azp claim out of every token",
-    defect: { claims: without("azp") },
+    description: "leaves both the groups and the azp claims out of every token",
+    defect: { claims: (claims) => without("azp")(without("groups")(claims)) },
     breaks: identityRules.carriesClaims,
   },
   {
