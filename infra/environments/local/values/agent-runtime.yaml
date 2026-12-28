@@ -1,0 +1,7 @@
+{
+  "service":
+    {
+      "image": "ghcr.io/corekraft/agent-runtime/service@sha256:ca1a40d853635f3e8cf24561c0e66b199971f9ecb977fd84bb6e1ef21d37e9b4"
+    },
+  "tls": { "issuer": "kore-local-ca" }
+}

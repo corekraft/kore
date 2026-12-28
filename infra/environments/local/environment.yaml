@@ -321,6 +321,10 @@
         ["infra/environments/local/values/policy-controller.yaml"],
       "external-dns": ["infra/environments/local/values/external-dns.yaml"],
       "kore-signin-test-user":
-        ["infra/environments/local/values/signin-test-user.yaml"]
+        ["infra/environments/local/values/signin-test-user.yaml"],
+      "kore-agent-runtime":
+        ["infra/environments/local/values/agent-runtime.yaml"],
+      "kore-agent-substrate":
+        ["infra/environments/local/values/agent-substrate.yaml"]
     }
 }
