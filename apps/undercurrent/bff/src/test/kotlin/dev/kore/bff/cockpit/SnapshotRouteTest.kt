@@ -304,8 +304,7 @@ class SnapshotRouteTest :
                         11,
                         "registration/lane/undercurrent",
                         "lane",
-                        """{"schemaVersion":1,"kind":"lane","product":"undercurrent",""" +
-                            """"observedAt":"2026-12-23T06:00:00Z"}""",
+                        """{"kind":"lane","product":"undercurrent"}""",
                         LATER,
                     )
                 val view =
