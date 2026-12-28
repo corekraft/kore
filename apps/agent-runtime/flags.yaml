@@ -116,6 +116,20 @@
         ],
         "soakHours": 24
       }
+    },
+    {
+      "name": "agent-runtime.key-set-time-limit",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod with the key server of the realm held back for 4 seconds answers 503 KEY_SET_TIMEOUT within 10 seconds, and the call may be sent again"
+        ],
+        "soakHours": 24
+      }
     }
   ]
 }
