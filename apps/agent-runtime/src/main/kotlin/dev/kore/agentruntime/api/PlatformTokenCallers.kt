@@ -3,7 +3,11 @@ package dev.kore.agentruntime.api
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.PersonValues
 import jakarta.servlet.http.HttpServletRequest
+import java.net.SocketTimeoutException
+import java.net.http.HttpTimeoutException
+import java.time.Duration
 import org.slf4j.LoggerFactory
+import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
 import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.core.OAuth2TokenValidator
@@ -14,6 +18,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.jwt.JwtException
 import org.springframework.security.oauth2.jwt.JwtValidators
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
+import org.springframework.web.client.RestTemplate
 
 private const val AUDIENCE = "agent-runtime"
 private const val BEARER = "Bearer "
@@ -21,8 +26,12 @@ private const val NO_TOKEN = "The call has no token. Send the header Authorizati
     "with a token of the realm platform for the audience $AUDIENCE."
 private const val NOT_VALID = "The token is not valid for agent-runtime: its signature, issuer, audience " +
     "or expiry fails. Ask the realm platform for a new token for the audience $AUDIENCE."
-private const val NO_KEY_SET = "The service could not read the key set of the realm, so it cannot check the token. " +
-    "Send the call again. If it fails again, ask the owner of agent-runtime."
+private const val NO_KEY_SET = "The service could not read the key set of the realm, " +
+    "so it cannot check the token. Send the call again. If it fails again, ask the owner of agent-runtime."
+private const val NO_KEY_SET_IN_TIME = "The service could not read the key set of the realm in time, " +
+    "so it cannot check the token. Send the call again. If it fails again, ask the owner of agent-runtime."
+private val CONNECT_LIMIT: Duration = Duration.ofSeconds(2)
+private val READ_LIMIT: Duration = Duration.ofSeconds(3)
 
 private const val SUBORG_ON_PERSON = "The token of a person holds no claim kore_suborg, and this one does. " +
     "Ask identity-lead to remove the claim from the client of the person."
@@ -33,6 +42,7 @@ class PlatformTokenCallers(
     private val decoder: JwtDecoder,
     private val person: PersonValues = PersonValues(),
     private val admitPerson: () -> Unit = {},
+    private val keySetLimits: Boolean = false,
 ) : CallerResolver {
     private val log = LoggerFactory.getLogger(PlatformTokenCallers::class.java)
     private val audit = LoggerFactory.getLogger("dev.kore.agentruntime.audit")
@@ -97,8 +107,12 @@ class PlatformTokenCallers(
                 "agent-runtime.caller-tokens.jwk-set-uri.",
             unreadable,
         )
+        if (keySetLimits && unreadable.hitsTimeLimit()) throw KeySetTimeout(NO_KEY_SET_IN_TIME)
         throw CallerUnknown(NO_KEY_SET, retry = true)
     }
+
+    private fun Throwable.hitsTimeLimit(): Boolean = generateSequence(this) { it.cause }
+        .any { it is SocketTimeoutException || it is HttpTimeoutException }
 
     private fun Jwt.required(claim: String): String =
         (claims[claim] as? String)?.takeIf { it.isNotBlank() } ?: throw CallerUnknown(
@@ -111,6 +125,7 @@ class PlatformTokenCallers(
             issuer: String,
             jwkSetUri: String,
             person: PersonValues,
+            keySetLimits: Boolean,
             admitPerson: () -> Unit,
         ): PlatformTokenCallers {
             val audienceAndExpiry = OAuth2TokenValidator<Jwt> { jwt ->
@@ -118,11 +133,18 @@ class PlatformTokenCallers(
                 val failure = OAuth2TokenValidatorResult.failure(OAuth2Error("invalid_token"))
                 if (valid) OAuth2TokenValidatorResult.success() else failure
             }
-            val decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build()
+            val builder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
+            val decoder = (if (keySetLimits) builder.restOperations(RestTemplate(timedRequests())) else builder)
+                .build()
             decoder.setJwtValidator(
                 DelegatingOAuth2TokenValidator(JwtValidators.createDefaultWithIssuer(issuer), audienceAndExpiry),
             )
-            return PlatformTokenCallers(decoder, person, admitPerson)
+            return PlatformTokenCallers(decoder, person, admitPerson, keySetLimits)
+        }
+
+        private fun timedRequests() = SimpleClientHttpRequestFactory().apply {
+            setConnectTimeout(CONNECT_LIMIT)
+            setReadTimeout(READ_LIMIT)
         }
     }
 }
