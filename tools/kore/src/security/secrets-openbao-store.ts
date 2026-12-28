@@ -1,4 +1,15 @@
 import type { SecretStore, SecretSummary } from "./secrets-api.js";
+import {
+  CheckAndSetRefused,
+  checkExpectedVersion,
+  checkRequestId,
+  isCheckAndSetRefusal,
+  isReservedName,
+  requestKeyOf,
+  reservedServiceRefusal,
+  reservedSuborgRefusal,
+  TOKEN_SERVICE,
+} from "./secrets-token-request.js";
 
 export type Transport = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -12,15 +23,34 @@ export interface OpenBaoStoreOptions {
 
 type Send = (
   method: string,
-  route: "data" | "metadata",
+  route: "data" | "metadata" | "subkeys",
   key: string,
   body?: unknown,
   query?: string,
 ) => Promise<Response>;
 
-export function openBaoSecretStore(options: OpenBaoStoreOptions): SecretStore {
+export interface TokenKeys {
+  version: number;
+  keys: string[];
+}
+
+export interface TokenStore {
+  writeToken(
+    suborg: string,
+    name: string,
+    value: string,
+    requestId: string,
+    expectedVersion: number,
+  ): Promise<{ version: number }>;
+  readTokenKeys(suborg: string, name: string): Promise<TokenKeys | undefined>;
+  listTokens(suborg: string): Promise<SecretSummary[]>;
+}
+
+export function openBaoSecretStore(
+  options: OpenBaoStoreOptions,
+): SecretStore & TokenStore {
   const base = options.address.replace(/\/+$/, "");
-  const mount = options.mount ?? "secret";
+  const mount = options.mount ?? "kore-suborgs";
   const transport: Transport =
     options.transport ?? ((input, init) => fetch(input, init));
 
@@ -50,7 +80,7 @@ export function openBaoSecretStore(options: OpenBaoStoreOptions): SecretStore {
   return {
     async write(path, value) {
       checkFlag(options.flagOn);
-      checkPath(path);
+      checkWritePath(path);
       const response = await send("POST", "data", path, { data: { value } });
       if (!response.ok) {
         throw refusal("write", path, response.status, mount);
@@ -61,9 +91,89 @@ export function openBaoSecretStore(options: OpenBaoStoreOptions): SecretStore {
     async list(suborg) {
       checkFlag(options.flagOn);
       checkSuborg(suborg);
-      return walk(send, mount, suborg, "");
+      const all = await walk(send, mount, suborg, "");
+      return all.filter((s) => !isReservedName(s.name.split("/")[0] ?? ""));
+    },
+    async writeToken(suborg, name, value, requestId, expectedVersion) {
+      checkFlag(options.flagOn);
+      checkSuborg(suborg);
+      checkTokenName(name);
+      const write = { value, requestId, expectedVersion };
+      return putToken(send, mount, `${suborg}/${TOKEN_SERVICE}/${name}`, write);
+    },
+    async readTokenKeys(suborg, name) {
+      checkFlag(options.flagOn);
+      checkSuborg(suborg);
+      checkTokenName(name);
+      return readKeys(send, mount, `${suborg}/${TOKEN_SERVICE}/${name}`);
+    },
+    async listTokens(suborg) {
+      checkFlag(options.flagOn);
+      checkSuborg(suborg);
+      return walk(send, mount, `${suborg}/${TOKEN_SERVICE}`, "");
     },
   };
+}
+
+async function putToken(
+  send: Send,
+  mount: string,
+  path: string,
+  write: { value: string; requestId: string; expectedVersion: number },
+): Promise<{ version: number }> {
+  checkRequestId(write.requestId);
+  checkExpectedVersion(write.expectedVersion);
+  const response = await send("POST", "data", path, {
+    data: { value: write.value, [requestKeyOf(write.requestId)]: "" },
+    options: { cas: write.expectedVersion },
+  });
+  if (!response.ok) {
+    if (await isCheckAndSetRefusal(response)) {
+      throw new CheckAndSetRefused();
+    }
+    throw refusal("write", path, response.status, mount);
+  }
+  const version = (
+    await readJson<{ data?: { version?: unknown } } | null>(response)
+  )?.data?.version;
+  if (typeof version !== "number") {
+    throw new Error(
+      `OpenBao answered the write of ${path} without a numeric version. Check that the address reaches the KV v2 API of OpenBao, then read the current version of the token before a retry.`,
+    );
+  }
+  return { version };
+}
+
+function checkWritePath(path: string): void {
+  checkPath(path);
+  checkSuborg(path.split("/")[0] ?? "");
+  if (isReservedName(path.split("/")[1] ?? "")) {
+    throw new Error(reservedServiceRefusal);
+  }
+}
+
+async function readKeys(
+  send: Send,
+  mount: string,
+  path: string,
+): Promise<TokenKeys | undefined> {
+  const response = await send("GET", "subkeys", path);
+  if (response.status === 404) {
+    return undefined;
+  }
+  if (!response.ok) {
+    throw refusal("read", path, response.status, mount);
+  }
+  const { data } = await readJson<{
+    data: { metadata?: { version?: number }; subkeys: Record<string, unknown> };
+  }>(response);
+  const version = data.metadata?.version;
+  if (typeof version !== "number") {
+    throw new Error(
+      `OpenBao answered the read of ${path} without its version. Check that the address reaches the KV v2 API of OpenBao, then try again.`,
+    );
+  }
+  return { version, keys: Object.keys(data.subkeys).sort() };
 }
 
 async function walk(
@@ -153,6 +263,17 @@ function checkSuborg(suborg: string): void {
   if (!isSegment(suborg) || suborg.includes("/")) {
     throw new Error(
       `The suborg must be one name, such as acme. Rename "${suborg}".`,
+    );
+  }
+  if (isReservedName(suborg)) {
+    throw new Error(reservedSuborgRefusal(suborg));
+  }
+}
+
+function checkTokenName(name: string): void {
+  if (!isSegment(name) || name.includes("/")) {
+    throw new Error(
+      "The API token name must be one name, such as billing-sync. Rename the token, then retry.",
     );
   }
 }

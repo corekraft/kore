@@ -100,6 +100,7 @@
       "suborg-delivery-project": false,
       "suborg-secret-store": false,
       "suborg-image-policy": false,
+      "suborg-api-token-store": false,
       "service-namespace-move-guard": false,
       "record-organization-host": true,
       "platform-sync-window": true,
@@ -152,6 +153,7 @@
       "retro-launch-prompt-exclusion": false,
       "judge-pattern-none": true,
       "judge-activation": true,
+      "judge-app-flag-refusals": false,
       "judge-release-proof": true,
       "judge-overlay-layers": false,
       "judge-integration-check": false,
@@ -197,6 +199,7 @@
       "golden-path-service-identity": false,
       "golden-path-image-digest-env": false,
       "golden-path-external-frontend": false,
+      "golden-path-ingress-limit": false,
       "golden-path-app-images": false,
       "golden-path-digest-pr": false,
       "app-delivery": false,
@@ -240,8 +243,10 @@
       "gh-reader-wrapper": true,
       "github-read-cache": false,
       "canary-prober": false,
+      "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
+      "agent-runtime-operator-client": false,
       "agent-runtime-owner-client": false,
       "proof-run-gate": true,
       "verdict-carry": true,
@@ -287,6 +292,8 @@
   "componentValues":
     {
       "istio-cni": ["infra/environments/local/values/istio-cni.yaml"],
+      "kore-platform-keycloak":
+        ["infra/environments/local/values/platform-keycloak.yaml"],
       "prometheus":
         [
           "infra/environments/local/values/prometheus.yaml",

@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 vi.mock("./enrollment.js", () => ({
   enrollPlatformNamespaces: async () => undefined,
   enrollSharedGatewayRoute: async () => undefined,
+  enrollBeforeRelease: async () => undefined,
 }));
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";

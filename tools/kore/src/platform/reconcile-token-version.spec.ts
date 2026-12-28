@@ -5,6 +5,7 @@ import { envOption, helmEnv, withAbsoluteChart } from "./helm.js";
 import {
   externalDnsSecretVersion,
   helmReleaseStatus,
+  kubernetesApiAddressVersion,
   rolloutLabelArgs,
   substrateSetupVersion,
 } from "./probe.js";
@@ -103,4 +104,20 @@ test("the service release carries the version of the substrate setup into its up
   expect(desiredFingerprint).toHaveBeenCalledWith(repository, service, {
     setupVersion: "fedcba9876543210",
   });
+});
+
+test("a new Kubernetes API address is a new desired state, so a deployed service release is upgraded, not only waited on", async () => {
+  const service = fakeComponent({ name: "kore-agent-runtime" });
+  vi.mocked(kubernetesApiAddressVersion).mockResolvedValue("new-address");
+  vi.mocked(desiredFingerprint).mockImplementation((_repo, _c, runtime) =>
+    runtime?.apiAddressVersion === "new-address" ? "fp-new" : "fp-desired",
+  );
+  const { runner, run } = fakeRunner(() => deployed("fp-desired"));
+
+  await reconcileIfNeeded(repository, runner, service);
+
+  expect(run.mock.calls.map(([, args]) => args[0])).toEqual([
+    "history",
+    "upgrade",
+  ]);
 });

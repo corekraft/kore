@@ -9,6 +9,10 @@ import { signInTokenProgram } from "./signin-token-program.js";
 
 const userName = "kore-signin-check-a1";
 const throwawayPassword = "pw-generated-in-memory";
+const realSignIn =
+  await vi.importActual<typeof import("./signin-check.js")>(
+    "./signin-check.js",
+  );
 
 vi.mock("../config/index.js", () => ({
   gatewayEntryPort: 443,
@@ -135,6 +139,21 @@ describe("checkSessionTokens, the user, the browser and the refusals", () => {
     await expect(
       checkSessionTokens(repository, runner, goldenPath),
     ).rejects.toThrow("the sign-in redirect timed out");
+  });
+
+  it("the Keycloak test users run on the local profile only: refuses a managed provider before any runner call", async () => {
+    vi.mocked(withSignInTestUser).mockImplementationOnce(
+      realSignIn.withSignInTestUser,
+    );
+    const managed = {
+      environment: { provider: "managed" },
+    } as unknown as Repository;
+    const run = vi.fn();
+    await expect(
+      checkSessionTokens(managed, { run } as unknown as Runner, goldenPath),
+    ).rejects.toThrow("runs on the local profile only");
+    expect(run).not.toHaveBeenCalled();
+    expect(runHeadlessBrowser).not.toHaveBeenCalled();
   });
 
   it("refuses a target with no paths of its own before any user is created", async () => {

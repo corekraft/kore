@@ -157,9 +157,28 @@
                 "description": "The home suborg of the client. The token carries it in the fixed claim kore_suborg, which a caller cannot set.",
                 "type": "string",
                 "minLength": 1
+              },
+              "disabled": {
+                "description": "true ends the client: the chart renders enabled false. Removing the client from values does not end it, because the object is orphaned.",
+                "type": "boolean"
               }
             }
           }
+        }
+      }
+    },
+    "agentRuntimeOperatorClient": {
+      "description": "The confidential Keycloak client agent-runtime-operator in the platform realm, which the sign-in proof uses to start, read and stop agent sandboxes. The chart renders it while the flag agent-runtime-operator-client is on. clientId is the SPIFFE id of the client, set per environment.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["disabled", "clientId"],
+      "properties": {
+        "disabled": {
+          "description": "True renders the agent-runtime-operator Client with enabled false, with the flag on or off. Its objects keep their names, their orphan rule and the Prune=false annotation.",
+          "type": "boolean"
+        },
+        "clientId": {
+          "type": "string"
         }
       }
     },
@@ -185,7 +204,7 @@
       "required": ["disabled"],
       "properties": {
         "disabled": {
-          "description": "True renders the kore-terminal Client with enabled false. The four objects keep their names, deletionPolicy Orphan and the Prune=false annotation.",
+          "description": "True renders the kore-terminal Client with enabled false. The four objects keep their names, their orphan rule and the Prune=false annotation.",
           "type": "boolean"
         }
       }

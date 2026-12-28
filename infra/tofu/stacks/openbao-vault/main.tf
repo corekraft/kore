@@ -6,7 +6,9 @@ locals {
   kore_nonprod_cluster_name = "kore-nonprod"
   kubernetes_auth_mount     = "kubernetes"
   kubernetes_host           = "https://kubernetes.default.svc"
-  reader_service_account    = "suborg-reader"
+  reader_service_account    = "kore-secret-reader"
+  snapshot_namespace        = "kore-backup"
+  snapshot_service_account  = "kore-backup-openbao-snapshot"
 }
 
 ephemeral "vault_generic_secret" "target" {
@@ -22,6 +24,17 @@ ephemeral "vault_generic_secret" "target" {
 
 resource "vault_mount" "secret" {
   path       = "secret"
+  type       = "kv"
+  options    = { version = "2" }
+  depends_on = [ephemeral.vault_generic_secret.target]
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "vault_mount" "suborgs" {
+  path       = "kore-suborgs"
   type       = "kv"
   options    = { version = "2" }
   depends_on = [ephemeral.vault_generic_secret.target]
@@ -77,4 +90,25 @@ resource "vault_kubernetes_auth_backend_role" "kore_suborgs" {
   lifecycle {
     prevent_destroy = true
   }
+}
+
+resource "vault_policy" "openbao_snapshot" {
+  count      = var.openbao_snapshots ? 1 : 0
+  name       = "kore-openbao-snapshot"
+  policy     = file("${path.module}/openbao-snapshot-policy.hcl")
+  depends_on = [ephemeral.vault_generic_secret.target]
+}
+
+resource "vault_kubernetes_auth_backend_role" "openbao_snapshot" {
+  count                            = var.openbao_snapshots ? 1 : 0
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "kore-openbao-snapshot"
+  bound_service_account_names      = [local.snapshot_service_account]
+  bound_service_account_namespaces = [local.snapshot_namespace]
+  audience                         = "openbao"
+  token_policies                   = [vault_policy.openbao_snapshot[0].name]
+  token_ttl                        = 60
+  token_max_ttl                    = 60
+  token_no_default_policy          = true
+  depends_on                       = [ephemeral.vault_generic_secret.target]
 }

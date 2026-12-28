@@ -16,6 +16,7 @@ vi.mock("./commands-delivery.js", () => ({
   n1Command: vi.fn(),
   appImagesCommand: vi.fn(),
   imagesCommand: vi.fn(),
+  ticketResultCommand: vi.fn(),
 }));
 vi.mock("./commands-ops.js", () => ({ opsCommand: vi.fn() }));
 vi.mock("./commands-policy.js", () => ({ policyCommand: vi.fn() }));
@@ -87,6 +88,28 @@ test("usage describes images copy-app: its two flags, the copy of the locked ima
   expect(line).toContain("copies the locked images");
   expect(line).toContain("a second run copies nothing");
   expect(line).toContain("--json");
+});
+
+test("usage shows --frontend as optional on images lock, and says when the Service record requires it or refuses it", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images lock"));
+  expect(line).toBeDefined();
+  expect(line).toContain("[--frontend sha256:<hex>]");
+  expect(line).not.toContain(" --frontend sha256:<hex> --bff");
+  expect(line).toContain("the Service record requires it");
+  expect(line).toContain("refuses it");
+});
+
+test("usage says images lock reads the app images at the digests given, bff and frontend when given", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images lock"));
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "the app images at the digests given (bff, and frontend when given)",
+  );
+  expect(line).not.toContain("the two app images at those digests");
 });
 
 test("usage describes images verify-release: the file, the trust subjects, the three causes, the exit status and --json", () => {

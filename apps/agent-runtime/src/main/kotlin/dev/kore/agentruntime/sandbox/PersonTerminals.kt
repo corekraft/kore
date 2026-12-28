@@ -51,9 +51,10 @@ class PersonTerminals(
 
     fun open(
         sandboxId: String,
+        session: String,
         connect: () -> SandboxTerminal,
     ): SandboxTerminal {
-        val place = Place(clock.instant())
+        val place = Place(clock.instant(), session)
         if (open.putIfAbsent(sandboxId, place) != null) throw PersonTerminalOpen(sandboxId)
         try {
             audit.record("open", sandboxId)
@@ -94,6 +95,10 @@ class PersonTerminals(
         }
     }
 
+    fun closeEnded(ended: (sandboxId: String, session: String) -> Boolean) {
+        open.forEach { (sandboxId, place) -> if (ended(sandboxId, place.session)) close(sandboxId) }
+    }
+
     fun closeAll() = open.keys.toList().forEach(::close)
 
     private fun release(
@@ -113,7 +118,7 @@ class PersonTerminals(
             }
     }
 
-    private class Place(val since: Instant) {
+    private class Place(val since: Instant, val session: String) {
         @Volatile
         var terminal: SandboxTerminal? = null
     }

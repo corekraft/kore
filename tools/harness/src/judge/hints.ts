@@ -132,7 +132,7 @@ function hunkFlags(file: ChangedFile, environment: string): FlagChange[] {
   return found;
 }
 
-function flagChanges(files: readonly ChangedFile[]): FlagChange[] {
+export function flagChanges(files: readonly ChangedFile[]): FlagChange[] {
   return files.flatMap((file) => {
     const environment = OVERLAY.exec(file.path)?.[1];
     return environment === undefined ? [] : overlayFlags(file, environment);
@@ -317,7 +317,9 @@ export function hintsFor(
 ): Hints {
   const hints = BUILDERS[pattern](files, overlays, constants, gates);
   const unreadableFiles = unreadableAppFlagFiles(files, overlays);
+  const { appFlagRefusals } = gates;
+  const refused = appFlagRefusals === undefined ? {} : { appFlagRefusals };
   return unreadableFiles.length > 0 && pattern === "feature-flagged"
-    ? { ...hints, unreadableAppFlagFiles: unreadableFiles }
-    : hints;
+    ? { ...hints, ...refused, unreadableAppFlagFiles: unreadableFiles }
+    : { ...hints, ...refused };
 }

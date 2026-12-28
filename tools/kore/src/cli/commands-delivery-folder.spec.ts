@@ -48,6 +48,7 @@ beforeEach(() => {
     changes: async () => [],
     headText: async () => "",
     headMessage: async () => "",
+    headSha: async () => "",
     commits: async () => [],
   });
 });

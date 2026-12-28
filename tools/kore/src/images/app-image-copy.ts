@@ -42,33 +42,32 @@ export async function copyAppImageService(
     async ({ env, caFile }) => {
       const images: AppImageCopyResult["images"] = [];
       for (const component of ["frontend", "bff"] as const) {
+        const locked = data.entry.components[component];
+        const reference = data.references[component];
+        if (locked === undefined || reference === undefined) {
+          continue;
+        }
         const copied = await copyAppImageComponent(
           runner,
           component,
-          data.entry.components[component],
+          locked,
           env,
         );
-        images.push({
-          component,
-          reference: data.references[component],
-          copied,
-        });
+        images.push({ component, reference, copied });
       }
+      const { frontend, bff } = data.entry.components;
       const copiedEntry = {
         ...data.entry,
         components: {
-          frontend: {
-            ...data.entry.components.frontend,
-            repository: appImageTargetRepository(
-              data.entry.components.frontend.repository,
-            ),
-          },
-          bff: {
-            ...data.entry.components.bff,
-            repository: appImageTargetRepository(
-              data.entry.components.bff.repository,
-            ),
-          },
+          ...(frontend === undefined
+            ? {}
+            : {
+                frontend: {
+                  ...frontend,
+                  repository: appImageTargetRepository(frontend.repository),
+                },
+              }),
+          bff: { ...bff, repository: appImageTargetRepository(bff.repository) },
         },
       };
       await checkAppImageCopy(

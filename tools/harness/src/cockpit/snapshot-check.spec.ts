@@ -97,13 +97,13 @@ describe("checkSnapshot refuses what the contract forbids and names the field", 
     ]);
   });
 
-  it("refuses an unknown field in a step and names the field", () => {
+  it("refuses an unknown field in a step and gives its place, not its name", () => {
     const text = snapshotWith((snapshot) => {
       Object.assign(stepOf(snapshot), { colour: "red" });
     });
 
     expect(checkSnapshot(text)).toEqual([
-      "$.plans[0].steps[0].colour is an unknown field. Remove it; the layout is in tools/harness/src/cockpit/snapshot.schema.json.",
+      "$.plans[0].steps[0] has an unknown field. Remove each field that the layout does not name; the layout is in tools/harness/src/cockpit/snapshot.schema.json.",
     ]);
   });
 
@@ -215,7 +215,7 @@ describe("checkSnapshot applies the uptime and reference rules of the contract",
     });
 
     expect(checkSnapshot(text)).toEqual([
-      "$.services[0].uptime.Kore Prod does not match ^[a-z][a-z0-9-]{0,39}$.",
+      "$.services[0].uptime.<key 1> does not match ^(?![a-z0-9-]*[0-9a-f]{20})[a-z][a-z0-9-]{0,39}$.",
     ]);
   });
 
@@ -283,7 +283,7 @@ describe("checkSnapshot applies the products and the service domain of the contr
     });
 
     expect(checkSnapshot(text)).toEqual([
-      "$.services[0].domain does not match ^[a-z][a-z0-9-]{0,39}$.",
+      "$.services[0].domain does not match ^(?![a-z0-9-]*[0-9a-f]{20})[a-z][a-z0-9-]{0,39}$.",
     ]);
   });
 

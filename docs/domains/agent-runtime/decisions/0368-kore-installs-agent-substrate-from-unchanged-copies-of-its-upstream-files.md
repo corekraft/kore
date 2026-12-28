@@ -66,13 +66,17 @@ permits: an agent can make the limit stricter.
    each call of the code. Thus each worker pool is in that namespace, and the
    admission rules and the network policies close it. The upstream role could
    change each Deployment, ServiceAccount and NetworkPolicy of the cluster.
-9. Kore makes two network policies of upstream narrower. `ate-api-server` keeps
+9. Kore makes three network policies of upstream narrower. `ate-api-server` keeps
    its first upstream source. It admits the pods of `agent-runtime` in place of
    each labelled namespace. It admits the pods of the setup Job, with the label
    `app=substrate-setup` in `agent-runtime-substrate-setup`, only while the
    bootstrap list names that Job. The Job makes the atespace, the access policy
-   and the actor template, so it needs the API. `atenet-router` admits only the
-   pods of `agent-runtime`, in place of each source.
+   and the actor template, so it needs the API.
+
+   `atenet-router` admits only the pods of `agent-runtime`, in place of each
+   source. `atenet-egress` admits only the worker pods of
+   `agent-sandbox-workers`, in place of those of each namespace. A new policy
+   limits where the egress gateway connects.
 
    Kore installs no `ate-system-observability` of upstream, because each
    ingress rule of Kore names its sources. The metrics and health ports then
@@ -87,6 +91,10 @@ permits: an agent can make the limit stricter.
     replica. No cloud store and no cost start with it. Its claim has the class
     `kore-standard`, and no backup covers it, because a golden build makes the
     snapshots again.
+
+    The network policy of the store admits `ate-api-server` and `atelet`. It
+    also admits, by its own label, the Job that records the digests of the
+    golden snapshots and compares the store with them.
 
     The store mounts one of two identities files of one Secret. The writer has
     a write right only while `store.substrateWrites` is true, for one golden
@@ -232,6 +240,9 @@ permits: an agent can make the limit stricter.
        `kubectl --context <context> --namespace ate-system delete statefulset postgres ate-golden-store --ignore-not-found`
        and then
        `kubectl --context <context> --namespace ate-system delete persistentvolumeclaim data-postgres-0 data-ate-golden-store-0 --ignore-not-found`.
+
+       The record of the golden digests still names the snapshots of the old store. Remove its key:
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup patch configmap golden-snapshot-digests --type merge --patch '{"data":{"digests.json":null}}'`.
     4. Run `kore platform up --environment <environment>`. It makes an empty
        database and an empty store. The start of the database makes the roles and
        the schema. It also opens the store writes and the setup account, until
@@ -262,7 +273,11 @@ permits: an agent can make the limit stricter.
        other pool, skip this command. Wait until each pod of
        `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
        is ready. If it fails, do step 9, the close, and stop.
-    8. Check that an agent sandbox starts.
+    8. Record the golden digest while the writes are open: do the golden record step of the image
+       change. Go on only when you see what that step asks for. While the build is not complete, run
+       it again later, as that step says. Where that step says to close the writes, do the close of
+       this rebuild instead. With `result different`, or with another failure of the Job, do that
+       close and stop. After a good record, check that an agent sandbox starts.
 
        An earlier run can leave its test actor. Then first run the suspend and the
        delete below with the `<name>` of that run. Run the delete also when the
@@ -291,8 +306,10 @@ permits: an agent can make the limit stricter.
        request, because step 9, the close, already ran the platform up.
 
        Then do the refusal check, with each of its commands. Where it says to
-       close the writes again, do step 9 again. Only after both steps, turn
-       `agent-runtime.sandbox-api` on again.
+       close the writes again, do this close again. Then verify the golden digest, as the verify step
+       of the image change says. With `result different`, or when its Job fails, no agent sandbox starts.
+       Only after all of these checks, and only when the golden record and the test sandbox passed,
+       turn `agent-runtime.sandbox-api` on again.
 
     A run that stopped can go on. If step 9, the close, ran, do the values change
     and the platform up again. Do not delete the database again after the
@@ -345,14 +362,19 @@ permits: an agent can make the limit stricter.
        - The list of each holder. The `agent-runtime` service of `<environment>`
          shows each caller only the sandboxes that the caller holds or steers, on
          purpose. Each holder calls `GET /api/v1/agent-sandboxes?suborg=<name>`
-         with its own token.
+         with its own token. The one exception is
+         `GET /api/v1/agent-sandboxes/owner-notices`: it shows each caller of a
+         suborg the marked agent sandboxes of that suborg, with no grant. It does
+         not replace this list, because it shows no unmarked one.
        - The directories of each node. As root on each node of
          `kubectl --context <context> get nodes`, run
          `ls -A /var/lib/ate/actors /var/lib/ate/snapshots`.
-       - The records of the service, on its retained volume. Run
-         `kubectl --context <context> --namespace agent-runtime exec deployment/agent-runtime -- ls -A /var/lib/agent-runtime/records`.
+       - The records of the service, on its retained volume.
+         `<service namespace>` is `agent-runtime--nonprod` on kore-nonprod and
+         `agent-runtime` on kore-local. Run
+         `kubectl --context <context> --namespace <service namespace> exec deployment/agent-runtime -- ls -A /var/lib/agent-runtime/records`.
          For each `<id>.json` file there, run
-         `kubectl --context <context> --namespace agent-runtime exec deployment/agent-runtime -- cat /var/lib/agent-runtime/records/<id>.json`.
+         `kubectl --context <context> --namespace <service namespace> exec deployment/agent-runtime -- cat /var/lib/agent-runtime/records/<id>.json`.
          Each record gives `spec.id`, `spec.suborg`, `holder`, `state`,
          `spec.signIn` and `lastActiveAt`. The field `holder` can be null.
 
@@ -541,14 +563,28 @@ permits: an agent can make the limit stricter.
        or work, or in doubt, that is the owner's yes that names it, through
        owner-main. Then run the command again.
 
-    3. Record the golden digest. Run
+    3. Record the golden digest. Before the first run of this Job, read the record:
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup get configmap golden-snapshot-digests -o 'jsonpath={.data.digests\.json}'`.
+       Each `snapshotUri` there ends with the tag of a recorded snapshot. Write each of these tags
+       into a comment on the ticket of the request. With no output, the comment says that the record
+       is empty.
+
+       A run that stopped does not make this read again. It compares with that comment, because the
+       record can already hold the new tag. Then run
        `kubectl --context <context> --namespace ate-system create job <record-job> --from=cronjob/golden-digest-record`.
        Each run uses a new Job name.
 
        You see: `result equal` at the end of
        `kubectl --context <context> --namespace ate-system logs job/<record-job>`.
-       If the store holds no golden snapshot, the build is not complete. Run the
-       command again later with a new Job name.
+       The output also names a tag that the comment does not hold.
+       Go on only when you see both.
+
+       With no such tag, the build is not complete. This is also true when the store
+       holds no golden snapshot, or an upload is not complete. Then run the command
+       again later with a new Job name. If there is still no such tag one hour after the first run,
+       close the writes with the next step. Then stop, ask agent-runtime and do not turn
+       `agent-runtime.sandbox-api` on. With `result different`, no sandbox starts: go to the close
+       of the writes.
 
     4. Make the next pull request on the same day, also when the Job failed.
        Take the account out and set `store.substrateWrites` to `false`. Then run
@@ -594,15 +630,15 @@ permits: an agent can make the limit stricter.
        `kubectl --context <context> --namespace ate-system logs job/<verify-job>`.
        With `result different`, no sandbox starts.
 
-    7. Turn `agent-runtime.sandbox-api` on again in one more pull request. First
+    7. Turn `agent-runtime.sandbox-api` on again in one more pull request. Do this only
+       when the golden record passed. First
        the close of the writes, the refusal check and the digest check show their
        results. No marked agent sandbox starts before that.
 
        You see: the spec `agent-substrate-sandbox-api-off` passes on that pull
        request. If it fails, do not merge. To go back, turn the flag off again.
 
-    No live run has tried these steps. The golden digest Jobs are not on `main`
-    yet, so no change of the image runs before them.
+    No live run has tried these steps.
 
 14. Some parts of Substrate have rights without a stored access policy.
     `ate-api-server` gives a system role to a client by the identity in its
@@ -611,9 +647,10 @@ permits: an agent can make the limit stricter.
 
     - `controller`, for `ate-controller`: create, list, read, update, delete and
       drain workers.
-    - `egress_gateway`, for `atenet-egress`: list actors. In each atespace, read
-      an actor and its egress policy, and mint an actor token and an actor
-      certificate.
+    - `egress_gateway`: in this install no identity holds it, as item 16, the
+      egress gateway, says. `atenet-egress` has instead the role `viewer` of the
+      atespace `agent-runtime`, by its access policy. That role only reads. So
+      the gateway mints no actor token and no actor certificate.
     - `ingress_router`, for `atenet-router`: list actors. In each atespace,
       resume an actor.
     - `atelet`, for `atelet`: read the egress policy of an actor in each
@@ -640,6 +677,49 @@ permits: an agent can make the limit stricter.
     the steps in the `NOTICE` of the chart.
     Owner-main agreed on 2026-12-23.
 
+16. The egress gateway opens no TLS traffic and adds no credential. It passes a
+    connection on only for a name in `egress.hosts`, on port 443, over IPv4. It
+    refuses each private, loopback and link-local address that a name resolves
+    to. No identity holds the role that mints actor tokens and certificates.
+
+    No environment sets `egress.hosts`. While `agent-runtime-service` is on,
+    `platform up` reads the hosts from `sandbox-egress-hosts.txt` of
+    agent-runtime. Otherwise the list is empty. A change of the feature or of the
+    file reaches the gateway at the next `platform up`.
+
+    Reason: a sandbox reaches only the hosts of a list in git, and no part of
+    Kore reads its traffic. The gateway never opens the traffic of the sign-in
+    and of the model, as this record says:
+
+    - [The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+
+    This refines the credential path of the record below. That path has the
+    gateway add a credential outside the sandbox. The gateway of this install
+    cannot do that. A credential at the gateway needs a new record.
+
+    - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
+
+    The one credential inside a sandbox stays the one of this record:
+
+    - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
+
+17. A Job of Kore keeps a record of the golden snapshots. Each agent sandbox
+    starts from such a snapshot. No part of Agent Substrate compares it with an
+    older digest. The record is one ConfigMap,
+    `golden-snapshot-digests`. It holds the size and SHA-256 of each object and
+    of the file that the object unpacks to. So a person can compare the store,
+    and also the copy on a node.
+
+    The `record` mode adds a snapshot and never changes an entry. The `verify`
+    mode fails on each difference.
+
+    A person starts each run from a suspended
+    CronJob. `record` runs directly after the golden build, while the writes
+    are open. `verify` runs after the writes close. When `verify` does not
+    pass, no sandbox starts. A run by the service is a
+    condition before a second agent sandbox, because it needs the reader key
+    beside `agent-runtime`.
+
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.
 
@@ -660,3 +740,20 @@ The certificate signer chart came first. It edits one template, and its
 - To remove the component, a person removes the finalizer with one command.
 - A node drain evicts the one pod of the database and of the API server.
   Agent Substrate does not work until each pod is ready again.
+- The egress gateway trusts the server name of the TLS hello. It can reach
+  another site behind the same address of a provider.
+- Whatever a policy says, the gateway dials only IPv4. It dials no address of
+  its node, the local link, a metadata service or a private network. The nodes,
+  pods and services of the cluster have private addresses.
+- The gateway reads the address of its node from the pod status. An environment
+  gives each other address of a node in `egress.nodeRanges`.
+- The gateway starts only when the address of its node is an IPv4 address.
+- A listed host is still a way out for data. The list limits where a sandbox
+  sends data, not what it sends.
+- `atunnel` keeps the old policy of an actor while `atelet` does not answer. To
+  take a host away from a sandbox, change the list of the gateway or delete the
+  sandbox.
+- The router and the gateway run Envoy v1.40.0. The releases 1.40.1 and 1.40.2
+  only remove compromised root certificates. They change nothing here: the
+  gateway passes the traffic on and verifies no public certificate, and the
+  router verifies only certificates of the cluster.

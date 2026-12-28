@@ -25,7 +25,8 @@ import { readMergeQueue } from "./queue-merge-read.js";
 import { itemsOf, verdictCarryOn } from "../queue/index.js";
 
 vi.mock("./queue-gh.js", () => ({ listRows: vi.fn() }));
-vi.mock("./queue-judge-reads.js", () => ({
+vi.mock("./queue-judge-reads.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./queue-judge-reads.js")>()),
   judgeRead: (read: () => Promise<unknown>) => read(),
   evidenceAt: vi.fn(),
   fullRunsOf: vi.fn(),

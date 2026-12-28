@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
 import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
+import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
 import { titlesHeldOf } from "./held-titles.js";
 import {
   cockpitOf,
   freeTextsOf,
-  holdsPathOrAddress,
+  refusedGroupsOf,
   laneRecordOf,
   LEAD,
   pullsOf,
@@ -15,7 +16,7 @@ import {
   type PullNode,
   type SessionFact,
 } from "./lane-record.js";
-import { holdsTokenFragment } from "./redaction.js";
+import { REWORD_FIX } from "./redaction.js";
 
 export const SCHEMA_DIR = "apps/undercurrent/schema";
 const PULL_FIELDS =
@@ -87,6 +88,22 @@ async function detailedOf(
   return detailed;
 }
 
+async function repositoryOf(
+  runner: Runner,
+): Promise<PullAnswer["data"]["repository"] | string> {
+  const query = await runner.run(
+    "gh",
+    ["api", "graphql", "-f", `query=${QUERY}`],
+    { timeoutMs: CALL_LIMIT_MS },
+  );
+  if (query.code === TIMED_OUT) {
+    return "gh did not answer in 60 seconds, so the pull requests of the lane are not read. Run `gh auth status`, then run the command again.";
+  }
+  return query.code === 0
+    ? (JSON.parse(query.stdout) as PullAnswer).data.repository
+    : `The GitHub pull query failed: ${query.stderr.trim()}. Run the command again after you fix that cause. If gh says that it is not signed in, run \`gh auth status\`.`;
+}
+
 async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
   const observedAt = input.clock.now();
   const state = join(input.lanesDir, `${LEAD}.state`);
@@ -104,17 +121,11 @@ async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
   if (typeof cockpit === "string") {
     return cockpit;
   }
-  const query = await input.runner.run("gh", [
-    "api",
-    "graphql",
-    "-f",
-    `query=${QUERY}`,
-  ]);
-  if (query.code !== 0) {
-    return `The GitHub pull query failed: ${query.stderr.trim()}. Run the command again after you fix that cause. If gh says that it is not signed in, run \`gh auth status\`.`;
+  const repository = await repositoryOf(input.runner);
+  if (typeof repository === "string") {
+    return repository;
   }
-  const { open, merged } = (JSON.parse(query.stdout) as PullAnswer).data
-    .repository;
+  const { open, merged } = repository;
   const terminals = await input.terminals.list({ withoutLabels: true });
   if ("error" in terminals) {
     return hcFailure("list the terminals", terminals);
@@ -159,9 +170,23 @@ export async function checkedFile(
 ) {
   const path = join(input.root, ".kore/cockpit", `${randomUUID()}-${name}`);
   await input.fs.writeFile(path, JSON.stringify(value));
-  const result = await input.runner.run("node", args(path));
-  await input.fs.remove(path);
-  return result;
+  const command = args(path);
+  const result = await input.runner.run("node", command, {
+    timeoutMs: CALL_LIMIT_MS,
+  });
+  if (result.code === 0 || /^\$/m.test(result.stderr)) {
+    await input.fs.remove(path);
+    return result;
+  }
+  const script = basename(command[0]!);
+  const cause =
+    result.code === TIMED_OUT
+      ? `node ${SCHEMA_DIR}/${script} did not answer in 60 seconds`
+      : `${script} exited ${result.code} and named no field`;
+  return {
+    ...result,
+    stderr: `${cause}, so nothing is posted. The file it checked is kept. Run \`node ${command.join(" ")}\` to see why, delete ${path}, then run the command again.\n`,
+  };
 }
 
 export async function unsafeTextsOf(
@@ -179,20 +204,26 @@ export async function unsafeTextsOf(
       path,
     ],
   );
+  if (check.code === TIMED_OUT) {
+    return check.stderr.trim();
+  }
   const named = new Set(
     [...check.stderr.matchAll(/^\$\.owner\[(\d+)\]\.text$/gm)].map((match) =>
       Number(match[1]),
     ),
   );
   if (check.code !== 0 && named.size === 0) {
-    return `check-factory-redaction.mjs exited ${check.code} and named no field, so nothing is posted. Run \`node ${SCHEMA_DIR}/check-factory-redaction.mjs --host-rules <record-file>\` in this checkout to see why.`;
+    return check.stderr.trim();
   }
-  return texts.flatMap(([pointer, text], index) => [
-    ...(holdsPathOrAddress(text) ? [{ pointer, rule: "path or address" }] : []),
-    ...(named.has(index) || holdsTokenFragment(text)
-      ? [{ pointer, rule: "owner name or secret" }]
-      : []),
-  ]);
+  return texts.flatMap(([pointer, text], index) => {
+    const groups = refusedGroupsOf(text);
+    if (named.has(index)) {
+      groups.add("owner name or secret");
+    }
+    return ["path or address", "owner name or secret"]
+      .filter((rule) => groups.has(rule))
+      .map((rule) => ({ pointer, rule }));
+  });
 }
 
 async function redactedPartsOf(
@@ -212,9 +243,11 @@ async function redactedPartsOf(
     /^\$\.pulls\[(\d+)\]\.title$/,
     (index) => parts.pulls[index]!.url,
   );
-  const fields = [...new Set(others.map((each) => each.pointer))];
-  if (fields.length > 0) {
-    return `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\` or a terminal name:\n${fields.join("\n")}`;
+  const lines = [
+    ...new Set(others.map(({ pointer, rule }) => `${pointer}: ${rule} rule`)),
+  ];
+  if (lines.length > 0) {
+    return `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\` or a terminal name. ${REWORD_FIX}\n${lines.join("\n")}`;
   }
   const pulls = parts.pulls.map((pull, index) => ({
     ...pull,

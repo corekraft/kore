@@ -60,7 +60,7 @@ class AgentRuntimeSettings(
 
     class Flagger(val baseUrl: String = "", val keyFile: String = "")
 
-    class Substrate(
+    data class Substrate(
         val command: String = "kubectl-ate",
         val kubeconfig: String = "",
         val endpoint: String = "",
@@ -71,10 +71,12 @@ class AgentRuntimeSettings(
         val records: String = "",
         val atespace: String = "",
         val template: String = "",
+        val templateFile: String = "",
         val vcpu: Int = 2,
         val memoryGiB: Int = 1,
         val timeoutSeconds: Long = 120,
         val installTimeoutSeconds: Long = 270,
+        val startWaitSeconds: Long = 30,
         val terminalIdleSeconds: Long = 900,
         val terminalSessions: Int = 8,
     )
