@@ -6,7 +6,7 @@ export const WIDE_DECLARATION =
 const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
 
 function closesFence(line: string, open: string): boolean {
-  const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line);
+  const close = /^ {0,3}(`{3,}|~{3,})[ \t\r]*$/.exec(line);
   const run = close?.[1] ?? "";
   return run[0] === open[0] && run.length >= open.length;
 }

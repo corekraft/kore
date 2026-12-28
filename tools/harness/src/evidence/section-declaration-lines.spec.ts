@@ -176,3 +176,65 @@ describe("sectionIn keeps the section digest when a writer adds a declaration li
     },
   );
 });
+
+function crlf(body: string): string {
+  return body.replace(/\n/g, "\r\n");
+}
+
+function withoutCarriageReturns(body: string): string {
+  return body.replace(/\r/g, "");
+}
+
+describe("spliceSection keeps the declaration lines of a CRLF body", () => {
+  it("keeps Refs, Pattern override and Safety pattern in this order after a second splice", () => {
+    const body = crlf(
+      bodyWith(["Refs #9559", "Pattern override: owner-main said yes"]),
+    );
+
+    expect(
+      declarationLinesOf(withoutCarriageReturns(spliced(spliced(body)))),
+    ).toEqual(["Refs #9559", "Pattern override: owner-main said yes", SAFETY]);
+  });
+});
+
+describe("sectionIn reads the same digest for a CRLF body as for an LF body", () => {
+  it("keeps the digest when a writer adds a Pattern override line above the Safety pattern line", () => {
+    const written = spliced(crlf(bodyWith(["Refs #9559"])));
+    const edited = written.replace(
+      SAFETY,
+      `Pattern override: owner-main said yes\r\n${SAFETY}`,
+    );
+
+    expect(sectionIn(edited)).toBe(sectionIn(written));
+    expect(digestOf(sectionIn(edited) ?? "")).toBe(
+      digestOf(sectionIn(written) ?? ""),
+    );
+  });
+});
+
+describe("spliceSection refuses a CRLF body with a stray declaration line after a fenced block", () => {
+  it("refuses, and names the stray line, when the fence closes with a carriage return", () => {
+    const body = crlf(
+      [
+        "Summary of the change.",
+        "",
+        "## Evidence",
+        "",
+        "```",
+        "quoted output",
+        "```",
+        "",
+        "Pattern override: stray",
+        "",
+        SAFETY,
+        "",
+      ].join("\n"),
+    );
+    const result = spliceSection(body, SECTION);
+
+    expect(result).not.toHaveProperty("body");
+    expect((result as { error: string }).error).toContain(
+      "Pattern override: stray",
+    );
+  });
+});

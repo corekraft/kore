@@ -37,4 +37,15 @@ describe("declarationLineIn finds a declaration line outside a fenced block only
       -1,
     );
   });
+
+  it("closes a fenced block whose closing fence ends in a carriage return, so a later stray line is found", () => {
+    const lines = [
+      "```\r",
+      "Decision: quoted\r",
+      "```\r",
+      "Pattern override: stray\r",
+    ];
+
+    expect(declarationLineIn(lines, 0, 4)).toBe(3);
+  });
 });
