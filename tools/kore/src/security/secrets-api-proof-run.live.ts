@@ -97,7 +97,9 @@ async function confirmGone(
 ): Promise<void> {
   const read = await cluster.kubectl(["get", kind, name, "-o", "name"]);
   if (read.code === 0) {
-    throw new Error(`${kind} ${name} still exists after its delete`);
+    throw new Error(
+      `${kind} ${name} still exists after its delete. Delete it by hand with kubectl --context ${proofContext} delete ${kind} ${name}, then run the proof again.`,
+    );
   }
   if (!/NotFound/.test(read.stderr)) {
     expectOk(

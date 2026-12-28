@@ -12,6 +12,7 @@ interface Scenario {
   namespaceExists?: boolean;
   buildFails?: boolean;
   leakValue?: boolean;
+  bindingSurvivesDelete?: boolean;
 }
 
 interface Recorded {
@@ -138,6 +139,21 @@ function filesDouble(
   };
 }
 
+function bindingAnswer(
+  verb: string,
+  name: string,
+  deleted: Set<string>,
+  scenario: Scenario,
+): RunResult {
+  if (verb === "delete") {
+    if (!scenario.bindingSurvivesDelete) {
+      deleted.add(name);
+    }
+    return ok();
+  }
+  return deleted.has(name) ? notFound(`clusterrolebindings "${name}"`) : ok();
+}
+
 function clusterDouble(scenario: Scenario = {}) {
   const calls: Recorded[] = [];
   const written = new Map<string, string>();
@@ -172,14 +188,6 @@ function clusterDouble(scenario: Scenario = {}) {
     return ok();
   }
 
-  function bindingAnswer(verb: string, name: string): RunResult {
-    if (verb === "delete") {
-      deleted.add(name);
-      return ok();
-    }
-    return deleted.has(name) ? notFound(`clusterrolebindings "${name}"`) : ok();
-  }
-
   function kubectl(args: readonly string[], input?: string): RunResult {
     const verb = args[2] ?? "";
     const resource = args[3] ?? "";
@@ -195,7 +203,7 @@ function clusterDouble(scenario: Scenario = {}) {
       return namespaceAnswer(verb);
     }
     if (resource === "clusterrolebinding") {
-      return bindingAnswer(verb, args[4] ?? "");
+      return bindingAnswer(verb, args[4] ?? "", deleted, scenario);
     }
     return ok();
   }
@@ -280,6 +288,13 @@ describe("the cleanup of the secrets API proof", () => {
       `kubectl --context k3d-kore-local get clusterrolebinding ${bindingName} -o name`,
     );
     expect(double.namespaceExists()).toBe(false);
+  });
+
+  test("names the command that deletes a cluster role binding still there after its delete, and asks for a second run", async () => {
+    const double = clusterDouble({ bindingSurvivesDelete: true });
+    await expect(run(double)).rejects.toThrow(
+      `clusterrolebinding ${bindingName} still exists after its delete. Delete it by hand with kubectl --context k3d-kore-local delete clusterrolebinding ${bindingName}, then run the proof again.`,
+    );
   });
 
   test("removes the image from the host and from the cluster node", async () => {
