@@ -32,7 +32,7 @@ class InMemoryAuditStore : AuditStore {
 
 class AuditLog(private val store: AuditStore, private val clock: Clock) {
     fun audit(caller: String, subject: String, before: String, after: String, reason: String, key: String) {
-        if (store.entries().any { it.key == key && it.subject == subject && it.before == before && it.after == after && it.reason == reason }) return
+        if (store.entries().any { it.key == key && it.subject == subject && it.before == before && it.after == after && it.reason == reason && it.caller == caller }) return
         store.append(
             AuditEntry(
                 caller = caller,
