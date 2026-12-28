@@ -333,6 +333,10 @@ run = "KORE_CHECK_SUBORG_TOKEN_OPENBAO=1 npm --prefix tools/kore run test:integr
 description = "Run the integration spec of the OpenBao catalog declaration: the component declares its layers filtered by valuesFlags, and the nonprod server config is gated by the openbao flag. Reads the catalog, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-catalog-declaration.spec.ts"
 
+[tasks.test-integration-local-openbao]
+description = "Run the integration specs of the OpenBao and secrets-api flags on kore-local: openbao, openbao-operator-login and secrets-api apply to local and stay off in every overlay, with the flags off Helm gets only the common values, with them on the local memory seal and the local server config and operator login render cluster kore-local with an audit file device and no description, no layer holds a Secret reference, and no object of the render holds a key value. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/local-openbao.spec.ts integration/config/flag-catalog-environments.spec.ts integration/config/secrets-api-flag.spec.ts"
+
 [tasks.test-integration-openbao-first-start]
 description = "Run the integration spec of the OpenBao first start on kore-local and kore-nonprod: the rendered server configuration declares the audit device in an audit stanza and holds no initialize block; the rendered values alone stay uninitialised; the rendered values plus one test-only initialize block start, and the audit file holds the probe request line. Each case starts the rendered pinned OpenBao image in Docker with no network. The container copy drops only the service_registration block, since a container has no Kubernetes API. The memory seal file is the spec's named input, because no overlay on main renders it. Renders the OpenBao chart with helm and needs Docker; takes up to about twenty minutes"
 run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-first-start.spec.ts"

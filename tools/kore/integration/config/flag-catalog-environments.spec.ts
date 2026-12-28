@@ -9,12 +9,13 @@ test("the k3s host flag applies to the nonprod and prod overlays in the flag cat
   assert.ok(entry?.applies.includes("prod"));
 });
 
-test("openbao applies to the nonprod and prod overlays, and stays off local and managed-example", async () => {
+test("openbao applies to the local, nonprod and prod overlays, and stays off managed-example", async () => {
   const { flags } = await loadRepository("local");
   const openbao = flagEntry(flags, "openbao");
+  assert.ok(openbao?.applies.includes("local"));
   assert.ok(openbao?.applies.includes("nonprod"));
   assert.ok(openbao?.applies.includes("prod"));
-  assert.deepEqual(openbao?.notApplicable, ["local", "managed-example"]);
+  assert.deepEqual(openbao?.notApplicable, ["managed-example"]);
 });
 
 test("in-cluster-ca applies to the nonprod and prod overlays in the flag catalog", async () => {
