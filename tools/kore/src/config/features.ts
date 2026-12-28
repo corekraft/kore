@@ -251,6 +251,8 @@ export const workloadDefaultsAdmissionFlag = "workload-defaults-admission";
 
 export const pvcOwnershipAdmissionFlag = "pvc-ownership-admission";
 
+export const signinTestUserProofFlag = "signin-test-user-proof";
+
 export const appDeliveryFlag = "app-delivery";
 
 export const sealedSecretDeliveryFlag = "sealed-secret-delivery";

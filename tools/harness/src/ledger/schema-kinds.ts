@@ -86,6 +86,7 @@ export const KINDS = [
   "evidence.would-pass-missing",
   "evidence.verdict",
   "worktree.pruned",
+  "judge.role-check",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
