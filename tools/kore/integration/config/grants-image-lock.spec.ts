@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import { findRoot } from "../../src/config/index.js";
+import { findRoot, loadRepository } from "../../src/config/index.js";
+import { localUp } from "../../src/local/index.js";
 
 async function lock(): Promise<{
   authorizedSigners: string[];
@@ -15,7 +17,7 @@ async function lock(): Promise<{
   return JSON.parse(text);
 }
 
-test("the local image lock names grants in the same registry as reference, signed by the local key, at a sha256 digest", async () => {
+test("the local image lock names grants in the same registry as reference, signed by the local key, with a digest of sha256 shape only", async () => {
   const entries = (await lock()).entries;
   const grants = entries.grants;
   assert.ok(grants, "the local image lock has a grants entry");
@@ -32,5 +34,46 @@ test("the local image lock adds only grants: every other entry keeps its image, 
   assert.equal(
     entries.reference!.digest,
     "sha256:76eae6c0774b5292f70e3541e57bd8f2b4df2e5f74aacaba258fed9fa894b3bc",
+  );
+});
+
+test("kore local up deploys the built grants digest and never the committed placeholder", async () => {
+  const committed = (await lock()).entries.grants!.digest;
+  const built = `sha256:${"b".repeat(64)}`;
+  const base = await loadRepository("local");
+  const root = await mkdtemp(join(tmpdir(), "kore-grants-local-up-"));
+  const deployed = new Map<string, string>();
+  try {
+    await mkdir(join(root, "infra/catalog"), { recursive: true });
+    await copyFile(
+      join(base.root, "infra/catalog/images.lock.json"),
+      join(root, "infra/catalog/images.lock.json"),
+    );
+    await localUp({ ...base, root }, {} as never, {
+      platformUp: async () => undefined,
+      syncSecrets: async () => 0,
+      pruneImageTags: async () => undefined,
+      pruneRegistryTags: async () => undefined,
+      buildImage: async (_repository, _runner, name) =>
+        ({
+          image: {
+            reference: `registry.test/${name}@${built}`,
+            digest: built,
+            signer: "local-kore-key",
+          },
+          publicKey: "public key",
+        }) as never,
+      appUp: async (_repository, _runner, name, image) => {
+        deployed.set(name, image!.digest);
+      },
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+  assert.equal(deployed.get("grants"), built);
+  assert.deepEqual([...new Set(deployed.values())], [built]);
+  assert.ok(
+    ![...deployed.values()].includes(committed),
+    "the committed placeholder digest reached an application",
   );
 });
