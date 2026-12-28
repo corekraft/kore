@@ -3,6 +3,7 @@ import {
   JudgeError,
   mainRedGate,
   MAIN_RED_RULE,
+  requireJudge,
   summary,
   type Approval,
   type ItemVerdict,
@@ -211,7 +212,10 @@ async function squashMerge(
   }
 }
 
-async function runMerge(context: CommandContext): Promise<number> {
+async function runMerge(
+  context: CommandContext,
+  act: "merge" | "land",
+): Promise<number> {
   const { deps, json } = context;
   try {
     const pr = prNumber(context.operand, MERGE_USAGE);
@@ -246,6 +250,7 @@ async function runMerge(context: CommandContext): Promise<number> {
       { repo, pr, rerun: `harness judge merge ${pr}${repoHint(app, repo)}` },
       report.idea,
     );
+    await requireJudge(deps, act);
     await (report.releaseProof === undefined
       ? squashMerge({ context, root, repo, pr, head: report.head }, app)
       : mergeRelease({ context, root, repo, pr, head: report.head }));
@@ -271,8 +276,11 @@ export const mergeCommand: Command = {
   operand: "pr",
   options: { reviewer: "string", ...REPOSITORY_OPTIONS },
   help: mergeHelp,
-  run: runMerge,
+  run: (context) => runMerge(context, "merge"),
 };
+
+export const landMerge = (context: CommandContext): Promise<number> =>
+  runMerge(context, "land");
 
 export const mergeCommands: Record<string, Command> = {
   merge: mergeCommand,

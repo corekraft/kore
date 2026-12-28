@@ -57,6 +57,7 @@ export function goldenPathArgs(
     ...appImagesArgs(golden),
     ...appMigrationsArgs(repository, golden),
     ...excludedServicesArgs(golden),
+    ...heldServicesArgs(golden),
     ...claimedNamesArgs(golden),
     ...listenerArgs(golden),
     ...(golden.goldenPathExternalFrontend
@@ -210,6 +211,12 @@ function excludedServicesArgs(
         "--set-json",
         `excludedServices=${JSON.stringify(golden.excludedServices)}`,
       ];
+}
+
+function heldServicesArgs(golden: GoldenPathDeliveryValues): string[] {
+  return golden.heldServices === undefined
+    ? []
+    : ["--set-json", `heldServices=${JSON.stringify(golden.heldServices)}`];
 }
 
 function environmentRecordsArgs(golden: GoldenPathDeliveryValues): string[] {

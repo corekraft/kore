@@ -46,6 +46,9 @@
 {{- fail "environmentRecordsPath needs suborgTenancy off: the suborg records come from each suborg's own folder, which environmentRecordsPath does not reach. Turn suborgTenancy off, or remove environmentRecordsPath." }}
 {{- end }}
 {{- $excluded := .Values.excludedServices | default list }}
+{{- range (.Values.heldServices | default list) }}
+{{- $excluded = append $excluded . }}
+{{- end }}
 {{- if not .Values.undercurrentDelivery }}
 {{- $excluded = append $excluded "undercurrent" }}
 {{- end }}

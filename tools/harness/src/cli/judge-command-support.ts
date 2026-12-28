@@ -3,6 +3,7 @@ import { DEFAULT_COST, type parseHarnessConfig } from "../flow/index.js";
 import type { PrView, Report } from "../judge/index.js";
 import type { RunResult } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
+import { launchedJudge } from "./judge-launched-support.js";
 
 type HarnessConfig = Exclude<
   ReturnType<typeof parseHarnessConfig>,
@@ -48,6 +49,7 @@ export function contextOf(
       stdout,
       stderr,
       env: JUDGE_ENV,
+      ...launchedJudge(),
       ...extra,
     },
     options,
