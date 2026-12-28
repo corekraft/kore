@@ -142,6 +142,20 @@
         ],
         "soakHours": 24
       }
+    },
+    {
+      "name": "agent-runtime.start-with-work",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod starts one agent sandbox with a ticket, a brief and a state, and a command in it reads all three files"
+        ],
+        "soakHours": 24
+      }
     }
   ]
 }

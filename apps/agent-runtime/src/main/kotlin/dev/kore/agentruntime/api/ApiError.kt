@@ -39,6 +39,7 @@ import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxFilesNotWritten
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.PersonTerminalOpen
@@ -374,6 +375,10 @@ class ApiErrors {
     @ExceptionHandler
     fun workFilesRefused(error: WorkFilesRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_FILES", error, emptyMap())
+
+    @ExceptionHandler
+    fun filesNotWritten(error: SandboxFilesNotWritten): ResponseEntity<ApiError> =
+        refuse(HttpStatus.BAD_GATEWAY, "FILES_NOT_WRITTEN", error, mapOf("id" to error.id), retry = error.ended)
 
     @ExceptionHandler
     fun workCloseOff(error: WorkCloseOff): ResponseEntity<ApiError> =
