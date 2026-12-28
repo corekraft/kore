@@ -214,6 +214,45 @@
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
 
+- name: Read the installed t3 version
+  ansible.builtin.command:
+    argv:
+      - "/home/{{ agents_user }}/.local/bin/t3"
+      - --version
+  become: true
+  become_user: "{{ agents_user }}"
+  environment:
+    HOME: "/home/{{ agents_user }}"
+  register: agents_t3_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Download the pinned t3
+  register: agents_t3_download
+  ansible.builtin.get_url:
+    url: "https://github.com/pingdotgg/t3code/releases/download/v{{ agents_t3_version }}/t3-{{ agents_t3_version }}-linux-x64.tar.gz"
+    dest: "/var/cache/t3-{{ agents_t3_version }}-linux-x64.tar.gz"
+    checksum: "sha256:{{ agents_t3_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
+
+- name: Install t3
+  ansible.builtin.unarchive:
+    src: "/var/cache/t3-{{ agents_t3_version }}-linux-x64.tar.gz"
+    dest: "/home/{{ agents_user }}/.local/bin"
+    remote_src: true
+    extra_opts:
+      - --strip-components=1
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+  when:
+    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
+    - not (ansible_check_mode and agents_t3_download.changed)
+
 - name: Download the pinned bd
   register: agents_beads_download
   ansible.builtin.get_url:
