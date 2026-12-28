@@ -1,6 +1,8 @@
 import type { AuthorTrust } from "../marker-author/index.js";
 import { withoutSender } from "../sender/index.js";
 import type { PrView } from "./checks.js";
+import { reviewRunLineOf, type ReviewRunLine } from "./review-run-line.js";
+import { isListedReviewer } from "./reviewers.js";
 import { NAMED_HEAD, VERDICT_LINE } from "./review-verdict.js";
 import { ignoredSendBackLine, sendBackReason } from "./send-back.js";
 import { trustedPrComments } from "./trusted-comments.js";
@@ -21,6 +23,7 @@ export interface EarlierReview {
   head: string;
   findings: string[];
   sendBack: string | undefined;
+  line: ReviewRunLine | undefined;
 }
 
 function findingsAfter(text: string, line: RegExpExecArray): string[] {
@@ -33,12 +36,16 @@ function findingsAfter(text: string, line: RegExpExecArray): string[] {
 
 export function earlierReview(
   view: PrView,
-  trust: AuthorTrust | undefined,
+  trust: DeltaTrust,
+  reviewers: readonly string[],
 ): EarlierReview | undefined {
-  const bodies = trustedPrComments(view.comments, trust)
+  const trusted = trustedPrComments(view.comments, trust);
+  const bodies = trusted.map((c) => withoutSender(c.body)).reverse();
+  const verdicts = trusted
+    .filter((c) => isListedReviewer(c, reviewers))
     .map((c) => withoutSender(c.body))
     .reverse();
-  for (const text of bodies) {
+  for (const text of verdicts) {
     const line = VERDICT_LINE.exec(text);
     const head = NAMED_HEAD.exec(line?.[1] ?? "")?.[1];
     if (
@@ -52,6 +59,7 @@ export function earlierReview(
       head,
       findings: findingsAfter(text, line),
       sendBack: bodies.map(sendBackReason).find((r) => r !== undefined),
+      line: reviewRunLineOf(text),
     };
   }
   return undefined;

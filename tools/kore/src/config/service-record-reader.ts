@@ -4,14 +4,29 @@ import { join } from "node:path";
 export const serviceRegistrationsDirectory = "infra/services";
 
 const recordSuffix = ".yaml";
+const environmentsWithRecordsFolder: readonly string[] = ["local", "nonprod"];
 
 export interface ServiceRecordText {
   file: string;
   text: string;
 }
 
-function serviceRecordFolders(_environment?: string): readonly string[] {
-  return [serviceRegistrationsDirectory];
+export function environmentRecordsFolder(
+  environment: string,
+): string | undefined {
+  return environmentsWithRecordsFolder.includes(environment)
+    ? `infra/environments/${environment}/records`
+    : undefined;
+}
+
+function serviceRecordFolders(environment?: string): readonly string[] {
+  const folder =
+    environment === undefined
+      ? undefined
+      : environmentRecordsFolder(environment);
+  return folder === undefined
+    ? [serviceRegistrationsDirectory]
+    : [serviceRegistrationsDirectory, folder];
 }
 
 export function serviceRecordPaths(
@@ -58,13 +73,20 @@ export async function readServiceRecord(
   name: string,
   read: (file: string) => Promise<string | undefined>,
 ): Promise<ServiceRecordText | undefined> {
+  const found: ServiceRecordText[] = [];
   for (const file of serviceRecordPaths(environment, name)) {
     const text = await read(file);
     if (text !== undefined) {
-      return { file, text };
+      found.push({ file, text });
     }
   }
-  return undefined;
+  const [first, second] = found;
+  if (first !== undefined && second !== undefined) {
+    throw new Error(
+      `${first.file} and ${second.file} both name the Service ${name}. Keep one record and delete the other, so that each Service has one record.`,
+    );
+  }
+  return first;
 }
 
 export async function recordFolderFiles(

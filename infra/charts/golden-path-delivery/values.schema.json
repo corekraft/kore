@@ -132,6 +132,11 @@
       "type": "string",
       "minLength": 1
     },
+    "environmentRecordsPath": {
+      "description": "Set by kore only while the environment is local or nonprod: the records folder of that environment, which the ApplicationSet and a second records Application read after infra/services. Absent, both read infra/services only.",
+      "type": "string",
+      "pattern": "^infra/environments/[a-z0-9-]+/records$"
+    },
     "serviceListenerSets": {
       "description": "Set by kore only while service-listener-sets is on, with suborg-tenancy. The sync then passes features.service-listener-sets to each workload, which renders the route and ListenerSets from ingress.names, and gives it the ingress values kore passes. Off, the sync passes no listener value.",
       "type": "boolean"
