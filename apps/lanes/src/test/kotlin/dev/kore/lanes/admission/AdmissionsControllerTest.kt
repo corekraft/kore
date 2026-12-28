@@ -20,7 +20,7 @@ class AdmissionsControllerTest {
         """{"suborg":"$suborg","product":"lanes","lane":"routes","cpuMillis":1000,"memoryMiB":1024,"services":["db"],"attempt":1}"""
 
     private fun admitted() {
-        given(gate.check("Bearer t", "admit")).willReturn(GateVerdict.Admitted)
+        given(gate.check("Bearer t", "admit")).willReturn(GateVerdict.Admitted("user-123"))
     }
 
     private fun ledgerAdmit() = ledger.admit("s", 1, "lanes", 1000, 1024, "routes", listOf("db"))

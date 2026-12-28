@@ -134,6 +134,17 @@ class WorkTest(WorkCase):
         self.assertNotIn("8519", sentence)
         self.assertNotIn("\n", sentence)
 
+    def test_types_the_whole_sentence_that_says_no_push_no_branch_and_no_commit(self):
+        self.work.start(8519, TICKET, SOURCE)
+        [sentence] = self.claude.said
+        expected = (
+            "Read the file %s and do the work that it describes in the folder %s. "
+            "Do not push, make no branch and make no commit. "
+            "When the work is complete, create the empty file %s."
+            % (self.path("ticket.md"), self.path("source"), self.path("done"))
+        )
+        self.assertEqual(expected, sentence)
+
     def test_makes_one_base_commit_that_holds_each_file_of_the_source(self):
         self.work.start(8519, TICKET, SOURCE)
         self.assertEqual([".gitignore", "README.md", "bin/run.sh", "kept.log"], self.git("ls-files").split())
