@@ -3,6 +3,8 @@ package dev.kore.bff.registration
 import dev.kore.bff.cockpit.AppendResult
 import dev.kore.bff.cockpit.LaneSubjectCheck
 import dev.kore.bff.cockpit.MAX_BYTES
+import dev.kore.bff.cockpit.SANDBOX_KIND
+import dev.kore.bff.cockpit.SandboxReportCheck
 import java.time.Instant
 import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
@@ -56,13 +58,14 @@ class RegistrationRoute(
     fun answer(
         flagOn: Boolean,
         authorization: String?,
+        sandboxesOn: Boolean = false,
         body: () -> ByteArray,
     ): RegistrationAnswer {
         val sender = if (flagOn) credential.senderOf(authorization) else null
         return when {
             !flagOn -> RegistrationAnswer(STATUS_NOT_FOUND)
             sender == null -> unauthorized()
-            else -> report(body(), sender)
+            else -> report(body(), sender, sandboxesOn)
         }
     }
 
@@ -79,10 +82,11 @@ class RegistrationRoute(
     private fun report(
         bytes: ByteArray,
         sender: RegistrationSender,
+        sandboxesOn: Boolean,
     ): RegistrationAnswer =
         when {
             bytes.size > MAX_BYTES -> tooLarge()
-            else -> parse(bytes)?.let { record(it, sender) } ?: notJson()
+            else -> parse(bytes)?.let { record(it, sender, sandboxesOn) } ?: notJson()
         }
 
     private fun productRefused(): RegistrationAnswer {
@@ -126,8 +130,9 @@ class RegistrationRoute(
     private fun record(
         json: JsonNode,
         sender: RegistrationSender,
+        sandboxesOn: Boolean,
     ): RegistrationAnswer {
-        val refusals = refusalsOf(json)
+        val refusals = refusalsOf(json, sandboxesOn)
         return when {
             refusals.isNotEmpty() -> unprocessable(refusals)
             !sender.writes(json.path("product").asString()) -> productRefused()
@@ -135,7 +140,17 @@ class RegistrationRoute(
         }
     }
 
-    private fun refusalsOf(json: JsonNode): List<RegistrationRefusal> {
+    private fun refusalsOf(
+        json: JsonNode,
+        sandboxesOn: Boolean,
+    ): List<RegistrationRefusal> {
+        if (sandboxesOn && json.path("kind").asString() == SANDBOX_KIND) {
+            val sandbox =
+                SandboxReportCheck.check(json).map {
+                    RegistrationRefusal(it.pointer, it.rule, it.fix)
+                }
+            return if (sandbox.isNotEmpty()) sandbox else RegistrationCheck.check(json, now())
+        }
         val layout =
             LaneSubjectCheck.check(json).map { RegistrationRefusal(it.pointer, it.rule, it.fix) }
         return if (layout.isNotEmpty()) layout else RegistrationCheck.check(json, now())
