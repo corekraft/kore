@@ -189,11 +189,11 @@ describe("pr open quick checks check the named base, refuse a named head, and sa
   it("lists the changed files of the named --base, not of main", async () => {
     const { context, run } = contextWith([], {}, [], { base: "release" });
     await quickChecksOf(context, VALID_BODY);
-    expect(run).toHaveBeenCalledWith(
+    expect(run.mock.calls).toContainEqual([
       "git",
       ["diff", "--name-only", "--diff-filter=d", "origin/release...HEAD"],
       expect.anything(),
-    );
+    ]);
   });
 
   it("says that prettier could not start and names the install, when its exit code is 127", async () => {
