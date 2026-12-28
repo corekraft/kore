@@ -116,6 +116,32 @@ test("refuses a suborg name that is not one segment, and calls nothing", async (
   expect(readToken).not.toHaveBeenCalled();
 });
 
+test("refuses a suborg name that begins with a reserved word of the role names, and calls nothing", async () => {
+  const transport = vi.fn<Transport>();
+  const readToken = vi.fn(async () => serviceAccountToken);
+  const message = await failureOf(
+    loginWith(transport, { readServiceAccountToken: readToken })(
+      "workers-acme",
+    ),
+  );
+  expect(message).toContain("must not begin with");
+  expect(transport).not.toHaveBeenCalled();
+  expect(readToken).not.toHaveBeenCalled();
+});
+
+test("refuses a suborg name that starts with kore-, and calls nothing", async () => {
+  const transport = vi.fn<Transport>();
+  const readToken = vi.fn(async () => serviceAccountToken);
+  const message = await failureOf(
+    loginWith(transport, { readServiceAccountToken: readToken })(
+      "kore-billing",
+    ),
+  );
+  expect(message).toContain("kore-");
+  expect(transport).not.toHaveBeenCalled();
+  expect(readToken).not.toHaveBeenCalled();
+});
+
 test("names the file it could not read when the ServiceAccount token is missing, and calls nothing", async () => {
   const transport = vi.fn<Transport>();
   const message = await failureOf(

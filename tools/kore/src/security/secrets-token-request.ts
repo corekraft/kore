@@ -14,6 +14,21 @@ export function reservedSuborgRefusal(suborg: string): string {
   return `The suborg ${suborg} starts with ${RESERVED_PREFIX}, which the platform reserves. Rename the suborg, then retry.`;
 }
 
+const reservedRoleWords = ["removal-", "credentials-", "workers-"];
+
+const reservedSuborgNameOnly = "any-suborg";
+
+export function suborgNameRefusal(suborg: string): string | undefined {
+  const reserved =
+    suborg.startsWith(RESERVED_PREFIX) ||
+    reservedRoleWords.some((word) => suborg.startsWith(word)) ||
+    suborg === reservedSuborgNameOnly;
+  if (!reserved) {
+    return undefined;
+  }
+  return `The suborg ${suborg} is reserved. A suborg name must not begin with ${RESERVED_PREFIX}, which the platform reserves, or with removal-, credentials- or workers-, each of which is part of a role name of this stack. It must not be any-suborg, because this stack keeps it for one of its roles. Rename the suborg, then retry.`;
+}
+
 export function aheadVersionRefusal(
   token: SuborgApiToken,
   current: number,

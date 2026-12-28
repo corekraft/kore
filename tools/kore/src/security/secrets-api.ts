@@ -16,7 +16,7 @@ import { failureCauseOf } from "./secrets-server-failure.js";
 import {
   isReservedName,
   reservedServiceRefusal,
-  reservedSuborgRefusal,
+  suborgNameRefusal,
 } from "./secrets-token-request.js";
 
 export { assertNoValueInLogLine } from "./secrets-api-reply.js";
@@ -187,10 +187,9 @@ export async function handleSecretsRequest(
   if (refused !== undefined) {
     return refused;
   }
-  if (isReservedName(route.suborg)) {
-    return reply(deps, request, 400, {
-      error: reservedSuborgRefusal(route.suborg),
-    });
+  const suborgRefusal = suborgNameRefusal(route.suborg);
+  if (suborgRefusal !== undefined) {
+    return reply(deps, request, 400, { error: suborgRefusal });
   }
   if (route.kind === "list") {
     return reply(deps, request, 200, {

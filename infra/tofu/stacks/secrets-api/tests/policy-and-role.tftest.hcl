@@ -163,3 +163,56 @@ run "accepts_a_suborg_name_of_51_characters" {
     error_message = "A suborg name of 51 characters must be accepted, because 51 is the longest name that the cap allows."
   }
 }
+
+run "refuses_a_suborg_name_that_begins_with_removal" {
+  command = plan
+
+  variables {
+    suborgs = ["removal-acme"]
+  }
+
+  expect_failures = [var.suborgs]
+}
+
+run "refuses_a_suborg_name_that_begins_with_credentials" {
+  command = plan
+
+  variables {
+    suborgs = ["credentials-acme"]
+  }
+
+  expect_failures = [var.suborgs]
+}
+
+run "refuses_a_suborg_name_that_begins_with_workers" {
+  command = plan
+
+  variables {
+    suborgs = ["workers-acme"]
+  }
+
+  expect_failures = [var.suborgs]
+}
+
+run "refuses_the_suborg_name_any_suborg" {
+  command = plan
+
+  variables {
+    suborgs = ["any-suborg"]
+  }
+
+  expect_failures = [var.suborgs]
+}
+
+run "accepts_the_suborg_names_removal_and_workers2" {
+  command = plan
+
+  variables {
+    suborgs = ["removal", "workers2"]
+  }
+
+  assert {
+    condition     = length(vault_policy.secrets_api) == 2 && contains(keys(vault_policy.secrets_api), "removal") && contains(keys(vault_policy.secrets_api), "workers2")
+    error_message = "The suborg names removal and workers2 must be accepted, because neither begins with a reserved word of the role names."
+  }
+}

@@ -8,12 +8,14 @@ import {
 } from "./secrets-api.js";
 
 const value = "value-under-test-7f3a";
+const removalWriter = ["token", "removal-acme", "writer"].join("-");
 const tokens: Record<string, Caller> = {
   "token-acme-writer": { suborg: "acme", roles: ["write"] },
   "token-acme-reader": { suborg: "acme", roles: ["read"] },
   "token-globex-writer": { suborg: "globex", roles: ["write", "read"] },
   "token-kore-billing-writer": { suborg: "kore-billing", roles: ["write"] },
   "token-kore-billing-reader": { suborg: "kore-billing", roles: ["read"] },
+  [removalWriter]: { suborg: "removal-acme", roles: ["write"] },
 };
 const putPath = "/v1/suborgs/acme/secrets/billing/api-key";
 const listPath = "/v1/suborgs/acme/secrets";
@@ -179,7 +181,23 @@ test("refuses a PUT to a suborg that starts with kore- with status 400 and the r
   const response = await handleSecretsRequest(request, deps);
   expect(response.status).toBe(400);
   expect(JSON.stringify(response.body)).toMatch(
-    /The suborg kore-billing starts with kore-, which the platform reserves/,
+    /The suborg kore-billing is reserved.*kore-, which the platform reserves/,
+  );
+  expect(write).not.toHaveBeenCalled();
+});
+
+test("refuses a PUT to a suborg that begins with removal- with status 400 and the reserved-suborg message, and the store is never written", async () => {
+  const { deps, write } = dependencies();
+  const request: SecretsRequest = {
+    method: "PUT",
+    path: "/v1/suborgs/removal-acme/secrets/billing/api-key",
+    authorization: `Bearer ${removalWriter}`,
+    body: JSON.stringify({ value }),
+  };
+  const response = await handleSecretsRequest(request, deps);
+  expect(response.status).toBe(400);
+  expect(JSON.stringify(response.body)).toMatch(
+    /The suborg removal-acme is reserved.*must not begin with.*part of a role name of this stack/,
   );
   expect(write).not.toHaveBeenCalled();
 });
@@ -194,7 +212,7 @@ test("refuses a list of a suborg that starts with kore- with status 400 and the 
   const response = await handleSecretsRequest(request, deps);
   expect(response.status).toBe(400);
   expect(JSON.stringify(response.body)).toMatch(
-    /The suborg kore-billing starts with kore-, which the platform reserves/,
+    /The suborg kore-billing is reserved.*kore-, which the platform reserves/,
   );
   expect(listed).not.toHaveBeenCalled();
 });
