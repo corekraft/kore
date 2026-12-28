@@ -91,8 +91,9 @@ still replaces and revokes each of them every 90 days. A person makes neither wr
 | Stage-ledger copy   | kore-stage-ledger    | Object Read & Write | the stage-ledger copy's own change sets it                         |
 | Write, kore-prod    | kore-backups         | Object Read & Write | Secret `backup-write`, rotated every 90 days                       |
 | Write, kore-nonprod | kore-backups-nonprod | Object Read & Write | Secret `backup-write`, rotated every 90 days                       |
-| Nonprod controller read | kore-backups-nonprod | Object Read only | the controller's keychain, and the recovery kit                    |
 | Flagger backup      | kore-flagger-backups | none, the bucket stays unused | the Flagger backups go into kore-backups under the shared key form |
+
+The nonprod read key has no row yet. Before a person makes this key, a change records where the key stays.
 
 The Box key is the vps key. Before a person makes the kore-prod key, a person withdraws the Box key and makes no new one.
 
