@@ -31,7 +31,7 @@ import {
   migrationHookValues,
   recordOrganizationHostValues,
 } from "./golden-path-delivery-derived.js";
-import { undercurrentDeliveryValues } from "./golden-path-delivery-undercurrent.js";
+import { serviceRecordGateValues } from "./golden-path-delivery-records.js";
 import { lockedTemplateImages } from "./golden-path-delivery-template-images.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 
@@ -289,7 +289,7 @@ export async function composeGoldenPathDelivery(
       ...followRevisionValues(repository),
       ...migrationHookValues(repository),
       ...dynamicDdlCredentialValues(repository),
-      ...(await undercurrentDeliveryValues(repository)),
+      ...(await serviceRecordGateValues(repository)),
       ...appDeliveryValues(repository),
       ...appImageGhcrPullValues(repository),
       ...suborgTenancyValues(repository),

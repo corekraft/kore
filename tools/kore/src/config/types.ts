@@ -42,6 +42,7 @@ export interface Component {
   values?: string[];
   readiness: string[];
   readinessFlags?: Record<string, string>;
+  readinessOffFlags?: Record<string, string>;
   valuesFlags?: Record<string, string>;
   layersFilteredByValuesFlags?: boolean;
   helm?: HelmOptions;
@@ -107,6 +108,7 @@ export interface FlagEntry {
   pending?: boolean;
   notApplicable?: string[];
   reason?: string;
+  gates?: string[];
 }
 
 export interface FlagManifest {
@@ -269,6 +271,7 @@ export interface GoldenPathDeliveryValues {
   migrationHook?: boolean;
   dynamicDdlCredential?: boolean;
   undercurrentDelivery?: boolean;
+  heldServices?: string[];
   appDelivery?: boolean;
   appImageGhcrPull?: boolean;
   registryAddress?: string;

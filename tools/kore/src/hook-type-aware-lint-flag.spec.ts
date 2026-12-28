@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "vitest";
 
-const modulePath = "../../.husky/type-aware-lint-flag.mjs";
+const modulePath = "../.husky/type-aware-lint-flag.mjs";
 const { LOCAL_OVERLAY, TYPE_AWARE_LINT_IN_CI_FLAG, typeAwareLintInCiOn } =
   (await import(modulePath)) as {
     LOCAL_OVERLAY: string;
@@ -12,7 +12,7 @@ const { LOCAL_OVERLAY, TYPE_AWARE_LINT_IN_CI_FLAG, typeAwareLintInCiOn } =
     typeAwareLintInCiOn: (overlayText: string) => boolean;
   };
 
-const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
+const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
 const overlayWith = (features: Record<string, unknown>) =>
   JSON.stringify({ name: "local", features });

@@ -1552,6 +1552,11 @@
       "home": "platform",
       "why": "It refines the cockpit decision of Undercurrent, and its checks run in the harness and in the ingest of the app.",
     },
+  "0402":
+    {
+      "home": "factory",
+      "why": "Sets which session role may run the judge commands and the merge queue of the harness.",
+    },
   "0403":
     {
       "home": "agent-runtime",
@@ -1651,5 +1656,10 @@
     {
       "home": "agent-runtime",
       "why": "Decides the kore-local settings of Agent Substrate and agent-runtime, which the agent-runtime domain runs.",
+    },
+  "0449":
+    {
+      "home": "platform",
+      "why": "Decides the platform services that the cockpit shows and the repository variable that names their commit, across the platform and the cockpit.",
     },
 }

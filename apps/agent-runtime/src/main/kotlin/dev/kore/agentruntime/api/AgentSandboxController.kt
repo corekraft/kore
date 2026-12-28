@@ -317,6 +317,32 @@ class AgentSandboxController(
         response.outputStream.flush()
     }
 
+    @PostMapping("/{id}/work/close")
+    fun closeWork(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: Map<String, Any?>?,
+        request: HttpServletRequest,
+    ): WorkAnswer {
+        val sandbox = requireCloser(id, request)
+        val ticket = ticketOf(body)
+        val status = (tickets ?: throw WorkOff()).close(id, ticket, ticketPathsOn(sandbox.suborg))
+        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest)
+    }
+
+    private fun requireCloser(id: String, request: HttpServletRequest): SandboxView {
+        if (!isThePerson(request)) {
+            val sandbox = requireHolder(id, request)
+            service.requireUnmarked(sandbox)
+            throw NotMarkedForAPerson(id)
+        }
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        val sandbox = service.get(id, person = true)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        if (!ticketRepeatOn(sandbox.suborg)) throw WorkCloseOff()
+        if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
+        return sandbox
+    }
+
     private fun ticketWorkOn(suborg: String): Boolean =
         runCatching { flags.isOn(TICKET_WORK, suborg) }.getOrDefault(false)
 

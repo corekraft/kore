@@ -38,6 +38,7 @@
     {
       "application-admission-deny": false,
       "agent-runtime-images": false,
+      "secret-reference-kind": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
       "local-up-skip-without-identity": false,
@@ -148,6 +149,7 @@
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "canary-prober": false,
+      "signin-test-user-proof": false,
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
