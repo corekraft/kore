@@ -25,7 +25,7 @@ export async function renderedDeclaration(
   input: DeclarationInput,
 ): Promise<PrBody> {
   const { deps } = context;
-  const rendered = await renderPrBody({
+  const rendered = renderPrBody({
     body: await readPrBody(
       { inline: context.options["body"], file: context.options["body-file"] },
       { fs: deps.fs, cwd: deps.cwd },
