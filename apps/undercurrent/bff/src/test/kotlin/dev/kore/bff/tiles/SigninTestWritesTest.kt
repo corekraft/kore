@@ -84,15 +84,15 @@ class SigninTestWritesTest :
             it(
                 "answers a session with no user name with the no-user-name refusal while the flag is on"
             ) {
-                SigninTestWrites(flagsWith(on = true))
-                    .refusalText(sessionOf(null)) shouldBe NO_USER_NAME_TEXT
+                SigninTestWrites(flagsWith(on = true)).refusalText(sessionOf(null)) shouldBe
+                    NO_USER_NAME_TEXT
             }
 
             it("answers a session with an empty or blank user name with the no-user-name refusal") {
-                SigninTestWrites(flagsWith(on = true))
-                    .refusalText(sessionOf("")) shouldBe NO_USER_NAME_TEXT
-                SigninTestWrites(flagsWith(on = true))
-                    .refusalText(sessionOf("   ")) shouldBe NO_USER_NAME_TEXT
+                SigninTestWrites(flagsWith(on = true)).refusalText(sessionOf("")) shouldBe
+                    NO_USER_NAME_TEXT
+                SigninTestWrites(flagsWith(on = true)).refusalText(sessionOf("   ")) shouldBe
+                    NO_USER_NAME_TEXT
             }
 
             it(
