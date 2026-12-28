@@ -1,5 +1,4 @@
-import { spawn } from "node:child_process";
-import { Script } from "node:vm";
+import { Script, runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
 import { proofNames } from "./secrets-api-proof.js";
 import {
@@ -154,54 +153,108 @@ test("the serve script answers the JWKS path from the mounted keys", () => {
   expect(serveScript).toContain('fs.readFileSync("/proof/jwks.json")');
 });
 
-const failingFetchWithOpenTimer =
-  'globalThis.fetch = async () => { throw new Error("connect refused under test"); }; setTimeout(() => {}, 15000);';
-const killAfterMs = 20_000;
+interface FetchCall {
+  url: string;
+  init: { method: string; signal: unknown };
+}
+
+interface FakeWrite {
+  text: string;
+  callback: () => void;
+}
 
 interface HealthRun {
-  stdout: string;
-  code: number | null;
-  elapsedMs: number;
+  writes: FakeWrite[];
+  exits: number[];
+  fetchCalls: FetchCall[];
 }
 
-function runHealthScript(request: {
-  url: string;
-  timeoutMs: number;
-}): Promise<HealthRun> {
-  return new Promise((resolve, reject) => {
-    const started = Date.now();
-    const child = spawn(
-      process.execPath,
-      ["-e", `${failingFetchWithOpenTimer}\n${healthScript}`],
-      { stdio: ["pipe", "pipe", "ignore"] },
-    );
-    const killer = setTimeout(() => child.kill("SIGKILL"), killAfterMs);
-    let stdout = "";
-    child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
-    });
-    child.on("error", (error) => {
-      clearTimeout(killer);
-      reject(error);
-    });
-    child.on("close", (code) => {
-      clearTimeout(killer);
-      resolve({ stdout, code, elapsedMs: Date.now() - started });
-    });
-    child.stdin.end(JSON.stringify(request));
+async function runHealthScript(
+  request: { url: string; timeoutMs: number },
+  fetchResponse: () => Promise<{ status: number; text: () => Promise<string> }>,
+  code: string = healthScript,
+): Promise<HealthRun> {
+  const run: HealthRun = { writes: [], exits: [], fetchCalls: [] };
+  const listeners = new Map<string, (chunk?: string) => unknown>();
+  const emit = (event: string, chunk?: string): unknown => {
+    const listener = listeners.get(event);
+    if (listener === undefined) {
+      throw new Error(`The health script listens to no ${event} event.`);
+    }
+    return listener(chunk);
+  };
+  runInNewContext(code, {
+    process: {
+      stdin: {
+        setEncoding: () => undefined,
+        on: (event: string, listener: (chunk?: string) => unknown) => {
+          listeners.set(event, listener);
+        },
+      },
+      stdout: {
+        write: (text: string, callback: () => void) => {
+          run.writes.push({ text, callback });
+          return true;
+        },
+      },
+      exit: (status: number) => {
+        run.exits.push(status);
+      },
+    },
+    fetch: async (url: string, init: FetchCall["init"]) => {
+      run.fetchCalls.push({ url, init });
+      return fetchResponse();
+    },
+    AbortSignal,
   });
+  emit("data", JSON.stringify(request));
+  await emit("end");
+  return run;
 }
 
-test("the health read exits after it writes its answer, while a timer stays open", async () => {
-  const run = await runHealthScript({
-    url: "http://127.0.0.1:1/v1/sys/health",
-    timeoutMs: 2_000,
+test("the health read writes one JSON answer with the status and the body of the response", async () => {
+  const run = await runHealthScript(
+    { url: "http://proof.test/v1/sys/health", timeoutMs: 2_000 },
+    async () => ({ status: 200, text: async () => '{"initialized":true}' }),
+  );
+  expect(run.writes).toHaveLength(1);
+  expect(JSON.parse(run.writes[0]!.text)).toEqual({
+    status: 200,
+    body: '{"initialized":true}',
   });
-  expect(run.elapsedMs).toBeLessThan(5_000);
-  expect(run.code).toBe(0);
-  expect(JSON.parse(run.stdout)).toEqual({
+});
+
+test("the health read asks for its URL with GET, under an abort signal", async () => {
+  const run = await runHealthScript(
+    { url: "http://proof.test/v1/sys/health", timeoutMs: 2_000 },
+    async () => ({ status: 200, text: async () => "" }),
+  );
+  expect(run.fetchCalls).toHaveLength(1);
+  expect(run.fetchCalls[0]?.url).toBe("http://proof.test/v1/sys/health");
+  expect(run.fetchCalls[0]?.init.method).toBe("GET");
+  expect(run.fetchCalls[0]?.init.signal).toBeInstanceOf(AbortSignal);
+});
+
+test("the health read answers with status 0 and the text of the error when the fetch fails", async () => {
+  const run = await runHealthScript(
+    { url: "http://127.0.0.1:1/v1/sys/health", timeoutMs: 2_000 },
+    async () => {
+      throw new Error("connect refused under test");
+    },
+  );
+  expect(run.writes).toHaveLength(1);
+  expect(JSON.parse(run.writes[0]!.text)).toEqual({
     status: 0,
-    body: expect.stringContaining("connect refused under test"),
+    body: "Error: connect refused under test",
   });
-}, 30_000);
+});
+
+test("the health read exits with 0 only after its answer is written, from the write callback", async () => {
+  const run = await runHealthScript(
+    { url: "http://proof.test/v1/sys/health", timeoutMs: 2_000 },
+    async () => ({ status: 200, text: async () => "ok" }),
+  );
+  expect(run.exits).toEqual([]);
+  run.writes[0]?.callback();
+  expect(run.exits).toEqual([0]);
+});
