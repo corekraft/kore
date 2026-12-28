@@ -26,7 +26,7 @@ private class ToggledChannel : ActorChannel {
 
     override fun run(actor: String, command: String) = CommandResult("hello", "", 0)
 
-    override fun awaitListening(actor: String) {
+    override fun awaitResumed(actor: String) {
         waits++
         if (!listening) {
             throw SubstrateFailed("atenet-router answered 503 for the actor of this start. Read the log of atenet-router.")
@@ -59,7 +59,7 @@ class SubstrateResumeRunStateTest {
             AgentRuntimeSettings.Substrate(atespace = "trial-space"),
             SandboxRecordFiles(directory),
             channel,
-            startWaits = { true },
+            resumeWaits = { true },
         ),
         settings,
         clock,

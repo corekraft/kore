@@ -42,6 +42,8 @@ fun interface ActorChannel {
 
     fun awaitListening(actor: String) {}
 
+    fun awaitResumed(actor: String) {}
+
     fun terminal(
         actor: String,
         name: String,
@@ -91,7 +93,7 @@ class SubstrateSandboxCluster(
     private val settings: AgentRuntimeSettings.Substrate,
     private val records: SandboxRecordFiles,
     private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
-    private val startWaits: () -> Boolean = { false },
+    private val resumeWaits: () -> Boolean = { false },
 ) : SandboxCluster, SandboxActions {
     private val log = LoggerFactory.getLogger(SubstrateSandboxCluster::class.java)
 
@@ -112,12 +114,12 @@ class SubstrateSandboxCluster(
     override fun resume(id: String) {
         confine(actorOf(id))
         change("resume", "start the actor", id)
-        if (startWaits()) awaitListening(id)
+        if (resumeWaits()) awaitAfterResume(id)
     }
 
-    private fun awaitListening(id: String) {
+    private fun awaitAfterResume(id: String) {
         try {
-            channel.awaitListening(actorOf(id))
+            channel.awaitResumed(actorOf(id))
         } catch (lost: SubstrateFailed) {
             val said = "The agent sandbox did not take a connection after its resume."
             throw ActorNotListening(

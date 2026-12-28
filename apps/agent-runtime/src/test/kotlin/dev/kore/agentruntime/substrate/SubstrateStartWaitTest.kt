@@ -60,12 +60,13 @@ class SubstrateStartWaitTest {
         open: () -> Socket,
         settings: AgentRuntimeSettings.Substrate = this.settings,
         waits: Boolean = true,
+        resumes: Boolean = true,
     ) = SubstrateSandboxCluster(
         ate,
         settings,
         SandboxRecordFiles(directory),
         RouterChannel(open, "router.invalid", settings) { waits },
-        startWaits = { waits },
+        resumeWaits = { resumes },
     )
 
     private fun startAndRun(cluster: SubstrateSandboxCluster): CommandResult {
@@ -161,7 +162,7 @@ class SubstrateStartWaitTest {
     @Test
     fun `a command after a resume waits until the sandbox takes a connection`() {
         val sandbox = LateSandbox(refusals = 0)
-        val cluster = cluster(sandbox::open)
+        val cluster = cluster(sandbox::open, waits = false)
         cluster.create(spec, "session-1", Instant.parse("2026-12-22T22:00:00Z"))
         sandbox.received.clear()
         sandbox.refusals = 3
@@ -173,9 +174,9 @@ class SubstrateStartWaitTest {
     }
 
     @Test
-    fun `with the flag off, a command after a resume is sent at once and keeps the old answer`() {
+    fun `the start flag alone does not make a resume wait, and the old answer stays`() {
         val sandbox = LateSandbox(refusals = 0)
-        val cluster = cluster(sandbox::open, waits = false)
+        val cluster = cluster(sandbox::open, resumes = false)
         cluster.create(spec, "session-1", Instant.parse("2026-12-22T22:00:00Z"))
         sandbox.received.clear()
         sandbox.refusals = 1
@@ -189,12 +190,12 @@ class SubstrateStartWaitTest {
     }
 
     @Test
-    fun `with the flag off, a resume asks the channel for no wait`() {
+    fun `with the resume flag off, a resume asks the channel for no wait`() {
         val asked = mutableListOf<String>()
         val channel = object : ActorChannel {
             override fun run(actor: String, command: String) = CommandResult("", "", 0)
 
-            override fun awaitListening(actor: String) {
+            override fun awaitResumed(actor: String) {
                 asked += actor
             }
         }
@@ -203,7 +204,7 @@ class SubstrateStartWaitTest {
             settings,
             SandboxRecordFiles(directory),
             channel,
-            startWaits = { false },
+            resumeWaits = { false },
         )
         cluster.create(spec, "session-1", Instant.parse("2026-12-22T22:00:00Z"))
         asked.clear()

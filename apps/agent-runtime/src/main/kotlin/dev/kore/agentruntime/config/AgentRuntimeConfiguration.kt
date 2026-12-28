@@ -16,6 +16,7 @@ import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.FlaggerSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.RESUME_WAITS
 import dev.kore.agentruntime.flags.START_WAITS
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
@@ -143,9 +144,10 @@ class AgentRuntimeConfiguration {
         }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
         val startWaits = { flags.isOn(START_WAITS, CLUSTER_SUBJECT) }
+        val resumeWaits = { flags.isOn(RESUME_WAITS, CLUSTER_SUBJECT) }
         val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate, startWaits)
         val records = SandboxRecordFiles(Path.of(substrate.records))
-        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel, startWaits)
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel, resumeWaits)
     }
 
     @Bean
