@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.consent
 
+import dev.kore.agentruntime.flags.CONSENT
 import java.nio.file.Path
 import java.time.Instant
 
@@ -28,5 +29,15 @@ class TicketLimit(number: Int, most: Int) : ConsentRefused(
 
 class RequestIdUsed(requestId: String, ticket: Int) : ConsentRefused(
     "The request id $requestId is already used for the ticket $ticket. Send a new Idempotency-Key for each new ticket.",
+)
+
+class ConsentOff : ConsentRefused(
+    "The flag $CONSENT is off, or the service cannot read it, so no client gives a ticket under a consent. " +
+        "Ask the owner of agent-runtime to turn the flag on, then send the call again.",
+)
+
+class NotAClient : ConsentRefused(
+    "Only a client that a consent names reads a ticket on this route. Send the token of that client, " +
+        "or ask the owner of agent-runtime to name it in the consent.",
 )
 

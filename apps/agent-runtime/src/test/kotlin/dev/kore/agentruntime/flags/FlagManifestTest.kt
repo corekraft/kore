@@ -49,6 +49,14 @@ class FlagManifestTest {
     }
 
     @Test
+    fun `flags yaml declares the flag of the consent, and it is off`() {
+        val manifest = FlagManifest.bundled()
+
+        assertTrue(CONSENT in manifest.names)
+        assertFalse(manifest.isOn(CONSENT, "agent-nonprod-lane"))
+    }
+
+    @Test
     fun `flags yaml declares the ticket work once, with its three rollout criteria`() {
         val text = checkNotNull(FlagManifest::class.java.getResource("/flags.yaml")) { "flags.yaml is not on the classpath." }
             .readText()

@@ -116,6 +116,22 @@
         ],
         "soakHours": 24
       }
+    },
+    {
+      "name": "agent-runtime.consent",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod has the client named by a consent give one ticket to the sandbox that the consent names, and the answer reads working",
+          "a live run on kore-nonprod refuses the 26th give of a consent, whichever client calls",
+          "a live run on kore-nonprod refuses each call of the client after the stop call of the person of the consent"
+        ],
+        "soakHours": 24
+      }
     }
   ]
 }

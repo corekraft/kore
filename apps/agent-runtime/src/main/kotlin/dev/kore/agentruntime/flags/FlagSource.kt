@@ -10,6 +10,7 @@ const val CREDENTIAL_FILTER = "agent-runtime.credential-filter"
 const val TICKET_WORK = "agent-runtime.ticket-work"
 const val TICKET_WORK_PATHS = "agent-runtime.ticket-work-paths"
 const val TICKET_WORK_REPEAT = "agent-runtime.ticket-work-repeat"
+const val CONSENT = "agent-runtime.consent"
 
 fun interface FlagSource {
     fun isOn(flag: String, subject: String): Boolean
