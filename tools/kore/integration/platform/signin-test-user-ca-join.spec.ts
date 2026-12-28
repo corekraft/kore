@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
-import { cleanGitEnv } from "../ticket-result/git-env-support.js";
+import { cleanGitEnv } from "./signin-test-user-support.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 

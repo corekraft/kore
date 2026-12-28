@@ -6,8 +6,22 @@ import {
   documentsOfKind,
 } from "./signin-test-user-support.js";
 
-function sweeperSpec(rendered: string): Record<string, any> {
-  return documentOf(rendered, "CronJob", "signin-sweep").spec;
+interface SweeperSpec {
+  concurrencyPolicy?: string;
+  jobTemplate: {
+    spec: {
+      template: {
+        spec: {
+          serviceAccountName?: string;
+          containers: { image: string }[];
+        };
+      };
+    };
+  };
+}
+
+function sweeperSpec(rendered: string): SweeperSpec {
+  return documentOf(rendered, "CronJob", "signin-sweep").spec as SweeperSpec;
 }
 
 describe("the sign-in test user sweeper: who it is, as rendered", () => {
@@ -26,7 +40,7 @@ describe("the sign-in test user sweeper: who it is, as rendered", () => {
     async () => {
       const pod = sweeperSpec(await renderSignin()).jobTemplate.spec.template
         .spec;
-      expect(pod.containers[0].image).toMatch(
+      expect(pod.containers[0]?.image).toMatch(
         /^cgr\.dev\/chainguard\/kubectl@sha256:[0-9a-f]{64}$/,
       );
     },
@@ -38,7 +52,9 @@ describe("the sign-in test user sweeper: who it is, as rendered", () => {
     async () => {
       const rendered = await renderSignin();
       expect(
-        documentsOfKind(rendered, "CronJob").map((job) => job.metadata.name),
+        documentsOfKind(rendered, "CronJob").map(
+          (job) => (job.metadata as { name: string }).name,
+        ),
       ).toContain("signin-sweep");
       expect(sweeperSpec(rendered).concurrencyPolicy).toBe("Forbid");
     },

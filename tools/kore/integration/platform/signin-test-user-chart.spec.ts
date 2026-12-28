@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   checkScriptOf,
+  type Doc,
   documentOf,
   documentsOf,
   documentsOfKind,
@@ -15,12 +16,14 @@ const chart = new URL(
   import.meta.url,
 );
 
-function rulesOf(
-  rendered: string,
-  kind: string,
-  name: string,
-): Record<string, any>[] {
-  return documentOf(rendered, kind, name).rules ?? [];
+interface Rule {
+  resources?: string[];
+  verbs?: string[];
+  resourceNames?: string[];
+}
+
+function rulesOf(rendered: string, kind: string, name: string): Rule[] {
+  return (documentOf(rendered, kind, name).rules as Rule[] | undefined) ?? [];
 }
 
 describe("the sign-in test user chart, as rendered", () => {
@@ -53,7 +56,9 @@ describe("the sign-in test user chart, as rendered", () => {
     },
     timeout,
   );
+});
 
+describe("the sign-in test user chart: the text checks that guard the rendered text", () => {
   it(
     "the text checks catch a planted Secret read with -o yaml, a shell trace and a base64 decode",
     async () => {
@@ -114,7 +119,9 @@ describe("the sign-in test user chart, as rendered", () => {
     },
     timeout,
   );
+});
 
+describe("the sign-in test user chart: the rights of the Job and the sweeper", () => {
   it(
     "gives the Job no right on External Secrets: the Job makes its own password",
     async () => {
@@ -179,7 +186,9 @@ describe("the sign-in test user chart, as rendered", () => {
     },
     timeout,
   );
+});
 
+describe("the sign-in test user chart: the guard, the namespace and the policy", () => {
   it(
     "applies the Gatekeeper constraint only after the template that defines its kind",
     async () => {
@@ -218,10 +227,13 @@ describe("the sign-in test user chart, as rendered", () => {
     "ships the policy that its Rego tests check, so the guard cannot drift from them",
     async () => {
       const rendered = await renderSignin();
-      expect(
-        documentOf(rendered, "ConstraintTemplate", "koresigninuserguard").spec
-          .targets[0].rego,
-      ).toMatch(/^package koresigninuserguard$/m);
+      const template = documentOf(
+        rendered,
+        "ConstraintTemplate",
+        "koresigninuserguard",
+      );
+      const { targets } = template.spec as { targets: { rego: string }[] };
+      expect(targets[0]?.rego).toMatch(/^package koresigninuserguard$/m);
       expect(
         readFileSync(new URL("files/guard_test.rego", chart), "utf8"),
       ).toMatch(/^test_refuses_/m);
@@ -230,10 +242,7 @@ describe("the sign-in test user chart, as rendered", () => {
   );
 });
 
-function documentOfKindOnly(
-  rendered: string,
-  kind: string,
-): Record<string, any> {
+function documentOfKindOnly(rendered: string, kind: string): Doc {
   const found = documentsOfKind(rendered, kind);
   const [only] = found;
   if (found.length !== 1 || only === undefined) {

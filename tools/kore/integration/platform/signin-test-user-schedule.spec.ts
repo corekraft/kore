@@ -13,16 +13,53 @@ const nonprod = new URL(
 );
 const scheduleName = "signin-check-schedule";
 
+interface Container {
+  name: string;
+  image: string;
+  env?: unknown[];
+  volumeMounts?: { mountPath?: string; readOnly?: boolean }[];
+}
+
+interface PodSpec {
+  serviceAccountName?: string;
+  automountServiceAccountToken?: boolean;
+  restartPolicy?: string;
+  securityContext?: unknown;
+  volumes?: unknown[];
+  containers: Container[];
+  initContainers?: Container[];
+}
+
+interface CronJobSpec {
+  schedule: string;
+  concurrencyPolicy: string;
+  jobTemplate: {
+    spec: { activeDeadlineSeconds?: number; template: { spec: PodSpec } };
+  };
+}
+
+interface JobSpec {
+  activeDeadlineSeconds?: number;
+  template: { spec: PodSpec };
+}
+
+function cronSpecOf(rendered: string): CronJobSpec {
+  return documentOf(rendered, "CronJob", scheduleName).spec as CronJobSpec;
+}
+
+function hookSpecOf(rendered: string): JobSpec {
+  return documentOf(rendered, "Job", "signin-check").spec as JobSpec;
+}
+
+function scheduledPod(rendered: string): PodSpec {
+  return cronSpecOf(rendered).jobTemplate.spec.template.spec;
+}
+
 describe("the sign-in test user check: its schedule, as rendered", () => {
   it(
     "runs the check from a CronJob on the schedule the values give, every 6 hours by default",
     async () => {
-      const schedule = documentOf(
-        await renderSignin(),
-        "CronJob",
-        scheduleName,
-      );
-      expect(schedule.spec.schedule).toBe("0 */6 * * *");
+      expect(cronSpecOf(await renderSignin()).schedule).toBe("0 */6 * * *");
     },
     timeout,
   );
@@ -32,7 +69,7 @@ describe("the sign-in test user check: its schedule, as rendered", () => {
     async () => {
       const rendered = await renderSignin(["--set-string", "checkSchedule="]);
       const names = documentsOfKind(rendered, "CronJob").map(
-        (job) => job.metadata.name,
+        (job) => (job.metadata as { name: string }).name,
       );
       expect(names).not.toContain(scheduleName);
     },
@@ -42,40 +79,35 @@ describe("the sign-in test user check: its schedule, as rendered", () => {
   it(
     "forbids a scheduled run to overlap another, since two runs would make and delete the same User",
     async () => {
-      const schedule = documentOf(
-        await renderSignin(),
-        "CronJob",
-        scheduleName,
-      );
-      expect(schedule.spec.concurrencyPolicy).toBe("Forbid");
+      expect(cronSpecOf(await renderSignin()).concurrencyPolicy).toBe("Forbid");
     },
     timeout,
   );
+});
 
+describe("the sign-in test user check: the pod of the scheduled run", () => {
   it(
     "gives the scheduled run the same pod settings, volumes and sign-in container as the Argo CD hook Job, and adds only the lane check",
     async () => {
       const rendered = await renderSignin();
-      const hookPod = documentOf(rendered, "Job", "signin-check").spec.template
-        .spec;
-      const schedulePod = documentOf(rendered, "CronJob", scheduleName).spec
-        .jobTemplate.spec.template.spec;
+      const hookPod = hookSpecOf(rendered).template.spec;
+      const schedulePod = scheduledPod(rendered);
       for (const key of [
         "serviceAccountName",
         "automountServiceAccountToken",
         "restartPolicy",
         "securityContext",
         "volumes",
-      ]) {
+      ] as const) {
         expect(schedulePod[key]).toEqual(hookPod[key]);
       }
       const hookSignIn = hookPod.containers[0];
-      const scheduleSignIn = schedulePod.initContainers[0];
-      expect(scheduleSignIn.image).toEqual(hookSignIn.image);
-      expect(scheduleSignIn.volumeMounts).toEqual(hookSignIn.volumeMounts);
-      expect(schedulePod.containers.map((c: { name: string }) => c.name)).toEqual(
-        ["check-lanes"],
-      );
+      const scheduleSignIn = schedulePod.initContainers?.[0];
+      expect(scheduleSignIn?.image).toEqual(hookSignIn?.image);
+      expect(scheduleSignIn?.volumeMounts).toEqual(hookSignIn?.volumeMounts);
+      expect(schedulePod.containers.map((c) => c.name)).toEqual([
+        "check-lanes",
+      ]);
     },
     timeout,
   );
@@ -88,22 +120,26 @@ describe("the sign-in test user check: its schedule, as rendered", () => {
         "CronJob",
         scheduleName,
       );
-      const annotations = schedule.metadata.annotations ?? {};
+      const annotations =
+        (schedule.metadata as { annotations?: Record<string, string> })
+          .annotations ?? {};
       expect(Object.keys(annotations)).toEqual([
         "argocd.argoproj.io/sync-wave",
       ]);
     },
     timeout,
   );
+});
 
+describe("the sign-in test user check: the deadline and the service account", () => {
   it(
     "gives the scheduled run the same deadline as the hook Job",
     async () => {
       const rendered = await renderSignin();
-      const hook = documentOf(rendered, "Job", "signin-check");
-      const schedule = documentOf(rendered, "CronJob", scheduleName);
-      expect(hook.spec.activeDeadlineSeconds).toBe(900);
-      expect(schedule.spec.jobTemplate.spec.activeDeadlineSeconds).toBe(900);
+      expect(hookSpecOf(rendered).activeDeadlineSeconds).toBe(900);
+      expect(cronSpecOf(rendered).jobTemplate.spec.activeDeadlineSeconds).toBe(
+        900,
+      );
     },
     timeout,
   );
@@ -112,14 +148,10 @@ describe("the sign-in test user check: its schedule, as rendered", () => {
     "gives the scheduled run and the hook Job the service account signin-test-job",
     async () => {
       const rendered = await renderSignin();
-      const hook = documentOf(rendered, "Job", "signin-check");
-      const schedule = documentOf(rendered, "CronJob", scheduleName);
-      expect(hook.spec.template.spec.serviceAccountName).toBe(
+      expect(hookSpecOf(rendered).template.spec.serviceAccountName).toBe(
         "signin-test-job",
       );
-      expect(
-        schedule.spec.jobTemplate.spec.template.spec.serviceAccountName,
-      ).toBe("signin-test-job");
+      expect(scheduledPod(rendered).serviceAccountName).toBe("signin-test-job");
     },
     timeout,
   );
@@ -153,23 +185,18 @@ localCa:
 });
 
 describe("the sign-in test user schedule: its pod runs the lane check after the sign-in", () => {
-  function scheduledPod(rendered: string): Record<string, any> {
-    return documentOf(rendered, "CronJob", scheduleName).spec.jobTemplate.spec
-      .template.spec;
-  }
-
   it(
     "runs the sign-in as the init container from the curl image, then the lane check as the one main container from the Node image, both pinned by digest",
     async () => {
       const pod = scheduledPod(await renderSignin());
       expect(pod.initContainers).toHaveLength(1);
-      expect(pod.initContainers[0].name).toBe("sign-in");
-      expect(pod.initContainers[0].image).toMatch(
+      expect(pod.initContainers?.[0]?.name).toBe("sign-in");
+      expect(pod.initContainers?.[0]?.image).toMatch(
         /^docker\.io\/curlimages\/curl@sha256:[0-9a-f]{64}$/,
       );
       expect(pod.containers).toHaveLength(1);
-      expect(pod.containers[0].name).toBe("check-lanes");
-      expect(pod.containers[0].image).toMatch(
+      expect(pod.containers[0]?.name).toBe("check-lanes");
+      expect(pod.containers[0]?.image).toMatch(
         /^gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}$/,
       );
     },
@@ -180,7 +207,7 @@ describe("the sign-in test user schedule: its pod runs the lane check after the 
     "tells the sign-in in the scheduled job to read the cockpit snapshot, so the lane check has its answer",
     async () => {
       const pod = scheduledPod(await renderSignin());
-      expect(pod.initContainers[0].env).toContainEqual({
+      expect(pod.initContainers?.[0]?.env).toContainEqual({
         name: "CHECK_SNAPSHOT",
         value: "true",
       });
@@ -194,15 +221,15 @@ describe("the sign-in test user schedule: its pod runs the lane check after the 
       const pod = scheduledPod(await renderSignin());
       expect(pod.automountServiceAccountToken).toBe(false);
       const lanes = pod.containers[0];
-      expect(lanes.env).toContainEqual({
+      expect(lanes?.env).toContainEqual({
         name: "SIGNIN_LANES",
         value: "agent-runtime,identity,lanes,prod-path,secrets,undercurrent",
       });
-      expect(lanes.volumeMounts).toContainEqual(
+      expect(lanes?.volumeMounts).toContainEqual(
         expect.objectContaining({ mountPath: "/work", readOnly: true }),
       );
       expect(
-        lanes.volumeMounts.some((mount: Record<string, any>) =>
+        lanes?.volumeMounts?.some((mount) =>
           String(mount.mountPath).includes("serviceaccount"),
         ),
       ).toBe(false);

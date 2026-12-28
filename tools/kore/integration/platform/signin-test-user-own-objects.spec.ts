@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   checkScriptOf,
   renderSignin,
-  runCheck,
   timeout,
 } from "./signin-test-user-support.js";
+import { runCheck } from "./signin-test-user-check-support.js";
 
 describe("the sign-in test user check: another run of the check", () => {
   it(

@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cleanGitEnv } from "../ticket-result/git-env-support.js";
+import { cleanGitEnv } from "./signin-test-user-support.js";
 
 const files = new URL(
   "../../../../infra/charts/signin-test-user/files/",

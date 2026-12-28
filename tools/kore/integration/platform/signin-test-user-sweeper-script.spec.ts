@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  renderSignin,
-  runSweep,
-  sweepScriptOf,
-  timeout,
-} from "./signin-test-user-support.js";
+import { renderSignin, timeout } from "./signin-test-user-support.js";
+import { runSweep, sweepScriptOf } from "./signin-test-user-sweep-support.js";
 
 const secretGone = "the password Secret signin-test-password is gone";
 
@@ -54,7 +50,9 @@ describe("the sign-in test user sweeper: each delete reads its exit status", () 
     },
     timeout,
   );
+});
 
+describe("the sign-in test user sweeper: with no User left", () => {
   it(
     "with no User left, prints the Secret gone line after its delete succeeds",
     async () => {
