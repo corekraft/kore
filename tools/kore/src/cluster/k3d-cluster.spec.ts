@@ -63,6 +63,12 @@ test("a k3d create pins the k3s image, disables the bundled ingress and load bal
   expect(k3dTrustVolumeArgs).toHaveBeenCalledWith(TRUST);
 });
 
+test("a k3d create gives each Substrate folder a named volume, off the node's overlay file system", () => {
+  const args = k3dCreateArgs(repository, TRUST).join(" ");
+  expect(args).toContain("--volume kore-local-ate:/var/lib/ate@all");
+  expect(args).toContain("--volume kore-local-atelet:/var/lib/atelet@all");
+});
+
 test("a k3d create for an external registry mounts no trust and names no registry flag", () => {
   vi.mocked(koreManagesRegistryAuth).mockReturnValue(false);
   expect(k3dCreateArgs(repository, TRUST)).toEqual(createArgs([]));

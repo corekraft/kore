@@ -49,6 +49,13 @@ export function k3dCluster(environment: Environment): K3dCluster {
 
 const k3dWaitArgs = ["--wait", "--timeout", "300s"];
 
+function k3dSubstrateVolumeArgs(clusterName: string): string[] {
+  return ["ate", "atelet"].flatMap((name) => [
+    "--volume",
+    `${clusterName}-${name}:/var/lib/${name}@all`,
+  ]);
+}
+
 export function k3dContext(clusterName: string): string {
   return `k3d-${clusterName}`;
 }
@@ -96,6 +103,7 @@ export function k3dCreateArgs(
     ...(koreManagesRegistryAuth(repository)
       ? k3dTrustVolumeArgs(trustDirectory)
       : []),
+    ...k3dSubstrateVolumeArgs(cluster.clusterName),
     "--kubeconfig-update-default=true",
     "--kubeconfig-switch-context=false",
     ...k3dWaitArgs,
