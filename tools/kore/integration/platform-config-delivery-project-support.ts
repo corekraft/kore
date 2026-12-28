@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import {
   databaseBackupsDeliveryArgs,
@@ -172,6 +172,25 @@ function constraintAdmissionArgs(delivery: {
   ];
 }
 
+async function writeValuesFile(
+  delivery: Pick<
+    NonNullable<Awaited<ReturnType<typeof composed>>["chartDelivery"]>,
+    "charts" | "namespaces" | "releaseValues"
+  >,
+): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "kore-delivery-render-"));
+  const path = join(dir, "values.json");
+  await writeFile(
+    path,
+    JSON.stringify({
+      charts: delivery.charts,
+      namespaces: delivery.namespaces,
+      releaseValues: delivery.releaseValues,
+    }),
+  );
+  return path;
+}
+
 export async function renderDelivery(
   repository: Repository,
   extra: string[] = [],
@@ -182,62 +201,63 @@ export async function renderDelivery(
 }> {
   const { chartDelivery } = await composed(repository);
   assert.ok(chartDelivery);
-  const { stdout } = await run("helm", [
-    "template",
-    "kore-config-delivery",
-    join(await findRoot(), "infra/charts/platform-config-delivery"),
-    "--set-json",
-    `charts=${JSON.stringify(chartDelivery.charts)}`,
-    "--set-json",
-    `namespaces=${JSON.stringify(chartDelivery.namespaces)}`,
-    "--set-string",
-    `gatewayClassName=${chartDelivery.gatewayClassName}`,
-    "--set-string",
-    `platformDomain=${chartDelivery.platformDomain}`,
-    "--set-string",
-    `platformHostname=${chartDelivery.platformHostname}`,
-    "--set-json",
-    `releaseValues=${JSON.stringify(chartDelivery.releaseValues)}`,
-    ...databaseRoutesDeliveryArgs(chartDelivery),
-    ...syncWaveAndCaArgs(chartDelivery),
-    ...(chartDelivery.backupRequests ? ["--set", "backupRequests=true"] : []),
-    ...(chartDelivery.backupWatcher ? ["--set", "backupWatcher=true"] : []),
-    ...(chartDelivery.workloadDefaults === true
-      ? ["--set", "workloadDefaults=true"]
-      : []),
-    ...constraintAdmissionArgs(chartDelivery),
-    ...(chartDelivery.listenerSetHostnameOwnership === true
-      ? ["--set", "listenerSetHostnameOwnership=true"]
-      : []),
-    ...(chartDelivery.externalGatewayAdmission === true
-      ? ["--set", "externalGatewayAdmission=true"]
-      : []),
-    ...(chartDelivery.syncWindow === true ? ["--set", "syncWindow=true"] : []),
-    ...(chartDelivery.serviceClassInstances === true
-      ? ["--set", "serviceClassInstances=true"]
-      : []),
-    ...(chartDelivery.databaseRoleSplit === true
-      ? ["--set", "databaseRoleSplit=true"]
-      : []),
-    ...databaseBackupsDeliveryArgs(chartDelivery),
-    ...sealedSecretDeliveryArgs(chartDelivery),
-    ...(chartDelivery.dynamicDdlCredential === true
-      ? ["--set", "dynamicDdlCredential=true"]
-      : []),
-    ...(chartDelivery.appliedCommit === undefined
-      ? []
-      : ["--set-string", `appliedCommit=${chartDelivery.appliedCommit}`]),
-    ...extra,
-  ]);
-  return {
-    handedOver: argocdOwned(repository),
-    docs: stdout.split("\n---\n").filter((doc) => /^kind:/m.test(doc)),
-    applications: [
-      ...stdout.matchAll(
-        /^kind: Application\n {0}metadata:\n {2}name: (.+)$/gm,
-      ),
-    ].map((m) => m[1]!),
-  };
+  const valuesPath = await writeValuesFile(chartDelivery);
+  try {
+    const { stdout } = await run("helm", [
+      "template",
+      "kore-config-delivery",
+      join(await findRoot(), "infra/charts/platform-config-delivery"),
+      "--values",
+      valuesPath,
+      "--set-string",
+      `gatewayClassName=${chartDelivery.gatewayClassName}`,
+      "--set-string",
+      `platformDomain=${chartDelivery.platformDomain}`,
+      "--set-string",
+      `platformHostname=${chartDelivery.platformHostname}`,
+      ...databaseRoutesDeliveryArgs(chartDelivery),
+      ...syncWaveAndCaArgs(chartDelivery),
+      ...(chartDelivery.backupRequests ? ["--set", "backupRequests=true"] : []),
+      ...(chartDelivery.backupWatcher ? ["--set", "backupWatcher=true"] : []),
+      ...(chartDelivery.workloadDefaults === true
+        ? ["--set", "workloadDefaults=true"]
+        : []),
+      ...constraintAdmissionArgs(chartDelivery),
+      ...(chartDelivery.listenerSetHostnameOwnership === true
+        ? ["--set", "listenerSetHostnameOwnership=true"]
+        : []),
+      ...(chartDelivery.externalGatewayAdmission === true
+        ? ["--set", "externalGatewayAdmission=true"]
+        : []),
+      ...(chartDelivery.syncWindow === true ? ["--set", "syncWindow=true"] : []),
+      ...(chartDelivery.serviceClassInstances === true
+        ? ["--set", "serviceClassInstances=true"]
+        : []),
+      ...(chartDelivery.databaseRoleSplit === true
+        ? ["--set", "databaseRoleSplit=true"]
+        : []),
+      ...databaseBackupsDeliveryArgs(chartDelivery),
+      ...sealedSecretDeliveryArgs(chartDelivery),
+      ...(chartDelivery.dynamicDdlCredential === true
+        ? ["--set", "dynamicDdlCredential=true"]
+        : []),
+      ...(chartDelivery.appliedCommit === undefined
+        ? []
+        : ["--set-string", `appliedCommit=${chartDelivery.appliedCommit}`]),
+      ...extra,
+    ]);
+    return {
+      handedOver: argocdOwned(repository),
+      docs: stdout.split("\n---\n").filter((doc) => /^kind:/m.test(doc)),
+      applications: [
+        ...stdout.matchAll(
+          /^kind: Application\n {0}metadata:\n {2}name: (.+)$/gm,
+        ),
+      ].map((m) => m[1]!),
+    };
+  } finally {
+    await rm(dirname(valuesPath), { recursive: true, force: true });
+  }
 }
 
 function section(project: string, field: string, next: string): string {
