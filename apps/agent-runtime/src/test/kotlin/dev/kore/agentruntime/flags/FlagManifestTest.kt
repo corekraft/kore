@@ -49,6 +49,14 @@ class FlagManifestTest {
     }
 
     @Test
+    fun `flags yaml declares the flag of the key set time limit, and it is off`() {
+        val manifest = FlagManifest.bundled()
+
+        assertTrue(KEY_SET_TIME_LIMIT in manifest.names)
+        assertFalse(manifest.isOn(KEY_SET_TIME_LIMIT, "cluster"))
+    }
+
+    @Test
     fun `flags yaml declares the ticket work once, with its three rollout criteria`() {
         val text = checkNotNull(FlagManifest::class.java.getResource("/flags.yaml")) { "flags.yaml is not on the classpath." }
             .readText()

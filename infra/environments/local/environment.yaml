@@ -38,6 +38,7 @@
   "features":
     {
       "agent-runtime-images": false,
+      "egress-credential-provider": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
@@ -45,6 +46,7 @@
       "platform-up-version-fence": false,
       "mirror-legacy-signature": false,
       "judge-queue": false,
+      "judge-role-check": false,
       "loop-scorecard": true,
       "lane-factory-budget": true,
       "lane-critical-path-order": true,
@@ -243,6 +245,7 @@
       "gh-reader-wrapper": true,
       "github-read-cache": false,
       "canary-prober": false,
+      "signin-test-user-proof": false,
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
@@ -315,6 +318,8 @@
         ["infra/environments/local/values/image-policy.yaml"],
       "policy-controller":
         ["infra/environments/local/values/policy-controller.yaml"],
-      "external-dns": ["infra/environments/local/values/external-dns.yaml"]
+      "external-dns": ["infra/environments/local/values/external-dns.yaml"],
+      "kore-signin-test-user":
+        ["infra/environments/local/values/signin-test-user.yaml"]
     }
 }

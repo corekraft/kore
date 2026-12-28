@@ -12,6 +12,7 @@ import dev.kore.agentruntime.sandbox.PendingEnd
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.substrate.ActorChannel
 import dev.kore.agentruntime.substrate.FakeAte
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
@@ -41,7 +42,8 @@ class AgentSandboxSignInTest {
         ate,
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
-    ) { _, _ -> CommandResult("", "", 0) }
+        ActorChannel { _, _ -> CommandResult("", "", 0) },
+    )
 
     private fun withSuspendOn(check: Api.() -> Unit) =
         withApi(cluster = cluster(), suspendEnabled = true, check = check)
