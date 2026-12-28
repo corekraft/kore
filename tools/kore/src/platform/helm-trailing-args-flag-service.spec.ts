@@ -12,6 +12,7 @@ vi.mock("../config/index.js", () => ({
   alertEmailHelmArgs: vi.fn(() => []),
   alertForwardingHelmArgs: vi.fn(() => []),
   applicationImageArgs: vi.fn(() => []),
+  backupAlertDataSourceHelmArgs: vi.fn(() => []),
   dashboardSidecarHelmArgs: vi.fn(() => []),
   featureEnabled: vi.fn(() => false),
   keycloakOperatorProbeHelmArgs: vi.fn(() => []),
