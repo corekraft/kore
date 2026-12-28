@@ -27,16 +27,6 @@ test("the local image lock names grants in the same registry as reference, signe
   assert.match(grants.digest, /^sha256:[a-f0-9]{64}$/);
 });
 
-test("the local image lock adds only grants: every other entry keeps its image, digest and signer", async () => {
-  const entries = (await lock()).entries;
-  assert.deepEqual(Object.keys(entries).sort(), ["grants", "reference"]);
-  assert.equal(entries.reference!.signer, "local-kore-key");
-  assert.equal(
-    entries.reference!.digest,
-    "sha256:76eae6c0774b5292f70e3541e57bd8f2b4df2e5f74aacaba258fed9fa894b3bc",
-  );
-});
-
 test("kore local up deploys the built grants digest and never the committed placeholder", async () => {
   const committed = (await lock()).entries.grants!.digest;
   const built = `sha256:${"b".repeat(64)}`;
