@@ -62,6 +62,25 @@ test("with environmentRecordsPath, the records Application also reads the enviro
   expect(out).toContain(`path: "infra/environments/local/records"`);
 });
 
+const environmentRecordsApplication = (out: string): string =>
+  out
+    .split("\n---\n")
+    .find((doc) => doc.includes("name: environment-service-records")) ?? "";
+
+test("with environmentRecordsPath and flagServiceDelivery off, the records Application excludes flag-service.yaml, so the held record is not applied", async () => {
+  const app = environmentRecordsApplication(await delivery("local", ...recordsOn));
+  expect(app).toContain("name: environment-service-records");
+  expect(app).toMatch(/exclude: "[^"]*flag-service\.yaml/);
+});
+
+test("with environmentRecordsPath and flagServiceDelivery on, the records Application does not exclude flag-service.yaml", async () => {
+  const app = environmentRecordsApplication(
+    await delivery("local", ...recordsOn, "--set", "flagServiceDelivery=true"),
+  );
+  expect(app).toContain("name: environment-service-records");
+  expect(app).not.toContain("flag-service.yaml");
+});
+
 test("without environmentRecordsPath, the render reads no records folder of an environment, so it is unchanged", async () => {
   const out = await delivery("local", "--set", "serviceRecords=true");
   expect(out).not.toContain("/records");

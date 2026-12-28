@@ -24,6 +24,9 @@ spec:
 {{- if not .Values.undercurrentDelivery }}
 {{- $held = append $held "undercurrent" }}
 {{- end }}
+{{- if not .Values.flagServiceDelivery }}
+{{- $held = append $held "flag-service" }}
+{{- end }}
 {{- $suffix := ".yaml" }}
 {{- $patterns := list }}
 {{- if .Values.suborgTenancy }}
@@ -46,6 +49,9 @@ spec:
 {{- $stageHeld := .Values.heldServices | default list }}
 {{- if not .Values.undercurrentDelivery }}
 {{- $stageHeld = append $stageHeld "undercurrent" }}
+{{- end }}
+{{- if not .Values.flagServiceDelivery }}
+{{- $stageHeld = append $stageHeld "flag-service" }}
 {{- end }}
 {{- $stageExclude := list }}
 {{- range $stageHeld }}

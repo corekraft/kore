@@ -60,6 +60,7 @@
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
+      "application-admission-deny": false,
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
