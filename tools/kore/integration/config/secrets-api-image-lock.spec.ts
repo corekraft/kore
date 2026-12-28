@@ -106,7 +106,7 @@ test("the attach job puts the secrets API lock on the tagged release, and refuse
   });
 });
 
-test("the image lock of the repository does not name the secrets API image: the release writes its lock row, not the local image lock", async () => {
+test("no row exists before the first publish gives a digest", async () => {
   assert.doesNotMatch(
     await readFile(join(await findRoot(), "infra/catalog/images.lock.json"), "utf8"),
     /secrets-api/,

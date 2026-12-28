@@ -40,6 +40,7 @@ test("the image job refuses a release that already holds the lock file, before i
       run.stderr,
       /already holds secrets-api-image\.lock\.json, so nothing is pushed/,
     );
+    assert.match(run.stderr, /Release a new tag to ship a new image\./);
     assert.equal(await pushCount(world), 0);
   });
 });
@@ -104,7 +105,7 @@ test("the image job refuses an unclear answer from the registry, before it pushe
   });
 });
 
-test("each refusal before the push names its fix", async () => {
+test("the failed read of the release and the failed read of the registry, before the push, each name the fix", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   for (const name of [RELEASE_CHECK, REGISTRY_CHECK]) {
     assert.match(
