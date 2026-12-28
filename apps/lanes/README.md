@@ -35,7 +35,7 @@ The service follows the decision [Run the BFF on the JVM with the Java agent and
 
 The requests live in memory, and the digest history is empty. A restart loses every request and starts each product's counter again at 1, so a repeat of a source link after a restart creates a new request with a key that was already used. The flag `lanes-requests` must stay off until a durable store holds the requests and the digest history.
 
-The product names come from the keys of the current weights, so a product whose weight is zero stays listed. The weights live in memory, so the names are gone after a restart until a weight is set again. The redirect leads to `/login`, which no route serves yet: the sign-in client waits for an answer from Identity. No request source is connected yet, so every line on `/lanes` is empty.
+The product names come from the keys of the current weights, so a product whose weight is zero stays listed. The weights live in memory, so the names are gone after a restart until a weight is set again. The redirect leads to `/login`, which no route serves yet: the sign-in client waits for an answer from Identity. The lines come from GitHub issues with the label `lanes:request` that `GitHubRequestSource` reads while the flag `lanes-view` is on.
 
 ## GitHub credential
 
