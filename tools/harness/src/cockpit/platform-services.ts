@@ -85,7 +85,7 @@ async function recordOf<T>(
   if (shown.code !== 0) {
     return {
       ok: false,
-      notice: `${LEFT_OUT} the records of commit ${commit} cannot be read: ${path} is not in that commit. Fetch the commit with git fetch --depth=1 origin ${commit}, then run the command again. ${OTHERS}`,
+      notice: `${LEFT_OUT} the records of commit ${commit} cannot be read: git could not read ${path} at that commit: ${gitMessageOf(shown.stderr)}. Fetch the commit with git fetch --depth=1 origin ${commit}, then run the command again. ${OTHERS}`,
     };
   }
   const shaped = shapeOf(parsedOf(shown.stdout));
@@ -127,6 +127,11 @@ async function displayNamesOf(
     }
   }
   return names;
+}
+
+function gitMessageOf(stderr: string): string {
+  const message = stderr.trim();
+  return message === "" ? "git gave no message" : message;
 }
 
 function parsedOf(text: string): unknown {

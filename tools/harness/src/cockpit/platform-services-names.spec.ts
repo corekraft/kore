@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { Runner } from "../runtime/index.js";
 import { commitLineOf, platformServicesOf } from "./platform-services.js";
 import {
   checkoutWith,
@@ -229,7 +230,7 @@ describe("platformServicesOf leaves the platform services out with a notice that
     });
   });
 
-  it("names the fetch when git cannot read a record at the commit, and prints no record content", async () => {
+  it("names the fetch when git cannot read a record at the commit, with git's own message, and prints no record content", async () => {
     const { runner } = gitAt({ [ENVIRONMENT]: ENVIRONMENT_JSON });
 
     const read = await platformServicesOf(
@@ -239,7 +240,7 @@ describe("platformServicesOf leaves the platform services out with a notice that
 
     expect(read).toEqual({
       ok: false,
-      notice: `The platform services are left out, because the records of commit ${COMMIT} cannot be read: ${COMPONENTS} is not in that commit. Fetch the commit with git fetch --depth=1 origin ${COMMIT}, then run the command again. The other services are not affected.`,
+      notice: `The platform services are left out, because the records of commit ${COMMIT} cannot be read: git could not read ${COMPONENTS} at that commit: fatal: path '${COMPONENTS}' does not exist in '${COMMIT}'. Fetch the commit with git fetch --depth=1 origin ${COMMIT}, then run the command again. The other services are not affected.`,
     });
     expect(JSON.stringify(read)).not.toContain("oci-registry");
   });
@@ -258,6 +259,30 @@ describe("platformServicesOf leaves the platform services out with a notice that
     ).toEqual({
       ok: false,
       notice: `The platform services are left out, because the records of commit ${COMMIT} cannot be read: ${COMPONENTS} is not a JSON record with the list it needs. Pass a commit whose record is valid, then run the command again. The other services are not affected.`,
+    });
+  });
+});
+
+describe("platformServicesOf gives git's own message for each git failure, not one fixed reason", () => {
+  it("gives git's message for a failure other than a missing path, not the reason that the path is missing", async () => {
+    const run = vi.fn<Runner["run"]>(async () => ({
+      stdout: "",
+      stderr: `fatal: bad object ${COMMIT}\n`,
+      code: 128,
+    }));
+
+    const read = await platformServicesOf(
+      {
+        commit: COMMIT,
+        runner: { run } as Runner,
+        fs: checkoutWith(undefined).fs,
+      },
+      ROOT,
+    );
+
+    expect(read).toEqual({
+      ok: false,
+      notice: `The platform services are left out, because the records of commit ${COMMIT} cannot be read: git could not read ${COMPONENTS} at that commit: fatal: bad object ${COMMIT}. Fetch the commit with git fetch --depth=1 origin ${COMMIT}, then run the command again. The other services are not affected.`,
     });
   });
 });

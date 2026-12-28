@@ -34,7 +34,12 @@ const POSTED_NOTICE =
   "Nothing is posted; reword that text in the plan, then run the command again.";
 
 type SnapshotRead =
-  | { ok: true; snapshot: CockpitSnapshot; leftOut: string[] }
+  | {
+      ok: true;
+      snapshot: CockpitSnapshot;
+      leftOut: string[];
+      serviceCount: number;
+    }
   | { ok: false; stderr: string[] };
 
 type PlanRead =
@@ -96,23 +101,27 @@ async function snapshotOf(options: SnapshotOptions): Promise<SnapshotRead> {
     leftOut.push(`${platformRead.notice}\n`);
   }
   try {
+    const platformLine = platformRead.ok
+      ? commitLineOf(platformRead.commit, observedAt)
+      : undefined;
+    const snapshot = buildSnapshot({
+      observedAt,
+      plans: read.plans,
+      uptime:
+        uptime === undefined
+          ? undefined
+          : { environment: uptime.environment, field: uptime.field },
+      mandates,
+      platformServices: platformRead.ok ? platformRead.services : undefined,
+      platformLine,
+      onLeftOut: (line) => leftOut.push(line),
+    });
+    const commitLineCount = platformLine === undefined ? 0 : 1;
     return {
       ok: true,
       leftOut,
-      snapshot: buildSnapshot({
-        observedAt,
-        plans: read.plans,
-        uptime:
-          uptime === undefined
-            ? undefined
-            : { environment: uptime.environment, field: uptime.field },
-        mandates,
-        platformServices: platformRead.ok ? platformRead.services : undefined,
-        platformLine: platformRead.ok
-          ? commitLineOf(platformRead.commit, observedAt)
-          : undefined,
-        onLeftOut: (line) => leftOut.push(line),
-      }),
+      snapshot,
+      serviceCount: snapshot.services.length - commitLineCount,
     };
   } catch (error) {
     if (error instanceof PlanBlockError) {
@@ -203,7 +212,7 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
   if (!read.ok) {
     return read;
   }
-  const { snapshot, leftOut } = read;
+  const { snapshot, leftOut, serviceCount } = read;
   if (snapshot.plans.length === 0) {
     return {
       ok: false,
@@ -241,10 +250,9 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
   if (!posted.ok) {
     return { ok: false, stderr: [`${posted.problem}\n`] };
   }
-  const count = snapshot.services.length;
   return {
     ok: true,
-    stdout: `Posted the snapshot of ${count} service${count === 1 ? "" : "s"} to Undercurrent (status ${posted.status}).\n`,
+    stdout: `Posted the snapshot of ${serviceCount} service${serviceCount === 1 ? "" : "s"} to Undercurrent (status ${posted.status}).\n`,
     stderr: [...leftOut, ...sizeLinesOf(body), ...problemLinesOf(uptime)],
   };
 }

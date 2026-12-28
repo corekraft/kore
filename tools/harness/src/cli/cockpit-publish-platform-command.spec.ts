@@ -151,7 +151,7 @@ describe("harness cockpit publish --dry-run --platform-commit lists the platform
       ),
     }).toEqual({
       code: 0,
-      err: `The platform services are left out, because the records of commit ${COMMIT} cannot be read: ${COMPONENTS} is not in that commit. Fetch the commit with git fetch --depth=1 origin ${COMMIT}, then run the command again. The other services are not affected.\n`,
+      err: `The platform services are left out, because the records of commit ${COMMIT} cannot be read: git could not read ${COMPONENTS} at that commit: fatal: no such path. Fetch the commit with git fetch --depth=1 origin ${COMMIT}, then run the command again. The other services are not affected.\n`,
       services: ["undercurrent"],
     });
   });
@@ -217,5 +217,30 @@ describe("harness cockpit publish posts the platform services in the body of the
       metricsServerFeatures: [OFF_FEATURE],
     });
     vi.unstubAllGlobals();
+  });
+});
+
+describe("harness cockpit publish counts the services it posts without the commit line", () => {
+  it("says it posted the plan service and each platform service, and not the commit line", async () => {
+    const fetch = vi.fn(async (input: string | URL) => {
+      if (String(input).includes("token.example.test")) {
+        return new Response(
+          JSON.stringify({ value: ["oidc", "value"].join("-") }),
+          { status: 200 },
+        );
+      }
+      return new Response("", { status: 202 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const found = publishWith({ "platform-commit": COMMIT });
+    found.deps.env = POST_ENV;
+
+    const code = await cockpitCommands["publish"]!.run(found.context);
+    vi.unstubAllGlobals();
+
+    expect({ code, out: found.out() }).toEqual({
+      code: 0,
+      out: "Posted the snapshot of 3 services to Undercurrent (status 202).\n",
+    });
   });
 });
