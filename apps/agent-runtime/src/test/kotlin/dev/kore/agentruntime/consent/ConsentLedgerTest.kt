@@ -58,6 +58,9 @@ class ConsentLedgerTest {
     private fun give(requestId: String, ticket: Int, client: String = CLIENT) =
         ledger().give(requestId, client, ticket, SHA) { hook -> hook(); answered(ticket) }
 
+    private fun giveHeld(requestId: String, ticket: Int) =
+        ledger().give(requestId, CLIENT, ticket, SHA) { _ -> answered(ticket) }
+
     @Test
     fun `makes the count file in the first 60 minutes after the start, and counts each give once`() {
         give("req-1", 1234)
@@ -121,11 +124,26 @@ class ConsentLedgerTest {
     }
 
     @Test
-    fun `counts a new request id for a ticket that is already counted, so a new give of the same ticket counts again`() {
+    fun `a new request id for a ticket that the consent already counted starts no work, so it counts nothing`() {
         give("req-1", 1234)
-        give("req-2", 1234)
 
-        assertEquals(2, countOnDisk())
+        giveHeld("req-2", 1234)
+
+        assertEquals(1, countOnDisk(), "A ticket that the consent already counted was counted again.")
+    }
+
+    @Test
+    fun `a stop whose count file cannot be read keeps the stop file, and says that the stop holds`() {
+        give("req-1", 1234)
+        Files.writeString(file, "")
+
+        val failure = assertThrows(StopWrittenCountUnreadable::class.java) { ledger().stop() }
+
+        val message = checkNotNull(failure.message)
+        assertTrue(message.contains("stopped by its stop file"), "The message does not say that the stop file holds: $message")
+        assertTrue(message.contains("repair the count file"), "The message does not say what the owner must do: $message")
+        assertTrue(Files.exists(directory.resolve("1.stop.json")), "The stop file was not written.")
+        assertThrows(ConsentStopped::class.java) { ledger().requireRunning() }
     }
 
     @Test
@@ -242,7 +260,7 @@ class ConsentLedgerTest {
     fun `a stop whose count mark cannot be written still leaves the stop file first, so each call refuses`() {
         Files.createDirectory(file)
 
-        assertThrows(CountUnreadable::class.java) { ledger().stop() }
+        assertThrows(StopWrittenCountUnreadable::class.java) { ledger().stop() }
         assertTrue(Files.exists(directory.resolve("1.stop.json")), "The stop file was not written before the count mark.")
         assertThrows(ConsentStopped::class.java) { ledger().requireRunning() }
     }

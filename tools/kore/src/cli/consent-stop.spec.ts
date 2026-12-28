@@ -116,4 +116,23 @@ describe("kore consent-stop", () => {
       written.mockRestore();
     }
   });
+
+  test("a sign-in that the identity provider refuses names kore consent-stop as the command to run again", async () => {
+    const { deps } = fakeDeps();
+    const refusing: TicketWorkDeps = {
+      ...deps,
+      issuerHttp: {
+        get: async () => ({ status: 500, body: {} }),
+        postForm: async () => ({ status: 500, body: {} }),
+      },
+    };
+
+    const failure = await consentStopCommand(
+      contextOf(["1", ...baseArgs]),
+      refusing,
+    ).catch((caught: unknown) => caught);
+
+    expect(String(failure)).toContain("run kore consent-stop again");
+    expect(String(failure)).not.toContain("kore ticket-work");
+  });
 });

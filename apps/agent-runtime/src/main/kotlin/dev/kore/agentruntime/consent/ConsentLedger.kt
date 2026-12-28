@@ -32,7 +32,12 @@ class ConsentLedger(
         if (!stopFileExists()) {
             durably(stopFile, mapper.writeValueAsBytes(mapOf("number" to consent.number, "stoppedAt" to clock.instant().toString())))
         }
-        val before = if (Files.exists(file)) read() else Count(0, emptyMap(), emptyList())
+        val before =
+            try {
+                if (Files.exists(file)) read() else Count(0, emptyMap(), emptyList())
+            } catch (unreadable: CountUnreadable) {
+                throw StopWrittenCountUnreadable(consent.number)
+            }
         if (!before.stopped) write(before.copy(stopped = true))
     }
 

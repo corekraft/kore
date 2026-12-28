@@ -79,9 +79,11 @@ private class Gives(private val labels: List<String> = listOf(QUEUE)) : TicketWo
         admit: (TicketSource) -> Unit,
         beforeStart: () -> Unit,
     ): WorkStatus {
-        admit(TicketSource(TITLE, BODY, "a".repeat(40), ByteArray(0), labels))
-        beforeStart()
-        given += ticket
+        if (ticket !in given) {
+            admit(TicketSource(TITLE, BODY, "a".repeat(40), ByteArray(0), labels))
+            beforeStart()
+            given += ticket
+        }
         current = ticket
         return WorkStatus(ticket, WorkState.WORKING, null, null)
     }
@@ -346,15 +348,15 @@ class AgentSandboxConsentTest {
     }
 
     @Test
-    fun `a new request id for a ticket that is already given counts again`() {
+    fun `a new request id for a ticket that is already given starts no work and counts nothing, so the 25th ticket still goes`() {
         val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
         val gives = Gives()
         withRealm(person = person, ticketFlags = consentOn, tickets = gives, consent = consentFor(volume, clock)) {
             val id = personSandbox()
             give(clientToken(), id, 1, "key-1").andExpect(status().isOk)
             give(clientToken(), id, 1, "key-1-again").andExpect(status().isOk)
-            (2..24).forEach { ticket -> give(clientToken(), id, ticket, "key-$ticket").andExpect(status().isOk) }
-            give(clientToken(), id, 25, "key-25").refusedByConsent()
+            (2..25).forEach { ticket -> give(clientToken(), id, ticket, "key-$ticket").andExpect(status().isOk) }
+            give(clientToken(), id, 26, "key-26").refusedByConsent()
         }
     }
 

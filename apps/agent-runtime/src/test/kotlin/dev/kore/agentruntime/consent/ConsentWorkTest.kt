@@ -96,6 +96,7 @@ class ConsentWorkTest {
             }
             val message = checkNotNull(failure.message)
             assertTrue(message.contains("take its result or close it"), "The message names no step the client can take: $message")
+            assertTrue(message.contains("agent-runtime.ticket-work-repeat"), "The message does not name the flag that a second ticket needs: $message")
             assertFalse(message.contains("Give the ticket under the consent first"), "The message repeats the give that is refused: $message")
         }
 
@@ -240,6 +241,7 @@ class ConsentWorkTest {
 
         val message = checkNotNull(failure.message)
         assertTrue(message.contains("take its result or close it"), "The message names no step that can work: $message")
+        assertTrue(message.contains("agent-runtime.ticket-work-repeat"), "The message does not name the flag that a second ticket needs: $message")
         assertFalse(message.contains("Give the ticket under the consent first"), "The message repeats the give that is refused: $message")
     }
 }

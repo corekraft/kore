@@ -84,17 +84,11 @@ function ticketOf(call: TicketCall, text: string | undefined): number {
 export async function signIn(
   deps: TicketWorkDeps,
   issuer: string,
+  command: string = terminalClient.command,
 ): Promise<string> {
-  const endpoints = await discoverEndpoints(
-    deps.issuerHttp,
-    issuer,
-    terminalClient,
-  );
-  const device = await requestDeviceCode(
-    deps.issuerHttp,
-    endpoints,
-    terminalClient,
-  );
+  const client: GrantClient = { clientId: terminalClient.clientId, command };
+  const endpoints = await discoverEndpoints(deps.issuerHttp, issuer, client);
+  const device = await requestDeviceCode(deps.issuerHttp, endpoints, client);
   deps.announce(
     `Open ${device.verificationUri} and enter the code ${device.userCode}. The code expires in ${device.expiresIn} seconds.`,
   );
@@ -103,7 +97,7 @@ export async function signIn(
     endpoints,
     device,
     deps,
-    terminalClient,
+    client,
   );
   return granted.accessToken;
 }

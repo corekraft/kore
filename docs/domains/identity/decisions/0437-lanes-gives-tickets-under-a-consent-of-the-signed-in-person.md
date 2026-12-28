@@ -99,7 +99,7 @@ The count, the end time and the stop belong to the consent, not to a client. All
 
 The service makes the count file for a new consent number only within 60 minutes after the start time of the consent. After that, a missing file refuses each give under that number, for ever.
 
-A repeated request id does not count twice. A new give of the same ticket, for example after a red run, counts again.
+A repeated request id does not count twice. A new give of a ticket that the consent already gave starts no work and counts nothing: the answer is the state that the sandbox holds for it.
 
 ### Revoke and stop
 
@@ -144,7 +144,7 @@ Kore keeps no token and no refresh token of the person. The consent is a record,
 In [agent-runtime does all of GitHub for a marked agent sandbox, and a result reaches kore only after a reader accepts it](../../agent-runtime/decisions/0360-agent-runtime-does-all-of-github-for-a-marked-agent-sandbox-and-a-result-reaches-kore-only-after-a-reader-accepts-it.md), for a ticket that Lanes gives:
 
 - "Its body holds only the number of the ticket": the give of Lanes also sends the sum of the ticket text.
-- "The same number again does not start the work again": a new give of the same ticket starts it again, and it counts. A repeated request id does not.
+- "The same number again does not start the work again": a new give of the same ticket starts no work and counts nothing, with any request id.
 - "The service writes only to a private holding repository": the service writes nothing to GitHub for this result. Lanes takes it, and a reader still reads it before anything is public.
 
 In [The first ticket of a marked agent sandbox is given by its owner and leaves the service only as checked docs files](../../agent-runtime/decisions/0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md):

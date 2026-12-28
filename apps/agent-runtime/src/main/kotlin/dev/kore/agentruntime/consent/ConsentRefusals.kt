@@ -58,8 +58,14 @@ class StateReadsOnlyByClient(sandbox: String) : ConsentRefused(
 
 class TicketHeldOutsideConsent(number: Int, ticket: Int) : ConsentRefused(
     "The agent sandbox already holds the ticket $ticket, which was not given under the consent $number, so this consent cannot give it. " +
-        "Ask the person to take its result or close it in the agent sandbox once its work has ended. " +
-        "Then give another ticket under the consent.",
+        "Ask the person to take its result or close it in the agent sandbox once its work has ended, then give another ticket under the consent. " +
+        "A second ticket needs the flag agent-runtime.ticket-work-repeat. With that flag off, ask the owner of agent-runtime to turn it on, " +
+        "or name a new sandbox in a new consent.",
+)
+
+class StopWrittenCountUnreadable(number: Int) : ConsentRefused(
+    "The consent $number is stopped by its stop file, so no call of it goes on. Its count file cannot be read, so the stop mark is not in it. " +
+        "The owner of agent-runtime must repair the count file. Until then the stop file keeps each call refused.",
 )
 
 class TicketNotGivenUnderConsent(number: Int, ticket: Int) : ConsentRefused(

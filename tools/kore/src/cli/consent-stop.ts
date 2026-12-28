@@ -58,7 +58,7 @@ export async function consentStopCommand(
     "<url>",
     "Name the realm URL of the identity provider, such as https://identity.example/realms/platform.",
   );
-  const token = await signIn(deps, issuer);
+  const token = await signIn(deps, issuer, stopCall.command);
   const service = await deps.openService(target);
   const reply = await service.post(
     `/api/v1/consents/${number}/stop`,

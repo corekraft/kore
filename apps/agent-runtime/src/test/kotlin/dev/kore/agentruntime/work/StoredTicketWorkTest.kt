@@ -737,13 +737,14 @@ class StoredTicketWorkTest {
     }
 
     @Test
-    fun `the state of a ticket that the work record no longer holds says it is no longer available and cannot be given again, with no step to take`() {
+    fun `the state of a ticket that the work record no longer holds says it is gone, cannot be given again, and names the step that goes on`() {
         work().call("sb", 1234)
 
         val message = checkNotNull(assertThrows<WorkNotHeld> { work().state("sb", 5678) }.message)
 
         assertTrue(message.contains("no longer available"), "The message does not say the state is gone: $message")
         assertTrue(message.contains("cannot be given again in this sandbox"), "The message does not say the ticket is closed to a give: $message")
+        assertTrue(message.contains("go on with the next ticket of the queue"), "The message names no step that goes on: $message")
         assertFalse(message.contains("Idempotency-Key"), "The message proposes a give that is always refused: $message")
         assertFalse(message.contains("Read the state"), "The message proposes a read that is always refused: $message")
     }
