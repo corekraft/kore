@@ -11,6 +11,7 @@ import dev.kore.bff.signin.FakeIssuer
 import dev.kore.bff.startApp
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import java.net.URI
@@ -440,6 +441,71 @@ class FactoryRouteTest :
                 }) { lines ->
                     lines.forEach { it shouldNotContain "/home/x" }
                 }
+            }
+        }
+
+        describe("FactoryRoute and the stricter text check") {
+            it("gives only the place of an unknown field, with the flag on") {
+                val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val route = FactoryRoute(FactoryRecorder(), RateGate(), check)
+                val text = factoryText { put("colour", "red") }
+                val record = JsonMapper.builder().build().readTree(text)
+
+                route.post(record) shouldBe IngestResult.Invalid(listOf("/<unknown-field>"))
+            }
+
+            it(
+                "refuses an over-long release by its length before the text rules run, with the flag on and off"
+            ) {
+                val reported = mutableListOf<String>()
+                val recorder = FactoryRecorder()
+                val long = "read /invented " + "x".repeat(70)
+                val body =
+                    JsonMapper.builder().build().readTree(factoryText { put("release", long) })
+
+                FactoryRoute(recorder, RateGate(), CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) }))
+                    .post(body) shouldBe IngestResult.Invalid(listOf("/release"))
+                FactoryRoute(
+                        recorder,
+                        RateGate(),
+                        CockpitTextCheck({ emptySet() }) { reported += it },
+                    )
+                    .post(body) shouldBe IngestResult.Invalid(listOf("/release"))
+
+                reported.size shouldBe 0
+                recorder.posts.size shouldBe 0
+            }
+
+            val body =
+                JsonMapper.builder()
+                    .build()
+                    .readTree(factoryText { put("release", "read [/invented]") })
+
+            it("stores the record and reports the field, with the flag off") {
+                val recorder = FactoryRecorder()
+                val lines = mutableListOf<String>()
+                val check = CockpitTextCheck({ emptySet() }) { lines += it }
+
+                FactoryRoute(recorder, RateGate(), check).post(body) shouldBe IngestResult.Appended
+
+                recorder.posts.size shouldBe 1
+                lines.single() shouldEndWith
+                    "factory record, field release, rule path-start, count 1."
+            }
+
+            it("refuses the record and answers how to fix it, with the flag on") {
+                val recorder = FactoryRecorder()
+                val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val route = FactoryRoute(recorder, RateGate(), check)
+
+                route.post(body) shouldBe IngestResult.Redacted(listOf("/release"), REWORD_ANSWER)
+                val answer =
+                    factoryMvc(FACTORY_ON, route)
+                        .postFactory("Bearer ${factoryToken()}", body.toString())
+
+                answer.response.contentAsString shouldBe
+                    """{"pointers":["/release"],"fix":"$REWORD_ANSWER"}"""
+                recorder.posts.size shouldBe 0
             }
         }
     })

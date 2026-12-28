@@ -32,7 +32,7 @@ class EventStreamRouteFlagOffTest {
     @BeforeEach
     fun grantTheReadToken() {
         authorizer.clear()
-        authorizer.grant(readToken, setOf("read"))
+        authorizer.grant(readToken, "caller", setOf("read"))
     }
 
     @Test

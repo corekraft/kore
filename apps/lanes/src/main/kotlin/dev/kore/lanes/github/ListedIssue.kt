@@ -5,13 +5,25 @@ import dev.kore.lanes.line.StateReason
 import java.time.Instant
 import tools.jackson.databind.JsonNode
 
+internal class IncompleteIssue(field: String) :
+    RuntimeException(
+        "GitHub sent an issue with no `$field`, so the read returns no list. Read again later. " +
+            "If GitHub keeps sending it without `$field`, check that issue on GitHub."
+    )
+
 internal data class ListedIssue(
     val record: IssueRecord,
     val repository: String?,
     val isPullRequest: Boolean,
 ) {
     companion object {
+        private val REQUIRED = listOf("number", "title", "html_url", "state", "created_at", "sub_issues_summary")
+
         fun from(item: JsonNode): ListedIssue {
+            for (field in REQUIRED) {
+                if (!item.has(field)) throw IncompleteIssue(field)
+            }
+            if (item.path("state").asText() == "closed" && !item.has("closed_at")) throw IncompleteIssue("closed_at")
             val summary = item.path("sub_issues_summary")
             val completed = summary.path("completed").asInt(0)
             return ListedIssue(

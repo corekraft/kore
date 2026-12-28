@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set +ax
 set -euo pipefail
 
 for variable in $(compgen -e); do
@@ -104,5 +105,20 @@ if [ -n "$hidden" ]; then
   exit 2
 fi
 
-printf 'All checks pass. This change applies nothing and reads no token. The apply that the person approves is a later change.\n' >&2
+unset token
+printf 'Operator token: ' >&2
+IFS= read -rs token || true
+printf '\n' >&2
+case "$token" in
+  '')
+    printf 'No operator token. Type the operator token at the prompt, or pipe it as the first line of stdin. The apply reads the token from stdin only.\n' >&2
+    exit 2
+    ;;
+  *[!A-Za-z0-9._-]*)
+    printf 'The operator token holds a character that the variable file cannot carry. An operator token holds letters, digits, dots, underscores and hyphens only. Check the token, then run the apply again.\n' >&2
+    exit 2
+    ;;
+esac
+
+printf 'All checks pass. This change reads the operator token and applies nothing. The apply that the person approves is a later change.\n' >&2
 exit 2

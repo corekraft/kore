@@ -1627,9 +1627,19 @@
       "home": "host-node",
       "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
     },
-  "0436":
+  "0437":
     {
-      "home": "lanes",
-      "why": "Streams the events of one product as server-sent events that resume by Last-Event-ID, and keeps them in memory until the database of Lanes lands.",
+      "home": "identity",
+      "why": "Sets the consent under which the Lanes client gives tickets to agent-runtime, which the identity domain owns.",
+    },
+  "0438":
+    {
+      "home": "platform-releases",
+      "why": "Sets who decides a change to the live site, by a merge or a release, and which gates it needs; the owner is not asked.",
+    },
+  "0439":
+    {
+      "home": "images",
+      "why": "Makes the image of apps/lanes a public package, because its sources are public and a public package cannot become private again.",
     },
 }

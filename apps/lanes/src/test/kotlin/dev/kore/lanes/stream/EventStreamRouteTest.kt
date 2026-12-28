@@ -36,8 +36,8 @@ class EventStreamRouteTest {
     @BeforeEach
     fun grantTheTokens() {
         authorizer.clear()
-        authorizer.grant(readToken, setOf("read"))
-        authorizer.grant(tokenWithoutRead, setOf("set-weight"))
+        authorizer.grant(readToken, "caller", setOf("read"))
+        authorizer.grant(tokenWithoutRead, "caller", setOf("set-weight"))
     }
 
     @Test

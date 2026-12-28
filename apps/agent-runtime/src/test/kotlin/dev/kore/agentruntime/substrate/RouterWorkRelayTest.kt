@@ -67,6 +67,18 @@ class RouterWorkRelayTest {
     }
 
     @Test
+    fun `a start and a read of a later run send its run number in the route`() {
+        val relay = relayAnswering(answer("200 OK", WORKING))
+
+        relay.start("7", "fix", ByteArray(0), 2)
+
+        assertTrue(router.sent.toString().startsWith("PUT /work/2 HTTP/1.1\r\n"), router.sent.toString())
+        val read = relayAnswering(answer("404 Not Found", ""))
+        read.read("7", 3)
+        assertTrue(router.sent.toString().startsWith("GET /work/3 HTTP/1.1\r\n"), router.sent.toString())
+    }
+
+    @Test
     fun `a start answered with working or notStarted returns that state and ignores its error text`() {
         val states = listOf("working" to RelayState.Working, "notStarted" to RelayState.NotStarted)
 
