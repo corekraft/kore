@@ -1,6 +1,8 @@
 import {
   appDeliveryFlag,
   backupRequestHookFlag,
+  committedEnvironment,
+  environmentRecordsFolder,
   featureEnabled,
   goldenPathDatabasesFlag,
   platformPlan,
@@ -122,4 +124,11 @@ export function followRevisionValues(repository: Repository): {
     );
   }
   return { followProof: proofFlag };
+}
+
+export function environmentRecordsValues(
+  environment: Pick<Environment, "name" | "provider">,
+): { environmentRecordsPath?: string } {
+  const folder = environmentRecordsFolder(committedEnvironment(environment));
+  return folder === undefined ? {} : { environmentRecordsPath: folder };
 }

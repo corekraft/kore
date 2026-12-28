@@ -251,6 +251,7 @@ export interface GoldenPathDeliveryValues {
   templateImages: Record<string, { image: string; digest: string }>;
   appImages?: Record<string, { frontend: string; bff: string }>;
   claimedNames?: Record<string, string[]>;
+  environmentRecordsPath?: string;
   ingress: GoldenPathIngressValues;
   serviceListenerSets?: boolean;
   goldenPathExternalFrontend?: boolean;
