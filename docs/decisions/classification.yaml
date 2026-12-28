@@ -1627,4 +1627,9 @@
       "home": "host-node",
       "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
     },
+  "0446":
+    {
+      "home": "agent-runtime",
+      "why": "Decides the kore-local settings of Agent Substrate and agent-runtime, which the agent-runtime domain runs.",
+    },
 }

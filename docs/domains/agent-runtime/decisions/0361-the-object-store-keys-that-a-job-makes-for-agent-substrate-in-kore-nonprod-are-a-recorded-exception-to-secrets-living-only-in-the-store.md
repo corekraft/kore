@@ -2,7 +2,7 @@
 status: accepted
 summary: A Job in kore-nonprod can make the keys of the two identities of the Agent Substrate object store and keep them in one Kubernetes Secret, until 2027-03-31 at the latest.
 date: 2026-12-23
-last-verified: 2026-12-26
+last-verified: 2026-12-28
 ---
 
 # ADR 0361: The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store
@@ -173,7 +173,7 @@ Each `kubectl` step uses `--context kore-nonprod`.
 6. Confirm that each part is ready and that one actor runs.
 
 A rotation is not free of downtime. The exception to It just works is in
-[The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-exception-to-it-just-works).
+[Agent Substrate signing keys](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-exception-to-it-just-works).
 It covers these keys.
 
 A rotation does not change a copy. An old copy of the datastore still holds the
@@ -211,6 +211,10 @@ In the run of 2026-12-23, a run script makes the key pairs in three Secrets:
 
 Until 2027-01-06, the exception also covers one throwaway local cluster at a time
 for the rehearsal of the rotation steps, with the same limits.
+
+### kore-local
+
+The object store key pairs may stay on kore-local, the k3d cluster named kore-local. The kore-local section of [Agent Substrate signing keys](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#kore-local) gives the limits. [The record that starts Agent Substrate on kore-local](0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md) gives the scope. The 24-hour limit of the local proof cluster does not apply to these key pairs.
 
 ## Consequences
 
