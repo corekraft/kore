@@ -54,7 +54,7 @@ run "refuses_a_name_that_is_not_one_of_the_two" {
   expect_failures = [var.expected_cluster_name]
 }
 
-run "accepts_kore_local_and_kore_nonprod" {
+run "accepts_a_name_of_kore_local" {
   command = plan
 
   variables {
@@ -63,6 +63,19 @@ run "accepts_kore_local_and_kore_nonprod" {
 
   assert {
     condition     = length(vault_policy.secrets_api) == 1
-    error_message = "The name kore-local must pass the validation of expected_cluster_name, as the name kore-nonprod does."
+    error_message = "The name kore-local must pass the validation of expected_cluster_name."
+  }
+}
+
+run "accepts_a_name_of_kore_nonprod" {
+  command = plan
+
+  variables {
+    expected_cluster_name = "kore-nonprod"
+  }
+
+  assert {
+    condition     = length(vault_policy.secrets_api) == 1
+    error_message = "The name kore-nonprod must pass the validation of expected_cluster_name."
   }
 }
