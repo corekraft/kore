@@ -68,6 +68,31 @@ function flagSetting(variables: Variables): () => boolean {
   return () => value === "on";
 }
 
+const madeUpEnvironments = ["local", "nonprod"];
+
+function madeUpSetting(variables: Variables): () => boolean {
+  const value = variables.SECRETS_API_MADE_UP_VALUES ?? "off";
+  if (value !== "on" && value !== "off") {
+    throw new Error(
+      `SECRETS_API_MADE_UP_VALUES must be \`on\` or \`off\`, not "${value}". Set it to on or off, then restart the server.`,
+    );
+  }
+  if (value === "on") {
+    const environment = variables.SECRETS_API_ENVIRONMENT ?? "";
+    if (environment === "") {
+      throw new Error(
+        "SECRETS_API_MADE_UP_VALUES is on, but no environment is named. Set `SECRETS_API_ENVIRONMENT` to the environment name, then restart the server.",
+      );
+    }
+    if (!madeUpEnvironments.includes(environment)) {
+      throw new Error(
+        `SECRETS_API_MADE_UP_VALUES is on in environment \`${environment}\`, but it is allowed only in \`local\` and \`nonprod\`. Set \`SECRETS_API_MADE_UP_VALUES\` to \`off\`, then restart the server.`,
+      );
+    }
+  }
+  return () => value === "on";
+}
+
 function mappingRow(row: unknown, number: number): TokenMapping {
   if (typeof row !== "object" || row === null) {
     throw new Error(
@@ -199,6 +224,7 @@ export function secretsServerSettings(
       readServiceAccountToken: async () => deps.readFile(tokenFile).trim(),
       openApiDocument: openApiDocumentOf(deps),
       flagOn: flagSetting(variables),
+      madeUpValues: madeUpSetting(variables),
       firstValue: noFirstValueFacts,
       restorableBackup: refusesEveryRestorableBackup,
       log: deps.log,
