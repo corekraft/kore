@@ -117,6 +117,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/grants-image-
 description = "Run the config spec of the agent sandbox image: the Dockerfile creates the folder of the Claude managed settings for root alone and copies the settings file into it, and the settings file turns off the claude.ai connectors, Artifacts, and the nonessential traffic and telemetry of Claude Code. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-managed-settings.spec.ts"
 
+[tasks.test-integration-certificate-capture-sops]
+description = "Run the config spec of the certificate capture: the creation rules of nonprod and prod in .sops.yaml list exactly two recipients, the environment's own first and the owner recovery recipient second, and the capture encrypts to that second recipient. It reads the real .sops.yaml through the real parser. No cluster and no network"
+run = "npm --prefix tools/kore run test:integration -- integration/config/certificate-capture-sops.spec.ts"
+
 [tasks.test-integration-nightly-script]
 description = "Run the nightly script spec with fake kore, gh, sops and sudo commands: the locks it fetches reach each local up and each live suite, and the stages run in order. No cluster, no network"
 run = "npm --prefix tools/kore run test:integration -- integration/runtime/nightly-script.spec.ts"
