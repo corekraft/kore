@@ -27,8 +27,7 @@ import {
   UNPACK,
 } from "./pr-from-result-support.js";
 
-vi.mock("./pr-from-result-flag.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./pr-from-result-flag.js")>()),
+vi.mock("./pr-from-result-flag.js", () => ({
   requireFromResultFlag: vi.fn(async () => undefined),
 }));
 
