@@ -21,7 +21,10 @@ import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.time.Duration
 import java.time.Instant
 import java.util.Date
 import java.util.UUID
@@ -100,6 +103,15 @@ internal fun withRealm(
         )
     } finally {
         keys.stop(0)
+    }
+}
+
+internal fun withSilentRealm(check: Api.() -> Unit) {
+    ServerSocket(0, 50, InetAddress.getLoopbackAddress()).use { silent ->
+        val url = "http://127.0.0.1:${silent.localPort}/certs"
+        val flags = FlagSource { flag, _ -> flag == CALLER_TOKENS }
+        val callers = AgentRuntimeConfiguration().callerResolver(flags, ISSUER, url, PersonValues())
+        withApi(callers = callers, check = check)
     }
 }
 
@@ -255,6 +267,23 @@ class AgentSandboxCallerTokenTest {
                     "Send the call again. If it fails again, ask the owner of agent-runtime.",
                 retry = true,
             )
+        }
+
+    @Test
+    fun `a key server that never answers refuses the call with 503 within ten seconds`(output: CapturedOutput) =
+        withSilentRealm {
+            val started = System.nanoTime()
+
+            send(token(), list()).refuses(
+                503,
+                "KEY_SET_TIMEOUT",
+                "The service could not read the key set of the realm in time, so it cannot check the token. " +
+                    "Send the call again. If it fails again, ask the owner of agent-runtime.",
+                retry = true,
+            )
+
+            assertTrue(System.nanoTime() - started < Duration.ofSeconds(10).toNanos())
+            assertTrue("java.net.SocketTimeoutException" in output.all)
         }
 
     @ParameterizedTest(name = "with one realm setting and no {0}, the service does not start")

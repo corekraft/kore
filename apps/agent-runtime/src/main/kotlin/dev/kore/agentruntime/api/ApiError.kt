@@ -54,6 +54,8 @@ data class WaitingSandbox(val waitReason: String, val step: String = "waiting")
 
 class CallerUnknown(message: String, val retry: Boolean = false) : RuntimeException(message)
 
+class KeySetTimeout(message: String) : RuntimeException(message)
+
 class FieldInvalid(val field: String, message: String) : RuntimeException(message)
 
 class HolderForbidden(val holder: String, caller: String) : RuntimeException(
@@ -284,6 +286,10 @@ class ApiErrors {
     @ExceptionHandler
     fun callerUnknown(error: CallerUnknown): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNAUTHORIZED, "CALLER_UNKNOWN", error, emptyMap(), retry = error.retry)
+
+    @ExceptionHandler
+    fun keySetTimeout(error: KeySetTimeout): ResponseEntity<ApiError> =
+        refuse(HttpStatus.SERVICE_UNAVAILABLE, "KEY_SET_TIMEOUT", error, emptyMap(), retry = true)
 
     @ExceptionHandler
     fun identityRefused(error: IdentityRefused): ResponseEntity<ApiError> =
