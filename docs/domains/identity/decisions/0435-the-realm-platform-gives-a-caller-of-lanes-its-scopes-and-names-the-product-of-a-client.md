@@ -33,7 +33,7 @@ The advisor decision in [request(identity): the grants for Lanes callers and the
 - A scope for each product makes the scope list grow with each product.
 - The claim `kore_suborg` means a different thing: it names a suborg, not a product.
 - A product that the request body names has no check.
-- Standard token exchange is off for a client with the audience `lanes`, because Lanes calls as itself. Its token carries no person, and Kore keeps no token of the person, as [Lanes gives tickets under a consent of the signed-in person](0437-lanes-gives-tickets-under-a-consent-of-the-signed-in-person.md) says.
+- No decision lets a caller of Lanes act for a person. An agent acts for a person only by token exchange, as [Agents have their own identity for each role and act for a person only by token exchange](0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md) says. [An agent client with the audience agent-runtime has standard token exchange off](0365-an-agent-client-with-the-audience-agent-runtime-has-standard-token-exchange-off.md) sets the same switch for that audience.
 
 ## Consequences
 
