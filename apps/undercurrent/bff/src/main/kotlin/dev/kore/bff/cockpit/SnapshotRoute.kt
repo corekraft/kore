@@ -66,6 +66,11 @@ data class Latest(
     val blockHeartbeats: Map<String, Instant> = emptyMap(),
 )
 
+internal fun asOf(
+    record: LatestRecord,
+    heartbeats: Map<String, Instant>,
+): Instant = heartbeats[record.subjectKey] ?: record.observedAt
+
 interface LatestView {
     fun read(): Latest
 }
@@ -365,12 +370,21 @@ class SnapshotController(
                     it.kind == SubjectKind.FACTORY.wire ||
                     it.kind == SANDBOX_KIND
             }
+        val postedAt = latest.lastPostAt
         val handPostedLanes =
             byKind[SubjectKind.LANE.wire].orEmpty().filter {
                 it.subjectKey.startsWith(LANE_SOURCE_PREFIX)
             }
         val storedLaneSubjects =
             latest.records.filter { it.subjectKey.startsWith(LANE_SUBJECT_KEY_PREFIX) }
+        val cards =
+            if (postedAt != null && PLATFORM_CARDS_FLAG in onFlags) {
+                byKind[SubjectKind.PLATFORM_CARDS.wire].orEmpty().flatMap {
+                    PlatformCards.servedOf(it, postedAt)
+                }
+            } else {
+                emptyList()
+            }
         val extras =
             SnapshotExtras(
                 lanes = handPostedLanes.takeIf { LANE_FLAG in onFlags },
@@ -379,13 +393,13 @@ class SnapshotController(
                         FACTORY_FLAG in onFlags
                     },
                 heartbeats = latest.blockHeartbeats,
+                cards = cards,
                 laneSubjects = storedLaneSubjects.takeIf { LANE_SUBJECTS_FLAG in onFlags },
                 sandboxRecords =
                     latest.records
                         .filter { it.subjectKey.startsWith(SANDBOX_KEY_PREFIX) }
                         .takeIf { SANDBOXES_FLAG in onFlags },
             )
-        val postedAt = latest.lastPostAt
         val hasPlan = records.any { it.kind == SubjectKind.PLAN.wire }
         return when {
             postedAt != null && hasPlan -> {
