@@ -30,3 +30,4 @@ The publisher reads those components at one commit. That commit is the commit th
 - The publish message counts the cards of the services. It does not count the commit line.
 - The commit line remains an entry of `services` until the snapshot contract has a field for it. A change to the contract replaces that entry.
 - The cards do not appear on the page yet. They appear only after the part "the server keeps and serves cards that have no plan block" runs. The repository variable `COCKPIT_PLATFORM_COMMIT` stays unset until that part runs on kore-nonprod.
+- The server keeps the list of platform cards as one record, and the newest post wins. After the flag was off for a while, the page shows the old list until the next post.
