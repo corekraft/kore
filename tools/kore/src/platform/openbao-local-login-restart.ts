@@ -5,7 +5,8 @@ import {
   proofService,
   restartChecks,
   restartGapMs,
-  sealSecret,
+  sealNode,
+  sealPath,
   serverEnv,
 } from "./openbao-local-login-names.js";
 import { isUnsealed } from "./openbao-local-login-parse.js";
@@ -67,6 +68,6 @@ async function untilOpen(
     }
   }
   throw new Error(
-    `the server stayed sealed after its pod was deleted, for ${restartChecks} checks. Check that the Secret ${sealSecret} in namespace ${proofNamespace} still holds the static seal key, then read the pod log`,
+    `the server stayed sealed after its pod was deleted, for ${restartChecks} checks. Check that the seal key file ${sealPath} on ${sealNode} still exists, then read the pod log`,
   );
 }

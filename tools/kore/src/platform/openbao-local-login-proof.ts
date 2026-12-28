@@ -1,7 +1,12 @@
-import { join } from "node:path";
 import type { Runner } from "../runtime/index.js";
 import { ProofCalls, reasonOf } from "./openbao-local-login-calls.js";
 import {
+  deleteNamespace,
+  removeRelease,
+} from "./openbao-local-login-cleanup.js";
+import {
+  auditDevice,
+  auditLog,
   chart,
   installValues,
   loginAccount,
@@ -10,11 +15,11 @@ import {
   loginRole,
   loginSeconds,
   proofContext,
-  proofFlags,
   proofNamespace,
   proofRelease,
   recoveryShares,
   recoveryThreshold,
+  sealNode,
 } from "./openbao-local-login-names.js";
 import {
   parseLogin,
@@ -22,30 +27,20 @@ import {
   type Login,
 } from "./openbao-local-login-parse.js";
 import { restartOpenBao } from "./openbao-local-login-restart.js";
+import { SealKey } from "./openbao-local-login-seal.js";
 import { applyVaultStack } from "./openbao-local-login-stack.js";
 
 export type ProofOutcome = "applied" | "planned";
-
-export function withProofFlags(
-  features: Record<string, boolean>,
-): Record<string, boolean> {
-  const next = { ...features };
-  for (const flag of proofFlags) {
-    next[flag] = true;
-  }
-  return next;
-}
 
 export interface ProofDeps {
   runner: Runner;
   root: string;
   workdir: string;
   apply: boolean;
-  print(line: string): void;
-  prepare(): Promise<void>;
-  sleep(ms: number): Promise<void>;
-  remove(path: string): Promise<void>;
-  waitForPort(port: number): Promise<void>;
+  print: (line: string) => void;
+  sleep: (ms: number) => Promise<void>;
+  remove: (path: string) => Promise<void>;
+  waitForPort: (port: number) => Promise<void>;
 }
 
 export class LocalLoginProof {
@@ -54,9 +49,11 @@ export class LocalLoginProof {
   private started = false;
   private planOnly = false;
   private readonly calls: ProofCalls;
+  private readonly seal: SealKey;
 
   constructor(private readonly deps: ProofDeps) {
     this.calls = new ProofCalls(deps.runner);
+    this.seal = new SealKey(this.calls);
   }
 
   async run(): Promise<ProofOutcome> {
@@ -68,17 +65,20 @@ export class LocalLoginProof {
   }
 
   private async steps(): Promise<ProofOutcome> {
+    this.deps.print(`The proof runs on commit ${await this.commit()}.`);
     await this.refuseOtherContext();
+    await this.refuseExistingNamespace();
     this.started = true;
-    await this.step(1, "install-openbao", () => this.install());
-    await this.step(2, "login-as-bootstrap", () => this.login());
-    await this.step(3, "apply-vault-stack", () => this.stack());
+    await this.step(1, "make-seal-key", () => this.makeSealKey());
+    await this.step(2, "install-openbao", () => this.install());
+    await this.step(3, "login-as-bootstrap", () => this.login());
+    await this.step(4, "apply-vault-stack", () => this.stack());
     if (this.planOnly) {
       return "planned";
     }
-    await this.step(4, "recovery-shares", () => this.recovery());
-    await this.step(5, "remove-login-mount", () => this.removeLogin());
-    await this.step(6, "restart-openbao", () =>
+    await this.step(5, "recovery-shares", () => this.recovery());
+    await this.step(6, "remove-login-mount", () => this.removeLogin());
+    await this.step(7, "restart-openbao", () =>
       restartOpenBao(this.calls, this.deps.sleep),
     );
     return "applied";
@@ -98,6 +98,12 @@ export class LocalLoginProof {
     }
   }
 
+  private async commit(): Promise<string> {
+    return (
+      await this.calls.call("rev-parse", "git", ["rev-parse", "HEAD"])
+    ).trim();
+  }
+
   private async refuseOtherContext(): Promise<void> {
     const current = (
       await this.calls.call("config current-context", "kubectl", [
@@ -112,7 +118,7 @@ export class LocalLoginProof {
     }
   }
 
-  private async install(): Promise<string> {
+  private async refuseExistingNamespace(): Promise<void> {
     const existing = await this.calls.kubectl("get namespace", [
       "get",
       "namespace",
@@ -126,8 +132,15 @@ export class LocalLoginProof {
         `The namespace ${proofNamespace} already exists in ${proofContext}, so this run would remove a namespace it did not make. Run kubectl --context ${proofContext} delete namespace ${proofNamespace} after you check that nothing uses it, then run the proof again.`,
       );
     }
+  }
+
+  private async makeSealKey(): Promise<string> {
+    await this.seal.make();
+    return "seal key made on the node; mode 0400, owner 100, group 1000; never read";
+  }
+
+  private async install(): Promise<string> {
     this.created = true;
-    await this.deps.prepare();
     await this.calls.helm("upgrade", [
       "upgrade",
       "--install",
@@ -147,7 +160,7 @@ export class LocalLoginProof {
       "10m",
       ...installValues.flatMap((file) => [
         "--values",
-        join(this.deps.root, file),
+        `${this.deps.root}/${file}`,
       ]),
     ]);
     return `installed; ${await this.auditLines()}`;
@@ -155,15 +168,15 @@ export class LocalLoginProof {
 
   private async auditLines(): Promise<string> {
     const result = await this.calls.podRun(
-      "test -s /openbao/audit/audit.log && wc -l < /openbao/audit/audit.log",
+      `test -s ${auditLog} && wc -l < ${auditLog}`,
     );
     const lines = Number(result.stdout.trim());
     if (result.code !== 0 || !Number.isInteger(lines) || lines < 1) {
       throw new Error(
-        "the audit device is off: /openbao/audit/audit.log is missing or empty. Check the audit block of the local server configuration",
+        `the audit device is off: ${auditLog} is missing or empty. Check that the audit device ${auditDevice} is set in the audit block of the local server configuration`,
       );
     }
-    return `audit device on, ${lines} lines written`;
+    return `audit device ${auditDevice} on, ${lines} lines written`;
   }
 
   private async login(): Promise<string> {
@@ -245,42 +258,34 @@ export class LocalLoginProof {
 
   private async wayBack(): Promise<void> {
     const removed: string[] = [];
-    try {
-      if (this.created) {
-        await this.removeRelease();
-        await this.calls.kubectl("delete namespace", [
-          "delete",
-          "namespace",
-          proofNamespace,
-          "--ignore-not-found",
-          "--wait=true",
-          "--timeout=10m",
-        ]);
-        removed.push(`release ${proofRelease}`, `namespace ${proofNamespace}`);
+    const failures: unknown[] = [];
+    const undo = async (
+      label: string,
+      action: () => Promise<void>,
+    ): Promise<void> => {
+      try {
+        await action();
+        removed.push(label);
+      } catch (error) {
+        failures.push(error);
       }
-      await this.deps.remove(this.deps.workdir);
-      removed.push("state directory");
-      if (this.started) {
-        this.deps.print(`step 7 way-back: removed ${removed.join(", ")}`);
-      }
-    } catch (error) {
-      this.deps.print(`step 7 way-back: failed, ${reasonOf(error)}`);
-      throw error;
+    };
+    if (this.created) {
+      await undo(`release ${proofRelease}`, () => removeRelease(this.calls));
+      await undo(`namespace ${proofNamespace}`, () =>
+        deleteNamespace(this.calls),
+      );
     }
-  }
-
-  private async removeRelease(): Promise<void> {
-    const result = await this.calls.raw("helm", [
-      "uninstall",
-      proofRelease,
-      "--namespace",
-      proofNamespace,
-      "--kube-context",
-      proofContext,
-      "--wait",
-    ]);
-    if (result.code !== 0 && !/not found/.test(result.stderr)) {
-      throw new Error(`helm uninstall failed with exit code ${result.code}`);
+    if (this.seal.owned) {
+      await undo(`seal key on ${sealNode}`, () => this.seal.remove());
+    }
+    await undo("state directory", () => this.deps.remove(this.deps.workdir));
+    if (failures.length > 0) {
+      this.deps.print(`step 8 way-back: failed, ${reasonOf(failures[0])}`);
+      throw failures[0];
+    }
+    if (this.started) {
+      this.deps.print(`step 8 way-back: removed ${removed.join(", ")}`);
     }
   }
 }

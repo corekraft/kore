@@ -3,7 +3,13 @@ export const proofNamespace = "openbao";
 export const proofService = "openbao";
 export const proofPod = "openbao-0";
 export const proofRelease = "openbao";
-export const sealSecret = "openbao-seal";
+export const sealNode = "k3d-kore-local-server-0";
+export const sealDirectory = "/run/kore/openbao";
+export const sealFile = "static-seal.key";
+export const sealPath = `${sealDirectory}/${sealFile}`;
+export const sealOwner = "100:1000";
+export const auditDevice = "file";
+export const auditLog = "/openbao/audit/audit.log";
 export const loginMount = "bootstrap";
 export const loginRole = "bootstrap";
 export const loginAccount = "openbao-bootstrap";
@@ -13,7 +19,6 @@ export const recoveryShares = 5;
 export const recoveryThreshold = 3;
 export const vaultPort = 18200;
 export const stackDirectory = "infra/tofu/stacks/openbao-vault";
-export const proofFlags = ["openbao", "openbao-operator-login"] as const;
 export const chart = {
   repository: "https://openbao.github.io/openbao-helm",
   name: "openbao",
