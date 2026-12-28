@@ -32,16 +32,9 @@ internal const val REGISTRATION_PATH = "/api/registration/subjects"
 
 private val settingsLog = LoggerFactory.getLogger("dev.kore.bff.registration.Settings")
 
-private fun addressOf(text: String): URI? =
-    try {
-        URI.create(text)
-    } catch (_: IllegalArgumentException) {
-        null
-    }
-
 fun registrationCredentialFrom(settings: RegistrationSettings): RegistrationCredentialCheck {
     val issuer = settings.issuer?.takeIf { it.isNotBlank() }
-    val address = settings.keySetUrl?.let(::addressOf)
+    val address = settings.keySetUrl?.let { runCatching { URI.create(it) }.getOrNull() }
     val problem =
         when {
             issuer == null -> {

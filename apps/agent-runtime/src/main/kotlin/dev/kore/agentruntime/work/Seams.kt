@@ -11,6 +11,8 @@ class TicketSource(
 
 fun interface TicketSources {
     fun read(ticket: Int): TicketSource
+
+    fun readFromTicketFiles(ticket: Int): TicketSource = read(ticket)
 }
 
 class TicketNotUsable : RuntimeException()
@@ -19,7 +21,7 @@ class OwnerLoginNotSet : RuntimeException()
 
 class SourceUnreadable(message: String? = null, val retry: Boolean = true) : RuntimeException(message)
 
-class SourceTooLarge : RuntimeException()
+class SourceTooLarge(val files: Boolean = false) : RuntimeException()
 
 sealed interface RelayState {
     data object Working : RelayState
@@ -64,12 +66,14 @@ data class WorkStatus(
     val state: WorkState,
     val code: String?,
     val digest: String?,
+    val path: String? = null,
 )
 
 interface TicketWork {
     fun call(
         sandbox: String,
         ticket: Int,
+        files: Boolean = false,
         furtherTickets: Boolean = false,
     ): WorkStatus
 

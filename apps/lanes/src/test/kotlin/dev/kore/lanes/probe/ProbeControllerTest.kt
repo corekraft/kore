@@ -26,7 +26,7 @@ class ProbeControllerTest {
     @Test
     fun `answers 200 when the flag is on and the gate admits the call`() {
         val controller = ProbeController(gate) { flagName -> flagName == "lanes-claims" }
-        given(gate.check(null, "read")).willReturn(GateVerdict.Admitted)
+        given(gate.check(null, "read")).willReturn(GateVerdict.Admitted("caller"))
 
         val response = controller.read(null)
 
