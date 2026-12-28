@@ -1667,6 +1667,11 @@
       "home": "agent-runtime",
       "why": "Decides the kore-local settings of Agent Substrate and agent-runtime, which the agent-runtime domain runs.",
     },
+  "0447":
+    {
+      "home": "agent-runtime",
+      "why": "Lets a start of an unmarked agent sandbox take a ticket, a brief and a state behind a flag that is off, and leaves the rules of the first ticket of a marked agent sandbox unchanged.",
+    },
   "0449":
     {
       "home": "platform",

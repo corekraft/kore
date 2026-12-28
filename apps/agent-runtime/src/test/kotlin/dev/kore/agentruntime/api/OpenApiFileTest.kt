@@ -53,6 +53,15 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the answer 502 of the start names FILES_NOT_WRITTEN and says what retry means for it`() {
+        val description = start().path("responses").path("502").path("description").asString()
+
+        assertTrue("FILES_NOT_WRITTEN" in description, "The answer 502 does not name FILES_NOT_WRITTEN: $description")
+        assertTrue("retry is true" in description, "The answer 502 does not say when retry is true: $description")
+        assertTrue("retry is false" in description, "The answer 502 does not say when retry is false: $description")
+    }
+
+    @Test
     fun `the route POST work of a marked agent sandbox answers four fields and an optional path, and takes the ticket only`() {
         val route = file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")
         val request = route.path("requestBody").path("content").path("application/json").path("schema")
