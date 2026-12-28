@@ -291,3 +291,31 @@ test("a client without disabled renders enabled true", async () => {
   const [client] = await twoClientDocuments();
   assert.equal(fieldOf(client!, "enabled"), "true");
 });
+
+test("each agent client reads its client secret through an ExternalSecret from the keycloak-secrets store, and the render holds no secret value", async () => {
+  const rendered = await renderWith(twoRoles);
+  const externalSecrets = documentsOf(rendered, "ExternalSecret");
+  assert.equal(externalSecrets.length, 2);
+  for (const document of externalSecrets) {
+    const secretName = objectNameOf(document);
+    const clientName = secretName?.replace(/-oidc$/, "");
+    assert.match(document, /apiVersion: external-secrets\.io\/v1/);
+    assert.match(document, /kind: SecretStore\n\s+name: keycloak-secrets/);
+    assert.match(document, new RegExp(`target:\\n\\s+name: ${secretName}\\n`));
+    assert.match(document, /creationPolicy: Owner/);
+    assert.match(document, /deletionPolicy: Delete/);
+    assert.match(document, /refreshInterval: 1m/);
+    assert.match(document, /secretKey: client-secret/);
+    assert.match(
+      document,
+      new RegExp(
+        `key: "keycloak/agent-clients/${clientName}"\\n\\s+property: value`,
+      ),
+    );
+  }
+  assert.doesNotMatch(rendered, /^\s+client-secret: /m);
+});
+
+test("with agentClients off the render holds no ExternalSecret", async () => {
+  assert.deepEqual(documentsOf(await render(), "ExternalSecret"), []);
+});
