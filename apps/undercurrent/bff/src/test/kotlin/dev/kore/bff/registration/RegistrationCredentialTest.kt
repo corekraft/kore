@@ -1,5 +1,6 @@
 package dev.kore.bff.registration
 
+import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
@@ -16,6 +17,7 @@ import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.net.InetSocketAddress
@@ -68,12 +70,19 @@ private fun bearer(token: String): String = "Bearer $token"
 private const val LOOPBACK_HOST = "127.0.0.1"
 private const val KEY_SET_PATH = "/keys"
 
-private fun acceptsThroughSettings(
+private const val SETTINGS_LOGGER = "dev.kore.bff.registration.Settings"
+
+private class SettingsOutcome(
+    val accepted: Boolean,
+    val events: List<ILoggingEvent>,
+) {
+    fun loggedText(): String = events.joinToString("\n") { it.formattedMessage }
+}
+
+private fun <T> servingKeySet(
     keys: JWKSet,
-    issuer: String?,
-    allowed: Set<String>,
-    token: String,
-): Boolean {
+    block: (keySetUrl: String) -> T,
+): T {
     val server = HttpServer.create(InetSocketAddress(LOOPBACK_HOST, 0), 0)
     server.createContext(KEY_SET_PATH) { exchange ->
         val body = keys.toString().toByteArray()
@@ -82,16 +91,62 @@ private fun acceptsThroughSettings(
     }
     server.start()
     try {
-        val settings =
-            RegistrationSettings(
-                issuer = issuer,
-                keySetUrl = "http://$LOOPBACK_HOST:${server.address.port}$KEY_SET_PATH",
-                allowedSubjects = allowed,
-            )
-        return registrationCredentialFrom(settings).accepts(bearer(token))
+        return block("http://$LOOPBACK_HOST:${server.address.port}$KEY_SET_PATH")
     } finally {
         server.stop(0)
     }
+}
+
+private fun acceptsThroughSettings(
+    keys: JWKSet,
+    issuer: String?,
+    allowed: Set<String>,
+    token: String,
+): Boolean =
+    servingKeySet(keys) { keySetUrl ->
+        val settings =
+            RegistrationSettings(
+                issuer = issuer,
+                keySetUrl = keySetUrl,
+                allowedSubjects = allowed,
+            )
+        registrationCredentialFrom(settings).accepts(bearer(token))
+    }
+
+private fun decideThroughSettings(
+    issuer: String?,
+    keySetUrl: String?,
+    allowed: Set<String>,
+    token: String,
+): SettingsOutcome {
+    val settingsLog = LoggerFactory.getLogger(SETTINGS_LOGGER) as Logger
+    val appender = ListAppender<ILoggingEvent>().apply { start() }
+    settingsLog.addAppender(appender)
+    try {
+        val settings =
+            RegistrationSettings(
+                issuer = issuer,
+                keySetUrl = keySetUrl,
+                allowedSubjects = allowed,
+            )
+        val accepted = registrationCredentialFrom(settings).accepts(bearer(token))
+        return SettingsOutcome(accepted, appender.list.toList())
+    } finally {
+        settingsLog.detachAppender(appender)
+    }
+}
+
+private fun assertNoTokenPartLogged(
+    token: String,
+    events: List<ILoggingEvent>,
+) {
+    val logged = events.map { it.formattedMessage }
+    token
+        .split(".")
+        .filter { it.isNotEmpty() }
+        .forEach { segment ->
+            logged.any { it.contains(segment) } shouldBe false
+        }
 }
 
 private fun checkServing(
@@ -224,6 +279,65 @@ class RegistrationCredentialTest :
             it("refuses a valid token when the issuer setting is blank") {
                 val token = signedWith(key, claims())
                 acceptsThroughSettings(keys, "   ", ALLOWED, token) shouldBe false
+            }
+
+            it("refuses a valid token when the issuer setting is missing and logs its name") {
+                val token = signedWith(key, claims())
+                val outcome =
+                    servingKeySet(keys) { url -> decideThroughSettings(null, url, ALLOWED, token) }
+                outcome.accepted shouldBe false
+                outcome.loggedText() shouldContain "UNDERCURRENT_REGISTRATION_ISSUER"
+                assertNoTokenPartLogged(token, outcome.events)
+            }
+
+            it("refuses a valid token when the issuer setting is blank and logs its name") {
+                val token = signedWith(key, claims())
+                val outcome =
+                    servingKeySet(keys) { url -> decideThroughSettings("   ", url, ALLOWED, token) }
+                outcome.accepted shouldBe false
+                outcome.loggedText() shouldContain "UNDERCURRENT_REGISTRATION_ISSUER"
+                assertNoTokenPartLogged(token, outcome.events)
+            }
+
+            it("refuses a valid token when the subjects setting is empty and logs its name") {
+                val token = signedWith(key, claims())
+                val outcome =
+                    servingKeySet(keys) { url ->
+                        decideThroughSettings(ISSUER, url, emptySet(), token)
+                    }
+                outcome.accepted shouldBe false
+                outcome.loggedText() shouldContain "UNDERCURRENT_REGISTRATION_SUBJECTS"
+                assertNoTokenPartLogged(token, outcome.events)
+            }
+
+            it("refuses a valid token when the key set setting is missing and logs its name") {
+                val token = signedWith(key, claims())
+                val outcome = decideThroughSettings(ISSUER, null, ALLOWED, token)
+                outcome.accepted shouldBe false
+                outcome.loggedText() shouldContain "UNDERCURRENT_REGISTRATION_JWKS"
+                assertNoTokenPartLogged(token, outcome.events)
+            }
+
+            it(
+                "refuses a valid token when the key set address is plain http on a host that is not loopback and logs its name"
+            ) {
+                val token = signedWith(key, claims())
+                val outcome =
+                    decideThroughSettings(ISSUER, "http://10.0.0.5/keys", ALLOWED, token)
+                outcome.accepted shouldBe false
+                outcome.loggedText() shouldContain "UNDERCURRENT_REGISTRATION_JWKS"
+                assertNoTokenPartLogged(token, outcome.events)
+            }
+
+            it(
+                "accepts a valid token with complete settings and logs no warning from the settings"
+            ) {
+                val token = signedWith(key, claims())
+                val outcome =
+                    servingKeySet(keys) { url -> decideThroughSettings(ISSUER, url, ALLOWED, token) }
+                outcome.accepted shouldBe true
+                outcome.events.any { it.level == Level.WARN } shouldBe false
+                assertNoTokenPartLogged(token, outcome.events)
             }
 
             it("logs no part of a refused token") {
