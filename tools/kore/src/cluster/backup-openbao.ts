@@ -136,6 +136,9 @@ function answersFrom(address: string) {
       try {
         return await call();
       } catch (error) {
+        if (error instanceof Error && error.name === "OpenBaoCaFileError") {
+          throw error;
+        }
         throw new Error(
           `OpenBao did not answer the ${step} at ${address} (${causeOf(error, secrets)}); ${NEXT_STEP}; ${STORED}`,
         );

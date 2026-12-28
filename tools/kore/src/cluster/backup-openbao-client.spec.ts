@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { openbaoClient } from "./backup-openbao.js";
+import { OpenBaoCaFileError } from "./backup-openbao-tls.js";
 
 const SNAPSHOT = Buffer.from("raft snapshot bytes");
 const TOKEN = ["hvs", "fake-client-token"].join(".");
@@ -174,6 +175,18 @@ test("a transport error that echoes the token of the snapshot read names no toke
     `OpenBao did not answer the Raft snapshot read at ${ADDRESS} (socket reset while sending <redacted>); ${ACTION}; ${STORED}`,
   );
   expect(message).not.toContain(TOKEN);
+});
+
+test("a CA file the job cannot read reaches the caller unchanged, and is not reported as a failed OpenBao answer", async () => {
+  const refusal = new OpenBaoCaFileError(
+    "KORE_OPENBAO_CA_FILE names the CA file /ca.crt, which the job cannot read (ENOENT): mount a readable CA file of the OpenBao listener there, then run the snapshot again; the job stored nothing",
+  );
+  const fetch = vi.fn(async () => {
+    throw refusal;
+  });
+  await expect(
+    clientWith(fetch).login(JWT, "kore-openbao-snapshot"),
+  ).rejects.toBe(refusal);
 });
 
 test("the server version is the one the seal status reports, read without a token", async () => {

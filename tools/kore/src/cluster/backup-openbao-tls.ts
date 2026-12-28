@@ -21,10 +21,39 @@ export function openbaoFetchFor(
   return trustingFetch(caFile);
 }
 
+export class OpenBaoCaFileError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "OpenBaoCaFileError";
+  }
+}
+
+function readCaFile(caFile: string): string {
+  try {
+    return readFileSync(caFile, "utf8");
+  } catch (error) {
+    throw new OpenBaoCaFileError(
+      `${openbaoCaVariable} names the CA file ${caFile}, which the job cannot read (${codeOf(error)}): mount a readable CA file of the OpenBao listener there, then run the snapshot again; the job stored nothing`,
+    );
+  }
+}
+
+function codeOf(error: unknown): string {
+  return error instanceof Error && "code" in error
+    ? String(error.code)
+    : "no error code";
+}
+
 export function trustingFetch(caFile: string): Fetch {
   return (input, init) =>
     new Promise<Response>((resolve, reject) => {
-      const ca = readFileSync(caFile, "utf8");
+      let ca: string;
+      try {
+        ca = readCaFile(caFile);
+      } catch (error) {
+        reject(error);
+        return;
+      }
       const headers = init?.headers as Record<string, string> | undefined;
       const req = request(
         new URL(input instanceof Request ? input.url : String(input)),

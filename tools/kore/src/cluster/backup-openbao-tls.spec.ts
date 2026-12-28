@@ -1,6 +1,10 @@
 import { Readable } from "node:stream";
 import { expect, test, vi } from "vitest";
-import { openbaoFetchFor, trustingFetch } from "./backup-openbao-tls.js";
+import {
+  openbaoFetchFor,
+  OpenBaoCaFileError,
+  trustingFetch,
+} from "./backup-openbao-tls.js";
 
 const https = vi.hoisted(() => ({ request: vi.fn() }));
 const files = vi.hoisted(() => ({ readFileSync: vi.fn() }));
@@ -101,6 +105,22 @@ test("an https address is read through the CA file the environment names", async
 
 test("a plain http address takes the default transport, with no CA file", () => {
   expect(openbaoFetchFor("http://openbao.example:8200", {})).toBeUndefined();
+});
+
+test("a CA file the job cannot read is refused with its own message, naming the file, the variable and the fix, and the job stores nothing", async () => {
+  files.readFileSync.mockImplementationOnce(() => {
+    throw Object.assign(new Error("ENOENT: no such file or directory"), {
+      code: "ENOENT",
+    });
+  });
+  const failure: unknown = await trustingFetch(CA_FILE)(URL).catch(
+    (caught: unknown) => caught,
+  );
+  expect(failure).toBeInstanceOf(OpenBaoCaFileError);
+  expect((failure as Error).message).toBe(
+    `KORE_OPENBAO_CA_FILE names the CA file ${CA_FILE}, which the job cannot read (ENOENT): mount a readable CA file of the OpenBao listener there, then run the snapshot again; the job stored nothing`,
+  );
+  expect(https.request).not.toHaveBeenCalled();
 });
 
 test("a redirect is refused when the call says redirect error, so the token never follows it", async () => {
