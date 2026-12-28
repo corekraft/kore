@@ -90,6 +90,8 @@ This refinement adds objects to the stack for the sign-in test user. It does not
   - The role `kore-signin-test-sweeper` binds the ServiceAccount `signin-test-sweeper` and takes the policy `kore-signin-test-sweeper`. The policy deletes `secret/metadata/kore-signin-test/signin-test-password` and nothing else.
 - Both sign-in policies and the `kore-suborgs` policy grant the token self rights: `auth/token/lookup-self` with `read`, and `auth/token/revoke-self` with `update`. A caller can read and revoke only its own token.
 - The reason for the sign-in roles is that the job writes the sign-in test password and the sweeper deletes its metadata. The reason for the token self rights on `kore-suborgs` is that External Secrets looks up and revokes its own token.
+- Both sign-in roles set `token_no_default_policy = true`, so their tokens carry no `default` policy. For that reason each sign-in policy grants `lookup-self` and `revoke-self` itself.
+- The sign-in test job and the sign-in test sweeper will use these roles. Today the password is a Kubernetes Secret named `signin-test-password` in the namespace `kore-signin-test`. The job creates it, and the sweeper deletes it.
 
 ### Consequences
 
