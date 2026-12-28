@@ -14,6 +14,7 @@ const IDENTITY_TRAILER = /^Identity-test:[ \t]*(\S+)[ \t]*$/im;
 const TEST_FILE = [
   /(^|\/)(tests?|__tests__)\//,
   /\.(spec|test)\.[cm]?[jt]sx?$/,
+  /(^|\/)test_[^/]+\.py$/,
 ];
 const TEST_OR_DOC = [...TEST_FILE, /\.md$/i, /^docs\//];
 const WORKFLOW_PATH = ".github/";

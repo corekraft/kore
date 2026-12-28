@@ -94,7 +94,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
-            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again.",
+            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again. FILES_NOT_WRITTEN: a file of the start with work is not written, and the message names the file. detail.id names the agent sandbox. If retry is true, the agent sandbox is ended, and the start may be sent again with a new Idempotency-Key. If retry is false, the agent sandbox is kept: stop it with DELETE /api/v1/agent-sandboxes/{id}, then send the start again with a new Idempotency-Key.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -348,8 +348,17 @@
     "/api/v1/agent-sandboxes/{id}/work": {
       "post": {
         "operationId": "sendTicketToAgentSandbox",
-        "summary": "Send one ticket to a held marked agent sandbox. Only the person to whom the agent sandbox belongs may, with their own sign-in.",
-        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "summary": "Send one ticket to a held marked agent sandbox. Only the person to whom the agent sandbox belongs may, with their own sign-in. The client that a consent names gives under the consent, and sends the header Idempotency-Key with each give.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Required for a client that a consent names: the request id of the give. The same key repeats a give and counts once.",
+            "schema": { "type": "string" }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -358,7 +367,14 @@
                 "type": "object",
                 "required": ["ticket"],
                 "additionalProperties": false,
-                "properties": { "ticket": { "type": "integer", "minimum": 1 } }
+                "properties": {
+                  "ticket": { "type": "integer", "minimum": 1 },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "Required for a client that a consent names: the lower-case hexadecimal SHA-256 of the title, one newline and the body of the ticket, as Lanes picked it."
+                  }
+                }
               }
             }
           }
@@ -387,7 +403,7 @@
             }
           },
           "400": {
-            "description": "FIELD_INVALID: the body holds another field, or ticket is not a positive whole number.",
+            "description": "FIELD_INVALID: the body holds another field, ticket is not a positive whole number, or a client that a consent names sends no sha256 that is a lower-case hexadecimal SHA-256.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "401": {
@@ -395,7 +411,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the agent sandbox has no mark. NOT_THE_HOLDER: the caller does not hold the agent sandbox.",
+            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the agent sandbox has no mark. NOT_THE_HOLDER: the caller does not hold the agent sandbox. CONSENT_REFUSED: a client that a consent names is refused by the consent: the consent does not name the sandbox or its holder, the consent is stopped, the flag agent-runtime.ticket-work-lanes is off, the caller is not a client that a consent names, the consent is not started yet, the consent has ended, the ticket limit of the consent is reached, the request id was used for another ticket, the count file of the consent is missing, the count file or the stop file of the consent cannot be read, or the ticket is held by the sandbox but was not given under the consent. TICKET_NOT_IN_QUEUE: the ticket has no label of the queue of the consent. TICKET_TEXT_CHANGED: the sha256 of the give differs from the text of the ticket, so the text changed after the pick.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -424,6 +440,104 @@
           },
           "503": {
             "description": "WORK_OWNER: the service has no owner login, so it refuses the ticket of a person. The file owner-login of the ConfigMap agent-runtime-person names the owner; set it, then restart the service. KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      },
+      "get": {
+        "operationId": "getTicketStateOfAgentSandbox",
+        "summary": "Read the state of one ticket in a held marked agent sandbox. Only a client that a consent names may, for the sandbox that the consent names.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "ticket", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The state of the ticket, in the same form as the answer of the give.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ticket", "state", "code", "digest"],
+                  "properties": {
+                    "ticket": { "type": "integer" },
+                    "state": { "type": "string", "enum": ["working", "waiting", "checked", "refused", "failed"] },
+                    "code": { "type": ["string", "null"] },
+                    "digest": { "type": ["string", "null"] },
+                    "path": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, or a claim is missing.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "CONSENT_REFUSED: the consent does not name the sandbox or its holder, the consent is stopped, the flag agent-runtime.ticket-work-lanes is off, the caller is not a client that a consent names, the count file or the stop file of the consent cannot be read, or the ticket was not given under this consent, or the sandbox holds the ticket from outside the consent.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "404": {
+            "description": "WORK_OFF: the flag agent-runtime.ticket-work is off or cannot be read. SANDBOX_NOT_FOUND: no agent sandbox with this id. WORK_NOT_STARTED: no ticket was started in this agent sandbox.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "WORK_NOT_HELD: the agent sandbox holds the state of another ticket now, so it no longer shows the state of this one. The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox ended because it expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "WORK_RELAY: the relay to the agent sandbox failed while the state of a work that is not settled was read, so the state is not shown. Send the same call again: it reads the state of the work and starts no second work. ACTION_FAILED: the service could not read the agent sandbox. When retry is true, send the call again. When retry is false, the message says what to do next.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "400": {
+            "description": "FIELD_INVALID: the query parameter ticket is missing or is not a positive whole number.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "500": {
+            "description": "WORK_RECORD: the work record is corrupted, and retry is false. The owner of agent-runtime must repair or remove it.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/consents/{number}/stop": {
+      "post": {
+        "operationId": "stopConsent",
+        "summary": "Stop a consent. Only the person who gave the consent may, with their own sign-in. The stop stays on the volume: each later call of the client that the consent names is refused, also after a restart. A give that already runs goes on to its end.",
+        "parameters": [{ "name": "number", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+        "responses": {
+          "200": {
+            "description": "The consent is stopped.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["number", "state"],
+                  "additionalProperties": false,
+                  "properties": { "number": { "type": "integer" }, "state": { "type": "string", "enum": ["stopped"] } }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, or a claim is missing.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "CONSENT_REFUSED: the caller is not the person who gave the consent, no consent is configured, or the number is not the number of the consent. CONSENT_REFUSED: the stop file cannot be checked. Nothing is written, so this call does not stop the consent, and each call of the consent is refused until the file can be read; send the stop again then. CONSENT_REFUSED: the stop file is written, but the count file cannot be read, so the stop mark is not in it. The consent is stopped and each call of it is refused. Of these causes, only this one leaves the consent stopped. Sending the stop again does not help until the owner repairs the count file. PERSON_REFUSED: the token is of a person other than the one named.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -524,7 +638,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the person reads only a marked agent sandbox. NOT_THE_HOLDER: the caller does not hold an unmarked agent sandbox.",
+            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the person reads only a marked agent sandbox. NOT_THE_HOLDER: the caller does not hold an unmarked agent sandbox. CONSENT_REFUSED: a client that a consent names may take only the result of a ticket that it gave under this consent, and the consent is refused by its sandbox, holder, flag, stop or client, or the count file or the stop file of the consent cannot be read.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -663,6 +777,17 @@
             "type": "boolean",
             "default": false,
             "description": "Marks the agent sandbox for sign-in. No call removes the mark, and the service does not suspend a marked agent sandbox."
+          },
+          "work": {
+            "type": "object",
+            "description": "Needs the flag agent-runtime.start-with-work on, and signIn false. The service reads the ticket, then writes three files into the new agent sandbox: ~/start/ticket.md (the title and the body of the ticket), ~/start/brief.md and ~/start/state.md. A caller reads them with POST .../commands. A repeat of the start with the same Idempotency-Key gives the same agent sandbox and writes no file again. The text of the brief and the state is not logged, and no secret may be in it.",
+            "required": ["ticket", "brief"],
+            "additionalProperties": false,
+            "properties": {
+              "ticket": { "type": "integer", "minimum": 1, "maximum": 2147483647, "description": "The number of the ticket. Its title and body are written to ~/start/ticket.md." },
+              "brief": { "type": "string", "description": "The text of the brief, at most 32768 bytes in UTF-8, written to ~/start/brief.md." },
+              "state": { "type": "string", "description": "The state of an earlier work, at most 32768 bytes in UTF-8, written to ~/start/state.md. Leave it out to write an empty file." }
+            }
           },
           "preset": { "type": "string", "description": "The name of a tested shape: writer-4gi. Send preset or shape, not both." },
           "shape": { "$ref": "#/components/schemas/WorkloadShape", "description": "Send preset or shape, not both." },

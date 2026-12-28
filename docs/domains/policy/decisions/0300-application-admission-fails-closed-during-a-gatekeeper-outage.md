@@ -2,7 +2,7 @@
 status: accepted
 summary: When Gatekeeper is down, the application admission gate refuses application creates, updates and namespace activations while running pods keep serving, and the gate moves to deny one environment at a time, local, nonprod, then prod.
 date: 2026-12-17
-last-verified: 2026-12-17
+last-verified: 2026-12-28
 ---
 
 # ADR 0300: Application admission fails closed during a Gatekeeper outage
@@ -42,6 +42,8 @@ Owner-main decided this on 2026-12-17 (issue 6301); the owner approved this char
 - With more than one Gatekeeper replica, the webhook refuses only when no replica answers. The repository sets no replica count. The live proof for each environment reads the upstream default for the pinned Gatekeeper version first.
 
 ## Related issues
+
+Refined by [A rule in observe refuses nothing, and a gate's outage refusal of a whole namespace belongs to the gate](0312-a-rule-in-observe-refuses-nothing-and-a-gate-s-outage-refusal-of-a-whole-namespace-belongs-to-the-gate.md).
 
 | Role | Issue |
 |---|---|

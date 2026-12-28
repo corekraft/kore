@@ -49,11 +49,33 @@ class FlagManifestTest {
     }
 
     @Test
+    fun `flags yaml declares the flag of the ticket work of Lanes under a consent, and it is off`() {
+        val manifest = FlagManifest.bundled()
+
+        assertTrue(TICKET_WORK_LANES in manifest.names)
+        assertFalse(manifest.isOn(TICKET_WORK_LANES, "agent-nonprod-lane"))
+    }
+
+    @Test
     fun `flags yaml declares the flag of the key set time limit, and it is off`() {
         val manifest = FlagManifest.bundled()
 
         assertTrue(KEY_SET_TIME_LIMIT in manifest.names)
         assertFalse(manifest.isOn(KEY_SET_TIME_LIMIT, "cluster"))
+    }
+
+    @Test
+    fun `flags yaml declares the flag of the transcript volume once, and it is off`() {
+        val name = "agent-runtime.transcript-volume"
+        val manifest = FlagManifest.bundled()
+        val text = checkNotNull(FlagManifest::class.java.getResource("/flags.yaml")) { "flags.yaml is not on the classpath." }
+            .readText()
+        val declared = JsonMapper.builder().build().readTree(text).path("flags").values().filter {
+            it.path("name").asString() == name
+        }
+
+        assertEquals(1, declared.size, "flags.yaml declares $name ${declared.size} times. Keep one declaration.")
+        assertFalse(manifest.isOn(name, "kore-nonprod"))
     }
 
     @Test

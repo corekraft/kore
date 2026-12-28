@@ -13,6 +13,7 @@ import java.util.zip.ZipOutputStream
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -99,6 +100,19 @@ class StoredTicketWorkTest {
         }
 
         override fun close(sandbox: String, run: Int) {}
+    }
+
+    @Test
+    fun `answers a call for a ticket the sandbox already holds, and runs neither the admit nor the before-start`() {
+        val stored = work()
+        stored.call("sb", 1234)
+        var hooks = 0
+
+        val status = stored.call("sb", 1234, admit = { hooks += 1 }, beforeStart = { hooks += 1 })
+
+        assertEquals(WorkState.WORKING, status.state)
+        assertEquals(0, hooks, "A ticket the sandbox already holds ran a hook that counts or checks the give.")
+        assertEquals(1, relay.starts.size, "The relay started the ticket twice.")
     }
 
     @Test
@@ -711,6 +725,66 @@ class StoredTicketWorkTest {
         assertThrows<WorkTicketTaken> { furtherWork().call("sb", 1234, furtherTickets = true) }
         assertEquals(WorkState.CHECKED, furtherWork().call("sb", 5678).state)
         assertEquals(listOf(1, 2), runs.starts.map { it.first })
+    }
+
+    @Test
+    fun `the state of a ticket that the work record does not hold refuses with WorkNotHeld, and names the ticket it holds`() {
+        work().call("sb", 1234)
+
+        val failure = assertThrows<WorkNotHeld> { work().state("sb", 5678) }
+
+        assertTrue(checkNotNull(failure.message).contains("1234"), "The message does not name the held ticket: ${failure.message}")
+    }
+
+    @Test
+    fun `the state of a ticket that the work record no longer holds says it is gone, cannot be given again, and names the step that goes on`() {
+        work().call("sb", 1234)
+
+        val message = checkNotNull(assertThrows<WorkNotHeld> { work().state("sb", 5678) }.message)
+
+        assertTrue(message.contains("no longer available"), "The message does not say the state is gone: $message")
+        assertTrue(message.contains("cannot be given again in this sandbox"), "The message does not say the ticket is closed to a give: $message")
+        assertTrue(message.contains("go on with the next ticket of the queue"), "The message names no step that goes on: $message")
+        assertFalse(message.contains("Idempotency-Key"), "The message proposes a give that is always refused: $message")
+        assertFalse(message.contains("Read the state"), "The message proposes a read that is always refused: $message")
+    }
+
+    @Test
+    fun `the state of a confirmed record whose relay forgets the work answers WORK_LOST`() {
+        work().call("sb", 1234)
+        relay.readState = null
+
+        val status = work().state("sb", 1234)
+
+        assertEquals(WorkState.FAILED, status.state)
+        assertEquals("WORK_LOST", status.code)
+    }
+
+    @Test
+    fun `a ticket refused by the admit check starts no work and writes no work record`() {
+        assertThrows<IllegalStateException> {
+            work().call("sb", 1234, admit = { throw IllegalStateException("made-up refusal") })
+        }
+
+        assertEquals(0, relay.starts.size)
+        assertFalse(Files.exists(file("work.json")), "The admit check refused, but a work record was written.")
+    }
+
+    @Test
+    fun `the admit check sees the ticket before the work record is written`() {
+        var seen: TicketSource? = null
+        work().call("sb", 1234, admit = { seen = it })
+
+        assertEquals("Add the note", seen?.title)
+    }
+
+    @Test
+    fun `the current ticket is the ticket of the work record, and null with no record`() {
+        assertNull(work().currentTicket("sb"))
+
+        work().call("sb", 1234)
+
+        assertEquals(1234, work().currentTicket("sb"))
     }
 
     @Test

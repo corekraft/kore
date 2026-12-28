@@ -1,12 +1,10 @@
-export const DAILY_RETENTION = 14;
-
 const BACKUP_NAME = /^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.sql\.age$/;
 
 const DAY_PARTITION = /\/date=\d{4}-\d{2}-\d{2}$/;
 
 export function prunableBackups(
   keys: readonly string[],
-  keep: number = DAILY_RETENTION,
+  keep: number,
 ): string[] {
   const groups = new Map<string, { key: string; stamp: string }[]>();
   for (const key of keys) {
