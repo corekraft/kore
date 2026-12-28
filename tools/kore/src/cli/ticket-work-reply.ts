@@ -27,6 +27,14 @@ const nextSteps: Record<string, string> = {
     "The agent sandbox does not take this ticket. Do what the message of the service says.",
   WORK_TAKEN:
     "The result of this ticket was already taken in the agent sandbox. Run the command with a new ticket number.",
+  WORK_CLOSE_OFF:
+    "The close of a ticket is off in agent-runtime, so nothing was closed. Ask the owner of agent-runtime to turn its flag on.",
+  WORK_RUNS:
+    "The ticket still runs, so the service closes nothing. Read its state with the same ticket number, then close it once it is no longer working.",
+  WORK_RESULT_UNTAKEN:
+    "The checked result of this ticket is not taken yet, so the service closes nothing. Fetch it with GET .../work/result, then close the ticket.",
+  WORK_OTHER_TICKET:
+    "The ticket number is not the one that the work of the agent sandbox holds. Send the ticket number that the last work answer named.",
   WORK_SOURCE: `The service could not read the source of the ticket. ${retryStep}`,
   WORK_SOURCE_SIZE:
     "Do what the message of the service says. If you cannot, the owner of agent-runtime raises the limit or docs/ gets smaller.",

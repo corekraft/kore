@@ -2,7 +2,11 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { CommandContext } from "./context.js";
 import { parseArgs } from "./flags.js";
 import type { JsonReply } from "./login-device-grant.js";
-import { ticketWorkCommand, type TicketWorkDeps } from "./ticket-work.js";
+import {
+  ticketWorkCloseCommand,
+  ticketWorkCommand,
+  type TicketWorkDeps,
+} from "./ticket-work.js";
 import type {
   ServiceHttp,
   ServiceReply,
@@ -219,5 +223,35 @@ describe("kore ticket-work path of a refused result", () => {
     });
     await ticketWorkCommand(context(baseArgs), deps);
     expect(printed).toContain("path: apps/web/src/x.kt");
+  });
+});
+
+describe("kore ticket-work-close call", () => {
+  test("posts the close of the ticket to the route work/close of the agent sandbox, with the token of the sign-in", async () => {
+    const { deps, posted } = fakeDeps({
+      status: 200,
+      body: { ticket: 1234, state: "failed", code: "WORK_EMPTY", digest: null },
+    });
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await ticketWorkCloseCommand(context(baseArgs), deps)).toBe(0);
+    expect(posted).toEqual([
+      {
+        route: "/api/v1/agent-sandboxes/sbx-1/work/close",
+        headers: expect.objectContaining({ authorization: `Bearer ${token}` }),
+      },
+    ]);
+  });
+
+  test("refuses a close that the service answers WORK_RUNS, and names the next step", async () => {
+    const { deps } = fakeDeps({ status: 409, body: { code: "WORK_RUNS" } });
+    await expect(
+      ticketWorkCloseCommand(context(baseArgs), deps),
+    ).rejects.toThrow("The ticket still runs, so the service closes nothing.");
+  });
+
+  test("names kore ticket-work-close in its usage when the sandbox id is missing", async () => {
+    await expect(
+      ticketWorkCloseCommand(context(["--service", service]), fakeDeps().deps),
+    ).rejects.toThrow("kore ticket-work-close <sandbox id> <ticket number>");
   });
 });
