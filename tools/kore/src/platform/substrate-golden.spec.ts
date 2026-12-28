@@ -1,20 +1,19 @@
 import { describe, expect, test, vi } from "vitest";
-import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import {
   goldenBuildNeeded,
   goldenNeedsBuild,
-  kubectlGoldenJobs,
   parseGoldenMarker,
   recordGolden,
   verifyGolden,
   type GoldenJobs,
   type GoldenMarker,
   type GoldenMarkerPorts,
+  type GoldenRun,
+  type JobRun,
 } from "./substrate-golden.js";
 
 const template = "sandbox-0123456789ab";
-const context = "k3d-kore-local";
-const namespace = "ate-system";
+const otherTemplate = "sandbox-fedcba987654";
 
 function markerPorts(read: GoldenMarkerPorts["readMarker"]): GoldenMarkerPorts {
   return { readMarker: vi.fn(read) };
@@ -22,42 +21,16 @@ function markerPorts(read: GoldenMarkerPorts["readMarker"]): GoldenMarkerPorts {
 
 function jobs(overrides: Partial<GoldenJobs> = {}): GoldenJobs {
   return {
+    readRun: vi.fn(async (): Promise<GoldenRun | undefined> => undefined),
+    writeRun: vi.fn(async () => undefined),
     ledgerUris: vi.fn(async () => []),
-    runCronJob: vi.fn(async () => ["result equal"]),
+    runCronJob: vi.fn(async (): Promise<JobRun> => ({
+      succeeded: true,
+      lines: ["result equal"],
+    })),
     writeMarker: vi.fn(async () => undefined),
+    clearRun: vi.fn(async () => undefined),
     ...overrides,
-  };
-}
-
-interface Answer {
-  stdout?: string;
-  stderr?: string;
-  code?: number;
-}
-
-function answering(answers: Record<string, Answer>): Runner & {
-  calls: string[];
-} {
-  const calls: string[] = [];
-  return {
-    calls,
-    run: vi.fn(async (command: string, args: readonly string[]) => {
-      const key = [command, ...args].join(" ");
-      calls.push(key);
-      const answer = answers[key];
-      if (answer === undefined) {
-        throw new Error(`no answer for ${key}`);
-      }
-      const result: RunResult = {
-        stdout: answer.stdout ?? "",
-        stderr: answer.stderr ?? "",
-        code: answer.code ?? 0,
-      };
-      if (result.code !== 0) {
-        throw new CommandError(command, args, result);
-      }
-      return result;
-    }),
   };
 }
 
@@ -67,7 +40,7 @@ describe("goldenBuildNeeded", () => {
   });
 
   test("needs a golden build when the marker names another template", () => {
-    const other: GoldenMarker = { templateName: "sandbox-fedcba987654" };
+    const other: GoldenMarker = { templateName: otherTemplate };
     expect(goldenBuildNeeded(other, template)).toBe(true);
   });
 
@@ -127,16 +100,18 @@ describe("parseGoldenMarker", () => {
 });
 
 describe("recordGolden", () => {
-  test("fails when the ledger holds no snapshot the record did not hold before", async () => {
+  test("fails when the record Job adds no snapshot that the first read did not hold", async () => {
     const golden = jobs({
       ledgerUris: vi.fn(async () => ["s3://b/atespaces/a/tags/old"]),
     });
 
-    await expect(recordGolden(golden)).rejects.toThrow(/did not hold before/);
+    await expect(recordGolden(golden, template)).rejects.toThrow(
+      /did not hold/,
+    );
     expect(golden.runCronJob).toHaveBeenCalledWith("golden-digest-record");
   });
 
-  test("passes when the ledger gains a snapshot the record did not hold before", async () => {
+  test("keeps the first read of the ledger for this template, and passes when the record adds a snapshot", async () => {
     const golden = jobs({
       ledgerUris: vi
         .fn()
@@ -147,111 +122,88 @@ describe("recordGolden", () => {
         ]),
     });
 
-    await expect(recordGolden(golden)).resolves.toBeUndefined();
+    await expect(recordGolden(golden, template)).resolves.toBeUndefined();
+    expect(golden.writeRun).toHaveBeenCalledWith({
+      templateName: template,
+      before: ["s3://b/atespaces/a/tags/old"],
+    });
+  });
+
+  test("a rerun after a failed verify compares with the first read, not with a new one", async () => {
+    const golden = jobs({
+      readRun: vi.fn(async () => ({
+        templateName: template,
+        before: ["s3://b/atespaces/a/tags/old"],
+      })),
+      ledgerUris: vi.fn(async () => [
+        "s3://b/atespaces/a/tags/old",
+        "s3://b/atespaces/a/tags/new",
+      ]),
+    });
+
+    await expect(recordGolden(golden, template)).resolves.toBeUndefined();
+    expect(golden.writeRun).not.toHaveBeenCalled();
+  });
+
+  test("a first read for another template starts a new first read", async () => {
+    const golden = jobs({
+      readRun: vi.fn(async () => ({
+        templateName: otherTemplate,
+        before: ["s3://b/atespaces/a/tags/stale"],
+      })),
+      ledgerUris: vi.fn(async () => ["s3://b/atespaces/a/tags/current"]),
+    });
+
+    await expect(recordGolden(golden, template)).rejects.toThrow(
+      /did not hold/,
+    );
+    expect(golden.writeRun).toHaveBeenCalledWith({
+      templateName: template,
+      before: ["s3://b/atespaces/a/tags/current"],
+    });
+  });
+
+  test("a record Job that failed ends red, and the message names its last line", async () => {
+    const golden = jobs({
+      runCronJob: vi.fn(async () => ({
+        succeeded: false,
+        lines: ["Cannot reach the store"],
+      })),
+    });
+
+    await expect(recordGolden(golden, template)).rejects.toThrow(
+      /Cannot reach the store/,
+    );
   });
 });
 
 describe("verifyGolden", () => {
-  test("writes the marker only after verify ends with result equal", async () => {
+  test("writes the marker and clears the run only after verify ends with result equal", async () => {
     const golden = jobs({
-      runCronJob: vi.fn(async () => ["s3://b/x/y/z ok", "result equal"]),
+      runCronJob: vi.fn(async () => ({
+        succeeded: true,
+        lines: ["s3://b/x/y/z ok", "result equal"],
+      })),
     });
 
     await verifyGolden(golden, template);
 
     expect(golden.writeMarker).toHaveBeenCalledWith(template);
+    expect(golden.clearRun).toHaveBeenCalledTimes(1);
   });
 
-  test("writes no marker and names the last line when verify does not end with result equal", async () => {
+  test("writes no marker, keeps the run, and names the last line when verify ends with result different", async () => {
     const golden = jobs({
-      runCronJob: vi.fn(async () => [
-        "tag/object different",
-        "result different",
-      ]),
+      runCronJob: vi.fn(async () => ({
+        succeeded: false,
+        lines: ["tag/object different", "result different"],
+      })),
     });
 
     await expect(verifyGolden(golden, template)).rejects.toThrow(
       /result different/,
     );
     expect(golden.writeMarker).not.toHaveBeenCalled();
-  });
-});
-
-describe("kubectlGoldenJobs", () => {
-  test("reads the snapshot URIs of the ledger from its digests key", async () => {
-    const digests = JSON.stringify({
-      version: 1,
-      snapshots: [{ snapshotUri: "s3://b/atespaces/a/tags/t1" }],
-    });
-    const runner = answering({
-      [`kubectl --context ${context} get configmap golden-snapshot-digests -n ${namespace} -o json`]:
-        { stdout: JSON.stringify({ data: { "digests.json": digests } }) },
-    });
-
-    const golden = kubectlGoldenJobs(
-      { runner, kubeContext: context },
-      namespace,
-    );
-
-    await expect(golden.ledgerUris()).resolves.toEqual([
-      "s3://b/atespaces/a/tags/t1",
-    ]);
-  });
-
-  test("refuses a ledger key that is not JSON, and names the key", async () => {
-    const runner = answering({
-      [`kubectl --context ${context} get configmap golden-snapshot-digests -n ${namespace} -o json`]:
-        { stdout: JSON.stringify({ data: { "digests.json": "{" } }) },
-    });
-
-    const golden = kubectlGoldenJobs(
-      { runner, kubeContext: context },
-      namespace,
-    );
-
-    await expect(golden.ledgerUris()).rejects.toThrow(/digests\.json.*JSON/s);
-  });
-
-  test("runs a Job from the CronJob, waits for it, and returns its log lines", async () => {
-    const jobName = "golden-digest-record-1";
-    const runner = answering({
-      [`kubectl --context ${context} create job ${jobName} --from=cronjob/golden-digest-record -n ${namespace}`]:
-        { stdout: `job.batch/${jobName} created` },
-      [`kubectl --context ${context} wait --for=condition=complete job/${jobName} -n ${namespace} --timeout=900s`]:
-        { stdout: `job.batch/${jobName} condition met` },
-      [`kubectl --context ${context} logs job/${jobName} -n ${namespace}`]: {
-        stdout: "tag/object equal\nresult equal\n",
-      },
-    });
-
-    const golden = kubectlGoldenJobs(
-      { runner, kubeContext: context },
-      namespace,
-      () => 1,
-    );
-
-    await expect(golden.runCronJob("golden-digest-record")).resolves.toEqual([
-      "tag/object equal",
-      "result equal",
-    ]);
-  });
-
-  test("writes the marker by replacing the ConfigMap kore-local-golden-build", async () => {
-    const runner = answering({
-      [`kubectl --context ${context} delete configmap kore-local-golden-build -n ${namespace} --ignore-not-found`]:
-        { stdout: "" },
-      [`kubectl --context ${context} create configmap kore-local-golden-build -n ${namespace} --from-literal=templateName=${template}`]:
-        { stdout: `configmap/kore-local-golden-build created` },
-    });
-
-    const golden = kubectlGoldenJobs(
-      { runner, kubeContext: context },
-      namespace,
-      () => 1,
-    );
-
-    await golden.writeMarker(template);
-
-    expect(runner.calls).toHaveLength(2);
+    expect(golden.clearRun).not.toHaveBeenCalled();
   });
 });

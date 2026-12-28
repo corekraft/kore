@@ -117,20 +117,25 @@ describe("serviceRecords", () => {
   });
 });
 
+const noRecordsClaim = {
+  [claimCommand]: {
+    stderr:
+      'Error from server (NotFound): persistentvolumeclaims "agent-runtime-records" not found',
+    code: 1,
+  },
+};
+const actorsOn = (names: string) => ({
+  [nodesCommand]: {
+    stdout: JSON.stringify({ items: [{ metadata: { name: node } }] }),
+  },
+  [`docker exec ${node} ls -A /var/lib/ate/actors`]: { stdout: names },
+});
+
 describe("clusterConditions for the actors", () => {
-  test("an actor name in the actors directory with no record makes the sign-in condition false", async () => {
+  test("more actor directories than records that are not GONE makes the sign-in condition false", async () => {
     const runner = answering({
-      [claimCommand]: {
-        stderr:
-          'Error from server (NotFound): persistentvolumeclaims "agent-runtime-records" not found',
-        code: 1,
-      },
-      [nodesCommand]: {
-        stdout: JSON.stringify({ items: [{ metadata: { name: node } }] }),
-      },
-      [`docker exec ${node} ls -A /var/lib/ate/actors`]: {
-        stdout: "orphan\n",
-      },
+      ...noRecordsClaim,
+      ...actorsOn("3f9c-uid-a\n7b21-uid-b\n"),
     });
 
     const conditions = clusterConditions(reads(runner), namespace);
@@ -138,7 +143,34 @@ describe("clusterConditions for the actors", () => {
     await expect(conditions["no actor has a sign-in"]()).resolves.toBe(false);
   });
 
-  test("an actor name that has a record does not make the sign-in condition false", async () => {
+  test("an actor directory with no record for it, when the claim is missing, makes the sign-in condition false", async () => {
+    const runner = answering({
+      ...noRecordsClaim,
+      ...actorsOn("3f9c-uid-a\n"),
+    });
+
+    const conditions = clusterConditions(reads(runner), namespace);
+
+    await expect(conditions["no actor has a sign-in"]()).resolves.toBe(false);
+  });
+
+  test("a GONE record does not cover an actor directory", async () => {
+    const runner = answering({
+      [claimCommand]: { stdout: JSON.stringify(claim) },
+      [volumeCommand]: { stdout: JSON.stringify(volume) },
+      [`docker exec ${node} ls -A /data/records`]: { stdout: "gone.json\n" },
+      [`docker exec ${node} cat /data/records/gone.json`]: {
+        stdout: JSON.stringify({ state: "GONE", spec: { signIn: false } }),
+      },
+      ...actorsOn("3f9c-uid-a\n"),
+    });
+
+    const conditions = clusterConditions(reads(runner), namespace);
+
+    await expect(conditions["no actor has a sign-in"]()).resolves.toBe(false);
+  });
+
+  test("one record that is not GONE covers one actor directory, whatever their names are", async () => {
     const runner = answering({
       [claimCommand]: { stdout: JSON.stringify(claim) },
       [volumeCommand]: { stdout: JSON.stringify(volume) },
@@ -146,17 +178,47 @@ describe("clusterConditions for the actors", () => {
       [`docker exec ${node} cat /data/records/held.json`]: {
         stdout: JSON.stringify({ state: "WARM", spec: { signIn: false } }),
       },
+      ...actorsOn("3f9c-uid-a\n"),
+    });
+
+    const conditions = clusterConditions(reads(runner), namespace);
+
+    await expect(conditions["no actor has a sign-in"]()).resolves.toBe(true);
+  });
+
+  test("an actors directory the node says does not exist counts as no actors", async () => {
+    const runner = answering({
+      ...noRecordsClaim,
       [nodesCommand]: {
         stdout: JSON.stringify({ items: [{ metadata: { name: node } }] }),
       },
       [`docker exec ${node} ls -A /var/lib/ate/actors`]: {
-        stdout: "held\n",
+        stderr:
+          "ls: cannot access '/var/lib/ate/actors': No such file or directory",
+        code: 2,
       },
     });
 
     const conditions = clusterConditions(reads(runner), namespace);
 
     await expect(conditions["no actor has a sign-in"]()).resolves.toBe(true);
+  });
+});
+
+describe("serviceRecords when the records directory is missing", () => {
+  test("a bound claim whose records directory the node says does not exist is refused, and the message names the path", async () => {
+    const runner = answering({
+      [claimCommand]: { stdout: JSON.stringify(claim) },
+      [volumeCommand]: { stdout: JSON.stringify(volume) },
+      [`docker exec ${node} ls -A /data/records`]: {
+        stderr: "ls: cannot access '/data/records': No such file or directory",
+        code: 2,
+      },
+    });
+
+    await expect(serviceRecords(reads(runner), namespace)).rejects.toThrow(
+      /\/data\/records.*does not exist/s,
+    );
   });
 });
 

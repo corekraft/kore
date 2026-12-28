@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
+  noMoreActorsThanRecords,
   noSignIn,
-  noUnrecordedActor,
   noneSuspended,
   parseRecordFacts,
   type RecordFacts,
@@ -76,12 +76,16 @@ describe("noneSuspended", () => {
   });
 });
 
-describe("noUnrecordedActor", () => {
-  test("is false when an actor name in the actors directory has no record", () => {
-    expect(noUnrecordedActor(["held", "orphan"], [signedIn])).toBe(false);
+describe("noMoreActorsThanRecords", () => {
+  test("is false when the actor directories outnumber the records that are not GONE", () => {
+    expect(noMoreActorsThanRecords(2, [signedIn, gone])).toBe(false);
   });
 
-  test("is true when every actor name has a record, including a GONE one", () => {
-    expect(noUnrecordedActor(["held", "gone"], [signedIn, gone])).toBe(true);
+  test("is true when the actor directories do not outnumber the records that are not GONE", () => {
+    expect(noMoreActorsThanRecords(1, [signedIn, gone])).toBe(true);
+  });
+
+  test("is true when there are no actor directories", () => {
+    expect(noMoreActorsThanRecords(0, [])).toBe(true);
   });
 });

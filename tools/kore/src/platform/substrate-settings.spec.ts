@@ -3,14 +3,14 @@ import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import {
   configuredSandboxApi,
   readSettings,
-  sandboxOffValuesFile,
+  sandboxApiValuesFile,
   waitForServiceRollout,
 } from "./substrate-settings.js";
 
 const context = "k3d-kore-local";
 const serviceNamespace = "agent-runtime--nonprod";
-const substrateValues = `helm get values kore-agent-substrate --namespace ate-system --kube-context ${context} -o json`;
-const serviceValues = `helm get values kore-agent-runtime --namespace ${serviceNamespace} --kube-context ${context} -o json`;
+const substrateValues = `helm get values kore-agent-substrate --namespace ate-system --kube-context ${context} --all -o json`;
+const serviceValues = `helm get values kore-agent-runtime --namespace ${serviceNamespace} --kube-context ${context} --all -o json`;
 
 function answering(
   answers: Record<string, { stdout?: string; stderr?: string; code?: number }>,
@@ -35,9 +35,15 @@ function answering(
   };
 }
 
-describe("sandboxOffValuesFile", () => {
+describe("sandboxApiValuesFile", () => {
+  test("writes the sandbox API flag as given, and no other key, in the values file", () => {
+    expect(sandboxApiValuesFile(true)).toBe(
+      '{"flags":{"agent-runtime.sandbox-api":true}}',
+    );
+  });
+
   test("turns only the sandbox API flag off in the values file the start passes", () => {
-    expect(sandboxOffValuesFile()).toBe(
+    expect(sandboxApiValuesFile(false)).toBe(
       '{"flags":{"agent-runtime.sandbox-api":false}}',
     );
   });
@@ -103,7 +109,7 @@ describe("readSettings", () => {
 
     await expect(
       readSettings({ runner, kubeContext: context }, serviceNamespace),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/kore-agent-substrate.*ate-system.*not JSON/s);
   });
 });
 

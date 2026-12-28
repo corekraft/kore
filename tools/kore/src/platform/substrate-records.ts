@@ -47,10 +47,10 @@ export function noneSuspended(records: readonly RecordFacts[]): boolean {
   );
 }
 
-export function noUnrecordedActor(
-  actors: readonly string[],
+export function noMoreActorsThanRecords(
+  actorCount: number,
   records: readonly RecordFacts[],
 ): boolean {
-  const recorded = new Set(records.map((record) => record.id));
-  return actors.every((actor) => recorded.has(actor));
+  const live = records.filter((record) => record.state !== "GONE").length;
+  return actorCount <= live;
 }

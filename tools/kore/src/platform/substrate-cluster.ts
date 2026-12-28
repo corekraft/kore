@@ -1,8 +1,8 @@
 import { CommandError, type Runner } from "../runtime/index.js";
 import type { SubstrateStartPorts } from "./substrate-start.js";
 import {
+  noMoreActorsThanRecords,
   noSignIn,
-  noUnrecordedActor,
   noneSuspended,
   parseRecordFacts,
   type RecordFacts,
@@ -49,7 +49,7 @@ export async function kubectlJson(
   return JSON.parse(await kubectl(reads, [...args, "-o", "json"]));
 }
 
-function notFound(error: unknown): boolean {
+export function notFound(error: unknown): boolean {
   return (
     error instanceof CommandError && /\(NotFound\)/.test(error.result.stderr)
   );
@@ -82,6 +82,7 @@ export async function directoryEntries(
   reads: ClusterReads,
   node: string,
   path: string,
+  missing: "empty" | "refuse",
 ): Promise<string[]> {
   try {
     const { stdout } = await reads.runner.run(
@@ -98,7 +99,12 @@ export async function directoryEntries(
       error instanceof CommandError &&
       /No such file or directory/.test(error.result.stderr)
     ) {
-      return [];
+      if (missing === "empty") {
+        return [];
+      }
+      throw new Error(
+        `The directory ${path} does not exist on the node ${node}, so the start cannot read it. The start counts the condition as not true. Check the volume of the records with kubectl describe pv, and the node with kubectl describe node ${node}.`,
+      );
     }
     throw error;
   }
@@ -135,8 +141,8 @@ export async function serviceRecords(
     volumeName,
   ])) as VolumeSpec;
   const { path, node } = volumeLocation(volume, volumeName);
-  const files = (await directoryEntries(reads, node, path)).filter((name) =>
-    name.endsWith(".json"),
+  const files = (await directoryEntries(reads, node, path, "refuse")).filter(
+    (name) => name.endsWith(".json"),
   );
   const facts: RecordFacts[] = [];
   for (const file of files) {
@@ -167,12 +173,15 @@ export async function nodeNames(reads: ClusterReads): Promise<string[]> {
 
 export const actorsDirectory = "/var/lib/ate/actors";
 
-export async function actorNames(reads: ClusterReads): Promise<string[]> {
-  const names: string[] = [];
+export async function actorDirectoryCount(
+  reads: ClusterReads,
+): Promise<number> {
+  let count = 0;
   for (const node of await nodeNames(reads)) {
-    names.push(...(await directoryEntries(reads, node, actorsDirectory)));
+    count += (await directoryEntries(reads, node, actorsDirectory, "empty"))
+      .length;
   }
-  return names;
+  return count;
 }
 
 export function clusterConditions(
@@ -183,7 +192,8 @@ export function clusterConditions(
     "no actor has a sign-in": async () => {
       const records = await serviceRecords(reads, namespace);
       return (
-        noSignIn(records) && noUnrecordedActor(await actorNames(reads), records)
+        noSignIn(records) &&
+        noMoreActorsThanRecords(await actorDirectoryCount(reads), records)
       );
     },
     "no actor has the state suspended": async () =>
@@ -191,7 +201,8 @@ export function clusterConditions(
     "no local snapshot waits for an upload": async () => {
       for (const node of await nodeNames(reads)) {
         if (
-          (await directoryEntries(reads, node, snapshotsDirectory)).length > 0
+          (await directoryEntries(reads, node, snapshotsDirectory, "empty"))
+            .length > 0
         ) {
           return false;
         }

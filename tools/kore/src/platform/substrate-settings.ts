@@ -7,8 +7,8 @@ export const serviceRelease = "kore-agent-runtime";
 export const serviceDeployment = "agent-runtime";
 export const sandboxApiFlag = "agent-runtime.sandbox-api";
 
-export function sandboxOffValuesFile(): string {
-  return JSON.stringify({ flags: { [sandboxApiFlag]: false } });
+export function sandboxApiValuesFile(sandboxApi: boolean): string {
+  return JSON.stringify({ flags: { [sandboxApiFlag]: sandboxApi } });
 }
 
 export function configuredSandboxApi(text: string | undefined): boolean {
@@ -50,6 +50,7 @@ async function helmValues(
       namespace,
       "--kube-context",
       reads.kubeContext,
+      "--all",
       "-o",
       "json",
     ],
