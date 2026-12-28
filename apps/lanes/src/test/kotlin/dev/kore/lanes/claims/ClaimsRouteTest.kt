@@ -97,6 +97,12 @@ class ClaimsRouteTest {
         val response = call("POST", "/claims", null, body, key)
 
         assertThat(response.statusCode()).isEqualTo(401)
+
+        val bodyForOtherSandbox = createBody(leaf = 7, sandbox = "test-sandbox-7-other", role = "worker")
+        val newKey = "test-key-7-other"
+        val validResponse = call("POST", "/claims", makeClaimToken, bodyForOtherSandbox, newKey)
+
+        assertThat(validResponse.statusCode()).isEqualTo(201)
     }
 
     @Test
@@ -108,6 +114,12 @@ class ClaimsRouteTest {
         val response = call("POST", "/claims", unknownToken, body, key)
 
         assertThat(response.statusCode()).isEqualTo(401)
+
+        val bodyForOtherSandbox = createBody(leaf = 11, sandbox = "test-sandbox-11-other", role = "worker")
+        val newKey = "test-key-11-other"
+        val validResponse = call("POST", "/claims", makeClaimToken, bodyForOtherSandbox, newKey)
+
+        assertThat(validResponse.statusCode()).isEqualTo(201)
     }
 
     @Test

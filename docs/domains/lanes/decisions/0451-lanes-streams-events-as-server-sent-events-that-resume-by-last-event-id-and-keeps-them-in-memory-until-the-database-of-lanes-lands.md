@@ -37,9 +37,7 @@ lands. That ticket must land before the flag `lanes-weights` is activated.
   the append. The store logs the event id and the cause.
 - A feed closes when a send fails with an IOException or an
   IllegalStateException, and that failure does not escape. On an IOException,
-  the client went away. On an IllegalStateException, the feed logs the event id,
-  product, cause and the fix ("The feed ends the response. The caller connects
-  again with Last-Event-ID."), then calls a callback with the exception. Any
+  the client went away. On an IllegalStateException, the feed logs that sending the event failed, with the event id, the product and the whole cause. Then it calls a callback with the exception, and the response ends with that error. The caller connects again with Last-Event-ID. If the same event fails again, an operator repairs the cause that the log names. Any
   other exception from a send reaches the store, which logs it, and the feed
   stays open. If the first replay of `start` throws, the feed unsubscribes and
   the exception reaches the caller.

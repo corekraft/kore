@@ -3,7 +3,10 @@ package dev.kore.lanes.stream
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.springframework.boot.test.system.OutputCaptureExtension
+import org.junit.jupiter.api.extension.ExtendWith
 
+@ExtendWith(OutputCaptureExtension::class)
 class EventFeedTest {
     private val store = ListEventStore()
 
@@ -86,6 +89,21 @@ class EventFeedTest {
         assertThat(sent).containsExactly(1L)
         assertThat(store.listenerCount()).isZero()
         assertThat(callbacks).hasSize(1).allMatch { it is IllegalStateException }
+    }
+
+    @Test
+    fun `logs the full cause chain when a send throws an IllegalStateException with a cause`(capturedOutput: org.springframework.boot.test.system.CapturedOutput) {
+        store.add(event())
+        val sent = mutableListOf<Long>()
+        val callbacks = mutableListOf<Exception>()
+        val innerCause = RuntimeException("the connection failed")
+        val feed = EventFeed(store, "alpha", afterId = 0L, { sent += it.id; throw IllegalStateException("the response has completed", innerCause) }, { callbacks += it })
+
+        feed.start()
+
+        assertThat(sent).containsExactly(1L)
+        assertThat(capturedOutput.out).contains("Sending event")
+        assertThat(capturedOutput.out).contains("the connection failed")
     }
 
     @Test

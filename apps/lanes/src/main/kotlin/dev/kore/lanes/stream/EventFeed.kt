@@ -36,7 +36,7 @@ class EventFeed(
                     close()
                     return
                 } catch (failure: IllegalStateException) {
-                    log.error("Event id: {}, product: {}, cause: {}. The feed ends the response. The caller connects again with Last-Event-ID.", event.id, product, failure.message)
+                    log.error("Sending event {} of product {} failed. The feed ends the response. The caller connects again with Last-Event-ID. If the same event fails again, repair the cause in this log.", event.id, product, failure)
                     close()
                     onSendFailed(failure)
                     return
