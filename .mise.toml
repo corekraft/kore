@@ -169,6 +169,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/delivery/app-
 description = "Run the spec of the owner's step that makes the OpenBao recovery shares, a bash script run with fake kubectl and bao on the PATH: a context other than kore-local or kore-nonprod is refused before any command, a key file that cannot be read is refused, the token and the JWT stay out of every argument, the count only prints on kore-local, the shares print to the owner's window on kore-nonprod, the owner's public key is sent as pgp_keys, and the login is removed and then refused. No cluster is touched"
 run = "npm --prefix tools/kore run test:integration -- integration/secrets/openbao-owner-shares.spec.ts"
 
+[tasks.test-integration-openbao-local-login-seal]
+description = "Run the integration spec of the made-up static seal key of the local OpenBao login: the key command of the script, run with sh into a temporary file, writes a key file with no newline that decodes to 32 bytes. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/secrets/openbao-local-login-seal.spec.ts"
+
 [tasks.test-integration-agent-substrate-pools]
 description = "Run the spec of the scripts that make the signing key pools of Agent Substrate, and of the chart that carries them. Helm only, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate-pools.spec.ts"
