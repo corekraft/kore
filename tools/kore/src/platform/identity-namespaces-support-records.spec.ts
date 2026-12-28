@@ -30,9 +30,35 @@ test("the real records of infra/services are read by their metadata names", asyn
 
   expect(records.map(({ name }) => name)).toEqual([
     "delivery-probe",
+    "flag-service",
     "golden-path-example",
     "undercurrent",
   ]);
+});
+
+test("the flag service record is left out of each environment folder while flag-service is off, so it needs no folder under apps/", async () => {
+  const records = await readServiceRecords(real.root);
+  const applications = await readApplications(real.root);
+
+  for (const environment of await readEnvironmentFolders(real.root)) {
+    const loaded = await loadRepository(environment);
+    const { excludedServices = [] } = await excludedServiceValues(
+      loaded,
+      workingTreeGit(real.root),
+      "HEAD",
+    );
+    const { leftOut } = declaredApplicationNamespaces(
+      loaded,
+      applications,
+      reference,
+      records,
+      excludedServices,
+    );
+    expect(
+      leftOut.map(({ name }) => name),
+      `environment ${environment}`,
+    ).toContain("flag-service");
+  }
 });
 
 test("the real local environment declares the reference and undercurrent namespaces, and names the apps with none", async () => {
