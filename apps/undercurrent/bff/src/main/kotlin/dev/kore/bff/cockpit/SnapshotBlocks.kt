@@ -17,15 +17,19 @@ private const val LEFT_OUT_FIELD = "lanesLeftOut"
 private const val FACTORY_FIELD = "factory"
 private const val LANE_SUBJECTS_FIELD = "laneSubjects"
 private const val LANE_SUBJECTS_LEFT_OUT_FIELD = "laneSubjectsLeftOut"
+private const val SANDBOXES_FIELD = "sandboxes"
+private const val SANDBOX_ITEMS_FIELD = "items"
+private const val COMMA_BYTES = 1
 
 data class SnapshotExtras(
     val lanes: List<LatestRecord>?,
     val factory: LatestRecord?,
     val heartbeats: Map<String, Instant>,
     val laneSubjects: List<LatestRecord>? = null,
+    val sandboxRecords: List<LatestRecord>? = null,
 ) {
     val records: List<LatestRecord> =
-        lanes.orEmpty() + listOfNotNull(factory) + laneSubjects.orEmpty()
+        lanes.orEmpty() + listOfNotNull(factory) + laneSubjects.orEmpty() + sandboxRecords.orEmpty()
 }
 
 object SnapshotBlocks {
@@ -67,13 +71,35 @@ object SnapshotBlocks {
         extras: SnapshotExtras,
         now: Instant,
     ) {
+        val sandboxes = extras.sandboxRecords?.let { SandboxRows.of(it, now) }
+        val sandboxesBytes = sandboxes?.let { emptySandboxesBytes(it.total) } ?: 0
         extras.factory?.let {
             set(FACTORY_FIELD, factoryNode(it, asOf(it, extras.heartbeats), now))
         }
         extras.lanes?.let {
-            putLanes(it, extras.heartbeats, now, laneSubjectsBytes(extras.laneSubjects))
+            putLanes(
+                it,
+                extras.heartbeats,
+                now,
+                laneSubjectsBytes(extras.laneSubjects) + sandboxesBytes,
+            )
         }
-        extras.laneSubjects?.let { putLaneSubjects(it) }
+        extras.laneSubjects?.let { putLaneSubjects(it, sandboxesBytes) }
+        sandboxes?.let { putSandboxes(it) }
+    }
+
+    private fun ObjectNode.putSandboxes(list: SandboxList) {
+        val block = putObject(SANDBOXES_FIELD)
+        block.put("total", list.total)
+        val items = block.putArray(SANDBOX_ITEMS_FIELD)
+        val room = ANSWER_BYTE_CAP - bytesOf(this)
+        var spent = 0
+        list.items
+            .takeWhile { item ->
+                spent += bytesOf(item) + COMMA_BYTES
+                spent <= room
+            }
+            .forEach { items.add(it) }
     }
 
     private fun laneSubjectsBytes(records: List<LatestRecord>?): Int {
@@ -86,12 +112,15 @@ object SnapshotBlocks {
         }
     }
 
-    private fun ObjectNode.putLaneSubjects(records: List<LatestRecord>) {
+    private fun ObjectNode.putLaneSubjects(
+        records: List<LatestRecord>,
+        reservedBytes: Int,
+    ) {
         val subjects = putArray(LANE_SUBJECTS_FIELD)
         val ordered = records.sortedBy { it.body.path("product").asString() }
         val fitting =
             countThatFits(
-                bytesOf(this),
+                bytesOf(this) + reservedBytes,
                 ordered.map { bytesOf(it.body) },
                 LANE_SUBJECTS_LEFT_OUT_FIELD,
             )
@@ -162,5 +191,8 @@ private fun leftOutBytes(
     field: String,
     count: Int,
 ): Int = ",\"$field\":$count".length
+
+private fun emptySandboxesBytes(total: Int): Int =
+    ""","$SANDBOXES_FIELD":{"total":$total,"$SANDBOX_ITEMS_FIELD":[]}""".length
 
 private fun bytesOf(node: JsonNode): Int = MAPPER.writeValueAsBytes(node).size
