@@ -1,6 +1,7 @@
 package dev.kore.credentialprovider
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -39,22 +40,52 @@ class GrantsSettingsTest {
     }
 
     @Test
-    fun `refuses an address with no http or https scheme`() {
+    fun `refuses an address with no http or https scheme, and names the variable without repeating the address`() {
+        val value = "grants.example:9123"
         val failure = assertThrows(IllegalArgumentException::class.java) {
-            GrantsSettings.from(mapOf(GrantsSettings.URL to "credential-grants:8080"))
+            GrantsSettings.from(mapOf(GrantsSettings.URL to value))
         }
 
-        assertEquals(true, failure.message!!.startsWith("KORE_CREDENTIAL_PROVIDER_GRANTS_URL is \"credential-grants:8080\""))
+        assertTrue(failure.message!!.contains(GrantsSettings.URL), failure.message)
+        assertFalse(failure.message!!.contains(value), failure.message)
     }
 
     @Test
-    fun `refuses a plain http address, and names the variable and an https address to set`() {
+    fun `refuses a plain http address, and names the variable and an https address to set, without repeating the address`() {
+        val value = "http://grants.example:9123"
         val failure = assertThrows(IllegalArgumentException::class.java) {
-            GrantsSettings.from(mapOf(GrantsSettings.URL to "http://credential-grants:8080"))
+            GrantsSettings.from(mapOf(GrantsSettings.URL to value))
         }
 
         assertTrue(failure.message!!.contains(GrantsSettings.URL), failure.message)
         assertTrue(failure.message!!.contains("plain http"), failure.message)
         assertTrue(failure.message!!.contains("https://"), failure.message)
+        assertFalse(failure.message!!.contains(value), failure.message)
+    }
+
+    @Test
+    fun `refuses an address that does not parse, and keeps the parse failure and the value out of the error`() {
+        val value = "https://grants with space:9123"
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            GrantsSettings.from(mapOf(GrantsSettings.URL to value))
+        }
+
+        assertTrue(failure.message!!.contains(GrantsSettings.URL), failure.message)
+        assertFalse(failure.message!!.contains("grants with space"), failure.message)
+        assertNull(failure.cause)
+    }
+
+    @Test
+    fun `refuses an address with user information, and names the variable without repeating the user or the password`() {
+        val user = "fake-" + "user"
+        val password = "not-a-real-" + "password"
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            GrantsSettings.from(mapOf(GrantsSettings.URL to "https://$user:$password@grants.example:9123"))
+        }
+
+        assertTrue(failure.message!!.contains(GrantsSettings.URL), failure.message)
+        assertTrue(failure.message!!.contains("user information"), failure.message)
+        assertFalse(failure.message!!.contains(password), failure.message)
+        assertFalse(failure.message!!.contains(user), failure.message)
     }
 }

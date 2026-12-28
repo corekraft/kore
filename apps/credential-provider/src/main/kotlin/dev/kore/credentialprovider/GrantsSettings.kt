@@ -34,14 +34,17 @@ data class GrantsSettings(val url: URI, val tokenFile: Path?) {
             }
             val url = try {
                 URI.create(text)
-            } catch (failure: IllegalArgumentException) {
-                throw IllegalArgumentException("$URL is \"$text\", which is not an address. Set it to the address of Grants, such as $EXAMPLE.")
+            } catch (malformed: IllegalArgumentException) {
+                throw IllegalArgumentException("$URL is not an address that parses. Set it to the address of Grants, such as $EXAMPLE.")
             }
             require(url.scheme in setOf("http", "https") && url.host != null) {
-                "$URL is \"$text\", which has no http or https scheme and host. Set it to the address of Grants, such as $EXAMPLE."
+                "$URL has no http or https scheme and host. Set it to the address of Grants, such as $EXAMPLE."
+            }
+            require(url.rawUserInfo == null) {
+                "$URL holds user information before the host. Set it to the address of Grants with no user part, such as $EXAMPLE."
             }
             require(url.scheme == "https") {
-                "$URL is \"$text\", which is plain http, so the token would cross the network unencrypted. Set it to an https address, such as $EXAMPLE."
+                "$URL is plain http, so the token would cross the network unencrypted. Set it to an https address, such as $EXAMPLE."
             }
             return GrantsSettings(url, env[TOKEN_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) })
         }

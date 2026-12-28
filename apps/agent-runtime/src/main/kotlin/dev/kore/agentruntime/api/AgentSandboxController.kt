@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
@@ -7,6 +8,8 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.flags.TICKET_WORK_PATHS
+import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
 import dev.kore.agentruntime.work.SandboxRefusesWork
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.sandbox.CommandResult
@@ -74,7 +77,13 @@ data class CommandRequest(val command: String)
 
 data class SandboxRunState(val id: String, val runState: RunState, val runVersion: Long)
 
-data class WorkAnswer(val ticket: Int, val state: String, val code: String?, val digest: String?)
+data class WorkAnswer(
+    val ticket: Int,
+    val state: String,
+    val code: String?,
+    val digest: String?,
+    @JsonInclude(JsonInclude.Include.NON_NULL) val path: String? = null,
+)
 
 data class RunCallRequest(val requestId: String? = null, val runVersion: Long? = null)
 
@@ -282,8 +291,8 @@ class AgentSandboxController(
         val ticket = ticketOf(body)
         val source = tickets ?: throw WorkOff()
         service.countAsWork(id)
-        val status = source.call(id, ticket)
-        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest)
+        val status = source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg))
+        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
 
     @GetMapping("/{id}/work/result")
@@ -308,8 +317,40 @@ class AgentSandboxController(
         response.outputStream.flush()
     }
 
+    @PostMapping("/{id}/work/close")
+    fun closeWork(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: Map<String, Any?>?,
+        request: HttpServletRequest,
+    ): WorkAnswer {
+        val sandbox = requireCloser(id, request)
+        val ticket = ticketOf(body)
+        val status = (tickets ?: throw WorkOff()).close(id, ticket, ticketPathsOn(sandbox.suborg))
+        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest)
+    }
+
+    private fun requireCloser(id: String, request: HttpServletRequest): SandboxView {
+        if (!isThePerson(request)) {
+            val sandbox = requireHolder(id, request)
+            service.requireUnmarked(sandbox)
+            throw NotMarkedForAPerson(id)
+        }
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        val sandbox = service.get(id, person = true)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        if (!ticketRepeatOn(sandbox.suborg)) throw WorkCloseOff()
+        if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
+        return sandbox
+    }
+
     private fun ticketWorkOn(suborg: String): Boolean =
         runCatching { flags.isOn(TICKET_WORK, suborg) }.getOrDefault(false)
+
+    private fun ticketPathsOn(suborg: String): Boolean =
+        runCatching { flags.isOn(TICKET_WORK_PATHS, suborg) }.getOrDefault(false)
+
+    private fun ticketRepeatOn(suborg: String): Boolean =
+        runCatching { flags.isOn(TICKET_WORK_REPEAT, suborg) }.getOrDefault(false)
 
     private fun ticketOf(body: Map<String, Any?>?): Int {
         if (body == null) {

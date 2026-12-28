@@ -340,6 +340,13 @@ class RelayTest(unittest.TestCase):
         caller.sendall(head + bytes(relay.WORK_LIMIT))
         self.assert_the_whole_refusal(caller)
 
+    def test_refuses_a_close_of_a_run_that_is_not_open_with_404_and_the_next_step(self):
+        request = urllib.request.Request(self.base + "/work/8519/close", data=b"", method="POST")
+        with self.assertRaises(urllib.request.HTTPError) as refused:
+            urllib.request.urlopen(request)
+        self.assertEqual(404, refused.exception.code)
+        self.assertIn("holds no open run of number 8519", refused.exception.read().decode())
+
     def test_answers_the_next_caller_while_a_refused_one_sends_nothing(self):
         self.limit(DRAIN_SECONDS=30)
         self.above_the_limit()
@@ -353,6 +360,37 @@ class RelayTest(unittest.TestCase):
     def test_stops_reading_a_refused_caller_after_a_limit_of_bytes(self):
         self.limit(DRAIN_SECONDS=30, DRAIN_LIMIT=1000)
         self.assert_cut_off_while_it_sends(self.above_the_limit(), bytes(65536), 0)
+
+    def test_waits_for_no_more_refused_clients_than_it_serves_connections(self):
+        self.limit(DRAIN_SECONDS=30)
+        self.above_the_limit()
+        with socket.create_connection(self.server.server_address, timeout=5) as following:
+            self.assert_cut_off_while_it_sends(following, b"x", 0.05)
+
+    def test_gives_the_503_answer_to_a_caller_above_the_limit_that_sends_nothing(self):
+        caller = self.above_the_limit()
+        self.assert_the_whole_refusal(caller)
+
+    def test_drains_the_next_refused_caller_after_a_refusal_ends_and_gives_it_the_whole_refusal(self):
+        self.limit(DRAIN_SECONDS=0.5)
+        self.assert_the_whole_refusal(self.above_the_limit())
+        deadline = time.monotonic() + 5
+        while True:
+            caller = socket.create_connection(self.server.server_address, timeout=5)
+            try:
+                caller.sendall(b"POST /commands HTTP/1.1\r\nHost: x\r\nContent-Length: 19\r\n\r\n")
+                time.sleep(0.1)
+                caller.sendall(b'{"command":')
+                time.sleep(0.1)
+                caller.sendall(b' "true"}')
+                self.assert_the_whole_refusal(caller)
+                return
+            except (OSError, AssertionError):
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.05)
+            finally:
+                caller.close()
 
     def test_cuts_the_output_above_the_limit_and_marks_the_cut(self):
         self.limit(OUTPUT_LIMIT=1000)

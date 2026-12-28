@@ -30,6 +30,8 @@ class StoredTicketWorkTest {
     private val owner = "end the sandbox, then end the session in the account settings"
     private val warnings = mutableListOf<Pair<String, String>>()
     private val relay = FakeRelay()
+    private val runs = RunNumberRelay()
+    private fun furtherWork() = StoredTicketWork(volume, sources, runs) { sandbox, text -> warnings += sandbox to text }
     private val json = JsonMapper.builder().build()
     private var sourceReads = 0
     private val sources =
@@ -83,17 +85,20 @@ class StoredTicketWorkTest {
             sandbox: String,
             ticket: String,
             archive: ByteArray,
+            run: Int,
         ): RelayState {
             startFailure?.let { throw it }
             starts += Triple(sandbox, ticket, archive)
             return startState
         }
 
-        override fun read(sandbox: String): RelayState? {
+        override fun read(sandbox: String, run: Int): RelayState? {
             reads += 1
             readFailure?.let { throw it }
             return readState
         }
+
+        override fun close(sandbox: String, run: Int) {}
     }
 
     @Test
@@ -534,5 +539,263 @@ class StoredTicketWorkTest {
         Files.createDirectories(volume.resolve("work/sb"))
         Files.writeString(file("work.json"), "{not json")
         assertThrows<WorkRecordUnreadable> { work().resultBytes("sb") }
+    }
+
+    private val namedBody = "Change the file.\n\n## Files\n\n- `apps/web/src/x.kt`\n"
+
+    private fun namedWork(body: String) =
+        StoredTicketWork(
+            volume,
+            TicketSources { TicketSource("Change the file", body, base, zip("docs/note.md", "apps/web/src/x.kt", "apps/web/src/y.kt")) },
+            relay,
+        ) { sandbox, text -> warnings += sandbox to text }
+
+    @Test
+    fun `a change of a file that the section Files names comes out as a checked result`() {
+        relay.startState = RelayState.Ended(listOf(WrittenFile("apps/web/src/x.kt", "100644", "text".toByteArray())))
+        assertEquals(WorkState.CHECKED, namedWork(namedBody).call("sb", 1, files = true).state)
+        assertTrue(Files.exists(file("result.json")))
+    }
+
+    @Test
+    fun `a change of a file that the section Files does not name refuses the whole result and names that path, also on a later call`() {
+        relay.startState =
+            RelayState.Ended(
+                listOf(
+                    WrittenFile("apps/web/src/x.kt", "100644", "a".toByteArray()),
+                    WrittenFile("apps/web/src/y.kt", "100644", "b".toByteArray()),
+                ),
+            )
+        val refused = WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/web/src/y.kt")
+        assertEquals(refused, namedWork(namedBody).call("sb", 1, files = true))
+        assertEquals(refused, namedWork(namedBody).call("sb", 1, files = true))
+        assertFalse(Files.exists(file("result.json")))
+        assertThrows<WorkNoResult> { namedWork(namedBody).resultBytes("sb") }
+    }
+
+    @Test
+    fun `a section Files that names a guard is refused at the start, names the entry and starts no relay`() {
+        val failure = assertThrows<WorkFilesRefused> { namedWork("## Files\n\n- `.github/workflows/ci.yml`\n").call("sb", 1, files = true) }
+        assertTrue(failure.message.orEmpty().contains(".github/workflows/ci.yml"))
+        assertEquals(0, relay.starts.size)
+        assertFalse(Files.exists(volume.resolve("work")))
+    }
+
+    @Test
+    fun `with the flag off the section Files is ignored, so a file outside docs is refused without a path`() {
+        relay.startState = RelayState.Ended(listOf(WrittenFile("apps/web/src/x.kt", "100644", "text".toByteArray())))
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null), namedWork(namedBody).call("sb", 1))
+    }
+
+    @Test
+    fun `a named file that no allowed form permits is refused at the start, and no relay starts`() {
+        assertThrows<WorkFilesRefused> { namedWork("## Files\n\n- `apps/agent-runtime/flags.yaml`\n").call("sb", 1, files = true) }
+        assertEquals(0, relay.starts.size)
+    }
+
+    @Test
+    fun `with the flag on and no section Files, a document below docs comes out as it does with the flag off`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        assertEquals(WorkState.CHECKED, namedWork("No section here.").call("sb", 1, files = true).state)
+    }
+
+    @Test
+    fun `a deletion of a named file that the source holds comes out`() {
+        relay.startState = RelayState.Ended(listOf(DeletedFile("apps/web/src/x.kt")))
+        assertEquals(WorkState.CHECKED, namedWork(namedBody).call("sb", 1, files = true).state)
+    }
+
+    @Test
+    fun `a rename counts for both names, so an old name the section does not name refuses the whole result`() {
+        relay.startState =
+            RelayState.Ended(
+                listOf(DeletedFile("apps/web/src/y.kt"), WrittenFile("apps/web/src/x.kt", "100644", "a".toByteArray())),
+            )
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/web/src/y.kt"), namedWork(namedBody).call("sb", 1, files = true))
+    }
+
+    @Test
+    fun `a section Files that names a folder of grants is refused at the start`() {
+        assertThrows<WorkFilesRefused> { namedWork("## Files\n\n- `apps/grants/src/`\n").call("sb", 1, files = true) }
+        assertEquals(0, relay.starts.size)
+    }
+
+    @Test
+    fun `a work that started with the flag on takes the document rule when the flag is off at its end`() {
+        relay.startState = RelayState.Working
+        namedWork(namedBody).call("sb", 1, files = true)
+        relay.readState = RelayState.Ended(listOf(WrittenFile("apps/web/src/x.kt", "100644", "text".toByteArray())))
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null), namedWork(namedBody).call("sb", 1, files = false))
+    }
+
+    @Test
+    fun `a close with the flag on refuses an ended path outside the section Files with RESULT_PATH and closes the ticket`() {
+        namedWork(namedBody).call("sb", 1, files = true)
+        relay.readState = RelayState.Ended(listOf(WrittenFile("apps/web/src/y.kt", "100644", "text".toByteArray())))
+        assertEquals(
+            WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/web/src/y.kt"),
+            namedWork(namedBody).close("sb", 1, files = true),
+        )
+    }
+
+    @Test
+    fun `a further ticket is refused with WorkBusy while the ticket before runs`() {
+        work().call("sb", 1234)
+        assertThrows<WorkBusy> { work().call("sb", 5678, furtherTickets = true) }
+        assertEquals(1, relay.starts.size)
+    }
+
+    @Test
+    fun `a further ticket is refused while the checked result of the ticket before waits for its take`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        work().call("sb", 1234)
+        assertThrows<WorkBusy> { work().call("sb", 5678, furtherTickets = true) }
+        assertEquals(1, relay.starts.size)
+    }
+
+    @Test
+    fun `a further ticket after a refused ticket is refused with WorkBusy, since no result was taken`() {
+        relay.startState = RelayState.Ended(listOf(doc("AGENTS.md")))
+        assertEquals(WorkState.REFUSED, work().call("sb", 1234).state)
+        assertThrows<WorkBusy> { work().call("sb", 5678, furtherTickets = true) }
+        assertEquals(1, relay.starts.size)
+    }
+
+    @Test
+    fun `a further ticket starts run two once the checked result of the ticket before was taken, and holds no change of that ticket`() {
+        runs.changes = listOf(doc())
+        furtherWork().call("sb", 1234)
+        furtherWork().resultBytes("sb")
+        runs.changes = listOf(doc("docs/next.md", "second"))
+        assertEquals(WorkState.CHECKED, furtherWork().call("sb", 5678, furtherTickets = true).state)
+        assertEquals(listOf(1, 2), runs.starts.map { it.first })
+        val result = json.readTree(furtherWork().resultBytes("sb"))
+        assertEquals(5678, result.get("ticket").asInt())
+        assertEquals(1, result.get("files").size())
+        assertEquals("docs/next.md", result.get("files").get(0).get("path").asText())
+    }
+
+    @Test
+    fun `a late repeat of a ticket whose result was taken is refused with WorkTicketTaken and starts no work`() {
+        runs.changes = listOf(doc())
+        furtherWork().call("sb", 1234)
+        furtherWork().resultBytes("sb")
+        runs.changes = listOf(doc("docs/next.md", "second"))
+        furtherWork().call("sb", 5678, furtherTickets = true)
+        furtherWork().resultBytes("sb")
+        assertThrows<WorkTicketTaken> { furtherWork().call("sb", 1234, furtherTickets = true) }
+        assertEquals(2, runs.starts.size)
+        assertEquals(5678, json.readTree(furtherWork().resultBytes("sb")).get("ticket").asInt())
+    }
+
+    @Test
+    fun `a refused further ticket keeps the taken result of the ticket before`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        work().call("sb", 1234)
+        val taken = work().resultBytes("sb")
+        relay.startFailure = RelayRefused(409)
+        assertThrows<WorkRefused> { work().call("sb", 5678, furtherTickets = true) }
+        assertArrayEquals(taken, work().resultBytes("sb"))
+    }
+
+    @Test
+    fun `a refused retry of a further start keeps the taken tickets, so a late repeat is refused and the next start is run two`() {
+        runs.changes = listOf(doc())
+        furtherWork().call("sb", 1234)
+        furtherWork().resultBytes("sb")
+        runs.changes = listOf(doc("docs/next.md", "second"))
+        runs.failure = RelayFailed()
+        assertThrows<RelayFailed> { furtherWork().call("sb", 5678, furtherTickets = true) }
+        runs.failure = RelayRefused(409)
+        assertThrows<WorkRefused> { furtherWork().call("sb", 5678) }
+        assertThrows<WorkTicketTaken> { furtherWork().call("sb", 1234, furtherTickets = true) }
+        assertEquals(WorkState.CHECKED, furtherWork().call("sb", 5678).state)
+        assertEquals(listOf(1, 2), runs.starts.map { it.first })
+    }
+
+    @Test
+    fun `closes a failed ticket, and a repeat of the close answers the same state and code, even after a restart`() {
+        runs.changes = emptyList()
+        assertEquals(WorkStatus(1234, WorkState.FAILED, "WORK_EMPTY", null), furtherWork().call("sb", 1234))
+        assertEquals(WorkStatus(1234, WorkState.FAILED, "WORK_EMPTY", null), furtherWork().close("sb", 1234))
+        assertEquals(WorkStatus(1234, WorkState.FAILED, "WORK_EMPTY", null), furtherWork().close("sb", 1234))
+        assertEquals(emptyList<Int>(), runs.closes)
+    }
+
+    @Test
+    fun `a further ticket starts run two after a close, and a late give of the closed ticket is refused with WorkTicketTaken`() {
+        runs.changes = emptyList()
+        furtherWork().call("sb", 1234)
+        furtherWork().close("sb", 1234)
+        runs.changes = listOf(doc("docs/next.md", "second"))
+        assertEquals(WorkState.CHECKED, furtherWork().call("sb", 5678, furtherTickets = true).state)
+        assertThrows<WorkTicketTaken> { furtherWork().call("sb", 1234, furtherTickets = true) }
+        assertEquals(listOf(1, 2), runs.starts.map { it.first })
+    }
+
+    @Test
+    fun `refuses to close a running ticket with WorkRuns and closes nothing`() {
+        runs.holds = RelayState.Working
+        furtherWork().call("sb", 1234)
+        assertThrows<WorkRuns> { furtherWork().close("sb", 1234) }
+        assertEquals(emptyList<Int>(), runs.closes)
+    }
+
+    @Test
+    fun `refuses to close a checked result that nobody took with WorkResultUntaken`() {
+        runs.changes = listOf(doc())
+        furtherWork().call("sb", 1234)
+        assertThrows<WorkResultUntaken> { furtherWork().close("sb", 1234) }
+    }
+
+    @Test
+    fun `closes a waiting ticket after the relay closes its run, and keeps its state`() {
+        runs.holds = RelayState.Waiting
+        furtherWork().call("sb", 1234)
+        assertEquals(WorkStatus(1234, WorkState.WAITING, null, null), furtherWork().close("sb", 1234))
+        assertEquals(listOf(1), runs.closes)
+    }
+
+    @Test
+    fun `refuses to close a ticket whose result holds a secret with SecretInResult`() {
+        val token = "gh" + "p_" + "A1b2".repeat(9)
+        runs.changes = listOf(doc("docs/note.md", "token $token"))
+        furtherWork().call("sb", 1234)
+        assertThrows<SecretInResult> { furtherWork().close("sb", 1234) }
+        assertEquals(emptyList<Int>(), runs.closes)
+    }
+
+    @Test
+    fun `a close that reads a secret in the result refuses it with SecretInResult, closes nothing, and answers the same on a second send`() {
+        val token = "gh" + "p_" + "A1b2".repeat(9)
+        runs.holds = RelayState.Working
+        furtherWork().call("sb", 1234)
+        runs.holds = RelayState.Ended(listOf(doc("docs/note.md", "token $token")))
+        assertThrows<SecretInResult> { furtherWork().close("sb", 1234) }
+        assertThrows<SecretInResult> { furtherWork().close("sb", 1234) }
+        assertEquals(emptyList<Int>(), runs.closes)
+    }
+
+    @Test
+    fun `refuses to close a ticket whose checked result was taken with WorkResultTaken, and closes nothing`() {
+        runs.changes = listOf(doc())
+        furtherWork().call("sb", 1234)
+        furtherWork().resultBytes("sb")
+        assertThrows<WorkResultTaken> { furtherWork().close("sb", 1234) }
+        assertEquals(emptyList<Int>(), runs.closes)
+    }
+
+    @Test
+    fun `refuses to close with WorkRecordUnreadable when the work record cannot be read`() {
+        Files.createDirectories(volume.resolve("work/sb"))
+        Files.writeString(file("work.json"), "{not json")
+        assertThrows<WorkRecordUnreadable> { work().close("sb", 1234) }
+    }
+
+    @Test
+    fun `refuses to close a ticket that is not the ticket of the work with WorkOtherTicket`() {
+        runs.changes = emptyList()
+        furtherWork().call("sb", 1234)
+        assertThrows<WorkOtherTicket> { furtherWork().close("sb", 9999) }
     }
 }

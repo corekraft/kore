@@ -11,6 +11,7 @@ import {
 import { sizeLinesOf } from "./post-size.js";
 import type { MandateRow } from "./mandates.js";
 import {
+  brokenRuleLinesOf,
   buildSnapshot,
   SnapshotRefusal,
   type CockpitSnapshot,
@@ -114,10 +115,7 @@ function refusalLines(refusal: SnapshotRefusal, notice: string): string[] {
   if (refusal.secretPaths.length === 0) {
     return refusal.schemaProblems.map((problem) => `${problem}\n`);
   }
-  return refusal.secretPaths.map(
-    (path) =>
-      `refused: ${path} holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. ${notice}\n`,
-  );
+  return brokenRuleLinesOf(refusal.brokenRules, notice);
 }
 
 export async function dryRunOf(

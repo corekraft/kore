@@ -2,8 +2,11 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.PersonValues
+import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.flags.TICKET_WORK_PATHS
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
@@ -17,9 +20,11 @@ import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.work.WorkBusy
+import dev.kore.agentruntime.work.WorkFilesRefused
 import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkRefusal
 import dev.kore.agentruntime.work.WorkRefused
+import dev.kore.agentruntime.work.WorkTicketTaken
 import dev.kore.agentruntime.work.WorkState
 import dev.kore.agentruntime.work.WorkStatus
 import jakarta.servlet.http.HttpServletRequest
@@ -28,6 +33,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -48,14 +54,27 @@ private const val PERSON = "made-up-person"
 private const val TICKET_BODY = """{"ticket": 1234}"""
 private val person = PersonValues(PERSON_CLIENT, PERSON)
 private val ticketOn = FlagSource { flag, _ -> flag == TICKET_WORK }
+private val ticketAndFiles = FlagSource { flag, _ -> flag == SANDBOX_API || flag == CREDENTIAL_FILTER || flag == TICKET_WORK || flag == TICKET_WORK_PATHS }
 
 private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
     val calls = mutableListOf<Pair<String, Int>>()
+    val filesFlags = mutableListOf<Boolean>()
 
-    override fun call(sandbox: String, ticket: Int): WorkStatus {
+    override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus {
         calls += sandbox to ticket
+        filesFlags += files
         return answer(ticket)
     }
+
+    override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
+
+    override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
+}
+
+private class SizedBy : TicketWork {
+    override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus = throw SourceTooLarge(files)
+
+    override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
     override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
 }
@@ -104,6 +123,26 @@ class AgentSandboxWorkTest {
             assertTrue(body.path("code").isNull())
             assertTrue(body.path("digest").isNull())
             assertEquals(listOf(id to 1234), stand.calls)
+        }
+    }
+
+    @Test
+    fun `with the flag of the files of a ticket on, the answer names the path that a refused result changes`() {
+        val stand = Stand { WorkStatus(it, WorkState.REFUSED, "RESULT_PATH", null, "apps/agent-runtime/y.kt") }
+        withRealm(person = person, tickets = stand, ticketFlags = ticketAndFiles) {
+            sendTicket(personToken(), sandboxOf())
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.path").value("apps/agent-runtime/y.kt"))
+            assertEquals(listOf(true), stand.filesFlags)
+        }
+    }
+
+    @Test
+    fun `a section Files that a fixed rule refuses answers WORK_FILES with the entry named`() {
+        val stand = Stand { throw WorkFilesRefused(".github/workflows/ci.yml") }
+        withRealm(person = person, tickets = stand, ticketFlags = ticketAndFiles) {
+            sendTicket(personToken(), sandboxOf()).refusedWith(422, "WORK_FILES")
+                .andExpect(jsonPath("$.message").value(containsString(".github/workflows/ci.yml")))
         }
     }
 
@@ -186,12 +225,25 @@ class AgentSandboxWorkTest {
     }
 
     @Test
-    fun `the size refusal names the limits of docs of main and the owner who raises them`() {
-        withRealm(person = person, tickets = Stand { throw SourceTooLarge() }) {
+    fun `with the flag of the files of a ticket on, the size refusal says that the section Files counts and that fewer or smaller files help`() {
+        withRealm(person = person, tickets = SizedBy(), ticketFlags = ticketAndFiles) {
             sendTicket(personToken(), sandboxOf())
                 .refusedWith(422, "WORK_SOURCE_SIZE")
-                .andExpect(jsonPath("$.message").value(containsString("docs/ of main is over a limit")))
-                .andExpect(jsonPath("$.message").value(containsString("The owner of agent-runtime raises the limit")))
+                .andExpect(jsonPath("$.message").value(containsString("The docs of main and the files of the section Files count together")))
+                .andExpect(jsonPath("$.message").value(containsString("If your ticket has a section Files, name fewer or smaller files and send it again")))
+                .andExpect(jsonPath("$.message").value(containsString("Else the owner of agent-runtime raises the limit or docs/ gets smaller")))
+                .andExpect(jsonPath("$.message").value(not(containsString("docs/ of main is over a limit"))))
+        }
+    }
+
+    @Test
+    fun `with the flag of the files of a ticket off, the size refusal names the limit of docs of main and says that a smaller ticket does not fix it`() {
+        withRealm(person = person, tickets = SizedBy()) {
+            sendTicket(personToken(), sandboxOf())
+                .refusedWith(422, "WORK_SOURCE_SIZE")
+                .andExpect(jsonPath("$.message").value(containsString("docs/ of main is over a limit of 1200 files, 2 MiB in one file or 12 MiB in total")))
+                .andExpect(jsonPath("$.message").value(containsString("A smaller ticket does not fix it")))
+                .andExpect(jsonPath("$.message").value(not(containsString("section Files"))))
         }
     }
 
@@ -199,6 +251,7 @@ class AgentSandboxWorkTest {
     @CsvSource(
         "WORK_SANDBOX,409",
         "WORK_BUSY,409",
+        "WORK_TAKEN,409",
         "WORK_REFUSED,409",
         "WORK_TICKET,422",
         "WORK_SOURCE,502",
@@ -210,6 +263,7 @@ class AgentSandboxWorkTest {
     fun `each refusal of the work has its code and a message that says what to do next`(code: String, status: Int) {
         val failure: RuntimeException = when (code) {
             "WORK_BUSY" -> WorkBusy()
+            "WORK_TAKEN" -> WorkTicketTaken()
             "WORK_REFUSED" -> WorkRefused(WorkRefusal.CLAUDE_NOT_WAITING)
             "WORK_OWNER" -> OwnerLoginNotSet()
             "WORK_TICKET" -> TicketNotUsable()
