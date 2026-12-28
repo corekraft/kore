@@ -30,7 +30,7 @@ describe("the sign-in test user proof Job: the sign-in and the Secret", () => {
     async () => {
       const script = checkScriptOf(await renderSignin());
       const gone = script.indexOf(
-        '"404" ] && [ "$(kapi -X GET "$SECRETS/signin-test-password")" = "404" ]; do',
+        'if [ "$user_code" = "404" ] && [ "$secret_code" = "404" ]; then',
       );
       const create = script.indexOf('"kind":"Secret"');
       expect(gone).toBeGreaterThan(-1);

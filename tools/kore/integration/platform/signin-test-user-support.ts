@@ -124,6 +124,10 @@ export interface Stub {
   userCreate?: number;
   writeCode?: number;
   snapshotCode?: number;
+  userReadCode?: string;
+  userReadAfterCreate?: string;
+  userReadAfterDelete?: string;
+  secretReadCode?: string;
 }
 
 export interface Run {
@@ -147,6 +151,8 @@ function curlStub(options: {
   writeCode: number;
   snapshotCode: number;
   userCreate: string;
+  userRead: string;
+  secretRead: string;
 }): string {
   return [
     "#!/bin/sh",
@@ -169,12 +175,12 @@ function curlStub(options: {
     "    exit 0 ;;",
     "  *kubernetes.default.svc*)",
     '    case "$*" in',
-    '      *"-X DELETE"*"/users/"*) rm -f "$st/user"; code=200 ;;',
+    '      *"-X DELETE"*"/users/"*) : > "$st/deleted"; rm -f "$st/user"; code=200 ;;',
     '      *"-X DELETE"*"/secrets/"*) rm -f "$st/secret"; code=200 ;;',
     `      *"-X POST"*"/users"*) ${options.userCreate} ;;`,
     '      *"-X POST"*"/secrets"*) if [ -f "$st/secret" ]; then code=409; else : > "$st/secret"; code=201; fi ;;',
-    `      */users/signin-check-proof*) if [ -f "$st/user" ]; then body='{"type":"Ready","status":"True"}'; else code=404; body='{}'; fi ;;`,
-    '      */secrets/signin-test-password*) if [ -f "$st/secret" ]; then code=200; else code=404; fi ;;',
+    `      */users/signin-check-proof*) ${options.userRead} ;;`,
+    `      */secrets/signin-test-password*) ${options.secretRead} ;;`,
     "      *) code=404 ;;",
     "    esac ;;",
     "  *login.html*)",
@@ -188,6 +194,18 @@ function curlStub(options: {
     "exit 0",
     "",
   ].join("\n");
+}
+
+function userReadOf(stub: Stub): string {
+  if (stub.userReadCode !== undefined) {
+    return `code=${stub.userReadCode}; body='{}'`;
+  }
+  const afterCreate =
+    stub.userReadAfterCreate === undefined
+      ? `body='{"type":"Ready","status":"True"}'`
+      : `code=${stub.userReadAfterCreate}; body='{}'`;
+  const afterDelete = `code=${stub.userReadAfterDelete ?? "404"}; body='{}'`;
+  return `if [ -f "$st/deleted" ]; then ${afterDelete}; elif [ -f "$st/user" ]; then ${afterCreate}; else code=404; body='{}'; fi`;
 }
 
 export function runCheck(script: string, stub: Stub = {}): Run {
@@ -232,6 +250,11 @@ export function runCheck(script: string, stub: Stub = {}): Run {
         stub.userCreate === undefined
           ? 'if [ -f "$st/user" ]; then code=409; else : > "$st/user"; code=201; fi'
           : `code=${stub.userCreate}`,
+      userRead: userReadOf(stub),
+      secretRead:
+        stub.secretReadCode === undefined
+          ? 'if [ -f "$st/secret" ]; then code=200; else code=404; fi'
+          : `code=${stub.secretReadCode}`,
     }),
   );
   writeFileSync(join(bin, "sleep"), "#!/bin/sh\nexit 0\n");

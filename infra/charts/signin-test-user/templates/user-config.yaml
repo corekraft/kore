@@ -46,7 +46,20 @@ data:
     trap 'exit 143' TERM
     trap 'exit 130' INT
     i=0
-    until [ "$(kapi -X GET "$USERS/signin-check-proof")" = "404" ] && [ "$(kapi -X GET "$SECRETS/signin-test-password")" = "404" ]; do
+    while :; do
+      user_code=$(kapi -X GET "$USERS/signin-check-proof")
+      if [ "$user_code" != "404" ] && [ "$user_code" != "200" ]; then
+        echo "the test User of an earlier run could not be read, HTTP $user_code; this run stopped and deleted nothing. To fix: check that the Role signin-test-job may get users, and that the API server answers, then sync again."
+        exit 1
+      fi
+      secret_code=$(kapi -X GET "$SECRETS/signin-test-password")
+      if [ "$secret_code" != "404" ] && [ "$secret_code" != "200" ]; then
+        echo "the password Secret of an earlier run could not be read, HTTP $secret_code; this run stopped and deleted nothing. To fix: check that the Role signin-test-job may get secrets by name, and that the API server answers, then sync again."
+        exit 1
+      fi
+      if [ "$user_code" = "404" ] && [ "$secret_code" = "404" ]; then
+        break
+      fi
       i=$((i + 1))
       if [ "$i" -gt 60 ]; then
         echo "another sign-in check still holds the test User or its password Secret; this run stopped and deleted nothing. To fix: wait for that run to finish, or for the sweeper to remove them, then sync again."
@@ -72,10 +85,18 @@ data:
     fi
     made_user=1
     i=0
-    until kapi -X GET "$USERS/signin-check-proof" >/dev/null && tr -d ' \n' < /tmp/kapi.out | grep -o '{[^{}]*"type":"Ready"[^{}]*}' | grep -q '"status":"True"'; do
+    while :; do
+      ready_code=$(kapi -X GET "$USERS/signin-check-proof")
+      if [ "$ready_code" != "200" ]; then
+        echo "the test User could not be read for its Ready condition, HTTP $ready_code; this run stopped and deletes the User and the password Secret it made. To fix: check that the Role signin-test-job may get users, and that the API server answers, then sync again."
+        exit 1
+      fi
+      if tr -d ' \n' < /tmp/kapi.out | grep -o '{[^{}]*"type":"Ready"[^{}]*}' | grep -q '"status":"True"'; then
+        break
+      fi
       i=$((i + 1))
       if [ "$i" -gt 60 ]; then
-        echo "the User did not become Ready"
+        echo "the User did not become Ready; this run stopped and deletes the User and the password Secret it made. To fix: check the Crossplane provider for the User, then sync again."
         exit 1
       fi
       sleep 5
@@ -140,10 +161,18 @@ data:
     fi
     kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
     i=0
-    until [ "$(kapi -X GET "$USERS/signin-check-proof")" = "404" ]; do
+    while :; do
+      gone_code=$(kapi -X GET "$USERS/signin-check-proof")
+      if [ "$gone_code" = "404" ]; then
+        break
+      fi
+      if [ "$gone_code" != "200" ]; then
+        echo "the test User could not be read after its delete, HTTP $gone_code; this run stopped and deletes what it made. To fix: check that the Role signin-test-job may get users, and that the API server answers, then sync again."
+        exit 1
+      fi
       i=$((i + 1))
       if [ "$i" -gt 60 ]; then
-        echo "the User is not gone"
+        echo "the User is not gone after its delete; this run stopped and deletes what it made. To fix: check that the Role signin-test-job may delete users, then sync again."
         exit 1
       fi
       sleep 5
