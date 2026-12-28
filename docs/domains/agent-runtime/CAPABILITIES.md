@@ -124,6 +124,17 @@ capabilities:
       decided-by: [319],
       environments: {},
     },
+    {
+      id: proof-check,
+      title: "A reader checks a runtime proof through the link to its sandbox archive. A signed record and a replay by the judge are later steps.",
+      status: decided,
+      flag: none,
+      flag-reason: "This entry records a decision and adds no runtime behaviour yet, so no flag gates it.",
+      products: [agent-runtime],
+      items: [],
+      decided-by: [319],
+      environments: {},
+    },
   ]
 ---
 

@@ -16,7 +16,7 @@ class ProbeController(private val gate: BearerGate, private val flags: FlagSourc
     fun read(@RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?): ResponseEntity<*> {
         if (!isOn(CLAIMS_FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         return when (val verdict = gate.check(authorization, READ_SCOPE)) {
-            GateVerdict.Admitted -> ResponseEntity.ok(ProbeResponse(status = "ok"))
+            is GateVerdict.Admitted -> ResponseEntity.ok(ProbeResponse(status = "ok"))
             is GateVerdict.Refused -> ResponseEntity.status(verdict.status).body(verdict.error)
         }
     }
