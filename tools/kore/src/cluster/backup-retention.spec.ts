@@ -88,3 +88,38 @@ test("a backup in a folder for its day counts toward its database, not toward it
   });
   expect(prunableBackups(keys, PROD_COPIES)).toEqual(keys.slice(0, 2));
 });
+
+const SNAPSHOT_PREFIX = "vps/openbao/openbao/raft";
+
+function snapshotOn(day: number): string {
+  const dd = String(day).padStart(2, "0");
+  return `${SNAPSHOT_PREFIX}/2026-11-${dd}T02-00-00Z.snap.age`;
+}
+
+test("the prune keeps the 14 newest snapshots and removes the older ones", () => {
+  const snapshots = Array.from({ length: 16 }, (_, index) =>
+    snapshotOn(index + 1),
+  );
+  expect(prunableBackups(snapshots, PROD_COPIES)).toEqual([
+    snapshotOn(1),
+    snapshotOn(2),
+  ]);
+});
+
+test("the nonprod count of 3 keeps the newest 3 OpenBao snapshots and selects the 13 older ones", () => {
+  const snapshots = Array.from({ length: 16 }, (_, index) =>
+    snapshotOn(index + 1),
+  );
+  expect(prunableBackups(snapshots, NONPROD_COPIES)).toEqual(
+    Array.from({ length: 13 }, (_, index) => snapshotOn(index + 1)),
+  );
+});
+
+test("the retention keeps the newest 14 OpenBao snapshots, and counts them apart from the databases", () => {
+  const snapshots = Array.from({ length: 16 }, (_, index) =>
+    snapshotOn(index + 1),
+  );
+  expect(
+    prunableBackups([...sixteenDays(), ...snapshots], PROD_COPIES),
+  ).toEqual([backupOn(1), backupOn(2), snapshotOn(1), snapshotOn(2)]);
+});

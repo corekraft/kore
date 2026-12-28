@@ -10,6 +10,7 @@ import {
   enabledComponents,
   findRoot,
   loadRepository,
+  openbaoSnapshotsFlag,
   platformArgocdDeliveryFlag,
   sealedSecretDeliveryArgs,
   type ApprovedImageManifest,
@@ -76,7 +77,9 @@ export async function withFlags(on: boolean): Promise<Repository> {
     environment: {
       ...repository.environment,
       features: {
-        ...Object.fromEntries([...flags].map((flag) => [flag, on])),
+        ...Object.fromEntries(
+          [...flags].map((flag) => [flag, on && flag !== openbaoSnapshotsFlag]),
+        ),
         [platformArgocdDeliveryFlag]: true,
       },
       ...(on

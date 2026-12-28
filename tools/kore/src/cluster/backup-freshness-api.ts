@@ -6,6 +6,8 @@ import {
   type ApiResponse,
   type FreshnessStore,
 } from "./backup-freshness-store.js";
+import { openbaoSnapshotRecordOf } from "./backup-freshness.js";
+import type { OpenBaoSnapshotDeps } from "./backup-openbao.js";
 import { freshnessConfigMap, freshnessNamespace } from "./backup-records.js";
 
 const serviceAccountDirectory = "/var/run/secrets/kubernetes.io/serviceaccount";
@@ -86,4 +88,14 @@ export function inClusterFreshnessStore(
     configMap: freshnessConfigMap,
     request: inClusterApiRequest(env),
   });
+}
+
+export function openbaoSnapshotRecorderOf(
+  env: NodeJS.ProcessEnv,
+): NonNullable<OpenBaoSnapshotDeps["record"]> {
+  const store = inClusterFreshnessStore(env);
+  return async (manifest, body) => {
+    const record = openbaoSnapshotRecordOf(manifest, body);
+    await store.put(record.database, JSON.stringify(record));
+  };
 }
