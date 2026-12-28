@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled, isLocalProvider } from "../config/index.js";
 import { declaredGateParameters } from "./admission-gate-schema.js";
 import {
-  admissionDenyFlag,
+  applicationAdmissionDenyFlag,
   admissionGate,
   admissionGateResource,
   admissionGateStatus,
@@ -41,7 +41,7 @@ beforeEach(() => {
   vi.mocked(isLocalProvider).mockReturnValue(false);
   vi.mocked(featureEnabled).mockImplementation(
     (_environment, flag) =>
-      flag !== "database-backups" && flag !== admissionDenyFlag,
+      flag !== "database-backups" && flag !== applicationAdmissionDenyFlag,
   );
   vi.mocked(declaredGateParameters).mockResolvedValue(undefined);
 });
@@ -127,7 +127,7 @@ test("while database-backups is on, the gate also lists the backup job namespace
 
 test("the gate denies application workloads while application-admission-deny is on", () => {
   vi.mocked(featureEnabled).mockImplementation(
-    (_environment, flag) => flag === admissionDenyFlag,
+    (_environment, flag) => flag === applicationAdmissionDenyFlag,
   );
 
   expect(admissionGate(repository, "closed").spec.enforcementAction).toBe(

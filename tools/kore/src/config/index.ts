@@ -150,6 +150,7 @@ export {
   appDeliveryFlag,
   appImageGhcrPullFlag,
   appImageTrustFlag,
+  applicationAdmissionDenyFlag,
   autoscalingFlag,
   backupRequestHookFlag,
   databaseBackupsFlag,
@@ -222,8 +223,7 @@ export {
   helmInstalledComponents,
   releaseOwner,
 } from "./ownership.js";
-export { managedCluster } from "./managed-cluster.js";
-export type { ManagedCluster } from "./managed-cluster.js";
+export { managedCluster, type ManagedCluster } from "./managed-cluster.js";
 export {
   committedFraction,
   cpuMillis,

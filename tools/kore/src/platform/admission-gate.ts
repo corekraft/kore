@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  applicationAdmissionDenyFlag,
   featureEnabled,
   isLocalProvider,
   type Repository,
@@ -18,7 +19,7 @@ export const admissionGateName = "kore-application-admission";
 export const admissionGateFieldManager = "kore-bootstrap-gate";
 export const activationLabel = "platform.kore.dev/activation-generation";
 export const bootstrapGroup = "kore:bootstrap";
-export const admissionDenyFlag = "application-admission-deny";
+export { applicationAdmissionDenyFlag };
 
 export const controllerIdentities = [
   "system:kube-controller-manager",
@@ -94,7 +95,7 @@ export function admissionGate(
     spec: {
       enforcementAction: featureEnabled(
         repository.environment,
-        admissionDenyFlag,
+        applicationAdmissionDenyFlag,
       )
         ? "deny"
         : "dryrun",

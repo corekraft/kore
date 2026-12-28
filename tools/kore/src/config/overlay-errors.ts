@@ -1,6 +1,11 @@
+import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { acmeDns01TokenDocumentErrors } from "./acme-dns01-token-document.js";
+import {
+  admissionDenyErrors,
+  admissionDenyValuesFile,
+} from "./admission-deny-errors.js";
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
 import { backupEndpointErrors } from "./backup-endpoint.js";
 import { backupTargetErrors } from "./backup-target.js";
@@ -181,6 +186,14 @@ async function readRunTimeValues(): Promise<Record<string, string>> {
   return runTimeValues(await loadRunTimeFile(runTimeFilePath(homedir())));
 }
 
+async function admissionDenyValues(root: string): Promise<string> {
+  try {
+    return await readFile(join(root, admissionDenyValuesFile), "utf8");
+  } catch {
+    return "";
+  }
+}
+
 export async function overlayErrors(repository: Repository): Promise<string[]> {
   const { environment, catalog } = repository;
   const components: Component[] = catalog.components ?? [];
@@ -197,6 +210,10 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
     ...suborgIdentityRangeErrors(environment),
     ...flagManifestErrors(repository),
     ...backupTargetErrors(repository),
+    ...admissionDenyErrors(
+      environment,
+      await admissionDenyValues(repository.root),
+    ),
     ...(await encryptedSecretFileErrors(repository.root, environment)),
     ...(await backupEndpointErrors(
       environment,
