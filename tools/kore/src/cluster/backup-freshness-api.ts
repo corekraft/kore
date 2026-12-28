@@ -10,7 +10,10 @@ import { freshnessConfigMap, freshnessNamespace } from "./backup-records.js";
 
 const serviceAccountDirectory = "/var/run/secrets/kubernetes.io/serviceaccount";
 
-export function inClusterApiRequest(env: NodeJS.ProcessEnv): ApiRequest {
+export function inClusterApiRequest(
+  env: NodeJS.ProcessEnv,
+  limitMilliseconds?: number,
+): ApiRequest {
   return async (method, path, body) => {
     const host = env["KUBERNETES_SERVICE_HOST"];
     if (host === undefined) {
@@ -35,23 +38,42 @@ export function inClusterApiRequest(env: NodeJS.ProcessEnv): ApiRequest {
         ca,
       },
       body,
+      limitMilliseconds,
     );
   };
 }
 
-function send(options: RequestOptions, body: unknown): Promise<ApiResponse> {
+function send(
+  options: RequestOptions,
+  body: unknown,
+  limitMilliseconds?: number,
+): Promise<ApiResponse> {
   return new Promise((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const outgoing = request(options, (response) => {
       let text = "";
       response.on("data", (chunk: Buffer) => {
         text += chunk.toString();
       });
       response.on("end", () => {
+        clearTimeout(timer);
         resolve({ status: response.statusCode ?? 0, body: text });
       });
       response.on("error", reject);
     });
-    outgoing.on("error", reject);
+    if (limitMilliseconds !== undefined) {
+      timer = setTimeout(() => {
+        const error = new Error(
+          `the API server did not answer within ${limitMilliseconds / 1000} seconds, so the request was ended`,
+        );
+        reject(error);
+        outgoing.destroy(error);
+      }, limitMilliseconds);
+    }
+    outgoing.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
     outgoing.end(body === undefined ? undefined : JSON.stringify(body));
   });
 }
