@@ -354,6 +354,12 @@ class RelayTest(unittest.TestCase):
         self.limit(DRAIN_SECONDS=30, DRAIN_LIMIT=1000)
         self.assert_cut_off_while_it_sends(self.above_the_limit(), bytes(65536), 0)
 
+    def test_waits_for_no_more_refused_clients_than_it_serves_connections(self):
+        self.limit(DRAIN_SECONDS=30)
+        self.above_the_limit()
+        with socket.create_connection(self.server.server_address, timeout=5) as following:
+            self.assert_cut_off_while_it_sends(following, b"x", 0.05)
+
     def test_cuts_the_output_above_the_limit_and_marks_the_cut(self):
         self.limit(OUTPUT_LIMIT=1000)
         answer = self.command("head -c 3000000 /dev/zero | tr '\\0' a; printf short >&2")
