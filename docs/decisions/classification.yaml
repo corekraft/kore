@@ -1697,4 +1697,9 @@
       "home": "identity",
       "why": "Sets the schedule, the lane and snapshot reads, the write probe and the deletes of the sign-in test user check, which the identity domain owns.",
     },
+  "0463":
+    {
+      "home": "app-flags",
+      "why": "Moves the database claim of the flag service to Step 10 of its plan, once a restore proof exists, for the app-flags domain.",
+    },
 }
