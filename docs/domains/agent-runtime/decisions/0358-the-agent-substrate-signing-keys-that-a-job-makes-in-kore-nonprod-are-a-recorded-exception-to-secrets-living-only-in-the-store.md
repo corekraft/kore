@@ -2,7 +2,7 @@
 status: accepted
 summary: A Job in kore-nonprod can make the CA and JWT signing keys of Agent Substrate and keep them as Kubernetes Secrets, each mounted only by the parts that the record names, until the secrets store serves them or 2027-03-31.
 date: 2026-12-23
-last-verified: 2026-12-23
+last-verified: 2026-12-28
 ---
 
 # ADR 0358: The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store
@@ -33,7 +33,7 @@ Permit the keys in the table as Kubernetes Secrets.
 
 ### Scope
 
-- kore-nonprod only, and the local proof cluster of the next marked sentence.
+- kore-nonprod only, the local proof cluster of the next marked sentence, and kore-local under [its section](#kore-local).
 - **Local proof cluster.** A later change can remove this sentence: the
   exception also covers one throwaway local proof cluster, under
   [its limits](#the-local-proof-cluster).
@@ -140,8 +140,9 @@ old key.
 On 2026-12-25, owner-main approved this exception to
 [It just works](../../../principles/platform/it-just-works.md). It covers a
 rotation of the keys in [the table](#the-keys-and-their-readers) and of the
-store keys of
-[The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md).
+store keys of the record that follows.
+
+[The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 
 - The exception is for kore-nonprod only.
 - A rotation stops the agent sandboxes for some minutes.
@@ -164,6 +165,8 @@ The exception ends at the first of these events:
 
 ### The local proof cluster
 
+The limits below apply to each local cluster other than kore-local. kore-local has [its own section](#kore-local).
+
 Owner-main permits a throwaway local cluster for the recorded proof, with these
 limits:
 
@@ -185,6 +188,25 @@ limits:
 
 Until 2027-01-06, the exception also covers one throwaway local cluster at a time
 for the rehearsal of the rotation steps, with the same limits.
+
+### kore-local
+
+On 2026-12-28, the owner said yes to keep the internal keys of this record on kore-local, the k3d cluster named kore-local. Owner-main confirmed the yes with these limits. For the scope, read [kore-local starts Agent Substrate and agent-runtime by itself](0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md).
+
+- Only kore-local. No other cluster takes these keys under this section.
+- The 24-hour limit of the local proof cluster does not apply.
+- The run checks that the API and each port of the cluster listen on the loopback address only.
+- No key of kore-nonprod enters kore-local.
+- No person or program copies a key out of the cluster, prints it or logs it.
+- No real data, no real account, token or sign-in on the cluster.
+- Nothing outside the cluster trusts these keys.
+- The role agent-runtime-lead replaces each key at least every 30 days, with the Rotate steps of this record and `--context k3d-kore-local`. Steps 2 to 7 apply. Step 1 does not apply, because it asks for the approval of owner-main for kore-nonprod work.
+- The end events of [When it ends](#when-it-ends) apply to kore-local too, and so does 2027-03-31.
+- The role agent-runtime-lead deletes the Secrets of the keys table on kore-local, with `--context k3d-kore-local`, at the first end event of [When it ends](#when-it-ends). The deletion is due by 2027-03-31 at the latest. The Secrets are:
+  - `service-dns-ca-pool`, `pod-identity-ca-pool` and `postgres-ca-pool` in `podcertificate-controller-system`
+  - `actor-id-jwt-pool`, `actor-id-ca-pool` and `egress-mitm-ca-pool` in `ate-system`
+
+kore-local has held these keys since 2026-12-25 18:32Z, longer than the 24 hours that this record gives a local proof cluster.
 
 ## Consequences
 

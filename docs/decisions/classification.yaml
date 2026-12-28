@@ -1542,6 +1542,11 @@
       "home": "identity",
       "why": "Sets the confidential client agent-runtime-operator of local and nonprod, and its recorded secret exception, which the identity domain owns.",
     },
+  "0397":
+    {
+      "home": "data-protection",
+      "why": "Records the backup write key that the database backup job and the snapshot job use, a key that the secrets store does not yet serve.",
+    },
   "0401":
     {
       "home": "platform",
@@ -1646,5 +1651,10 @@
     {
       "home": "agent-runtime",
       "why": "Lets a marked agent sandbox hold one worker identity grant whose value the egress gateway adds from outside the sandbox, refining the install record for that one rule only.",
+    },
+  "0446":
+    {
+      "home": "agent-runtime",
+      "why": "Decides the kore-local settings of Agent Substrate and agent-runtime, which the agent-runtime domain runs.",
     },
 }
