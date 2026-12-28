@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { environments, FlagError, readOverlay } from "../flag/index.js";
-import type { CommandContext } from "../runtime/index.js";
+import type { CliDeps, CommandContext } from "../runtime/index.js";
 
 export const REVIEW_AT_OPEN_FLAG = "review-at-open";
 export const REVIEW_DELTA_FLAG = "review-delta";
@@ -13,7 +13,14 @@ export async function localFlagOn(
   { deps }: CommandContext,
   flag: string,
 ): Promise<boolean> {
-  const root = await deps.root();
+  return flagOnIn(deps, await deps.root(), flag);
+}
+
+async function flagOnIn(
+  deps: CliDeps,
+  root: string,
+  flag: string,
+): Promise<boolean> {
   if (!(await environments(deps.fs, root)).includes(ENVIRONMENT)) {
     return false;
   }
@@ -33,11 +40,11 @@ export async function startReviewAtOpen(
   const failed = (reason: string) =>
     `the review of PR #${pr} did not start: ${reason}. ${fix}`;
   try {
-    if (!(await localFlagOn(context, REVIEW_AT_OPEN_FLAG))) {
-      return undefined;
-    }
     const { deps } = context;
     const root = await (deps.reviewRoot?.() ?? deps.root());
+    if (!(await flagOnIn(deps, root, REVIEW_AT_OPEN_FLAG))) {
+      return undefined;
+    }
     if (!(await deps.fs.exists(join(root, HARNESS)))) {
       return failed(`${HARNESS} is not built; run \`mise run harness-build\``);
     }
