@@ -89,19 +89,54 @@ describe("the OpenBao bootstrap login refusals, guards and texts", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  test("close after 8 hours says the setup works, the mount stays with no right, the recovery shares remove it, and nothing is installed again", async () => {
+  test("close after 8 hours is not proved, and says the setup works, the mount stays with no right, the recovery shares remove it, and nothing is installed again", async () => {
     const { runner, state } = clusterWith({
       accountPresent: true,
       policyEnded: true,
     });
-    const failure = closeBootstrapLogin(openBaoRepository("nonprod"), runner);
 
-    await expect(failure).rejects.toThrow(/8 hours/);
-    await expect(failure).rejects.toThrow(/The setup works/);
-    await expect(failure).rejects.toThrow(/recovery shares/);
-    await expect(failure).rejects.toThrow(/Do not install again/);
-    await expect(failure).rejects.not.toThrow(/new install/);
+    const outcome = await closeBootstrapLogin(
+      openBaoRepository("nonprod"),
+      runner,
+    );
+
+    expect(outcome.happened).toBe("close");
+    expect(outcome.result).toBe("not proved");
+    expect(outcome.message).toMatch(/8 hours/);
+    expect(outcome.message).toMatch(/The setup works/);
+    expect(outcome.message).toMatch(/recovery shares/);
+    expect(outcome.message).toMatch(/Do not install again/);
+    expect(outcome.message).not.toMatch(/new install/);
     expect(state.mountPresent).toBe(true);
+  });
+
+  test("the exec throws: close is not proved with the cause, and no account stays", async () => {
+    const { runner, state } = clusterWith({ execFails: true });
+
+    const outcome = await closeBootstrapLogin(
+      openBaoRepository("nonprod"),
+      runner,
+    );
+
+    expect(outcome.result).toBe("not proved");
+    expect(outcome.message).toMatch(/pod does not exist/);
+    expect(state.accountPresent).toBe(false);
+  });
+
+  test("the ordinary login throws after the login gets 403: close is not proved, and no account stays", async () => {
+    const { runner, state } = clusterWith({
+      mountPresent: false,
+      ordinaryFailsAfter: 1,
+    });
+
+    const outcome = await closeBootstrapLogin(
+      openBaoRepository("nonprod"),
+      runner,
+    );
+
+    expect(outcome.result).toBe("not proved");
+    expect(outcome.message).toMatch(/ordinary login/);
+    expect(state.accountPresent).toBe(false);
   });
 
   test("the commands do nothing while the flag openbao is off, and name the activation command", async () => {

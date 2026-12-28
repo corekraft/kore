@@ -22,6 +22,9 @@ export interface ClusterState {
   ordinaryOk: boolean;
   policyEnded: boolean;
   missingPaths: string[];
+  execFails: boolean;
+  ordinaryLogins: number;
+  ordinaryFailsAfter?: number;
 }
 
 function ok(stdout: string): RunResult {
@@ -38,7 +41,10 @@ function notFound(args: readonly string[]): CommandError {
 }
 
 function ordinaryLines(state: ClusterState): string {
-  if (state.ordinaryOk) {
+  const failsLater =
+    state.ordinaryFailsAfter !== undefined &&
+    state.ordinaryLogins > state.ordinaryFailsAfter;
+  if (state.ordinaryOk && !failsLater) {
     return "ordinary_code=0\n";
   }
   return [
@@ -94,6 +100,8 @@ export function clusterWith(initial: Partial<ClusterState> = {}) {
     ordinaryOk: true,
     policyEnded: false,
     missingPaths: [],
+    execFails: false,
+    ordinaryLogins: 0,
     ...initial,
   };
   const run = vi.fn<Runner["run"]>(async (_command, args) => {
@@ -118,12 +126,19 @@ export function clusterWith(initial: Partial<ClusterState> = {}) {
       return ok(`${loginToken}\n`);
     }
     if (args.includes("exec")) {
+      if (state.execFails) {
+        throw new CommandError("kubectl", args, {
+          stdout: "",
+          stderr: "error: unable to upgrade connection: pod does not exist",
+          code: 1,
+        });
+      }
       const script = String(args.at(-1) ?? "");
-      return ok(
-        script.includes("auth/kubernetes/login")
-          ? ordinaryLines(state)
-          : removalLines(state, script),
-      );
+      if (script.includes("auth/kubernetes/login")) {
+        state.ordinaryLogins += 1;
+        return ok(ordinaryLines(state));
+      }
+      return ok(removalLines(state, script));
     }
     return ok("");
   });

@@ -13,7 +13,13 @@ export function outcomeText(outcome: LoginOutcome): string {
   return `happened: ${outcome.happened}\n${outcome.message}${result}`;
 }
 
-export function exitCodeOf(outcome: LoginOutcome): number {
+export function exitCodeOf(
+  command: "pause" | "close",
+  outcome: LoginOutcome,
+): number {
+  if (command === "pause") {
+    return 0;
+  }
   return outcome.result === "paused" || outcome.result === "not proved" ? 1 : 0;
 }
 
@@ -35,12 +41,12 @@ export async function openBootstrapCommand(
     },
     pause: async (current, runner) => {
       const outcome = await pauseBootstrapLogin(current.repository, runner);
-      exitCode = exitCodeOf(outcome);
+      exitCode = exitCodeOf("pause", outcome);
       show(outcome, current.json);
     },
     close: async (current, runner) => {
       const outcome = await closeBootstrapLogin(current.repository, runner);
-      exitCode = exitCodeOf(outcome);
+      exitCode = exitCodeOf("close", outcome);
       show(outcome, current.json);
     },
   });

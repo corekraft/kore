@@ -2,12 +2,22 @@ import { describe, expect, test } from "vitest";
 import { exitCodeOf, outcomeText } from "./commands-openbao-bootstrap.js";
 
 describe("the openbao-bootstrap exit code", () => {
-  test("a paused or not proved result ends with a code other than 0, and a removed result with 0", () => {
+  test("a pause that did its work ends with 0", () => {
+    const outcome = {
+      happened: "pause" as const,
+      result: "paused" as const,
+      message: "",
+    };
+
+    expect(exitCodeOf("pause", outcome)).toBe(0);
+  });
+
+  test("a close that paused or was not proved ends with 1, and a close that removed the mount with 0", () => {
     const outcome = { happened: "close" as const, message: "" };
 
-    expect(exitCodeOf({ ...outcome, result: "paused" })).not.toBe(0);
-    expect(exitCodeOf({ ...outcome, result: "not proved" })).not.toBe(0);
-    expect(exitCodeOf({ ...outcome, result: "removed" })).toBe(0);
+    expect(exitCodeOf("close", { ...outcome, result: "paused" })).toBe(1);
+    expect(exitCodeOf("close", { ...outcome, result: "not proved" })).toBe(1);
+    expect(exitCodeOf("close", { ...outcome, result: "removed" })).toBe(0);
   });
 });
 

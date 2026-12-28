@@ -11,7 +11,7 @@ import {
   ordinaryScript,
   removalScript,
 } from "./openbao-bootstrap-removal-scripts.js";
-import { loginNamesOf } from "./openbao-bootstrap-names.js";
+import { loginNamesOf, type LoginNames } from "./openbao-bootstrap-names.js";
 import {
   isDenied,
   noAnswer,
@@ -160,6 +160,14 @@ function missingReads(states: States): string[] {
   return paths;
 }
 
+function requireNamed(names: LoginNames): void {
+  if (names.roles.length === 0 || names.policies.length === 0) {
+    throw new Error(
+      "The OpenBao bootstrap login names no role or no policy in its operator login values, so the proof has nothing to read. Nothing is disabled. Name each role and each policy in those values, then run kore openbao-bootstrap close again.",
+    );
+  }
+}
+
 function readRemoval(states: States): Verdict {
   if (requireLogin(states) === "login-denied") {
     return { kind: "login-denied" };
@@ -221,6 +229,7 @@ export async function removeOpenBaoBootstrapLogin(
     runner,
   );
   const names = await loginNamesOf(repository.root, repository.environment);
+  requireNamed(names);
   const states = await runInPod(context, removalScript(names), token, runner);
   let verdict: Verdict;
   try {

@@ -10,6 +10,7 @@ import {
   ordinaryRole,
   ordinaryStates,
   removeOpenBaoBootstrapLogin,
+  type BootstrapRemovalOutcome,
 } from "./openbao-bootstrap-removal.js";
 import { stateOf } from "./openbao-bootstrap-removal-states.js";
 
@@ -121,6 +122,10 @@ export async function pauseBootstrapLogin(
   };
 }
 
+function messageOf(thrown: unknown): string {
+  return thrown instanceof Error ? thrown.message : String(thrown);
+}
+
 export async function closeBootstrapLogin(
   repository: Repository,
   runner: Runner,
@@ -128,6 +133,22 @@ export async function closeBootstrapLogin(
   requireFlag(repository);
   requireNotProd(repository);
   const context = kubeContextOf(repository);
+  try {
+    return await closeWithProof(repository, context, runner);
+  } catch (thrown) {
+    return {
+      happened: "close",
+      result: "not proved",
+      message: messageOf(thrown),
+    };
+  }
+}
+
+async function closeWithProof(
+  repository: Repository,
+  context: string,
+  runner: Runner,
+): Promise<LoginOutcome> {
   const failure = await ordinaryFailure(context, runner);
   if (failure !== undefined) {
     const paused = await pauseBootstrapLogin(repository, runner);
@@ -140,7 +161,12 @@ export async function closeBootstrapLogin(
   if (!(await accountExists(context, runner))) {
     await createAccount(context, runner);
   }
-  const removal = await removeOpenBaoBootstrapLogin(repository, runner);
+  let removal: BootstrapRemovalOutcome;
+  try {
+    removal = await removeOpenBaoBootstrapLogin(repository, runner);
+  } finally {
+    await removeAccount(context, runner);
+  }
   if (removal.status === "paused") {
     return {
       happened: "pause",
