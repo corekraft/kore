@@ -150,10 +150,12 @@ Done when: each check has a comment with its command and output on the first iss
 
 ### Step 2: Local Platform Prerequisites
 
-After this step the local cluster can run a BFF with its own database, and the service has a record.
+After this step the local cluster can run a BFF, and the service has a record.
+
+The database claim comes in Step 10. See [The flag service claims its database in Step 10, once a restore proof exists](../../docs/domains/app-flags/decisions/0463-the-flag-service-claims-its-database-in-step-10-once-a-restore-proof-exists.md).
 
 - [ ] Turn on `golden-path-databases` and `app-delivery` in local only. Both are off today.
-- [ ] Add the service record `infra/services/flag-service.yaml` with its owner, its claim and its negative test for each field.
+- [ ] Add the service record `infra/services/flag-service.yaml` with its owner and its negative test for each field.
 - [ ] Add a render test for a BFF with `components: { bff: {} }` and no frontend.
 - [ ] Add admission for the Kore repository as the signer of the image.
 - [ ] Add the platform flag `flag-service`, which requires `app-delivery`, like `shadow-migration`. It stays off.
@@ -169,7 +171,6 @@ After this step the six tables exist with their rules.
 - [ ] Add the trigger that refuses UPDATE, DELETE and TRUNCATE on `changes` and `stage_records`.
 - [ ] Add the global hash chain over `changes` with `pg_advisory_xact_lock`.
 - [ ] Store `subject_ref` as a full HMAC-SHA-256 (bytea) in `audiences` only. `changes` and `stage_records` hold no `subject_ref`.
-- [ ] Give the claim `Retain` and `backup: true`.
 - [ ] Record the exception in the ADR: until `database-role-split` is on, the owner role can drop the trigger.
 
 Done when:
@@ -254,6 +255,7 @@ The interim route of the comment of owner-main of 2026-12-16 stays as it is. Thi
 
 - [ ] Add the `staged` rollout kind to the flags manifest, and the field `source`. The kind `canary` stays refused.
 - [ ] Make the Undercurrent feature that Step 0 names read the flag through the BFF wrapper. Undercurrent is another repository, so the feature needs a template change and a lock bump.
+- [ ] Before the live run, decide how the local service gets its database. See [The flag service claims its database in Step 10, once a restore proof exists](../../docs/domains/app-flags/decisions/0463-the-flag-service-claims-its-database-in-step-10-once-a-restore-proof-exists.md).
 - [ ] Follow this order:
   1. Post the stage 0 record.
   2. Put the named user in the audience.
@@ -346,6 +348,7 @@ After this step the service runs on kore-nonprod and its tables survive a loss.
 - [ ] Declare the Keycloak clients and the API key of the service for kore-nonprod through Identity in git. Argo CD applies them. No agent creates them by hand.
 - [ ] Point the loop of `flag app hold-sync` at the service on kore-nonprod. The loop runs on the host `kore-agent-runner`.
 - [ ] Turn on the platform flag `flag-service` on kore-nonprod only through `harness flag activate`, after a recorded live-run outcome.
+- [ ] Add the claim `flag-service-db` to the service record `infra/services/flag-service.yaml`, with `Retain` and `backup: true`. The ticket is [feat(flag-service): the service record claims its database with backup on, with a restore proof](https://github.com/corekraft/kore/issues/9565).
 - [ ] Turn on `database-backups` for the flag database and point it at a real target. The present target is the placeholder `https://s3.example.com`.
 - [ ] Run one restore drill on kore-nonprod right after the backup turns on, through git and a Job. The drill needs no kubeconfig and no hand step. The row counts and the last `row_hash` must be equal before and after. A drill in local does not cover nonprod.
 - [ ] Keep the dump within the free 10 GB of the account and the owner's ceiling of 1 US dollar each month for the bucket. Ask the owner only if the dump passes either.

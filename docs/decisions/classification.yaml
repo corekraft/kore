@@ -1687,4 +1687,9 @@
       "home": "platform",
       "why": "Decides the platform services that the cockpit shows and the repository variable that names their commit, across the platform and the cockpit.",
     },
+  "0463":
+    {
+      "home": "app-flags",
+      "why": "Moves the database claim of the flag service to Step 10 of its plan, once a restore proof exists, for the app-flags domain.",
+    },
 }
