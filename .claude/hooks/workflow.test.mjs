@@ -253,6 +253,7 @@ const checkNeeds = new RegExp(
     "static-checks",
     "unit-kore",
     "knowledge-base",
+    "base-image-node-version",
   ]
     .map((job) => ` {6}- ${job}\\n`)
     .join("")} {4}if: always\\(\\)$`,
@@ -875,12 +876,37 @@ const checkOutputs = (on = []) =>
       "policy_static",
       "tofu_static",
       "kore_unit",
+      "base_image_node_version",
     ].map((name) => [name, on.includes(name)]),
   );
 
 const checkChanges = (paths) => changeOutputs("check.yml", "changes", paths);
 const integrationChanges = (paths) =>
   changeOutputs("integration.yml", "changes", paths);
+
+test("the base image Node version job runs when a base image Dockerfile, the version catalog or check.yml changes, and not otherwise", () => {
+  for (const path of [
+    "images/backstage/Dockerfile",
+    "images/kore-backup/Dockerfile",
+    "infra/catalog/versions.yaml",
+    ".github/workflows/check.yml",
+  ]) {
+    assert.equal(
+      checkChanges([path]).base_image_node_version,
+      true,
+      `${path} starts the base image Node version job`,
+    );
+  }
+  assert.equal(
+    checkChanges(["images/backstage/README.md"]).base_image_node_version,
+    false,
+    "a README beside a base image does not start the base image Node version job",
+  );
+  assert.match(
+    checkJob("base-image-node-version"),
+    /^ {4}if: needs\.changes\.outputs\.base_image_node_version == 'true'$/m,
+  );
+});
 
 test("a docs-only pull request skips flag-service, undercurrent and validate-catalogs, and still runs the unit tier", () => {
   assert.deepEqual(
