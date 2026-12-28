@@ -231,6 +231,7 @@
       },
       {
         "name": "argocd",
+        "displayName": "Delivery (Argo CD)",
         "phase": "core",
         "namespace": "argocd",
         "kind": "helm",
@@ -706,6 +707,7 @@
       },
       {
         "name": "grafana",
+        "displayName": "Dashboards (Grafana)",
         "phase": "observability",
         "namespace": "observability",
         "kind": "helm",
@@ -933,6 +935,7 @@
       },
       {
         "name": "kore-platform-keycloak",
+        "displayName": "Identity (Keycloak)",
         "phase": "configuration",
         "namespace": "keycloak",
         "kind": "local-chart",
@@ -997,6 +1000,7 @@
       },
       {
         "name": "kore-platform-backstage",
+        "displayName": "Backstage",
         "phase": "configuration",
         "namespace": "backstage",
         "kind": "local-chart",
@@ -1360,6 +1364,7 @@
       },
       {
         "name": "openbao",
+        "displayName": "Secrets store (OpenBao)",
         "phase": "configuration",
         "namespace": "openbao",
         "kind": "helm",
@@ -1468,6 +1473,7 @@
       },
       {
         "name": "kore-agent-runtime",
+        "displayName": "Agent runtime",
         "phase": "configuration",
         "namespace": "agent-runtime--nonprod",
         "kind": "local-chart",

@@ -9,12 +9,17 @@ import {
   type Fetch,
 } from "./ingest.js";
 import { sizeLinesOf } from "./post-size.js";
-import type { MandateRow } from "./mandates.js";
+import {
+  commitLineOf,
+  platformServicesOf,
+  type PlatformSource,
+} from "./platform-services.js";
 import {
   brokenRuleLinesOf,
   buildSnapshot,
   SnapshotRefusal,
   type CockpitSnapshot,
+  type SnapshotInput,
 } from "./snapshot-builder.js";
 
 export type PlanInput = PlanBlockInput;
@@ -75,16 +80,21 @@ interface SnapshotOptions {
   observedAt: string;
   notice: string;
   uptime: UptimeCheck | undefined;
-  mandates: MandateRow[] | undefined;
+  mandates: SnapshotInput["mandates"];
+  platform: PlatformSource | undefined;
 }
 
 async function snapshotOf(options: SnapshotOptions): Promise<SnapshotRead> {
-  const { fs, root, observedAt, notice, uptime, mandates } = options;
+  const { fs, root, observedAt, notice, uptime, mandates, platform } = options;
   const read = await readPlans(fs, root);
   if (!read.ok) {
     return read;
   }
   const leftOut: string[] = [];
+  const platformRead = await platformServicesOf(platform, root);
+  if (!platformRead.ok && platformRead.notice !== undefined) {
+    leftOut.push(`${platformRead.notice}\n`);
+  }
   try {
     return {
       ok: true,
@@ -97,6 +107,10 @@ async function snapshotOf(options: SnapshotOptions): Promise<SnapshotRead> {
             ? undefined
             : { environment: uptime.environment, field: uptime.field },
         mandates,
+        platformServices: platformRead.ok ? platformRead.services : undefined,
+        platformLine: platformRead.ok
+          ? commitLineOf(platformRead.commit, observedAt)
+          : undefined,
         onLeftOut: (line) => leftOut.push(line),
       }),
     };
@@ -118,12 +132,17 @@ function refusalLines(refusal: SnapshotRefusal, notice: string): string[] {
   return brokenRuleLinesOf(refusal.brokenRules, notice);
 }
 
+export interface SnapshotExtras {
+  mandates?: SnapshotInput["mandates"];
+  platform?: PlatformSource | undefined;
+}
+
 export async function dryRunOf(
   fs: FileSystem,
   root: string,
   observedAt: string,
   uptime?: UptimeCheck,
-  mandates?: MandateRow[],
+  extras: SnapshotExtras = {},
 ): Promise<Outcome> {
   const read = await snapshotOf({
     fs,
@@ -131,7 +150,8 @@ export async function dryRunOf(
     observedAt,
     notice: PRINTED_NOTICE,
     uptime,
-    mandates,
+    mandates: extras.mandates,
+    platform: extras.platform,
   });
   if (!read.ok) {
     return read;
@@ -154,7 +174,8 @@ export interface PublishInput {
   env: Readonly<Record<string, string | undefined>>;
   fetch: Fetch;
   uptime?: UptimeCheck | undefined;
-  mandates?: MandateRow[] | undefined;
+  mandates?: SnapshotInput["mandates"];
+  platform?: PlatformSource | undefined;
 }
 
 export async function publishOf(
@@ -168,7 +189,8 @@ export async function publishOf(
 }
 
 export async function publishInputOf(input: PublishInput): Promise<Outcome> {
-  const { fs, root, observedAt, env, fetch, uptime, mandates } = input;
+  const { fs, root, observedAt, env, fetch, uptime, mandates, platform } =
+    input;
   const read = await snapshotOf({
     fs,
     root,
@@ -176,6 +198,7 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
     notice: POSTED_NOTICE,
     uptime,
     mandates,
+    platform,
   });
   if (!read.ok) {
     return read;

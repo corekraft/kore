@@ -48,6 +48,12 @@
         ],
         "properties": {
           "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The plain name that the cockpit shows beside the catalog name. A record without one shows its catalog name."
+          },
           "phase": {
             "enum": [
               "bootstrap",

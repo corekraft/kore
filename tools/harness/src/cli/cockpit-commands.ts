@@ -80,13 +80,9 @@ const publish: Command = {
     if (dryRun) {
       return report(
         deps,
-        await dryRunOf(
-          deps.fs,
-          await deps.root(),
-          observedAt,
-          uptime,
+        await dryRunOf(deps.fs, await deps.root(), observedAt, uptime, {
           mandates,
-        ),
+        }),
       );
     }
     if (deps.env.COCKPIT_PUBLISH !== "1") {
