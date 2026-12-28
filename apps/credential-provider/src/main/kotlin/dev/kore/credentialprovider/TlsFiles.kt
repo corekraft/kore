@@ -85,7 +85,7 @@ internal class CurrentFile<T>(
             return value
         } catch (failure: Exception) {
             writeLine(
-                "$variable names \"$path\", which cannot be used for a new connection: ${failure.message}. " +
+                "$variable names \"${escaped(path.toString())}\", which cannot be used for a new connection: ${escaped(failure.message.toString())}. " +
                     "Set $variable to $whatItHolds.",
             )
             throw failure
