@@ -353,17 +353,19 @@ as a non-root user. An init container copies it from `/etc/kore/openbao` to a
 memory volume owned by that user, and the static seal reads the copy. The copy
 never reaches a disk, a Secret or a log.
 
-Self-initialization runs once, on the first start, and enables one file audit
-device at `/openbao/audit/audit.log` on its own volume. Nothing else is configured:
-no auth method, policy or mount. The audit log has no rotation yet, so the volume
-is the limit until the backup decision sets one.
+The server configuration declares one file audit device at
+`/openbao/audit/audit.log` in an audit block, on its own volume. It holds no
+`initialize` block, so it configures nothing else: no auth method, policy or mount.
+The operator runs `bao operator init` one time, in their own terminal; its output
+never goes in git, a log or a message. The audit log has no rotation yet, so the
+volume is the limit until the backup decision sets one.
 
 `kore platform up` waits for `statefulset/openbao` with a check that fails closed
 and names the cause: `OpenBao is uninitialised`, `OpenBao is sealed`, or
 `OpenBao has no audit device`. A Ready pod alone proves none of the three.
 
-The recovery shares do not exist after self-initialization: the root token is
-revoked and no share is generated. The owner creates them when the first
+The recovery shares do not exist before `bao operator init`, which prints them
+once in the operator's own terminal. The owner creates them when the first
 authenticated identity exists, with `bao operator rotate-keys -init -target=recovery`
 run by the owner in their own terminal, so the shares print once to that terminal.
 No script, agent session, CI job or `tee` touches them, and nobody copies them

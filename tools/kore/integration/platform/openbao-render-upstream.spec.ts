@@ -60,8 +60,9 @@ test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
       rendered,
       /current_key = "file:\/\/\/openbao\/seal\/static-seal\.key"/,
     );
-    assert.equal(rendered.match(/^ {4}initialize "/gm)?.length, 1);
-    assert.match(rendered, /path = "sys\/audit\/file"/);
+    assert.equal(rendered.match(/^ {4}initialize "/gm), null);
+    assert.match(rendered, /^ {4}audit "file" "file" \{/m);
+    assert.match(rendered, /file_path = "\/openbao\/audit\/audit\.log"/);
     assert.ok(
       rendered.includes(
         `ghcr.io/corekraft/kore/mirror/openbao:2.7.3@${digest}`,

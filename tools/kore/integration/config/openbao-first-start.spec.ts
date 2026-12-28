@@ -7,6 +7,10 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { componentValues, loadRepository } from "../../src/config/index.js";
 import { renderChart, yamlDocuments } from "../../src/testing/index.js";
+import {
+  auditLines as readAuditLines,
+  type Exec,
+} from "./openbao-audit-lines-support.js";
 
 type Doc = {
   kind?: string;
@@ -150,17 +154,10 @@ async function logs(server: Server): Promise<string> {
   return `${stdout}${stderr}`;
 }
 
+const auditExec: Exec = (file, args, options) => run(file, [...args], options);
+
 async function auditLines(server: Server): Promise<string[]> {
-  try {
-    const { stdout } = await run(
-      "docker",
-      ["exec", server.name, "cat", auditPath],
-      { maxBuffer: 64 * 1024 * 1024 },
-    );
-    return stdout.split("\n").filter(Boolean);
-  } catch {
-    return [];
-  }
+  return readAuditLines(auditExec, server.name, auditPath);
 }
 
 async function stop(server: Server): Promise<void> {

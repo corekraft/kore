@@ -84,6 +84,26 @@ test("an OpenBao with no audit device fails naming the missing audit device", as
   await expect(check?.run("0s")).rejects.toThrow(/OpenBao has no audit device/);
 });
 
+test("an OpenBao with no audit device names the audit block of the server configuration as the source", async () => {
+  const { check } = checkWith({
+    status: status({ initialized: true, sealed: false }),
+    audit: "none",
+  });
+  await expect(check?.run("0s")).rejects.toThrow(
+    /audit block of the server configuration/,
+  );
+});
+
+test("an uninitialised OpenBao names the missing initialize block and that no start step initialises it", async () => {
+  const { check } = checkWith({
+    status: status({ initialized: false, sealed: true }),
+    audit: "audit",
+  });
+  await expect(check?.run("0s")).rejects.toThrow(
+    /the server configuration holds no initialize block, so no start step initialises it/,
+  );
+});
+
 test("a sealed OpenBao is refused before the audit file is read, so a sealed pod never passes on a stale audit file", async () => {
   const { check, run } = checkWith({
     status: status({ initialized: true, sealed: true }),

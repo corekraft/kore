@@ -298,6 +298,8 @@ no self-initialization block.
 - **Decided by**
   [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30).
+- **Record:** [The file audit device is declared in an audit block of the server configuration, not in self-initialization](decisions/0454-the-file-audit-device-is-declared-in-an-audit-block-of-the-server-configuration-not-in-self-initialization.md)
+  (accepted 2026-12-28).
 - **Flag:** `openbao`. It is not applicable to local and managed-example, which
   keep sops with age.
 - **Products:** Secrets itself; Suborg sandbox, which proves the suborgs' secrets
