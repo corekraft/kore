@@ -28,6 +28,7 @@ import dev.kore.agentruntime.sandbox.AuditNotWritten
 import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.RequestIdReused
+import dev.kore.agentruntime.sandbox.ResumeNotListening
 import dev.kore.agentruntime.sandbox.RunStateStale
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxMarked
@@ -232,6 +233,27 @@ class ApiErrors {
         error,
         mapOf("id" to error.status.id, "runState" to error.status.runState, "runVersion" to error.status.runVersion),
     )
+
+    @ExceptionHandler
+    fun resumeNotListening(error: ResumeNotListening): ResponseEntity<ApiError> {
+        val status = error.status
+        log.warn("The agent sandbox {} takes no connection after its resume: {}", status.id, error.withoutOutput)
+        val next = if (error.retry) {
+            "The agent sandbox is RUNNING at runVersion ${status.runVersion}, but it takes no connection yet. " +
+                "Read runVersion with get, then send a resume with a new requestId and that runVersion."
+        } else {
+            "The agent sandbox is RUNNING, but it takes no connection. Do not send the resume again; " +
+                "ask the owner of agent-runtime; the service log names the cause."
+        }
+        return refuse(
+            HttpStatus.BAD_GATEWAY,
+            "SANDBOX_NOT_LISTENING",
+            error,
+            mapOf("id" to status.id, "runState" to status.runState, "runVersion" to status.runVersion),
+            retry = error.retry,
+            message = next,
+        )
+    }
 
     @ExceptionHandler
     fun requestKeyRefused(error: RequestKeyRefused): ResponseEntity<ApiError> =
