@@ -18,7 +18,6 @@ const START = ".github/scripts/start-release-checks.sh";
 const BRANCH = "release-please--branches--main";
 const HEAD = "1".repeat(40);
 const OLD = "0".repeat(40);
-const gitEnv = cleanGitEnv();
 
 const FAKE_GH = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$FAKE_LOG"
@@ -49,18 +48,19 @@ afterAll(() => rmSync(fakeBin, { recursive: true, force: true }));
 
 function start(env: Record<string, string>) {
   writeFileSync(fakeLog, "");
+  const childEnv = cleanGitEnv({
+    ...process.env,
+    PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
+    GH_REPO: "corekraft/kore",
+    FAKE_LOG: fakeLog,
+    FAKE_PRS: JSON.stringify([{ headRefOid: HEAD }]),
+    FAKE_OLD_RUNS: '{"workflow_runs":[]}',
+    FAKE_INTEGRATION_RUNS: '{"total_count":0}',
+    ...env,
+  });
   const run = spawnSync("bash", [join(repo, START)], {
     cwd: fakeBin,
-    env: {
-      ...gitEnv,
-      PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
-      GH_REPO: "corekraft/kore",
-      FAKE_LOG: fakeLog,
-      FAKE_PRS: JSON.stringify([{ headRefOid: HEAD }]),
-      FAKE_OLD_RUNS: '{"workflow_runs":[]}',
-      FAKE_INTEGRATION_RUNS: '{"total_count":0}',
-      ...env,
-    },
+    env: childEnv,
     encoding: "utf8",
   });
   const calls = readFileSync(fakeLog, "utf8").trim().split("\n");

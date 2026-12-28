@@ -113,7 +113,7 @@ function resolveRange(env: Record<string, string>): Record<string, string> {
   writeFileSync(output, "");
   const run = spawnSync("bash", [join(repo, RESOLVE)], {
     cwd: fixture,
-    env: { ...gitEnv, GITHUB_OUTPUT: output, ...env },
+    env: cleanGitEnv({ ...process.env, GITHUB_OUTPUT: output, ...env }),
     encoding: "utf8",
   });
   expect(run.status, run.stderr).toBe(0);
