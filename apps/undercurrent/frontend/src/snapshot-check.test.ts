@@ -351,3 +351,60 @@ test('refuses the values of a factory block that the factory record schema refus
     expect(factoryPaths(mutate), path).toStrictEqual([`$.factory.${path}`]);
   }
 });
+
+const CARD_TIME = '2026-12-16T12:05:00Z';
+
+function platformCard(name: string, feature: string): Record<string, unknown> {
+  return {
+    name,
+    platform: true,
+    ideas: [],
+    features: [
+      {
+        name: feature,
+        group: null,
+        cells: { 'kore-nonprod': { cell: 'off', since: null, reason: null } },
+        asOf: CARD_TIME,
+        subjectKey: `platform:flag:${feature}`,
+        lastChange: null,
+        aliases: [],
+      },
+    ],
+    uptime: {
+      'kore-nonprod': { state: 'unknown', lastRecord: null, strip: [], worstDay: null, deploys: null, asOf: CARD_TIME },
+    },
+  };
+}
+
+function servedWithCards(cardsLeftOut?: number): string {
+  return changed((snapshot) => {
+    const services = snapshot.services as unknown[];
+    services.push(platformCard('Flagger', 'new-search'));
+    services.push(platformCard('Platform as declared at commit d4e9e2cc, read 12-16 12:05Z', 'new-search'));
+    if (cardsLeftOut !== undefined) snapshot.cardsLeftOut = cardsLeftOut;
+  });
+}
+
+test('accepts a served answer whose platform cards have no plan, and one that shows the commit line', () => {
+  expect(checkSnapshot(servedWithCards())).toStrictEqual([]);
+});
+
+test('accepts the count of cards that the cockpit left out, when it is 1 or more', () => {
+  expect(checkSnapshot(servedWithCards(2))).toStrictEqual([]);
+});
+
+test('refuses a count of 0 cards left out, because the field is sent only when cards are left out', () => {
+  const refusals = checkSnapshot(servedWithCards(0));
+
+  expect(refusalsAt(refusals, '$.cardsLeftOut')).toHaveLength(1);
+});
+
+test('refuses a platform mark that is not true or false', () => {
+  const refusals = checkSnapshot(
+    changed((snapshot) => {
+      (snapshot.services as Record<string, unknown>[])[0].platform = 'yes';
+    }),
+  );
+
+  expect(refusalsAt(refusals, '$.services[0].platform')).toHaveLength(1);
+});

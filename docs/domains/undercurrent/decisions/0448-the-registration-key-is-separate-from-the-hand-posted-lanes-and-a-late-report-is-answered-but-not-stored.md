@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: A registration report is stored under the subject key `registration/<kind>/<product>`, apart from the lanes that are posted by hand; a report older than the newest report of its subject is answered with 202 and not stored; each sender may write only the products its subjects setting names.
 date: 2026-12-28
 last-verified: 2026-12-28

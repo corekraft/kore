@@ -4,6 +4,8 @@ const PACKAGE_MS = 120_000;
 const HARNESS_PACKAGE_MS = 240_000;
 const HARNESS_SHARD_MS = 150_000;
 const HARNESS_PACKAGE = "tools/harness";
+const KORE_SHARD_MS = 75_000;
+const KORE_PACKAGE = "tools/kore";
 
 const MOCK_RULE = "(unit tests mock everything outside the unit)";
 
@@ -19,6 +21,9 @@ function packageLimitOf(
   packageDir: string,
   shard: ShardRecord | undefined,
 ): PackageLimit {
+  if (packageDir === KORE_PACKAGE && shard !== undefined) {
+    return { limit: KORE_SHARD_MS, budget: "shard budget", rule: MOCK_RULE };
+  }
   if (packageDir !== HARNESS_PACKAGE) {
     return { limit: PACKAGE_MS, budget: "package budget", rule: MOCK_RULE };
   }
