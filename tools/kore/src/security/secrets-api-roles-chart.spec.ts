@@ -7,23 +7,13 @@ const anySuborgAudience = "openbao-any-suborg";
 
 const read = (path: string) => readFile(new URL(path, root), "utf8");
 
-async function isDirectory(path: string): Promise<boolean> {
-  try {
-    return (await stat(new URL(path, root))).isDirectory();
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return false;
-    }
-    throw error;
-  }
-}
-
 async function chartDirectories(): Promise<string[]> {
-  const directories = ["infra/charts/"];
-  for (const app of await readdir(new URL("apps/", root))) {
-    const directory = `apps/${app}/charts/`;
-    if (await isDirectory(directory)) {
-      directories.push(directory);
+  const directories: string[] = [];
+  for (const top of ["apps/", "infra/"]) {
+    for (const name of await readdir(new URL(top, root), { recursive: true })) {
+      if (name === "Chart.yaml" || name.endsWith("/Chart.yaml")) {
+        directories.push(`${top}${name.slice(0, -"Chart.yaml".length)}`);
+      }
     }
   }
   return directories;

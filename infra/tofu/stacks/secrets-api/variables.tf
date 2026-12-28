@@ -5,7 +5,7 @@ variable "vault_address" {
 
 variable "suborgs" {
   type        = list(string)
-  description = "The suborgs of the secrets API. Each entry gets one role named secrets-api-<suborg> and one policy. Removing an entry removes its role and its policy. The list has no default, so a run without it refuses."
+  description = "The suborgs of the secrets API. Each entry gets four roles and four policies, each policy named like its role: secrets-api-<suborg>, the service role; secrets-api-removal-<suborg>, the removal role, which is the only role that deletes a service secret for good; secrets-api-credentials-<suborg>, the credentials role; and secrets-api-workers-<suborg>, the workers role. Removing an entry removes all four roles and all four policies of that entry. The list has no default, so a run without it refuses."
 
   validation {
     condition     = alltrue([for suborg in var.suborgs : can(regex("^[a-z0-9-]+$", suborg))])

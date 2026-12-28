@@ -1,6 +1,6 @@
 # secrets-api
 
-This is the pinned OpenTofu `vault` config for the secrets API. For each suborg in the `suborgs` input it declares policies and roles on the Kubernetes auth mount. The roles are `secrets-api-<suborg>`, `secrets-api-credentials-<suborg>` and `secrets-api-workers-<suborg>`, and each has a policy of the same name. The decision that sets this shape is [The secrets API verifies a Keycloak token and logs in to OpenBao per suborg with its own identity](../../../../docs/domains/secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md), point 4.
+This is the pinned OpenTofu `vault` config for the secrets API. For each suborg in the `suborgs` input it declares policies and roles on the Kubernetes auth mount. The roles are `secrets-api-<suborg>`, `secrets-api-removal-<suborg>`, `secrets-api-credentials-<suborg>` and `secrets-api-workers-<suborg>`, and each has a policy of the same name. The removal role is the only role that deletes a service secret for good. The decision that sets this shape is [The secrets API verifies a Keycloak token and logs in to OpenBao per suborg with its own identity](../../../../docs/domains/secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md), point 4.
 
 The stack reads the mount `kore-suborgs/`. The stack [openbao-vault](../openbao-vault/README.md) creates that mount, and this stack does not create it.
 
