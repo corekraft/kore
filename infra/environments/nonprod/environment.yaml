@@ -79,6 +79,7 @@
       "agent-substrate": true,
       "agent-runtime-operator-client": true,
       "agent-runtime-owner-client": true,
+      "lanes-token-scopes": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,

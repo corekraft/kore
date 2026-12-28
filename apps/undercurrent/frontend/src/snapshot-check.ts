@@ -219,7 +219,7 @@ const service = record(
     features: list(feature),
     uptime: mapOf(environment, uptime),
   },
-  { domain: nullable(slug) },
+  { domain: nullable(slug), platform: boolean },
 );
 
 const planStep = record({
@@ -459,6 +459,7 @@ const snapshot = record(
     products: list(product),
     lanes: list(lane),
     lanesLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER),
+    cardsLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER),
     laneSubjects: list(laneSubject),
     laneSubjectsLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER),
     sandboxes: sandboxBlock,

@@ -25,6 +25,7 @@ A slug of a cockpit record holds no run of 20 or more hex characters. Each slug 
   - The completion times `fullRunCompletedAt` and `pushRunCompletedAt` in a factory block's `main`, which a factory record may omit.
 - Two parts are optional and are not in a required list: the top-level list `products` and the field `domain` of a service. A snapshot with neither part is valid.
 - The top-level list `lanes` and the top-level number `lanesLeftOut` are optional too. See [Lanes in the snapshot](#lanes-in-the-snapshot).
+- The top-level number `cardsLeftOut` is optional too. See [Platform cards in the snapshot](#platform-cards-in-the-snapshot).
 - The top-level list `laneSubjects` is optional too. Each item is a lane subject, whose layout is in `lane-subject.schema.json`.
 - The top-level object `factory` is optional too. See [Factory in the snapshot](#factory-in-the-snapshot).
 - A product name holds no slash (pattern `^[^/]+$`), so the schema refuses a path in a name.
@@ -49,7 +50,9 @@ A slug of a cockpit record holds no run of 20 or more hex characters. Each slug 
 
   The lane sender on the host passes that argument. The factory workflow does not pass it. It names the field and never the text. It exits 0 for a record that passes, 1 for a record that does not, and 2 for a wrong call. On a refusal it prints pointers only.
 - `check-factory-redaction.test.mjs`: the test of that check. Run it with `node --test schema/check-factory-redaction.test.mjs`.
-- `fixtures/`: one document for each case. The test checks each file here. A file in `fixtures/lanes/` named `lane-` or `refused-lane-` is a lane record, checked against `lane-record.schema.json`; every other file is a snapshot, checked against `snapshot.schema.json`. A file in `fixtures/factory/` named `factory-` or `refused-factory-` is a factory record, checked against `factory-record.schema.json`; the test for snapshots does not read that folder. The test refuses each file named `refused-`. It accepts every other file. The folder `fixtures/lane-subject/` holds the lane subject fixtures, which `lane-subject.test.mjs` checks against `lane-subject.schema.json`; the test for snapshots does not read it. The folder `fixtures/agent-registration/` holds the registration fixtures, which `agent-registration.test.mjs` checks against `agent-registration.schema.json`; the test for snapshots does not read it.
+- `fixtures/`: one document for each case. The test checks each file here. A file in `fixtures/lanes/` named `lane-` or `refused-lane-` is a lane record, checked against `lane-record.schema.json`; every other file is a snapshot, checked against `snapshot.schema.json`. A file in `fixtures/factory/` named `factory-` or `refused-factory-` is a factory record, checked against `factory-record.schema.json`; the test for snapshots does not read that folder. The test refuses each file named `refused-`. It accepts every other file.
+- The folder `fixtures/lane-subject/` holds the lane subject fixtures, which `lane-subject.test.mjs` checks against `lane-subject.schema.json`; the test for snapshots does not read it.
+- The folder `fixtures/agent-registration/` holds the registration fixtures, which `agent-registration.test.mjs` checks against `agent-registration.schema.json`; the test for snapshots does not read it.
 
 ## Fixtures
 
@@ -96,6 +99,13 @@ The top-level list `lanes` holds the newest lane record of each lane, ordered by
 - `silent` is `true` when the lane has made no post for 30 minutes, and `false` otherwise.
 - `lanesLeftOut` is a whole number of 1 or more. It is the number of lanes that the cockpit left out of `lanes` to keep its answer at most 64 KiB. The cockpit leaves out the lane with the oldest `asOf` first, so a silent lane goes before a lane that is not silent. The field is there only when the cockpit left out a lane.
 - The snapshot schema holds a copy of each lane record definition, under a name that starts with `lane`, such as `laneText` and `lanePull`. A test compares each copy with the definition in `lane-record.schema.json`, so the two cannot differ.
+
+## Platform cards in the snapshot
+
+- A platform card is a service that no plan names. It holds no idea, so its `ideas` list is empty. It has the same layout as a service, and its `features` and `uptime` follow the same rules.
+- The server sets `platform` to `true` on each card that it serves. The screen reads only this mark to find a platform card. A service with no mark has no `platform` field, or has it set to `false`.
+- The cockpit serves each card after the services that it builds. A card whose name a built service has is not served.
+- `cardsLeftOut` is a whole number of 1 or more. It is the number of cards that the cockpit left out to keep its answer at most 64 KiB. The cockpit leaves out cards before any lane. The field is there only when the cockpit left out a card.
 
 ## Factory in the snapshot
 

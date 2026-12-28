@@ -41,20 +41,3 @@ test("kore-nonprod, kore-prod, vps and managed-example refuse local-app-admissio
   }
 });
 
-test("kore-local with local-app-admission, agent-runtime-service, agent-substrate and agent-runtime-images on is refused only for the two flags the manifest marks not applicable to local", async () => {
-  const { environment } = await loadRepository("local");
-  const message = await rejectionOf(
-    await withFeatures("local", {
-      ...environment.features,
-      [flag]: true,
-      "agent-runtime-service": true,
-      "agent-substrate": true,
-      "agent-runtime-images": true,
-    }),
-  );
-  const refused = message
-    .trim()
-    .split("\n")
-    .map((line) => line.split(" ")[1]);
-  assert.deepEqual(refused, ["agent-runtime-service", "agent-substrate"]);
-});

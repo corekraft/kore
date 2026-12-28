@@ -23,6 +23,7 @@ const readerFixtures = new Set([
   'bff/src/test/kotlin/dev/kore/bff/cockpit/SchemaCheckLaneSubjectsTest.kt',
   'bff/src/test/kotlin/dev/kore/bff/cockpit/SnapshotLaneSubjectsTest.kt',
   'bff/src/test/kotlin/dev/kore/bff/cockpit/SnapshotRouteTest.kt',
+  'bff/src/test/kotlin/dev/kore/bff/cockpit/SnapshotEveryBlockTest.kt',
   'bff/src/test/kotlin/dev/kore/bff/registration/RegistrationCheckTest.kt',
   'bff/src/test/kotlin/dev/kore/bff/registration/RegistrationRecordAppenderTest.kt',
   'bff/src/test/kotlin/dev/kore/bff/registration/RegistrationRecordKeysTest.kt',

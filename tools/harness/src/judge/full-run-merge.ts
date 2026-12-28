@@ -26,6 +26,15 @@ const SHARDED_ONLY_JOBS = [
   "unit-harness-merge",
 ] as const;
 
+const KORE_SHARD_JOBS: readonly string[] = [
+  "unit-kore-shard-1",
+  "unit-kore-shard-2",
+];
+
+const KORE_MERGE_JOB = "unit-kore";
+
+const STATIC_JOB = "static-checks";
+
 export const MERGED_RESULT_FLAG = "judge-merged-result";
 
 type Row = Record<string, unknown>;
@@ -101,8 +110,14 @@ export function mergeCheck(
       detail: `the full run mixes the unsharded job "${UNSHARDED_ONLY_JOB}" with the sharded jobs ${sharded.map((name) => `"${name}"`).join(", ")}, so no one layout of full.yml ran. ${FIX}`,
     };
   }
-  const layout = unsharded ? UNSHARDED_MERGE_JOBS : MERGE_JOBS;
-  for (const name of layout) {
+  const harness: readonly string[] = unsharded
+    ? [UNSHARDED_ONLY_JOB]
+    : SHARDED_ONLY_JOBS;
+  const koreSharded = names.some((name) => KORE_SHARD_JOBS.includes(name));
+  const kore: readonly string[] = koreSharded
+    ? [...KORE_SHARD_JOBS, KORE_MERGE_JOB]
+    : [KORE_MERGE_JOB];
+  for (const name of [...kore, ...harness, STATIC_JOB]) {
     const check = jobCheck(name, jobs);
     if (check.result !== "pass") {
       return check;

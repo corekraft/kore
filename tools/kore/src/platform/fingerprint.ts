@@ -8,6 +8,8 @@ import {
   type Repository,
 } from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";
+import { substrateStartApplies } from "./substrate-start.js";
+import { substrateReleaseNames } from "./substrate-values-description.js";
 
 export interface HelmRuntime {
   secretVersion?: string | undefined;
@@ -40,10 +42,14 @@ export function helmReleaseArgs(
   component: Component,
   runtime: HelmRuntime = {},
 ): string[] {
-  return [
+  const args = [
     ...helmUpgradeArgs(repository, component),
     ...helmRuntimeArgs(component, runtime),
   ];
+  return substrateReleaseNames.has(component.name) &&
+    substrateStartApplies(repository.environment)
+    ? args.filter((arg) => arg !== "--rollback-on-failure")
+    : args;
 }
 
 const prefix = "kore desired-state sha256:";
