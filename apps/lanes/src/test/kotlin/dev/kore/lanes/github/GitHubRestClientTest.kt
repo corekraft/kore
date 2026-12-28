@@ -225,4 +225,19 @@ class GitHubRestClientTest {
                 assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error ERROR \"$condensedMessage\". Compare the query with the GitHub schema and limits, then read again.")
             }
     }
+
+    @Test
+    fun `the failure keeps the body of the GitHub answer`() {
+        @Suppress("UNCHECKED_CAST")
+        val response = mock(HttpResponse::class.java) as HttpResponse<String>
+        given(response.statusCode()).willReturn(403)
+        given(response.body()).willReturn("""{"message":"You have exceeded a secondary rate limit"}""")
+        given(http.send(any(), any<HttpResponse.BodyHandler<String>>())).willReturn(response)
+
+        assertThatThrownBy { client(null).graphql("query { }") }
+            .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
+                assertThat(failure.status).isEqualTo(403)
+                assertThat(failure.body).contains("secondary rate limit")
+            }
+    }
 }

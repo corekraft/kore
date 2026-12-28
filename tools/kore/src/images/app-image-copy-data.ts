@@ -5,6 +5,7 @@ import {
   trustedAppSubjects,
   type Repository,
 } from "../config/index.js";
+import { componentRefusal } from "./app-image-components.js";
 import { readAppImageLock, type AppImageService } from "./app-image-lock.js";
 import { appImageReference } from "./app-image-reference.js";
 import { tailnetForwardApplies } from "./registry.js";
@@ -14,7 +15,7 @@ export interface AppImageCopyData {
   entry: AppImageService;
   source: string;
   subjects: string[];
-  references: Record<"frontend" | "bff", string>;
+  references: { bff: string; frontend?: string };
 }
 
 export async function prepareAppImageCopy(
@@ -50,20 +51,28 @@ export async function prepareAppImageCopy(
   const entry: AppImageService | undefined = lock?.services[service];
   if (entry === undefined) {
     throw new Error(
-      `The app image lock of ${name} has no entry for the service ${service}. To fix: run kore images lock for the service, then copy again`,
+      `The app image lock of ${name} has no entry for the service ${service}. To fix: run kore images lock --source <folder> for the service, then copy again`,
     );
   }
-  const { signingRepository: source } = await readServiceSourceRepository(
+  const record = await readServiceSourceRepository(
     repository.root,
     name,
     service,
   );
+  const refusal = componentRefusal(service, record, entry);
+  if (refusal !== undefined) {
+    throw new Error(refusal);
+  }
   return {
     entry,
-    source,
+    source: record.signingRepository,
     subjects,
     references: {
-      frontend: appImageReference(repository, entry.components.frontend),
+      ...(entry.components.frontend === undefined
+        ? {}
+        : {
+            frontend: appImageReference(repository, entry.components.frontend),
+          }),
       bff: appImageReference(repository, entry.components.bff),
     },
   };

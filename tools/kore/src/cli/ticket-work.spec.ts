@@ -196,7 +196,7 @@ describe("kore ticket-work call", () => {
   test("refuses an answer that is not 200, and names the next step of its code", async () => {
     const { deps } = fakeDeps({ status: 409, body: { code: "WORK_BUSY" } });
     await expect(ticketWorkCommand(context(baseArgs), deps)).rejects.toThrow(
-      "The service answered 409 WORK_BUSY. The agent sandbox already has another ticket.",
+      "The service answered 409 WORK_BUSY. The agent sandbox does not take this ticket. Do what the message of the service says.",
     );
   });
 });
