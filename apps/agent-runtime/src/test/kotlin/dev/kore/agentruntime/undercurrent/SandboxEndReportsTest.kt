@@ -64,6 +64,8 @@ class SandboxEndReportsTest {
 
         override fun fault(id: String): ActorFault? = fault
 
+        override fun find(id: String): SandboxRecord? = inner.find(id)?.copy(unfinished = unfinishedNow)
+
         override fun lost(suborg: String): List<SandboxRecord> =
             if (lostNow) inner.list(suborg).map { it.copy(unfinished = unfinishedNow) } else emptyList()
 
@@ -131,6 +133,17 @@ class SandboxEndReportsTest {
         cluster.unfinishedNow = true
 
         service.endLost("factory")
+
+        assertNothingAfterEnded()
+    }
+
+    @Test
+    fun `a crashed marked agent sandbox that never signed in reports ended, and nothing after it`() {
+        val id = start(signIn = true)
+        cluster.fault = ActorFault.CRASHED
+        cluster.unfinishedNow = true
+
+        service.endFaulted("factory", id)
 
         assertNothingAfterEnded()
     }

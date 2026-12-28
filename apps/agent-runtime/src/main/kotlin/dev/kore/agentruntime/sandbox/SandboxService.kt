@@ -664,6 +664,7 @@ class SandboxService(
             val fault = cluster.fault(id) ?: return@locked false
             val signIn = if (record.unfinished) signInMade(id) else true
             if (signIn == false) {
+                reports?.sandboxChanged(record.copy(state = SandboxState.GONE))
                 drop(record)
                 return@locked true
             }
