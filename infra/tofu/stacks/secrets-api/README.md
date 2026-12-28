@@ -1,19 +1,20 @@
 # secrets-api
 
-This is the pinned OpenTofu `vault` config for the secrets API. For each suborg in the `suborgs` input it declares policies and roles on the Kubernetes auth mount. The roles are `secrets-api-<suborg>` and `secrets-api-workers-<suborg>`, and each has a policy of the same name. The decision that sets this shape is [The secrets API verifies a Keycloak token and logs in to OpenBao per suborg with its own identity](../../../../docs/domains/secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md), point 4.
+This is the pinned OpenTofu `vault` config for the secrets API. For each suborg in the `suborgs` input it declares policies and roles on the Kubernetes auth mount. The roles are `secrets-api-<suborg>`, `secrets-api-credentials-<suborg>` and `secrets-api-workers-<suborg>`, and each has a policy of the same name. The decision that sets this shape is [The secrets API verifies a Keycloak token and logs in to OpenBao per suborg with its own identity](../../../../docs/domains/secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md), point 4.
 
 The stack reads the mount `kore-suborgs/`. The stack [openbao-vault](../openbao-vault/README.md) creates that mount, and this stack does not create it.
 
 ## What each suborg gets
 
-Every role binds the ServiceAccount named by `service_account_name` in the namespace named by `service_account_namespace`, and accepts the audience `openbao`. Its tokens live 60 seconds and carry no default policy. Its token gets its own policy alone. No policy of this stack gives a read of a value.
+Every role binds the ServiceAccount named by `service_account_name` in the namespace named by `service_account_namespace`. Its tokens live 60 seconds and carry no default policy. Its token gets its own policy alone. The service and worker roles accept the audience `openbao`. The credentials role accepts the audience `openbao-real-values`, which the API does not use, so no token of the API can log in to it. No policy of this stack gives a read of a value.
 
-| Role | Policy text, in short |
-|---|---|
-| `secrets-api-<suborg>` | create and update below `kore-suborgs/data/<suborg>/*`; list the folder `kore-suborgs/metadata/<suborg>/`; read and list below `kore-suborgs/metadata/<suborg>/*`; update on `kore-suborgs/delete/<suborg>/*` and `kore-suborgs/undelete/<suborg>/*`. No delete. |
-| `secrets-api-workers-<suborg>` | create and update on `secret/data/kore-workers/<suborg>/made-up-*`, and nothing else. |
+| Role | Audience | Policy text, in short |
+|---|---|---|
+| `secrets-api-<suborg>` | `openbao` | create and update below `kore-suborgs/data/<suborg>/*`; list the folder `kore-suborgs/metadata/<suborg>/`; read and list below `kore-suborgs/metadata/<suborg>/*`; update on `kore-suborgs/delete/<suborg>/*` and `kore-suborgs/undelete/<suborg>/*`. No delete. |
+| `secrets-api-credentials-<suborg>` | `openbao-real-values` | create and update below `secret/data/kore-workers/<suborg>/*`; list the folder `secret/metadata/kore-workers/<suborg>/`; delete below `secret/metadata/kore-workers/<suborg>/*`; update on `secret/delete/kore-workers/<suborg>/*` and `secret/undelete/kore-workers/<suborg>/*`. No read. |
+| `secrets-api-workers-<suborg>` | `openbao` | create and update on `secret/data/kore-workers/<suborg>/made-up-*`, and nothing else. |
 
-The service role gives no delete on any metadata path, so a permanent delete needs a role of its own. The worker role writes only; its grant names begin with `made-up-`, as the owner ruled. Its policy grants no right on the service paths, and the service policy gives no right below `kore-workers`.
+The service role gives no delete on any metadata path, so a permanent delete needs a role of its own. The credentials role removes worker credentials of its own suborg and never reads them. The worker role writes only; its grant names begin with `made-up-`, as the owner ruled. Its policy grants no right on the service paths, and the service policy gives no right below `kore-workers`.
 
 ## Inputs
 
@@ -28,7 +29,7 @@ The stack applies only to kore-nonprod. It reads `sys/config/state/sanitized` th
 
 ## Tests
 
-`tofu test` runs with mock providers. The tests in `tests/` check the rendered policy text of each role, the role settings, the removal of a suborg, the name rules, and the target guard. The worker tests check that a grant path without the prefix `made-up-` gets no policy path, and that no worker policy names another suborg. The text tests do not run OpenBao, so a live refusal of such a path is not tested here. The guard tests check that a target reporting `kore-nonprod` applies, and that every other target is refused.
+`tofu test` runs with mock providers. The tests in `tests/` check the rendered policy text of each role, the role settings, the removal of a suborg, the name rules, and the target guard. The credentials tests check that the credentials policy grants no read, and that its role accepts only the audience `openbao-real-values`. The worker tests check that a grant path without the prefix `made-up-` gets no policy path, and that no worker policy names another suborg. The text tests do not run OpenBao, so a live refusal of such a path is not tested here. The guard tests check that a target reporting `kore-nonprod` applies, and that every other target is refused.
 
 Nothing applies this stack. No flag turns it on, and no command runs against a cluster. Before any apply, these items stay open:
 

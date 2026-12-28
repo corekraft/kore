@@ -26,14 +26,14 @@ test("the chart runs the API as the ServiceAccount secrets-api, which every role
   expect(tfvars).toMatch(/^service_account_name\s*=\s*"secrets-api"$/m);
 });
 
-test("the chart projects the audience openbao, and the stack's roles use only the audience openbao", async () => {
+test("the chart projects the audience openbao, and the stack's roles use only openbao and openbao-real-values", async () => {
   const values = await read("apps/secrets-api/charts/workload/values.yaml");
   expect(values).toMatch(/serviceAccountToken:\n {2}audience: openbao\n/);
   const stack = await read("infra/tofu/stacks/secrets-api/main.tf");
   const audiences = [...stack.matchAll(/audience\s*=\s*"([^"]+)"/g)].map(
     (match) => match[1],
   );
-  expect(new Set(audiences)).toEqual(new Set(["openbao"]));
+  expect(new Set(audiences)).toEqual(new Set(["openbao", realValueAudience]));
 });
 
 test("the chart mounts no token with a real-value or any-suborg audience, so the API cannot log in with those roles", async () => {

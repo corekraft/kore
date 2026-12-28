@@ -48,6 +48,27 @@ resource "vault_kubernetes_auth_backend_role" "secrets_api" {
   depends_on                       = [data.vault_generic_secret.target]
 }
 
+resource "vault_policy" "secrets_api_credentials" {
+  for_each   = toset(var.suborgs)
+  name       = "secrets-api-credentials-${each.key}"
+  policy     = templatefile("${path.module}/secrets-api-credentials-policy.hcl.tftpl", { suborg = each.key })
+  depends_on = [data.vault_generic_secret.target]
+}
+
+resource "vault_kubernetes_auth_backend_role" "secrets_api_credentials" {
+  for_each                         = toset(var.suborgs)
+  backend                          = local.kubernetes_auth_mount
+  role_name                        = "secrets-api-credentials-${each.key}"
+  bound_service_account_names      = [var.service_account_name]
+  bound_service_account_namespaces = [var.service_account_namespace]
+  audience                         = "openbao-real-values"
+  token_policies                   = [vault_policy.secrets_api_credentials[each.key].name]
+  token_ttl                        = 60
+  token_max_ttl                    = 60
+  token_no_default_policy          = true
+  depends_on                       = [data.vault_generic_secret.target]
+}
+
 resource "vault_policy" "secrets_api_workers" {
   for_each   = toset(var.suborgs)
   name       = "secrets-api-workers-${each.key}"
