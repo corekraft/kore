@@ -57,6 +57,33 @@ class ClaimsRouteWithDatabaseTest {
         verifyClaimInDatabase()
     }
 
+    @Test
+    fun `a second migrate run applies nothing`() {
+        val schemaRowsBefore =
+            DriverManager.getConnection(databaseUrl, container.username, container.password)
+                .use { connection ->
+                    connection.createStatement().use { statement ->
+                        val result = statement.executeQuery("SELECT COUNT(*) as count FROM schema_migrations")
+                        result.next()
+                        result.getInt("count")
+                    }
+                }
+        assertThat(schemaRowsBefore).isGreaterThan(0)
+
+        migrate(MigrationSettings(databaseUrl, container.username, container.password))
+
+        val schemaMigrationsAfter =
+            DriverManager.getConnection(databaseUrl, container.username, container.password)
+                .use { connection ->
+                    connection.createStatement().use { statement ->
+                        val result = statement.executeQuery("SELECT COUNT(*) as count FROM schema_migrations")
+                        result.next()
+                        result.getInt("count")
+                    }
+                }
+        assertThat(schemaMigrationsAfter).isEqualTo(schemaRowsBefore)
+    }
+
     private fun verifyClaimInDatabase() {
         DriverManager.getConnection(databaseUrl, container.username, container.password).use { connection ->
             connection.createStatement().use { statement ->
@@ -114,39 +141,11 @@ class ClaimsRouteWithDatabaseTest {
                 }
             databaseUrl = "$POSTGRES_JDBC_SCHEME://$host/$databaseName"
 
-            verifySchemaMigrationsTableBeforeAndAfter()
+            migrate(MigrationSettings(databaseUrl, container.username, container.password))
 
             registry.add("spring.datasource.url") { databaseUrl }
             registry.add("spring.datasource.username") { container.username }
             registry.add("spring.datasource.password") { container.password }
-        }
-
-        private fun verifySchemaMigrationsTableBeforeAndAfter() {
-            migrate(MigrationSettings(databaseUrl, container.username, container.password))
-
-            val schemaRowsBefore =
-                DriverManager.getConnection(databaseUrl, container.username, container.password)
-                    .use { connection ->
-                        connection.createStatement().use { statement ->
-                            val result = statement.executeQuery("SELECT COUNT(*) as count FROM schema_migrations")
-                            result.next()
-                            result.getInt("count")
-                        }
-                    }
-            assertThat(schemaRowsBefore).isGreaterThan(0)
-
-            migrate(MigrationSettings(databaseUrl, container.username, container.password))
-
-            val schemaMigrationsAfter =
-                DriverManager.getConnection(databaseUrl, container.username, container.password)
-                    .use { connection ->
-                        connection.createStatement().use { statement ->
-                            val result = statement.executeQuery("SELECT COUNT(*) as count FROM schema_migrations")
-                            result.next()
-                            result.getInt("count")
-                        }
-                    }
-            assertThat(schemaMigrationsAfter).isEqualTo(schemaRowsBefore)
         }
     }
 }
