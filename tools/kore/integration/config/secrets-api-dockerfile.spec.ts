@@ -14,11 +14,23 @@ async function stages(): Promise<string[]> {
     .filter((part) => part.startsWith("FROM "));
 }
 
+async function finalFromLine(file: string): Promise<string> {
+  const text = await readFile(join(await findRoot(), file), "utf8");
+  const final =
+    text
+      .split(/^(?=FROM )/m)
+      .filter((part) => part.startsWith("FROM "))
+      .at(-1) ?? "";
+  return final.split("\n")[0] ?? "";
+}
+
 test("the runtime stage is the nonroot distroless Node image pinned by digest, the same base the canary prober image pins", async () => {
   const final = (await stages()).at(-1) ?? "";
+  const canary = await finalFromLine("images/canary-prober/Dockerfile");
+  assert.equal(final.split("\n")[0], canary);
   assert.match(
-    final,
-    /^FROM gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:1d736cf8b5716c07a245301f92717143215d248fd55771ee1936ef4b3302e531$/m,
+    canary,
+    /^FROM gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}$/,
   );
 });
 
@@ -70,10 +82,14 @@ test("the context ignores everything but the server's build inputs, which the ro
     join(await findRoot(), "apps/secrets-api/Dockerfile.dockerignore"),
     "utf8",
   );
-  assert.match(ignore, /^\*\*$/m);
-  assert.match(ignore, /^!apps\/secrets-api\/package\.json$/m);
-  assert.match(ignore, /^!apps\/secrets-api\/tsconfig\.json$/m);
-  assert.match(ignore, /^!tools\/kore\/src\/security\/\*\*$/m);
+  assert.deepEqual(ignore.trimEnd().split("\n").sort(), [
+    "!apps/secrets-api/package.json",
+    "!apps/secrets-api/tsconfig.json",
+    "!tools/kore/package-lock.json",
+    "!tools/kore/package.json",
+    "!tools/kore/src/security/**",
+    "**",
+  ]);
 });
 
 test("the secrets API Dockerfile is linted by the hadolint task beside the other Dockerfiles", async () => {

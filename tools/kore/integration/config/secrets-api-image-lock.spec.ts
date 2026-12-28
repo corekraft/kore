@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
@@ -7,8 +9,13 @@ import { findRoot } from "../../src/config/index.js";
 const JOB = "secrets-api-image";
 const BUILD = "build-secrets-api-image";
 const RELEASE_CHECK = "Refuse a release that already holds the lock file";
-const REGISTRY_CHECK = "Refuse a registry that already holds the tag";
+const REGISTRY_CHECK =
+  "Refuse a registry tag that names another digest, or gives no clear answer";
+const SCAN_CHECK = "Refuse an image file that the scan did not pass";
 const PUSH = "Push each scanned image file with crane";
+const LOCK_WRITE = "Write the image lock, with one entry for each image";
+const TAG = "v1.2.3";
+const NAMESPACE = "ghcr.io/corekraft/kore";
 
 async function releaseWorkflow(): Promise<string> {
   return readFile(
@@ -156,14 +163,14 @@ test("the image job refuses an unclear answer from the release, before it pushes
   );
 });
 
-test("the image job refuses a registry that already holds the tag, before it pushes", async () => {
+test("the image job refuses a registry tag that names another digest than the scanned file, before it pushes", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   const check = stepPosition(job, REGISTRY_CHECK);
   assert.ok(check >= 0, `the image job has the step ${REGISTRY_CHECK}`);
   assert.ok(check < stepPosition(job, PUSH), "the check comes before the push");
   assert.match(
     stepOf(job, REGISTRY_CHECK),
-    /crane digest "\$ref:\$TAG"[\s\S]*already names/,
+    /crane digest "\$ref:\$TAG"[\s\S]*crane digest --tarball "\$file"[\s\S]*Release a new tag to ship a new image/,
   );
 });
 
@@ -223,4 +230,206 @@ test("the image job names its images under the kore namespace, as the canary pro
   const job = jobText(await releaseWorkflow(), JOB);
   assert.match(job, /^      IMAGE_NAMESPACE: ghcr\.io\/corekraft\/kore$/m);
   assert.match(job, /ref="\$IMAGE_NAMESPACE\/\$name"/);
+});
+
+const FAKE_MISE = `#!/usr/bin/env bash
+if [ "$1" = exec ]; then shift; fi
+if [ "$1" = -- ]; then shift; fi
+exec "$@"
+`;
+
+const FAKE_GH = `#!/usr/bin/env bash
+exit 0
+`;
+
+const FAKE_CRANE = `#!/usr/bin/env bash
+set -euo pipefail
+key() { printf '%s' "$1" | tr '/:' '__'; }
+if [ "$1" = digest ] && [ "$2" = --tarball ]; then
+  printf 'sha256:%s\\n' "$(sha256sum "$3" | cut -d ' ' -f 1)"
+  exit 0
+fi
+if [ "$1" = digest ]; then
+  if [ -f "$FAKE_REGISTRY/unreadable" ]; then
+    echo "UNAUTHORIZED: authentication required" >&2
+    exit 1
+  fi
+  if [ -f "$FAKE_REGISTRY/$(key "$2")" ]; then
+    cat "$FAKE_REGISTRY/$(key "$2")"
+    exit 0
+  fi
+  echo "MANIFEST_UNKNOWN: manifest unknown" >&2
+  exit 1
+fi
+if [ "$1" = push ]; then
+  printf '%s\\n' "$2" >> "$FAKE_REGISTRY/pushes.log"
+  printf 'sha256:%s\\n' "$(sha256sum "$2" | cut -d ' ' -f 1)" > "$FAKE_REGISTRY/$(key "$3")"
+  exit 0
+fi
+echo "fake crane has no command named $1" >&2
+exit 2
+`;
+
+interface RerunWorld {
+  base: string;
+  bin: string;
+  digest: string;
+  registry: string;
+  scan: string;
+}
+
+async function rerunWorld(): Promise<RerunWorld> {
+  const tmp = join(await findRoot(), ".kore/tmp");
+  await mkdir(tmp, { recursive: true });
+  const base = await mkdtemp(join(tmp, "secrets-api-image-"));
+  const world = {
+    base,
+    bin: join(base, "bin"),
+    registry: join(base, "registry"),
+    scan: join(base, "image-scan"),
+  };
+  const image = "the scanned image file\n";
+  const hex = createHash("sha256").update(image).digest("hex");
+  await Promise.all(
+    [world.bin, world.registry, world.scan].map((dir) =>
+      mkdir(dir, { recursive: true }),
+    ),
+  );
+  await writeFile(join(world.scan, "secrets-api.tar"), image);
+  await writeFile(
+    join(world.scan, "images.ndjson"),
+    `${JSON.stringify({ name: "secrets-api", context: ".", dockerfile: "apps/secrets-api/Dockerfile" })}\n`,
+  );
+  await writeFile(join(world.scan, "scanned"), `secrets-api ${hex}\n`);
+  await writeFile(join(world.bin, "mise"), FAKE_MISE, { mode: 0o755 });
+  await writeFile(join(world.bin, "crane"), FAKE_CRANE, { mode: 0o755 });
+  await writeFile(join(world.bin, "gh"), FAKE_GH, { mode: 0o755 });
+  return { ...world, digest: `sha256:${hex}` };
+}
+
+function tagKey(): string {
+  return `${NAMESPACE}/secrets-api:${TAG}`.replace(/[/:]/g, "_");
+}
+
+async function pushCount(world: RerunWorld): Promise<number> {
+  const log = await readFile(join(world.registry, "pushes.log"), "utf8").catch(
+    () => "",
+  );
+  return log.split("\n").filter((line) => line !== "").length;
+}
+
+function runBody(step: string): string {
+  const header = "        run: |\n";
+  const start = step.indexOf(header);
+  assert.ok(start >= 0, "the step has a run block");
+  return step
+    .slice(start + header.length)
+    .split("\n")
+    .map((line) => line.replace(/^ {10}/, ""))
+    .join("\n");
+}
+
+function runSteps(job: string, names: string[], world: RerunWorld) {
+  const script = names
+    .map((name) => {
+      const step = stepOf(job, name);
+      assert.notEqual(step, "", `the image job has the step ${name}`);
+      return runBody(step);
+    })
+    .join("\n");
+  return spawnSync("bash", ["-c", script], {
+    cwd: world.base,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      FAKE_REGISTRY: world.registry,
+      IDENTITY: `https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${TAG}`,
+      IMAGE_NAMESPACE: NAMESPACE,
+      PATH: `${world.bin}:${process.env.PATH ?? ""}`,
+      RUNNER_TEMP: world.base,
+      SCAN_DIR: world.scan,
+      TAG,
+    },
+  });
+}
+
+function jobsNeeding(workflow: string, name: string): string[] {
+  return workflow.split(/^(?= {2}[a-z][a-z-]*:\n)/m).flatMap((block) => {
+    const job = /^ {2}([a-z][a-z-]*):\n/.exec(block)?.[1] ?? "";
+    const needs = /^ {4}needs: (.+)$/m.exec(block)?.[1] ?? "";
+    return needs.split(/[[\], ]+/).includes(name) ? [job] : [];
+  });
+}
+
+test("only the attach job of the secrets API lock needs the secrets API image job", async () => {
+  assert.deepEqual(jobsNeeding(await releaseWorkflow(), JOB), [
+    "attach-secrets-api-lock",
+  ]);
+});
+
+test("a second run after a stop that came after the push finishes the release, and pushes nothing again", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const world = await rerunWorld();
+  try {
+    const first = runSteps(
+      job,
+      [RELEASE_CHECK, REGISTRY_CHECK, SCAN_CHECK, PUSH],
+      world,
+    );
+    assert.equal(first.status, 0, first.stderr);
+    const second = runSteps(
+      job,
+      [RELEASE_CHECK, REGISTRY_CHECK, SCAN_CHECK, PUSH, LOCK_WRITE],
+      world,
+    );
+    assert.equal(second.status, 0, second.stderr);
+    assert.equal(await pushCount(world), 1);
+    const lock = JSON.parse(
+      await readFile(join(world.base, "secrets-api-image.lock.json"), "utf8"),
+    );
+    assert.equal(lock.entries["secrets-api"].digest, world.digest);
+  } finally {
+    await rm(world.base, { recursive: true, force: true });
+  }
+});
+
+test("a registry tag that names another digest refuses before any push, and names a new tag as the fix", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const world = await rerunWorld();
+  try {
+    await writeFile(
+      join(world.registry, tagKey()),
+      `sha256:${"0".repeat(64)}\n`,
+    );
+    const run = runSteps(job, [REGISTRY_CHECK], world);
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /Release a new tag to ship a new image/);
+    assert.equal(await pushCount(world), 0);
+  } finally {
+    await rm(world.base, { recursive: true, force: true });
+  }
+});
+
+test("a registry that gives no clear answer refuses before any push, and names the fix", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const world = await rerunWorld();
+  try {
+    await writeFile(join(world.registry, "unreadable"), "");
+    const run = runSteps(job, [REGISTRY_CHECK], world);
+    assert.notEqual(run.status, 0);
+    assert.match(
+      run.stderr,
+      /could not read .+ from the registry, so nothing is pushed/,
+    );
+    assert.match(run.stderr, /then rerun the workflow/);
+    assert.equal(await pushCount(world), 0);
+  } finally {
+    await rm(world.base, { recursive: true, force: true });
+  }
+});
+
+test("the push refuses a digest that differs from the scanned file, and names a new tag as the fix", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  assert.match(stepOf(job, PUSH), /Release a new tag to ship a new image/);
+  assert.doesNotMatch(stepOf(job, PUSH), /rerun the workflow/);
 });
