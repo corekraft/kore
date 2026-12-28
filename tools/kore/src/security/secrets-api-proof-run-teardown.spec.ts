@@ -12,7 +12,7 @@ function ok(): RunResult {
 
 function raceDouble() {
   const calls: string[] = [];
-  let anotherRunsNamespace = false;
+  let unlabelledNamespace = false;
   const runner: Runner = {
     async run(command, args, options) {
       calls.push([command, ...args].join(" "));
@@ -20,7 +20,7 @@ function raceDouble() {
         return ok();
       }
       if (args[2] === "create" && options?.input?.includes('"Namespace"')) {
-        anotherRunsNamespace = true;
+        unlabelledNamespace = true;
         return {
           stdout: "",
           stderr:
@@ -29,7 +29,7 @@ function raceDouble() {
         };
       }
       if (args[2] === "get" && args[3] === "namespace") {
-        return anotherRunsNamespace
+        return unlabelledNamespace
           ? {
               stdout: JSON.stringify({
                 metadata: { name: "secrets-api-proof", labels: {} },
@@ -62,12 +62,12 @@ function raceDouble() {
     runner,
     files,
     calls,
-    anotherRunsNamespace: () => anotherRunsNamespace,
+    unlabelledNamespace: () => unlabelledNamespace,
   };
 }
 
-describe("the cleanup of the secrets API proof, when another run made the namespace", () => {
-  test("leaves a namespace that another run made under the same name, when its create fails", async () => {
+describe("the cleanup of the secrets API proof, when a namespace without the proof label holds the throwaway name", () => {
+  test("leaves a namespace without the proof label that holds the throwaway name, when its own create fails", async () => {
     const double = raceDouble();
     await expect(
       runSecretsApiProof({
@@ -81,6 +81,6 @@ describe("the cleanup of the secrets API proof, when another run made the namesp
     expect(
       double.calls.filter((line) => line.includes("delete namespace")),
     ).toEqual([]);
-    expect(double.anotherRunsNamespace()).toBe(true);
+    expect(double.unlabelledNamespace()).toBe(true);
   });
 });
