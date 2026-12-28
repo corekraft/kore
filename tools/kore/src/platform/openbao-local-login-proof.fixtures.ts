@@ -119,7 +119,9 @@ function setupRules(scenario: Scenario, state: { removed: boolean }): Rule[] {
       () =>
         ok(
           JSON.stringify({
-            keys_base64: [1, 2, 3, 4, 5].map((n) => `${share}-${n}`),
+            data: {
+              keys_base64: [1, 2, 3, 4, 5].map((n) => `${share}-${n}`),
+            },
           }),
         ),
     ],

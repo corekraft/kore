@@ -53,9 +53,15 @@ export function loginOf(result: RunResult): Login {
 }
 
 export function shareCount(stdout: string): number {
-  const body = parseJson(stdout);
-  const shares = body.keys_base64 ?? body.keys;
-  if (!Array.isArray(shares) || shares.length === 0) {
+  const data = parseJson(stdout).data;
+  const answer =
+    typeof data === "object" && data !== null
+      ? (data as Record<string, unknown>)
+      : {};
+  const shares = [answer.keys_base64, answer.keys].find(
+    (list) => Array.isArray(list) && list.length > 0,
+  );
+  if (!Array.isArray(shares)) {
     throw new Error(
       "the recovery call returned no share list. Check that the login policy grants sys/rotate/recovery/init",
     );
