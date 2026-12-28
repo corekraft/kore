@@ -15,6 +15,7 @@ import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.FlaggerSource
+import dev.kore.agentruntime.flags.KEY_SET_TIME_LIMIT
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.RESUME_WAITS
 import dev.kore.agentruntime.flags.START_WAITS
@@ -249,7 +250,8 @@ class AgentRuntimeConfiguration {
             "Set both agent-runtime.caller-tokens.issuer, the URL of the realm platform, and jwk-set-uri, or neither."
         }
         val admit = { id: String -> if (!flags.isOn(CALLER_TOKENS, id)) throw CallerUnknown(CALLERS_OFF) }
-        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri, person) { admit(person.clientId) }
+        val keySetLimits = flags.isOn(KEY_SET_TIME_LIMIT, CLUSTER_SUBJECT)
+        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri, person, keySetLimits) { admit(person.clientId) }
         return object : CallerResolver {
             override fun resolve(request: HttpServletRequest) = tokens.resolve(request).also { admit(it.id) }
 

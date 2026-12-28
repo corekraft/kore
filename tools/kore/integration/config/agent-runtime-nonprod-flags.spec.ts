@@ -34,6 +34,7 @@ test("the nonprod flag file of agent-runtime turns sandbox-api, substrate, calle
       "agent-runtime.ticket-work": true,
       "agent-runtime.ticket-work-paths": false,
       "agent-runtime.ticket-work-repeat": false,
+      "agent-runtime.key-set-time-limit": false,
     },
   });
 });
