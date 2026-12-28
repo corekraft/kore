@@ -60,6 +60,9 @@ const settings: Record<
   registryAddress: { registryAddress: "registry.kore.internal:5000" },
   autoscaling: { autoscaling: true },
   serviceRecords: { serviceRecords: true },
+  environmentRecordsPath: {
+    environmentRecordsPath: "infra/environments/nonprod/records",
+  },
   suborgTenancy: { suborgTenancy: true },
   signin: { signin: { issuerUri: "https://issuer.kore.internal" } },
   preview: {

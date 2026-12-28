@@ -27,8 +27,39 @@ import {
   UNPACK,
 } from "./pr-from-result-support.js";
 
-vi.mock("./pr-from-result-flag.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./pr-from-result-flag.js")>()),
+const fakes = vi.hoisted(() => ({
+  JudgeError: class FakeJudgeError extends Error {},
+}));
+
+vi.mock("../judge/index.js", () => ({
+  ACTIVATION: "activation",
+  APP_FLAG_RULE: "judge-app-flag-refusals",
+  JudgeError: fakes.JudgeError,
+  KORE_CLI: "tools/kore/dist/src/cli/cli.js",
+  NONE: "none",
+  UPSTREAM_RULE: "judge-upstream-gate",
+  PATTERNS: [
+    "no-behaviour-change",
+    "feature-flagged",
+    "dark-launched",
+    "branch-by-abstraction",
+    "expand-contract",
+  ],
+}));
+
+vi.mock("../ledger/index.js", () => ({}));
+
+vi.mock("../flow/index.js", () => ({}));
+
+vi.mock("./judge-self-change.js", () => ({}));
+
+vi.mock("./judge-evidence.js", () => ({}));
+
+vi.mock("./judge-modes.js", () => ({}));
+
+vi.mock("./judge-target.js", () => ({}));
+
+vi.mock("./pr-from-result-flag.js", () => ({
   requireFromResultFlag: vi.fn(async () => undefined),
 }));
 
@@ -114,6 +145,27 @@ it("refuses a changed file that the section Files of the ticket does not name, b
   expect(unpacked(h.runner.keys)).toBe(false);
   expect(committed(h.runner.keys)).toBe(false);
   expect(pushed(h.runner.keys)).toBe(false);
+});
+
+it("a result cannot turn off review-at-open", async () => {
+  const overlay = "infra/environments/local/environment.yaml";
+  const h = harness({
+    paths: [RELAY, overlay],
+    replies: {
+      [ISSUE_JSON]: ok(
+        JSON.stringify({
+          title: TITLE,
+          url: TICKET_URL,
+          body: `## Files\n\n- \`${RELAY}\`\n- \`${overlay}\`\n`,
+        }),
+      ),
+    },
+  });
+  expect(await h.run()).toBe(1);
+  expect(h.err()).toBe(
+    "The section Files of the ticket names `infra/environments/local/environment.yaml`, which a fixed rule refuses, so nothing was unpacked; remove that entry from the section Files on GitHub, then rerun.\n",
+  );
+  expect(unpacked(h.runner.keys)).toBe(false);
 });
 
 it.each(["none", "expand-contract"])(

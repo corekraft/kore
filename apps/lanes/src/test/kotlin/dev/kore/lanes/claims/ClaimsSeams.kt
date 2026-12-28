@@ -37,3 +37,4 @@ class FakeGitHubPortSeam {
     @Primary
     fun fakeGitHubPort(): FakeGitHubPort = FakeGitHubPort()
 }
+

@@ -36,6 +36,7 @@ function committed(records: Record<string, object | string>) {
       return Object.keys(records)
         .map((name) => `infra/services/${name}.yaml`)
         .concat("infra/services/README.md")
+        .filter(() => args[4] === "infra/services/")
         .join("\n");
     }
     const name = /infra\/services\/(.*)\.yaml$/.exec(args[1]!)![1]!;
@@ -208,9 +209,7 @@ test("removing an applied primary entry while sign-in and the shared session are
 });
 
 test("keeping only a non-primary entry still removes the applied primary, so it is refused", async () => {
-  committed({
-    auth: { databases: [{ ...entry, name: "auth-db-reports" }] },
-  });
+  committed({ auth: { databases: [{ ...entry, name: "auth-db-reports" }] } });
   const { runner } = claims(applied);
   await expect(
     refuseRemovedPrimaryDatabase(delivering({}), runner, deliveryComponent),

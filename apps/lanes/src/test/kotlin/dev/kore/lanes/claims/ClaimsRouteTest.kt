@@ -112,6 +112,17 @@ class ClaimsRouteTest {
     }
 
     @Test
+    fun `answers 401 with unknown token`() {
+        val body = createBody(leaf = 8, sandbox = "test-sandbox-8", role = "worker")
+        val key = "test-key-8"
+        val unknownToken = listOf("unknown", "token").joinToString("-")
+
+        val response = call("POST", "/claims", unknownToken, body, key)
+
+        assertThat(response.statusCode()).isEqualTo(401)
+    }
+
+    @Test
     fun `answers 400 for a blank Idempotency-Key`() {
         val body = createBody(leaf = 4, sandbox = "test-sandbox-4", role = "worker")
 

@@ -33,6 +33,7 @@ import {
 } from "./commands-read.js";
 import type { CommandSpec } from "./context.js";
 import {
+  consentStopCommand,
   serviceCommand,
   ticketWorkCloseCommand,
   ticketWorkCommand,
@@ -106,6 +107,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["service", { mutations: [], run: serviceCommand }],
   ["ticket-result", { mutations: [], run: ticketResultCommand }],
   ["ticket-work", { mutations: [], noAction: true, run: ticketWorkCommand }],
+  ["consent-stop", { mutations: [], noAction: true, run: consentStopCommand }],
   [
     "ticket-work-close",
     { mutations: [], noAction: true, run: ticketWorkCloseCommand },

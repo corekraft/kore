@@ -80,7 +80,7 @@
       "kore-ledger-copy-timer": true,
       "kore-cockpit-publish-timer": false,
       "kore-cockpit-mandates": false,
-      "local-up-skip-without-identity": false,
+      "local-up-skip-without-identity": true,
       "undercurrent-images": false,
       "lanes-images": false,
       "lanes-delivery": false,
@@ -182,6 +182,7 @@
       "evidence-in-ci": true,
       "type-aware-lint-in-ci": true,
       "related-tests-in-ci": true,
+      "runner-access-token": false,
       "worktree-dependency-store": true,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,
@@ -205,6 +206,7 @@
       "golden-path-ingress-limit": false,
       "golden-path-app-images": false,
       "golden-path-digest-pr": false,
+      "environment-records-stage": false,
       "app-delivery": false,
       "app-image-trust": false,
       "local-app-admission": false,
@@ -252,8 +254,11 @@
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
+      "local-substrate-opening": false,
       "agent-runtime-operator-client": false,
+      "agent-nonprod-lane-client": false,
       "agent-runtime-owner-client": false,
+      "lanes-token-scopes": false,
       "proof-run-gate": true,
       "verdict-carry": true,
       "judge-close-tickets": false,
@@ -323,6 +328,10 @@
         ["infra/environments/local/values/policy-controller.yaml"],
       "external-dns": ["infra/environments/local/values/external-dns.yaml"],
       "kore-signin-test-user":
-        ["infra/environments/local/values/signin-test-user.yaml"]
+        ["infra/environments/local/values/signin-test-user.yaml"],
+      "kore-agent-runtime":
+        ["infra/environments/local/values/agent-runtime.yaml"],
+      "kore-agent-substrate":
+        ["infra/environments/local/values/agent-substrate.yaml"]
     }
 }

@@ -3,6 +3,7 @@ package dev.kore.bff.registration
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import dev.kore.bff.cockpit.MAX_BYTES
+import dev.kore.bff.cockpit.SANDBOXES_FLAG
 import dev.kore.bff.events.EventDatabaseCondition
 import dev.kore.bff.flags.FlagStates
 import dev.kore.bff.session.SessionStoreSettings
@@ -70,8 +71,11 @@ class RegistrationController(
         request: HttpServletRequest,
     ): ResponseEntity<String> {
         val flagOn = REGISTRATION_FLAG in states.onNames()
+        val sandboxesOn = SANDBOXES_FLAG in states.onNames()
         val answer =
-            route?.answer(flagOn, authorization) { request.inputStream.readNBytes(MAX_BYTES + 1) }
+            route?.answer(flagOn, authorization, sandboxesOn) {
+                request.inputStream.readNBytes(MAX_BYTES + 1)
+            }
                 ?: if (flagOn) {
                     unavailableAnswer(NOT_SET_UP_CAUSE, NOT_SET_UP_FIX)
                 } else {
