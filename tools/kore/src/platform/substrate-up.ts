@@ -72,6 +72,7 @@ export async function startAgentSubstrateOnUp(
     environment,
     needed: plan.needed,
     configuredSettings: configured,
+    clock: options.clock,
     ports: {
       ...sharedPorts(apply),
       ...goldenPorts(apply, plan.rendered, options.clock),
@@ -103,6 +104,7 @@ export async function closeKilledWindowOnUp(
   await closeKilledWindow(
     environment,
     sharedPorts(applyFor(repository, reads, files, configured)),
+    options.clock,
   );
 }
 
