@@ -1,10 +1,6 @@
 import type { Runner } from "../runtime/index.js";
 import { ProofCalls, reasonOf } from "./openbao-local-login-calls.js";
 import {
-  deleteNamespace,
-  removeRelease,
-} from "./openbao-local-login-cleanup.js";
-import {
   auditDevice,
   auditLog,
   chart,
@@ -29,6 +25,7 @@ import {
 import { restartOpenBao } from "./openbao-local-login-restart.js";
 import { SealKey } from "./openbao-local-login-seal.js";
 import { applyVaultStack } from "./openbao-local-login-stack.js";
+import { removeClaimed, WayBack } from "./openbao-local-login-way-back.js";
 
 export type ProofOutcome = "applied" | "planned";
 
@@ -259,35 +256,16 @@ export class LocalLoginProof {
   }
 
   private async wayBack(): Promise<void> {
-    const removed: string[] = [];
-    const failures: unknown[] = [];
-    const undo = async (
-      label: string,
-      action: () => Promise<void>,
-    ): Promise<void> => {
-      try {
-        await action();
-        removed.push(label);
-      } catch (error) {
-        failures.push(error);
-      }
-    };
+    const way = new WayBack(this.deps.print);
     if (this.created) {
-      await undo(`release ${proofRelease}`, () => removeRelease(this.calls));
-      await undo(`namespace ${proofNamespace}`, () =>
-        deleteNamespace(this.calls),
-      );
+      await removeClaimed(way, this.calls);
     }
     if (this.seal.owned) {
-      await undo(`seal key on ${sealNode}`, () => this.seal.remove());
+      await way.undo(`seal key on ${sealNode}`, () => this.seal.remove());
     }
-    await undo("state directory", () => this.deps.remove(this.deps.workdir));
-    if (failures.length > 0) {
-      this.deps.print(`step 8 way-back: failed, ${reasonOf(failures[0])}`);
-      throw failures[0];
-    }
-    if (this.started) {
-      this.deps.print(`step 8 way-back: removed ${removed.join(", ")}`);
-    }
+    await way.undo("state directory", () =>
+      this.deps.remove(this.deps.workdir),
+    );
+    way.finish(this.started);
   }
 }

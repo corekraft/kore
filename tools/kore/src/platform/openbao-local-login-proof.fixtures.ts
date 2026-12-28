@@ -21,6 +21,8 @@ export interface Scenario {
   sealedForever?: boolean;
   loginFailure?: { stderr: string; code: number };
   refusalAfterRemoval?: string;
+  claimedVolumes?: string[];
+  failingCommands?: Array<{ part: string; stderr: string }>;
 }
 
 type Answer = (call: Call) => RunResult | Promise<RunResult>;
@@ -86,7 +88,11 @@ function loginAnswer(scenario: Scenario, removed: boolean): RunResult {
 }
 
 function setupRules(scenario: Scenario, state: { removed: boolean }): Rule[] {
+  const failing = (scenario.failingCommands ?? []).map(
+    ({ part, stderr }): Rule => [includes(part), () => fail(stderr)],
+  );
   return [
+    ...failing,
     [(call) => call.command === "git", () => ok(`${commit}\n`)],
     [
       includes("config current-context"),
@@ -137,6 +143,11 @@ function setupRules(scenario: Scenario, state: { removed: boolean }): Rule[] {
       () => ok(JSON.stringify({ sealed: scenario.sealedForever ?? false })),
     ],
     [includes("get pvc"), () => ok("Bound")],
+    [
+      includes("get persistentvolumeclaim"),
+      () => ok((scenario.claimedVolumes ?? []).join("\n")),
+    ],
+    [includes("delete persistentvolume"), () => ok()],
     [includes("/openbao/data"), () => ok("3\n")],
   ];
 }
