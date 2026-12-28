@@ -56,6 +56,51 @@ describe("quick checks read the checkout that holds a named --head branch", () =
   });
 });
 
+describe("quick checks name the checkout and the --head rerun in each repair of a named --head", () => {
+  it("names the holder checkout and the --head rerun in a format refusal, so the repair runs in that checkout", async () => {
+    const file = "tools/harness/src/cli/example.ts";
+    const { context } = contextWith(
+      [file],
+      {
+        "git worktree list --porcelain": WORKTREES,
+        [`tools/kore/node_modules/.bin/prettier --check ${file}`]: {
+          code: 1,
+          stdout: "",
+          stderr: `[warn] ${file}`,
+        },
+      },
+      [],
+      { head: "other-branch" },
+    );
+    const refusal = await runQuickChecks(context, VALID_BODY).then(
+      () => "",
+      (error: unknown) => (error as Error).message,
+    );
+    expect(refusal).toContain("In /wt/other, the checkout of other-branch");
+    expect(refusal).toContain(
+      "`mise run format tools/harness/src/cli/example.ts`",
+    );
+    expect(refusal).toContain("`harness pr open --head other-branch`");
+  });
+
+  it("names no checkout in a format refusal without --head, and reruns plain pr open", async () => {
+    const file = "tools/harness/src/cli/example.ts";
+    const { context } = contextWith([file], {
+      [`tools/kore/node_modules/.bin/prettier --check ${file}`]: {
+        code: 1,
+        stdout: "",
+        stderr: `[warn] ${file}`,
+      },
+    });
+    const refusal = await runQuickChecks(context, VALID_BODY).then(
+      () => "",
+      (error: unknown) => (error as Error).message,
+    );
+    expect(refusal).not.toContain("In /");
+    expect(refusal).toContain("then rerun `harness pr open`");
+  });
+});
+
 describe("quick checks run the related tests of the changed specs", () => {
   it("runs the related tests of the changed spec files, and no other file", async () => {
     const spec = "tools/harness/src/cli/example.spec.ts";
@@ -71,7 +116,7 @@ describe("quick checks run the related tests of the changed specs", () => {
     ]);
   });
 
-  it("refuses a changed spec whose tests fail, with the failing output and the rerun", async () => {
+  it("names the test-related command that failed, its output, and the step the output names, not only the tests", async () => {
     const spec = "tools/harness/src/cli/example.spec.ts";
     const { context } = contextWith([spec], {
       [`mise run test-related ${spec}`]: {
@@ -81,7 +126,10 @@ describe("quick checks run the related tests of the changed specs", () => {
       },
     });
     await expect(runQuickChecks(context, VALID_BODY)).rejects.toThrow(
-      "FAIL example > refuses a missing flag",
+      "`mise run test-related tools/harness/src/cli/example.spec.ts` failed, with this output: FAIL example > refuses a missing flag",
+    );
+    await expect(runQuickChecks(context, VALID_BODY)).rejects.toThrow(
+      "Fix the step that the output names (a test, the type check or the lint)",
     );
   });
 

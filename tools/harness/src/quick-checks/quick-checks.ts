@@ -8,6 +8,11 @@ import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 
 export type ChecksContext = Pick<CommandContext, "deps" | "options">;
 
+interface Checkout {
+  root: string;
+  head: string | undefined;
+}
+
 const PRETTIER = "tools/kore/node_modules/.bin/prettier";
 const HOOK_FORMATTED =
   /^tools\/(kore\/src\/.*|harness\/(src|tests)\/.*)\.ts$|^tools\/(kore|harness)\/(package\.json|tsconfig\.json|\.oxlintrc\.json|\.prettierrc\.json|vitest\.config\.ts)$|^tools\/kore\/(commitlint|lint-staged)\.config\.js$/;
@@ -24,6 +29,23 @@ function baseOf({ options }: ChecksContext): string {
   return typeof base === "string" ? base : "main";
 }
 
+function quoted(text: string): string {
+  return `\`${text}\``;
+}
+
+function rerunOf(head: string | undefined): string {
+  return quoted(
+    head === undefined ? "harness pr open" : `harness pr open --head ${head}`,
+  );
+}
+
+function inCheckout(at: Checkout, sentence: string): string {
+  if (at.head === undefined) {
+    return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+  }
+  return `In ${at.root}, the checkout of ${at.head}, ${sentence}`;
+}
+
 function worktreeHolding(
   porcelain: string,
   branch: string,
@@ -38,11 +60,10 @@ function worktreeHolding(
   return undefined;
 }
 
-async function checkoutOf(context: ChecksContext): Promise<string> {
-  const { deps, options } = context;
+async function checkoutOf({ deps, options }: ChecksContext): Promise<Checkout> {
   const head = options["head"];
   if (typeof head !== "string") {
-    return deps.root();
+    return { root: await deps.root(), head: undefined };
   }
   const done = await deps.runner.run(
     "git",
@@ -53,32 +74,32 @@ async function checkoutOf(context: ChecksContext): Promise<string> {
   );
   if (done.code !== 0) {
     throw new JudgeError(
-      `git could not list the worktrees: ${done.stderr.trim()}. Run \`git worktree list\` in this checkout, then rerun \`harness pr open\`.`,
+      `git could not list the worktrees: ${done.stderr.trim()}. Run ${quoted("git worktree list")} in this checkout, then rerun ${rerunOf(head)}.`,
     );
   }
   const holder = worktreeHolding(done.stdout, head);
   if (holder === undefined) {
     throw new JudgeError(
-      `No checkout holds branch \`${head}\`, so the quick checks cannot read it. Check it out with \`git worktree add <dir> ${head}\`, then rerun \`harness pr open --head ${head}\`.`,
+      `No checkout holds branch ${quoted(head)}, so the quick checks cannot read it. Check it out with ${quoted(`git worktree add <dir> ${head}`)}, then rerun ${rerunOf(head)}.`,
     );
   }
-  return holder;
+  return { root: holder, head };
 }
 
 async function changedFiles(
   context: ChecksContext,
-  root: string,
+  at: Checkout,
 ): Promise<string[]> {
   const { deps } = context;
   const base = baseOf(context);
   const done = await deps.runner.run(
     "git",
     ["diff", "--name-only", "--diff-filter=d", `origin/${base}...HEAD`],
-    { cwd: root },
+    { cwd: at.root },
   );
   if (done.code !== 0) {
     throw new JudgeError(
-      `git could not list the changed files: ${done.stderr.trim()}. Fetch origin/${base}, then rerun \`harness pr open\`.`,
+      `git could not list the changed files: ${done.stderr.trim()}. ${inCheckout(at, `fetch origin/${base}, then rerun ${rerunOf(at.head)}.`)}`,
     );
   }
   return done.stdout
@@ -89,6 +110,7 @@ async function changedFiles(
 
 async function declarationRefusal(
   context: ChecksContext,
+  at: Checkout,
   body: string,
 ): Promise<void> {
   const { deps } = context;
@@ -100,35 +122,35 @@ async function declarationRefusal(
   );
   if (!audit.ok) {
     throw new JudgeError(
-      `PR body declaration: ${audit.reason} Fix the body, then rerun \`harness pr open\`.`,
+      `PR body declaration: ${audit.reason} Fix the body, then rerun ${rerunOf(at.head)}.`,
     );
   }
 }
 
 async function formatRefusals(
   context: ChecksContext,
-  root: string,
+  at: Checkout,
   files: readonly string[],
 ): Promise<void> {
   const { deps } = context;
   const checked = files.filter((name) => HOOK_FORMATTED.test(name));
   for (const file of checked) {
     const done = await deps.runner.run(PRETTIER, ["--check", file], {
-      cwd: root,
+      cwd: at.root,
     });
     if (done.code === 127) {
       throw new JudgeError(
-        `the pinned prettier at ${PRETTIER} could not start, so no file was checked. Run \`npm --prefix tools/kore ci\` to install its dependencies, then rerun \`harness pr open\`.`,
+        `the pinned prettier at ${PRETTIER} could not start, so no file was checked. ${inCheckout(at, `run ${quoted("npm --prefix tools/kore ci")} to install its dependencies, then rerun ${rerunOf(at.head)}.`)}`,
       );
     }
     if (done.code === 1) {
       throw new JudgeError(
-        `${file} fails the format check. Run \`mise run format ${file}\`, commit and push the fix, then rerun \`harness pr open\`.`,
+        `${file} fails the format check. ${inCheckout(at, `run ${quoted(`mise run format ${file}`)}, commit and push the fix, then rerun ${rerunOf(at.head)}.`)}`,
       );
     }
     if (done.code !== 0) {
       throw new JudgeError(
-        `the format check could not read ${file}: ${done.stderr.trim()}. Fix the file, then rerun \`harness pr open\`.`,
+        `the format check could not read ${file}: ${done.stderr.trim()}. ${inCheckout(at, `fix the file, then rerun ${rerunOf(at.head)}.`)}`,
       );
     }
   }
@@ -136,7 +158,7 @@ async function formatRefusals(
 
 async function readmeRefusal(
   context: ChecksContext,
-  root: string,
+  at: Checkout,
   files: readonly string[],
 ): Promise<void> {
   if (!files.includes(COMMANDS_FILE)) {
@@ -146,7 +168,7 @@ async function readmeRefusal(
   const done = await deps.runner.run(
     "mise",
     ["run", "test-related", README_COMMANDS_SPEC],
-    { cwd: root },
+    { cwd: at.root },
   );
   if (done.code === 0) {
     return;
@@ -154,17 +176,17 @@ async function readmeRefusal(
   const output = `${done.stdout}${done.stderr}`.trim();
   if (output.includes(MISSING_COMMAND)) {
     throw new JudgeError(
-      `The README Commands section does not name every kore command: ${output}. Name each missing \`kore <name>\` in the README.md Commands section, commit and push the fix, then rerun \`harness pr open\`.`,
+      `The README Commands section does not name every kore command: ${output}. ${inCheckout(at, `name each missing ${quoted("kore <name>")} in the README.md Commands section, commit and push the fix, then rerun ${rerunOf(at.head)}.`)}`,
     );
   }
   throw new JudgeError(
-    `The README check could not run: ${output}. Fix the failure it names, then rerun \`harness pr open\`.`,
+    `The README check could not run: ${output}. ${inCheckout(at, `fix the failure it names, then rerun ${rerunOf(at.head)}.`)}`,
   );
 }
 
 async function testRefusal(
   context: ChecksContext,
-  root: string,
+  at: Checkout,
   files: readonly string[],
 ): Promise<void> {
   const specs = files.filter(
@@ -174,24 +196,26 @@ async function testRefusal(
     return;
   }
   const { deps } = context;
+  const command = `mise run test-related ${specs.join(" ")}`;
   const done = await deps.runner.run(
     "mise",
     ["run", "test-related", ...specs],
     {
-      cwd: root,
+      cwd: at.root,
     },
   );
   if (done.code === 0) {
     return;
   }
-  const output = `${done.stdout}${done.stderr}`.trim().slice(-OUTPUT_TAIL);
+  const output =
+    `${done.stdout}${done.stderr}`.trim().slice(-OUTPUT_TAIL) || "no output";
   if (done.code === 127) {
     throw new JudgeError(
-      `mise could not start, so the tests of ${specs.join(", ")} did not run: ${output}. Install mise, then rerun \`harness pr open\`.`,
+      `mise could not start, so ${quoted(command)} did not run: ${output}. ${inCheckout(at, `install mise, then rerun ${rerunOf(at.head)}.`)}`,
     );
   }
   throw new JudgeError(
-    `The tests of ${specs.join(", ")} fail: ${output}. Fix the failing test, commit and push the fix, then rerun \`harness pr open\`.`,
+    `${quoted(command)} failed, with this output: ${output}. ${inCheckout(at, `fix the step that the output names (a test, the type check or the lint), commit and push the fix, then rerun ${rerunOf(at.head)}.`)}`,
   );
 }
 
@@ -199,12 +223,12 @@ export async function runQuickChecks(
   context: ChecksContext,
   body: string | undefined,
 ): Promise<void> {
-  const root = await checkoutOf(context);
+  const at = await checkoutOf(context);
   if (body !== undefined) {
-    await declarationRefusal(context, body);
+    await declarationRefusal(context, at, body);
   }
-  const files = await changedFiles(context, root);
-  await formatRefusals(context, root, files);
-  await readmeRefusal(context, root, files);
-  await testRefusal(context, root, files);
+  const files = await changedFiles(context, at);
+  await formatRefusals(context, at, files);
+  await readmeRefusal(context, at, files);
+  await testRefusal(context, at, files);
 }
