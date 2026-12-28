@@ -28,10 +28,7 @@ beforeEach(() => {
 
 test("with database-backups off, a freshness recorder reads no drill evidence and writes no drill status", async () => {
   const put = vi.fn(async () => {});
-  vi.mocked(inClusterFreshnessStore).mockReturnValue({
-    put,
-    get: vi.fn(async () => undefined),
-  });
+  vi.mocked(inClusterFreshnessStore).mockReturnValue({ put });
   const read = vi.fn(async () => []);
 
   await freshnessRecorder(ENV, {
@@ -45,10 +42,7 @@ test("with database-backups off, a freshness recorder reads no drill evidence an
 
 test("with database-backups on, a freshness recorder passes the drill evidence it reads into the record", async () => {
   const put = vi.fn(async () => {});
-  vi.mocked(inClusterFreshnessStore).mockReturnValue({
-    put,
-    get: vi.fn(async () => undefined),
-  });
+  vi.mocked(inClusterFreshnessStore).mockReturnValue({ put });
   const evidence = [
     {
       source: "weekly-canary" as const,
@@ -68,10 +62,7 @@ test("with database-backups on, a freshness recorder passes the drill evidence i
 
 test("a freshness recorder writes the stored backup's record under its cluster name, through the in-cluster store the environment reaches", async () => {
   const put = vi.fn(async () => {});
-  vi.mocked(inClusterFreshnessStore).mockReturnValue({
-    put,
-    get: vi.fn(async () => undefined),
-  });
+  vi.mocked(inClusterFreshnessStore).mockReturnValue({ put });
 
   await freshnessRecorder(ENV)(MANIFEST, BODY);
 

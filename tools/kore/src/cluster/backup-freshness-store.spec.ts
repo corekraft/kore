@@ -76,29 +76,77 @@ test("a read the API refuses names the ConfigMap, its namespace and the verbs th
   expect(request).toHaveBeenCalledTimes(1);
 });
 
-test("a read of a stored record returns the record under its database key", async () => {
-  const request = vi.fn<ApiRequest>().mockResolvedValue({
-    status: 200,
-    body: JSON.stringify({ data: { "pg-main": RECORD } }),
-  });
-
-  await expect(store(request).get("pg-main")).resolves.toBe(RECORD);
-});
-
-test("a read of a database with no stored record returns no record, and the read writes nothing", async () => {
+test("a write the keep check holds back leaves the stored record in place, and sends no write", async () => {
+  const existing = {
+    metadata: { name: CONFIG_MAP, namespace: NAMESPACE, resourceVersion: "7" },
+    data: { "pg-main": RECORD },
+  };
   const request = vi
     .fn<ApiRequest>()
-    .mockResolvedValue({ status: 200, body: JSON.stringify({ data: {} }) });
+    .mockResolvedValue({ status: 200, body: JSON.stringify(existing) });
 
-  await expect(store(request).get("pg-main")).resolves.toBeUndefined();
+  await store(request).put(
+    "pg-main",
+    '{"database":"pg-main","time":"new"}',
+    () => false,
+  );
+
   expect(request).toHaveBeenCalledTimes(1);
 });
 
-test("a read of a ConfigMap that does not exist yet returns no record", async () => {
-  const request = vi.fn<ApiRequest>().mockResolvedValue({
-    status: 404,
-    body: "",
-  });
+test("a write the check allows hands the check the stored record, and writes over the version it read", async () => {
+  const existing = {
+    metadata: { name: CONFIG_MAP, namespace: NAMESPACE, resourceVersion: "7" },
+    data: { "pg-main": RECORD },
+  };
+  const request = vi
+    .fn<ApiRequest>()
+    .mockResolvedValueOnce({ status: 200, body: JSON.stringify(existing) })
+    .mockResolvedValueOnce({ status: 200, body: "" });
+  const check = vi.fn(() => true);
 
-  await expect(store(request).get("pg-main")).resolves.toBeUndefined();
+  await store(request).put("pg-main", RECORD, check);
+
+  expect(check).toHaveBeenCalledWith(RECORD);
+  expect(request).toHaveBeenNthCalledWith(2, "PUT", PATH, {
+    ...existing,
+    data: { "pg-main": RECORD },
+  });
+});
+
+test("a write with no check, or over no stored record, writes as before", async () => {
+  const request = vi
+    .fn<ApiRequest>()
+    .mockResolvedValueOnce({ status: 200, body: JSON.stringify({ data: {} }) })
+    .mockResolvedValueOnce({ status: 200, body: "" });
+  const check = vi.fn(() => false);
+
+  await store(request).put("pg-main", RECORD, check);
+
+  expect(check).not.toHaveBeenCalled();
+  expect(request).toHaveBeenNthCalledWith(
+    2,
+    "PUT",
+    PATH,
+    expect.objectContaining({ data: { "pg-main": RECORD } }),
+  );
+});
+
+test("a stored record that the check cannot read names the ConfigMap, its namespace, the key and the repair", async () => {
+  const request = vi.fn<ApiRequest>().mockResolvedValue({
+    status: 200,
+    body: JSON.stringify({ data: { "pg-main": "not a record" } }),
+  });
+  const check = (stored: string) => {
+    JSON.parse(stored);
+    return true;
+  };
+
+  await expect(store(request).put("pg-main", RECORD, check)).rejects.toThrow(
+    `the stored freshness record for pg-main in ConfigMap ${CONFIG_MAP} in ${NAMESPACE} could not be compared with the new record, because it is not readable (`,
+  );
+  await expect(store(request).put("pg-main", RECORD, check)).rejects.toThrow(
+    `Remove the key pg-main from ConfigMap ${CONFIG_MAP} in ${NAMESPACE}, then run the backup again so it writes its record`,
+  );
+  expect(request).toHaveBeenCalledTimes(2);
 });
