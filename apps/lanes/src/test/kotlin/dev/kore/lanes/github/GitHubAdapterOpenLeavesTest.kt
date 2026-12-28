@@ -38,6 +38,7 @@ class GitHubAdapterOpenLeavesTest : GitHubPortOpenLeavesContract() {
         val result = portForListingOpenLeaves().openLeaves("alpha")
 
         assertThat(result).isEqualTo(GitHubResult.Done(listOf(21, 22)))
+        assertThat((result as GitHubResult.Done).value).doesNotContain(20, 24)
     }
 
     @Test
@@ -45,5 +46,27 @@ class GitHubAdapterOpenLeavesTest : GitHubPortOpenLeavesContract() {
         val result = portForListingOpenLeaves().openLeaves("missing")
 
         assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+    }
+
+    @Test
+    fun `refuses with github-unavailable when sub_issues_summary is missing`() {
+        stub.close()
+        stub = GitHubStubForOpenLeavesWithMissingSubIssuesSummary()
+
+        val result = portForListingOpenLeaves().openLeaves("alpha")
+
+        assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        assertThat(result.message).contains("absent sub_issues_summary")
+    }
+
+    @Test
+    fun `refuses with github-unavailable when total is missing`() {
+        stub.close()
+        stub = GitHubStubForOpenLeavesWithMissingTotal()
+
+        val result = portForListingOpenLeaves().openLeaves("alpha")
+
+        assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        assertThat(result.message).contains("absent total")
     }
 }

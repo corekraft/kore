@@ -163,7 +163,7 @@ class GitHubAdapter(
             var hasMore = true
             while (hasMore) {
                 val path = "issues?labels=product-$productSlug&state=open&per_page=100&page=$page"
-                val response = rest.get(path) ?: return unavailable(GitHubRequestFailed(path, null, reason = "absent data. The answer does not match the request. Read again later.", method = "GET"))
+                val response = rest.get(path) ?: return unavailable(GitHubRequestFailed(path, 404, reason = "GitHub answered 404 to GET $path. Check the repository name and the read right of the credential, then read again.", method = "GET"))
                 if (!response.isArray) return unavailable(GitHubRequestFailed(path, null, reason = "response not array. The answer does not match the request. Read again later.", method = "GET"))
                 if (response.isEmpty) {
                     hasMore = false
@@ -174,8 +174,14 @@ class GitHubAdapter(
                             continue
                         }
                         val subIssuesSummary = issueNode.path("sub_issues_summary")
-                        if (subIssuesSummary.isNull || subIssuesSummary.isMissingNode) continue
-                        val totalCount = subIssuesSummary.path("total").asInt(-1)
+                        if (subIssuesSummary.isNull || subIssuesSummary.isMissingNode) {
+                            return unavailable(GitHubRequestFailed(path, null, reason = "absent sub_issues_summary. The GitHub API requires sub_issues_summary in the response. Update the request to include it, then read again.", method = "GET"))
+                        }
+                        val totalField = subIssuesSummary.path("total")
+                        if (totalField.isNull || totalField.isMissingNode) {
+                            return unavailable(GitHubRequestFailed(path, null, reason = "absent total in sub_issues_summary. The GitHub API requires total in the sub_issues_summary response. Update the request to include it, then read again.", method = "GET"))
+                        }
+                        val totalCount = totalField.asInt()
                         if (totalCount == 0) {
                             leaves += issueNode.path("number").asInt()
                         }
