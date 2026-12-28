@@ -323,8 +323,7 @@ class RegistrationCredentialTest :
                     "not loopback and logs its name"
             ) {
                 val token = signedWith(key, claims())
-                val outcome =
-                    decideThroughSettings(ISSUER, "http://10.0.0.5/keys", ALLOWED, token)
+                val outcome = decideThroughSettings(ISSUER, "http://10.0.0.5/keys", ALLOWED, token)
                 outcome.accepted shouldBe false
                 outcome.loggedText() shouldContain "UNDERCURRENT_REGISTRATION_JWKS"
                 assertNoTokenPartLogged(token, outcome.events)
@@ -335,7 +334,9 @@ class RegistrationCredentialTest :
             ) {
                 val token = signedWith(key, claims())
                 val outcome =
-                    servingKeySet(keys) { url -> decideThroughSettings(ISSUER, url, ALLOWED, token) }
+                    servingKeySet(keys) { url ->
+                        decideThroughSettings(ISSUER, url, ALLOWED, token)
+                    }
                 outcome.accepted shouldBe true
                 outcome.events.any { it.level == Level.WARN } shouldBe false
                 assertNoTokenPartLogged(token, outcome.events)
