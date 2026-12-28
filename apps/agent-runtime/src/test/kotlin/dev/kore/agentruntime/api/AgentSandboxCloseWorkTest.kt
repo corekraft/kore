@@ -177,6 +177,44 @@ class AgentSandboxCloseWorkTest {
     }
 
     @Test
+    fun `a close of a ticket whose result was taken answers WORK_TAKEN and says that no close is needed`() {
+        withRealm(person = person, ticketFlags = repeatOn, tickets = tickets()) {
+            val id = sandboxOf()
+            relay.changes = written("docs/first.md")
+            sendTicket(personToken(), id, 1234).andExpect(status().isOk).andExpect(jsonPath("$.state").value("checked"))
+            takeResult(personToken(), id).andExpect(status().isOk)
+
+            closeTicket(personToken(), id, 1234)
+                .andExpect(status().isConflict)
+                .andExpect(jsonPath("$.code").value("WORK_TAKEN"))
+                .andExpect(
+                    jsonPath("$.message").value(
+                        "The result of this ticket was already taken, so the ticket needs no close. Send the next ticket to the work route, with its own ticket number.",
+                    ),
+                )
+            assertEquals(emptyList<Int>(), relay.closes)
+        }
+    }
+
+    @Test
+    fun `a close with a body that is not a ticket request answers FIELD_INVALID that names the ticket request`() {
+        withRealm(person = person, ticketFlags = repeatOn, tickets = tickets()) {
+            val id = sandboxOf()
+            mvc.perform(
+                post("$ROUTE/$id/work/close").header("Authorization", "Bearer ${personToken()}")
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"ticket\": "),
+            )
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.code").value("FIELD_INVALID"))
+                .andExpect(
+                    jsonPath("$.message").value(
+                        "The body is not a ticket request. Send a JSON object with the one field ticket, a whole number from 1 up, such as {\"ticket\": 1234}.",
+                    ),
+                )
+        }
+    }
+
+    @Test
     fun `with the flag off the close answers WORK_CLOSE_OFF, changes nothing, and a second give answers WORK_BUSY`() {
         withRealm(person = person, ticketFlags = repeatOff, tickets = tickets()) {
             val id = sandboxOf()

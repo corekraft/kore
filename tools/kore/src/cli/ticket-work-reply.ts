@@ -15,6 +15,10 @@ const resultStep =
   "The service refused the result of the ticket. Read the code, then ask the owner of agent-runtime.";
 const retryStep =
   "Run the command again. If it fails again, ask the owner of agent-runtime; the service log names the cause.";
+const closedStep =
+  "The ticket is closed, so the same agent sandbox takes a new ticket number. Run kore ticket-work <sandbox id> <new ticket number> to send the next ticket.";
+const closedTakenStep =
+  "The result of this ticket was already taken, so the ticket needs no close. Run kore ticket-work <sandbox id> <new ticket number> to send the next ticket.";
 
 const nextSteps: Record<string, string> = {
   WORK_OFF:
@@ -71,7 +75,11 @@ function textOf(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
-export function readWorkState(body: unknown, ticket: number): WorkState {
+export function readWorkState(
+  body: unknown,
+  ticket: number,
+  closed = false,
+): WorkState {
   const state = textOf(fieldOf(body, "state"));
   if (state === null) {
     throw new Error(
@@ -88,22 +96,31 @@ export function readWorkState(body: unknown, ticket: number): WorkState {
   const digest = textOf(fieldOf(body, "digest"));
   const path = textOf(fieldOf(body, "path"));
   const named = path === null ? {} : { path };
-  return code === null
-    ? { ticket, state, code, digest, ...named }
-    : { ticket, state, code, digest, ...named, next: nextStepFor(code) };
+  if (code === null) {
+    return { ticket, state, code, digest, ...named };
+  }
+  const next = closed ? closedStep : nextStepFor(code);
+  return { ticket, state, code, digest, ...named, next };
 }
 
-function stepOf(status: number, code: string | null): string {
+function stepOf(status: number, code: string | null, closed: boolean): string {
   if (status === 401) {
     return signInStep;
   }
-  return code === null ? unknownStep : nextStepFor(code);
+  if (code === null) {
+    return unknownStep;
+  }
+  return closed && code === "WORK_TAKEN" ? closedTakenStep : nextStepFor(code);
 }
 
-export function refusalFor(status: number, body: unknown): string {
+export function refusalFor(
+  status: number,
+  body: unknown,
+  closed = false,
+): string {
   const code = textOf(fieldOf(body, "code"));
   const message = textOf(fieldOf(body, "message"));
   const named = code === null ? "" : ` ${code}`;
   const said = message === null ? "" : ` The service said: ${message}`;
-  return `The service answered ${status}${named}. ${stepOf(status, code)}${said}`;
+  return `The service answered ${status}${named}. ${stepOf(status, code, closed)}${said}`;
 }

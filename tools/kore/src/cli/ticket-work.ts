@@ -26,15 +26,18 @@ export interface TicketWorkDeps extends GrantClock {
 interface TicketCall {
   command: string;
   route: string;
+  closes: boolean;
 }
 
 const giveTicket: TicketCall = {
   command: "kore ticket-work",
   route: "work",
+  closes: false,
 };
 const closeTicket: TicketCall = {
   command: "kore ticket-work-close",
   route: "work/close",
+  closes: true,
 };
 
 const terminalClient: GrantClient = {
@@ -151,9 +154,9 @@ async function sendTicketCall(
     JSON.stringify({ ticket }),
   );
   if (reply.status !== 200) {
-    throw new Error(refusalFor(reply.status, reply.body));
+    throw new Error(refusalFor(reply.status, reply.body, call.closes));
   }
-  print(readWorkState(reply.body, ticket), json);
+  print(readWorkState(reply.body, ticket, call.closes), json);
   return 0;
 }
 

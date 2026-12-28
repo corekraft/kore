@@ -242,6 +242,41 @@ describe("kore ticket-work-close call", () => {
     ]);
   });
 
+  test("prints that the closed ticket leaves the sandbox free for a new ticket number, and no new sandbox", async () => {
+    const { deps } = fakeDeps({
+      status: 200,
+      body: { ticket: 1234, state: "failed", code: "WORK_EMPTY", digest: null },
+    });
+    const printed: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: unknown) => {
+      printed.push(String(line));
+    });
+    await ticketWorkCloseCommand(context(baseArgs), deps);
+    expect(printed).toEqual([
+      "ticket: 1234",
+      "state: failed",
+      "code: WORK_EMPTY",
+      "digest: null",
+      "next: The ticket is closed, so the same agent sandbox takes a new ticket number. Run kore ticket-work <sandbox id> <new ticket number> to send the next ticket.",
+    ]);
+  });
+
+  test("refuses a close that the service answers WORK_TAKEN, and says that no close is needed and the next ticket goes on", async () => {
+    const { deps } = fakeDeps({ status: 409, body: { code: "WORK_TAKEN" } });
+    await expect(
+      ticketWorkCloseCommand(context(baseArgs), deps),
+    ).rejects.toThrow(
+      "The service answered 409 WORK_TAKEN. The result of this ticket was already taken, so the ticket needs no close. Run kore ticket-work <sandbox id> <new ticket number> to send the next ticket.",
+    );
+  });
+
+  test("refuses a give that the service answers WORK_TAKEN, with the step for a new ticket number", async () => {
+    const { deps } = fakeDeps({ status: 409, body: { code: "WORK_TAKEN" } });
+    await expect(ticketWorkCommand(context(baseArgs), deps)).rejects.toThrow(
+      "The service answered 409 WORK_TAKEN. The result of this ticket was already taken in the agent sandbox. Run the command with a new ticket number.",
+    );
+  });
+
   test("refuses a close that the service answers WORK_RUNS, and names the next step", async () => {
     const { deps } = fakeDeps({ status: 409, body: { code: "WORK_RUNS" } });
     await expect(

@@ -13,6 +13,7 @@ import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.WorkBusy
 import dev.kore.agentruntime.work.WorkFilesRefused
 import dev.kore.agentruntime.work.WorkOtherTicket
+import dev.kore.agentruntime.work.WorkResultTaken
 import dev.kore.agentruntime.work.WorkResultUntaken
 import dev.kore.agentruntime.work.WorkRuns
 import dev.kore.agentruntime.work.WorkTicketTaken
@@ -113,6 +114,8 @@ private const val WORK_BUSY_FURTHER_NEXT = "The ticket before this one in this a
     "A refused or failed ticket has no result to take, so start a new agent sandbox for this ticket."
 private const val WORK_TAKEN_NEXT = "The result of this ticket was already taken in this agent sandbox, so the service starts no work for it again. " +
     "Send the call with a new ticket number, then send the call again."
+private const val WORK_RESULT_TAKEN_NEXT = "The result of this ticket was already taken, so the ticket needs no close. " +
+    "Send the next ticket to the work route, with its own ticket number."
 private const val WORK_REFUSED_CLAUDE_NEXT = "Nothing runs. Claude Code must wait at an empty input line in ~/work. " +
     "Attach, bring it there, then send the same call again."
 private const val WORK_REFUSED_SOURCE_NEXT = "Nothing runs. The relay refuses the source of the ticket, " +
@@ -337,6 +340,10 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "WORK_TAKEN", error, emptyMap(), message = WORK_TAKEN_NEXT)
 
     @ExceptionHandler
+    fun workResultTaken(error: WorkResultTaken): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_TAKEN", error, emptyMap(), message = WORK_RESULT_TAKEN_NEXT)
+
+    @ExceptionHandler
     fun workFilesRefused(error: WorkFilesRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_FILES", error, emptyMap())
 
@@ -417,6 +424,7 @@ class ApiErrors {
         uri.endsWith("/commands") -> NOT_A_COMMAND
         uri.endsWith("/suspend") || uri.endsWith("/resume") -> NOT_A_RUN_CALL
         uri.endsWith("/work") -> NOT_A_WORK
+        uri.endsWith("/work/close") -> NOT_A_WORK
         else -> NOT_A_START
     }
 

@@ -766,6 +766,26 @@ class StoredTicketWorkTest {
     }
 
     @Test
+    fun `a close that reads a secret in the result refuses it with SecretInResult, closes nothing, and answers the same on a second send`() {
+        val token = "gh" + "p_" + "A1b2".repeat(9)
+        runs.holds = RelayState.Working
+        furtherWork().call("sb", 1234)
+        runs.holds = RelayState.Ended(listOf(doc("docs/note.md", "token $token")))
+        assertThrows<SecretInResult> { furtherWork().close("sb", 1234) }
+        assertThrows<SecretInResult> { furtherWork().close("sb", 1234) }
+        assertEquals(emptyList<Int>(), runs.closes)
+    }
+
+    @Test
+    fun `refuses to close a ticket whose checked result was taken with WorkResultTaken, and closes nothing`() {
+        runs.changes = listOf(doc())
+        furtherWork().call("sb", 1234)
+        furtherWork().resultBytes("sb")
+        assertThrows<WorkResultTaken> { furtherWork().close("sb", 1234) }
+        assertEquals(emptyList<Int>(), runs.closes)
+    }
+
+    @Test
     fun `refuses to close with WorkRecordUnreadable when the work record cannot be read`() {
         Files.createDirectories(volume.resolve("work/sb"))
         Files.writeString(file("work.json"), "{not json")

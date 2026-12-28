@@ -79,9 +79,10 @@ class StoredTicketWork(
         val record = readWork(dir) ?: throw WorkNotStarted()
         if (record.code == SECRET) throw SecretInResult()
         record.closed.firstOrNull { it.ticket == ticket }?.let { return WorkStatus(ticket, it.state, it.code, null) }
-        if (ticket in record.takenTickets) throw WorkTicketTaken()
+        if (ticket in record.takenTickets) throw WorkResultTaken()
         if (record.ticket != ticket) throw WorkOtherTicket()
         val current = refreshed(sandbox, dir, record, files)
+        if (current.code == SECRET) throw SecretInResult()
         when (current.state) {
             WorkState.WORKING -> throw WorkRuns()
             WorkState.CHECKED -> throw WorkResultUntaken()

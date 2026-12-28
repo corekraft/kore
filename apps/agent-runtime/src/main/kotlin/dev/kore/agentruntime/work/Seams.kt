@@ -119,4 +119,6 @@ class WorkRuns : RuntimeException()
 
 class WorkResultUntaken : RuntimeException()
 
+class WorkResultTaken : RuntimeException()
+
 class WorkOtherTicket : RuntimeException()
