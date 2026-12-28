@@ -7,6 +7,8 @@ export const LOOP_SELF_CHANGE_FLAG = "loop-self-change";
 
 const ENVIRONMENT = "local";
 
+const OVERLAY = `infra/environments/${ENVIRONMENT}/environment.yaml`;
+
 async function read(
   fs: FileSystem,
   root: string,
@@ -27,11 +29,18 @@ export async function localFlagOn(
   try {
     return await read(fs, root, flag);
   } catch (error) {
-    if (!(error instanceof FlagError)) {
+    const restore = `Restore ${OVERLAY} in the main checkout to its last readable version, then rerun the command.`;
+    if (error instanceof FlagError) {
+      throw new JudgeError(
+        `The ${flag} flag cannot be read from the local overlay: ${error.message}. ${restore}`,
+      );
+    }
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    if (typeof code !== "string") {
       throw error;
     }
     throw new JudgeError(
-      `The ${flag} flag cannot be read from the local overlay: ${error.message}`,
+      `The ${flag} flag cannot be read: ${root}/${OVERLAY} cannot be read (${code}). ${restore}`,
     );
   }
 }
