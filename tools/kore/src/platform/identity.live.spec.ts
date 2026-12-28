@@ -138,7 +138,7 @@ async function declarationsOf(repository: Repository, runner: Runner) {
         source: "the reference app's namespace in identity-live.ts",
       },
     },
-    await readServiceRecords(repository.root),
+    await readServiceRecords(repository.root, repository.environment.name),
     excludedServices,
   );
 }
