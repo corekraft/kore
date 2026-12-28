@@ -19,6 +19,7 @@ import {
   type ServerAnswer,
 } from "./secrets-api-proof.js";
 import {
+  namespaceObject,
   openBaoSeedRequest,
   openBaoSetupRequests,
   proofManifests,
@@ -26,6 +27,7 @@ import {
 } from "./secrets-api-proof-objects.js";
 import {
   expectOk,
+  redactValues,
   type ProofCluster,
   type ProofFiles,
 } from "./secrets-api-proof-cluster.live.js";
@@ -41,28 +43,14 @@ export interface ProofState {
   nodeImage: boolean;
 }
 
-const tokenLifetimeSeconds = 600;
-
-export async function preflight(
-  cluster: ProofCluster,
-  names: ProofNames,
-): Promise<void> {
-  const probe = await cluster.kubectl([
-    "get",
-    "namespace",
-    names.namespace,
-    "-o",
-    "name",
-  ]);
-  if (probe.code === 0) {
-    throw new Error(
-      `The namespace ${names.namespace} already exists in kore-local. The proof makes that namespace and deletes it, so it refuses to use one that is there. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}, delete it by name if a stopped run left it. A stopped run can also leave a cluster role binding: list them with kubectl --context ${proofContext} get clusterrolebinding -o name, then delete each one whose name starts with \`secrets-api-proof-\` by name. Then run the proof again.`,
-    );
-  }
-  if (!/NotFound/.test(probe.stderr)) {
-    expectOk(probe, `read the namespace ${names.namespace}`);
-  }
+export interface ServerInstall {
+  files: ProofFiles;
+  root: string;
+  runDir: string;
+  values: readonly string[];
 }
+
+const tokenLifetimeSeconds = 600;
 
 export async function buildImage(
   cluster: ProofCluster,
@@ -84,6 +72,7 @@ export async function buildImage(
       { cwd: root },
     ),
     "docker build of the secrets API image from apps/secrets-api/Dockerfile",
+    `Build the image by hand with docker build --file apps/secrets-api/Dockerfile from ${root}, fix the cause above, then run the proof again.`,
   );
   state.hostImage = true;
   expectOk(
@@ -95,6 +84,7 @@ export async function buildImage(
       "kore-local",
     ]),
     "load the secrets API image into kore-local",
+    `Check that the cluster answers with kubectl --context ${proofContext} cluster-info, then run the proof again.`,
   );
   state.nodeImage = true;
 }
@@ -108,8 +98,12 @@ export async function provision(
 ): Promise<void> {
   state.namespace = true;
   expectOk(
-    await cluster.kubectl(["create", "namespace", names.namespace]),
+    await cluster.kubectl(
+      ["create", "-f", "-"],
+      JSON.stringify(namespaceObject(names)),
+    ),
     `create the namespace ${names.namespace}`,
+    `Check that the cluster answers with kubectl --context ${proofContext} cluster-info, then run the proof again.`,
   );
   state.binding = true;
   const list = {
@@ -124,6 +118,7 @@ export async function provision(
   expectOk(
     await cluster.kubectl(["create", "-f", "-"], JSON.stringify(list)),
     "create the proof objects",
+    `Read the objects that the proof made with kubectl --context ${proofContext} -n ${names.namespace} get all, fix the cause above, then run the proof again.`,
   );
   for (const target of ["deployment/openbao", "deployment/proof-client"]) {
     expectOk(
@@ -136,6 +131,7 @@ export async function provision(
         "--timeout=300s",
       ]),
       `wait for ${target}`,
+      `Check it with kubectl --context ${proofContext} -n ${names.namespace} describe ${target}, then run the proof again.`,
     );
   }
 }
@@ -172,30 +168,41 @@ export async function configureOpenBao(
 
 export async function installServer(
   cluster: ProofCluster,
-  files: ProofFiles,
-  root: string,
-  runDir: string,
   names: ProofNames,
+  install: ServerInstall,
 ): Promise<void> {
-  const valuesPath = join(runDir, "values.json");
-  await files.write(valuesPath, JSON.stringify(serverValues(names), null, 2));
+  const valuesPath = join(install.runDir, "values.json");
+  await install.files.write(
+    valuesPath,
+    JSON.stringify(serverValues(names), null, 2),
+  );
+  const result = await cluster.run("helm", [
+    "upgrade",
+    "--install",
+    "secrets-api",
+    join(install.root, "apps/secrets-api/charts/workload"),
+    "--namespace",
+    proofNamespace,
+    "--kube-context",
+    proofContext,
+    "--values",
+    valuesPath,
+    "--wait",
+    "--timeout",
+    "5m",
+  ]);
+  if (result.code === 0) {
+    return;
+  }
+  const state = await cluster.serverState(install.values);
   expectOk(
-    await cluster.run("helm", [
-      "upgrade",
-      "--install",
-      "secrets-api",
-      join(root, "apps/secrets-api/charts/workload"),
-      "--namespace",
-      proofNamespace,
-      "--kube-context",
-      proofContext,
-      "--values",
-      valuesPath,
-      "--wait",
-      "--timeout",
-      "5m",
-    ]),
+    {
+      code: result.code,
+      stdout: redactValues(result.stdout, install.values),
+      stderr: redactValues(result.stderr, install.values),
+    },
     "install the secrets API chart",
+    `${state} Fix the cause above, then run the proof again.`,
   );
 }
 
@@ -258,6 +265,7 @@ export async function askServer(
       "deployment/secrets-api",
     ]),
     "read the server log",
+    `Read the log with kubectl --context ${proofContext} -n ${names.namespace} logs deployment/secrets-api, then run the proof again.`,
   );
   return {
     list,

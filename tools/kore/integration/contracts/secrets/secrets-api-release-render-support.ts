@@ -25,6 +25,10 @@ const madeUpMapping = [
   { suborg: "acme", group: "acme-operators", roles: ["read"] },
 ];
 
+export const otherMapping = [
+  { suborg: "acme", group: "acme-readers", roles: ["read"] },
+];
+
 export const releaseRules = {
   deployment:
     "the render holds the Deployment `secrets-api` with its container",
@@ -34,6 +38,7 @@ export const releaseRules = {
 
 export async function renderSecretsApi(
   overrides: Record<string, string> = {},
+  mapping: unknown[] = madeUpMapping,
 ): Promise<string> {
   const repository = await loadRepository("local");
   const settings = { ...madeUpSettings, ...overrides };
@@ -42,7 +47,7 @@ export async function renderSecretsApi(
     "secrets-api",
     join(repository.root, "apps/secrets-api/charts/workload"),
     "--set-json",
-    `mapping=${JSON.stringify(madeUpMapping)}`,
+    `mapping=${JSON.stringify(mapping)}`,
   ];
   for (const [name, value] of Object.entries(settings)) {
     args.push("--set-string", `${name}=${value}`);
@@ -67,7 +72,26 @@ interface RenderedDocument {
   kind?: string;
   metadata?: { name?: string };
   data?: Record<string, string>;
-  spec?: { template?: { spec?: { containers?: Container[] } } };
+  spec?: {
+    template?: {
+      metadata?: { annotations?: Record<string, string> };
+      spec?: { containers?: Container[] };
+    };
+  };
+}
+
+export function podAnnotation(
+  rendered: string,
+  name: string,
+): string | undefined {
+  const deployment = parseAllDocuments(rendered)
+    .map((document) => document.toJS() as RenderedDocument | null)
+    .find(
+      (document) =>
+        document?.kind === "Deployment" &&
+        document.metadata?.name === "secrets-api",
+    );
+  return deployment?.spec?.template?.metadata?.annotations?.[name];
 }
 
 const mappingConfigMap = "secrets-api-mapping";

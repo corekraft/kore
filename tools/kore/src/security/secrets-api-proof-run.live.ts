@@ -5,6 +5,7 @@ import {
   checkProofAnswers,
   failedCheckNames,
   mintProofKeys,
+  proofContext,
   proofNames,
   renderSuborgPolicy,
   proofSuborg,
@@ -16,12 +17,12 @@ import {
   expectOk,
   type ProofFiles,
 } from "./secrets-api-proof-cluster.live.js";
+import { preflight } from "./secrets-api-proof-preflight.live.js";
 import {
   askServer,
   buildImage,
   configureOpenBao,
   installServer,
-  preflight,
   provision,
   type ProofState,
 } from "./secrets-api-proof-steps.live.js";
@@ -71,7 +72,12 @@ async function prove(
   await provision(cluster, names, keys, rootToken, state);
   await waitForOpenBao(cluster, names, options.report);
   await configureOpenBao(cluster, names, rootToken, seeded, policy);
-  await installServer(cluster, options.files, options.root, runDir, names);
+  await installServer(cluster, names, {
+    files: options.files,
+    root: options.root,
+    runDir,
+    values: [rootToken, seeded, refused],
+  });
   const answers = await askServer(cluster, names, keys, refused, rootToken);
   const checks = checkProofAnswers(answers, [seeded, refused]);
   const ok = failedCheckNames(checks).length === 0;
@@ -95,7 +101,11 @@ async function confirmGone(
     throw new Error(`${kind} ${name} still exists after its delete`);
   }
   if (!/NotFound/.test(read.stderr)) {
-    expectOk(read, `read back ${kind} ${name}`);
+    expectOk(
+      read,
+      `read back ${kind} ${name}`,
+      `Read it by hand with kubectl --context ${proofContext} get ${kind} ${name}, then run the proof again.`,
+    );
   }
 }
 
@@ -129,6 +139,7 @@ async function removeCluster(
           "--timeout=300s",
         ]),
         `delete the namespace ${names.namespace}`,
+        `Delete it by hand with kubectl --context ${proofContext} delete namespace ${names.namespace}, then run the proof again.`,
       );
       await confirmGone(cluster, "namespace", names.namespace);
     });
@@ -143,6 +154,7 @@ async function removeCluster(
           "--ignore-not-found",
         ]),
         `delete the cluster role binding ${names.binding}`,
+        `Delete it by hand with kubectl --context ${proofContext} delete clusterrolebinding ${names.binding}, then run the proof again.`,
       );
       await confirmGone(cluster, "clusterrolebinding", names.binding);
     });
@@ -160,6 +172,7 @@ async function removeImages(
       expectOk(
         await cluster.run("docker", ["image", "rm", names.image]),
         `remove the host image ${names.image}`,
+        `Remove it by hand with docker image rm ${names.image}, then run the proof again.`,
       );
     });
   }
@@ -177,6 +190,7 @@ async function removeImages(
           `docker.io/${names.image}`,
         ]),
         `remove the node image ${names.image}`,
+        `Remove it by hand from the containerd of ${nodeContainer}, then run the proof again.`,
       );
     });
   }

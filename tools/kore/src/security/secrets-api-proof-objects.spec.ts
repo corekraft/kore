@@ -5,6 +5,7 @@ import {
   brokenBodyScript,
   clientScript,
   healthScript,
+  namespaceObject,
   openBaoSeedRequest,
   openBaoSetupRequests,
   proofManifests,
@@ -92,6 +93,24 @@ test("proofManifests binds the OpenBao service account to token review in the pr
   expect(binding.subjects).toEqual([
     { kind: "ServiceAccount", name: "openbao", namespace: names.namespace },
   ]);
+});
+
+test("proofManifests labels every object the proof makes, so a stopped run's objects can be found", () => {
+  const label = { "app.kubernetes.io/part-of": "secrets-api-proof" };
+  for (const object of proofManifests(names, input)) {
+    expect(object.metadata.labels, object.kind).toMatchObject(label);
+  }
+});
+
+test("namespaceObject makes the proof namespace with the proof's label, so the namespace is never there unlabelled", () => {
+  expect(namespaceObject(names)).toEqual({
+    apiVersion: "v1",
+    kind: "Namespace",
+    metadata: {
+      name: names.namespace,
+      labels: { "app.kubernetes.io/part-of": "secrets-api-proof" },
+    },
+  });
 });
 
 test("openBaoSetupRequests mounts a KV version 2 store and enables Kubernetes login, in that order", () => {

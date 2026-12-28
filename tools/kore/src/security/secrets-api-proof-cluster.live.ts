@@ -35,10 +35,20 @@ export function restartsOfServer(podLines: string): number {
     .reduce((total, [, count]) => total + Number(count ?? 0), 0);
 }
 
-export function expectOk(result: RunResult, what: string): string {
+export function redactValues(text: string, values: readonly string[]): string {
+  return values
+    .filter((value) => value !== "")
+    .reduce((clean, value) => clean.split(value).join("[redacted]"), text);
+}
+
+export function expectOk(
+  result: RunResult,
+  what: string,
+  next: string,
+): string {
   if (result.code !== 0) {
     throw new Error(
-      `${what} failed (${result.code}): ${result.stderr.trim() || result.stdout.trim()}. Check that the kube context ${proofContext} answers (kubectl --context ${proofContext} cluster-info), fix the cause above, then run the proof again.`,
+      `${what} failed (${result.code}): ${result.stderr.trim() || result.stdout.trim()}. ${next}`,
     );
   }
   return result.stdout;
@@ -107,6 +117,7 @@ export class ProofCluster {
       expectOk(
         result,
         `the call ${request.method} ${request.url} from the proof client`,
+        `Check the proof client with kubectl --context ${proofContext} -n ${proofNamespace} get pods, then run the proof again.`,
       ),
     );
   }
@@ -128,6 +139,7 @@ export class ProofCluster {
         JSON.stringify(request),
       ),
       `the broken body of ${request.method} ${request.url} from the proof client`,
+      `Check the proof client with kubectl --context ${proofContext} -n ${proofNamespace} get pods, then run the proof again.`,
     );
   }
 
@@ -142,7 +154,32 @@ export class ProofCluster {
         'jsonpath={range .items[*]}{.metadata.name} {.status.containerStatuses[0].restartCount}{"\\n"}{end}',
       ]),
       `read the restart count of the server pod in ${proofNamespace}`,
+      `Check the server pod with kubectl --context ${proofContext} -n ${proofNamespace} get pods, then run the proof again.`,
     );
     return restartsOfServer(pods);
+  }
+
+  async serverState(values: readonly string[]): Promise<string> {
+    const pods = await this.kubectl([
+      "-n",
+      proofNamespace,
+      "get",
+      "pods",
+      "-o",
+      "wide",
+    ]);
+    const logs = await this.kubectl([
+      "-n",
+      proofNamespace,
+      "logs",
+      "deployment/secrets-api",
+      "--tail=40",
+    ]);
+    const podText = pods.stdout.trim() || pods.stderr.trim();
+    const logText = logs.stdout.trim() || logs.stderr.trim();
+    return redactValues(
+      `The pods of the secrets API: ${podText}. Its last log lines: ${logText}.`,
+      values,
+    );
   }
 }

@@ -13,6 +13,7 @@ owns:
     "infra/environments/vps/secrets/README.md",
     "infra/tofu/stacks/credential-provider/**",
     "infra/tofu/stacks/openbao-vault/**",
+    "infra/tofu/stacks/secrets-api/**",
     "infra/policies/gatekeeper/templates/koresecrets.yaml",
     "infra/policies/gatekeeper/constraints/koresecrets.yaml",
     "infra/policies/gatekeeper/tests/secrets.yaml",

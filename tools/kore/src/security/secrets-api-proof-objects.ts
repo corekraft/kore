@@ -1,5 +1,7 @@
 import {
   openBaoImage,
+  proofPartOfKey,
+  proofPartOfValue,
   proofSecretPath,
   proofSuborg,
   type JsonWebKey,
@@ -9,7 +11,11 @@ import {
 export interface KubernetesObject {
   apiVersion: string;
   kind: string;
-  metadata: { name: string; namespace?: string };
+  metadata: {
+    name: string;
+    namespace?: string;
+    labels?: Record<string, string>;
+  };
   [key: string]: unknown;
 }
 
@@ -200,7 +206,25 @@ export function proofManifests(
     ...openBaoObjects(names, input.rootToken),
     ...keyObjects(names, input),
     bindingObject(names),
-  ];
+  ].map(labelled);
+}
+
+export function namespaceObject(names: ProofNames): KubernetesObject {
+  return labelled({
+    apiVersion: "v1",
+    kind: "Namespace",
+    metadata: { name: names.namespace },
+  });
+}
+
+function labelled(object: KubernetesObject): KubernetesObject {
+  return {
+    ...object,
+    metadata: {
+      ...object.metadata,
+      labels: { ...object.metadata.labels, [proofPartOfKey]: proofPartOfValue },
+    },
+  };
 }
 
 export function openBaoSetupRequests(
