@@ -22,7 +22,7 @@ The owner accepted this record on 2026-12-28. The owner put the key on the host.
 - **What.** One key of one model gateway. The key serves pi sessions on kore-agent-runner. It opens no system of Kore.
 - **Where.** The file `auth.json` of pi on kore-agent-runner, with file mode 600. The key is plain text, because pi reads the key from this file.
 - **Limits.** A timer stops all pi sessions at 55 US dollars a day or 180 US dollars in total. The guard of pi refuses each call that names the folder of this file. The guard filters commands. It is not a sandbox. No pi session gets a private file.
-- **Who can read it.** Root on the host. Each process of the account that runs the pi sessions.
+- **Who can read it.** These can read `auth.json`. Root on the host. Each process of the account that runs the pi sessions. Each process that can get root. The administrator of the computer that runs the host.
 - **Until.** 2027-01-31, or the day these sessions run on agent-runtime. The earlier one counts. After that day, the owner must make a new decision.
 - **Leak.** A person revokes the key at the gateway first. Then a person puts a new key on the host. No key goes into git, a log, a message or a ticket.
 - **What replaces it.** The secrets store gives the key to the gateway path of agent-runtime.
