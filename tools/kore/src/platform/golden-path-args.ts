@@ -56,14 +56,40 @@ export function goldenPathArgs(
     ...appImagesArgs(golden),
     ...appMigrationsArgs(repository, golden),
     ...excludedServicesArgs(golden),
+    ...heldServicesArgs(golden),
     ...claimedNamesArgs(golden),
     ...listenerArgs(golden),
     ...(golden.goldenPathExternalFrontend
       ? ["--set", "goldenPathExternalFrontend=true"]
       : []),
+    ...(golden.goldenPathIngressLimit
+      ? ["--set", "goldenPathIngressLimit=true"]
+      : []),
+    ...componentDeclarationsArgs(golden),
     ...sessionClaimPruneGuardArgs(repository, golden),
     ...serviceEnvSecretsArgs(repository, golden),
+    ...databaseOperatorArgs(golden),
+    ...meshProbeArgs(golden),
   ];
+}
+
+function databaseOperatorArgs(golden: GoldenPathDeliveryValues): string[] {
+  const operator = golden.ingress.databaseOperator;
+  return operator === undefined
+    ? []
+    : [
+        "--set-string",
+        `ingress.databaseOperator.namespace=${operator.namespace}`,
+        "--set-string",
+        `ingress.databaseOperator.podLabel=${operator.podLabel}`,
+      ];
+}
+
+function meshProbeArgs(golden: GoldenPathDeliveryValues): string[] {
+  const probe = golden.ingress.meshProbeCIDR;
+  return probe === undefined
+    ? []
+    : ["--set-string", `ingress.meshProbeCIDR=${probe}`];
 }
 
 type ServiceEnvSecretsValues = GoldenPathDeliveryValues & {
@@ -158,6 +184,12 @@ function registryAddressArgs(golden: GoldenPathDeliveryValues): string[] {
     : ["--set-string", `registryAddress=${golden.registryAddress}`];
 }
 
+function componentDeclarationsArgs(golden: GoldenPathDeliveryValues): string[] {
+  return golden.componentDeclarations === true
+    ? ["--set", "componentDeclarations=true"]
+    : [];
+}
+
 function appImagesArgs(golden: GoldenPathDeliveryValues): string[] {
   return Object.keys(golden.appImages ?? {}).length > 0
     ? ["--set-json", `appImages=${JSON.stringify(golden.appImages)}`]
@@ -185,6 +217,12 @@ function excludedServicesArgs(
         "--set-json",
         `excludedServices=${JSON.stringify(golden.excludedServices)}`,
       ];
+}
+
+function heldServicesArgs(golden: GoldenPathDeliveryValues): string[] {
+  return golden.heldServices === undefined
+    ? []
+    : ["--set-json", `heldServices=${JSON.stringify(golden.heldServices)}`];
 }
 
 function listenerArgs(golden: GoldenPathDeliveryValues): string[] {

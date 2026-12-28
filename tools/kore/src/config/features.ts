@@ -76,11 +76,18 @@ export function namespacedEntry(
 
 export function readinessGatedOff(
   environment: Pick<Environment, "features">,
-  component: { readinessFlags?: Record<string, string> | undefined },
+  component: {
+    readinessFlags?: Record<string, string> | undefined;
+    readinessOffFlags?: Record<string, string> | undefined;
+  },
   resource: string,
 ): boolean {
   const flag = component.readinessFlags?.[resource];
-  return flag !== undefined && !featureEnabled(environment, flag);
+  const offFlag = component.readinessOffFlags?.[resource];
+  return (
+    (flag !== undefined && !featureEnabled(environment, flag)) ||
+    (offFlag !== undefined && featureEnabled(environment, offFlag))
+  );
 }
 
 export function valuesGatedOff(
@@ -250,6 +257,8 @@ export const goldenPathDatabasesFlag = "golden-path-databases";
 export const workloadDefaultsAdmissionFlag = "workload-defaults-admission";
 
 export const pvcOwnershipAdmissionFlag = "pvc-ownership-admission";
+
+export const signinTestUserProofFlag = "signin-test-user-proof";
 
 export const appDeliveryFlag = "app-delivery";
 

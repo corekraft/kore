@@ -2,6 +2,7 @@ package dev.kore.grants.worker
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
@@ -13,7 +14,9 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.core.JacksonException
 import java.net.URI
 import java.time.Instant
 
@@ -75,18 +78,25 @@ data class WorkerIdentityJson(
 
 @RestController
 @ConditionalOnProperty(name = ["grants.worker-identity.enabled"], havingValue = "true")
-class WorkerIdentityController(private val service: WorkerIdentityService) {
+class WorkerIdentityController(private val service: WorkerIdentityService, private val callers: WorkerCallers) {
     @PostMapping("/api/v1/worker-identities")
-    fun issue(@RequestBody body: WorkerIdentityBody): ResponseEntity<WorkerIdentityJson> {
+    fun issue(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestBody body: WorkerIdentityBody,
+    ): ResponseEntity<WorkerIdentityJson> {
+        val caller = callers.resolve(authorization)
         checkBody(body)
-        val outcome = service.issue(body.toRequest())
+        val outcome = service.issue(caller, body.toRequest())
         val status = if (outcome.created) HttpStatus.CREATED else HttpStatus.OK
         return ResponseEntity.status(status).body(WorkerIdentityJson.of(WorkerIdentityView(outcome.identity, WorkerIdentityState.ACTIVE)))
     }
 
     @GetMapping("/api/v1/worker-identities/{workerIdentityId}")
-    fun read(@PathVariable workerIdentityId: String): ResponseEntity<*> {
-        val view = service.read(workerIdentityId)
+    fun read(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @PathVariable workerIdentityId: String,
+    ): ResponseEntity<*> {
+        val view = service.read(callers.resolve(authorization), workerIdentityId)
             ?: return problem(
                 HttpStatus.NOT_FOUND,
                 "No worker identity has the id `$workerIdentityId`.",
@@ -96,8 +106,11 @@ class WorkerIdentityController(private val service: WorkerIdentityService) {
     }
 
     @DeleteMapping("/api/v1/worker-identities/{workerIdentityId}")
-    fun revoke(@PathVariable workerIdentityId: String): ResponseEntity<Void> {
-        service.revoke(workerIdentityId)
+    fun revoke(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @PathVariable workerIdentityId: String,
+    ): ResponseEntity<Void> {
+        service.revoke(callers.resolve(authorization), workerIdentityId)
         return ResponseEntity.noContent().build()
     }
 
@@ -108,6 +121,7 @@ class WorkerIdentityController(private val service: WorkerIdentityService) {
             error.message.orEmpty(),
             fixFor(error.code),
             code = error.code.name,
+            retryable = error.code.retryable,
         )
 
     @ExceptionHandler(InvalidWorkerIdentityBody::class)
@@ -115,12 +129,26 @@ class WorkerIdentityController(private val service: WorkerIdentityService) {
         problem(HttpStatus.BAD_REQUEST, error.detail, error.fix)
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
-    fun unreadableBody(): ResponseEntity<ProblemDetail> =
-        problem(
+    fun unreadableBody(error: HttpMessageNotReadableException): ResponseEntity<ProblemDetail> {
+        val field = (error.cause as? JacksonException)?.path?.firstOrNull()?.propertyName
+            ?: return problem(
+                HttpStatus.BAD_REQUEST,
+                "The body is not a JSON object.",
+                "Send a JSON object with sandboxId, suborg, product, lane, idea, requestedBy, egress, secrets and expiresAt.",
+            )
+        return problem(
             HttpStatus.BAD_REQUEST,
-            "The body is not a valid worker identity request.",
-            "Send a JSON body with sandboxId, suborg, product, lane, idea, requestedBy, egress, secrets and expiresAt.",
+            "The field `$field` is missing, or it cannot be read as the type that the contract states.",
+            typeFixFor(field),
         )
+    }
+
+    private fun typeFixFor(field: String): String =
+        when (field) {
+            "expiresAt" -> "Send `expiresAt` as an ISO 8601 instant in UTC, such as 2026-12-22T12:00:00Z."
+            "egress", "secrets" -> "Send `$field` as a JSON list of names, each name a JSON string."
+            else -> "Send `$field` as a JSON string."
+        }
 
     private fun checkBody(body: WorkerIdentityBody) {
         val texts = mapOf(
@@ -186,6 +214,12 @@ class WorkerIdentityController(private val service: WorkerIdentityService) {
 
     private fun fixFor(code: RefusalCode): String =
         when (code) {
+            RefusalCode.NO_VALID_TOKEN -> "Send the header `Authorization: Bearer <token>`, with a token of the realm platform for the audience `grants` whose client carries the claims `azp` and `kore_suborg`."
+            RefusalCode.KEY_SET_UNREACHABLE -> "Send the call again. If it fails again, ask the owner of Grants to check that Grants reaches `grants.worker-identity.caller-tokens.jwk-set-uri`."
+            RefusalCode.APPROVALS_OUT_OF_DATE -> "Send the call again. If it fails again, ask the owner of Grants to finish the rollout of the new version."
+            RefusalCode.CALLER_NOT_LISTED -> "Send the call from a client on the list `grants.worker-identity.issuing-clients`, or ask the owner of Grants to add the client to that list."
+            RefusalCode.BODY_NOT_THE_CALLER -> "Send `requestedBy` as the `azp` of your token and `suborg` as its `kore_suborg` claim."
+            RefusalCode.INVALID_SANDBOX_ID -> "Send a sandbox id that is not blank and has no control character."
             RefusalCode.INVALID_EXPIRY -> "Send an expiresAt after now and at most 24 hours after now."
             RefusalCode.SANDBOX_ENDED -> "Start a sandbox with a new sandbox id."
             RefusalCode.SANDBOX_CONFLICT -> "Send the same body as the first request, or use a new sandbox id."
@@ -197,12 +231,13 @@ class WorkerIdentityController(private val service: WorkerIdentityService) {
         detail: String,
         fix: String,
         code: String? = null,
+        retryable: Boolean = false,
     ): ResponseEntity<ProblemDetail> {
         val body = ProblemDetail.forStatusAndDetail(status, detail)
         body.type = URI.create("/problems/${status.reasonPhrase.lowercase().replace(' ', '-')}")
         body.title = status.reasonPhrase
         body.setProperty("fix", fix)
-        body.setProperty("retryable", false)
+        body.setProperty("retryable", retryable)
         code?.let { body.setProperty("code", it) }
         return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(body)
     }

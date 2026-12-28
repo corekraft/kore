@@ -9,6 +9,7 @@ import {
   writeAppImageService,
   type AppImageService,
 } from "./app-image-lock.js";
+import { componentRefusal } from "./app-image-components.js";
 import { checkAppMigrations } from "./app-image-migrations.js";
 import { appImageRecord } from "./app-image-record.js";
 import { lockAppImage } from "./app-image-locking.js";
@@ -20,6 +21,7 @@ vi.mock("../config/index.js", async (importOriginal) => ({
   featureEnabled: vi.fn(),
   trustedAppSubjects: vi.fn(),
 }));
+vi.mock("./app-image-components.js");
 vi.mock("./app-image-lock.js");
 vi.mock("./app-image-migrations.js");
 vi.mock("./app-image-record.js");
@@ -65,6 +67,7 @@ beforeEach(() => {
     file: "/repo/infra/environments/local/services/undercurrent.json",
     repository: source,
     signingRepository,
+    declaresFrontend: true,
   });
   vi.mocked(trustedAppSubjects).mockReturnValue([subject]);
   vi.mocked(appImageRecord).mockReturnValue(entry);
@@ -96,10 +99,26 @@ test("a lock while golden-path-app-images is off names the flag and writes nothi
   await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
     "golden-path-app-images",
   );
+  await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
+    "then rerun images lock with --source <folder>",
+  );
   expect(featureEnabled).toHaveBeenCalledWith(
     repository.environment,
     "golden-path-app-images",
   );
+  nothingRead();
+  expect(checkAppMigrations).not.toHaveBeenCalled();
+});
+
+test("a lock while app-image-trust is off names the flag and writes nothing, before any subject, record or migration is read", async () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag !== "app-image-trust",
+  );
+
+  await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
+    "app-image-trust",
+  );
+  expect(trustedAppSubjects).not.toHaveBeenCalled();
   nothingRead();
   expect(checkAppMigrations).not.toHaveBeenCalled();
 });
@@ -153,6 +172,51 @@ test("a ready verdict builds the image path from repository, verifies the signin
     "undercurrent",
     entry,
   );
+});
+
+test("a lock with no frontend writes an entry with only the bff digest, and verifies only that", async () => {
+  const bffOnly: AppImageService = {
+    commit,
+    components: { bff: entry.components.bff },
+  };
+  vi.mocked(readServiceSourceRepository).mockResolvedValue({
+    file: "/repo/infra/environments/local/services/undercurrent.json",
+    repository: source,
+    signingRepository,
+    declaresFrontend: false,
+  });
+  vi.mocked(appImageRecord).mockReturnValue(bffOnly);
+
+  await expect(
+    lockAppImage(runner, repository, { ...request, frontend: undefined }),
+  ).resolves.toEqual(bffOnly);
+
+  expect(appImageRecord).toHaveBeenCalledWith(source, commit, undefined, bff);
+  expect(writeAppImageService).toHaveBeenCalledWith(
+    "/repo",
+    "local",
+    "undercurrent",
+    bffOnly,
+  );
+});
+
+test("a lock with no frontend throws the refusal componentRefusal gives for the record, before any write", async () => {
+  vi.mocked(appImageRecord).mockReturnValue({
+    commit,
+    components: { bff: entry.components.bff },
+  });
+  vi.mocked(componentRefusal).mockReturnValue(
+    "app image lock of undercurrent has no frontend digest, refused by the record",
+  );
+
+  await expect(
+    lockAppImage(runner, repository, { ...request, frontend: undefined }),
+  ).rejects.toThrow(
+    "app image lock of undercurrent has no frontend digest, refused by the record",
+  );
+
+  expect(verifyAppImageService).not.toHaveBeenCalled();
+  expect(writeAppImageService).not.toHaveBeenCalled();
 });
 
 test("a migration that is not expand-only stops the lock before any write", async () => {
@@ -213,6 +277,9 @@ test("an absent verdict writes nothing and fails, so the lock file stays as it w
 
   await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
     /nothing was locked/,
+  );
+  await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
+    "then rerun images lock with --source <folder> and the commit and digests",
   );
   expect(writeAppImageService).not.toHaveBeenCalled();
 });

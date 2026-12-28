@@ -5,6 +5,7 @@ last-verified: 2026-12-17
 owns:
   [
     "docs/domains/secrets/**",
+    "apps/secrets-api/**",
     "infra/environments/*/values/external-secrets.yaml",
     "infra/environments/*/values/openbao.yaml",
     "infra/environments/*/values/mirror/external-secrets.yaml",
@@ -12,6 +13,7 @@ owns:
     "infra/environments/vps/secrets/README.md",
     "infra/tofu/stacks/credential-provider/**",
     "infra/tofu/stacks/openbao-vault/**",
+    "infra/tofu/stacks/secrets-api/**",
     "infra/policies/gatekeeper/templates/koresecrets.yaml",
     "infra/policies/gatekeeper/constraints/koresecrets.yaml",
     "infra/policies/gatekeeper/tests/secrets.yaml",
@@ -34,6 +36,7 @@ owns:
     "tools/kore/integration/config/vps-openbao-seal.spec.ts",
     "tools/kore/integration/diagnostics/credential-provider-stack.spec.ts",
     "tools/kore/integration/diagnostics/credential-provider-stack-support.ts",
+    "tools/kore/integration/diagnostics/credential-provider-stack-clean.spec.ts",
     "tools/kore/integration/platform/openbao-render-upstream.spec.ts",
     "tools/kore/integration/platform/secret-materialization.spec.ts",
     "tools/kore/integration/platform/suborg-secret-store-render.spec.ts",

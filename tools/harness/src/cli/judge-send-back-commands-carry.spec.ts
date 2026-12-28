@@ -9,7 +9,10 @@ import { readTextOption } from "./text-option.js";
 vi.mock("../judge/index.js", () => ({
   JudgeError: class extends Error {},
   hasSentBack: vi.fn(),
+  requireJudge: vi.fn(),
   approvedAfter: vi.fn(() => false),
+  ignoredSendBackLine: vi.fn(() => undefined),
+  trustOf: vi.fn(() => Promise.resolve(undefined)),
   readPr: vi.fn(),
   recordSendBackEvent: vi.fn(),
   sendBackBody: vi.fn(() => "BODY"),

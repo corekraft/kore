@@ -1,3 +1,15 @@
+{{- $frontendImage := (.Values.frontend | default dict).image }}
+{{- $noFrontend := and (kindIs "bool" .Values.hasFrontend) (not .Values.hasFrontend) }}
+{{- if $noFrontend }}
+{{- if $frontendImage }}
+{{- fail "frontend.image is set for a service that declares no frontend: its Service record's spec.components names bff and no frontend, so the delivery must give no frontend image; remove frontend.image, or declare the frontend in the record" }}
+{{- end }}
+{{- if .Values.externalFrontend }}
+{{- fail "externalFrontend is set for a service that declares no frontend: the record names bff and no frontend, so no frontend is hosted outside the cluster either; remove externalFrontend, or declare the frontend in the record" }}
+{{- end }}
+{{- else if and (kindIs "bool" .Values.hasFrontend) (not $frontendImage) }}
+{{- fail "frontend.image is required for a service that declares a frontend: the delivery sets it from the template or the app image lock; give frontend.image, or declare no frontend in the record" }}
+{{- end }}
 {{- if not (index (.Values.features | default dict) "service-listener-sets") }}
 {{- $signinRoutes := .Values.signin.enabled }}
 {{- with .Values.ingress }}
@@ -59,7 +71,7 @@ spec:
       backendRefs:
         - {name: {{ $.Values.service }}-bff, port: 80}
     - backendRefs:
-        - {name: {{ $.Values.service }}-frontend, port: 80}
+        - {name: {{ $.Values.service }}{{ if $noFrontend }}-bff{{ else }}-frontend{{ end }}, port: 80}
 {{- end }}
 {{- with .sharedGateway }}
 {{- if hasSuffix (printf ".%s" .domain) $ingress.host }}
@@ -100,7 +112,7 @@ spec:
       backendRefs:
         - {name: {{ $.Values.service }}-bff, port: 80}
     - backendRefs:
-        - {name: {{ $.Values.service }}-frontend, port: 80}
+        - {name: {{ $.Values.service }}{{ if $noFrontend }}-bff{{ else }}-frontend{{ end }}, port: 80}
 {{- end }}
 {{- end }}
 {{- end }}

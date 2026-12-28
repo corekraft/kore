@@ -8,6 +8,12 @@ import {
   featureEnabled,
   goldenPathTemplateAdmissionFlag,
 } from "./features.js";
+import {
+  appSignerErrors,
+  localAppSubjects,
+  localEnvironment,
+} from "./app-signers.js";
+import { localAppAdmissionErrors } from "./local-app-admission.js";
 import { platformSubjectError } from "./platform-subject.js";
 import { registryPlan } from "./registry-address.js";
 import type { Repository } from "./types.js";
@@ -189,6 +195,8 @@ export function imageTrustErrors(repository: Repository): string[] {
     ...enrollmentExemptionErrors(repository),
     ...trustValueErrors(repository),
     ...templateTrustErrors(repository),
+    ...appSignerErrors(repository),
+    ...localAppAdmissionErrors(repository),
     ...applicationImageErrors(repository),
     ...goldenPathAppImagesErrors(repository),
   ];
@@ -207,10 +215,14 @@ export function trustedSigners(repository: Repository): string[] {
 }
 
 export function trustedAppSubjects(repository: Repository): string[] {
+  if (!featureEnabled(repository.environment, appImageTrustFlag)) {
+    return [];
+  }
+  if (repository.environment.name === localEnvironment) {
+    return localAppSubjects(repository);
+  }
   const trust = repository.imageTrustValues?.trust as Trust | undefined;
-  return featureEnabled(repository.environment, appImageTrustFlag) &&
-    trust?.type === "keyless" &&
-    Array.isArray(trust.appSubjects)
+  return trust?.type === "keyless" && Array.isArray(trust.appSubjects)
     ? trust.appSubjects.filter(isText)
     : [];
 }

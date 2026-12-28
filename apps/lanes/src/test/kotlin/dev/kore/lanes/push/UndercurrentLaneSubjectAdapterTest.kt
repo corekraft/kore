@@ -116,6 +116,17 @@ class UndercurrentLaneSubjectAdapterTest {
     }
 
     @Test
+    fun `names the product and the subjects entry to add when Undercurrent answers 403`() {
+        UndercurrentStub(status = 403).use { stub ->
+            val result = adapter(stub.baseUrl).push(sampleSubject())
+
+            assertThat((result as PushResult.Failed).message)
+                .contains("the subject of the token may not write this product")
+                .contains("Add subject=product to UNDERCURRENT_REGISTRATION_SUBJECTS")
+        }
+    }
+
+    @Test
     fun `gives a fix for a status that the message does not name`() {
         UndercurrentStub(status = 500).use { stub ->
             val result = adapter(stub.baseUrl).push(sampleSubject())

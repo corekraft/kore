@@ -24,6 +24,7 @@ vi.mock("../config/index.js", () => ({
   keycloakHostname: () => "keycloak.platform.kore.internal",
   loadRepository: async () => ({
     environment: { kubeContext: "k3d-kore-local" },
+    catalog: (await import("./proof-person.fixtures.js")).catalog,
   }),
 }));
 vi.mock("../cluster/index.js", () => ({
@@ -87,7 +88,10 @@ test("applies the made-up person's subject as a ConfigMap, then restarts the ser
 
   expect(JSON.parse(calls[1]!.input)).toMatchObject({
     kind: "ConfigMap",
-    metadata: { name: "agent-runtime-person", namespace: "agent-runtime" },
+    metadata: {
+      name: "agent-runtime-person",
+      namespace: "agent-runtime--nonprod",
+    },
     data: { "person-subject": "subject-1", "owner-login": "proof-person" },
   });
   expect(calls.map(({ args }) => args.slice(4, 6))).toEqual([
@@ -151,26 +155,18 @@ test.each([
   expect(fake.live.size).toBe(0);
 });
 
-test("leaves one person at most when a run stops, and removes it on the next run", async () => {
+test("removes the person and the saved state when a run stops at the rollout, so the next run has none to remove", async () => {
   const { state, fake } = await startRun();
 
   await stopAtRollout(state, fake);
-  expect(fake.live.size).toBe(1);
+  expect(fake.removed).toEqual(["subject-1"]);
+  expect(await readdir(state)).toEqual([]);
 
   await run(state, fake);
 
+  expect(fake.removed).toEqual(["subject-1", "subject-2"]);
   expect(fake.peak()).toBe(1);
   expect(fake.live.size).toBe(0);
-});
-
-test("leaves the state directory with only the state file while a run is stopped, and empty after it", async () => {
-  const { state, fake } = await startRun();
-
-  await stopAtRollout(state, fake);
-  expect(await readdir(state)).toEqual([stateFileName]);
-
-  await run(state, fake);
-
   expect(await readdir(state)).toEqual([]);
 });
 

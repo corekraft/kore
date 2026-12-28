@@ -64,6 +64,18 @@ const gatewayClassKeys: Record<string, string | undefined> = {
   "kore-platform-backstage": "gatewayClassName",
 };
 
+function constraintAdmissionArgs(delivery: {
+  pvcOwnership?: true;
+  signinTestUserGuard?: true;
+}): string[] {
+  return [
+    ...(delivery.pvcOwnership === true ? ["--set", "pvcOwnership=true"] : []),
+    ...(delivery.signinTestUserGuard === true
+      ? ["--set", "signinTestUserGuard=true"]
+      : []),
+  ];
+}
+
 function chartDeliveryArgs(
   repository: Repository,
   component: Component,
@@ -96,7 +108,7 @@ function chartDeliveryArgs(
     ...(delivery.workloadDefaults === true
       ? ["--set", "workloadDefaults=true"]
       : []),
-    ...(delivery.pvcOwnership === true ? ["--set", "pvcOwnership=true"] : []),
+    ...constraintAdmissionArgs(delivery),
     ...(delivery.listenerSetHostnameOwnership === true
       ? ["--set", "listenerSetHostnameOwnership=true"]
       : []),

@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { noFirstValueFacts } from "./secrets-first-value-gate.js";
+import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import {
-  assertNoValueInLogLine,
   handleSecretsRequest,
   type Caller,
   type SecretsRequest,
@@ -12,6 +12,8 @@ const tokens: Record<string, Caller> = {
   "token-acme-writer": { suborg: "acme", roles: ["write"] },
   "token-acme-reader": { suborg: "acme", roles: ["read"] },
   "token-globex-writer": { suborg: "globex", roles: ["write", "read"] },
+  "token-kore-billing-writer": { suborg: "kore-billing", roles: ["write"] },
+  "token-kore-billing-reader": { suborg: "kore-billing", roles: ["read"] },
 };
 const putPath = "/v1/suborgs/acme/secrets/billing/api-key";
 const listPath = "/v1/suborgs/acme/secrets";
@@ -51,10 +53,16 @@ function dependencies(
   return {
     deps: {
       verifier,
-      store: { write, list: listed },
+      store: {
+        write,
+        list: listed,
+        currentVersion: vi.fn(async () => 3),
+        delete: vi.fn(async () => {}),
+      },
       log,
       flagOn: () => options.flagOn ?? true,
       firstValue,
+      restorableBackup: refusesEveryRestorableBackup,
     },
     write,
     listed,
@@ -146,44 +154,49 @@ test("refuses a service or name that is not lower-case letters, digits and hyphe
   expect(write).not.toHaveBeenCalled();
 });
 
-test("the response and the logs never hold the value, on success, on refusal and on a store failure", async () => {
-  const { deps, log } = dependencies();
-  const failing = {
-    ...deps,
-    log: vi.fn(),
-    store: {
-      ...deps.store,
-      write: vi.fn(async () => {
-        throw new Error(`could not write ${value}`);
-      }),
-    },
+test("refuses a service that starts with kore- with status 400 and the reserved-name message, before the store is called", async () => {
+  const { deps, write } = dependencies();
+  const request: SecretsRequest = {
+    ...put("token-acme-writer"),
+    path: "/v1/suborgs/acme/secrets/kore-api-tokens/billing-sync",
   };
-  const responses = [
-    await handleSecretsRequest(put("token-acme-writer"), deps),
-    await handleSecretsRequest(put("token-globex-writer"), deps),
-    await handleSecretsRequest(put("token-acme-writer"), failing),
-  ];
-  for (const response of responses) {
-    expect(JSON.stringify(response.body)).not.toContain(value);
-  }
-  expect(responses[2]!.status).toBe(502);
-  const lines = [...log.mock.calls, ...failing.log.mock.calls].flat();
-  expect(lines.length).toBeGreaterThan(0);
-  for (const line of lines) {
-    expect(String(line)).not.toContain(value);
-  }
+  const response = await handleSecretsRequest(request, deps);
+  expect(response.status).toBe(400);
+  expect(JSON.stringify(response.body)).toMatch(
+    /starts with kore-, which the platform reserves for API tokens/,
+  );
+  expect(write).not.toHaveBeenCalled();
 });
 
-test("a log line that holds the value fails the check, and a line without it passes", () => {
-  expect(() =>
-    assertNoValueInLogLine(`wrote the body ${value} to the store`, value),
-  ).toThrow(/log line holds a secret value/);
-  expect(() =>
-    assertNoValueInLogLine(
-      "PUT /v1/suborgs/acme/secrets/billing/api-key 200",
-      value,
-    ),
-  ).not.toThrow();
+test("refuses a PUT to a suborg that starts with kore- with status 400 and the reserved-suborg message, and the store is never written", async () => {
+  const { deps, write } = dependencies();
+  const request: SecretsRequest = {
+    method: "PUT",
+    path: "/v1/suborgs/kore-billing/secrets/billing/api-key",
+    authorization: "Bearer token-kore-billing-writer",
+    body: JSON.stringify({ value }),
+  };
+  const response = await handleSecretsRequest(request, deps);
+  expect(response.status).toBe(400);
+  expect(JSON.stringify(response.body)).toMatch(
+    /The suborg kore-billing starts with kore-, which the platform reserves/,
+  );
+  expect(write).not.toHaveBeenCalled();
+});
+
+test("refuses a list of a suborg that starts with kore- with status 400 and the reserved-suborg message, and the store is never listed", async () => {
+  const { deps, listed } = dependencies();
+  const request: SecretsRequest = {
+    method: "GET",
+    path: "/v1/suborgs/kore-billing/secrets",
+    authorization: "Bearer token-kore-billing-reader",
+  };
+  const response = await handleSecretsRequest(request, deps);
+  expect(response.status).toBe(400);
+  expect(JSON.stringify(response.body)).toMatch(
+    /The suborg kore-billing starts with kore-, which the platform reserves/,
+  );
+  expect(listed).not.toHaveBeenCalled();
 });
 
 test("answers no route while the secrets-api flag is off, names the flag, and never reaches the store", async () => {

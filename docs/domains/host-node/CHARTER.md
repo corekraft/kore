@@ -21,6 +21,7 @@ owns:
     "tools/kore/src/platform/capacity-status*",
     "tools/kore/integration/config/node-capacity-overlays.spec.ts",
     "tools/kore/integration/config/vps-agents-*.spec.ts",
+    "tools/kore/src/config/vps-agents-check-mode.spec.ts",
     "tools/kore/integration/config/vps-base-reboot-notifier.spec.ts",
     "tools/kore/integration/config/vps-environment.spec.ts",
     "tools/kore/integration/config/vps-host-ports.spec.ts",

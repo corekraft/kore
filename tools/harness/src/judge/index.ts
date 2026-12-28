@@ -145,7 +145,20 @@ export {
   type SampledMerge,
   type SampleReview,
 } from "./light-sample-run.js";
-export { hasSentBack, sendBackBody, sentBackAt } from "./send-back.js";
+export {
+  hasSentBack,
+  ignoredSendBackLine,
+  sendBackBody,
+  sentBackAt,
+} from "./send-back.js";
+export {
+  ignoredVerdictLine,
+  trustOf,
+  trustedPrComments,
+  type AuthoredBody,
+  type JudgeTrust,
+} from "./trusted-comments.js";
+export { parsePrComments } from "./pr-comments.js";
 export {
   recordSendBackEvent,
   sendBackLabel,
@@ -233,3 +246,4 @@ export { runQueue, type QueuePorts, type QueueReport } from "./queue-run.js";
 export { mainRedGate, type GateOutcome } from "./main-red-gate.js";
 export { readMainRed, type MainRedRead } from "./main-red-read.js";
 export { fixOf, MAIN_RED_RULE, redSummaryOf, type RedRun } from "./main-red.js";
+export { requireJudge, type JudgeAct } from "./caller.js";

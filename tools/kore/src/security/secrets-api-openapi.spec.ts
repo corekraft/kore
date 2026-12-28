@@ -15,20 +15,20 @@ interface Response {
 interface Operation {
   operationId?: string;
   security?: Array<Record<string, string[]>>;
-  parameters?: Array<{ name: string; in: string }>;
+  parameters?: Array<{ name: string; in: string; description?: string }>;
   requestBody?: unknown;
   responses: Record<string, Response>;
 }
 
 interface Document {
-  paths: Record<string, Partial<Record<"get" | "put", Operation>>>;
+  paths: Record<string, Partial<Record<"get" | "put" | "delete", Operation>>>;
   components: {
     securitySchemes: Record<string, { type: string; scheme: string }>;
     schemas: Record<string, Schema>;
   };
 }
 
-type Method = "get" | "put";
+type Method = "get" | "put" | "delete";
 
 const writePath = "/v1/suborgs/{suborg}/secrets/{service}/{name}";
 const listPath = "/v1/suborgs/{suborg}/secrets";
@@ -98,13 +98,28 @@ function fieldNamesOf(
   });
 }
 
-test("declares exactly the write route and the list route of the secrets API", async () => {
+test("declares exactly the write route, the delete on it, and the list route of the secrets API", async () => {
   const document = await loadDocument();
   expect(Object.keys(document.paths).sort()).toEqual(
     [listPath, writePath].sort(),
   );
-  expect(Object.keys(document.paths[writePath] ?? {})).toEqual(["put"]);
+  expect(Object.keys(document.paths[writePath] ?? {}).sort()).toEqual([
+    "delete",
+    "put",
+  ]);
   expect(Object.keys(document.paths[listPath] ?? {})).toEqual(["get"]);
+});
+
+test("documents the delete with an If-Match header that names the current version, and the answers 412 and 428", async () => {
+  const document = await loadDocument();
+  const operation = operationOf(document, writePath, "delete");
+  const places = (operation.parameters ?? []).map(
+    (parameter) => `${parameter.in}:${parameter.name}`,
+  );
+  expect(places).toContain("header:If-Match");
+  expect(Object.keys(operation.responses)).toEqual(
+    expect.arrayContaining(["200", "400", "403", "409", "412", "428", "502"]),
+  );
 });
 
 test("takes the PUT value only in a JSON request body, with no query parameter", async () => {
@@ -131,6 +146,44 @@ test("no response schema of the secrets API has a field named value", async () =
   const fields = fieldNamesOf(responses, document);
   expect(fields).toContain("version");
   expect(fields).not.toContain("value");
+});
+
+test("states the reserved kore- prefix in the service parameter and in the 400 text of the write route", async () => {
+  const document = await loadDocument();
+  const put = operationOf(document, writePath, "put");
+  const service = (put.parameters ?? []).find(
+    (parameter) => parameter.name === "service",
+  );
+  expect(service?.description).toContain("starts with kore-");
+  expect(put.responses["400"]?.description).toContain("starts with kore-");
+});
+
+test("states the reserved kore- service refusal as a 400 of the delete on the write route", async () => {
+  const document = await loadDocument();
+  const remove = operationOf(document, writePath, "delete");
+  expect(remove.responses["400"]?.description).toContain("starts with kore-");
+});
+
+test("states the reserved kore- suborg refusal as a 400 of the write route and of the list route", async () => {
+  const document = await loadDocument();
+  const put = operationOf(document, writePath, "put");
+  const list = operationOf(document, listPath, "get");
+  const suborg = (operation: Operation) =>
+    (operation.parameters ?? []).find(
+      (parameter) => parameter.name === "suborg",
+    );
+  expect(suborg(put)?.description).toContain(
+    "A suborg that starts with kore- is refused",
+  );
+  expect(suborg(list)?.description).toContain(
+    "A suborg that starts with kore- is refused",
+  );
+  expect(put.responses["400"]?.description).toContain(
+    "A suborg that starts with kore- is refused",
+  );
+  expect(list.responses["400"]?.description).toContain(
+    "A suborg that starts with kore- is refused",
+  );
 });
 
 test("gives each operation an operationId and states the bearer security", async () => {

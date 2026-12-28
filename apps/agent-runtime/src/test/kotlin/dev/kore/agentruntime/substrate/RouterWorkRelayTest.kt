@@ -8,10 +8,8 @@ import dev.kore.agentruntime.work.RelayFailed
 import dev.kore.agentruntime.work.RelayRefused
 import dev.kore.agentruntime.work.RelayState
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.net.Socket
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -26,41 +24,56 @@ private const val RELAY_LIMIT = 9 * 1024 * 1024
 private const val MARKER = "made-up-relay-marker"
 private const val WORKING = """{"state": "working"}"""
 
-private class StandIn(private val incoming: InputStream) : Socket() {
-    val sent = ByteArrayOutputStream()
-
-    @Volatile
-    var closed = false
-
-    override fun getInputStream(): InputStream = incoming
-
-    override fun getOutputStream() = sent
-
-    override fun setSoTimeout(timeout: Int) {}
-
-    override fun close() {
-        closed = true
-    }
-}
-
 private fun answer(status: String, body: String, extra: String = ""): ByteArray =
     "HTTP/1.1 $status\r\n${extra}content-length: ${body.toByteArray().size}\r\n\r\n$body".toByteArray()
 
 class RouterWorkRelayTest {
-    private lateinit var router: StandIn
+    private lateinit var router: StrictRouter
 
-    private fun relayAnswering(response: ByteArray): RouterWorkRelay {
-        router = StandIn(ByteArrayInputStream(response))
+    private fun relayAnswering(response: ByteArray): RouterWorkRelay = relayAnsweringWith { ByteArrayInputStream(response) }
+
+    private fun relayAnsweringWith(answering: () -> InputStream): RouterWorkRelay {
+        router = StrictRouter({ setOf("sandbox-7") }) { answering() }
         return RouterWorkRelay(
-            RouterChannel({ router }, "router.invalid", AgentRuntimeSettings.Substrate(atespace = "trial-space")),
+            RouterChannel({ router.open() }, "router.invalid", AgentRuntimeSettings.Substrate(atespace = "trial-space")),
+            { _ -> },
         )
+    }
+
+    @Test
+    fun `a failed policy check stops the call before a connection opens and keeps the message of the check`() {
+        router = StrictRouter({ setOf("sandbox-7") }) { ByteArrayInputStream(answer("200 OK", WORKING)) }
+        val relay = RouterWorkRelay(
+            RouterChannel({ router.open() }, "router.invalid", AgentRuntimeSettings.Substrate(atespace = "trial-space")),
+        ) { throw SubstrateFailed("The actor sandbox-7 has no egress policy, so the service starts nothing in it.") }
+
+        val failed = assertThrows(SubstrateFailed::class.java) { relay.start("7", "fix", ByteArray(0)) }
+
+        assertEquals("The actor sandbox-7 has no egress policy, so the service starts nothing in it.", failed.message)
+        assertEquals(0, router.opened)
+    }
+
+    @Test
+    fun `a close sends a post to the close route of the run`() {
+        val relay = relayAnswering(answer("200 OK", """{"state": "closed"}"""))
+
+        relay.close("7", 2)
+
+        assertTrue(router.sent.toString().startsWith("POST /work/2/close HTTP/1.1\r\n"), router.sent.toString())
+    }
+
+    @Test
+    fun `a close that the relay does not take fails with RelayFailed`() {
+        val relay = relayAnswering(answer("409 Conflict", """{"state": "x"}"""))
+
+        assertThrows(RelayFailed::class.java) { relay.close("7", 2) }
     }
 
     @Test
     fun `a start sends the ticket and the base64 of the archive to the work route of the sandbox`() {
         val relay = relayAnswering(answer("200 OK", WORKING))
 
-        assertEquals(RelayState.Working, relay.start("sandbox-7", "fix the test", byteArrayOf(1, 2, 3)))
+        assertEquals(RelayState.Working, relay.start("7", "fix the test", byteArrayOf(1, 2, 3)))
 
         val sent = router.sent.toString()
         assertTrue(sent.startsWith("PUT /work/1 HTTP/1.1\r\nHost: router.invalid\r\n"), sent)
@@ -70,13 +83,25 @@ class RouterWorkRelayTest {
     }
 
     @Test
+    fun `a start and a read of a later run send its run number in the route`() {
+        val relay = relayAnswering(answer("200 OK", WORKING))
+
+        relay.start("7", "fix", ByteArray(0), 2)
+
+        assertTrue(router.sent.toString().startsWith("PUT /work/2 HTTP/1.1\r\n"), router.sent.toString())
+        val read = relayAnswering(answer("404 Not Found", ""))
+        read.read("7", 3)
+        assertTrue(router.sent.toString().startsWith("GET /work/3 HTTP/1.1\r\n"), router.sent.toString())
+    }
+
+    @Test
     fun `a start answered with working or notStarted returns that state and ignores its error text`() {
         val states = listOf("working" to RelayState.Working, "notStarted" to RelayState.NotStarted)
 
         states.forEach { (name, expected) ->
             val relay = relayAnswering(answer("200 OK", """{"state": "$name", "error": "$MARKER"}"""))
 
-            assertEquals(expected, relay.start("sandbox-7", "fix", ByteArray(0)))
+            assertEquals(expected, relay.start("7", "fix", ByteArray(0)))
         }
     }
 
@@ -84,7 +109,7 @@ class RouterWorkRelayTest {
     fun `a repeated start of work that ended returns working, so that the next read takes the result`() {
         val relay = relayAnswering(answer("200 OK", """{"state": "ended"}"""))
 
-        assertEquals(RelayState.Working, relay.start("sandbox-7", "fix", ByteArray(0)))
+        assertEquals(RelayState.Working, relay.start("7", "fix", ByteArray(0)))
         assertTrue(router.sent.toString().startsWith("PUT /work/1 HTTP/1.1\r\n"), router.sent.toString())
     }
 
@@ -101,7 +126,7 @@ class RouterWorkRelayTest {
         states.forEach { (name, expected) ->
             val relay = relayAnswering(answer("200 OK", """{"state": "$name", "error": "$MARKER"}"""))
 
-            assertEquals(expected, relay.read("sandbox-7"))
+            assertEquals(expected, relay.read("7"))
         }
     }
 
@@ -110,7 +135,7 @@ class RouterWorkRelayTest {
         val body = """{"state": "ended", "changes": [{"path": "src/Main.kt", "mode": "100644", "content": "aGVsbG8K"}]}"""
         val relay = relayAnswering(answer("200 OK", body))
 
-        val written = (relay.read("sandbox-7") as RelayState.Ended).changes.single() as WrittenFile
+        val written = (relay.read("7") as RelayState.Ended).changes.single() as WrittenFile
 
         assertEquals("src/Main.kt", written.path)
         assertEquals("100644", written.mode)
@@ -125,21 +150,21 @@ class RouterWorkRelayTest {
         val body = """{"state": "ended", "changes": [{"path": "old.txt", "deleted": true}]}"""
         val relay = relayAnswering(answer("200 OK", body))
 
-        assertEquals(listOf(DeletedFile("old.txt")), (relay.read("sandbox-7") as RelayState.Ended).changes)
+        assertEquals(listOf(DeletedFile("old.txt")), (relay.read("7") as RelayState.Ended).changes)
     }
 
     @Test
     fun `a read answered with 404 returns no state`() {
         val relay = relayAnswering(answer("404 Not Found", """{"error": "$MARKER"}"""))
 
-        assertNull(relay.read("sandbox-7"))
+        assertNull(relay.read("7"))
     }
 
     @Test
     fun `a start answered with a status from 400 to 499 throws RelayRefused without keeping the answer`() {
         listOf("400 Bad Request", "409 Conflict", "413 Content Too Large").forEach { status ->
             val refused = assertThrows(RelayRefused::class.java) {
-                relayAnswering(answer(status, MARKER)).start("sandbox-7", "fix", ByteArray(0))
+                relayAnswering(answer(status, MARKER)).start("7", "fix", ByteArray(0))
             }
 
             assertFalse(MARKER in refused.stackTraceToString(), refused.stackTraceToString())
@@ -149,7 +174,7 @@ class RouterWorkRelayTest {
     @Test
     fun `a start answered with 500 throws RelayErrored without keeping the answer`() {
         val errored = assertThrows(RelayErrored::class.java) {
-            relayAnswering(answer("500 Internal Server Error", MARKER)).start("sandbox-7", "fix", ByteArray(0))
+            relayAnswering(answer("500 Internal Server Error", MARKER)).start("7", "fix", ByteArray(0))
         }
 
         assertFalse(MARKER in errored.stackTraceToString(), errored.stackTraceToString())
@@ -159,7 +184,7 @@ class RouterWorkRelayTest {
     @ExtendWith(OutputCaptureExtension::class)
     fun `a start answered with 500 logs the status and never the body of the answer`(output: CapturedOutput) {
         assertThrows(RelayErrored::class.java) {
-            relayAnswering(answer("500 Internal Server Error", MARKER)).start("sandbox-7", "fix", ByteArray(0))
+            relayAnswering(answer("500 Internal Server Error", MARKER)).start("7", "fix", ByteArray(0))
         }
 
         assertTrue("status 500" in output.toString(), output.toString())
@@ -170,7 +195,7 @@ class RouterWorkRelayTest {
     @ExtendWith(OutputCaptureExtension::class)
     fun `an answer whose body is not JSON logs the reason and never the body`(output: CapturedOutput) {
         assertThrows(RelayFailed::class.java) {
-            relayAnswering(answer("200 OK", MARKER)).read("sandbox-7")
+            relayAnswering(answer("200 OK", MARKER)).read("7")
         }
 
         assertTrue("the body is not JSON" in output.toString(), output.toString())
@@ -180,12 +205,12 @@ class RouterWorkRelayTest {
     @Test
     fun `a start answered with 503 and a read answered with any status but 200 or 404 throw RelayFailed`() {
         val started = assertThrows(RelayFailed::class.java) {
-            relayAnswering(answer("503 Service Unavailable", MARKER)).start("sandbox-7", "fix", ByteArray(0))
+            relayAnswering(answer("503 Service Unavailable", MARKER)).start("7", "fix", ByteArray(0))
         }
         assertFalse(MARKER in started.stackTraceToString(), started.stackTraceToString())
 
         listOf("400 Bad Request", "409 Conflict", "500 Internal Server Error").forEach { status ->
-            val read = assertThrows(RelayFailed::class.java) { relayAnswering(answer(status, MARKER)).read("sandbox-7") }
+            val read = assertThrows(RelayFailed::class.java) { relayAnswering(answer(status, MARKER)).read("7") }
 
             assertFalse(MARKER in read.stackTraceToString(), read.stackTraceToString())
         }
@@ -206,7 +231,7 @@ class RouterWorkRelayTest {
         )
 
         forms.forEach { form ->
-            val failed = assertThrows(RelayFailed::class.java) { relayAnswering(answer("200 OK", form)).read("sandbox-7") }
+            val failed = assertThrows(RelayFailed::class.java) { relayAnswering(answer("200 OK", form)).read("7") }
 
             assertFalse(MARKER in failed.stackTraceToString(), failed.stackTraceToString())
         }
@@ -217,7 +242,7 @@ class RouterWorkRelayTest {
         val body = """{"state": "ended", "changes": [{"path": "a.txt", "mode": "100644", "content": "not base64!"}]}"""
         val relay = relayAnswering(answer("200 OK", body))
 
-        assertThrows(RelayFailed::class.java) { relay.read("sandbox-7") }
+        assertThrows(RelayFailed::class.java) { relay.read("7") }
     }
 
     @Test
@@ -225,7 +250,7 @@ class RouterWorkRelayTest {
         val body = WORKING + " ".repeat(RELAY_LIMIT - WORKING.length)
         val relay = relayAnswering(answer("200 OK", body))
 
-        assertEquals(RelayState.Working, relay.read("sandbox-7"))
+        assertEquals(RelayState.Working, relay.read("7"))
     }
 
     @Test
@@ -234,14 +259,14 @@ class RouterWorkRelayTest {
         val head = "HTTP/1.1 200 OK\r\ncontent-length: $size\r\n\r\n".toByteArray()
         val relay = relayAnswering(head + ByteArray(size) { ' '.code.toByte() })
 
-        assertThrows(RelayFailed::class.java) { relay.read("sandbox-7") }
+        assertThrows(RelayFailed::class.java) { relay.read("7") }
     }
 
     @Test
     fun `a chunked answer throws RelayFailed`() {
         val relay = relayAnswering(answer("200 OK", WORKING, "transfer-encoding: chunked\r\n"))
 
-        assertThrows(RelayFailed::class.java) { relay.read("sandbox-7") }
+        assertThrows(RelayFailed::class.java) { relay.read("7") }
     }
 
     @Test
@@ -249,18 +274,18 @@ class RouterWorkRelayTest {
         val broken = object : InputStream() {
             override fun read(): Int = throw IOException("connection reset")
         }
-        router = StandIn(broken)
-        val relay = RouterWorkRelay(RouterChannel({ router }, "router.invalid", AgentRuntimeSettings.Substrate()))
+        val relay = relayAnsweringWith { broken }
 
-        assertThrows(RelayFailed::class.java) { relay.start("sandbox-7", "fix", ByteArray(0)) }
+        assertThrows(RelayFailed::class.java) { relay.start("7", "fix", ByteArray(0)) }
     }
 
     @Test
     fun `a router that takes no connection throws RelayFailed`() {
         val relay = RouterWorkRelay(
             RouterChannel({ throw IOException("refused") }, "router.invalid", AgentRuntimeSettings.Substrate()),
+            { _ -> },
         )
 
-        assertThrows(RelayFailed::class.java) { relay.read("sandbox-7") }
+        assertThrows(RelayFailed::class.java) { relay.read("7") }
     }
 }

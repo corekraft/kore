@@ -12,6 +12,8 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import dev.kore.agentruntime.work.RelayState
+import java.io.ByteArrayInputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -111,10 +113,10 @@ class SubstrateSandboxClusterTest {
         vcpu = 2,
         memoryGiB = 1,
     )
-    private val cluster = SubstrateSandboxCluster(ate, settings, records) { actor, command ->
+    private val cluster = SubstrateSandboxCluster(ate, settings, records, ActorChannel { actor, command ->
         ate.calls += "in $actor: $command"
         installed
-    }
+    })
     private val install = "in sandbox-7: /usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
     private val started = Instant.parse("2026-12-22T22:00:00Z")
 
@@ -385,10 +387,15 @@ class SubstrateSandboxClusterTest {
     @Test
     fun `a command reaches no actor whose policy is absent, empty or different`() {
         val asked = mutableListOf<String>()
-        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space"), records) { actor, _ ->
-            asked += actor
-            CommandResult("", "", 0)
-        }
+        val talking = SubstrateSandboxCluster(
+            ate,
+            AgentRuntimeSettings.Substrate(atespace = "trial-space"),
+            records,
+            ActorChannel { actor, _ ->
+                asked += actor
+                CommandResult("", "", 0)
+            },
+        )
         ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
         for (live in others) {
             ate.livePolicy = live
@@ -542,7 +549,7 @@ class SubstrateSandboxClusterTest {
 
     @Test
     fun `the service makes only these Substrate calls, each on an actor of its atespace`() {
-        val talking = SubstrateSandboxCluster(ate, settings, records) { _, _ -> CommandResult("", "", 0) }
+        val talking = SubstrateSandboxCluster(ate, settings, records, ActorChannel { _, _ -> CommandResult("", "", 0) })
 
         talking.create(spec("7"), "session-1", started)
         talking.find("7")
@@ -1013,10 +1020,15 @@ class SubstrateSandboxClusterTest {
     @Test
     fun `a command goes to the actor of the agent sandbox`() {
         val asked = mutableListOf<Pair<String, String>>()
-        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space"), records) { actor, command ->
-            asked += actor to command
-            CommandResult("hello", "", 0)
-        }
+        val talking = SubstrateSandboxCluster(
+            ate,
+            AgentRuntimeSettings.Substrate(atespace = "trial-space"),
+            records,
+            ActorChannel { actor, command ->
+                asked += actor to command
+                CommandResult("hello", "", 0)
+            },
+        )
         talking.create(spec("7"), "session-1", started)
         asked.clear()
 
@@ -1039,6 +1051,50 @@ class SubstrateSandboxClusterTest {
         assertTrue(ate.calls.none { it.startsWith("delete") })
         assertThrows(SandboxActionUnavailable::class.java) { routeless.create(spec("8"), "session-1", started) }
         assertTrue("sandbox-8" !in ate.actors)
+    }
+
+    @Test
+    fun `the work relay of the cluster starts the work in the actor of a bare sandbox id`() {
+        val installedAnswer = """{"stdout": "", "stderr": "", "exitCode": 0}"""
+        val workingAnswer = """{"state": "working"}"""
+        val router = StrictRouter({ ate.actors.keys }) { request ->
+            val body = if (request.startsWith("POST /commands")) installedAnswer else workingAnswer
+            ByteArrayInputStream("HTTP/1.1 200 OK\r\ncontent-length: ${body.length}\r\n\r\n$body".toByteArray())
+        }
+        val wired = SubstrateSandboxCluster(ate, settings, records, RouterChannel({ router.open() }, "router.invalid", settings))
+        wired.create(spec("7"), "session-1", started)
+
+        val relay = checkNotNull(wired.workRelay())
+
+        assertEquals(RelayState.Working, relay.start("7", "fix the test", byteArrayOf(1)))
+        assertTrue("\r\nate-target-actor: trial-space/sandbox-7\r\n" in router.sent, router.sent)
+    }
+
+    @Test
+    fun `the work relay sends nothing to an agent sandbox whose policy is absent, empty or different`() {
+        val router = StrictRouter({ ate.actors.keys }) { request ->
+            val body = if (request.startsWith("POST /commands")) {
+                """{"stdout": "", "stderr": "", "exitCode": 0}"""
+            } else {
+                """{"state": "working"}"""
+            }
+            ByteArrayInputStream("HTTP/1.1 200 OK\r\ncontent-length: ${body.length}\r\n\r\n$body".toByteArray())
+        }
+        val wired = SubstrateSandboxCluster(ate, settings, records, RouterChannel({ router.open() }, "router.invalid", settings))
+        wired.create(spec("7"), "session-1", started)
+        val relay = checkNotNull(wired.workRelay())
+        val opened = router.opened
+
+        ate.livePolicy = ""
+        val missing = assertThrows(SubstrateFailed::class.java) { relay.start("7", "fix the test", byteArrayOf(1)) }
+        assertTrue("sandbox-7 has no egress policy" in missing.message.orEmpty(), missing.message)
+        for (live in others) {
+            ate.livePolicy = live
+
+            assertThrows(SubstrateFailed::class.java, { relay.start("7", "fix the test", byteArrayOf(1)) }, live)
+            assertThrows(SubstrateFailed::class.java, { relay.read("7") }, live)
+        }
+        assertEquals(opened, router.opened)
     }
 
     companion object {

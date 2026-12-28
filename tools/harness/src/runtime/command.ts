@@ -3,6 +3,7 @@ import type { FileSystem } from "./filesystem.js";
 import type { HostLoad } from "./host-load.js";
 import type { IdSource } from "./ids.js";
 import type { Links } from "./links.js";
+import type { ProcessTable } from "./process-table.js";
 import type { Runner } from "./runner.js";
 
 export type CommandTable = Readonly<
@@ -14,10 +15,12 @@ export interface CliDeps {
   clock: Clock;
   fs: FileSystem;
   root(): Promise<string>;
+  reviewRoot?(): Promise<string>;
   ids: IdSource;
   random?: () => number;
   hostLoad?: HostLoad;
   links?: Links;
+  processes?: ProcessTable;
   cpuMs?: () => number;
   bundleUrl?: string;
   env: Readonly<Record<string, string | undefined>>;

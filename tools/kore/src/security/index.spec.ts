@@ -14,6 +14,8 @@ import {
   applyCloudflareTokens,
   cloudflareTokenSecretName,
 } from "./cloudflare-token.js";
+import { openBaoSecretStore } from "./secrets-openbao-store.js";
+import { CheckAndSetRefused, TOKEN_SERVICE } from "./secrets-token-request.js";
 
 vi.mock("./local-ca-trust.js");
 vi.mock("./secrets.js");
@@ -21,8 +23,10 @@ vi.mock("./smtp-secret.js");
 vi.mock("./trust.js");
 vi.mock("./cloudflare-token.js");
 
-test("the security barrel exposes exactly the local secret sync, local trust, local CA distribution and local CA read entry points, the SMTP credential entry points, the Cloudflare token entry points, and the backup copy stub", () => {
+test("the security barrel exposes exactly the entry points that this spec lists", () => {
   expect(Object.keys(security).sort()).toEqual([
+    "CheckAndSetRefused",
+    "TOKEN_SERVICE",
     "absentLedgerCopyCredential",
     "activeTokenConsumers",
     "applyBackupCredential",
@@ -37,10 +41,13 @@ test("the security barrel exposes exactly the local secret sync, local trust, lo
     "ensureLocalCaTrust",
     "handleSecretsRequest",
     "installLocalTrust",
+    "keycloakTokenVerifier",
     "ledgerCopyCredentials",
     "loadLocalCa",
+    "openBaoSecretStore",
     "parseSmtpCredentials",
     "removeLocalTrustArtifacts",
+    "secretsServerSettings",
     "syncLocalSecrets",
     "trustIssuer",
     "writeBackupWriteCredential",
@@ -57,4 +64,7 @@ test("the security barrel exposes exactly the local secret sync, local trust, lo
   expect(security.installLocalTrust).toBe(installLocalTrust);
   expect(security.removeLocalTrustArtifacts).toBe(removeLocalTrustArtifacts);
   expect(security.trustIssuer).toBe(trustIssuer);
+  expect(security.openBaoSecretStore).toBe(openBaoSecretStore);
+  expect(security.CheckAndSetRefused).toBe(CheckAndSetRefused);
+  expect(security.TOKEN_SERVICE).toBe(TOKEN_SERVICE);
 });

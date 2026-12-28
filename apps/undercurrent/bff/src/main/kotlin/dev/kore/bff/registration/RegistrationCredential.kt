@@ -42,7 +42,7 @@ private val KEY_SET_MAX_AGE: Duration = Duration.ofMinutes(5)
 private val KEY_SET_COOLDOWN: Duration = Duration.ofSeconds(10)
 private val LOOPBACK_HOSTS = setOf("127.0.0.1", "[::1]", "localhost")
 private val keySetLog = LoggerFactory.getLogger("dev.kore.bff.registration.KeySet")
-private val KEY_SET_CLIENT: HttpClient by lazy { HttpClient.newHttpClient() }
+internal val KEY_SET_CLIENT: HttpClient by lazy { HttpClient.newHttpClient() }
 private val KEY_SET_READER: Executor by lazy { Executors.newVirtualThreadPerTaskExecutor() }
 private val refusalLog = LoggerFactory.getLogger("dev.kore.bff.registration.Refusal")
 
@@ -181,10 +181,13 @@ internal data class KeySetAnswer(
 internal fun keySetFetcher(
     address: URI,
     deadline: Duration = KEY_SET_DEADLINE,
-    send: (HttpRequest) -> CompletableFuture<KeySetAnswer> = ::sendKeySetRequest,
+    bearer: () -> String? = { null },
+    send: (HttpRequest) -> CompletableFuture<KeySetAnswer> = {
+        sendKeySetRequest(KEY_SET_CLIENT, it)
+    },
 ): () -> JWKSet = {
     val started = System.nanoTime()
-    val request = HttpRequest.newBuilder(address).timeout(deadline).GET().build()
+    val request = keySetRequest(address, deadline, bearer())
     val answer = send(request).get(deadline.toMillis(), TimeUnit.MILLISECONDS)
     answer.body.use { body ->
         check(answer.status == OK_STATUS) {
@@ -213,24 +216,46 @@ private fun readWithin(
     }
 }
 
-private fun sendKeySetRequest(request: HttpRequest): CompletableFuture<KeySetAnswer> =
-    KEY_SET_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApply {
+private fun keySetRequest(
+    address: URI,
+    deadline: Duration,
+    token: String?,
+): HttpRequest =
+    HttpRequest.newBuilder(address)
+        .timeout(deadline)
+        .GET()
+        .apply { if (token != null) header("Authorization", "Bearer $token") }
+        .build()
+
+internal fun sendKeySetRequest(
+    client: HttpClient,
+    request: HttpRequest,
+): CompletableFuture<KeySetAnswer> =
+    client.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApply {
         KeySetAnswer(it.statusCode(), it.body())
     }
 
-class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
-    fun accepts(authorization: String?): Boolean {
+class RegistrationCredentialCheck(
+    private val decoder: JwtDecoder?,
+    private val senders: RegistrationSenders = RegistrationSenders.parse(""),
+) {
+    fun accepts(authorization: String?): Boolean = subjectOf(authorization) != null
+
+    fun senderOf(authorization: String?): RegistrationSender? =
+        subjectOf(authorization)?.let(senders::senderOf)
+
+    private fun subjectOf(authorization: String?): String? {
         val checked = decoder ?: return refuseUnconfigured()
-        return bearerToken(authorization)?.let { decodes(checked, it) } ?: false
+        return bearerToken(authorization)?.let { decodes(checked, it) }
     }
 
-    private fun refuseUnconfigured(): Boolean {
+    private fun refuseUnconfigured(): String? {
         refusalLog.warn(
             "Every registration request is refused until the settings are complete. " +
                 "Set UNDERCURRENT_REGISTRATION_ISSUER, UNDERCURRENT_REGISTRATION_JWKS and " +
                 "UNDERCURRENT_REGISTRATION_SUBJECTS."
         )
-        return false
+        return null
     }
 
     private fun bearerToken(authorization: String?): String? =
@@ -239,10 +264,9 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
     private fun decodes(
         jwt: JwtDecoder,
         token: String,
-    ): Boolean =
+    ): String? =
         try {
-            jwt.decode(token)
-            true
+            jwt.decode(token).subject
         } catch (refused: JwtException) {
             val reason = refused.message.orEmpty().takeUnless { leaksSegment(it, token) }.orEmpty()
             refusalLog.info(
@@ -252,7 +276,7 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
                 refused.javaClass.simpleName,
                 reason,
             )
-            false
+            null
         }
 
     private fun leaksSegment(
