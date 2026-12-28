@@ -22,7 +22,7 @@ async function reserveOf(on: boolean) {
   return { components, requests };
 }
 
-test("with database-backups on, the platform reserve counts the backup CronJob's one pod at its requests, and names nothing missing for it", async () => {
+test("with database-backups on, the platform reserve counts the backup CronJob's pod and the watcher's pod at their requests, and names nothing missing for them", async () => {
   const on = await reserveOf(true);
   const off = await reserveOf(false);
   expect(on.components.map((component) => component.name)).toEqual([
@@ -32,5 +32,5 @@ test("with database-backups on, the platform reserve counts the backup CronJob's
   expect({
     cpuMillis: on.requests.requests.cpuMillis - off.requests.requests.cpuMillis,
     memoryMiB: on.requests.requests.memoryMiB - off.requests.requests.memoryMiB,
-  }).toEqual({ cpuMillis: 250, memoryMiB: 384 });
+  }).toEqual({ cpuMillis: 260, memoryMiB: 480 });
 });

@@ -3,6 +3,7 @@ import {
   alertEmailHelmArgs,
   alertForwardingHelmArgs,
   applicationImageArgs,
+  backupAlertDataSourceHelmArgs,
   dashboardSidecarHelmArgs,
   featureEnabled,
   keycloakOperatorProbeHelmArgs,
@@ -18,6 +19,7 @@ import {
 import { backupFactsHelmArgs } from "./backup-facts-values.js";
 import { canaryProberHelmArgs } from "./canary-prober-values.js";
 import { goldenPathArgs } from "./golden-path-args.js";
+import { withUndercurrentFlag } from "./helm-trailing-args-support.js";
 import { trailingArgs } from "./helm-trailing-args.js";
 import { platformChartArgs } from "./platform-chart-args.js";
 
@@ -26,6 +28,7 @@ vi.mock("../config/index.js", () => ({
   alertForwardingHelmArgs: vi.fn(),
   applicationImageArgs: vi.fn(),
   dashboardSidecarHelmArgs: vi.fn(),
+  backupAlertDataSourceHelmArgs: vi.fn(),
   featureEnabled: vi.fn(),
   keycloakOperatorProbeHelmArgs: vi.fn(),
   prometheusPortalHelmArgs: vi.fn(),
@@ -58,11 +61,12 @@ function markers(): void {
   vi.mocked(backupFactsHelmArgs).mockReturnValue(["backup"]);
   vi.mocked(canaryProberHelmArgs).mockReturnValue(["canary-prober"]);
   vi.mocked(dashboardSidecarHelmArgs).mockReturnValue(["dashboard"]);
+  vi.mocked(backupAlertDataSourceHelmArgs).mockReturnValue(["backup-alert"]);
   vi.mocked(prometheusPortalHelmArgs).mockReturnValue(["prometheus"]);
   vi.mocked(keycloakOperatorProbeHelmArgs).mockReturnValue(["keycloak"]);
 }
 
-test("a component's trailing arguments are appended in order: golden-path, platform, suborg, image policy, alert, registered Service, probe alert, backup, canary prober, dashboard, Prometheus, then keycloak", () => {
+test("a component's trailing arguments are appended in order: golden-path, platform, suborg, image policy, alert, registered Service, probe alert, backup, canary prober, dashboard, backup alert data source, Prometheus, then keycloak", () => {
   markers();
   expect(trailingArgs(repository, component)).toStrictEqual([
     "golden",
@@ -76,6 +80,7 @@ test("a component's trailing arguments are appended in order: golden-path, platf
     "backup",
     "canary-prober",
     "dashboard",
+    "backup-alert",
     "prometheus",
     "keycloak",
   ]);
@@ -124,34 +129,6 @@ test("the canary prober arguments are given the repository and the component", (
     [repository, component],
   ]);
 });
-
-function withUndercurrentFlag(
-  on: boolean,
-  names: string[],
-  features: Record<string, boolean> = {},
-): Repository {
-  return {
-    root: "/repo",
-    versions: { tools: {}, kubernetes: "1.34", components: {}, images: {} },
-    seeds: { seeds: [] },
-    readiness: { version: 1, requirements: [] },
-    approved: { images: [] },
-    catalog: { components: [] },
-    flags: { flags: [] },
-    environment: {
-      name: "local",
-      provider: "k3d",
-      kubeContext: "k3d-kore-local",
-      registry: { address: "localhost:5000" },
-      platform: { domain: "kore.internal", organizationId: "kore" },
-      secrets: { storeName: "openbao", sourceNamespace: "secrets" },
-      telemetry: { otlpEndpoint: "http://otel.kore.internal:4317" },
-      features: { "undercurrent-delivery": on, ...features },
-    },
-    suborgs: [],
-    serviceRecords: names.map((name) => ({ name, organization: "platform" })),
-  };
-}
 
 test("with undercurrent-delivery off, the observability chart is handed no undercurrent name, so the held Service record gets no dashboard", () => {
   markers();
