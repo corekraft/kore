@@ -49,7 +49,7 @@ data:
     until [ "$(kapi -X GET "$USERS/signin-check-proof")" = "404" ] && [ "$(kapi -X GET "$SECRETS/signin-test-password")" = "404" ]; do
       i=$((i + 1))
       if [ "$i" -gt 60 ]; then
-        echo "another sign-in check still holds the test User or its password Secret; this run stopped and deleted nothing"
+        echo "another sign-in check still holds the test User or its password Secret; this run stopped and deleted nothing. To fix: wait for that run to finish, or for the sweeper to remove them, then sync again."
         exit 1
       fi
       sleep 5
@@ -116,14 +116,14 @@ data:
     echo "first sign-in: signed in"
     snap=$(curl -s --cacert "$CA" -b "$J1" -o /work/snapshot.json -w '%{http_code}' "$SNAPSHOT")
     if [ "$snap" != "200" ]; then
-      echo "cockpit snapshot answered HTTP $snap"
+      echo "cockpit snapshot answered HTTP $snap. To fix: turn on undercurrent.cockpit-snapshot in this environment, then read the log of the Undercurrent BFF."
       exit 1
     fi
     echo "cockpit snapshot: read"
     write=$(curl -s --cacert "$CA" -b "$J1" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Undercurrent-Write: 1' --data-binary '{}' "${APP%/}/api/tiles")
     if [ "$EXPECT_WRITE_REFUSAL" = "true" ]; then
       if [ "$write" != "403" ]; then
-        echo "FAIL write refusal: HTTP $write, not 403"
+        echo "FAIL write refusal: HTTP $write, not 403. To fix: turn on undercurrent.signin-test-read-only in this environment, since a sign-in test user must get 403 on a write."
         exit 1
       fi
       echo "write refusal: HTTP 403"
@@ -170,4 +170,6 @@ data:
     exit 0
   lane-check.mjs: |
     {{- .Files.Get "files/lane-check.mjs" | nindent 4 }}
+  lane-rows.mjs: |
+    {{- .Files.Get "files/lane-rows.mjs" | nindent 4 }}
 {{- end }}

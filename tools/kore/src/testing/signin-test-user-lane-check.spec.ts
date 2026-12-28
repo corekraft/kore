@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkLanes } from "../../../../infra/charts/signin-test-user/files/lane-check.mjs";
+import { checkLanes } from "../../../../infra/charts/signin-test-user/files/lane-rows.mjs";
 
 const NOW = new Date("2026-12-27T12:00:00Z");
 const NAMES = [

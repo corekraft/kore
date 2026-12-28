@@ -26,9 +26,11 @@ describe("the sign-in test user proof Job: the sign-in and the Secret", () => {
     expect(user).toBeGreaterThan(secret);
   });
 
-  it("clears any leftover User and Secret of an earlier run, and waits until the User is gone before it makes a new one", () => {
+  it("waits until the User and the password Secret of an earlier run are both gone before it makes a new one, and deletes neither at its start", () => {
     const script = read("templates/user-config.yaml");
-    const gone = script.indexOf('"404"');
+    const gone = script.indexOf(
+      '"404" ] && [ "$(kapi -X GET "$SECRETS/signin-test-password")" = "404" ]; do',
+    );
     const create = script.indexOf('"kind":"Secret"');
     expect(gone).toBeGreaterThan(-1);
     expect(create).toBeGreaterThan(gone);
@@ -196,7 +198,14 @@ describe("the sign-in test user proof Job: the snapshot and the lanes", () => {
     expect(script).toMatch(
       /-b "\$J1" -o \/work\/snapshot\.json -w '%\{http_code\}' "\$SNAPSHOT"/,
     );
-    expect(script).toMatch(/cockpit snapshot answered HTTP/);
+    expect(script).toMatch(/cockpit snapshot answered HTTP \$snap\. To fix: /);
+  });
+
+  it("tells the operator the fix for a User or Secret that another run still holds", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(
+      /another sign-in check still holds the test User or its password Secret; this run stopped and deleted nothing\. To fix: /,
+    );
   });
 });
 
@@ -217,6 +226,8 @@ describe("the sign-in test user proof Job: the six lanes", () => {
     const script = read("templates/user-config.yaml");
     expect(script).toMatch(/^ {2}lane-check\.mjs: \|$/m);
     expect(script).toMatch(/\.Files\.Get "files\/lane-check\.mjs"/);
+    expect(script).toMatch(/^ {2}lane-rows\.mjs: \|$/m);
+    expect(script).toMatch(/\.Files\.Get "files\/lane-rows\.mjs"/);
   });
 
   it("runs as its own service account, as an Argo CD hook after the admission guard", () => {

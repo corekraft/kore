@@ -34,7 +34,9 @@ describe("the sign-in test user check: the write probe", () => {
     const script = read("templates/user-config.yaml");
     expect(script).toMatch(/if \[ "\$EXPECT_WRITE_REFUSAL" = "true" \]; then/);
     expect(script).toMatch(/if \[ "\$write" != "403" \]; then/);
-    expect(script).toMatch(/echo "FAIL write refusal: HTTP \$write, not 403"/);
+    expect(script).toMatch(
+      /echo "FAIL write refusal: HTTP \$write, not 403\. To fix: /,
+    );
     expect(script).toMatch(/echo "write refusal: HTTP 403"/);
   });
 
