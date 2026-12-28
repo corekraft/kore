@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
@@ -7,6 +8,7 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.flags.TICKET_WORK_PATHS
 import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
 import dev.kore.agentruntime.work.SandboxRefusesWork
 import dev.kore.agentruntime.work.TicketWork
@@ -75,7 +77,13 @@ data class CommandRequest(val command: String)
 
 data class SandboxRunState(val id: String, val runState: RunState, val runVersion: Long)
 
-data class WorkAnswer(val ticket: Int, val state: String, val code: String?, val digest: String?)
+data class WorkAnswer(
+    val ticket: Int,
+    val state: String,
+    val code: String?,
+    val digest: String?,
+    @JsonInclude(JsonInclude.Include.NON_NULL) val path: String? = null,
+)
 
 data class RunCallRequest(val requestId: String? = null, val runVersion: Long? = null)
 
@@ -283,8 +291,8 @@ class AgentSandboxController(
         val ticket = ticketOf(body)
         val source = tickets ?: throw WorkOff()
         service.countAsWork(id)
-        val status = source.call(id, ticket, ticketRepeatOn(sandbox.suborg))
-        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest)
+        val status = source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg))
+        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
 
     @GetMapping("/{id}/work/result")
@@ -311,6 +319,9 @@ class AgentSandboxController(
 
     private fun ticketWorkOn(suborg: String): Boolean =
         runCatching { flags.isOn(TICKET_WORK, suborg) }.getOrDefault(false)
+
+    private fun ticketPathsOn(suborg: String): Boolean =
+        runCatching { flags.isOn(TICKET_WORK_PATHS, suborg) }.getOrDefault(false)
 
     private fun ticketRepeatOn(suborg: String): Boolean =
         runCatching { flags.isOn(TICKET_WORK_REPEAT, suborg) }.getOrDefault(false)
