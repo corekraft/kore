@@ -506,6 +506,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "local-app-admission",
+        "kind": "feature",
+        "applies": ["local"]
+      },
+      {
         "name": "shadow-migration",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
