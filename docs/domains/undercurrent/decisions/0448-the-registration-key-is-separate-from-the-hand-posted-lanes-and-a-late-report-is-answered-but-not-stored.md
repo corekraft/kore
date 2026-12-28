@@ -17,6 +17,10 @@ Refines: [The registration route trusts a Kubernetes service account token, chec
 
 The registration route writes the records that a registering subject sends. The lanes that the board reads are posted by hand, and they have their own subject keys. A registration report must not join those lanes, and it must not read as an older or a newer lane. A sender may send a report late, after a report with a later observation time has already been stored. A replayed report must not add a second row.
 
+Every sender that holds a valid token can reach the route, so the token alone does not say which product it may write. A sender that wrote another product would replace the newest report of that product. The subjects setting therefore names the products of each sender, and a report for any other product is refused.
+
+A malformed entry of the subjects setting, with no subject or no product, is an error in the setting. If the route dropped that entry and kept the others, the operator would take the setting to be in force, and the mistake would show only when a report was refused. Refusing every request until the entry is corrected keeps the mistake visible from the first request, and the route fails closed.
+
 ## Decision
 
 A registration report is stored under the subject key `registration/<kind>/<product>`. The key names the kind and the product that the report describes. It is derived, not minted, because the sender names both the kind and the product, so every report for one product and kind lands on the same subject with no lookup. The lanes that are posted by hand keep their own key prefix, and the lanes list takes only the hand-posted lanes. The schema version of a stored record is the schema version of the report. The source version is the schema version of the report and a digest of its body, so the same body sent twice gives the same source version.

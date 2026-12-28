@@ -72,7 +72,19 @@ class RegistrationSettingsTest :
                             "undercurrent.registration.subjects" to "lanes=undercurrent,lanes=",
                         )[name]
                     }
-                    registrationCredentialFrom(settings).accepts("Bearer anything") shouldBe false
+                    val route =
+                        RegistrationRoute(
+                            registrationCredentialFrom(settings),
+                            object : RegistrationAppender {
+                                override fun append(report: JsonNode): AppendResult =
+                                    error("The route stored a report it must refuse.")
+                            },
+                        )
+                    route
+                        .answer(flagOn = true, authorization = "Bearer ${signedLanesToken()}") {
+                            ByteArray(0)
+                        }
+                        .status shouldBe 401
                 } finally {
                     settingsLog.detachAppender(appender)
                 }

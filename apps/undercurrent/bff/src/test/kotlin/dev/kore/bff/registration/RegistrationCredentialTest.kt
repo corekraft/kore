@@ -249,9 +249,12 @@ class RegistrationCredentialTest :
                 checkServing(keys).accepts(bearer(signedWith(forged, claims()))) shouldBe false
             }
 
-            it("refuses an unsigned token with the alg none") {
-                val token = PlainJWT(claims()).serialize()
-                checkServing(keys).accepts(bearer(token)) shouldBe false
+            it(
+                "refuses an unsigned token with the alg none, and accepts a signed token beside it"
+            ) {
+                val check = checkServing(keys)
+                check.accepts(bearer(signedWith(key, claims()))) shouldBe true
+                check.accepts(bearer(PlainJWT(claims()).serialize())) shouldBe false
             }
 
             it("refuses a signed token that names no expiry") {
