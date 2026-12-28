@@ -1,7 +1,7 @@
 ---
 status: proposed
 scope: secrets
-summary: The secrets API runs as one small HTTP server that the Secrets product owns, behind the flag secrets-api. It verifies a Keycloak realm token and maps one group or client to one suborg. It logs in to OpenBao per request with its own Kubernetes identity and a role per suborg. Its DELETE route is meant to remove every version of a secret. Only the removal role of each suborg may delete permanently, and the server refuses each DELETE until a check proves a restorable backup of that version.
+summary: The secrets API runs as one small HTTP server that the Secrets product owns, behind the flag secrets-api. It verifies a Keycloak realm token and maps one group or client to one suborg. It logs in to OpenBao per request with its own Kubernetes identity and a role per suborg. Its DELETE route is meant to remove every version of a secret, but the service role gives no delete. Only the removal role of each suborg deletes a service secret for good. The credentials role deletes the metadata of worker credentials, and the server refuses each DELETE until a check proves a restorable backup of that version.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -14,7 +14,7 @@ Refines:
 
 - [Application secrets never enter git, not even encrypted](0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md). Values enter the platform only through the API that this record names.
 - [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md). This record adds the login per suborg that the path relies on.
-- [A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role](0351-a-worker-credential-lives-below-kore-workers-and-the-credential-provider-reads-it-with-its-own-policy-and-role-beside-the-kore-suborgs-role.md). Point 12 of that record gives each suborg one worker-credential role for its writes. This record narrows that role to grant names that begin with `made-up-`, and it gives the role no delete.
+- [A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role](0351-a-worker-credential-lives-below-kore-workers-and-the-credential-provider-reads-it-with-its-own-policy-and-role-beside-the-kore-suborgs-role.md). Point 12 of that record gives each suborg one worker-credential role for its writes. This record splits that role into two roles: the worker role, which writes only grant names that begin with `made-up-` and has no delete, and the credentials role, which writes, lists and removes worker credentials.
 
 ## Context
 
@@ -32,7 +32,7 @@ The secrets API takes an application value in a request body. It writes the valu
    - `secrets-api-workers-<suborg>`, audience `openbao`. It allows create and update on `secret/data/kore-workers/<suborg>/made-up-*`, and nothing else.
 
    Removing a suborg from the list removes its roles.
-5. **The DELETE route.** `DELETE /v1/suborgs/<suborg>/secrets/<service>/<name>` is meant to remove every version of the secret. Only the removal role `secrets-api-removal-<suborg>` may delete permanently; the service role gives no delete. The server also refuses each DELETE until a check proves a restorable backup of that version. The caller takes no value. The caller sends an `If-Match` header with the current version number. A missing header answers 428. A version that does not match answers 412. So do the value `*` and a secret that has no current version. The server reads the current version from the KV v2 metadata before it deletes. Its answer names the secret only. It waits for the same three first-value facts as a write. The gate refuses before any call, so its refusal says that nothing was deleted. A failed version read answers 502 with a fixed message that says nothing was deleted. A failed delete answers 502 with a fixed message that says the store did not confirm the delete, so the secret may or may not be deleted. That message tells the caller to list the secrets before it sends the delete again.
+5. **The DELETE route.** `DELETE /v1/suborgs/<suborg>/secrets/<service>/<name>` is meant to remove every version of the secret. The service role gives no delete. Only the removal role `secrets-api-removal-<suborg>` may delete a service secret for good. The credentials role also has delete, on `secret/metadata/kore-workers/<suborg>/*`, for worker credentials only. That grant stays, because the credentials role must be able to remove a worker credential. The server also refuses each DELETE until a check proves a restorable backup of that version. The caller takes no value. The caller sends an `If-Match` header with the current version number. A missing header answers 428. A version that does not match answers 412. So do the value `*` and a secret that has no current version. The server reads the current version from the KV v2 metadata before it deletes. Its answer names the secret only. It waits for the same three first-value facts as a write. The gate refuses before any call, so its refusal says that nothing was deleted. A failed version read answers 502 with a fixed message that says nothing was deleted. A failed delete answers 502 with a fixed message that says the store did not confirm the delete, so the secret may or may not be deleted. That message tells the caller to list the secrets before it sends the delete again.
    A person who deletes reads the current version first, with the list call `GET /v1/suborgs/<suborg>/secrets`. Each secret in its answer lists its versions, and the highest one is the current version. No identity code calls DELETE. The gate checks that each fact is recorded. It does not check the age of a drill or whether a snapshot holds the version to delete, so those checks are still to be built.
 
 ## Why
@@ -42,7 +42,8 @@ The secrets API takes an application value in a request body. It writes the valu
 - Short tokens, with no default policy, keep a leaked OpenBao token useful for a minute.
 - A worker credential can spend money. So only a person writes one, and the worker role gives each suborg one login for those writes. Its own policy keeps the worker grants apart from the service paths: the service policy gives no right below `kore-workers`, and the worker policy names no service path.
 - The `made-up-` prefix narrows the worker role to the grant names that the rule allows. A write of any other name below the suborg's worker folder gets no policy path, so OpenBao refuses it.
-- The service role gives no delete. A delete removes every version, so a caller of the service role cannot remove a secret for good. The removal role is the one role that may delete for good.
+- The credentials role writes, lists and removes worker credentials. It takes the audience `openbao-real-values`, which the API's own token does not carry, so a token of the API cannot log in to it.
+- The service role gives no delete. A delete removes every version, so a caller of the service role cannot remove a secret for good. Only the removal role deletes service secrets for good. The credentials role also deletes, but only the metadata of worker credentials.
 
 ## Refused
 
@@ -67,4 +68,6 @@ The secrets API takes an application value in a request body. It writes the valu
 - **The server refuses each DELETE for now.** It removes nothing until a check proves a restorable backup of that version. No such check exists. Before that check can pass, `If-Match` must carry a value with no second use.
 - Other products own parts of the wiring: the image build, the deploy wiring in the environment overlays, and the gates in the flag catalog. Those need requests to their owners. This record changes none of them.
 - A live proof on kore-nonprod also needs OpenBao's memory-only seal and the secret mount and Kubernetes auth method of the OpenTofu vault config. Neither is on main at the time of this record.
+- No pod can use the audience `openbao-real-values` today, because no chart mounts a token with that audience.
+- No real value goes in before a proven restore.
 - This record applies nothing and turns no flag on.
