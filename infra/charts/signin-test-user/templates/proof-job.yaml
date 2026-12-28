@@ -11,39 +11,5 @@ spec:
   activeDeadlineSeconds: 900
   template:
     spec:
-      serviceAccountName: signin-test-job
-      restartPolicy: Never
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 65532
-        seccompProfile:
-          type: RuntimeDefault
-      containers:
-        - name: check
-          image: {{ .Values.image | quote }}
-          command: ["/bin/sh", "/manifest/check.sh"]
-          volumeMounts:
-            - name: manifest
-              mountPath: /manifest
-              readOnly: true
-            - name: tmp
-              mountPath: /tmp
-            - name: local-ca
-              mountPath: /local-ca
-              readOnly: true
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: ["ALL"]
-      volumes:
-        - name: manifest
-          configMap:
-            name: signin-check-user
-        - name: tmp
-          emptyDir:
-            medium: Memory
-        - name: local-ca
-          configMap:
-            name: {{ required "localCa.configMap must be set to the ConfigMap that holds the local CA bundle, kore-local-ca in a local environment" .Values.localCa.configMap | quote }}
+{{- include "signin-check.pod" (dict "root" . "lanes" false) | nindent 6 }}
 {{- end }}
