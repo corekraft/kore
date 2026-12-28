@@ -6,15 +6,12 @@ import {
   unprotectedDatabaseNames,
   type ServiceFactRecord,
 } from "./backup-facts.js";
-import {
-  registrationManifest,
-  serviceRegistrationsDirectory,
-} from "./service-registrations.js";
+import { serviceRecordFilesIn } from "./service-record-reader.js";
+import { registrationManifest } from "./service-registrations.js";
 import type { BackupFacts, Environment } from "./types.js";
 
 const specSuffix = ".json";
 const releaseSuffix = ".release.json";
-const registrationSuffix = ".yaml";
 
 export async function loadBackupFacts(
   root: string,
@@ -57,22 +54,11 @@ async function readRegistrations(
   root: string,
   environment: string,
 ): Promise<ServiceFactRecord[]> {
-  const directory = join(root, serviceRegistrationsDirectory);
-  let entries: string[];
-  try {
-    entries = await readdir(directory);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return [];
-    }
-    throw unreadable(directory, error);
-  }
   const records: ServiceFactRecord[] = [];
-  for (const entry of entries.sort()) {
-    if (entry.startsWith(".") || !entry.endsWith(registrationSuffix)) {
+  for (const relative of await registrationFiles(root, environment)) {
+    if (isHidden(relative)) {
       continue;
     }
-    const relative = `${serviceRegistrationsDirectory}/${entry}`;
     const manifest = await readRegistrationManifest(root, relative);
     if (!namesEnvironment(manifest, environment)) {
       continue;
@@ -80,6 +66,26 @@ async function readRegistrations(
     records.push({ name: serviceNameOf(manifest, relative), manifest });
   }
   return records;
+}
+
+async function registrationFiles(
+  root: string,
+  environment: string,
+): Promise<string[]> {
+  try {
+    return await serviceRecordFilesIn(root, environment);
+  } catch (error) {
+    throw unreadableFolder(error);
+  }
+}
+
+function unreadableFolder(error: unknown): unknown {
+  const path = isRecord(error) ? error.path : undefined;
+  return typeof path === "string" ? unreadable(path, error) : error;
+}
+
+function isHidden(relative: string): boolean {
+  return relative.slice(relative.lastIndexOf("/") + 1).startsWith(".");
 }
 
 async function readRegistrationManifest(
