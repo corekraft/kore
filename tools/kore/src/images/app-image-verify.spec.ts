@@ -20,7 +20,7 @@ const attestationTypes = [
   "urn:kore:migration-plan:v1",
 ];
 const unknownManifest = "MANIFEST_UNKNOWN: manifest unknown";
-const lockCommand = `kore images lock --environment <name> --service ${service} --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>`;
+const lockCommand = `kore images lock --environment <name> --service ${service} --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> --source <folder>`;
 
 const components = {
   frontend: {
@@ -218,6 +218,17 @@ test("with cosign verify failing for the bff only, the error names bff and does 
 
   expect(message).toContain("bff");
   expect(message).not.toContain(`${service} frontend (`);
+});
+
+test("with cosign verify failing for a bff-only entry, the fix names --bff and does not give --frontend", async () => {
+  const bffOnly = { commit, components: { bff: components.bff } };
+  const { runner } = fakeRunner(rejectSignature("bff"));
+  const message = await failureOf(
+    verifyAppImageService(runner, service, bffOnly, source, [subject]),
+  );
+
+  expect(message).toContain("--bff sha256:<hex>");
+  expect(message).not.toContain("--frontend");
 });
 
 test("a present component that misses one of the three attestations fails, and the error names that attestation", async () => {

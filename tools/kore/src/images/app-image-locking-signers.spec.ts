@@ -48,6 +48,7 @@ beforeEach(() => {
     file: "record.yaml",
     repository: "github.com/corekraft/undercurrent",
     signingRepository: "github.com/corekraft/kore",
+    declaresFrontend: true,
   });
 });
 

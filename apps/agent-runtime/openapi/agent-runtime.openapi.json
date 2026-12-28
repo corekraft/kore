@@ -344,7 +344,11 @@
                     "ticket": { "type": "integer" },
                     "state": { "type": "string", "enum": ["working", "waiting", "checked", "refused", "failed"] },
                     "code": { "type": ["string", "null"] },
-                    "digest": { "type": ["string", "null"] }
+                    "digest": { "type": ["string", "null"] },
+                    "path": {
+                      "type": "string",
+                      "description": "Only with the flag agent-runtime.ticket-work-paths on and a refused result (code RESULT_PATH): the changed path that the rule refused, when the path is printable ASCII, at most 200 characters, and holds no secret form. Absent otherwise."
+                    }
                   }
                 }
               }
@@ -367,7 +371,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "WORK_SANDBOX: the agent sandbox is not marked, not held or refuses work. WORK_BUSY: a ticket already works in the agent sandbox. WORK_REFUSED: the relay did not start the ticket, and nothing runs; the message says what to do next. WORK_SECRET: a secret is in the result of an earlier ticket.",
+            "description": "WORK_SANDBOX: the agent sandbox is not marked, not held or refuses work. WORK_BUSY: a ticket already works in the agent sandbox, or, with the flag agent-runtime.ticket-work-repeat on, the checked result of the ticket before is not taken yet. WORK_TAKEN: the result of this ticket was already taken in the agent sandbox, so the ticket starts no work again. WORK_REFUSED: the relay did not start the ticket, and nothing runs; the message says what to do next. WORK_SECRET: a secret is in the result of an earlier ticket.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -375,7 +379,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "WORK_TICKET: the ticket is not usable. WORK_SOURCE_SIZE: the source of the ticket is too large.",
+            "description": "WORK_TICKET: the ticket is not usable. WORK_SOURCE_SIZE: the source of the ticket is too large; with the flag agent-runtime.ticket-work-paths on, the docs of main and the files of the section Files count together. WORK_FILES: the section Files of the ticket names a path that a fixed rule refuses, so no work started; the message names it.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "500": {
