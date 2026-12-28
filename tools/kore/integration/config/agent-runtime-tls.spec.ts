@@ -181,7 +181,7 @@ test("the certificate component renders the certificate of the service only whil
   ]);
 });
 
-test("the certificate that the component renders is issued by the tls.issuer of the service, and no other environment sets either", async () => {
+test("the certificate that the component renders is issued by the tls.issuer of the service; kore-local sets exactly kore-local-ca on purpose, and no environment other than nonprod and kore-local sets one", async () => {
   const environments = (
     await readdir(join(await findRoot(), "infra/environments"), {
       withFileTypes: true,
@@ -207,7 +207,12 @@ test("the certificate that the component renders is issued by the tls.issuer of 
       }),
     }),
   ]);
-  for (const environment of environments.filter((name) => name !== "nonprod")) {
+  expect((await valuesOf("local", "agent-runtime.yaml")).tls).toEqual({
+    issuer: "kore-local-ca",
+  });
+  for (const environment of environments.filter(
+    (name) => name !== "nonprod" && name !== "local",
+  )) {
     expect(
       (await valuesOf(environment, "agent-runtime.yaml")).tls,
       `infra/environments/${environment}/values/agent-runtime.yaml sets a certificate issuer`,
