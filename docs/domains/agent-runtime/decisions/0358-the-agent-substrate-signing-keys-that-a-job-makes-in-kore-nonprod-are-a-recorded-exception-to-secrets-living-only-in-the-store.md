@@ -202,6 +202,9 @@ On 2026-12-28, the owner said yes to keep the internal keys of this record on ko
 - Nothing outside the cluster trusts these keys.
 - The role agent-runtime-lead replaces each key at least every 30 days, with the Rotate steps of this record and `--context k3d-kore-local`. Steps 2 to 7 apply. Step 1 does not apply, because it asks for the approval of owner-main for kore-nonprod work.
 - The end events of [When it ends](#when-it-ends) apply to kore-local too, and so does 2027-03-31.
+- The role agent-runtime-lead deletes the Secrets of the keys table on kore-local, with `--context k3d-kore-local`, at the first end event of [When it ends](#when-it-ends). The deletion is due by 2027-03-31 at the latest. The Secrets are:
+  - `service-dns-ca-pool`, `pod-identity-ca-pool` and `postgres-ca-pool` in `podcertificate-controller-system`
+  - `actor-id-jwt-pool`, `actor-id-ca-pool` and `egress-mitm-ca-pool` in `ate-system`
 
 kore-local has held these keys since 2026-12-25 18:32Z, longer than the 24 hours that this record gives a local proof cluster.
 

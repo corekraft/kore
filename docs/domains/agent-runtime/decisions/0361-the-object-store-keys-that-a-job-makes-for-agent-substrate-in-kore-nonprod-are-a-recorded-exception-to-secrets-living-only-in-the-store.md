@@ -222,6 +222,7 @@ The object store key pairs may stay on kore-local, the k3d cluster named kore-lo
 For the scope, read [kore-local starts Agent Substrate and agent-runtime by itself](0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md). The 24-hour limit of the local proof cluster does not apply to these key pairs.
 
 - The end events of [When it ends](#when-it-ends) apply to kore-local too, and so does 2027-03-31.
+- The role agent-runtime-lead deletes the Secret `ate-golden-store` in `ate-system` and the object store with its data, on kore-local, with `--context k3d-kore-local`. The deletion is due at the first end event of [When it ends](#when-it-ends), and by 2027-03-31 at the latest.
 - The start of [kore-local starts Agent Substrate and agent-runtime by itself](0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md) replaces the two merged changes of a golden build. No person and no local commit make them on kore-local. The three conditions of [The identities](#the-identities) still apply before the start opens the writes. The start closes the writes when the build ends, also after an error and after a stopped or killed run.
 - The role agent-runtime-lead replaces these key pairs at least every 30 days, with the Rotate steps of this record and `--context k3d-kore-local`. Steps 2 to 6 apply. Step 1 does not apply, because it asks for the approval of owner-main for kore-nonprod work.
 

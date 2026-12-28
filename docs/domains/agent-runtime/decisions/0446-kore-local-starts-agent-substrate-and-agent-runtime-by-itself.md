@@ -83,7 +83,8 @@ The flag of [the agent-runtime operator client](../../identity/decisions/0391-th
 
 ## Consequences
 
-- The limits of the local proof cluster stay for each other local cluster, as the signing keys record states them.
+- The limits of the local proof cluster stay for each other local cluster. The record below states them:
+  - [The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-local-proof-cluster)
 - The record turns on no flag and changes no cluster.
 - The end date of this record and of its kore-local parts is 2027-03-31. Owner-main can renew the end date.
 - The end events of these two records apply to kore-local too:
