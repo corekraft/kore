@@ -1,0 +1,209 @@
+import { describe, expect, test, vi } from "vitest";
+import {
+  goldenBuildNeeded,
+  goldenNeedsBuild,
+  parseGoldenMarker,
+  recordGolden,
+  verifyGolden,
+  type GoldenJobs,
+  type GoldenMarker,
+  type GoldenMarkerPorts,
+  type GoldenRun,
+  type JobRun,
+} from "./substrate-golden.js";
+
+const template = "sandbox-0123456789ab";
+const otherTemplate = "sandbox-fedcba987654";
+
+function markerPorts(read: GoldenMarkerPorts["readMarker"]): GoldenMarkerPorts {
+  return { readMarker: vi.fn(read) };
+}
+
+function jobs(overrides: Partial<GoldenJobs> = {}): GoldenJobs {
+  return {
+    readRun: vi.fn(async (): Promise<GoldenRun | undefined> => undefined),
+    writeRun: vi.fn(async () => undefined),
+    ledgerUris: vi.fn(async () => []),
+    runCronJob: vi.fn(async (): Promise<JobRun> => ({
+      succeeded: true,
+      lines: ["result equal"],
+    })),
+    writeMarker: vi.fn(async () => undefined),
+    clearRun: vi.fn(async () => undefined),
+    ...overrides,
+  };
+}
+
+describe("goldenBuildNeeded", () => {
+  test("needs a golden build when no marker exists", () => {
+    expect(goldenBuildNeeded(undefined, template)).toBe(true);
+  });
+
+  test("needs a golden build when the marker names another template", () => {
+    const other: GoldenMarker = { templateName: otherTemplate };
+    expect(goldenBuildNeeded(other, template)).toBe(true);
+  });
+
+  test("needs no golden build when the marker names this template", () => {
+    const same: GoldenMarker = { templateName: template };
+    expect(goldenBuildNeeded(same, template)).toBe(false);
+  });
+});
+
+describe("goldenNeedsBuild reads the marker before it decides", () => {
+  test("a failed read of the marker ends the start red, and no decision is made", async () => {
+    const ports = markerPorts(async () => {
+      throw new Error("connection refused");
+    });
+
+    await expect(goldenNeedsBuild(ports, template)).rejects.toThrow(
+      "connection refused",
+    );
+    expect(ports.readMarker).toHaveBeenCalledTimes(1);
+  });
+
+  test("an absent marker counts as needed", async () => {
+    const ports = markerPorts(async () => undefined);
+
+    await expect(goldenNeedsBuild(ports, template)).resolves.toBe(true);
+  });
+});
+
+describe("parseGoldenMarker", () => {
+  test("reads the template name from the marker ConfigMap", () => {
+    const text = JSON.stringify({
+      data: { templateName: template },
+    });
+
+    expect(parseGoldenMarker(text)).toEqual({ templateName: template });
+  });
+
+  test("refuses a marker with no template name, and names the ConfigMap", () => {
+    expect(() => parseGoldenMarker(JSON.stringify({ data: {} }))).toThrow(
+      /kore-local-golden-build.*templateName/s,
+    );
+  });
+
+  test("refuses a template name that is not sandbox and twelve hex characters", () => {
+    const text = JSON.stringify({ data: { templateName: "sandbox-xyz" } });
+
+    expect(() => parseGoldenMarker(text)).toThrow(
+      /sandbox-xyz.*sandbox-<12 hexadecimal characters>/s,
+    );
+  });
+
+  test("refuses text that is not JSON, and names the ConfigMap", () => {
+    expect(() => parseGoldenMarker("not json")).toThrow(
+      /kore-local-golden-build.*not JSON/s,
+    );
+  });
+});
+
+describe("recordGolden", () => {
+  test("fails when the record Job adds no snapshot that the first read did not hold", async () => {
+    const golden = jobs({
+      ledgerUris: vi.fn(async () => ["s3://b/atespaces/a/tags/old"]),
+    });
+
+    await expect(recordGolden(golden, template)).rejects.toThrow(
+      /did not hold/,
+    );
+    expect(golden.runCronJob).toHaveBeenCalledWith("golden-digest-record");
+  });
+
+  test("keeps the first read of the ledger for this template, and passes when the record adds a snapshot", async () => {
+    const golden = jobs({
+      ledgerUris: vi
+        .fn()
+        .mockResolvedValueOnce(["s3://b/atespaces/a/tags/old"])
+        .mockResolvedValueOnce([
+          "s3://b/atespaces/a/tags/old",
+          "s3://b/atespaces/a/tags/new",
+        ]),
+    });
+
+    await expect(recordGolden(golden, template)).resolves.toBeUndefined();
+    expect(golden.writeRun).toHaveBeenCalledWith({
+      templateName: template,
+      before: ["s3://b/atespaces/a/tags/old"],
+    });
+  });
+
+  test("a rerun after a failed verify compares with the first read, not with a new one", async () => {
+    const golden = jobs({
+      readRun: vi.fn(async () => ({
+        templateName: template,
+        before: ["s3://b/atespaces/a/tags/old"],
+      })),
+      ledgerUris: vi.fn(async () => [
+        "s3://b/atespaces/a/tags/old",
+        "s3://b/atespaces/a/tags/new",
+      ]),
+    });
+
+    await expect(recordGolden(golden, template)).resolves.toBeUndefined();
+    expect(golden.writeRun).not.toHaveBeenCalled();
+  });
+
+  test("a first read for another template starts a new first read", async () => {
+    const golden = jobs({
+      readRun: vi.fn(async () => ({
+        templateName: otherTemplate,
+        before: ["s3://b/atespaces/a/tags/stale"],
+      })),
+      ledgerUris: vi.fn(async () => ["s3://b/atespaces/a/tags/current"]),
+    });
+
+    await expect(recordGolden(golden, template)).rejects.toThrow(
+      /did not hold/,
+    );
+    expect(golden.writeRun).toHaveBeenCalledWith({
+      templateName: template,
+      before: ["s3://b/atespaces/a/tags/current"],
+    });
+  });
+
+  test("a record Job that failed ends red, and the message names its last line", async () => {
+    const golden = jobs({
+      runCronJob: vi.fn(async () => ({
+        succeeded: false,
+        lines: ["Cannot reach the store"],
+      })),
+    });
+
+    await expect(recordGolden(golden, template)).rejects.toThrow(
+      /Cannot reach the store/,
+    );
+  });
+});
+
+describe("verifyGolden", () => {
+  test("writes the marker and clears the run only after verify ends with result equal", async () => {
+    const golden = jobs({
+      runCronJob: vi.fn(async () => ({
+        succeeded: true,
+        lines: ["s3://b/x/y/z ok", "result equal"],
+      })),
+    });
+
+    await verifyGolden(golden, template);
+
+    expect(golden.writeMarker).toHaveBeenCalledWith(template);
+    expect(golden.clearRun).toHaveBeenCalledTimes(1);
+  });
+
+  test("writes no marker, keeps the run, and names the last line when verify ends with result different", async () => {
+    const golden = jobs({
+      runCronJob: vi.fn(async () => ({
+        succeeded: false,
+        lines: ["tag/object different", "result different"],
+      })),
+    });
+
+    await expect(verifyGolden(golden, template)).rejects.toThrow(
+      /result different/,
+    );
+    expect(golden.writeMarker).not.toHaveBeenCalled();
+    expect(golden.clearRun).not.toHaveBeenCalled();
+  });
+});
