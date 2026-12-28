@@ -25,6 +25,7 @@ vi.mock("../cluster/index.js", () => ({
   assertManagedCluster: async () => undefined,
   assertExpectedCluster: async () => undefined,
   assertRunningK3dMatchesOverlay: async () => undefined,
+  refuseNonLoopbackPorts: async () => undefined,
   ClusterUnavailableError: class extends Error {},
   clusterUp: async () => undefined,
 }));
