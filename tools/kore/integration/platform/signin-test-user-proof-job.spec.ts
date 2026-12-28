@@ -220,37 +220,42 @@ describe("the sign-in test user proof Job: what it prints", () => {
 
 describe("the sign-in test user proof Job: its containers", () => {
   it(
-    "runs the sign-in as the init container from the curl image, and the lane check as the one main container from the Node image, both pinned by digest",
+    "runs only the sign-in and the write refusal, as the one main container from the curl image, pinned by digest, and no init container",
     async () => {
       const pod = jobPod(await renderSignin());
-      expect(pod.initContainers).toHaveLength(1);
-      expect(pod.initContainers[0].name).toBe("sign-in");
-      expect(pod.initContainers[0].image).toMatch(
-        /^docker\.io\/curlimages\/curl@sha256:[0-9a-f]{64}$/,
-      );
+      expect(pod.initContainers).toBeUndefined();
       expect(pod.containers).toHaveLength(1);
-      expect(pod.containers[0].name).toBe("check-lanes");
+      expect(pod.containers[0].name).toBe("sign-in");
       expect(pod.containers[0].image).toMatch(
-        /^gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}$/,
+        /^docker\.io\/curlimages\/curl@sha256:[0-9a-f]{64}$/,
       );
     },
     timeout,
   );
 
   it(
-    "gives the lane check no service account token, and mounts the work volume read-only",
+    "starts no lane check in the Sync hook: no container runs the lane check script, and no container names the six lanes",
+    async () => {
+      const rendered = JSON.stringify(jobPod(await renderSignin()));
+      expect(rendered).not.toContain("lane-check.mjs");
+      expect(rendered).not.toContain("check-lanes");
+      expect(rendered).not.toContain("SIGNIN_LANES");
+    },
+    timeout,
+  );
+
+  it(
+    "tells the sign-in in the Sync hook not to read the cockpit snapshot, and writes no answer to the work volume for it",
     async () => {
       const pod = jobPod(await renderSignin());
-      expect(pod.automountServiceAccountToken).toBe(false);
-      const lanes = pod.containers[0];
-      expect(lanes.volumeMounts).toContainEqual(
-        expect.objectContaining({ mountPath: "/work", readOnly: true }),
+      expect(pod.containers[0].env).toContainEqual({
+        name: "CHECK_SNAPSHOT",
+        value: "false",
+      });
+      const script = checkScriptOf(await renderSignin());
+      expect(script).toMatch(
+        /if \[ "\$CHECK_SNAPSHOT" = "true" \]; then\n  snap=\$\(curl /,
       );
-      expect(
-        lanes.volumeMounts.some((mount: Record<string, any>) =>
-          String(mount.mountPath).includes("serviceaccount"),
-        ),
-      ).toBe(false);
     },
     timeout,
   );
@@ -268,7 +273,7 @@ describe("the sign-in test user proof Job: its containers", () => {
           ),
         ),
       ).toBe(true);
-      expect(pod.initContainers[0].volumeMounts).toContainEqual(
+      expect(pod.containers[0].volumeMounts).toContainEqual(
         expect.objectContaining({
           mountPath: "/var/run/secrets/kubernetes.io/serviceaccount",
         }),
@@ -313,15 +318,8 @@ describe("the sign-in test user proof Job: the snapshot and the other Users", ()
 
 describe("the sign-in test user proof Job: the six lanes and the run", () => {
   it(
-    "names the six lanes in the check's environment, and refuses a list of any other length",
+    "refuses a list of any other length of lanes, in the Sync hook as in the schedule",
     async () => {
-      const pod = jobPod(await renderSignin());
-      const lanes = pod.containers[0].env.find(
-        (variable: Record<string, any>) => variable.name === "SIGNIN_LANES",
-      );
-      expect(lanes.value).toBe(
-        "agent-runtime,identity,lanes,prod-path,secrets,undercurrent",
-      );
       expect(await renderRefusal(["--set", "lanes={a,b,c,d,e}"])).toContain(
         "lanes must name the six lanes",
       );

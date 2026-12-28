@@ -159,12 +159,14 @@ data:
       exit 1
     fi
     echo "first sign-in: signed in"
-    snap=$(curl -s --cacert "$CA" -b "$J1" -o /work/snapshot.json -w '%{http_code}' "$SNAPSHOT")
-    if [ "$snap" != "200" ]; then
-      echo "cockpit snapshot answered HTTP $snap. To fix: turn on undercurrent.cockpit-snapshot in this environment, then read the log of the Undercurrent BFF."
-      exit 1
+    if [ "$CHECK_SNAPSHOT" = "true" ]; then
+      snap=$(curl -s --cacert "$CA" -b "$J1" -o /work/snapshot.json -w '%{http_code}' "$SNAPSHOT")
+      if [ "$snap" != "200" ]; then
+        echo "cockpit snapshot answered HTTP $snap. To fix: turn on undercurrent.cockpit-snapshot in this environment, then read the log of the Undercurrent BFF."
+        exit 1
+      fi
+      echo "cockpit snapshot: read"
     fi
-    echo "cockpit snapshot: read"
     write=$(curl -s --cacert "$CA" -b "$J1" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Undercurrent-Write: 1' --data-binary '{}' "${APP%/}/api/tiles")
     if [ "$EXPECT_WRITE_REFUSAL" = "true" ]; then
       if [ "$write" != "403" ]; then

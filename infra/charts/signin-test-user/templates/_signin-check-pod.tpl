@@ -1,19 +1,10 @@
-{{- define "signin-check.pod" -}}
-{{- if ne (len .Values.lanes) 6 }}
-{{- fail "lanes must name the six lanes the check reads, for example agent-runtime, identity, lanes, prod-path, secrets and undercurrent, in the values file of the environment" }}
-{{- end -}}
-serviceAccountName: signin-test-job
-automountServiceAccountToken: false
-restartPolicy: Never
-securityContext:
-  runAsNonRoot: true
-  runAsUser: 65532
-  seccompProfile:
-    type: RuntimeDefault
-initContainers:
+{{- define "signin-check.sign-in" }}
   - name: sign-in
-    image: {{ .Values.image | quote }}
+    image: {{ .image | quote }}
     command: ["/bin/sh", "/manifest/check.sh"]
+    env:
+      - name: CHECK_SNAPSHOT
+        value: {{ .snapshot | quote }}
     volumeMounts:
       - name: manifest
         mountPath: /manifest
@@ -33,13 +24,31 @@ initContainers:
       readOnlyRootFilesystem: true
       capabilities:
         drop: ["ALL"]
+{{- end -}}
+
+{{- define "signin-check.pod" -}}
+{{- $values := .root.Values -}}
+{{- if ne (len $values.lanes) 6 }}
+{{- fail "lanes must name the six lanes the check reads, for example agent-runtime, identity, lanes, prod-path, secrets and undercurrent, in the values file of the environment" }}
+{{- end -}}
+serviceAccountName: signin-test-job
+automountServiceAccountToken: false
+restartPolicy: Never
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  seccompProfile:
+    type: RuntimeDefault
+{{- if .lanes }}
+initContainers:
+{{- include "signin-check.sign-in" (dict "image" $values.image "snapshot" true) }}
 containers:
   - name: check-lanes
-    image: {{ .Values.nodeImage | quote }}
+    image: {{ $values.nodeImage | quote }}
     command: ["/nodejs/bin/node", "/manifest/lane-check.mjs"]
     env:
       - name: SIGNIN_LANES
-        value: {{ join "," .Values.lanes | quote }}
+        value: {{ join "," $values.lanes | quote }}
     volumeMounts:
       - name: manifest
         mountPath: /manifest
@@ -52,6 +61,10 @@ containers:
       readOnlyRootFilesystem: true
       capabilities:
         drop: ["ALL"]
+{{- else }}
+containers:
+{{- include "signin-check.sign-in" (dict "image" $values.image "snapshot" false) }}
+{{- end }}
 volumes:
   - name: manifest
     configMap:
@@ -75,5 +88,5 @@ volumes:
                 path: ca.crt
   - name: local-ca
     configMap:
-      name: {{ required "localCa.configMap must be set to the ConfigMap that holds the local CA bundle, kore-local-ca in a local environment" .Values.localCa.configMap | quote }}
+      name: {{ required "localCa.configMap must be set to the ConfigMap that holds the local CA bundle, kore-local-ca in a local environment" $values.localCa.configMap | quote }}
 {{- end -}}

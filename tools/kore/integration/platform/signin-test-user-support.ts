@@ -124,6 +124,7 @@ export interface Stub {
   userCreate?: number;
   writeCode?: number;
   snapshotCode?: number;
+  checkSnapshot?: boolean;
   userReadCode?: string;
   userReadAfterCreate?: string;
   userReadAfterDelete?: string;
@@ -358,7 +359,11 @@ export function runCheck(script: string, stub: Stub = {}): Run {
   chmodSync(join(bin, "curl"), 0o755);
   chmodSync(join(bin, "sleep"), 0o755);
   const result = spawnSync("sh", [join(dir, "check.sh")], {
-    env: { ...cleanGitEnv(), PATH: `${bin}:${process.env.PATH}` },
+    env: {
+      ...cleanGitEnv(),
+      CHECK_SNAPSHOT: stub.checkSnapshot === false ? "false" : "true",
+      PATH: `${bin}:${process.env.PATH}`,
+    },
     encoding: "utf8",
   });
   const calls = existsSync(log)

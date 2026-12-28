@@ -451,3 +451,33 @@ describe("the sign-in test user check: every call reads its status code", () => 
     timeout,
   );
 });
+
+describe("the sign-in test user check: the cockpit snapshot is read only by the scheduled job", () => {
+  it(
+    "reads no cockpit snapshot and says nothing about one when CHECK_SNAPSHOT is false, as in the Sync hook",
+    async () => {
+      const script = checkScriptOf(await renderSignin(refusalExpected));
+      const result = runCheck(script, { writeCode: 403, checkSnapshot: false });
+      expect(result.status).toBe(0);
+      expect(
+        result.calls.some((call) => call.includes("/api/cockpit/snapshot")),
+      ).toBe(false);
+      expect(result.output).not.toContain("cockpit snapshot");
+    },
+    timeout,
+  );
+
+  it(
+    "reads the cockpit snapshot and prints its line when CHECK_SNAPSHOT is true, as in the scheduled job",
+    async () => {
+      const script = checkScriptOf(await renderSignin(refusalExpected));
+      const result = runCheck(script, { writeCode: 403, checkSnapshot: true });
+      expect(result.status).toBe(0);
+      expect(
+        result.calls.some((call) => call.includes("/api/cockpit/snapshot")),
+      ).toBe(true);
+      expect(result.output).toContain("cockpit snapshot: read");
+    },
+    timeout,
+  );
+});

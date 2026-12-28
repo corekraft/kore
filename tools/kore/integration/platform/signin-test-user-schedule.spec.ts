@@ -53,13 +53,28 @@ describe("the sign-in test user check: its schedule, as rendered", () => {
   );
 
   it(
-    "gives the scheduled run the same pod as the Argo CD hook Job",
+    "gives the scheduled run the same pod settings, volumes and sign-in container as the Argo CD hook Job, and adds only the lane check",
     async () => {
       const rendered = await renderSignin();
-      const hook = documentOf(rendered, "Job", "signin-check");
-      const schedule = documentOf(rendered, "CronJob", scheduleName);
-      expect(schedule.spec.jobTemplate.spec.template.spec).toEqual(
-        hook.spec.template.spec,
+      const hookPod = documentOf(rendered, "Job", "signin-check").spec.template
+        .spec;
+      const schedulePod = documentOf(rendered, "CronJob", scheduleName).spec
+        .jobTemplate.spec.template.spec;
+      for (const key of [
+        "serviceAccountName",
+        "automountServiceAccountToken",
+        "restartPolicy",
+        "securityContext",
+        "volumes",
+      ]) {
+        expect(schedulePod[key]).toEqual(hookPod[key]);
+      }
+      const hookSignIn = hookPod.containers[0];
+      const scheduleSignIn = schedulePod.initContainers[0];
+      expect(scheduleSignIn.image).toEqual(hookSignIn.image);
+      expect(scheduleSignIn.volumeMounts).toEqual(hookSignIn.volumeMounts);
+      expect(schedulePod.containers.map((c: { name: string }) => c.name)).toEqual(
+        ["check-lanes"],
       );
     },
     timeout,
@@ -135,4 +150,63 @@ localCa:
     );
     expect(environment).toMatch(/"signin-test-user-proof": false/);
   });
+});
+
+describe("the sign-in test user schedule: its pod runs the lane check after the sign-in", () => {
+  function scheduledPod(rendered: string): Record<string, any> {
+    return documentOf(rendered, "CronJob", scheduleName).spec.jobTemplate.spec
+      .template.spec;
+  }
+
+  it(
+    "runs the sign-in as the init container from the curl image, then the lane check as the one main container from the Node image, both pinned by digest",
+    async () => {
+      const pod = scheduledPod(await renderSignin());
+      expect(pod.initContainers).toHaveLength(1);
+      expect(pod.initContainers[0].name).toBe("sign-in");
+      expect(pod.initContainers[0].image).toMatch(
+        /^docker\.io\/curlimages\/curl@sha256:[0-9a-f]{64}$/,
+      );
+      expect(pod.containers).toHaveLength(1);
+      expect(pod.containers[0].name).toBe("check-lanes");
+      expect(pod.containers[0].image).toMatch(
+        /^gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}$/,
+      );
+    },
+    timeout,
+  );
+
+  it(
+    "tells the sign-in in the scheduled job to read the cockpit snapshot, so the lane check has its answer",
+    async () => {
+      const pod = scheduledPod(await renderSignin());
+      expect(pod.initContainers[0].env).toContainEqual({
+        name: "CHECK_SNAPSHOT",
+        value: "true",
+      });
+    },
+    timeout,
+  );
+
+  it(
+    "names the six lanes to the lane check, gives it no service account token, and mounts the work volume read-only",
+    async () => {
+      const pod = scheduledPod(await renderSignin());
+      expect(pod.automountServiceAccountToken).toBe(false);
+      const lanes = pod.containers[0];
+      expect(lanes.env).toContainEqual({
+        name: "SIGNIN_LANES",
+        value: "agent-runtime,identity,lanes,prod-path,secrets,undercurrent",
+      });
+      expect(lanes.volumeMounts).toContainEqual(
+        expect.objectContaining({ mountPath: "/work", readOnly: true }),
+      );
+      expect(
+        lanes.volumeMounts.some((mount: Record<string, any>) =>
+          String(mount.mountPath).includes("serviceaccount"),
+        ),
+      ).toBe(false);
+    },
+    timeout,
+  );
 });

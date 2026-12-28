@@ -15,6 +15,6 @@ spec:
       activeDeadlineSeconds: 900
       template:
         spec:
-{{- include "signin-check.pod" . | nindent 10 }}
+{{- include "signin-check.pod" (dict "root" . "lanes" true) | nindent 10 }}
 {{- end }}
 {{- end }}
