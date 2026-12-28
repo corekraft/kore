@@ -77,6 +77,23 @@ test("the sign-in test roles bind one ServiceAccount each, in the kore-signin-te
   }
 });
 
+test("each sign-in test role takes its own policy only, and its token lives 60 seconds at most", async () => {
+  const main = await read(`${stack}/main.tf`);
+  for (const policy of ["signin_test_job", "signin_test_sweeper"]) {
+    const block = resourceBlock(
+      main,
+      `resource "vault_kubernetes_auth_backend_role" "${policy}"`,
+    );
+    assert.match(
+      block,
+      new RegExp(
+        `token_policies\\s*=\\s*\\[vault_policy\\.${policy}\\.name\\]`,
+      ),
+    );
+    assert.match(block, /^\s*token_max_ttl\s*=\s*60\s*$/m);
+  }
+});
+
 test("the kore-suborgs policy adds the token self rights that External Secrets calls", async () => {
   const template = await read(`${stack}/kore-suborgs-policy.hcl.tftpl`);
   assert.deepEqual(rulesOf(template).slice(1), tokenRules);
