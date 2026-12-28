@@ -2,7 +2,7 @@
 status: accepted
 summary: Each environment declares one validated image trust authority (exact GitHub Actions release identity, or the local key) and the kore-image-policy chart renders ClusterImagePolicy from it; no namespace is opted in yet.
 date: 2026-11-08
-last-verified: 2026-11-16
+last-verified: 2026-12-28
 ---
 
 # ADR 0028: The image trust authority
@@ -169,3 +169,7 @@ rejected.
   unsigned copy and a copy signed with a throwaway key into the local registry,
   and server-dry-runs both in `reference`: both must be denied while the
   kore-signed image is admitted. Not yet run against a cluster.
+
+## kore-local
+
+[kore-local starts Agent Substrate and agent-runtime by itself](../../agent-runtime/decisions/0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md) lets kore-local hold its key and exact keyless subjects together. This is the one exception to the Decision above, which keeps a key and keyless fields apart. The keyless subject is the release workflow at an exact release tag, `release.yaml@refs/tags/vX.Y.Z`. The subject list has no regexp, no wildcard and no branch ref. An unsigned image stays refused. No other environment combines a key with keyless fields.
