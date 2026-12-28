@@ -120,7 +120,9 @@ A link of a lane subject is an issue or a pull request of a repository in `allow
 - `station` takes the five stations. `band` takes `normal`, `late`, `old` or `unknown`. `sign` takes `ok`, `late`, `old` or `?`.
 - `spendCents` is a whole number of 0 or more, or `null`. `currency` is three capital letters, or `null`. The two are `null` together. The schema cannot say that, so `LaneSubjectCheck` refuses a spend that is null beside a currency, and the other way round.
 - The snapshot takes the body as the optional list `laneSubjects`. No field of the snapshot holds a station or a request, so the list is new. The body's `schemaVersion` and `observedAt` have the meaning and pattern of the lane record's fields.
-- The fixtures are in `fixtures/lane-subject/`. The checker accepts `subject-undercurrent.json`. It refuses each `refused-subject-` fixture.
+- The optional lists `currentWork`, `blockers`, `asks` and `pullRequests` each hold `total` and `items`. `total` is a whole number of 0 or more, and `items` holds at most 10, 5, 5 and 10 entries. An absent list means that its source was not read; a list with `total` 0 means that its source was read and holds none. Each item holds `title` (at most 80 characters) and `link`. A blocker also holds `blockerLink` and `blockerProduct`, a slug.
+- When one of the four lists is present, `fieldsReadAt`, the UTC time that Lanes read the lists, is required. `LaneSubjectCheck` checks that rule; the schema states it only in its description. The optional field `writers` has no layout yet, so the checker refuses it as an unknown field.
+- The fixtures are in `fixtures/lane-subject/`. The checker accepts `subject-undercurrent.json` and `subject-with-lists.json`. It refuses each `refused-subject-` fixture.
 
 ## Lane record
 
