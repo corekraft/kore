@@ -182,6 +182,7 @@
       "evidence-in-ci": true,
       "type-aware-lint-in-ci": true,
       "related-tests-in-ci": true,
+      "runner-access-token": false,
       "worktree-dependency-store": true,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,

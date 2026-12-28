@@ -205,6 +205,10 @@
             "message": "import from the rollout barrel (rollout/index.js), not one of its files"
           },
           {
+            "group": ["**/runner-token/**", "!**/runner-token/index.js"],
+            "message": "import from the runner-token barrel (runner-token/index.js), not one of its files"
+          },
+          {
             "group": ["**/runtime/**", "!**/runtime/index.js"],
             "message": "import from the runtime barrel (runtime/index.js), not one of its files"
           },
@@ -408,6 +412,10 @@
               {
                 "group": ["**/rollout/**", "!**/rollout/index.js"],
                 "message": "import from the rollout barrel (rollout/index.js), not one of its files"
+              },
+              {
+                "group": ["**/runner-token/**", "!**/runner-token/index.js"],
+                "message": "import from the runner-token barrel (runner-token/index.js), not one of its files"
               },
               {
                 "group": ["**/runtime/**", "!**/runtime/index.js"],

@@ -1457,6 +1457,11 @@
       "home": "secrets",
       "why": "Records the age key of kore-agent-runner as an exception to secrets living only in the store, which only the secrets domain decides.",
     },
+  "0355":
+    {
+      "home": "agent-runtime",
+      "why": "Records the client secret that the host of the agent runtime holds to call its API, which only the agent runtime uses.",
+    },
   "0356":
     {
       "home": "agent-runtime",
