@@ -101,7 +101,9 @@ function renderOutcome(outcome: RecordedOutcome): string {
         ? []
         : [`- ${name}: ${inlineCode(value)}`],
     ),
-    ...(outcome.summary === "" ? [] : ["", outcome.summary]),
+    ...(outcome.summary === ""
+      ? []
+      : ["", ...outcome.summary.split("\n").map((line) => `> ${line}`)]),
   ].join("\n");
 }
 
