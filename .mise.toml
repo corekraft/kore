@@ -150,7 +150,7 @@ description = "Run the store of the golden snapshots and its forwarder as render
 run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-store.docker.spec.ts"
 
 [tasks.test-integration-grants-image-lock]
-description = "Run the config spec of the local image lock's grants entry: its image, signer and sha256 digest, and that kore local up deploys the built grants digest, never the committed placeholder. Reads infra/catalog/images.lock.json. No cluster and no Docker"
+description = "Run the config spec of the local image lock's grants entry: its image, signer and sha256 digest, that kore app up refuses the grants entry in every environment folder, and that kore local up deploys the built grants digest, never the committed placeholder. Reads infra/catalog/images.lock.json. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image-lock.spec.ts"
 
 [tasks.test-integration-grants-release-refusal]

@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
-import { copyFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
+import { resolveImage } from "../../src/app/image-source.js";
 import { findRoot, loadRepository } from "../../src/config/index.js";
 import { localUp } from "../../src/local/index.js";
 
@@ -70,4 +79,32 @@ test("kore local up deploys the built grants digest and never the committed plac
     ![...deployed.values()].includes(committed),
     "the committed placeholder digest reached an application",
   );
+});
+
+test("kore app up refuses the grants entry of the committed lock in every environment folder: its signer is the local key, not release automation", async () => {
+  const environments = await readdir(
+    join(await findRoot(), "infra/environments"),
+    {
+      withFileTypes: true,
+    },
+  );
+  const names = environments
+    .filter(
+      (folder) =>
+        folder.isDirectory() &&
+        existsSync(join(folder.parentPath, folder.name, "environment.yaml")),
+    )
+    .map((folder) => folder.name);
+  assert.ok(
+    names.includes("local") && names.includes("prod"),
+    "the environment folders include local and prod",
+  );
+  for (const name of names) {
+    const repository = await loadRepository(name);
+    await assert.rejects(
+      resolveImage(repository, "grants", undefined, undefined),
+      /not release automation/,
+      `kore app up did not refuse the grants entry in the ${name} environment`,
+    );
+  }
 });
