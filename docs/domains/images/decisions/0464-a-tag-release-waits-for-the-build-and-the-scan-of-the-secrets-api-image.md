@@ -29,7 +29,7 @@ The job `release` pushes the scanned file, signs its digest and writes the image
 
 - The job `release` checks the sha256 of each image file against the scan result before it pushes. It pushes no file that the scan did not pass.
 - The signing steps stay in `release`, so no job gets a new signing right.
-- A failed scan is never published. The release stops before any image push, and the stop is the intended result.
+- An image file that fails the scan is never published. The job `release` then stops before any image push, and this stop is the intended result.
 
 ## Consequences
 
