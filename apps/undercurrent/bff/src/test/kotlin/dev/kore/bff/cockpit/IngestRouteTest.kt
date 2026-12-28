@@ -182,7 +182,9 @@ class IngestRouteTest :
         }
 
         describe("IngestRoute.post with a platform card that no plan names") {
-            it("refuses a card whose name holds a home-directory path with 422 and stores nothing") {
+            it(
+                "refuses a card whose name holds a home-directory path with 422 and stores nothing"
+            ) {
                 val appender = RecordingAppender()
                 val snapshot = allWell().withPlatformCard(name = "/home/agent/card")
 
@@ -193,9 +195,12 @@ class IngestRouteTest :
                 appender.posts.shouldBeEmpty()
             }
 
-            it("refuses a card whose feature holds a home-directory path with 422 and stores nothing") {
+            it(
+                "refuses a card whose feature holds a home-directory path with 422 and stores nothing"
+            ) {
                 val appender = RecordingAppender()
-                val snapshot = allWell().withPlatformCard(name = "Flagger", feature = "/home/agent/f")
+                val snapshot =
+                    allWell().withPlatformCard(name = "Flagger", feature = "/home/agent/f")
 
                 val result = IngestRoute(appender).post(snapshot)
 

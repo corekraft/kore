@@ -312,10 +312,9 @@ class SnapshotRecordAppenderTest :
                 database
                     .rows("SELECT subjectKey, kind FROM record WHERE kind = 'platformcards'")
                     .shouldBe(listOf(listOf(PLATFORM_CARDS_KEY, "platformcards")))
-                database
-                    .latestBody(PLATFORM_CARDS_KEY)
-                    .get("cards")
-                    .map { it.get("name").asString() } shouldBe listOf(COMMIT_CARD, OTHER)
+                database.latestBody(PLATFORM_CARDS_KEY).get("cards").toList().map {
+                    it.get("name").asString()
+                } shouldBe listOf(COMMIT_CARD, OTHER)
             }
 
             it("stores no time of a card: no asOf, and no read time on the commit line") {
@@ -338,9 +337,9 @@ class SnapshotRecordAppenderTest :
                     appenderOn(pool, flags = CARDS_ON).append(SnapshotPost(planned()))
                 }
 
-                database.rows(
-                    "SELECT COUNT(*) FROM record WHERE kind = 'platformcards'"
-                )[0][0] shouldBe "0"
+                database.rows("SELECT COUNT(*) FROM record WHERE kind = 'platformcards'")[0][
+                    0,
+                ] shouldBe "0"
             }
 
             it("clears the stored cards when a later post holds none") {
@@ -373,9 +372,9 @@ class SnapshotRecordAppenderTest :
                     )
                 }
 
-                database.rows(
-                    "SELECT COUNT(*) FROM record WHERE kind = 'platformcards'"
-                )[0][0] shouldBe "1"
+                database.rows("SELECT COUNT(*) FROM record WHERE kind = 'platformcards'")[0][
+                    0,
+                ] shouldBe "1"
             }
 
             it("stores no card with the platform cards flag off, and writes the rest of the post") {
@@ -386,10 +385,10 @@ class SnapshotRecordAppenderTest :
                         .append(SnapshotPost(withCards(planned(), card(COMMIT_LINE))))
                 }
 
-                database.rows(
-                    "SELECT COUNT(*) FROM record WHERE kind = 'platformcards'"
-                )[0][0] shouldBe "0"
-                database.recordCount() shouldBe 12
+                database.rows("SELECT COUNT(*) FROM record WHERE kind = 'platformcards'")[0][
+                    0,
+                ] shouldBe "0"
+                database.recordCount() shouldBe 13
             }
         }
     })

@@ -22,18 +22,23 @@ private val READ_AT: DateTimeFormatter =
 
 internal object PlatformCards {
     fun storedOf(post: JsonNode): List<ObjectNode> {
-        val planned = post.get("plans").map { it.get("service").asString() }.toSet()
-        return post
-            .get("services")
-            .filter { it.get("name").asString() !in planned }
-            .map { storedCard(it as ObjectNode) }
+        val planned = mutableSetOf<String>()
+        post.get("plans").forEach { planned.add(it.get("service").asString()) }
+        val cards = mutableListOf<ObjectNode>()
+        post.get("services").forEach {
+            if (it.get("name").asString() !in planned) cards.add(storedCard(it as ObjectNode))
+        }
+        return cards
     }
 
     fun servedOf(
         record: LatestRecord,
         postedAt: Instant,
-    ): List<ObjectNode> =
-        record.body.get(CARDS_FIELD)?.map { servedCard(it as ObjectNode, postedAt) }.orEmpty()
+    ): List<ObjectNode> {
+        val cards = mutableListOf<ObjectNode>()
+        record.body.get(CARDS_FIELD)?.forEach { cards.add(servedCard(it as ObjectNode, postedAt)) }
+        return cards
+    }
 
     private fun storedCard(service: ObjectNode): ObjectNode {
         val card = service.deepCopy()
@@ -70,7 +75,9 @@ internal object PlatformCards {
                 node.properties().forEach { withoutAsOf(it.value) }
             }
 
-            is ArrayNode -> node.forEach { withoutAsOf(it) }
+            is ArrayNode -> {
+                node.forEach { withoutAsOf(it) }
+            }
         }
     }
 }

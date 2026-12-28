@@ -107,7 +107,11 @@ private fun answerOf(
     flags: String = CARDS_AND_SNAPSHOT,
 ): JsonNode = MAPPER.readTree(bytesOf(view, flags))
 
-private fun JsonNode.names(): List<String> = get("services").map { it.get("name").asString() }
+private fun JsonNode.names(): List<String> {
+    val names = mutableListOf<String>()
+    get("services").forEach { names.add(it.get("name").asString()) }
+    return names
+}
 
 private fun JsonNode.service(name: String): JsonNode =
     get("services").single { it.get("name").asString() == name }
@@ -141,7 +145,9 @@ class PlatformCardsRouteTest :
                     "off"
             }
 
-            it("serves the commit line with the time of the last post, on the line and in each asOf") {
+            it(
+                "serves the commit line with the time of the last post, on the line and in each asOf"
+            ) {
                 val card =
                     answerOf(
                             CardsView(
@@ -174,9 +180,13 @@ class PlatformCardsRouteTest :
                 answer.names() shouldBe listOf("undercurrent")
             }
 
-            it("answers one card when a built service has the card's name, and it is the built one") {
+            it(
+                "answers one card when a built service has the card's name, and it is the built one"
+            ) {
                 val answer =
-                    answerOf(CardsView(listOf(PLAN_RECORD, cardsRecord(storedCard("undercurrent")))))
+                    answerOf(
+                        CardsView(listOf(PLAN_RECORD, cardsRecord(storedCard("undercurrent"))))
+                    )
 
                 answer.names() shouldBe listOf("undercurrent")
                 answer.service("undercurrent").get("features").size() shouldBe 0
@@ -192,7 +202,9 @@ class PlatformCardsRouteTest :
                 answer.names() shouldBe listOf("undercurrent")
             }
 
-            it("answers the snapshot when the store holds a row of a kind the server does not know") {
+            it(
+                "answers the snapshot when the store holds a row of a kind the server does not know"
+            ) {
                 val unknown =
                     LatestRecord(
                         9,
@@ -202,13 +214,17 @@ class PlatformCardsRouteTest :
                         Instant.parse(OBSERVED),
                     )
 
-                val answer = answerOf(CardsView(listOf(PLAN_RECORD, unknown)), flags = SNAPSHOT_ONLY)
+                val answer =
+                    answerOf(CardsView(listOf(PLAN_RECORD, unknown)), flags = SNAPSHOT_ONLY)
 
                 answer.names() shouldBe listOf("undercurrent")
             }
 
-            it("leaves out the cards before any lane, and counts them in cardsLeftOut, at the cap") {
-                val cards = (1..40).map { storedCard("Card %02d ".format(it) + "word ".repeat(300)) }
+            it(
+                "leaves out the cards before any lane, and counts them in cardsLeftOut, at the cap"
+            ) {
+                val cards =
+                    (1..40).map { storedCard("Card %02d ".format(it) + "word ".repeat(300)) }
                 val lanes = (0 until 6).map { laneRecord(it + 20L, "lane-%02d".format(it), 2_500) }
 
                 val bytes =
@@ -220,7 +236,7 @@ class PlatformCardsRouteTest :
                 val shownCards = answer.names().size - 1
 
                 bytes.size shouldBeLessThanOrEqual BYTE_CAP
-                answer.get("lanes").map { it.get("name").asString() } shouldBe
+                answer.get("lanes").toList().map { it.get("name").asString() } shouldBe
                     lanes.map { it.body.get("name").asString() }
                 answer.has("lanesLeftOut") shouldBe false
                 shownCards shouldBeGreaterThan 0
@@ -235,7 +251,9 @@ class PlatformCardsRouteTest :
                 answer.service("undercurrent").has("platform") shouldBe false
             }
 
-            it("keeps 40 cards and six lanes of realistic size under the cap, with 8192 bytes free") {
+            it(
+                "keeps 40 cards and six lanes of realistic size under the cap, with 8192 bytes free"
+            ) {
                 val cards = (1..40).map { storedCard("Platform service %02d".format(it)) }
                 val lanes = (0 until 6).map { laneRecord(it + 20L, "lane-%02d".format(it), 2_500) }
 

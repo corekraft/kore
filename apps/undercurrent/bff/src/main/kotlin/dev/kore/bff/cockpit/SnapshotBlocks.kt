@@ -93,10 +93,10 @@ object SnapshotBlocks {
     private fun ObjectNode.putCards(cards: List<ObjectNode>) {
         if (cards.isEmpty()) return
         val services = get(SERVICES_FIELD) as ArrayNode
-        val built = services.map { it.get("name").asString() }.toSet()
+        val built = mutableSetOf<String>()
+        services.forEach { built.add(it.get("name").asString()) }
         val shown = cards.filterNot { it.get("name").asString() in built }
-        val fitting =
-            countThatFits(bytesOf(this), shown.map { bytesOf(it) }, CARDS_LEFT_OUT_FIELD)
+        val fitting = countThatFits(bytesOf(this), shown.map { bytesOf(it) }, CARDS_LEFT_OUT_FIELD)
         shown.take(fitting).forEach { services.add(it) }
         if (fitting < shown.size) put(CARDS_LEFT_OUT_FIELD, shown.size - fitting)
     }

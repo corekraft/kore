@@ -123,7 +123,7 @@ class SnapshotRecordAppender(
         }
         val list = MAPPER.createArrayNode()
         cards.forEach { list.add(it) }
-        val body = MAPPER.createObjectNode().set<ObjectNode>(CARDS_FIELD, list)
+        val body = MAPPER.createObjectNode().set(CARDS_FIELD, list)
         appendSubject(handle, PLATFORM_CARDS_KEY, body, SubjectKind.PLATFORM_CARDS, posted)
     }
 
