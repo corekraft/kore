@@ -113,6 +113,16 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the state route GET work lists the answers 410 SANDBOX_EXPIRED, and 502 WORK_RELAY and ACTION_FAILED`() {
+        val responses = file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("get").path("responses")
+
+        assertTrue("410" in responses.propertyNames(), "The state route lists no answer 410: ${responses.propertyNames()}")
+        assertTrue("SANDBOX_EXPIRED" in responses.path("410").path("description").asString(), "The answer 410 does not name SANDBOX_EXPIRED.")
+        val relay = responses.path("502").path("description").asString()
+        assertTrue("WORK_RELAY" in relay && "ACTION_FAILED" in relay, "The answer 502 does not name WORK_RELAY and ACTION_FAILED: $relay")
+    }
+
+    @Test
     fun `the view lists the five values of step`() {
         assertEquals(
             listOf("waiting", "granting", "provisioning", "ready", "ended"),
@@ -200,7 +210,7 @@ class OpenApiFileTest {
             ),
             answers.keys,
         )
-        assertEquals(listOf("200", "400", "401", "403", "404", "409", "500", "503"), answers["get $one/work"])
+        assertEquals(listOf("200", "400", "401", "403", "404", "409", "410", "500", "502", "503"), answers["get $one/work"])
         assertEquals(
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "500", "502", "503"),
             answers["post $one/work"],

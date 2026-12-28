@@ -486,6 +486,14 @@
             "description": "WORK_NOT_HELD: the agent sandbox holds the state of another ticket now, so it no longer shows the state of this one. The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox ended because it expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "WORK_RELAY: the relay to the agent sandbox failed while the state of a work that is not settled was read, so the state is not shown. Send the same call again: it reads the state of the work and starts no second work. ACTION_FAILED: the service could not read the agent sandbox. When retry is true, send the call again. When retry is false, the message says what to do next.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
           "400": {
             "description": "FIELD_INVALID: the query parameter ticket is missing or is not a positive whole number.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
