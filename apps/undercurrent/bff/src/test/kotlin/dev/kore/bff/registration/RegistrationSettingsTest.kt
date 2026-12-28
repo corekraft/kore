@@ -24,13 +24,34 @@ class RegistrationSettingsTest :
                     RegistrationSettings(
                         issuer = "http://127.0.0.1:9443",
                         keySetUrl = "http://127.0.0.1:9443/.well-known/jwks.json",
-                        allowedSubjects = setOf("lanes", "undercurrent"),
+                        senders = RegistrationSenders.parse("lanes, undercurrent"),
                     )
             }
 
             it("allows no subject when the subjects setting is unset") {
                 val settings = RegistrationSettings.from { null }
-                settings.allowedSubjects shouldBe emptySet()
+                settings.senders.subjects shouldBe emptySet()
+            }
+
+            it("refuses every request and names the malformed entry of the subjects setting") {
+                val settingsLog =
+                    LoggerFactory.getLogger("dev.kore.bff.registration.Settings") as Logger
+                val appender = ListAppender<ILoggingEvent>().apply { start() }
+                settingsLog.addAppender(appender)
+                try {
+                    val settings = RegistrationSettings.from { name ->
+                        mapOf(
+                            "undercurrent.registration.issuer" to "http://127.0.0.1:9443",
+                            "undercurrent.registration.jwks" to
+                                "http://127.0.0.1:9443/.well-known/jwks.json",
+                            "undercurrent.registration.subjects" to "lanes=undercurrent,lanes=",
+                        )[name]
+                    }
+                    registrationCredentialFrom(settings).accepts("Bearer anything") shouldBe false
+                } finally {
+                    settingsLog.detachAppender(appender)
+                }
+                appender.list.joinToString("\n") { it.formattedMessage } shouldContain "lanes="
             }
 
             it(
@@ -46,7 +67,7 @@ class RegistrationSettingsTest :
                             RegistrationSettings(
                                 issuer = "http://127.0.0.1:9443",
                                 keySetUrl = "ftp://127.0.0.1/keys",
-                                allowedSubjects = setOf("lanes"),
+                                senders = RegistrationSenders.parse("lanes"),
                             )
                         )
                     check.accepts("Bearer anything") shouldBe false

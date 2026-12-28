@@ -37,7 +37,7 @@ class RegistrationContractFakeTest {
                     .hasMessageContaining("Read the log of that registration API.")
                     .hasMessageContaining(foreign.issuer)
                     .hasMessageContaining(foreign.keySetAddress)
-                    .hasMessageContaining("subject ${RegistrationKeys.SUBJECT} in UNDERCURRENT_REGISTRATION_SUBJECTS")
+                    .hasMessageContaining("entry ${foreign.subjectEntry()} in UNDERCURRENT_REGISTRATION_SUBJECTS")
                     .hasMessageContaining("127.0.0.1, localhost and [::1]")
                     .hasMessageContaining("10 seconds")
             }

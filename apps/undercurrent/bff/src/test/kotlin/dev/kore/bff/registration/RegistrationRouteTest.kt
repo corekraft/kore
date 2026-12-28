@@ -28,8 +28,9 @@ private fun lanesBody(
     key: String = "lanes-requests-1",
     title: String = "First request",
     kind: String = "lane",
+    product: String = "undercurrent",
 ): String =
-    """{"schemaVersion":1,"kind":"$kind","product":"undercurrent",""" +
+    """{"schemaVersion":1,"kind":"$kind","product":"$product",""" +
         """"observedAt":"2026-12-23T07:00:00Z",""" +
         """"stations":{"received":1,"grilling":0,"specced":2,"delivering":1,"live":0},""" +
         """"requests":[{"key":"$key","title":"$title",""" +
@@ -75,7 +76,8 @@ private fun routeWith(
                 ),
                 "http://127.0.0.1:9443",
                 setOf("lanes"),
-            )
+            ),
+            RegistrationSenders.parse("lanes=undercurrent"),
         ),
         appender,
         log,
@@ -213,6 +215,36 @@ class RegistrationRouteTest :
                 lines.joinToString("\n") shouldContain "/kind"
                 lines.joinToString("\n") shouldContain "enum"
                 lines.joinToString("\n") shouldNotContain "owner-jun"
+            }
+
+            it(
+                "refuses a report for a product that the subject may not write, and stores nothing"
+            ) {
+                val appender = RecordingAppender()
+                val answer =
+                    routeWith(appender).answer(true, validBearer()) {
+                        bytes(lanesBody(product = "pilot-product"))
+                    }
+                answer.status shouldBe 403
+                val refusal = MAPPER.readTree(answer.json)
+                refusal.path("rule").asString() shouldBe "product-not-allowed"
+                refusal.path("cause").asString().isNotEmpty() shouldBe true
+                refusal.path("fix").asString() shouldContain "subject=product"
+                appender.received.size shouldBe 0
+            }
+
+            it("logs the rule of a refused product, never the product text") {
+                val logged = mutableListOf<String>()
+                val answer =
+                    routeWith(RecordingAppender(), log = { logged.add(it) }).answer(
+                        true,
+                        validBearer(),
+                    ) {
+                        bytes(lanesBody(product = "pilot-product"))
+                    }
+                answer.status shouldBe 403
+                logged.joinToString("\n") shouldContain "product-not-allowed"
+                logged.joinToString("\n") shouldNotContain "pilot-product"
             }
 
             it("refuses a token used as a key the layout does not name, and never echoes it") {

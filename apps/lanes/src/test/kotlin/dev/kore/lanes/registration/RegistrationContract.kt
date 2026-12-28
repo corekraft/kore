@@ -54,7 +54,7 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
             401, 403 ->
                 "Undercurrent refused the token. Give Undercurrent this issuer, key set address, audience and subject, " +
                     "as the run printed them: issuer ${keys.issuer}, key set address ${keys.keySetAddress}, " +
-                    "audience ${RegistrationKeys.AUDIENCE}, and the subject ${RegistrationKeys.SUBJECT} " +
+                    "audience ${RegistrationKeys.AUDIENCE}, and the entry ${keys.subjectEntry()} " +
                     "in UNDERCURRENT_REGISTRATION_SUBJECTS. " +
                     "Undercurrent accepts an http key set address only for 127.0.0.1, localhost and [::1], so keep " +
                     "${RegistrationTarget.KEY_SET_HOST_VARIABLE} at one of those three. When Undercurrent runs on another " +

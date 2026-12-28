@@ -12,11 +12,13 @@ import tools.jackson.databind.json.JsonMapper
 internal const val REGISTRATION_DATABASE_DOWN = "The records database is down."
 internal const val DATABASE_DOWN_FIX = "Post again in a minute."
 
+private const val PRODUCT_RULE = "product-not-allowed"
 private const val APPEND_REFUSED_FIX =
     "Send the report again, with each field as the layout names it."
 private const val STATUS_ACCEPTED = 202
 private const val STATUS_BAD_REQUEST = 400
 private const val STATUS_UNAUTHORIZED = 401
+private const val STATUS_FORBIDDEN = 403
 internal const val STATUS_NOT_FOUND = 404
 private const val STATUS_PAYLOAD_TOO_LARGE = 413
 private const val STATUS_UNPROCESSABLE = 422
@@ -55,33 +57,46 @@ class RegistrationRoute(
         flagOn: Boolean,
         authorization: String?,
         body: () -> ByteArray,
+    ): RegistrationAnswer {
+        val sender = if (flagOn) credential.senderOf(authorization) else null
+        return when {
+            !flagOn -> RegistrationAnswer(STATUS_NOT_FOUND)
+            sender == null -> unauthorized()
+            else -> report(body(), sender)
+        }
+    }
+
+    private fun unauthorized(): RegistrationAnswer =
+        RegistrationAnswer(
+            STATUS_UNAUTHORIZED,
+            answerJson(
+                "The request has no bearer token that Undercurrent accepts.",
+                "Send the service account token of an allowed subject as a bearer " +
+                    "token, with the audience undercurrent-registration.",
+            ),
+        )
+
+    private fun report(
+        bytes: ByteArray,
+        sender: RegistrationSender,
     ): RegistrationAnswer =
         when {
-            !flagOn -> {
-                RegistrationAnswer(STATUS_NOT_FOUND)
-            }
-
-            !credential.accepts(authorization) -> {
-                RegistrationAnswer(
-                    STATUS_UNAUTHORIZED,
-                    answerJson(
-                        "The request has no bearer token that Undercurrent accepts.",
-                        "Send the service account token of an allowed subject as a bearer " +
-                            "token, with the audience undercurrent-registration.",
-                    ),
-                )
-            }
-
-            else -> {
-                report(body())
-            }
-        }
-
-    private fun report(bytes: ByteArray): RegistrationAnswer =
-        when {
             bytes.size > MAX_BYTES -> tooLarge()
-            else -> parse(bytes)?.let { record(it) } ?: notJson()
+            else -> parse(bytes)?.let { record(it, sender) } ?: notJson()
         }
+
+    private fun productRefused(): RegistrationAnswer {
+        log("A registration report was refused at /product by the rule $PRODUCT_RULE.")
+        return RegistrationAnswer(
+            STATUS_FORBIDDEN,
+            answerJson(
+                "The subject of the token may not write the product that the report names.",
+                "Send a report for a product this subject may write, or add the product to " +
+                    "UNDERCURRENT_REGISTRATION_SUBJECTS as subject=product, then post again.",
+                mapOf("rule" to PRODUCT_RULE),
+            ),
+        )
+    }
 
     private fun tooLarge(): RegistrationAnswer =
         RegistrationAnswer(
@@ -108,9 +123,16 @@ class RegistrationRoute(
             null
         }
 
-    private fun record(json: JsonNode): RegistrationAnswer {
+    private fun record(
+        json: JsonNode,
+        sender: RegistrationSender,
+    ): RegistrationAnswer {
         val refusals = refusalsOf(json)
-        return if (refusals.isNotEmpty()) unprocessable(refusals) else store(json)
+        return when {
+            refusals.isNotEmpty() -> unprocessable(refusals)
+            !sender.writes(json.path("product").asString()) -> productRefused()
+            else -> store(json)
+        }
     }
 
     private fun refusalsOf(json: JsonNode): List<RegistrationRefusal> {
