@@ -16,6 +16,7 @@ import {
   closeWithSandboxApiOff,
   startSubstrate,
   substrateStartApplies,
+  type ClosePorts,
 } from "./substrate-start.js";
 
 export const agentSubstrateFlag = "agent-substrate";
@@ -41,14 +42,13 @@ export async function startAgentSubstrateOnUp(
   }
   const files = filesFor(options);
   const reads = { runner, kubeContext: environment.kubeContext };
-  const apply = applyFor(repository, reads, files);
   const configured = configuredSettingsFor(repository, files);
+  const apply = applyFor(repository, reads, files, configured);
   let plan;
   try {
     plan = await plannedGoldenBuild(repository, reads);
   } catch (error) {
-    await closeWithSandboxApiOff(sharedPorts(apply));
-    throw error;
+    throw await closeAfterPlanError(sharedPorts(apply), error);
   }
   await startSubstrate({
     environment,
@@ -59,4 +59,22 @@ export async function startAgentSubstrateOnUp(
       ...goldenPorts(apply, plan.rendered, options.clock),
     },
   });
+}
+
+async function closeAfterPlanError(
+  ports: ClosePorts,
+  planError: unknown,
+): Promise<unknown> {
+  try {
+    await closeWithSandboxApiOff(ports);
+    return planError;
+  } catch (closeError) {
+    return new Error(
+      `${errorText(planError)} The close of Agent Substrate also failed: ${errorText(closeError)}. The start cannot prove the sandbox API is off, so check it with kubectl, then run kore platform up --environment local again.`,
+    );
+  }
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

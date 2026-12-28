@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
+import type { Runner } from "../runtime/index.js";
 import { startAgentSubstrateOnUp } from "./substrate-up.js";
 import {
-  digestImage,
   fakeCluster,
   fixedClock,
   renderedChartWithoutSetup,
@@ -125,8 +125,31 @@ describe("startAgentSubstrateOnUp when the plan cannot be read", () => {
   });
 });
 
+describe("startAgentSubstrateOnUp when the close also fails after a plan error", () => {
+  test("names both the plan error and the close error, and the rerun", async () => {
+    const cluster = fakeCluster({ ...opened, rendered: "key: [unclosed" });
+    const refusingClose: Runner = {
+      run: (command, args, options) =>
+        command === "helm" &&
+        args.includes("upgrade") &&
+        args.includes("kore-agent-substrate")
+          ? Promise.reject(new Error("helm refused the close"))
+          : cluster.runner.run(command, args, options),
+    };
+
+    await expect(
+      startAgentSubstrateOnUp(upRepository(), refusingClose, {
+        files: cluster.files,
+        clock: fixedClock,
+      }),
+    ).rejects.toThrow(
+      /did not render.*close of Agent Substrate also failed: helm refused the close.*kore platform up --environment local again/s,
+    );
+  });
+});
+
 describe("startAgentSubstrateOnUp with a golden build needed", () => {
-  test("opens only kore-agent-substrate with the digest-pinned setup image, records and verifies while open, and writes the marker last", async () => {
+  test("opens only kore-agent-substrate with no setup image of its own, records and verifies while open, and writes the marker last", async () => {
     const cluster = fakeCluster({
       ledgerReads: [[], ["s3://b/atespaces/a/tags/new"]],
     });
@@ -142,7 +165,6 @@ describe("startAgentSubstrateOnUp with a golden build needed", () => {
     expect(JSON.parse(openRelease ?? "")).toEqual({
       store: { substrateWrites: true },
       apiServer: { bootstrapOwners: [substrateSetupOwner] },
-      setup: { image: digestImage },
     });
     const sandboxFiles = cluster.writes
       .filter(([path]) => path.endsWith("substrate-sandbox-api.json"))

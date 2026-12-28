@@ -6,11 +6,6 @@ import type { SubstrateFiles } from "./substrate-apply.js";
 import type { GoldenClock } from "./substrate-golden.js";
 
 export const root = "/repo";
-export const approvedImage =
-  "ghcr.io/corekraft/agent-runtime/service:0.1.0_f45ba4277f87@sha256:" +
-  "b".repeat(64);
-export const digestImage =
-  "ghcr.io/corekraft/agent-runtime/service@sha256:" + "b".repeat(64);
 export const renderedChart = [
   `apiVersion: v1
 kind: ConfigMap
@@ -272,9 +267,6 @@ export function upRepository(
           namespace: "agent-runtime--nonprod",
         }),
       ],
-    },
-    approved: {
-      images: [{ name: "agent-runtime-service", image: approvedImage }],
     },
   } as unknown as Repository;
 }

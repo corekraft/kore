@@ -49,5 +49,5 @@ async function renderSubstrate(
       ...envOption(helmEnv(repository, component)),
     },
   );
-  return renderedSubstrate(stdout);
+  return await renderedSubstrate(stdout);
 }

@@ -91,6 +91,18 @@ describe("kubectlGoldenMarker", () => {
     ).resolves.toBeUndefined();
   });
 
+  test("refuses a marker that is not JSON, and gives the delete command with its context and the rerun", async () => {
+    const runner = answering({
+      [markerCommand]: { stdout: "not json" },
+    });
+
+    await expect(
+      kubectlGoldenMarker({ runner, kubeContext: context }),
+    ).rejects.toThrow(
+      /not JSON.*kubectl --context k3d-kore-local delete configmap kore-local-golden-build --namespace ate-system.*kore platform up --environment local again/s,
+    );
+  });
+
   test("reads the template name from the marker ConfigMap", async () => {
     const runner = answering({
       [markerCommand]: {
@@ -212,6 +224,48 @@ describe("kubectlGoldenJobs runs a Job", () => {
 
     await expect(golden.runCronJob("golden-digest-record")).rejects.toThrow(
       /golden-digest-record-0.*cron-ns.*neither completed nor failed/s,
+    );
+  });
+});
+
+describe("kubectlGoldenJobs refuses a malformed run", () => {
+  test("refuses a run whose before list is not JSON, and gives the delete command with its context and the rerun", async () => {
+    const runner = answering({
+      [`kubectl --context ${context} get configmap kore-local-golden-run -n ate-system -o json`]:
+        {
+          stdout: JSON.stringify({
+            data: { templateName: template, before: "not json" },
+          }),
+        },
+    });
+    const golden = kubectlGoldenJobs(
+      { runner, kubeContext: context },
+      namespaces,
+      clock(),
+    );
+
+    await expect(golden.readRun()).rejects.toThrow(
+      /before list that is not JSON.*kubectl --context k3d-kore-local delete configmap kore-local-golden-run --namespace ate-system.*kore platform up --environment local again/s,
+    );
+  });
+
+  test("refuses a run whose before list is not a list of URIs, and gives the delete command with its context and the rerun", async () => {
+    const runner = answering({
+      [`kubectl --context ${context} get configmap kore-local-golden-run -n ate-system -o json`]:
+        {
+          stdout: JSON.stringify({
+            data: { templateName: template, before: '"s3://b/one"' },
+          }),
+        },
+    });
+    const golden = kubectlGoldenJobs(
+      { runner, kubeContext: context },
+      namespaces,
+      clock(),
+    );
+
+    await expect(golden.readRun()).rejects.toThrow(
+      /no before list of snapshot URIs.*kubectl --context k3d-kore-local delete configmap kore-local-golden-run --namespace ate-system.*kore platform up --environment local again/s,
     );
   });
 });

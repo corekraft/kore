@@ -15,14 +15,12 @@ import {
 } from "./substrate-start.js";
 
 const root = "/repo";
-const image =
-  "ghcr.io/corekraft/agent-runtime/agent-runtime-service@sha256:" +
-  "a".repeat(64);
 const closed: SubstrateSettings = {
   storeWrites: false,
   bootstrapOwners: ["kore-no-bootstrap-owner"],
   sandboxApi: true,
 };
+const closedOff: SubstrateSettings = { ...closed, sandboxApi: false };
 const opened: SubstrateSettings = {
   storeWrites: true,
   bootstrapOwners: [substrateSetupOwner],
@@ -85,30 +83,34 @@ function apply(overrides: Partial<SubstrateApply> = {}) {
     reads: { runner, kubeContext: "k3d-kore-local" },
     files,
     serviceNamespace: "agent-runtime--nonprod",
-    setupImage: () => image,
+    configured: closedOff,
     ...overrides,
   };
   return { ...deps, runner, files };
 }
 
+function helmDescriptions(deps: ReturnType<typeof apply>): string[] {
+  return deps.runner.run.mock.calls
+    .filter(([command]) => command === "helm")
+    .map(([, args]) => {
+      const list = args as string[];
+      return list[list.indexOf("--description") + 1] ?? "";
+    });
+}
+
 describe("substrateReleaseValuesFile", () => {
-  test("names the store writes, the setup owner and the digest-pinned setup image when the setup owner is opened", () => {
-    expect(JSON.parse(substrateReleaseValuesFile(opened, () => image))).toEqual(
-      {
-        store: { substrateWrites: true },
-        apiServer: { bootstrapOwners: [substrateSetupOwner] },
-        setup: { image },
-      },
-    );
+  test("names the store writes and the setup owner when the setup owner is opened, and no setup image", () => {
+    expect(JSON.parse(substrateReleaseValuesFile(opened))).toEqual({
+      store: { substrateWrites: true },
+      apiServer: { bootstrapOwners: [substrateSetupOwner] },
+    });
   });
 
-  test("names no setup image when the owners are closed", () => {
-    expect(JSON.parse(substrateReleaseValuesFile(closed, () => image))).toEqual(
-      {
-        store: { substrateWrites: false },
-        apiServer: { bootstrapOwners: ["kore-no-bootstrap-owner"] },
-      },
-    );
+  test("names the closed store and the closed owner when the owners are closed", () => {
+    expect(JSON.parse(substrateReleaseValuesFile(closed))).toEqual({
+      store: { substrateWrites: false },
+      apiServer: { bootstrapOwners: ["kore-no-bootstrap-owner"] },
+    });
   });
 });
 
@@ -125,7 +127,7 @@ describe("applySubstrateSettings", () => {
       command.startsWith("helm "),
     );
     expect(helmCommands[0]).toMatch(
-      /^helm upgrade --install kore-agent-substrate .*--values \/repo\/\.kore\/tmp\/substrate-release\.json --description kore desired-state sha256:/,
+      /^helm upgrade --install kore-agent-substrate .*--values \/repo\/\.kore\/tmp\/substrate-release\.json --description kore substrate values sha256:/,
     );
     expect(helmCommands[1]).toMatch(
       /^helm upgrade --install kore-agent-runtime .*--values \/repo\/\.kore\/tmp\/substrate-sandbox-api\.json --description kore desired-state sha256:/,
@@ -134,25 +136,63 @@ describe("applySubstrateSettings", () => {
       "kubectl --context k3d-kore-local rollout status deployment/agent-runtime -n agent-runtime--nonprod --timeout=600s",
     );
   });
+});
 
-  test("gives each upgrade the description reconcile computes for its release, so the next platform up sees no drift", async () => {
+describe("applySubstrateSettings descriptions", () => {
+  test("gives both upgrades the description reconcile computes when their values are the configured ones, so the next platform up sees no drift", async () => {
     const deps = apply();
 
-    await applySubstrateSettings(deps, opened);
+    await applySubstrateSettings(deps, closedOff);
 
     const [substrate, service] = deps.repository.catalog.components;
-    const descriptions = deps.runner.run.mock.calls
-      .filter(([command]) => command === "helm")
-      .map(([, args]) => {
-        const list = args as string[];
-        return list[list.indexOf("--description") + 1];
-      });
-    expect(descriptions).toEqual([
+    expect(helmDescriptions(deps)).toEqual([
       desiredFingerprint(deps.repository, substrate!, {}),
       desiredFingerprint(deps.repository, service!, {}),
     ]);
   });
 
+  test("gives the opened release a description reconcile does not compute, so the next reconcile re-applies the closed values", async () => {
+    const deps = apply();
+
+    await applySubstrateSettings(deps, opened);
+
+    const [substrate] = deps.repository.catalog.components;
+    const [substrateDescription] = helmDescriptions(deps);
+    expect(substrateDescription).toMatch(/^kore substrate values sha256:/);
+    expect(substrateDescription).not.toBe(
+      desiredFingerprint(deps.repository, substrate!, {}),
+    );
+  });
+
+  test("gives the sandbox API release a description reconcile does not compute when the sandbox API is turned on against a configured off", async () => {
+    const deps = apply({ configured: closedOff });
+
+    await applySubstrateSettings(deps, { ...closedOff, sandboxApi: true });
+
+    const [substrate, service] = deps.repository.catalog.components;
+    const [substrateDescription, serviceDescription] = helmDescriptions(deps);
+    expect(substrateDescription).toBe(
+      desiredFingerprint(deps.repository, substrate!, {}),
+    );
+    expect(serviceDescription).not.toBe(
+      desiredFingerprint(deps.repository, service!, {}),
+    );
+  });
+
+  test("keeps the desired description for the sandbox API release when the sandbox API is off, even against a configured on, so the next reconcile never turns it on", async () => {
+    const deps = apply({ configured: { ...closedOff, sandboxApi: true } });
+
+    await applySubstrateSettings(deps, closedOff);
+
+    const [, service] = deps.repository.catalog.components;
+    const [, serviceDescription] = helmDescriptions(deps);
+    expect(serviceDescription).toBe(
+      desiredFingerprint(deps.repository, service!, {}),
+    );
+  });
+});
+
+describe("applySubstrateSettings values and refusals", () => {
   test("writes the sandbox API off in its own values file while the store is opened", async () => {
     const deps = apply();
 
@@ -177,7 +217,9 @@ describe("applySubstrateSettings", () => {
     await expect(applySubstrateSettings(deps, opened)).rejects.toThrow(
       "helm refused the release",
     );
-    expect(deps.runner.run).toHaveBeenCalledTimes(1);
+    expect(
+      deps.runner.run.mock.calls.filter(([command]) => command === "helm"),
+    ).toHaveLength(1);
   });
 
   test("refuses a catalog with no kore-agent-substrate component, and names the catalog file", async () => {

@@ -60,20 +60,27 @@ export async function goldenNeedsBuild(
   return goldenBuildNeeded(await ports.readMarker(), templateName);
 }
 
-export function parseGoldenMarker(text: string): GoldenMarker {
+function markerFix(kubeContext: string): string {
+  return `Delete the marker with kubectl --context ${kubeContext} delete configmap ${goldenMarkerName} --namespace ${goldenMarkerNamespace}, then run kore platform up --environment local again.`;
+}
+
+export function parseGoldenMarker(
+  text: string,
+  kubeContext: string,
+): GoldenMarker {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch (error) {
     throw new Error(
-      `The ConfigMap ${goldenMarkerName} in ${goldenMarkerNamespace} is not JSON (${String(error)}). Read it with kubectl --context k3d-kore-local --namespace ${goldenMarkerNamespace} get configmap ${goldenMarkerName} -o json.`,
+      `The ConfigMap ${goldenMarkerName} in ${goldenMarkerNamespace} is not JSON (${String(error)}). ${markerFix(kubeContext)}`,
     );
   }
   const templateName = (parsed as { data?: { templateName?: unknown } })?.data
     ?.templateName;
   if (typeof templateName !== "string" || !templatePattern.test(templateName)) {
     throw new Error(
-      `The ConfigMap ${goldenMarkerName} in ${goldenMarkerNamespace} has data.templateName ${JSON.stringify(templateName)}, and it must be sandbox-<12 hexadecimal characters>. Read it with kubectl --context k3d-kore-local --namespace ${goldenMarkerNamespace} get configmap ${goldenMarkerName} -o json.`,
+      `The ConfigMap ${goldenMarkerName} in ${goldenMarkerNamespace} has data.templateName ${JSON.stringify(templateName)}, and it must be sandbox-<12 hexadecimal characters>. ${markerFix(kubeContext)}`,
     );
   }
   return { templateName };
@@ -149,5 +156,5 @@ export async function kubectlGoldenMarker(
     }
     throw error;
   }
-  return parseGoldenMarker(text);
+  return parseGoldenMarker(text, reads.kubeContext);
 }

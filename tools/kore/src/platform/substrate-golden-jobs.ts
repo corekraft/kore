@@ -57,7 +57,7 @@ function runAndMarker(
         }
         throw error;
       }
-      return parseRun(map.data);
+      return parseRun(map.data, reads.kubeContext);
     },
     async writeRun(run) {
       await replaceConfigMap(reads, goldenRunName, [
@@ -171,13 +171,20 @@ function parseLedger(text: string, namespace: string): string[] {
   });
 }
 
-function parseRun(data: Record<string, string> | undefined): GoldenRun {
+function runFix(kubeContext: string): string {
+  return `Delete the run with kubectl --context ${kubeContext} delete configmap ${goldenRunName} --namespace ${goldenMarkerNamespace}, then run kore platform up --environment local again.`;
+}
+
+function parseRun(
+  data: Record<string, string> | undefined,
+  kubeContext: string,
+): GoldenRun {
   let before: unknown;
   try {
     before = JSON.parse(data?.before ?? "null");
   } catch (error) {
     throw new Error(
-      `The ConfigMap ${goldenRunName} in ${goldenMarkerNamespace} has a before list that is not JSON (${String(error)}). Delete the ConfigMap with kubectl delete configmap ${goldenRunName} --namespace ${goldenMarkerNamespace}, then run the golden build again.`,
+      `The ConfigMap ${goldenRunName} in ${goldenMarkerNamespace} has a before list that is not JSON (${String(error)}). ${runFix(kubeContext)}`,
     );
   }
   if (
@@ -185,7 +192,7 @@ function parseRun(data: Record<string, string> | undefined): GoldenRun {
     !before.every((uri) => typeof uri === "string")
   ) {
     throw new Error(
-      `The ConfigMap ${goldenRunName} in ${goldenMarkerNamespace} has no before list of snapshot URIs. Delete the ConfigMap with kubectl delete configmap ${goldenRunName} --namespace ${goldenMarkerNamespace}, then run the golden build again.`,
+      `The ConfigMap ${goldenRunName} in ${goldenMarkerNamespace} has no before list of snapshot URIs. ${runFix(kubeContext)}`,
     );
   }
   return { templateName: data?.templateName ?? "", before: before as string[] };

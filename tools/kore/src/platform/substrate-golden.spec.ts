@@ -69,32 +69,42 @@ describe("goldenNeedsBuild reads the marker before it decides", () => {
   });
 });
 
+const deleteMarker =
+  "kubectl --context k3d-kore-local delete configmap kore-local-golden-build --namespace ate-system";
+
 describe("parseGoldenMarker", () => {
   test("reads the template name from the marker ConfigMap", () => {
     const text = JSON.stringify({
       data: { templateName: template },
     });
 
-    expect(parseGoldenMarker(text)).toEqual({ templateName: template });
+    expect(parseGoldenMarker(text, "k3d-kore-local")).toEqual({
+      templateName: template,
+    });
   });
 
-  test("refuses a marker with no template name, and names the ConfigMap", () => {
-    expect(() => parseGoldenMarker(JSON.stringify({ data: {} }))).toThrow(
-      /kore-local-golden-build.*templateName/s,
+  test("refuses a marker with no template name, and gives the delete command with its context and namespace and the rerun", () => {
+    expect(() =>
+      parseGoldenMarker(JSON.stringify({ data: {} }), "k3d-kore-local"),
+    ).toThrow(
+      new RegExp(
+        `kore-local-golden-build.*templateName.*${deleteMarker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.*kore platform up --environment local`,
+        "s",
+      ),
     );
   });
 
   test("refuses a template name that is not sandbox and twelve hex characters", () => {
     const text = JSON.stringify({ data: { templateName: "sandbox-xyz" } });
 
-    expect(() => parseGoldenMarker(text)).toThrow(
-      /sandbox-xyz.*sandbox-<12 hexadecimal characters>/s,
+    expect(() => parseGoldenMarker(text, "k3d-kore-local")).toThrow(
+      /sandbox-xyz.*sandbox-<12 hexadecimal characters>.*kore platform up --environment local/s,
     );
   });
 
-  test("refuses text that is not JSON, and names the ConfigMap", () => {
-    expect(() => parseGoldenMarker("not json")).toThrow(
-      /kore-local-golden-build.*not JSON/s,
+  test("refuses text that is not JSON, and gives the delete command with its context and namespace and the rerun", () => {
+    expect(() => parseGoldenMarker("not json", "k3d-kore-local")).toThrow(
+      /kore-local-golden-build.*not JSON.*kubectl --context k3d-kore-local delete configmap kore-local-golden-build --namespace ate-system.*kore platform up --environment local/s,
     );
   });
 });

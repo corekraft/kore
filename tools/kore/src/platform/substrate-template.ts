@@ -1,5 +1,8 @@
-import { parseAllDocuments } from "yaml";
+import { loadYaml } from "../config/index.js";
 import type { GoldenNamespaces } from "./substrate-golden.js";
+
+const missingYamlPackage =
+  "Cannot read the rendered chart of Agent Substrate: the package yaml is not installed. Elsewhere, run npm ci in tools/kore, then run the command again.";
 
 export interface RenderedSubstrate {
   templateName: string;
@@ -18,8 +21,10 @@ const ledgerName = "golden-snapshot-digests";
 const recordCronJobName = "golden-digest-record";
 const templatePattern = /^sandbox-[0-9a-f]{12}$/;
 
-export function renderedSubstrate(manifests: string): RenderedSubstrate {
-  const items = parseManifests(manifests);
+export async function renderedSubstrate(
+  manifests: string,
+): Promise<RenderedSubstrate> {
+  const items = await parseManifests(manifests);
   const setup = findManifest(items, "ConfigMap", setupConfigMapName);
   if (setup === undefined) {
     throw new Error(
@@ -35,7 +40,8 @@ export function renderedSubstrate(manifests: string): RenderedSubstrate {
   };
 }
 
-function parseManifests(manifests: string): Manifest[] {
+async function parseManifests(manifests: string): Promise<Manifest[]> {
+  const { parseAllDocuments } = await loadYaml(missingYamlPackage);
   const documents = parseAllDocuments(manifests);
   const broken = documents.find((document) => document.errors.length > 0);
   if (broken !== undefined) {

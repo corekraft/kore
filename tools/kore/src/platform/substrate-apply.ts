@@ -11,7 +11,7 @@ import {
   waitForServiceRollout,
 } from "./substrate-settings.js";
 import {
-  substrateSetupOwner,
+  substrateClosedOwner,
   type SubstrateSettings,
 } from "./substrate-start.js";
 
@@ -34,7 +34,7 @@ export interface SubstrateApply {
   reads: ClusterReads;
   files: SubstrateFiles;
   serviceNamespace: string;
-  setupImage: () => string;
+  configured: SubstrateSettings;
 }
 
 export function catalogComponent(
@@ -54,16 +54,19 @@ export function catalogComponent(
 
 export function substrateReleaseValuesFile(
   settings: SubstrateSettings,
-  setupImage: () => string,
 ): string {
-  const values: Record<string, unknown> = {
+  return JSON.stringify({
     store: { substrateWrites: settings.storeWrites },
     apiServer: { bootstrapOwners: [...settings.bootstrapOwners] },
-  };
-  if (settings.bootstrapOwners.includes(substrateSetupOwner)) {
-    values.setup = { image: setupImage() };
-  }
-  return JSON.stringify(values);
+  });
+}
+
+function substrateValuesAreConfigured(settings: SubstrateSettings): boolean {
+  return (
+    !settings.storeWrites &&
+    settings.bootstrapOwners.length === 1 &&
+    settings.bootstrapOwners[0] === substrateClosedOwner
+  );
 }
 
 export async function applySubstrateSettings(
@@ -78,23 +81,25 @@ export async function applySubstrateSettings(
     "tmp",
     "substrate-release.json",
   );
-  apply.files.write(
-    releaseFile,
-    substrateReleaseValuesFile(settings, apply.setupImage),
-  );
-  await upgradeWithValues(
-    apply.repository,
-    apply.runner,
-    substrate,
-    releaseFile,
-  );
+  const releaseText = substrateReleaseValuesFile(settings);
+  apply.files.write(releaseFile, releaseText);
+  await upgradeWithValues(apply.repository, apply.runner, substrate, {
+    path: releaseFile,
+    text: releaseText,
+    current: substrateValuesAreConfigured(settings),
+  });
   const flagFile = join(
     apply.repository.root,
     ".kore",
     "tmp",
     "substrate-sandbox-api.json",
   );
-  apply.files.write(flagFile, sandboxApiValuesFile(settings.sandboxApi));
-  await upgradeWithValues(apply.repository, apply.runner, service, flagFile);
+  const flagText = sandboxApiValuesFile(settings.sandboxApi);
+  apply.files.write(flagFile, flagText);
+  await upgradeWithValues(apply.repository, apply.runner, service, {
+    path: flagFile,
+    text: flagText,
+    current: !settings.sandboxApi || apply.configured.sandboxApi,
+  });
   await waitForServiceRollout(apply.reads, apply.serviceNamespace);
 }

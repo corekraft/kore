@@ -7,7 +7,7 @@ import {
   type SubstrateFiles,
 } from "./substrate-apply.js";
 import type { GoldenClock } from "./substrate-golden.js";
-import { serviceImage, serviceNamespace } from "./substrate-service.js";
+import { serviceNamespace } from "./substrate-service.js";
 import { configuredSandboxApi } from "./substrate-settings.js";
 import {
   substrateClosedOwner,
@@ -27,6 +27,7 @@ export function applyFor(
   repository: Repository,
   reads: ClusterReads,
   files: SubstrateFiles,
+  configured: SubstrateSettings,
 ): SubstrateApply {
   return {
     repository,
@@ -34,8 +35,7 @@ export function applyFor(
     reads,
     files,
     serviceNamespace: serviceNamespace(repository.catalog),
-    setupImage: () =>
-      serviceImage({ images: repository.approved?.images ?? [] }),
+    configured,
   };
 }
 
