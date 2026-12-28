@@ -190,6 +190,18 @@ private fun Layout.factoryTotals(
     }
 }
 
+private fun leftOutRefusal(
+    json: JsonNode,
+    name: String,
+    errors: MutableList<String>,
+) {
+    json.get(name)?.let {
+        if (!(it.isInt && it.intValue() >= 1)) {
+            errors += "snapshot.$name is $it. It must be a whole number of 1 or more."
+        }
+    }
+}
+
 private class Layout(
     val runAddressFields: List<String>,
     private val placesOnly: Boolean,
@@ -224,21 +236,12 @@ private class Layout(
         }
         each(json.get("services"), "snapshot.services") { node, path -> service(node, path) }
         each(json.get("lanes"), "snapshot.lanes") { node, path -> lane(node, path) }
-        json.get("laneSubjectsLeftOut")?.let {
-            if (!(it.isInt && it.intValue() >= 1)) {
-                errors +=
-                    "snapshot.laneSubjectsLeftOut is $it. It must be a whole number of 1 or more."
-            }
-        }
+        leftOutRefusal(json, "laneSubjectsLeftOut", errors)
         each(json.get("laneSubjects"), "snapshot.laneSubjects") { node, path ->
             fields(node, path, laneSubjectFields, optional = laneSubjectOptionalFields)
         }
         json.get("factory")?.let { factory(it, "snapshot.factory") }
-        json.get("lanesLeftOut")?.let {
-            if (!(it.isInt && it.intValue() >= 1)) {
-                errors += "snapshot.lanesLeftOut is $it. It must be a whole number of 1 or more."
-            }
-        }
+        leftOutRefusal(json, "lanesLeftOut", errors)
         val mandatesFrom = errors.size
         Mandates(this, mandateValues).section(json.get("mandates"))
         if (mandateValues) markFieldInvalid(errors, mandatesFrom)

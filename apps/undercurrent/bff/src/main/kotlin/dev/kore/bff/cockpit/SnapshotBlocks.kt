@@ -118,33 +118,6 @@ object SnapshotBlocks {
         if (fitting < records.size) put(LEFT_OUT_FIELD, records.size - fitting)
     }
 
-    private fun countThatFits(
-        emptyBytes: Int,
-        laneBytes: List<Int>,
-        leftOutField: String,
-    ): Int {
-        val withCommas = laneBytes.runningReduce { total, bytes -> total + 1 + bytes }
-        val allFit = emptyBytes + (withCommas.lastOrNull() ?: 0) <= ANSWER_BYTE_CAP
-        return if (allFit) {
-            laneBytes.size
-        } else {
-            withCommas
-                .withIndex()
-                .takeWhile { (index, bytes) ->
-                    emptyBytes + bytes + leftOutBytes(leftOutField, laneBytes.size - index - 1) <=
-                        ANSWER_BYTE_CAP
-                }
-                .size
-        }
-    }
-
-    private fun leftOutBytes(
-        field: String,
-        count: Int,
-    ): Int = ",\"$field\":$count".length
-
-    private fun bytesOf(node: JsonNode): Int = MAPPER.writeValueAsBytes(node).size
-
     private fun laneNode(
         lane: LatestRecord,
         asOf: Instant,
@@ -164,3 +137,30 @@ object SnapshotBlocks {
         asOf: Instant,
     ): ObjectNode = (record.body as ObjectNode).deepCopy().put("asOf", asOf.toString())
 }
+
+private fun countThatFits(
+    emptyBytes: Int,
+    laneBytes: List<Int>,
+    leftOutField: String,
+): Int {
+    val withCommas = laneBytes.runningReduce { total, bytes -> total + 1 + bytes }
+    val allFit = emptyBytes + (withCommas.lastOrNull() ?: 0) <= ANSWER_BYTE_CAP
+    return if (allFit) {
+        laneBytes.size
+    } else {
+        withCommas
+            .withIndex()
+            .takeWhile { (index, bytes) ->
+                emptyBytes + bytes + leftOutBytes(leftOutField, laneBytes.size - index - 1) <=
+                    ANSWER_BYTE_CAP
+            }
+            .size
+    }
+}
+
+private fun leftOutBytes(
+    field: String,
+    count: Int,
+): Int = ",\"$field\":$count".length
+
+private fun bytesOf(node: JsonNode): Int = MAPPER.writeValueAsBytes(node).size

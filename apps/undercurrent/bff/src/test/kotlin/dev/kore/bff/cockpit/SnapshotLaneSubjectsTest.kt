@@ -24,7 +24,7 @@ private const val AGENT_RUNTIME_TICKET = "https://github.com/corekraft/kore/issu
 private const val STORED_AT = "2026-12-28T09:00:00Z"
 private const val PLAN_KEY = "undercurrent:plan:01JZ8Q3K5M7N9P2R4T6V8W0X2B"
 
-private val PLAN_BODY =
+private const val PLAN_BODY =
     """{"service":"undercurrent","purpose":"ship","source":{"file":"plan.md","version":"1"},""" +
         """"stepKeys":[]}"""
 
@@ -234,7 +234,8 @@ class SnapshotLaneSubjectsTest :
             }
 
             it(
-                "keeps the answer inside 65536 bytes when the hand-posted lanes fill the cap, and still counts each lane subject"
+                "keeps the answer inside 65536 bytes when the hand-posted lanes fill the cap, " +
+                    "and still counts each lane subject"
             ) {
                 val records =
                     listOf(

@@ -27,10 +27,13 @@ data class SubjectRefusal(
         get() = pointer.substringAfterLast('/')
 
     private fun itemLimitFix(): String? {
-        if (rule != "maxItems" || lastName != "items") return null
         val list = pointer.substringBeforeLast('/').substringAfterLast('/')
-        val limit = itemLimits[list] ?: return null
-        return "Send at most $limit items in the $list list."
+        val limit = itemLimits[list]
+        return if (rule == "maxItems" && lastName == "items" && limit != null) {
+            "Send at most $limit items in the $list list."
+        } else {
+            null
+        }
     }
 
     private fun itemTitleFix(): String? =
@@ -183,9 +186,7 @@ private fun hidesText(text: String): Boolean =
         leaksOwnerOrNamedToken(text) ||
         TextRules.brokenRulesOf(text, "lane-subject").isNotEmpty()
 
-private class SubjectWalk {
-    val refusals = mutableListOf<SubjectRefusal>()
-
+private class SubjectWalk : ValueChecks() {
     fun body(node: JsonNode) {
         if (!fields(node, "", bodyFields, optionalBodyFields)) return
         field(node, "", "schemaVersion") { value, pointer ->
@@ -332,8 +333,12 @@ private class SubjectWalk {
     ) {
         if (node.has(name)) check(node.get(name), "$pointer/$name")
     }
+}
 
-    private fun text(
+private open class ValueChecks {
+    val refusals = mutableListOf<SubjectRefusal>()
+
+    protected fun text(
         value: JsonNode,
         pointer: String,
         min: Int,
@@ -355,7 +360,7 @@ private class SubjectWalk {
         }
     }
 
-    private fun shape(
+    protected fun shape(
         value: JsonNode,
         pointer: String,
         valid: (String) -> Boolean,
@@ -367,14 +372,14 @@ private class SubjectWalk {
         }
     }
 
-    private fun redacted(
+    protected fun redacted(
         value: JsonNode,
         pointer: String,
     ) {
         if (value.isString && hidesText(value.stringValue())) refuse(pointer, "redaction")
     }
 
-    private fun word(
+    protected fun word(
         value: JsonNode,
         pointer: String,
         words: Set<String>,
@@ -382,7 +387,7 @@ private class SubjectWalk {
         if (!value.isString || value.stringValue() !in words) refuse(pointer, "enum")
     }
 
-    private fun count(
+    protected fun count(
         value: JsonNode,
         pointer: String,
     ) {
@@ -393,7 +398,7 @@ private class SubjectWalk {
         }
     }
 
-    private fun refuse(
+    protected fun refuse(
         pointer: String,
         rule: String,
     ) {

@@ -542,9 +542,9 @@ private const val UTC_TIME_FIX = "Send a UTC time that ends in Z, such as 2026-1
 private const val TOTAL_FIX =
     "Send total, the whole number of 0 or more that the source holds. Send 0 when it holds none."
 private const val ITEMS_TYPE_FIX = "Send items as a JSON array."
-private val itemJson =
+private const val ITEM_JSON =
     """{"title":"Ship the lane row","link":"https://github.com/corekraft/kore/issues/8708"}"""
-private val blockerJson =
+private const val BLOCKER_JSON =
     """{"title":"Waiting","link":"https://github.com/corekraft/kore/issues/6791",""" +
         """"blockerLink":"https://github.com/corekraft/kore/issues/6791","blockerProduct":"agent-runtime"}"""
 
@@ -552,7 +552,7 @@ private fun ObjectNode.withItems(
     list: String,
     count: Int,
 ): ObjectNode {
-    val template = mapper.readTree(if (list == "blockers") blockerJson else itemJson)
+    val template = mapper.readTree(if (list == "blockers") BLOCKER_JSON else ITEM_JSON)
     val items = mapper.createArrayNode()
     repeat(count) { items.add(template) }
     val holder = mapper.createObjectNode()
