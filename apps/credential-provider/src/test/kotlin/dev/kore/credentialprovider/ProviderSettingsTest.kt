@@ -1,7 +1,10 @@
 package dev.kore.credentialprovider
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import java.time.Duration
@@ -134,31 +137,69 @@ class ProviderSettingsTest {
     }
 
     @Test
-    fun `refuses an OpenBao address with no http or https scheme, and names the variable`() {
+    fun `refuses an OpenBao address with no http or https scheme, names the variable, and does not repeat the address`() {
+        val value = "openbao.example:8200"
         val failure = assertThrows(IllegalArgumentException::class.java) {
-            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "openbao:8200"))
+            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to value))
         }
 
         assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_ADDRESS))
         assertEquals(true, failure.message!!.contains("http"))
+        assertFalse(failure.message!!.contains(value), failure.message)
     }
 
     @Test
-    fun `refuses an OpenBao address that is not an address, and names the variable`() {
+    fun `refuses an OpenBao address that does not parse, names the variable, and keeps the value and the parse failure out of the error`() {
+        val value = "http://[not-an-address"
         val failure = assertThrows(IllegalArgumentException::class.java) {
-            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "http://[not-an-address"))
+            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to value))
         }
 
         assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_ADDRESS))
+        assertFalse(failure.message!!.contains("not-an-address"), failure.message)
+        assertNull(failure.cause)
     }
 
     @Test
-    fun `refuses a plain http OpenBao address, and names the setting that chooses it`() {
+    fun `refuses a plain http OpenBao address, names the setting that chooses it, and does not repeat the address`() {
+        val value = "http://openbao.example:8200"
         val failure = assertThrows(IllegalArgumentException::class.java) {
-            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "http://openbao:8200"))
+            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to value))
         }
 
         assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_ALLOW_HTTP))
+        assertFalse(failure.message!!.contains(value), failure.message)
+    }
+
+    @Test
+    fun `refuses an OpenBao address with user information, and names the variable without repeating the user or the password`() {
+        val user = "fake-" + "user"
+        val password = "not-a-real-" + "password"
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(
+                env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "https://$user:$password@openbao.example:8200"),
+            )
+        }
+
+        assertTrue(failure.message!!.contains(ProviderSettings.OPENBAO_ADDRESS), failure.message)
+        assertTrue(failure.message!!.contains("user information"), failure.message)
+        assertFalse(failure.message!!.contains(password), failure.message)
+        assertFalse(failure.message!!.contains(user), failure.message)
+    }
+
+    @Test
+    fun `refuses a Grants address with user information when the provider starts, and does not repeat it`() {
+        val user = "fake-" + "user"
+        val password = "not-a-real-" + "password"
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(
+                env(projectedToken) + (GrantsSettings.URL to "https://$user:$password@grants.example:8080"),
+            )
+        }
+
+        assertTrue(failure.message!!.contains(GrantsSettings.URL), failure.message)
+        assertFalse(failure.message!!.contains(password), failure.message)
+        assertFalse(failure.message!!.contains(user), failure.message)
     }
 
     @Test
