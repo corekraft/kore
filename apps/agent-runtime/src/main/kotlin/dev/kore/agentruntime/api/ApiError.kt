@@ -10,6 +10,8 @@ import dev.kore.agentruntime.work.SourceTooLarge
 import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.WorkBusy
+import dev.kore.agentruntime.work.WorkFilesRefused
+import dev.kore.agentruntime.work.WorkTicketTaken
 import dev.kore.agentruntime.work.WorkNoResult
 import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkRecordUnreadable
@@ -91,6 +93,11 @@ private const val WORK_SECRET_NEXT = "The service found a secret in the result o
     "End the agent sandbox, then end the session in the account settings."
 private const val WORK_BUSY_NEXT = "Each agent sandbox takes one ticket, and this agent sandbox already has one. " +
     "Start the new ticket in a new agent sandbox."
+private const val WORK_BUSY_FURTHER_NEXT = "The ticket before this one in this agent sandbox is not finished, or its checked " +
+    "result is not taken yet. Wait until its work ends, take its result with GET .../work/result, then send this ticket again. " +
+    "A refused or failed ticket has no result to take, so start a new agent sandbox for this ticket."
+private const val WORK_TAKEN_NEXT = "The result of this ticket was already taken in this agent sandbox, so the service starts no work for it again. " +
+    "Send the call with a new ticket number, then send the call again."
 private const val WORK_REFUSED_CLAUDE_NEXT = "Nothing runs. Claude Code must wait at an empty input line in ~/work. " +
     "Attach, bring it there, then send the same call again."
 private const val WORK_REFUSED_SOURCE_NEXT = "Nothing runs. The relay refuses the source of the ticket, " +
@@ -104,6 +111,10 @@ private const val WORK_SOURCE_NEXT = "The source of the ticket could not be read
 private const val WORK_SOURCE_SIZE_NEXT = "The source of the ticket is too large for the agent sandbox: " +
     "docs/ of main is over a limit of 1200 files, 2 MiB in one file or 12 MiB in total. " +
     "A smaller ticket does not fix it. The owner of agent-runtime raises the limit or docs/ gets smaller."
+private const val WORK_SOURCE_SIZE_FILES_NEXT = "The source of the ticket is too large for the agent sandbox. " +
+    "The docs of main and the files of the section Files count together against a limit of 1200 files, 2 MiB in one file " +
+    "and 12 MiB in total. If your ticket has a section Files, name fewer or smaller files and send it again. " +
+    "Else the owner of agent-runtime raises the limit or docs/ gets smaller."
 private const val WORK_RELAY_NEXT = "The relay to the agent sandbox failed, and the work may have started. " +
     "Send the same call again: it reads the state of the work and starts no second work. " +
     "If it fails again, ask the owner of agent-runtime; the service log names the cause."
@@ -304,7 +315,15 @@ class ApiErrors {
 
     @ExceptionHandler
     fun workBusy(error: WorkBusy): ResponseEntity<ApiError> =
-        refuse(HttpStatus.CONFLICT, "WORK_BUSY", error, emptyMap(), message = WORK_BUSY_NEXT)
+        refuse(HttpStatus.CONFLICT, "WORK_BUSY", error, emptyMap(), message = if (error.furtherTicket) WORK_BUSY_FURTHER_NEXT else WORK_BUSY_NEXT)
+
+    @ExceptionHandler
+    fun workTicketTaken(error: WorkTicketTaken): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_TAKEN", error, emptyMap(), message = WORK_TAKEN_NEXT)
+
+    @ExceptionHandler
+    fun workFilesRefused(error: WorkFilesRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_FILES", error, emptyMap())
 
     @ExceptionHandler
     fun workRefused(error: WorkRefused): ResponseEntity<ApiError> =
@@ -334,7 +353,13 @@ class ApiErrors {
 
     @ExceptionHandler
     fun sourceTooLarge(error: SourceTooLarge): ResponseEntity<ApiError> =
-        refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_SOURCE_SIZE", error, emptyMap(), message = WORK_SOURCE_SIZE_NEXT)
+        refuse(
+            HttpStatus.UNPROCESSABLE_CONTENT,
+            "WORK_SOURCE_SIZE",
+            error,
+            emptyMap(),
+            message = if (error.files) WORK_SOURCE_SIZE_FILES_NEXT else WORK_SOURCE_SIZE_NEXT,
+        )
 
     @ExceptionHandler
     fun relayFailed(error: RelayFailed): ResponseEntity<ApiError> =
