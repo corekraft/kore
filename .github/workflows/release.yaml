@@ -91,6 +91,29 @@ jobs:
       - name: Run the signing workflow at the new tag
         run: gh workflow run release.yaml --ref "refs/tags/$TAG"
 
+  release-checks:
+    needs: release-please
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release-checks
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Start the checks of the open release pull request on its head
+        run: bash .github/scripts/start-release-checks.sh
+
   guard:
     if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest

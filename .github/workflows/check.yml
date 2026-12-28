@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -25,6 +26,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Resolve the range of the change
+        id: range
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: bash .github/scripts/resolve-check-range.sh
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
@@ -38,8 +49,8 @@ jobs:
         run: mise run harness-build
       - name: Typecheck, lint and related unit tests
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ steps.range.outputs.base }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
           KORE_CI_CHECK: "true"
         run: |
           files="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA")"
@@ -50,8 +61,8 @@ jobs:
           printf '%s\n' "$files" | xargs -d '\n' mise run test-related
       - name: Type-aware lint of each changed package
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ steps.range.outputs.base }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
         run: |
           on="$(node --input-type=module -e 'import { readTypeAwareLintInCi } from "./tools/kore/.husky/type-aware-lint-flag.mjs"; process.stdout.write(String(readTypeAwareLintInCi(process.cwd())))')"
           if [ "$on" != "true" ]; then
@@ -67,8 +78,8 @@ jobs:
           fi
       - name: Audit unit spec mocks
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ steps.range.outputs.base }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
         run: mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"
       - name: Audit code comments
         run: mise run lint:comments
@@ -89,6 +100,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Resolve the range of the change
+        id: range
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: bash .github/scripts/resolve-check-range.sh
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
@@ -96,8 +117,8 @@ jobs:
           cache: true
       - name: Security and quality scans
         env:
-          SCAN_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          SCAN_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SCAN_PR_BASE_SHA: ${{ steps.range.outputs.range == 'true' && steps.range.outputs.base || '' }}
+          SCAN_PR_HEAD_SHA: ${{ steps.range.outputs.range == 'true' && steps.range.outputs.head || '' }}
         run: mise run scan
       - name: Install CLI dependencies
         run: npm ci --prefix tools/kore
@@ -127,13 +148,23 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - id: filter
+      - name: Resolve the range of the change
+        id: range
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: bash .github/scripts/resolve-check-range.sh
+      - id: filter
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+          BASE_SHA: ${{ steps.range.outputs.base }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
         run: |
-          if [ "$EVENT_NAME" != pull_request ]; then
+          if [ "$RANGE" != true ]; then
             {
               echo "flag_service=true"
               echo "barrel_rule=true"
@@ -649,6 +680,17 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Refuse a dispatch on a branch that check does not run on
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: main
+          RELEASE_BRANCH: release-please--branches--main
+        run: |
+          if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF_NAME" != "$DEFAULT_BRANCH" ] && [ "$REF_NAME" != "$RELEASE_BRANCH" ]; then
+            echo "::error::check runs on a dispatch only on $DEFAULT_BRANCH and on $RELEASE_BRANCH, and this dispatch is on $REF_NAME. Dispatch check on one of those two branches, or open a pull request from $REF_NAME so its pull_request run posts the check." >&2
+            exit 1
+          fi
       - name: Fail unless every check job passed
         env:
           NEEDS: ${{ toJSON(needs) }}
