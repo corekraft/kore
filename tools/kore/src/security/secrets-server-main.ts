@@ -48,7 +48,9 @@ const productionDeps: EntryDeps = {
     new URL("./secrets-api.openapi.json", import.meta.url),
   ),
   serve: (port, listener) => {
-    createServer(listener).listen(port, "0.0.0.0");
+    createServer((request, response) => {
+      void listener(request, response);
+    }).listen(port, "0.0.0.0");
   },
 };
 
