@@ -632,7 +632,14 @@ class SandboxService(
             val id = candidate.spec.id
             try {
                 locked(sandboxLocks, id) {
-                    stillLost(suborg, id)?.let { if (neverRan(it)) drop(it) else endAtOnce(merged(it), EndReason.LOST) }
+                    stillLost(suborg, id)?.let {
+                        if (neverRan(it)) {
+                            reports?.sandboxChanged(it.copy(state = SandboxState.GONE))
+                            drop(it)
+                        } else {
+                            endAtOnce(merged(it), EndReason.LOST)
+                        }
+                    }
                 }
             } catch (failed: SandboxActionFailed) {
                 finishedLater(id, failed)

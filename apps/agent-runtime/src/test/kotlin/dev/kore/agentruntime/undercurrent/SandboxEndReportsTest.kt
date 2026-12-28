@@ -59,11 +59,13 @@ class SandboxEndReportsTest {
     private class ActingCluster(private val inner: FakeSandboxCluster) : SandboxCluster by inner, SandboxActions {
         var fault: ActorFault? = null
         var lostNow = false
+        var unfinishedNow = false
         var deletesToFail = 0
 
         override fun fault(id: String): ActorFault? = fault
 
-        override fun lost(suborg: String): List<SandboxRecord> = if (lostNow) inner.list(suborg) else emptyList()
+        override fun lost(suborg: String): List<SandboxRecord> =
+            if (lostNow) inner.list(suborg).map { it.copy(unfinished = unfinishedNow) } else emptyList()
 
         override fun delete(id: String) {
             if (deletesToFail > 0) {
@@ -116,6 +118,17 @@ class SandboxEndReportsTest {
     fun `a lost agent sandbox reports ended, and nothing after it`() {
         start()
         cluster.lostNow = true
+
+        service.endLost("factory")
+
+        assertNothingAfterEnded()
+    }
+
+    @Test
+    fun `a lost agent sandbox that never ran reports ended, and nothing after it`() {
+        start()
+        cluster.lostNow = true
+        cluster.unfinishedNow = true
 
         service.endLost("factory")
 
