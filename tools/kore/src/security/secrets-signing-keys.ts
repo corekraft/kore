@@ -82,8 +82,9 @@ export function signingKeysFor(
         now - cached.loadedAt < keyCacheMilliseconds
       ) {
         const reason = error instanceof Error ? error.message : String(error);
+        const keysTime = new Date(cached.loadedAt).toISOString();
         deps.log(
-          `The second read of the Keycloak keys failed. ${reason} The keys of the last good read stay in use.`,
+          `The second read of the Keycloak keys failed. ${reason} The keys of ${keysTime} stay in use.`,
         );
         return cached.keys;
       }
