@@ -26,6 +26,7 @@ vi.mock("./commands-local.js", () => ({
   registryCommand: vi.fn(),
   signerCommand: vi.fn(),
   secretsCommand: vi.fn(),
+  openBootstrapCommand: vi.fn(),
   trustCommand: vi.fn(),
 }));
 vi.mock("./commands-read.js", () => ({

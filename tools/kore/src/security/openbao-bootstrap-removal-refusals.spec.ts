@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import { removeOpenBaoBootstrapLogin } from "./openbao-bootstrap-removal.js";
 import {
   networkMessage,
-  refusedMessage,
   repository,
   runnerWith,
   serverErrorMessage,
@@ -36,13 +35,13 @@ describe("removeOpenBaoBootstrapLogin refusals", () => {
 
   test("refuses to start the removal when the old token cannot read the sanitized state before the disable", async () => {
     const { runner } = runnerWith({
-      before_code: "2",
-      before_message: refusedMessage,
+      sanitized_code: "2",
+      sanitized_message: networkMessage,
     });
 
     await expect(
       removeOpenBaoBootstrapLogin(repository("k3d-kore-local"), runner),
-    ).rejects.toThrow(/before the disable is not a proof/);
+    ).rejects.toThrow(/sanitized is not a proof.*connection refused/);
   });
 
   test("no answer to the second login ends red, because it is not a proof", async () => {

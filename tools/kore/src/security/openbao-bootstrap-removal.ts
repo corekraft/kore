@@ -20,19 +20,20 @@ import {
 } from "./openbao-bootstrap-removal-states.js";
 
 const audience = "openbao-bootstrap";
-const ordinaryRole = "kore-credential-provider";
+export const ordinaryRole = "kore-credential-provider";
 const ordinaryAccount = "credential-provider";
 const ordinaryNamespace = "kore-credential-provider";
 const ordinaryAudience = "openbao";
 const recoveryRunbook =
   "docs/domains/secrets/runbooks/set-up-openbao-after-the-bootstrap-policy-expires.md";
+const policyEndedMessage = `The bootstrap policy has ended, 8 hours after the setup. The setup works. The mount \`bootstrap\` stays, and its login has no right any more. The recovery shares can remove it, as [the runbook](${recoveryRunbook}) says. Do not install again. Nothing is removed by this run.`;
 
 export interface BootstrapRemovalOutcome {
   status: "removed" | "not-removed-by-this-run";
   message: string;
 }
 
-function kubeContextOf(repository: Repository): string {
+export function kubeContextOf(repository: Repository): string {
   const context = repository.environment.kubeContext;
   if (!context) {
     throw new Error(
@@ -56,16 +57,21 @@ function requireLogin(states: States): "ok" | "login-denied" {
   throw notAProof("The bootstrap login", states.get("login_message"));
 }
 
-function requireSanitizedReadBeforeDisable(states: States): void {
-  const what =
-    "The old token read of sys/config/state/sanitized before the disable";
-  const before = stateOf(states, "before_code");
-  if (before === undefined) {
-    throw noAnswer(what);
+function requirePolicyLive(states: States): void {
+  const sanitized = stateOf(states, "sanitized_code");
+  if (sanitized === undefined) {
+    throw noAnswer("The read of sys/config/state/sanitized");
   }
-  if (before !== "0") {
-    throw notAProof(what, states.get("before_message"));
+  if (sanitized === "0") {
+    return;
   }
+  if (isDenied(states.get("sanitized_message"))) {
+    throw new Error(policyEndedMessage);
+  }
+  throw notAProof(
+    "The read of sys/config/state/sanitized",
+    states.get("sanitized_message"),
+  );
 }
 
 function requireMountDisabled(states: States): void {
@@ -77,9 +83,7 @@ function requireMountDisabled(states: States): void {
     return;
   }
   if (isDenied(states.get("mount_message"))) {
-    throw new Error(
-      `The login cannot disable the mount, most likely because its policy has ended after 8 hours, so the login cannot remove the mount. Set OpenBao up by the recovery share way in [the runbook](${recoveryRunbook}).`,
-    );
+    throw new Error(policyEndedMessage);
   }
   throw notAProof("The mount disable", states.get("mount_message"));
 }
@@ -131,7 +135,7 @@ function readRemoval(states: States): "removed" | "login-denied" {
   if (requireLogin(states) === "login-denied") {
     return "login-denied";
   }
-  requireSanitizedReadBeforeDisable(states);
+  requirePolicyLive(states);
   requireMountDisabled(states);
   requireSealReads(states);
   requireOldTokenRefused(states);
@@ -139,10 +143,10 @@ function readRemoval(states: States): "removed" | "login-denied" {
   return "removed";
 }
 
-async function ordinaryLoginReading(
+export async function ordinaryStates(
   context: string,
   runner: Runner,
-): Promise<BootstrapRemovalOutcome> {
+): Promise<States> {
   const token = await createToken(
     context,
     {
@@ -153,12 +157,14 @@ async function ordinaryLoginReading(
     },
     runner,
   );
-  const states = await runInPod(
-    context,
-    ordinaryScript(ordinaryRole),
-    token,
-    runner,
-  );
+  return await runInPod(context, ordinaryScript(ordinaryRole), token, runner);
+}
+
+async function ordinaryLoginReading(
+  context: string,
+  runner: Runner,
+): Promise<BootstrapRemovalOutcome> {
+  const states = await ordinaryStates(context, runner);
   if (stateOf(states, "ordinary_code") !== "0") {
     throw new Error(
       `The bootstrap login gets 403, and the ordinary login as the role ${ordinaryRole} fails: ${states.get("ordinary_message") ?? "no answer"}. The setup is not in its normal state. Set OpenBao up by the recovery share way in [the runbook](${recoveryRunbook}), then run platform up again.`,

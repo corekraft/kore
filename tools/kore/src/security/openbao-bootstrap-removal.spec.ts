@@ -14,7 +14,7 @@ describe("removeOpenBaoBootstrapLogin", () => {
 
     const script = execScript(run);
     const loginAt = script.indexOf("login_code");
-    const beforeAt = script.indexOf("before_code");
+    const beforeAt = script.indexOf("sanitized_code");
     const disableAt = script.indexOf("auth disable bootstrap");
     const sealAt = script.indexOf("seal_code");
     const secondAt = script.indexOf("second_code");
