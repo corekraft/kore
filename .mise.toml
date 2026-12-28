@@ -59,8 +59,7 @@ run = [
 ]
 
 [tasks.test-kore-shard]
-description = "Run one shard of the tools/kore unit tests and its budget check, as one CI shard job of full.yml and check.yml sets it: KORE_UNIT_SHARD names the shard, such as 1/2, and KORE_UNIT_REPORT its report. Four workers, as the CI shard jobs set"
-env = { KORE_TEST_WORKERS = "4" }
+description = "Run one shard of the tools/kore unit tests and its budget check, as one CI shard job of full.yml and check.yml sets it: KORE_UNIT_SHARD names the shard, such as 1/2, and KORE_UNIT_REPORT its report"
 run = [
   "npm --prefix tools/kore run build",
   "npm --prefix tools/kore run test:unit:shard",

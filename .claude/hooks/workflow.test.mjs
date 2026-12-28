@@ -356,6 +356,18 @@ test("check.yml runs the Gradle job when a change touches only apps/agent-runtim
   );
 });
 
+test("the test-kore-shard task leaves KORE_TEST_WORKERS to its CI job, so the test_workers input of full.yml reaches the shard", () => {
+  const task = readFileSync(join(root, ".mise.toml"), "utf8").match(
+    /^\[tasks\.test-kore-shard\]\n([\s\S]*?)(?=^\[|(?![\s\S]))/m,
+  );
+  assert.ok(task, ".mise.toml has no task test-kore-shard");
+  assert.doesNotMatch(
+    task[1],
+    /KORE_TEST_WORKERS/,
+    "the task test-kore-shard sets KORE_TEST_WORKERS in its env, and a task env overrides the job env, so the test_workers input of full.yml does not reach the shard. Delete the env line of the task",
+  );
+});
+
 const mergeStep = "      - name: Merge origin/main into the branch\n";
 
 const fullJob = (name) =>
