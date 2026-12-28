@@ -12,6 +12,12 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.core.oidc.OidcIdToken
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser
 
+private const val SIGN_IN_TEST_TEXT =
+    "This session belongs to a sign-in test user, which only reads. Sign in with another user name to write."
+
+private const val NO_USER_NAME_TEXT =
+    "This session carries no `preferred_username`, so it only reads. To write, give the client the `profile` scope, then sign in again."
+
 private fun flagsWith(on: Boolean): FlagStates = mockk {
     every { onNames() } returns if (on) setOf(SIGNIN_TEST_READ_ONLY_FLAG) else emptySet()
 }
@@ -60,28 +66,55 @@ class SigninTestWritesTest :
             }
         }
 
-        describe("the sign-in test writes") {
-            it("refuses a write from a signed-in sign-in test user while the flag is on") {
+        describe("the sign-in test write refusal text") {
+            it(
+                "answers a sign-in test user's session with the sign-in test refusal while the flag is on"
+            ) {
                 SigninTestWrites(flagsWith(on = true))
-                    .refuses(sessionOf("kore-signin-test-probe")) shouldBe true
+                    .refusalText(sessionOf("kore-signin-test-probe")) shouldBe SIGN_IN_TEST_TEXT
             }
 
-            it("refuses a write from a signed-in session with no user name while the flag is on") {
-                SigninTestWrites(flagsWith(on = true)).refuses(sessionOf(null)) shouldBe true
+            it(
+                "answers a sign-in test user's session in any letter case with the sign-in test refusal"
+            ) {
+                SigninTestWrites(flagsWith(on = true))
+                    .refusalText(sessionOf("Kore-Signin-Test-probe")) shouldBe SIGN_IN_TEST_TEXT
             }
 
-            it("lets a write from a sign-in test user through while the flag is off") {
+            it(
+                "answers a session with no user name with the no-user-name refusal while the flag is on"
+            ) {
+                SigninTestWrites(flagsWith(on = true))
+                    .refusalText(sessionOf(null)) shouldBe NO_USER_NAME_TEXT
+            }
+
+            it("answers a session with an empty or blank user name with the no-user-name refusal") {
+                SigninTestWrites(flagsWith(on = true))
+                    .refusalText(sessionOf("")) shouldBe NO_USER_NAME_TEXT
+                SigninTestWrites(flagsWith(on = true))
+                    .refusalText(sessionOf("   ")) shouldBe NO_USER_NAME_TEXT
+            }
+
+            it(
+                "lets a write from a sign-in test user through with no refusal while the flag is off"
+            ) {
                 SigninTestWrites(flagsWith(on = false))
-                    .refuses(sessionOf("kore-signin-test-probe")) shouldBe false
+                    .refusalText(sessionOf("kore-signin-test-probe")) shouldBe null
             }
 
-            it("lets a write from a session with another user name through while the flag is on") {
-                SigninTestWrites(flagsWith(on = true)).refuses(sessionOf("probe-alice")) shouldBe
-                    false
+            it(
+                "lets a write from a session with no user name through with no refusal while the flag is off"
+            ) {
+                SigninTestWrites(flagsWith(on = false)).refusalText(sessionOf(null)) shouldBe null
             }
 
-            it("lets a write with no session through while the flag is on") {
-                SigninTestWrites(flagsWith(on = true)).refuses(null) shouldBe false
+            it("lets a write from a session with another user name through with no refusal") {
+                SigninTestWrites(flagsWith(on = true))
+                    .refusalText(sessionOf("probe-alice")) shouldBe null
+            }
+
+            it("lets a write with no session through with no refusal while the flag is on") {
+                SigninTestWrites(flagsWith(on = true)).refusalText(null) shouldBe null
             }
         }
     })

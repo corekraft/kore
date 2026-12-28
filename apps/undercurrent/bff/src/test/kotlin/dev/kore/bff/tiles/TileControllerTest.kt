@@ -44,8 +44,8 @@ private fun snapshotAnswering(board: TileBoard): TileSnapshot = mockk {
     every { read() } returns board
 }
 
-private fun signinTestAnswering(refuses: Boolean): SigninTestWrites = mockk {
-    every { refuses(any()) } returns refuses
+private fun signinTestAnswering(refusal: String? = null): SigninTestWrites = mockk {
+    every { refusalText(any()) } returns refusal
 }
 
 private fun mockMvcFor(
@@ -54,7 +54,7 @@ private fun mockMvcFor(
     prober: ProberCredentialCheck = mockk(),
     probeLimit: ProbeWriteLimit = mockk(),
     snapshot: TileSnapshot = mockk(),
-    signinTest: SigninTestWrites = signinTestAnswering(refuses = false),
+    signinTest: SigninTestWrites = signinTestAnswering(),
 ): MockMvc {
     val controller = TileController(store, snapshot, signin, prober, probeLimit, signinTest)
     return MockMvcBuilders.standaloneSetup(controller).build()
@@ -444,7 +444,11 @@ class TileControllerTest :
                 val store = mockk<TileStore>()
 
                 val response =
-                    mockMvcFor(store, SIGNIN_ON, signinTest = signinTestAnswering(refuses = true))
+                    mockMvcFor(
+                            store,
+                            SIGNIN_ON,
+                            signinTest = signinTestAnswering(SIGNIN_TEST_REFUSAL),
+                        )
                         .writeTile(
                             RED_TILE,
                             writer = Principal { "kore-signin-test-probe" },
@@ -453,6 +457,22 @@ class TileControllerTest :
 
                 response.status shouldBe 403
                 response.contentAsString shouldContain "Sign in with another user name to write"
+                verify(exactly = 0) { store.append(any()) }
+            }
+
+            it("answers 403 with the error text that the sign-in test rule gives for the refusal") {
+                val store = mockk<TileStore>()
+
+                val response =
+                    mockMvcFor(
+                            store,
+                            SIGNIN_ON,
+                            signinTest = signinTestAnswering(SIGNIN_TEST_NO_USER_NAME_REFUSAL),
+                        )
+                        .writeTile(RED_TILE, writer = Principal { "" }, writeHeader = "1")
+
+                response.status shouldBe 403
+                response.contentAsString shouldContain SIGNIN_TEST_NO_USER_NAME_REFUSAL
                 verify(exactly = 0) { store.append(any()) }
             }
 
@@ -467,7 +487,7 @@ class TileControllerTest :
                             store,
                             SIGNIN_ON,
                             probeLimit = limit,
-                            signinTest = signinTestAnswering(refuses = true),
+                            signinTest = signinTestAnswering(SIGNIN_TEST_REFUSAL),
                         )
                         .writeTile(
                             cellBody(-1, -1),
@@ -485,7 +505,11 @@ class TileControllerTest :
                 val store = mockk<TileStore>()
 
                 val response =
-                    mockMvcFor(store, SIGNIN_ON, signinTest = signinTestAnswering(refuses = true))
+                    mockMvcFor(
+                            store,
+                            SIGNIN_ON,
+                            signinTest = signinTestAnswering(SIGNIN_TEST_REFUSAL),
+                        )
                         .writeTile(
                             "{",
                             writer = Principal { "kore-signin-test-probe" },
@@ -500,7 +524,7 @@ class TileControllerTest :
                 "leaves a bearer write to the prober's own check, whatever the sign-in test rule says"
             ) {
                 val store = storeAnswering(9L)
-                val rule = signinTestAnswering(refuses = true)
+                val rule = signinTestAnswering(SIGNIN_TEST_REFUSAL)
 
                 val response =
                     mockMvcFor(
@@ -512,7 +536,7 @@ class TileControllerTest :
                         .writeTile(RED_TILE, authorization = PROBER_AUTHORIZATION)
 
                 response.status shouldBe 201
-                verify(exactly = 0) { rule.refuses(any()) }
+                verify(exactly = 0) { rule.refusalText(any()) }
                 verify(exactly = 1) { store.append(RED) }
             }
         }

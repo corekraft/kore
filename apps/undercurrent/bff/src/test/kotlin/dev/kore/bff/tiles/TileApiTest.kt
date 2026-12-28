@@ -405,37 +405,51 @@ class TileApiSigninTestWriteRefusedTest :
                 context.get("/api/tiles").body() shouldBe before
             }
 
-            it("refuses a write from a session with no user name with 403") {
+            it(
+                "refuses a write from a session with no user name with 403 and the no-user-name error"
+            ) {
                 val cookie = context.signedInCookie()
 
-                context
-                    .postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
-                    .statusCode() shouldBe 403
+                val write =
+                    context.postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
+
+                write.statusCode() shouldBe 403
+                write.body() shouldBe
+                    """{"error":"This session carries no `preferred_username`, so it only reads. To write, give the client the `profile` scope, then sign in again."}"""
             }
 
-            it("refuses a write from a session with an empty user name with 403") {
+            it(
+                "refuses a write from a session with an empty user name with 403 and the no-user-name error"
+            ) {
                 val cookie = context.signedInCookie("")
 
-                context
-                    .postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
-                    .statusCode() shouldBe 403
+                val write =
+                    context.postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
+
+                write.statusCode() shouldBe 403
+                write.body() shouldBe
+                    """{"error":"This session carries no `preferred_username`, so it only reads. To write, give the client the `profile` scope, then sign in again."}"""
             }
 
             it("refuses a write from a session whose user name differs in letter case with 403") {
                 val cookie = context.signedInCookie("Kore-Signin-Test-probe")
 
-                context
-                    .postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
-                    .statusCode() shouldBe 403
+                val write =
+                    context.postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
+
+                write.statusCode() shouldBe 403
+                write.body() shouldBe
+                    """{"error":"This session belongs to a sign-in test user, which only reads. Sign in with another user name to write."}"""
             }
 
-            it("answers the refusal with an error that says how to write again") {
+            it("answers a sign-in test user's refusal with the sign-in test error text") {
                 val cookie = context.signedInCookie("kore-signin-test-probe")
 
                 val write =
                     context.postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
 
-                write.body() shouldContain "Sign in with another user name to write"
+                write.body() shouldBe
+                    """{"error":"This session belongs to a sign-in test user, which only reads. Sign in with another user name to write."}"""
             }
 
             it("writes from a session with another user name with 201, as before") {

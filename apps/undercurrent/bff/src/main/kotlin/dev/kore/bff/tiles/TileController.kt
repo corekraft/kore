@@ -61,8 +61,9 @@ class TileController(
         val signedIn = request.userPrincipal != null
         val writeHeader = request.getHeader(WRITE_HEADER)
         val unmarked = headerRefusal(signin, signedIn, writeHeader)
+        val signinTest = signinTestWrites.refusalText(request.userPrincipal)
         return when {
-            signinTestWrites.refuses(request.userPrincipal) -> signinTestRefusal()
+            signinTest != null -> signinTestRefusal(signinTest)
             unmarked != null -> ResponseEntity.status(unmarked).build<Any>()
             else -> tileWrite(body, signedIn, writeHeader)
         }
@@ -82,8 +83,8 @@ class TileController(
         }
     }
 
-    private fun signinTestRefusal(): ResponseEntity<ErrorResponse> =
-        ResponseEntity.status(HttpStatus.FORBIDDEN).body(ErrorResponse(SIGNIN_TEST_REFUSAL))
+    private fun signinTestRefusal(text: String): ResponseEntity<ErrorResponse> =
+        ResponseEntity.status(HttpStatus.FORBIDDEN).body(ErrorResponse(text))
 
     private fun probeLimited(): ResponseEntity<ErrorResponse> =
         ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
@@ -113,9 +114,15 @@ class TileController(
         }
         val signedIn = request.userPrincipal != null
         val unmarked = headerRefusal(signin, signedIn, request.getHeader(WRITE_HEADER))
+        val signinTest =
+            if (isBearer(authorization)) {
+                null
+            } else {
+                signinTestWrites.refusalText(request.userPrincipal)
+            }
         return when {
-            !isBearer(authorization) && signinTestWrites.refuses(request.userPrincipal) -> {
-                signinTestRefusal()
+            signinTest != null -> {
+                signinTestRefusal(signinTest)
             }
 
             unmarked != null -> {
