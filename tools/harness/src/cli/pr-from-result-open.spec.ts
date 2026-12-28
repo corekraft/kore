@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { CliDeps } from "../runtime/index.js";
+import type { CliDeps, CommandContext } from "../runtime/index.js";
 import {
   openAndWrite,
   printAlreadyOpen,
@@ -118,6 +118,17 @@ describe("the pull request that pr open opens", () => {
     expect(call.options["issue"]).toBe("9304");
     expect(call.options["body"]).toContain("Sandbox run: run-9304-a");
     expect(stdout).toHaveBeenCalledWith(`${URL}\n`);
+  });
+
+  it("runs pr open in the result worktree, and gives the review the main checkout as its root", async () => {
+    const { deps } = fakeDeps(
+      JSON.stringify([{ number: 88, url: URL, state: "OPEN" }]),
+    );
+    const ports = openPorts(0);
+    await openAndWrite(deps, ports, target);
+    const call = ports.openRun.mock.calls[0]?.[0] as CommandContext;
+    await expect(call.deps.root()).resolves.toBe(WORKTREE);
+    await expect(call.deps.reviewRoot?.()).resolves.toBe(ROOT);
   });
 
   it("refuses in one sentence when pr open refuses, and prints no URL", async () => {

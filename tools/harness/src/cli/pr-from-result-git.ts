@@ -69,7 +69,12 @@ export async function pullsOf(
     );
   }
   const pulls = jsonOf(listed.stdout, `gh pr list for ${branch} in ${repo}`);
-  return Array.isArray(pulls) ? (pulls as OpenPull[]) : [];
+  if (!Array.isArray(pulls)) {
+    throw new JudgeError(
+      `gh pr list for ${branch} in ${repo} printed JSON that is not a list, so no pull request was read; check gh auth status, then rerun.`,
+    );
+  }
+  return pulls as OpenPull[];
 }
 
 export async function ticketOf(
@@ -115,7 +120,10 @@ export async function ticketOf(
 export function patternOf(body: string): string {
   let pattern: string | undefined;
   try {
-    pattern = patternOfBody(body);
+    pattern = patternOfBody(
+      body,
+      "rerun `harness pr from-result` with the same arguments",
+    );
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new JudgeError(

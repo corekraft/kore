@@ -42,6 +42,12 @@ describe("the Safety pattern of the ticket body", () => {
       "The ticket has no Safety pattern line, so nothing was opened; add the line to the ticket on GitHub, then rerun.",
     );
   });
+
+  it("tells a from-result reader to rerun harness pr from-result for a Safety pattern line that names no pattern", () => {
+    expect(() => patternOf("Safety pattern: yolo\n")).toThrow(
+      'The Safety pattern of the ticket cannot be read, so nothing was opened; the reader says "the ticket\'s Safety pattern line names "yolo", which is not a safety pattern. Fix that line to one of no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction, expand-contract, or none, then rerun `harness pr from-result` with the same arguments.".',
+    );
+  });
 });
 
 describe("the base of a result, against origin main", () => {
@@ -101,6 +107,14 @@ describe("the pull requests of the ticket branch, in every state", () => {
 
     await expect(pullsOf({ run }, ROOT, REPO, BRANCH)).rejects.toThrow(
       "is not JSON, so nothing was opened",
+    );
+  });
+
+  it("refuses gh output that is JSON but not a list, and reads no pull request from it", async () => {
+    const { run } = runnerWith({ [PR_LIST]: ok('{"number":88}') });
+
+    await expect(pullsOf({ run }, ROOT, REPO, BRANCH)).rejects.toThrow(
+      `gh pr list for ${BRANCH} in ${REPO} printed JSON that is not a list, so no pull request was read; check gh auth status, then rerun.`,
     );
   });
 });

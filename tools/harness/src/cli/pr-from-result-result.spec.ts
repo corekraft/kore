@@ -117,6 +117,16 @@ describe("the facts of a result, read at its operand", () => {
   });
 });
 
+describe("the files list of a result, read at its operand", () => {
+  it("refuses a file that is null in the files list, with the refusal for a file with no string path", async () => {
+    await expect(
+      resultOf(resultWith(validResult({ files: [null] }))),
+    ).rejects.toThrow(
+      "A file in the result has no string path, so nothing was unpacked; give each file a string path, then rerun.",
+    );
+  });
+});
+
 describe("the changed paths that the command may print, in the allowed set", () => {
   const withPath = (path: string) => {
     const content = Buffer.from(CONTENT);

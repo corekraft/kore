@@ -1,10 +1,11 @@
-import { JudgeError } from "../judge/index.js";
+import { JudgeError, NONE } from "../judge/index.js";
 import type { CliDeps, CommandContext } from "../runtime/index.js";
 import { pullsOf, type TicketFacts } from "./pr-from-result-git.js";
 import type { ResultFacts } from "./pr-from-result-result.js";
 import {
   alreadyOpen,
   bodyOf,
+  openByHand,
   prOpenMissing,
   prOpenRefused,
   pullClosed,
@@ -13,6 +14,15 @@ import {
 
 export interface OpenPorts {
   openRun(context: CommandContext): Promise<number>;
+}
+
+const OPENED_BY_HAND: readonly string[] = ["expand-contract", NONE];
+
+export function openablePattern(pattern: string): string {
+  if (OPENED_BY_HAND.includes(pattern)) {
+    throw new JudgeError(openByHand(pattern));
+  }
+  return pattern;
 }
 
 export async function printAlreadyOpen(
@@ -67,7 +77,11 @@ export async function openAndWrite(
       body: bodyOf(result, ticket, sandboxRun),
     },
     lists: { run: [] },
-    deps: { ...deps, root: () => Promise.resolve(worktree) },
+    deps: {
+      ...deps,
+      root: () => Promise.resolve(worktree),
+      reviewRoot: () => Promise.resolve(root),
+    },
   });
   if (opened !== 0) {
     throw new JudgeError(prOpenRefused(branch));

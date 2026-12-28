@@ -46,10 +46,15 @@ describe("the changed files of a result, against the section Files of its ticket
     );
   });
 
-  it("names the first refused file, and checks no later file", async () => {
+  it("names the first refused file and not a later refused file", async () => {
     await expect(
-      check("- `docs/a.md`", ["docs/a.md", "docs/z.md"]),
-    ).rejects.toThrow(/docs\/z\.md/u);
+      check("- `docs/a.md`", ["docs/y.md", "docs/z.md"]),
+    ).rejects.toThrow(
+      "The changed file docs/y.md is not named by the section Files of the ticket, so nothing was unpacked; name it in the section Files or remove it from the result, then rerun.",
+    );
+    await expect(
+      check("- `docs/a.md`", ["docs/y.md", "docs/z.md"]),
+    ).rejects.not.toThrow("docs/z.md");
   });
 
   it("refuses a section Files entry that a fixed rule refuses, before any changed file is checked", async () => {

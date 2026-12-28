@@ -87,7 +87,7 @@ function factsOf(value: unknown): Omit<ResultFacts, "file"> {
       "The result has no files list, so nothing was unpacked; set files to the list of changed files, then rerun.",
     );
   }
-  const paths = files.map((entry) => (entry as { path?: unknown }).path);
+  const paths = files.map(pathOf);
   if (!paths.every((path): path is string => typeof path === "string")) {
     throw new JudgeError(
       "A file in the result has no string path, so nothing was unpacked; give each file a string path, then rerun.",
@@ -160,6 +160,12 @@ export function checkedDigest(
     );
   }
   return given;
+}
+
+function pathOf(entry: unknown): unknown {
+  return typeof entry === "object" && entry !== null
+    ? (entry as { path?: unknown }).path
+    : undefined;
 }
 
 function sumFileOf(entry: Record<string, unknown>): SumFile {

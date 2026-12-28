@@ -14,6 +14,7 @@ import {
 } from "./pr-from-result-kore.js";
 import {
   openAndWrite,
+  openablePattern,
   printAlreadyOpen,
   printStop,
   type OpenPorts,
@@ -48,7 +49,7 @@ export async function runFromResult(
   const digest = checkedDigest(result, context.options["digest"]);
   const ticket = await ticketOf(deps.runner, root, repo, result.ticket);
   checkedFiles(ticket.body, result.paths);
-  const pattern = patternOf(ticket.body);
+  const pattern = openablePattern(patternOf(ticket.body));
   await unpackIfNeeded(deps, {
     root,
     branch,

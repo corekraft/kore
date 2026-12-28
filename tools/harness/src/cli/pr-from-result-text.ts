@@ -5,6 +5,10 @@ export function said(message: string): string {
   return `"${message.trim().replace(/\s+/gu, " ")}"`;
 }
 
+export function openByHand(pattern: string): string {
+  return `The ticket's Safety pattern is ${pattern}, so harness pr from-result refuses it before anything is unpacked, committed or pushed; open that pull request by hand with \`harness pr open\`.`;
+}
+
 export function stopBeforeCommit(
   worktree: string,
   result: ResultFacts,

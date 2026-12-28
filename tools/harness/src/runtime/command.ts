@@ -14,6 +14,7 @@ export interface CliDeps {
   clock: Clock;
   fs: FileSystem;
   root(): Promise<string>;
+  reviewRoot?(): Promise<string>;
   ids: IdSource;
   random?: () => number;
   hostLoad?: HostLoad;

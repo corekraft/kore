@@ -37,7 +37,7 @@ export async function startReviewAtOpen(
       return undefined;
     }
     const { deps } = context;
-    const root = await deps.root();
+    const root = await (deps.reviewRoot?.() ?? deps.root());
     if (!(await deps.fs.exists(join(root, HARNESS)))) {
       return failed(`${HARNESS} is not built; run \`mise run harness-build\``);
     }

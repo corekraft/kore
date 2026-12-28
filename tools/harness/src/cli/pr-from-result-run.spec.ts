@@ -20,6 +20,7 @@ import {
   ISSUE_JSON,
   RELAY,
   SANDBOX_RUN,
+  TICKET_BODY,
   TICKET_URL,
   TITLE,
   unpacked,
@@ -114,6 +115,30 @@ it("refuses a changed file that the section Files of the ticket does not name, b
   expect(committed(h.runner.keys)).toBe(false);
   expect(pushed(h.runner.keys)).toBe(false);
 });
+
+it.each(["none", "expand-contract"])(
+  "refuses a ticket whose Safety pattern is %s before anything is unpacked, committed or pushed",
+  async (pattern) => {
+    const body = TICKET_BODY.replace("dark-launched", pattern);
+    const h = harness({
+      replies: {
+        [ISSUE_JSON]: ok(
+          JSON.stringify({ title: TITLE, url: TICKET_URL, body }),
+        ),
+      },
+    });
+    expect(await h.run()).toBe(1);
+    expect(h.err()).toBe(
+      "The ticket's Safety pattern is " +
+        `${pattern}, so harness pr from-result refuses it before anything is unpacked, committed or pushed; ` +
+        "open that pull request by hand with `harness pr open`.\n",
+    );
+    expect(unpacked(h.runner.keys)).toBe(false);
+    expect(committed(h.runner.keys)).toBe(false);
+    expect(pushed(h.runner.keys)).toBe(false);
+    expect(h.port.openRun).not.toHaveBeenCalled();
+  },
+);
 
 it("refuses a fake secret found in the diff, and leaves no branch, no commit and no push", async () => {
   const h = harness({
