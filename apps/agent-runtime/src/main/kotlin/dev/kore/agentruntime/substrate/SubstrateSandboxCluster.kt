@@ -3,6 +3,7 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.Refusal
 import dev.kore.agentruntime.grpcCodeOf
 import dev.kore.agentruntime.sandbox.ActorFault
+import dev.kore.agentruntime.sandbox.ActorNotListening
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.CommandResult
@@ -40,6 +41,8 @@ fun interface ActorChannel {
     fun install(actor: String, command: String): CommandResult = run(actor, command)
 
     fun awaitListening(actor: String) {}
+
+    fun awaitResumed(actor: String) {}
 
     fun terminal(
         actor: String,
@@ -90,6 +93,7 @@ class SubstrateSandboxCluster(
     private val settings: AgentRuntimeSettings.Substrate,
     private val records: SandboxRecordFiles,
     private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
+    private val resumeWaits: () -> Boolean = { false },
 ) : SandboxCluster, SandboxActions {
     private val log = LoggerFactory.getLogger(SubstrateSandboxCluster::class.java)
 
@@ -110,6 +114,21 @@ class SubstrateSandboxCluster(
     override fun resume(id: String) {
         confine(actorOf(id))
         change("resume", "start the actor", id)
+        if (resumeWaits()) awaitAfterResume(id)
+    }
+
+    private fun awaitAfterResume(id: String) {
+        try {
+            channel.awaitResumed(actorOf(id))
+        } catch (lost: SubstrateFailed) {
+            val said = "The agent sandbox did not take a connection after its resume."
+            throw ActorNotListening(
+                "$said ${lost.message}",
+                retry = lost.retry,
+                mayHaveRun = lost.mayHaveRun,
+                withoutOutput = "$said ${lost.withoutOutput}",
+            ).apply { addSuppressed(lost) }
+        }
     }
 
     override fun run(id: String, command: String): CommandResult {

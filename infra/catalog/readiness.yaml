@@ -235,6 +235,12 @@
         "components": ["kore-agent-sandbox-runtime-classes"]
       },
       {
+        "name": "signin-test-user",
+        "step": 11,
+        "capability": "shared-configuration",
+        "components": ["kore-signin-test-user"]
+      },
+      {
         "name": "agent-runtime-service",
         "step": 11,
         "capability": "controller",
