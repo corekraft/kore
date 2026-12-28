@@ -23,6 +23,11 @@ The image of apps/secrets-api, the image of apps/grants and the image of apps/cr
 
 This record covers these three images only. It gives no decision for another platform image.
 
+## Reasons
+
+- The images hold the compiled code of this repository, which is public, and public libraries: the npm registry for the Secrets API and Maven Central for Grants and the credential provider.
+- A private package needs a pull credential in each cluster that runs its image. The workload charts of this repository take that credential as `imagePullSecret`.
+
 ## Consequences
 
 - A public package cannot become private again. This choice cannot be undone.
@@ -30,9 +35,9 @@ This record covers these three images only. It gives no decision for another pla
 
 ## Before the first publish
 
-Each first publish of one of the three images needs this, before its push:
+Each first publish of one of the three images needs this:
 
-1. A clean secret scan of the exact image exists, and owner-main reads its result. The scan follows [The image workflow reads each file of an image for secrets before the push](0370-the-image-workflow-reads-each-file-of-an-image-for-secrets-before-the-push.md).
+1. Before the merge, owner-main reads a clean scan of an image from the exact head. The release then scans the bytes that it pushes. The scan follows [The image workflow reads each file of an image for secrets before the push](0370-the-image-workflow-reads-each-file-of-an-image-for-secrets-before-the-push.md).
 
 ## After the first push
 

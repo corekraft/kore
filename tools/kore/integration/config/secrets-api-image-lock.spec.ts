@@ -5,6 +5,10 @@ import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
 const JOB = "secrets-api-image";
+const BUILD = "build-secrets-api-image";
+const RELEASE_CHECK = "Refuse a release that already holds the lock file";
+const REGISTRY_CHECK = "Refuse a registry that already holds the tag";
+const PUSH = "Push each scanned image file with crane";
 
 async function releaseWorkflow(): Promise<string> {
   return readFile(
@@ -26,12 +30,18 @@ function permissionsOf(job: string): string {
   return /\n {4}permissions:\n(?: {6}.*\n)+/.exec(job)?.[0] ?? "";
 }
 
-function stepOf(job: string, name: string): string {
-  return (
-    job
-      .split(/\n(?= {6}- )/)
-      .find((step) => step.startsWith(`      - name: ${name}\n`)) ?? ""
+function steps(job: string): string[] {
+  return job.split(/\n(?= {6}- )/);
+}
+
+function stepPosition(job: string, name: string): number {
+  return steps(job).findIndex((step) =>
+    step.startsWith(`      - name: ${name}\n`),
   );
+}
+
+function stepOf(job: string, name: string): string {
+  return steps(job)[stepPosition(job, name)] ?? "";
 }
 
 function listedImages(job: string): string[] {
@@ -39,8 +49,8 @@ function listedImages(job: string): string[] {
   return [...list.matchAll(/"name": "([^"]+)"/g)].map((match) => match[1] ?? "");
 }
 
-test("the image job's list holds only secrets-api, and its entry gives the build context and the Dockerfile", async () => {
-  const job = jobText(await releaseWorkflow(), JOB);
+test("the build job's list holds only secrets-api, and its entry gives the build context and the Dockerfile", async () => {
+  const job = jobText(await releaseWorkflow(), BUILD);
   assert.deepEqual(listedImages(job), ["secrets-api"]);
   assert.match(
     job,
@@ -48,8 +58,8 @@ test("the image job's list holds only secrets-api, and its entry gives the build
   );
 });
 
-test("the list check reads a second entry that a copy of the job adds", async () => {
-  const job = jobText(await releaseWorkflow(), JOB);
+test("the list check reads a second entry that a copy of the build job adds", async () => {
+  const job = jobText(await releaseWorkflow(), BUILD);
   const copy = job.replace(
     `"dockerfile": "apps/secrets-api/Dockerfile"}`,
     `"dockerfile": "apps/secrets-api/Dockerfile"},\n          {"name": "grants", "context": "apps/grants", "dockerfile": "apps/grants/Dockerfile"}`,
@@ -57,13 +67,19 @@ test("the list check reads a second entry that a copy of the job adds", async ()
   assert.deepEqual(listedImages(copy), ["secrets-api", "grants"]);
 });
 
-test("the image job builds each image from its own context and Dockerfile, and saves it to the file that it scans", async () => {
-  const job = jobText(await releaseWorkflow(), JOB);
+test("the build job builds each image from its own context and Dockerfile, and saves it to the file that it scans", async () => {
+  const job = jobText(await releaseWorkflow(), BUILD);
   assert.match(job, /--file "\$dockerfile" \\\n/);
   assert.match(
     job,
     /--output "type=docker,dest=\$SCAN_DIR\/\$name\.tar" \\\n\s+"\$context"\n/,
   );
+});
+
+test("the build job that builds and scans holds contents read only, and no registry login", async () => {
+  const build = jobText(await releaseWorkflow(), BUILD);
+  assert.equal(permissionsOf(build), "\n    permissions:\n      contents: read\n");
+  assert.equal(stepOf(build, "Log in to the registry"), "");
 });
 
 test("the image job pushes each scanned file with crane, never the copy in the Docker daemon", async () => {
@@ -114,6 +130,63 @@ test("the image job takes the release job's condition, permissions, tag check an
   ]) {
     assert.notEqual(stepOf(release, name), "", `the release job has ${name}`);
     assert.equal(stepOf(job, name), stepOf(release, name));
+  }
+});
+
+test("the image job refuses a release that already holds the lock file, before it pushes", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const check = stepPosition(job, RELEASE_CHECK);
+  assert.ok(check >= 0, `the image job has the step ${RELEASE_CHECK}`);
+  assert.ok(check < stepPosition(job, PUSH), "the check comes before the push");
+  assert.match(
+    stepOf(job, RELEASE_CHECK),
+    /gh release view "\$TAG" --json assets[\s\S]*grep -qx secrets-api-image\.lock\.json[\s\S]*already holds secrets-api-image\.lock\.json/,
+  );
+});
+
+test("the image job refuses an unclear answer from the release, before it pushes", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  assert.ok(
+    stepPosition(job, RELEASE_CHECK) < stepPosition(job, PUSH),
+    "the check comes before the push",
+  );
+  assert.match(
+    stepOf(job, RELEASE_CHECK),
+    /if ! listing="\$\(gh release view[\s\S]*cannot read the assets of release \$TAG/,
+  );
+});
+
+test("the image job refuses a registry that already holds the tag, before it pushes", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const check = stepPosition(job, REGISTRY_CHECK);
+  assert.ok(check >= 0, `the image job has the step ${REGISTRY_CHECK}`);
+  assert.ok(check < stepPosition(job, PUSH), "the check comes before the push");
+  assert.match(
+    stepOf(job, REGISTRY_CHECK),
+    /crane digest "\$ref:\$TAG"[\s\S]*already names/,
+  );
+});
+
+test("the image job refuses an unclear answer from the registry, before it pushes", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  assert.ok(
+    stepPosition(job, REGISTRY_CHECK) < stepPosition(job, PUSH),
+    "the check comes before the push",
+  );
+  assert.match(
+    stepOf(job, REGISTRY_CHECK),
+    /grep -qiE 'not found[\s\S]*could not read \$ref:\$TAG/,
+  );
+});
+
+test("each refusal before the push names its fix", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  for (const name of [RELEASE_CHECK, REGISTRY_CHECK]) {
+    assert.match(
+      stepOf(job, name),
+      /Release a new tag to ship a new image[\s\S]*rerun the workflow|rerun the workflow[\s\S]*Release a new tag to ship a new image/,
+      `the step ${name} names the fix of each refusal`,
+    );
   }
 });
 
