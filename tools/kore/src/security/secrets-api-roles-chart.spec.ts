@@ -2,23 +2,49 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { expect, test } from "vitest";
 
 const root = new URL("../../../../", import.meta.url);
-const chartDirectory = "apps/secrets-api/charts/";
 const realValueAudience = "openbao-real-values";
 const anySuborgAudience = "openbao-any-suborg";
 
 const read = (path: string) => readFile(new URL(path, root), "utf8");
 
-async function chartText(): Promise<string> {
-  const names = await readdir(new URL(chartDirectory, root), {
-    recursive: true,
-  });
-  const files = [];
+async function isDirectory(path: string): Promise<boolean> {
+  try {
+    return (await stat(new URL(path, root))).isDirectory();
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return false;
+    }
+    throw error;
+  }
+}
+
+async function chartDirectories(): Promise<string[]> {
+  const directories = ["infra/charts/"];
+  for (const app of await readdir(new URL("apps/", root))) {
+    const directory = `apps/${app}/charts/`;
+    if (await isDirectory(directory)) {
+      directories.push(directory);
+    }
+  }
+  return directories;
+}
+
+async function chartFiles(directory: string): Promise<string[]> {
+  const names = await readdir(new URL(directory, root), { recursive: true });
+  const files: string[] = [];
   for (const name of names) {
-    const path = `${chartDirectory}${name}`;
+    const path = `${directory}${name}`;
     if ((await stat(new URL(path, root))).isFile()) {
       files.push(path);
     }
   }
+  return files;
+}
+
+async function chartText(): Promise<string> {
+  const files = (
+    await Promise.all((await chartDirectories()).map(chartFiles))
+  ).flat();
   expect(files.length).toBeGreaterThan(0);
   return (await Promise.all(files.map(read))).join("\n");
 }
@@ -44,12 +70,12 @@ test("the chart projects the audience openbao, and the stack's roles use only op
   expect(new Set(audiences)).toEqual(new Set(["openbao", realValueAudience]));
 });
 
-test("the chart mounts no token with a real-value or any-suborg audience, so the API cannot log in with those roles", async () => {
+test("no chart mounts a token with a real-value or any-suborg audience, so the API cannot log in with those roles", async () => {
   const text = await chartText();
   expect(text).not.toContain(realValueAudience);
   expect(text).not.toContain(anySuborgAudience);
 });
 
-test("no chart grants the API's account serviceaccounts/token", async () => {
+test("no chart in apps or infra grants any account serviceaccounts/token", async () => {
   expect(await chartText()).not.toContain("serviceaccounts/token");
 });
