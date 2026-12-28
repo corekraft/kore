@@ -18,7 +18,7 @@ data:
     AVAIL={{ required "availabilityUrl must be set to the cockpit availability call" .Values.availabilityUrl | quote }}
     WHOAMI={{ required "whoamiUrl must be set to a call that answers signed in or not" .Values.whoamiUrl | quote }}
     MARK={{ .Values.signedInMarker | quote }}
-    cat /etc/ssl/certs/ca-certificates.crt /local-ca/bundle.crt > /tmp/ca.crt || { echo "the CA bundles are not readable; no check runs"; exit 1; }
+    cat /etc/ssl/certs/ca-certificates.crt /local-ca/bundle.crt > /tmp/ca.crt || { echo "the CA bundles are not readable; no check runs. Check that the ConfigMap named in localCa.configMap holds bundle.crt and that the image has /etc/ssl/certs/ca-certificates.crt, then sync again."; exit 1; }
     CA=/tmp/ca.crt
     USERS=$API/apis/user.keycloak.m.crossplane.io/v1alpha1/namespaces/$NS/users
     SECRETS=$API/api/v1/namespaces/$NS/secrets
@@ -34,7 +34,7 @@ data:
     FLAGS=$API/api/v1/namespaces/$FLAGS_NS/configmaps/{{ required "flagsConfigMap must be set to the name of the ConfigMap that the Undercurrent workload writes, undercurrent-flags" .Values.flagsConfigMap }}
     code=$(kapi -X GET "$FLAGS")
     if [ "$code" != "200" ]; then
-      echo "the flag is unknown, so no User is made: HTTP $code from $FLAGS_NS/{{ .Values.flagsConfigMap }}"
+      echo "the flag is unknown, so no User is made: HTTP $code from $FLAGS_NS/{{ .Values.flagsConfigMap }}. A 404 means the ConfigMap is missing: check that Undercurrent runs in $FLAGS_NS and writes it. A 403 means the Role signin-test-flags-reader does not bind this Job: check the RoleBinding, then sync again. Any other code, 000 included, means the API server gave no usable answer: check the cluster, then rerun."
       exit 1
     fi
     if ! tr -d ' \n' < /tmp/kapi.out | grep -qF 'undercurrent.signin-test-read-only\":true'; then

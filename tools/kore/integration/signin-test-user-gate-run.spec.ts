@@ -11,6 +11,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+function cleanGitEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !name.startsWith("GIT_")) {
+      env[name] = value;
+    }
+  }
+  return env;
+}
+
 const template = new URL(
   "../../../infra/charts/signin-test-user/templates/user-config.yaml",
   import.meta.url,
@@ -54,10 +64,13 @@ function checkScript(): string {
   return dedented;
 }
 
+type FlagAnswer = "on" | "off" | "missing" | "forbidden";
+
 interface Run {
   calls: string[];
   status: number | null;
   output: string;
+  caFile: string;
 }
 
 function flagsBody(on: boolean): string {
@@ -67,7 +80,19 @@ function flagsBody(on: boolean): string {
   return JSON.stringify({ data: { "flags.json": inner } });
 }
 
-function run(flags: "on" | "off" | "missing"): Run {
+function flagsAnswer(flags: FlagAnswer): string {
+  switch (flags) {
+    case "missing":
+      return "    code=404; body='{}' ;;";
+    case "forbidden":
+      return "    code=403; body='{}' ;;";
+    case "on":
+    case "off":
+      return `    body='${flagsBody(flags === "on")}' ;;`;
+  }
+}
+
+function run(flags: FlagAnswer, options: { dropLocalCa?: boolean } = {}): Run {
   const dir = mkdtempSync(join(tmpdir(), "signin-gate-run-"));
   for (const sub of ["sa", "local-ca", "tmp", "bin"]) {
     mkdirSync(join(dir, sub));
@@ -83,7 +108,9 @@ function run(flags: "on" | "off" | "missing"): Run {
     .replaceAll("/etc/ssl/certs/ca-certificates.crt", join(dir, "system.crt"));
   writeFileSync(join(sa, "token"), "token");
   writeFileSync(join(sa, "ca.crt"), "api");
-  writeFileSync(join(dir, "local-ca", "bundle.crt"), "local");
+  if (!options.dropLocalCa) {
+    writeFileSync(join(dir, "local-ca", "bundle.crt"), "local");
+  }
   writeFileSync(join(dir, "system.crt"), "system");
   writeFileSync(join(dir, "check.sh"), script);
   const curl = [
@@ -98,9 +125,7 @@ function run(flags: "on" | "off" | "missing"): Run {
     "code=200; body=''",
     'case "$*" in',
     `  *configmaps/${values.flagsConfigMap}*)`,
-    flags === "missing"
-      ? "    code=404; body='{}' ;;"
-      : `    body='${flagsBody(flags === "on")}' ;;`,
+    flagsAnswer(flags),
     '  *"-X POST"*"/secrets"*) code=201 ;;',
     `  *"-X POST"*"/users"*) touch ${marker}; code=201 ;;`,
     `  *"-X DELETE"*"/users/"*) rm -f ${marker} ;;`,
@@ -117,7 +142,10 @@ function run(flags: "on" | "off" | "missing"): Run {
   chmodSync(join(dir, "bin", "curl"), 0o755);
   chmodSync(join(dir, "bin", "sleep"), 0o755);
   const result = spawnSync("sh", [join(dir, "check.sh")], {
-    env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}` },
+    env: {
+      ...cleanGitEnv(),
+      PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+    },
     encoding: "utf8",
   });
   const calls = existsSync(log)
@@ -127,11 +155,19 @@ function run(flags: "on" | "off" | "missing"): Run {
     calls,
     status: result.status,
     output: `${result.stdout}${result.stderr}`,
+    caFile: join(tmpDir, "ca.crt"),
   };
 }
 
 const writes = (calls: string[]) =>
   calls.filter((call) => /-X (POST|DELETE)/.test(call));
+
+const flagRead = (calls: string[]) =>
+  calls.findIndex((call) =>
+    call.includes(
+      `/namespaces/${values.flagsNamespace}/configmaps/${values.flagsConfigMap}`,
+    ),
+  );
 
 describe("the sign-in test user Job with the Undercurrent flag off", () => {
   it("stops with a failure that names the flag, and makes no User and no Secret", () => {
@@ -149,16 +185,36 @@ describe("the sign-in test user Job when the flag ConfigMap is missing", () => {
     const result = run("missing");
     expect(result.status).not.toBe(0);
     expect(result.output).toMatch(/the flag is unknown, so no User is made/);
+    expect(result.output).toMatch(/A 404 means the ConfigMap is missing/);
     expect(writes(result.calls)).toEqual([]);
   });
 });
 
-describe("the sign-in test user Job with the Undercurrent flag on", () => {
-  it("reads the flag before it makes the password Secret or the User", () => {
-    const result = run("on");
-    const read = result.calls.findIndex((call) =>
-      call.includes("configmaps/undercurrent-flags"),
+describe("the sign-in test user Job when the API refuses the flag read", () => {
+  it("stops with the HTTP code it got, and makes no write", () => {
+    const result = run("forbidden");
+    expect(result.status).not.toBe(0);
+    expect(result.output).toMatch(/the flag is unknown, so no User is made/);
+    expect(result.output).toMatch(/HTTP 403/);
+    expect(writes(result.calls)).toEqual([]);
+  });
+});
+
+describe("the sign-in test user Job when a CA bundle is missing", () => {
+  it("refuses to run before any call, rather than call without a certificate check", () => {
+    const result = run("on", { dropLocalCa: true });
+    expect(result.status).not.toBe(0);
+    expect(result.output).toMatch(
+      /the CA bundles are not readable; no check runs/,
     );
+    expect(result.calls).toEqual([]);
+  });
+});
+
+describe("the sign-in test user Job with the Undercurrent flag on", () => {
+  it("reads the one named flag ConfigMap before it makes the password Secret or the User", () => {
+    const result = run("on");
+    const read = flagRead(result.calls);
     const first = result.calls.findIndex((call) => /-X POST/.test(call));
     expect(read).toBeGreaterThanOrEqual(0);
     expect(first).toBeGreaterThan(read);
@@ -167,5 +223,16 @@ describe("the sign-in test user Job with the Undercurrent flag on", () => {
         (call) => call.includes("-X POST") && call.includes("/users"),
       ),
     ).toBe(true);
+  });
+
+  it("passes the joined CA file to every call to the app and to Keycloak", () => {
+    const result = run("on");
+    const external = result.calls.filter(
+      (call) => call.includes("app.test") || call.includes("keycloak.test"),
+    );
+    expect(external.length).toBeGreaterThan(0);
+    for (const call of external) {
+      expect(call).toContain(`--cacert ${result.caFile}`);
+    }
   });
 });
