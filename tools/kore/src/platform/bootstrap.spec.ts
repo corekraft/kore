@@ -272,11 +272,15 @@ test("a managed environment never writes the local signing key", async () => {
   expect(ensureLocalSigningPublicKey).not.toHaveBeenCalled();
 });
 
-test("a component that fails to reconcile stops bootstrap before the later steps", async () => {
+test("a component that fails to reconcile stops bootstrap before the later steps, after the early close has run", async () => {
   vi.mocked(bootstrapComponent).mockRejectedValueOnce(new Error("crd stuck"));
+  const afterClusterCheck = vi.fn(async () => {
+    order.push("early-close");
+  });
   await expect(
-    bootstrapControllers(local, fakeRunner().runner),
+    bootstrapControllers(local, fakeRunner().runner, { afterClusterCheck }),
   ).rejects.toThrow("crd stuck");
+  expect(order.slice(0, 2)).toEqual(["cluster", "early-close"]);
   expect(ensureLocalSigningPublicKey).not.toHaveBeenCalled();
 });
 
