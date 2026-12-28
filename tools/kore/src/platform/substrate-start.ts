@@ -34,12 +34,26 @@ export type ClosePorts = Pick<
   "applySettings" | "readClosedProof"
 >;
 
+export interface ProofClock {
+  now(): number;
+  sleep(milliseconds: number): Promise<void>;
+}
+
 export interface SubstrateStartInput {
   environment: Environment;
   needed: boolean;
   configuredSettings: SubstrateSettings;
   ports: SubstrateStartPorts;
+  clock?: ProofClock | undefined;
 }
+
+const proofClock: ProofClock = {
+  now: () => Date.now(),
+  sleep: (milliseconds) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds)),
+};
+const closedProofWaitMilliseconds = 60_000;
+const closedProofPollMilliseconds = 5_000;
 
 const conditionOrder: readonly SubstrateCondition[] = [
   "no actor has a sign-in",
@@ -58,7 +72,13 @@ export function substrateStartApplies(environment: Environment): boolean {
 export async function startSubstrate(
   input: SubstrateStartInput,
 ): Promise<void> {
-  const { environment, needed, configuredSettings, ports } = input;
+  const {
+    environment,
+    needed,
+    configuredSettings,
+    ports,
+    clock = proofClock,
+  } = input;
   if (!substrateStartApplies(environment)) {
     if (needed) {
       throw new Error(
@@ -67,28 +87,55 @@ export async function startSubstrate(
     }
     return;
   }
-  await recoverOrProve(ports, configuredSettings, needed);
   if (!needed) {
+    await recoverOrProve(ports, configuredSettings, clock);
     return;
   }
+  let sandboxApi = await proveClosedKeepingApi(ports, clock);
   const failures = await unmetConditions(ports);
   if (failures.length > 0) {
-    throw new Error(
-      `Agent Substrate on kore-local stays closed. These conditions are not true: ${failures.join("; ")}. Nothing was opened. Finish or stop the sign-ins and sandboxes, wait until no snapshot waits for an upload, then run kore platform up --environment local again.`,
-    );
+    throw conditionError(failures, sandboxApi);
+  }
+  if (sandboxApi) {
+    await ports.applySettings(closedWith(false));
+    sandboxApi = false;
+  }
+  const rechecked = await unmetConditions(ports);
+  if (rechecked.length > 0) {
+    throw conditionError(rechecked, sandboxApi);
   }
   const workFailure = await openForWork(ports);
-  await closeAfterWork(ports, workFailure);
+  await closeAfterWork(ports, workFailure, clock);
   await ports.verify();
   await ports.applySettings(closedWith(configuredSettings.sandboxApi));
+}
+
+function conditionError(failures: string[], sandboxApi: boolean): Error {
+  return new Error(
+    `Agent Substrate on kore-local stays closed. These conditions are not true: ${failures.join("; ")}. Nothing was opened. The sandbox API is ${sandboxApi ? "on" : "off"}. Finish or stop the sign-ins and sandboxes, wait until no snapshot waits for an upload, then run kore platform up --environment local again.`,
+  );
+}
+
+async function proveClosedKeepingApi(
+  ports: SubstrateStartPorts,
+  clock: ProofClock,
+): Promise<boolean> {
+  const live = await ports.readSettings();
+  if (isClosed(live)) {
+    await requireClosedProof(ports, clock);
+    return live.sandboxApi;
+  }
+  await closeAndProve(ports, clock);
+  return false;
 }
 
 async function closeAfterWork(
   ports: ClosePorts,
   workFailure: unknown,
+  clock: ProofClock,
 ): Promise<void> {
   try {
-    await closeAndProve(ports);
+    await closeAndProve(ports, clock);
   } catch (closeError) {
     if (workFailure === undefined) {
       throw closeError;
@@ -109,22 +156,20 @@ function errorText(error: unknown): string {
 async function recoverOrProve(
   ports: SubstrateStartPorts,
   configuredSettings: SubstrateSettings,
-  needed: boolean,
+  clock: ProofClock,
 ): Promise<void> {
   const live = await ports.readSettings();
   const restored = closedWith(configuredSettings.sandboxApi);
-  if (!needed && sameSettings(live, restored)) {
-    await requireClosedProof(ports);
+  if (sameSettings(live, restored)) {
+    await requireClosedProof(ports, clock);
     return;
   }
   if (sameSettings(live, closedWith(false))) {
-    await requireClosedProof(ports);
+    await requireClosedProof(ports, clock);
   } else {
-    await closeAndProve(ports);
+    await closeAndProve(ports, clock);
   }
-  if (!needed) {
-    await ports.applySettings(restored);
-  }
+  await ports.applySettings(restored);
 }
 
 async function openForWork(ports: SubstrateStartPorts): Promise<unknown> {
@@ -141,26 +186,47 @@ async function openForWork(ports: SubstrateStartPorts): Promise<unknown> {
   }
 }
 
-async function closeAndProve(ports: ClosePorts): Promise<void> {
+async function closeAndProve(
+  ports: ClosePorts,
+  clock: ProofClock = proofClock,
+): Promise<void> {
   await ports.applySettings(closedWith(false));
-  await requireClosedProof(ports);
+  await requireClosedProof(ports, clock);
 }
 
-export async function closeWithSandboxApiOff(ports: ClosePorts): Promise<void> {
-  await closeAndProve(ports);
+export async function closeWithSandboxApiOff(
+  ports: ClosePorts,
+  clock: ProofClock = proofClock,
+): Promise<void> {
+  await closeAndProve(ports, clock);
 }
 
 export async function closeKilledWindow(
   environment: Environment,
   ports: ClosePorts & Pick<SubstrateStartPorts, "readSettings">,
+  clock: ProofClock = proofClock,
 ): Promise<void> {
   if (!substrateStartApplies(environment)) {
     return;
   }
-  if (!(await ports.readSettings()).storeWrites) {
+  if (await windowIsClosed(ports)) {
     return;
   }
-  await closeAndProve(ports);
+  await closeAndProve(ports, clock);
+}
+
+async function windowIsClosed(
+  ports: ClosePorts & Pick<SubstrateStartPorts, "readSettings">,
+): Promise<boolean> {
+  const live = await ports.readSettings();
+  if (!isClosed(live)) {
+    return false;
+  }
+  try {
+    return provesClosed(await ports.readClosedProof());
+  } catch {
+    return false;
+  }
 }
 
 async function unmetConditions(ports: SubstrateStartPorts): Promise<string[]> {
@@ -179,17 +245,22 @@ async function unmetConditions(ports: SubstrateStartPorts): Promise<string[]> {
   return failures;
 }
 
-async function requireClosedProof(ports: ClosePorts): Promise<void> {
-  const proof = await readProof(ports);
-  const ownersClosed =
-    proof.owners.length === 1 && proof.owners[0] === substrateClosedOwner;
-  if (ownersClosed && proof.storeMountsClosedFile) {
-    return;
+async function requireClosedProof(
+  ports: ClosePorts,
+  clock: ProofClock,
+): Promise<void> {
+  const deadline = clock.now() + closedProofWaitMilliseconds;
+  let proof = await readProof(ports);
+  while (!provesClosed(proof)) {
+    if (clock.now() >= deadline) {
+      await ports.applySettings(closedWith(false));
+      throw new Error(
+        `The close of Agent Substrate on kore-local is not proven within 60 seconds. ate-api-server must name only ${substrateClosedOwner}; it names ${JSON.stringify(proof.owners)}. The store pod must mount s3-closed.json; it mounts closed file ${proof.storeMountsClosedFile}. The sandbox API stays off. Run kore platform up --environment local again, and check the owners of ate-api-server before any other step.`,
+      );
+    }
+    await clock.sleep(closedProofPollMilliseconds);
+    proof = await readProof(ports);
   }
-  await ports.applySettings(closedWith(false));
-  throw new Error(
-    `The close of Agent Substrate on kore-local is not proven. ate-api-server must name only ${substrateClosedOwner}; it names ${JSON.stringify(proof.owners)}. The store pod must mount s3-closed.json; it mounts closed file ${proof.storeMountsClosedFile}. The sandbox API stays off. Run kore platform up --environment local again, and check the owners of ate-api-server before any other step.`,
-  );
 }
 
 async function readProof(ports: ClosePorts): Promise<ClosedProof> {
@@ -199,6 +270,18 @@ async function readProof(ports: ClosePorts): Promise<ClosedProof> {
     await ports.applySettings(closedWith(false));
     throw error;
   }
+}
+
+function ownersAreClosed(owners: readonly string[]): boolean {
+  return owners.length === 1 && owners[0] === substrateClosedOwner;
+}
+
+function isClosed(settings: SubstrateSettings): boolean {
+  return !settings.storeWrites && ownersAreClosed(settings.bootstrapOwners);
+}
+
+function provesClosed(proof: ClosedProof): boolean {
+  return ownersAreClosed(proof.owners) && proof.storeMountsClosedFile;
 }
 
 function closedWith(sandboxApi: boolean): SubstrateSettings {
