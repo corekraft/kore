@@ -41,12 +41,12 @@ export function isR2Endpoint(endpoint: string): boolean {
   return host.endsWith(R2_HOST_SUFFIX);
 }
 
-export function r2BackupLock(bucket: string): R2BackupLock {
+export function r2BackupLock(bucket: string, copies: number): R2BackupLock {
   return {
     bucket,
     key: "Object Read & Write, limited to this bucket",
-    lock: "every object is locked for 13 days from its upload; a delete or an overwrite is refused until then",
-    expiry: "R2 deletes every object 14 days after its upload",
+    lock: `every object is locked for ${copies - 1} days from its upload; a delete or an overwrite is refused until then`,
+    expiry: `R2 deletes every object ${copies} days after its upload`,
     note: "R2 has no bucket policy, so the bucket lock, not a policy, protects the bucket",
     stack: "infra/tofu/stacks/backup-bucket",
   };

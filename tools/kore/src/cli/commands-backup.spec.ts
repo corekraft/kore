@@ -225,7 +225,7 @@ test("backup policy on an R2 target prints the R2 bucket lock typed r2-lock, not
 
   expect(await backupCommand(context, noRunTime)).toBe(0);
 
-  expect(r2BackupLock).toHaveBeenCalledWith("backups");
+  expect(r2BackupLock).toHaveBeenCalledWith("backups", 14);
   expect(backupJobPolicy).not.toHaveBeenCalled();
   expect(print).toHaveBeenCalledWith({ type: "r2-lock", ...lock }, false);
   expect(mutateAction).not.toHaveBeenCalled();
@@ -259,7 +259,7 @@ test("backup policy reads the run-time KORE_BACKUP_ENDPOINT in place of the over
 
   expect(isR2Endpoint).toHaveBeenCalledWith(r2Endpoint);
   expect(isR2Endpoint).not.toHaveBeenCalledWith("https://s3.example.com");
-  expect(r2BackupLock).toHaveBeenCalledWith("backups");
+  expect(r2BackupLock).toHaveBeenCalledWith("backups", 14);
   expect(backupJobPolicy).not.toHaveBeenCalled();
   expect(print).toHaveBeenCalledWith({ type: "r2-lock", ...lock }, false);
 });

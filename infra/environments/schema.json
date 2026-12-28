@@ -366,8 +366,8 @@
           "properties": {
             "daily": {
               "type": "integer",
-              "const": 14,
-              "description": "The newest daily backups kept per database and per snapshot (ADR 0155)."
+              "enum": [14, 3],
+              "description": "The newest daily backups kept per database and per snapshot. 14 in every overlay; 3 only in the nonprod overlay, whose bucket keeps 3 days (ADR 0155)."
             }
           }
         },
