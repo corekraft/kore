@@ -128,6 +128,10 @@
           "description": "True renders each test Client with enabled false, with the flag on or off, as agentNonprodLaneClient.disabled does. Its objects keep their names, their orphan rule and the Prune=false annotation.",
           "type": "boolean"
         },
+        "secretStore": {
+          "description": "The name of a SecretStore of the namespace keycloak. The ExternalSecret of each test client reads its client secret from it, at keycloak/agent-clients/<client>, property value. The chart refuses the render while it is empty and a test client renders.",
+          "type": "string"
+        },
         "clients": {
           "type": "array",
           "items": {

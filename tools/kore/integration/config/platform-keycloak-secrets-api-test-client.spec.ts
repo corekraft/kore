@@ -26,14 +26,24 @@ async function render(set: string[] = []): Promise<string> {
   return stdout;
 }
 
-const enabled = ["--set", "secretsApiTestClient.enabled=true"];
+const storeName = "test-clients-store";
+const enabled = [
+  "--set",
+  "secretsApiTestClient.enabled=true",
+  "--set-string",
+  `secretsApiTestClient.secretStore=${storeName}`,
+];
+const enabledWithoutStore = ["--set", "secretsApiTestClient.enabled=true"];
 
-const testClientNames = ["secrets-api-test-client", "secrets-api-test-client-2"];
+const testClientNames = [
+  "made-up-secrets-api-client",
+  "made-up-secrets-api-client-2",
+];
 
 const testClientObjects = (rendered: string): string[] =>
   rendered
     .split(/^---$/m)
-    .filter((part) => /^  name: secrets-api-test-client/m.test(part));
+    .filter((part) => /^  name: made-up-secrets-api-client/m.test(part));
 
 const kindOf = (document: string): string | undefined =>
   /^kind: (.+)$/m.exec(document)?.[1]?.trim();
@@ -56,6 +66,38 @@ const mapperOf = (objects: string[], clientId: string): string | undefined =>
 
 test("the default render holds no secrets API test client, so with the flag off nothing reaches a cluster", async () => {
   assert.deepEqual(testClientObjects(await render()), []);
+});
+
+test("with the test clients on and no secretStore, the render refuses, naming the value, the keycloak namespace, the client paths and the ticket", async () => {
+  await assert.rejects(render(enabledWithoutStore), (error: Error) => {
+    assert.match(error.message, /secretsApiTestClient\.secretStore is empty/);
+    assert.match(error.message, /a SecretStore of the namespace keycloak/);
+    assert.match(
+      error.message,
+      /keycloak\/agent-clients\/<client>, property value/,
+    );
+    assert.match(
+      error.message,
+      /https:\/\/github\.com\/corekraft\/kore\/issues\/8512/,
+    );
+    return true;
+  });
+});
+
+test("each test ExternalSecret reads its client secret from the secretStore that the value names", async () => {
+  const objects = testClientObjects(await render(enabled));
+  const externalSecrets = objects.filter(
+    (document) => kindOf(document) === "ExternalSecret",
+  );
+  assert.equal(externalSecrets.length, testClientNames.length);
+  for (const document of externalSecrets) {
+    assert.match(
+      document,
+      new RegExp(
+        `secretStoreRef:\\n\\s+kind: SecretStore\\n\\s+name: ${storeName}\\n`,
+      ),
+    );
+  }
 });
 
 test("with the flag on the render holds one Client, one ExternalSecret and one AudienceProtocolMapper for each test client, and nothing else of their names, so no groups mapper is rendered", async () => {
@@ -136,7 +178,12 @@ test("each test AudienceProtocolMapper adds only the custom audience secrets-api
   }
 });
 
-const disabled = ["--set", "secretsApiTestClient.disabled=true"];
+const disabled = [
+  "--set",
+  "secretsApiTestClient.disabled=true",
+  "--set-string",
+  `secretsApiTestClient.secretStore=${storeName}`,
+];
 
 test("with disabled on and the flag off the render holds both test Clients with enabled false, their mappers, and the Prune=false annotation", async () => {
   const objects = testClientObjects(await render(disabled));
@@ -181,11 +228,14 @@ test("with the flag off the render holds no ExternalSecret, so nothing reads a s
   assert.deepEqual(documentsOf(await render(), "ExternalSecret"), []);
 });
 
-test("with the flag on the render holds one ExternalSecret for each test client, which writes its secret from the keycloak-secrets store at the path of its own client", async () => {
+test("with the flag on the render holds one ExternalSecret for each test client, which writes its secret from the store that the value names at the path of its own client", async () => {
   const externalSecrets = documentsOf(await render(enabled), "ExternalSecret");
   assert.deepEqual(
     externalSecrets.map(nameOf).sort((a, b) => String(a).localeCompare(String(b))),
-    ["secrets-api-test-client-2-oidc", "secrets-api-test-client-oidc"],
+    [
+      "made-up-secrets-api-client-2-oidc",
+      "made-up-secrets-api-client-oidc",
+    ],
   );
   for (const clientId of testClientNames) {
     const secret = externalSecrets.find(
@@ -193,7 +243,10 @@ test("with the flag on the render holds one ExternalSecret for each test client,
     );
     assert.ok(secret, `the render holds the ExternalSecret of ${clientId}`);
     assert.match(secret, /apiVersion: external-secrets\.io\/v1\n/);
-    assert.match(secret, /kind: SecretStore\n\s+name: keycloak-secrets\n/);
+    assert.match(
+      secret,
+      new RegExp(`kind: SecretStore\\n\\s+name: ${storeName}\\n`),
+    );
     assert.match(secret, new RegExp(`target:\\n\\s+name: ${clientId}-oidc\\n`));
     assert.match(secret, /creationPolicy: Owner/);
     assert.match(secret, /deletionPolicy: Delete/);

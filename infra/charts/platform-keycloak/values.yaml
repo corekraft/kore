@@ -23,9 +23,10 @@ flagServiceClients:
 secretsApiTestClient:
   enabled: false
   disabled: false
+  secretStore: ""
   clients:
-    - name: secrets-api-test-client
-    - name: secrets-api-test-client-2
+    - name: made-up-secrets-api-client
+    - name: made-up-secrets-api-client-2
 agentClients:
   enabled: false
   clients: []
