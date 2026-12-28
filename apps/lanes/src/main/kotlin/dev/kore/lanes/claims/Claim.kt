@@ -1,7 +1,7 @@
 package dev.kore.lanes.claims
 
+import com.fasterxml.jackson.annotation.JsonValue
 import java.time.Instant
-import tools.jackson.annotation.JsonValue
 
 enum class Role(
     @get:JsonValue
