@@ -18,7 +18,6 @@ async function exists(path: string): Promise<boolean> {
 }
 
 const build = "apps/grants/build.gradle.kts";
-const template = "templates/kotlin-bff/build.gradle.kts";
 const dockerfile = "apps/grants/Dockerfile";
 const CURRENT_BASE =
   "ghcr.io/graalvm/jdk-community:25i6-25.0.5.1-ol9@sha256:d143925e6a183eb378a75e36e92cae1a1a971546e2180d9c08d55048a003ab49";
@@ -36,13 +35,12 @@ test("the Grants image is built by the Jib plugin version the Kotlin BFF templat
   );
 });
 
-test("the Grants image starts from the GraalVM base that the Kotlin BFF template pins by tag and digest", async () => {
+test("the Grants image starts from the current GraalVM base, JDK 25.0.5.1, pinned by tag and digest", async () => {
   const base = graalvmBaseOf(await read(build));
   assert.ok(
     base,
     "apps/grants/build.gradle.kts must set val graalvmBase to an image reference",
   );
-  assert.equal(base, graalvmBaseOf(await read(template)));
   assert.equal(base, CURRENT_BASE);
   assert.match(base, /@sha256:[0-9a-f]{64}$/);
   assert.match(await read(build), /image = graalvmBase/);

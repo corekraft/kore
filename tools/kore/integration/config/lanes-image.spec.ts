@@ -10,7 +10,6 @@ async function read(path: string): Promise<string> {
 
 const build = "apps/lanes/build.gradle.kts";
 const mcpBuild = "apps/lanes/mcp/build.gradle.kts";
-const template = "templates/kotlin-bff/build.gradle.kts";
 const CURRENT_BASE =
   "ghcr.io/graalvm/jdk-community:25i6-25.0.5.1-ol9@sha256:d143925e6a183eb378a75e36e92cae1a1a971546e2180d9c08d55048a003ab49";
 
@@ -26,13 +25,12 @@ test("the lanes image is built by the Jib plugin version the Kotlin BFF template
   );
 });
 
-test("the lanes image starts from the current GraalVM base that the Kotlin BFF template pins by tag and digest", async () => {
+test("the lanes image starts from the current GraalVM base, JDK 25.0.5.1, pinned by tag and digest", async () => {
   const base = graalvmBaseOf(await read(build));
   assert.ok(
     base,
     "apps/lanes/build.gradle.kts must set val graalvmBase to an image reference",
   );
-  assert.equal(base, graalvmBaseOf(await read(template)));
   assert.equal(base, CURRENT_BASE);
   assert.match(await read(build), /image = graalvmBase/);
 });

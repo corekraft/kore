@@ -4,10 +4,8 @@ Golden-path template for a Kotlin Spring Boot backend for frontend
 ([Run the BFF on the JVM with the Java agent and a build-time AOT cache](../../docs/domains/golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
 
 - Jib builds the image on the pinned GraalVM JDK, run as a JVM. The base is the
-  Oracle Linux 9 variant of JDK 25.0.5.1, which is chosen for x86-64-v2 hosts;
-  its start on such a host is not yet proven
-  ([Run the Kotlin BFF, flagger, Grants and lanes images on the current OL9 GraalVM base, JDK 25.0.5.1](../../docs/domains/golden-path/decisions/0453-run-the-kotlin-bff-flagger-grants-and-lanes-images-on-the-current-ol9-graalvm-base-jdk-25-0-5-1.md),
-  which refines [Run the Kotlin BFF on the OL9 GraalVM base so it starts on x86-64-v2 hosts](../../docs/domains/golden-path/decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md)).
+  Oracle Linux 9 variant of JDK 25.0.2, which starts on x86-64-v2 hosts
+  ([Run the Kotlin BFF on the OL9 GraalVM base so it starts on x86-64-v2 hosts](../../docs/domains/golden-path/decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md)).
 - The OpenTelemetry Java agent is downloaded by version and checked against its
   pinned SHA-256 before it is used.
 - `aotTraining` runs the app once in the same base image with the agent, stops
