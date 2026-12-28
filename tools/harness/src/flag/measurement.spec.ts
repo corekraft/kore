@@ -1,11 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   measurementAccepted,
   measuresInLocal,
   measuringRule,
+  proofMeasuringRule,
 } from "./measurement.js";
 import { readManifest, type ManifestEntry } from "./manifest.js";
 import { FlagError, readOverlay } from "./overlay.js";
+import { fakeFileSystem } from "./flag-support.js";
 import type { FileSystem } from "../runtime/index.js";
 
 vi.mock("./manifest.js");
@@ -33,14 +35,18 @@ function manifestEntry(
 }
 
 describe("measuringRule", () => {
-  it("measures a harness flag the manifest declares, and no other flag", async () => {
+  it("measures each harness, feature and environment flag the manifest declares, and no other flag", async () => {
     vi.mocked(readManifest).mockResolvedValue([
       manifestEntry("review-delta", "harness"),
       manifestEntry("ingress-agentgateway", "feature"),
+      manifestEntry("gateway-namespace", "environment"),
+      manifestEntry("staged-rollout", "staged"),
     ]);
     const measures = await measuringRule(FS, "/repo");
     expect(measures("review-delta", LOCAL)).toBe(true);
-    expect(measures("ingress-agentgateway", LOCAL)).toBe(false);
+    expect(measures("ingress-agentgateway", LOCAL)).toBe(true);
+    expect(measures("gateway-namespace", LOCAL)).toBe(true);
+    expect(measures("staged-rollout", LOCAL)).toBe(false);
     expect(measures("undeclared", LOCAL)).toBe(false);
   });
 
@@ -66,12 +72,13 @@ describe("measuresInLocal", () => {
   it.each([
     ["a feature flag", { kind: "feature" as const }],
     ["an environment flag", { kind: "environment" as const }],
-  ])(
-    "does not measure %s, which still needs an outcome in local",
-    (_, entry) => {
-      expect(measuresInLocal(entry, LOCAL)).toBe(false);
-    },
-  );
+  ])("measures %s in local with no verification outcome", (_, entry) => {
+    expect(measuresInLocal(entry, LOCAL)).toBe(true);
+  });
+
+  it("does not measure a staged flag, which keeps its own stage record", () => {
+    expect(measuresInLocal({ kind: "staged" as const }, LOCAL)).toBe(false);
+  });
 
   it("does not measure a flag the manifest does not declare", () => {
     expect(measuresInLocal(undefined, LOCAL)).toBe(false);
@@ -90,6 +97,109 @@ describe("measuresInLocal", () => {
     expect(
       measuresInLocal(HARNESS, { environment: "local", production: true }),
     ).toBe(false);
+  });
+});
+
+const RECORD = (environment: string, proof: string) =>
+  JSON.stringify({
+    activations: [
+      {
+        flag: "ingress-agentgateway",
+        environment,
+        activatedAt: "2026-12-27T00:00:00.000Z",
+        proof,
+      },
+    ],
+  });
+
+function switchIs(on: boolean): void {
+  vi.mocked(readOverlay).mockResolvedValue({
+    environment: "local",
+    path: "infra/environments/local/environment.yaml",
+    text: "",
+    features: { "flag-activate-measurement": on },
+  });
+}
+
+function filesWith(record?: string): FileSystem {
+  return fakeFileSystem(
+    record === undefined ? {} : { "/repo/infra/activations.yaml": record },
+  );
+}
+
+describe("proofMeasuringRule", () => {
+  beforeEach(() => {
+    vi.mocked(readManifest).mockResolvedValue([
+      manifestEntry("ingress-agentgateway", "feature"),
+      manifestEntry("review-delta", "harness"),
+    ]);
+  });
+
+  it("measures a feature flag in local when the switch is on and its record has the measurement proof", async () => {
+    switchIs(true);
+    const measures = await proofMeasuringRule(
+      filesWith(RECORD("local", "measurement")),
+      "/repo",
+    );
+    expect(measures("ingress-agentgateway", LOCAL)).toBe(true);
+  });
+
+  it("does not measure a feature flag in local with no record, even with the switch on", async () => {
+    switchIs(true);
+    const measures = await proofMeasuringRule(filesWith(), "/repo");
+    expect(measures("ingress-agentgateway", LOCAL)).toBe(false);
+  });
+
+  it("does not measure a feature flag in local when the switch is off, even with its record", async () => {
+    switchIs(false);
+    const measures = await proofMeasuringRule(
+      filesWith(RECORD("local", "measurement")),
+      "/repo",
+    );
+    expect(measures("ingress-agentgateway", LOCAL)).toBe(false);
+  });
+
+  it("does not measure a feature flag whose record names another environment or proof", async () => {
+    switchIs(true);
+    const other = await proofMeasuringRule(
+      filesWith(RECORD("vps", "measurement")),
+      "/repo",
+    );
+    const live = await proofMeasuringRule(
+      filesWith(RECORD("local", "0178")),
+      "/repo",
+    );
+    expect(other("ingress-agentgateway", LOCAL)).toBe(false);
+    expect(live("ingress-agentgateway", LOCAL)).toBe(false);
+  });
+
+  it("does not measure a feature flag in another environment, even with the switch and its record", async () => {
+    switchIs(true);
+    const measures = await proofMeasuringRule(
+      filesWith(RECORD("vps", "measurement")),
+      "/repo",
+    );
+    expect(
+      measures("ingress-agentgateway", {
+        environment: "vps",
+        production: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("measures a harness flag in local with no record and the switch off, as on main", async () => {
+    switchIs(false);
+    const measures = await proofMeasuringRule(filesWith(), "/repo");
+    expect(measures("review-delta", LOCAL)).toBe(true);
+  });
+
+  it("measures no feature flag when the record file is broken, so every flag stays unproven", async () => {
+    switchIs(true);
+    const measures = await proofMeasuringRule(
+      filesWith("{ activations: ["),
+      "/repo",
+    );
+    expect(measures("ingress-agentgateway", LOCAL)).toBe(false);
   });
 });
 

@@ -83,6 +83,7 @@ export {
   MEASUREMENT_PROOF,
   measurementAccepted,
   measuringRule,
+  proofMeasuringRule,
 } from "./measurement.js";
 export { parseCharts, renderCharts } from "./recorded-lock.js";
 export type { RecordedChart } from "./recorded-lock.js";
