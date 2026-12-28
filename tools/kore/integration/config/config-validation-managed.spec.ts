@@ -73,6 +73,7 @@ test("validation reports every rule violation exactly once, sorted", async () =>
       "CRD things.shared.example.com has multiple owners: BAD_NAME and also-bad",
       "also-bad: environment values file does not exist: missing-env.yaml",
       "also-bad: manifest source is required",
+      "appSigners: only the local environment reads it, so it is refused in BAD_NAME. To fix: remove appSigners from the image-policy values of BAD_NAME; that environment trusts its own trust.appSubjects",
       "component has invalid name: BAD_NAME",
       "components.invalid must be an exact semantic version",
       "duplicate component: also-bad",

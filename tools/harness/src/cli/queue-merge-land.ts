@@ -1,12 +1,25 @@
-import { fullWorkflowPresent } from "../judge/index.js";
+import {
+  JudgeError,
+  fullWorkflowPresent,
+  requireJudge,
+} from "../judge/index.js";
 import type { WriteResult } from "../queue/index.js";
-import { mergeCommand } from "./judge-merge-commands.js";
-import { rerunOf } from "./queue-error.js";
+import type { CliDeps } from "../runtime/index.js";
+import { landMerge } from "./judge-merge-commands.js";
+import { QueueError, rerunOf } from "./queue-error.js";
 import {
   plannedHeadCurrent,
   runFullSuites,
   type FullScope,
 } from "./queue-merge-full.js";
+
+export async function requireLander(deps: CliDeps): Promise<void> {
+  try {
+    await requireJudge(deps, "land");
+  } catch (error) {
+    throw error instanceof JudgeError ? new QueueError(error.message) : error;
+  }
+}
 
 async function fullSuitesFirst(
   scope: FullScope,
@@ -43,7 +56,7 @@ export async function land(
   }
   const { context, named } = scope;
   const printed: string[] = [];
-  const code = await mergeCommand.run({
+  const code = await landMerge({
     json: false,
     options: named === undefined ? {} : { repo: named },
     operand: String(pr),
