@@ -41,7 +41,7 @@ export function liveTicketWorkDeps(): TicketWorkDeps {
   };
 }
 
-function requiredFlag(
+export function requiredFlag(
   parsed: ParsedArgs,
   name: string,
   placeholder: string,
@@ -63,7 +63,10 @@ function ticketOf(text: string | undefined): number {
   return Number(text);
 }
 
-async function signIn(deps: TicketWorkDeps, issuer: string): Promise<string> {
+export async function signIn(
+  deps: TicketWorkDeps,
+  issuer: string,
+): Promise<string> {
   const endpoints = await discoverEndpoints(
     deps.issuerHttp,
     issuer,

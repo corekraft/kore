@@ -316,8 +316,17 @@
     "/api/v1/agent-sandboxes/{id}/work": {
       "post": {
         "operationId": "sendTicketToAgentSandbox",
-        "summary": "Send one ticket to a held marked agent sandbox. Only the person to whom the agent sandbox belongs may, with their own sign-in.",
-        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "summary": "Send one ticket to a held marked agent sandbox. Only the person to whom the agent sandbox belongs may, with their own sign-in. The client that a consent names gives under the consent, and sends the header Idempotency-Key with each give.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Required for a client that a consent names: the request id of the give. The same key repeats a give and counts once.",
+            "schema": { "type": "string" }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -392,6 +401,80 @@
           },
           "503": {
             "description": "WORK_OWNER: the service has no owner login, so it refuses the ticket of a person. The file owner-login of the ConfigMap agent-runtime-person names the owner; set it, then restart the service.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      },
+      "get": {
+        "operationId": "getTicketStateOfAgentSandbox",
+        "summary": "Read the state of one ticket in a held marked agent sandbox. Only a client that a consent names may, for the sandbox that the consent names.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "ticket", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The state of the ticket, in the same form as the answer of the give.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ticket", "state", "code", "digest"],
+                  "properties": {
+                    "ticket": { "type": "integer" },
+                    "state": { "type": "string", "enum": ["working", "waiting", "checked", "refused", "failed"] },
+                    "code": { "type": ["string", "null"] },
+                    "digest": { "type": ["string", "null"] },
+                    "path": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, or a claim is missing.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "CONSENT_REFUSED: the consent does not name the sandbox or its holder, the consent is stopped, or the flag agent-runtime.consent is off. NOT_A_CLIENT: the caller is not a client that a consent names.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "404": {
+            "description": "WORK_OFF: the flag agent-runtime.ticket-work is off or cannot be read. SANDBOX_NOT_FOUND: no agent sandbox with this id.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "WORK_NOT_STARTED: no ticket with this number was started in the agent sandbox.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/consents/{number}/stop": {
+      "post": {
+        "operationId": "stopConsent",
+        "summary": "Stop a consent. Only the person who gave the consent may, with their own sign-in. The stop stays on the volume: each later call of the client that the consent names is refused, also after a restart. A give that already runs goes on to its end.",
+        "parameters": [{ "name": "number", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+        "responses": {
+          "200": {
+            "description": "The consent is stopped.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["number", "state"],
+                  "additionalProperties": false,
+                  "properties": { "number": { "type": "integer" }, "state": { "type": "string", "enum": ["stopped"] } }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, or a claim is missing.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "CONSENT_REFUSED: the caller is not the person who gave the consent, no consent is configured, or the number is not the number of the consent. PERSON_REFUSED: the token is of a person other than the one named.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
