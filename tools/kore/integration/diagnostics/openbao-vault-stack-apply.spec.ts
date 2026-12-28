@@ -48,7 +48,7 @@ test("a saved plan that writes is refused when the target's name changed after t
       "plan.bin",
     ]);
     assert.equal(apply.code, 1, apply.out);
-    assert.match(apply.out, /applies only to kore-nonprod/);
+    assert.match(apply.out, /applies only to the cluster that expected_cluster_name names/);
     assert.equal(server.state.writes.length, writesBefore);
   } finally {
     server.close();
@@ -64,7 +64,7 @@ test("a fresh plan against a target that reports another name is refused", async
     );
     const plan = await tofu(directory, targetAddress, ["plan", "-input=false"]);
     assert.equal(plan.code, 1, plan.out);
-    assert.match(plan.out, /applies only to kore-nonprod/);
+    assert.match(plan.out, /applies only to the cluster that expected_cluster_name names/);
   } finally {
     server.close();
   }

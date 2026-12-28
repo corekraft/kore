@@ -29,3 +29,5 @@ The stack's writes include the mount that holds every application secret. A writ
 ## Consequences
 
 The offline tests run against a fake OpenBao, because the pinned OpenTofu cannot mock an ephemeral resource. This record does not decide an apply.
+
+Refined by: [The OpenBao stacks take an expected cluster name, kore-local or kore-nonprod, and make the snapshot policy and role in every run](0458-the-openbao-stacks-take-an-expected-cluster-name-kore-local-or-kore-nonprod-and-make-the-snapshot-policy-and-role-in-every-run.md). That record replaces the name `kore-nonprod` held in the code with the name that each run gives.
