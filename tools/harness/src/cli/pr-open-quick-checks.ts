@@ -11,7 +11,7 @@ export const QUICK_CHECKS_FLAG = "pr-open-quick-checks";
 
 const PRETTIER = "tools/kore/node_modules/.bin/prettier";
 const HOOK_FORMATTED =
-  /^tools\/(kore\/src\/.*|harness\/(src|tests)\/.*)\.ts$|^tools\/(kore|harness)\/(package\.json|tsconfig\.json|\.oxlintrc\.json|\.prettierrc\.json|vitest\.config\.ts)$/;
+  /^tools\/(kore\/src\/.*|harness\/(src|tests)\/.*)\.ts$|^tools\/(kore|harness)\/(package\.json|tsconfig\.json|\.oxlintrc\.json|\.prettierrc\.json|vitest\.config\.ts)$|^tools\/kore\/(commitlint|lint-staged)\.config\.js$/;
 const COMMANDS_FILE = "tools/kore/src/cli/commands.ts";
 const README_COMMANDS_SPEC = "tools/kore/src/cli/readme-commands.spec.ts";
 const MISSING_COMMAND = "is missing from the README Commands section";
@@ -83,7 +83,7 @@ async function formatRefusals(
     }
     if (done.code === 1) {
       throw new JudgeError(
-        `${file} fails the format check. Run \`mise run format ${file}\`, then rerun \`harness pr open\`.`,
+        `${file} fails the format check. Run \`mise run format ${file}\`, commit and push the fix, then rerun \`harness pr open\`.`,
       );
     }
     if (done.code !== 0) {
@@ -113,7 +113,7 @@ async function readmeRefusal(
   const output = `${done.stdout}${done.stderr}`.trim();
   if (output.includes(MISSING_COMMAND)) {
     throw new JudgeError(
-      `The README Commands section does not name every kore command: ${output}. Name each missing \`kore <name>\` in the README.md Commands section, then rerun \`harness pr open\`.`,
+      `The README Commands section does not name every kore command: ${output}. Name each missing \`kore <name>\` in the README.md Commands section, commit and push the fix, then rerun \`harness pr open\`.`,
     );
   }
   throw new JudgeError(

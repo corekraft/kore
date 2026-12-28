@@ -219,4 +219,18 @@ describe("pr open quick checks check the named base, refuse a named head, and sa
     });
     await expect(quickChecksOf(context, VALID_BODY)).resolves.toBeUndefined();
   });
+
+  it("checks a changed kore lint-staged config, which the hook formats", async () => {
+    const config = "tools/kore/lint-staged.config.js";
+    const { context } = contextWith([config], {
+      [`tools/kore/node_modules/.bin/prettier --check ${config}`]: {
+        code: 1,
+        stdout: "",
+        stderr: `[warn] ${config}`,
+      },
+    });
+    await expect(quickChecksOf(context, VALID_BODY)).rejects.toThrow(
+      `mise run format ${config}`,
+    );
+  });
 });
