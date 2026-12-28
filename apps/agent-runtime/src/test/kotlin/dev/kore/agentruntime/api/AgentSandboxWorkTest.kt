@@ -60,7 +60,7 @@ private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
     val calls = mutableListOf<Pair<String, Int>>()
     val filesFlags = mutableListOf<Boolean>()
 
-    override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus {
+    override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean, beforeStart: () -> Unit): WorkStatus {
         calls += sandbox to ticket
         filesFlags += files
         return answer(ticket)
@@ -70,7 +70,8 @@ private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
 }
 
 private class SizedBy : TicketWork {
-    override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus = throw SourceTooLarge(files)
+    override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean, beforeStart: () -> Unit): WorkStatus =
+        throw SourceTooLarge(files)
 
     override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
 }

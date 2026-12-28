@@ -75,6 +75,7 @@ interface TicketWork {
         ticket: Int,
         files: Boolean = false,
         furtherTickets: Boolean = false,
+        beforeStart: () -> Unit = {},
     ): WorkStatus
 
     fun resultBytes(sandbox: String): ByteArray
