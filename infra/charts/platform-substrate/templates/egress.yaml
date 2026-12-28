@@ -182,3 +182,15 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+{{- if index ($.Values.features | default dict) "egress-credential-provider" }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-credential-provider
+          podSelector:
+            matchLabels:
+              app: credential-provider
+      ports:
+        - protocol: TCP
+          port: 8443
+{{- end }}
