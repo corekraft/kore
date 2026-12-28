@@ -442,14 +442,12 @@ class ClaimsRouteTest {
         call("POST", "/claims", makeClaimToken, body1, "test-key-11-gh-refuse")
         call("POST", "/claims", makeClaimToken, body2, "test-key-12-gh-refuse")
 
-        github.hold(11, labels = listOf("product-alpha"))
-        github.hold(12, labels = listOf("product-beta"))
+        github.refuseIssue("credential-absent")
 
         val list = call("GET", "/claims?product=alpha", readToken, "", "")
 
-        assertThat(list.statusCode()).isEqualTo(200)
-        assertThat(list.body()).contains("\"leaf\":11")
-        assertThat(list.body()).doesNotContain("\"leaf\":12")
+        assertThat(list.statusCode()).isEqualTo(503)
+        assertThat(list.body()).contains("\"code\":\"credential-absent\"")
     }
 
     @Test
