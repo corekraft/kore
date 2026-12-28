@@ -1,3 +1,11 @@
 path "kore-suborgs/data/{{identity.entity.aliases.${accessor}.metadata.service_account_namespace}}/*" {
   capabilities = ["read"]
 }
+
+path "auth/token/lookup-self" {
+  capabilities = ["read"]
+}
+
+path "auth/token/revoke-self" {
+  capabilities = ["update"]
+}

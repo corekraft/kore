@@ -56,9 +56,11 @@ test("a run drops each VAULT_ variable that the shell passes, so only the fake t
   assert.deepEqual(environment, { HOME: "/home/runner" });
 });
 
-test("the policy gives a caller one read path below its own namespace, and reads its own suborg's keys", () => {
+test("the policy gives a caller one read path below its own namespace, and reads its own suborg's keys, plus its own token self rights", () => {
   assert.deepEqual(policyFor("alpha"), [
     { path: "kore-suborgs/data/alpha/*", capabilities: ["read"] },
+    { path: "auth/token/lookup-self", capabilities: ["read"] },
+    { path: "auth/token/revoke-self", capabilities: ["update"] },
   ]);
   assert.equal(
     granted(policyFor("alpha"), "kore-suborgs/data/alpha/billing/api-key", "read"),
@@ -195,7 +197,7 @@ test("the six OpenBao objects refuse destroy", () => {
   assert.equal([...main.matchAll(/prevent_destroy\s*=\s*true/g)].length, 6);
 });
 
-test("the target gate reads the cluster name through an ephemeral resource, and the eight OpenBao objects wait for that read", () => {
+test("the target gate reads the cluster name through an ephemeral resource, and the twelve OpenBao objects wait for that read", () => {
   assert.match(main, /ephemeral "vault_generic_secret" "target"/);
   assert.doesNotMatch(main, /data "vault_generic_secret"/);
   assert.doesNotMatch(main, /terraform_data/);
@@ -205,7 +207,7 @@ test("the target gate reads the cluster name through an ephemeral resource, and 
         /depends_on\s*=\s*\[ephemeral\.vault_generic_secret\.target\]/g,
       ),
     ].length,
-    8,
+    12,
   );
 });
 
