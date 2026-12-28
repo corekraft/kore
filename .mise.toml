@@ -550,6 +550,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/argo
 description = "Run the shell test of the SeaweedFS write identity helper in a temporary directory: it writes one root-only file, refuses an existing one, and prints no value. Touches no host and no cluster"
 run = "bash infra/hosts/vps/test/seaweedfs-write-identity.sh"
 
+[tasks.test-integration-application-admission-deny]
+description = "Run the integration spec of the application-admission-deny flag alone: the flag applies to every overlay and is off in each, the Gatekeeper webhook reads the deny values only while the flag is on, and those values fail closed and exempt every platform namespace. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/application-admission-deny-flag.spec.ts"
+
 [tasks.test-integration-vps-seaweedfs]
 description = "Run the integration spec of the SeaweedFS interim backup target alone: its pin, its bridge-only listener, the interim kind and the flag gate. No host and no Incus"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-seaweedfs.spec.ts"

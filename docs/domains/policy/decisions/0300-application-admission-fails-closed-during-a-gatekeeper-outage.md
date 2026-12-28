@@ -50,3 +50,7 @@ Owner-main decided this on 2026-12-17 (issue 6301); the owner approved this char
 | Proof on local | [Prove the admission gate denies and fails closed on local](https://github.com/corekraft/kore/issues/6356) |
 | Proof on kore-nonprod | [Prove the admission gate denies and fails closed on kore-nonprod](https://github.com/corekraft/kore/issues/6357) |
 | Proof on kore-prod | [Prove the admission gate denies and fails closed on kore-prod](https://github.com/corekraft/kore/issues/6358) |
+
+## Refinement, 2026-12-27: the platform exemption holds while database-backups is off
+
+Platform namespaces stay outside the webhook only while `database-backups` is off. The admission gate counts `kore-backup` and `kore-backup-freshness` as platform namespaces. Before `application-admission-deny` and `database-backups` are both on in one environment, the webhook exemption list in `infra/environments/common/values/gatekeeper-admission-deny.yaml` must also name `kore-backup` and `kore-backup-freshness`. This refinement changes no webhook setting and no gate setting.
