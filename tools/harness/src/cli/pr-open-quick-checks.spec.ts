@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FlagError } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { localFlagOn } from "./pr-open-review.js";
 import { quickChecksOf } from "./pr-open-quick-checks.js";
@@ -41,6 +42,7 @@ function contextWith(
       return results[key] ?? { code: 0, stdout: "", stderr: "" };
     },
   );
+  const stderr = vi.fn<(text: string) => void>();
   const context = {
     options,
     deps: {
@@ -49,11 +51,11 @@ function contextWith(
       fs: { readFile: vi.fn(), exists: vi.fn() },
       cwd: "/repo",
       stdout: vi.fn(),
-      stderr: vi.fn(),
+      stderr,
       env: {},
     },
   } as unknown as CommandContext;
-  return { context, run };
+  return { context, run, stderr };
 }
 
 beforeEach(() => {
@@ -231,6 +233,28 @@ describe("pr open quick checks check the named base, refuse a named head, and sa
     });
     await expect(quickChecksOf(context, VALID_BODY)).rejects.toThrow(
       `mise run format ${config}`,
+    );
+  });
+});
+
+describe("pr open quick checks skip themselves, with a warning, when the local overlay cannot be read", () => {
+  it("warns on stderr and skips the checks when the flag cannot be read", async () => {
+    vi.mocked(localFlagOn).mockRejectedValue(
+      new FlagError("the local overlay is malformed"),
+    );
+    const { context, run, stderr } = contextWith([], {});
+    await expect(quickChecksOf(context, "Summary.\n")).resolves.toBeUndefined();
+    expect(run).not.toHaveBeenCalled();
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringContaining("pr-open-quick-checks was not read"),
+    );
+  });
+
+  it("rethrows any other error from reading the flag", async () => {
+    vi.mocked(localFlagOn).mockRejectedValue(new Error("the disk is gone"));
+    const { context } = contextWith([], {});
+    await expect(quickChecksOf(context, VALID_BODY)).rejects.toThrow(
+      "the disk is gone",
     );
   });
 });
