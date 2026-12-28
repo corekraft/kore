@@ -5,6 +5,7 @@ const PROOF_TEXT: Record<FlagRow["proof"], string> = {
   "owner-waiver": "owner waiver only, not a live run",
   "release-gate-clearance": "release gate clearance of local proof",
   "nonprod-clearance": "green run on nonprod, clears prod",
+  measurement: "measuring in local, no live run yet",
   none: "no live run",
 };
 

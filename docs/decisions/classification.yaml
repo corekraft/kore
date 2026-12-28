@@ -1552,6 +1552,11 @@
       "home": "platform",
       "why": "It refines the cockpit decision of Undercurrent, and its checks run in the harness and in the ingest of the app.",
     },
+  "0402":
+    {
+      "home": "factory",
+      "why": "Sets which session role may run the judge commands and the merge queue of the harness.",
+    },
   "0403":
     {
       "home": "agent-runtime",

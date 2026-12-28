@@ -8,6 +8,11 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "secret-reference-kind",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-mesh-enrollment",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -1205,6 +1210,7 @@
         "applies": ["local"]
       },
       { "name": "judge-queue", "kind": "harness", "applies": ["local"] },
+      { "name": "judge-role-check", "kind": "harness", "applies": ["local"] },
       {
         "name": "image-scan-report",
         "kind": "feature",
