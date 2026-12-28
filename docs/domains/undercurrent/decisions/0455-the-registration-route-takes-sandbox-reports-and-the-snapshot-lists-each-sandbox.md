@@ -9,7 +9,7 @@ last-verified: 2026-12-28
 
 Source: [Undercurrent Cockpit Plan, Owners Register Their Subjects](../../../../infra/plans/24-undercurrent-cockpit.md#step-14-owners-register-their-subjects)
 
-Refines: [The registration key is separate from the hand-posted lanes and a late report is answered but not stored](0448-the-registration-key-is-separate-from-the-hand-posted-lanes-and-a-late-report-is-answered-but-not-stored.md). It adds a kind of report with its own subject key, and it reads that report into the snapshot.
+Refines: [The registration key is separate from the hand-posted lanes, and a late report is answered but not stored](0448-the-registration-key-is-separate-from-the-hand-posted-lanes-and-a-late-report-is-answered-but-not-stored.md). It adds a kind of report with its own subject key, and it reads that report into the snapshot.
 
 ## Context
 
