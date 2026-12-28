@@ -104,15 +104,12 @@ function runScript(mode: string, checks?: unknown[]) {
   mkdirSync(bin);
   writeFileSync(join(dir, "check.sh"), renderedScript(checks));
   writeFileSync(join(bin, "kubectl"), STUB, { mode: 0o755 });
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
-    STUB_MODE: mode,
-    STUB_DIGEST: listed.digest,
-  };
-  delete env["KORE_ROOT"];
   const result = spawnSync("/bin/sh", [join(dir, "check.sh")], {
-    env,
+    env: {
+      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+      STUB_MODE: mode,
+      STUB_DIGEST: listed.digest,
+    },
     encoding: "utf8",
   });
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
