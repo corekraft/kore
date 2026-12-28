@@ -31,9 +31,9 @@ class RequestsRouteTest {
     @BeforeEach
     fun grantTheTokensOfEachTest() {
         authorizer.clear()
-        authorizer.grant(writeToken, setOf("write-request-state"))
-        authorizer.grant(readToken, setOf("read"))
-        authorizer.grant(weightToken, setOf("set-weight"))
+        authorizer.grant(writeToken, "caller", setOf("write-request-state"))
+        authorizer.grant(readToken, "caller", setOf("read"))
+        authorizer.grant(weightToken, "caller", setOf("set-weight"))
     }
 
     @Test
