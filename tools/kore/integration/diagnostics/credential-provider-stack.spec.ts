@@ -85,16 +85,18 @@ test("the policy and the role refuse destroy, so a tofu destroy deletes neither"
   assert.match(main, /resource "vault_kubernetes_auth_backend_role" "credential_provider"[\s\S]*?prevent_destroy\s*=\s*true/);
 });
 
-const koreNonprodClusterSetting = /cluster_name\s*[=:]\s*\\?"?kore-nonprod"?/;
+const koreClusterNameSetting = /cluster_name\s*[=:]\s*\\?"?(?:kore-nonprod|kore-local)"?/;
 
-test("recognises the cluster name setting in a YAML values file and in a server config", () => {
-  assert.match(`cluster_name: kore-nonprod`, koreNonprodClusterSetting);
-  assert.match(`cluster_name = "kore-nonprod"`, koreNonprodClusterSetting);
-  assert.doesNotMatch(`cluster_name = "scratch-probe"`, koreNonprodClusterSetting);
-  assert.match(String.raw`"config": "cluster_name = \"kore-nonprod\"\n"`, koreNonprodClusterSetting);
+test("recognises the kore-nonprod and kore-local cluster name settings in a YAML values file and in a server config", () => {
+  assert.match(`cluster_name: kore-nonprod`, koreClusterNameSetting);
+  assert.match(`cluster_name = "kore-nonprod"`, koreClusterNameSetting);
+  assert.doesNotMatch(`cluster_name = "scratch-probe"`, koreClusterNameSetting);
+  assert.match(String.raw`"config": "cluster_name = \"kore-nonprod\"\n"`, koreClusterNameSetting);
+  assert.match(`cluster_name: kore-local`, koreClusterNameSetting);
+  assert.match(`cluster_name = "kore-local"`, koreClusterNameSetting);
 });
 
-test("no prod, vps or common file names the cluster kore-nonprod, because only the nonprod server config may", async () => {
+test("no prod, vps or common file names the cluster kore-nonprod or kore-local, because only the nonprod server config may name one", async () => {
   for (const directory of [
     "infra/environments/common",
     "infra/environments/prod",
@@ -107,8 +109,8 @@ test("no prod, vps or common file names the cluster kore-nonprod, because only t
       }
       assert.doesNotMatch(
         await readFile(path, "utf8"),
-        koreNonprodClusterSetting,
-        `${directory}/${name} names the cluster kore-nonprod. Only the nonprod server config sets that name, and it must be merged before the first start of the nonprod OpenBao. Remove the setting from this file.`,
+        koreClusterNameSetting,
+        `${directory}/${name} names the cluster kore-nonprod or kore-local. Only the nonprod server config sets a cluster name, and it must be merged before the first start of the nonprod OpenBao. Remove the setting from this file.`,
       );
     }
   }
