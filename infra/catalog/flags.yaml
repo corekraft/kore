@@ -1190,6 +1190,11 @@
       },
       { "name": "evidence-in-ci", "kind": "harness", "applies": ["local"] },
       {
+        "name": "pr-open-quick-checks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "type-aware-lint-in-ci",
         "kind": "harness",
         "applies": ["local"]
