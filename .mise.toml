@@ -54,6 +54,10 @@ run = "node --test templates/static-frontend/test/flags.spec.js"
 description = "Run the config spec of the Alpine packages of the static frontend template: the packages at their pinned versions, root for the apk line alone, the base image's user after it, and no apk upgrade. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/static-template.spec.ts"
 
+[tasks.test-integration-local-up-flag-gate]
+description = "Run the integration spec of local up's flag gate on the real flag catalog and the real local overlay: grants-service gates apps/grants/** and is off in local, so local up skips grants. Fake runner and fake image build; the image lock is a temporary copy under .kore/tmp. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/local-up-flag-gate.spec.ts"
+
 [tasks.test-kotlin-bff-flags]
 description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
