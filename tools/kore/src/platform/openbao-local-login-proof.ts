@@ -22,7 +22,7 @@ import {
   sealNode,
 } from "./openbao-local-login-names.js";
 import {
-  parseLogin,
+  loginOf,
   shareCount,
   type Login,
 } from "./openbao-local-login-parse.js";
@@ -182,9 +182,9 @@ export class LocalLoginProof {
 
   private async login(): Promise<string> {
     const attempt = await this.tryLogin();
-    if (!attempt.accepted || attempt.token === undefined) {
+    if (!attempt.accepted) {
       throw new Error(
-        `the login as ${loginAccount} was refused. Check that the auth mount ${loginMount} and its role ${loginRole} exist in the local server configuration`,
+        `the login as ${loginAccount} was refused: ${attempt.reason}. Check that the auth mount ${loginMount} and its role ${loginRole} exist in the local server configuration`,
       );
     }
     if (attempt.seconds !== loginSeconds) {
@@ -214,7 +214,7 @@ export class LocalLoginProof {
       `read -r JWT && BAO_ADDR=http://127.0.0.1:8200 bao write -format=json auth/${loginMount}/login role=${loginRole} "jwt=$JWT"`,
       `${jwt}\n`,
     );
-    return result.code === 0 ? parseLogin(result.stdout) : { accepted: false };
+    return loginOf(result);
   }
 
   private async stack(): Promise<string> {
