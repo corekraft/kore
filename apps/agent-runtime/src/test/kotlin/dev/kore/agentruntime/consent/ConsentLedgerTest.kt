@@ -58,9 +58,6 @@ class ConsentLedgerTest {
     private fun give(requestId: String, ticket: Int, client: String = CLIENT) =
         ledger().give(requestId, client, ticket, SHA) { hook -> hook(); answered(ticket) }
 
-    private fun giveHeld(requestId: String, ticket: Int) =
-        ledger().give(requestId, CLIENT, ticket, SHA) { _ -> answered(ticket) }
-
     @Test
     fun `makes the count file in the first 60 minutes after the start, and counts each give once`() {
         give("req-1", 1234)
@@ -124,12 +121,27 @@ class ConsentLedgerTest {
     }
 
     @Test
-    fun `a new request id for a ticket that the consent already counted starts no work, so it counts nothing`() {
+    fun `a new request id for a ticket that the consent already counted runs the before-start hook, and counts nothing`() {
         give("req-1", 1234)
+        var started = 0
 
-        giveHeld("req-2", 1234)
+        ledger().give("req-2", CLIENT, 1234, SHA) { hook ->
+            hook()
+            started++
+            answered(1234)
+        }
 
+        assertEquals(1, started, "The give did not reach the work of the sandbox.")
         assertEquals(1, countOnDisk(), "A ticket that the consent already counted was counted again.")
+        assertTrue(ledger().holds(1234))
+    }
+
+    @Test
+    fun `a new request id for a ticket that the consent already counted is not refused at the 25th ticket`() {
+        repeat(25) { give("req-$it", 1000 + it) }
+
+        assertEquals(WorkState.WORKING, give("req-new", 1000).state, "The held ticket was refused at the limit.")
+        assertEquals(25, countOnDisk(), "The held ticket was counted at the limit.")
     }
 
     @Test

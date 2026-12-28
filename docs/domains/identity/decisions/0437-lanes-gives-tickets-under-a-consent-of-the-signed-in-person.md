@@ -101,6 +101,10 @@ The service makes the count file for a new consent number only within 60 minutes
 
 A repeated request id does not count twice. A new give of a ticket that the consent already gave starts no work and counts nothing: the answer is the state that the sandbox holds for it.
 
+The rule counts one ticket once, so that one ticket cannot spend several of the tickets of the consent. The sandbox keeps one record per ticket, so a repeated give gets that record and starts no second run.
+
+A run that ends red (its state is refused, or failed with a code other than WORK_NOT_STARTED) does not run again under its own ticket number. A give of that number returns the red state. To go on, the person to whom the sandbox belongs closes the red ticket with the close route of the sandbox, which needs the flag agent-runtime.ticket-work-repeat. Then the client gives another ticket of the queue under the same consent, and that give counts. With the flag off, the red run stays in the sandbox.
+
 ### Revoke and stop
 
 The person can revoke a consent at any time.

@@ -525,7 +525,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "CONSENT_REFUSED: the caller is not the person who gave the consent, no consent is configured, or the number is not the number of the consent. PERSON_REFUSED: the token is of a person other than the one named.",
+            "description": "CONSENT_REFUSED: the caller is not the person who gave the consent, no consent is configured, or the number is not the number of the consent. CONSENT_REFUSED: the stop file cannot be checked. Nothing is written, so this call does not stop the consent, and each call of the consent is refused until the file can be read; send the stop again then. CONSENT_REFUSED: the stop file is written, but the count file cannot be read, so the stop mark is not in it. The consent is stopped and each call of it is refused. Of these causes, only this one leaves the consent stopped. Sending the stop again does not help until the owner repairs the count file. PERSON_REFUSED: the token is of a person other than the one named.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "503": {

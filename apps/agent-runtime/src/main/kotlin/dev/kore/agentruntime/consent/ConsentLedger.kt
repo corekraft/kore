@@ -79,7 +79,7 @@ class ConsentLedger(
         val before = load(now)
         val known = before.requests[requestId]
         if (known != null && known != ticket) throw RequestIdUsed(requestId, known)
-        val isNew = known == null
+        val isNew = ticket !in before.requests.values
         if (isNew && before.count >= consent.maxTickets) throw TicketLimit(consent.number, consent.maxTickets)
         var charged = false
         val status =
