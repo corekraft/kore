@@ -85,7 +85,8 @@ private val requestFields =
     listOf("key", "title", "link", "station", "spendCents", "currency", "band", "sign")
 private val itemFields = listOf("title", "link")
 private val blockerItemFields = itemFields + listOf("blockerLink", "blockerProduct")
-private val itemLimits = mapOf("currentWork" to 10, "blockers" to 5, "asks" to 5, "pullRequests" to 10)
+private val itemLimits =
+    mapOf("currentWork" to 10, "blockers" to 5, "asks" to 5, "pullRequests" to 10)
 
 private val currencyShape = Regex("[A-Z]{3}")
 
@@ -103,8 +104,10 @@ private const val CURRENCY_FIX = "Send a JSON string of three capital letters, o
 private const val REQUESTS_FIX = "Send requests as a JSON array of request objects."
 private const val FIELDS_READ_AT_FIX =
     "Send fieldsReadAt, the UTC time that Lanes read the lists, such as 2026-12-23T05:58:00Z. A list needs it."
-private const val TOTAL_FIX = "Send total, the whole number of 0 or more that the source holds. Send 0 when it holds none."
-private const val ITEMS_REQUIRED_FIX = "Send items, a JSON array of the entries. Send an empty array when total is 0."
+private const val TOTAL_FIX =
+    "Send total, the whole number of 0 or more that the source holds. Send 0 when it holds none."
+private const val ITEMS_REQUIRED_FIX =
+    "Send items, a JSON array of the entries. Send an empty array when total is 0."
 private const val ITEMS_TYPE_FIX = "Send items as a JSON array."
 
 private val productFixes =
@@ -229,7 +232,9 @@ private class SubjectWalk {
             }
             val limit = itemLimits.getValue(name)
             if (value.size() > limit) refuse(path, "maxItems")
-            value.forEachIndexed { index, item -> listItem(item, "$path/$index", name == "blockers") }
+            value.forEachIndexed { index, item ->
+                listItem(item, "$path/$index", name == "blockers")
+            }
         }
     }
 
@@ -252,7 +257,9 @@ private class SubjectWalk {
             text(value, path, 1, TEXT_MAX) { TextRules.isTicketLink(it) }
             redacted(value, path)
         }
-        field(node, pointer, "blockerProduct") { value, path -> shape(value, path) { TextRules.isSlug(it) } }
+        field(node, pointer, "blockerProduct") { value, path ->
+            shape(value, path) { TextRules.isSlug(it) }
+        }
     }
 
     private fun requests(

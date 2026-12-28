@@ -33,7 +33,9 @@ class SchemaCheckLaneSubjectsTest :
                 SchemaCheck.check(allWellWith(ONE_SUBJECT)).shouldBeEmpty()
             }
 
-            it("refuses an unknown field in a laneSubjects entry and names the list and the field") {
+            it(
+                "refuses an unknown field in a laneSubjects entry and names the list and the field"
+            ) {
                 val errors = SchemaCheck.check(allWellWith(SUBJECT_WITH_AN_UNKNOWN_FIELD))
 
                 errors shouldHaveSize 1
@@ -41,10 +43,16 @@ class SchemaCheckLaneSubjectsTest :
                 errors.single() shouldContain "colour"
             }
 
-            it("accepts a laneSubjectsLeftOut of 1 or more, and refuses zero, with the field named") {
-                SchemaCheck.check(allWellWith(ONE_SUBJECT).apply { put("laneSubjectsLeftOut", 2) }).shouldBeEmpty()
+            it(
+                "accepts a laneSubjectsLeftOut of 1 or more, and refuses zero, with the field named"
+            ) {
+                SchemaCheck.check(allWellWith(ONE_SUBJECT).apply { put("laneSubjectsLeftOut", 2) })
+                    .shouldBeEmpty()
 
-                val errors = SchemaCheck.check(allWellWith(ONE_SUBJECT).apply { put("laneSubjectsLeftOut", 0) })
+                val errors =
+                    SchemaCheck.check(
+                        allWellWith(ONE_SUBJECT).apply { put("laneSubjectsLeftOut", 0) }
+                    )
 
                 errors.single() shouldContain "laneSubjectsLeftOut"
             }

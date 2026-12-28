@@ -71,7 +71,10 @@ private fun registrationRoute(appender: RegistrationRecordAppender): Registratio
         appender,
     )
 
-private fun snapshotAnswer(view: JdbcLatestView, flags: String): JsonNode {
+private fun snapshotAnswer(
+    view: JdbcLatestView,
+    flags: String,
+): JsonNode {
     val result =
         MockMvcBuilders.standaloneSetup(
                 SnapshotController(view, FlagStates { flags }) { Instant.parse(CLOCK_NOW) }
@@ -85,12 +88,18 @@ private fun snapshotAnswer(view: JdbcLatestView, flags: String): JsonNode {
 class RegistrationToSnapshotTest :
     DescribeSpec({
         describe("a lane subject from a registration call, read back by the snapshot") {
-            it("shows the lane with its stations and its ticket in laneSubjects, and not in lanes") {
+            it(
+                "shows the lane with its stations and its ticket in laneSubjects, and not in lanes"
+            ) {
                 val database = PostgresForTests.migratedDatabase()
                 withPool(database) { pool ->
                     val answer =
-                        registrationRoute(RegistrationRecordAppender(pool))
-                            .answer(true, testBearer()) { REGISTERED_REPORT.toByteArray() }
+                        registrationRoute(RegistrationRecordAppender(pool)).answer(
+                            true,
+                            testBearer(),
+                        ) {
+                            REGISTERED_REPORT.toByteArray()
+                        }
                     withClue(answer.json) { answer.status shouldBe 202 }
 
                     val view = JdbcLatestView(pool)
@@ -108,13 +117,20 @@ class RegistrationToSnapshotTest :
                 val database = PostgresForTests.migratedDatabase()
                 withPool(database) { pool ->
                     val registration =
-                        registrationRoute(RegistrationRecordAppender(pool))
-                            .answer(true, testBearer()) { REGISTERED_REPORT.toByteArray() }
+                        registrationRoute(RegistrationRecordAppender(pool)).answer(
+                            true,
+                            testBearer(),
+                        ) {
+                            REGISTERED_REPORT.toByteArray()
+                        }
                     withClue(registration.json) { registration.status shouldBe 202 }
 
                     val result =
                         MockMvcBuilders.standaloneSetup(
-                                SnapshotController(JdbcLatestView(pool), FlagStates { LANE_SUBJECTS_OFF }) {
+                                SnapshotController(
+                                    JdbcLatestView(pool),
+                                    FlagStates { LANE_SUBJECTS_OFF },
+                                ) {
                                     Instant.parse(CLOCK_NOW)
                                 }
                             )

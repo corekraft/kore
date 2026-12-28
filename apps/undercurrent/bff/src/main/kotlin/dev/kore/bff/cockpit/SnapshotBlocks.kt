@@ -70,7 +70,9 @@ object SnapshotBlocks {
         extras.factory?.let {
             set(FACTORY_FIELD, factoryNode(it, asOf(it, extras.heartbeats), now))
         }
-        extras.lanes?.let { putLanes(it, extras.heartbeats, now, laneSubjectsBytes(extras.laneSubjects)) }
+        extras.lanes?.let {
+            putLanes(it, extras.heartbeats, now, laneSubjectsBytes(extras.laneSubjects))
+        }
         extras.laneSubjects?.let { putLaneSubjects(it) }
     }
 
@@ -106,7 +108,8 @@ object SnapshotBlocks {
         val newestFirst = records.sortedByDescending { asOf(it, heartbeats) }
         val nodes = newestFirst.map { laneNode(it, asOf(it, heartbeats), now) }
         val lanes = putArray(LANES_FIELD)
-        val fitting = countThatFits(bytesOf(this) + reservedBytes, nodes.map { bytesOf(it) }, LEFT_OUT_FIELD)
+        val fitting =
+            countThatFits(bytesOf(this) + reservedBytes, nodes.map { bytesOf(it) }, LEFT_OUT_FIELD)
         newestFirst
             .zip(nodes)
             .take(fitting)
@@ -135,7 +138,10 @@ object SnapshotBlocks {
         }
     }
 
-    private fun leftOutBytes(field: String, count: Int): Int = ",\"$field\":$count".length
+    private fun leftOutBytes(
+        field: String,
+        count: Int,
+    ): Int = ",\"$field\":$count".length
 
     private fun bytesOf(node: JsonNode): Int = MAPPER.writeValueAsBytes(node).size
 

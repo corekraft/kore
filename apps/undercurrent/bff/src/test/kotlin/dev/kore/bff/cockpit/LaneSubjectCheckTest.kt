@@ -375,7 +375,9 @@ class LaneSubjectCheckTest :
                 refusals(body).shouldBeEmpty()
             }
 
-            it("refuses a list that is present with no fieldsReadAt, with the rule required and the fix that names it") {
+            it(
+                "refuses a list that is present with no fieldsReadAt, with the rule required and the fix that names it"
+            ) {
                 val body = subject("subject-with-lists")
                 body.remove("fieldsReadAt")
                 val refused = refusals(body)
@@ -384,7 +386,9 @@ class LaneSubjectCheckTest :
                 refused.single().fix shouldBe FIELDS_READ_AT_FIX
             }
 
-            it("refuses a fieldsReadAt that is not a UTC time, with the rule pattern and the time fix") {
+            it(
+                "refuses a fieldsReadAt that is not a UTC time, with the rule pattern and the time fix"
+            ) {
                 val body = subject("subject-with-lists")
                 body.put("fieldsReadAt", "2026-12-23T05:58:00+01:00")
                 val refused = refusals(body)
@@ -393,7 +397,9 @@ class LaneSubjectCheckTest :
                 refused.single().fix shouldBe UTC_TIME_FIX
             }
 
-            it("refuses a list with one item over its limit, with the rule maxItems and the fix that names the limit") {
+            it(
+                "refuses a list with one item over its limit, with the rule maxItems and the fix that names the limit"
+            ) {
                 listLimits.forEach { (list, limit) ->
                     val body = subject("subject-with-lists").withItems(list, limit + 1)
                     val refused = refusals(body)
@@ -409,7 +415,9 @@ class LaneSubjectCheckTest :
                 }
             }
 
-            it("refuses a list with no total, with the rule required and the fix that names total") {
+            it(
+                "refuses a list with no total, with the rule required and the fix that names total"
+            ) {
                 val body = subject("subject-with-lists")
                 (body.get("asks") as ObjectNode).remove("total")
                 val refused = refusals(body)
@@ -432,7 +440,9 @@ class LaneSubjectCheckTest :
                 refusals(body).shouldContainExactly(SubjectRefusal("/asks", "object"))
             }
 
-            it("refuses items that are not an array, with the rule type and the fix that names the array") {
+            it(
+                "refuses items that are not an array, with the rule type and the fix that names the array"
+            ) {
                 val body = subject("subject-with-lists")
                 (body.get("asks") as ObjectNode).put("items", "none")
                 val refused = refusals(body)
@@ -445,10 +455,13 @@ class LaneSubjectCheckTest :
                 val body = subject("subject-with-lists")
                 itemOf(body, "currentWork").remove("link")
 
-                refusals(body).shouldContainExactly(SubjectRefusal("/currentWork/items/0/link", "required"))
+                refusals(body)
+                    .shouldContainExactly(SubjectRefusal("/currentWork/items/0/link", "required"))
             }
 
-            it("refuses an item title of 81 characters with the rule maxLength and the fix that names 80") {
+            it(
+                "refuses an item title of 81 characters with the rule maxLength and the fix that names 80"
+            ) {
                 val body = subject("subject-with-lists").withItems("asks", 1)
                 itemOf(body, "asks").put("title", "Ship the lane row ".repeat(5).take(81))
                 val refused = refusals(body)
@@ -462,7 +475,9 @@ class LaneSubjectCheckTest :
                 itemOf(body, "pullRequests").put("title", "Ship $token")
                 val refused = refusals(body)
 
-                refused.shouldContainExactly(SubjectRefusal("/pullRequests/items/0/title", "redaction"))
+                refused.shouldContainExactly(
+                    SubjectRefusal("/pullRequests/items/0/title", "redaction")
+                )
                 refused.toString() shouldNotContain token
             }
 
@@ -470,49 +485,65 @@ class LaneSubjectCheckTest :
                 val body = subject("subject-with-lists")
                 itemOf(body, "pullRequests").put("link", "https://github.com/other/kore/pull/9001")
 
-                refusals(body).shouldContainExactly(
-                    SubjectRefusal("/pullRequests/items/0/link", "pattern"),
-                    SubjectRefusal("/pullRequests/items/0/link", "redaction"),
-                )
+                refusals(body)
+                    .shouldContainExactly(
+                        SubjectRefusal("/pullRequests/items/0/link", "pattern"),
+                        SubjectRefusal("/pullRequests/items/0/link", "redaction"),
+                    )
             }
 
             it("refuses an unknown field inside an item by its place and the rule unknown-field") {
                 val body = subject("subject-with-lists").withItems("asks", 1)
                 itemOf(body, "asks").put("colour", "red")
 
-                refusals(body).shouldContainExactly(SubjectRefusal("/asks/items/0/<unknown-field>", "unknown-field"))
+                refusals(body)
+                    .shouldContainExactly(
+                        SubjectRefusal("/asks/items/0/<unknown-field>", "unknown-field")
+                    )
             }
 
             it("refuses a blocker with no blockerLink, with the rule required") {
                 val body = subject("subject-with-lists")
                 itemOf(body, "blockers").remove("blockerLink")
 
-                refusals(body).shouldContainExactly(SubjectRefusal("/blockers/items/0/blockerLink", "required"))
+                refusals(body)
+                    .shouldContainExactly(
+                        SubjectRefusal("/blockers/items/0/blockerLink", "required")
+                    )
             }
 
             it("refuses a blocker product that is not a slug, with the rule pattern") {
                 val body = subject("subject-with-lists")
                 itemOf(body, "blockers").put("blockerProduct", "Under Current")
 
-                refusals(body).shouldContainExactly(SubjectRefusal("/blockers/items/0/blockerProduct", "pattern"))
+                refusals(body)
+                    .shouldContainExactly(
+                        SubjectRefusal("/blockers/items/0/blockerProduct", "pattern")
+                    )
             }
 
-            it("refuses the writers list, which the layout does not name yet, with the rule unknown-field") {
+            it(
+                "refuses the writers list, which the layout does not name yet, with the rule unknown-field"
+            ) {
                 val body = subject("subject-with-lists")
                 body.put("writers", "none")
 
-                refusals(body).shouldContainExactly(SubjectRefusal("/<unknown-field>", "unknown-field"))
+                refusals(body)
+                    .shouldContainExactly(SubjectRefusal("/<unknown-field>", "unknown-field"))
             }
         }
     })
 
-private val listLimits = mapOf("currentWork" to 10, "blockers" to 5, "asks" to 5, "pullRequests" to 10)
+private val listLimits =
+    mapOf("currentWork" to 10, "blockers" to 5, "asks" to 5, "pullRequests" to 10)
 private const val FIELDS_READ_AT_FIX =
     "Send fieldsReadAt, the UTC time that Lanes read the lists, such as 2026-12-23T05:58:00Z. A list needs it."
 private const val UTC_TIME_FIX = "Send a UTC time that ends in Z, such as 2026-12-23T08:00:00Z."
-private const val TOTAL_FIX = "Send total, the whole number of 0 or more that the source holds. Send 0 when it holds none."
+private const val TOTAL_FIX =
+    "Send total, the whole number of 0 or more that the source holds. Send 0 when it holds none."
 private const val ITEMS_TYPE_FIX = "Send items as a JSON array."
-private val itemJson = """{"title":"Ship the lane row","link":"https://github.com/corekraft/kore/issues/8708"}"""
+private val itemJson =
+    """{"title":"Ship the lane row","link":"https://github.com/corekraft/kore/issues/8708"}"""
 private val blockerJson =
     """{"title":"Waiting","link":"https://github.com/corekraft/kore/issues/6791",""" +
         """"blockerLink":"https://github.com/corekraft/kore/issues/6791","blockerProduct":"agent-runtime"}"""
@@ -535,6 +566,5 @@ private fun itemOf(
     body: ObjectNode,
     list: String,
 ): ObjectNode = body.get(list).get("items").get(0) as ObjectNode
-
 
 private val ownerName: String = ownerNames.first()

@@ -226,7 +226,8 @@ private class Layout(
         each(json.get("lanes"), "snapshot.lanes") { node, path -> lane(node, path) }
         json.get("laneSubjectsLeftOut")?.let {
             if (!(it.isInt && it.intValue() >= 1)) {
-                errors += "snapshot.laneSubjectsLeftOut is $it. It must be a whole number of 1 or more."
+                errors +=
+                    "snapshot.laneSubjectsLeftOut is $it. It must be a whole number of 1 or more."
             }
         }
         each(json.get("laneSubjects"), "snapshot.laneSubjects") { node, path ->

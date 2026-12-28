@@ -28,13 +28,20 @@ private val PLAN_BODY =
     """{"service":"undercurrent","purpose":"ship","source":{"file":"plan.md","version":"1"},""" +
         """"stepKeys":[]}"""
 
-private fun registrationBody(product: String, ticket: String): String =
+private fun registrationBody(
+    product: String,
+    ticket: String,
+): String =
     """{"schemaVersion":1,"kind":"lane","product":"$product","observedAt":"$STORED_AT",""" +
         """"stations":{"received":1,"grilling":0,"specced":2,"delivering":1,"live":3},""" +
         """"requests":[{"key":"lanes-requests-1","title":"Ship the lane row","link":"$ticket",""" +
         """"station":"specced","spendCents":null,"currency":null,"band":"normal","sign":"ok"}]}"""
 
-private fun registration(id: Long, product: String, ticket: String): LatestRecord =
+private fun registration(
+    id: Long,
+    product: String,
+    ticket: String,
+): LatestRecord =
     LatestRecord(
         id,
         "registration/lane/$product",
@@ -43,8 +50,17 @@ private fun registration(id: Long, product: String, ticket: String): LatestRecor
         Instant.parse(STORED_AT),
     )
 
-private fun handPostedLane(id: Long, goal: String = "ship"): LatestRecord =
-    LatestRecord(id, "lane:undercurrent-lead", "lane", MAPPER.readTree("""{"name":"undercurrent-lead","goal":"$goal"}"""), Instant.parse(STORED_AT))
+private fun handPostedLane(
+    id: Long,
+    goal: String = "ship",
+): LatestRecord =
+    LatestRecord(
+        id,
+        "lane:undercurrent-lead",
+        "lane",
+        MAPPER.readTree("""{"name":"undercurrent-lead","goal":"$goal"}"""),
+        Instant.parse(STORED_AT),
+    )
 
 private fun planRecord(): LatestRecord =
     LatestRecord(1, PLAN_KEY, "plan", MAPPER.readTree(PLAN_BODY), Instant.parse(STORED_AT))
@@ -53,7 +69,10 @@ private class StoredRecordsView(private val records: List<LatestRecord>) : Lates
     override fun read(): Latest = Latest(records, Instant.parse(STORED_AT))
 }
 
-private fun answerBytes(records: List<LatestRecord>, flags: String): ByteArray =
+private fun answerBytes(
+    records: List<LatestRecord>,
+    flags: String,
+): ByteArray =
     MockMvcBuilders.standaloneSetup(
             SnapshotController(StoredRecordsView(records), FlagStates { flags }) {
                 Instant.parse("2026-12-28T09:30:00Z")
@@ -65,13 +84,18 @@ private fun answerBytes(records: List<LatestRecord>, flags: String): ByteArray =
         .response
         .contentAsByteArray
 
-private fun answer(records: List<LatestRecord>, flags: String): JsonNode =
-    MAPPER.readTree(answerBytes(records, flags))
+private fun answer(
+    records: List<LatestRecord>,
+    flags: String,
+): JsonNode = MAPPER.readTree(answerBytes(records, flags))
 
 private const val BYTE_CAP = 65_536
 private const val REQUESTS_PER_LARGE_REPORT = 60
 
-private fun largeRegistration(id: Long, product: String): LatestRecord {
+private fun largeRegistration(
+    id: Long,
+    product: String,
+): LatestRecord {
     val request =
         """{"key":"lanes-requests-1","title":"${"t".repeat(100)}","link":"$UNDERCURRENT_TICKET",""" +
             """"station":"specced","spendCents":null,"currency":null,"band":"normal","sign":"ok"}"""
@@ -80,13 +104,25 @@ private fun largeRegistration(id: Long, product: String): LatestRecord {
         """{"schemaVersion":1,"kind":"lane","product":"$product","observedAt":"$STORED_AT",""" +
             """"stations":{"received":1,"grilling":0,"specced":2,"delivering":1,"live":3},""" +
             """"requests":[$requests]}"""
-    return LatestRecord(id, "registration/lane/$product", "lane", MAPPER.readTree(body), Instant.parse(STORED_AT))
+    return LatestRecord(
+        id,
+        "registration/lane/$product",
+        "lane",
+        MAPPER.readTree(body),
+        Instant.parse(STORED_AT),
+    )
 }
 
 private fun goalThatFillsTheCap(): String =
-    "g".repeat(BYTE_CAP - answerBytes(listOf(handPostedLane(7, goal = "")), FLAGS_WITH_LANES_ONLY).size)
+    "g"
+        .repeat(
+            BYTE_CAP - answerBytes(listOf(handPostedLane(7, goal = "")), FLAGS_WITH_LANES_ONLY).size
+        )
 
-private fun handLane(id: Long, name: String): LatestRecord =
+private fun handLane(
+    id: Long,
+    name: String,
+): LatestRecord =
     LatestRecord(
         id,
         "lane:$name",
@@ -98,7 +134,9 @@ private fun handLane(id: Long, name: String): LatestRecord =
 class SnapshotLaneSubjectsTest :
     DescribeSpec({
         describe("GET /api/cockpit/snapshot with the lane subjects flag") {
-            it("answers laneSubjects with the newest stored report of each product, ordered by product") {
+            it(
+                "answers laneSubjects with the newest stored report of each product, ordered by product"
+            ) {
                 val records =
                     listOf(
                         registration(8, "undercurrent", UNDERCURRENT_TICKET),
@@ -114,27 +152,35 @@ class SnapshotLaneSubjectsTest :
                 products shouldBe listOf("agent-runtime", "undercurrent")
             }
 
-            it("answers each lane subject as its report was stored, with its stations and its ticket link") {
+            it(
+                "answers each lane subject as its report was stored, with its stations and its ticket link"
+            ) {
                 val records = listOf(registration(8, "undercurrent", UNDERCURRENT_TICKET))
 
                 val subject = answer(records, FLAGS_WITH_LANE_SUBJECTS).get("laneSubjects").single()
 
-                subject shouldBe MAPPER.readTree(registrationBody("undercurrent", UNDERCURRENT_TICKET))
+                subject shouldBe
+                    MAPPER.readTree(registrationBody("undercurrent", UNDERCURRENT_TICKET))
             }
 
             it("leaves laneSubjects out of the answer while the lane subjects flag is off") {
-                val records = listOf(planRecord(), registration(8, "undercurrent", UNDERCURRENT_TICKET))
+                val records =
+                    listOf(planRecord(), registration(8, "undercurrent", UNDERCURRENT_TICKET))
 
                 answer(records, FLAGS_WITH_LANES_ONLY).has("laneSubjects") shouldBe false
             }
 
-            it("answers an empty laneSubjects list with the flag on while no lane subject is stored") {
+            it(
+                "answers an empty laneSubjects list with the flag on while no lane subject is stored"
+            ) {
                 val records = listOf(planRecord(), handPostedLane(7))
 
                 answer(records, FLAGS_WITH_LANE_SUBJECTS).get("laneSubjects").size() shouldBe 0
             }
 
-            it("leaves a stored lane subject out of lanes, and keeps the hand-posted lane in lanes") {
+            it(
+                "leaves a stored lane subject out of lanes, and keeps the hand-posted lane in lanes"
+            ) {
                 val records =
                     listOf(
                         planRecord(),
@@ -150,7 +196,9 @@ class SnapshotLaneSubjectsTest :
                 lanes shouldBe listOf("undercurrent-lead")
             }
 
-            it("keeps the answer inside 65536 bytes with large lane subjects, and counts the subjects it leaves out") {
+            it(
+                "keeps the answer inside 65536 bytes with large lane subjects, and counts the subjects it leaves out"
+            ) {
                 val records = (1..6).map { largeRegistration(it.toLong(), "product-$it") }
 
                 val bytes = answerBytes(records, FLAGS_WITH_LANE_SUBJECTS)
@@ -162,7 +210,9 @@ class SnapshotLaneSubjectsTest :
                 shown + answer.get("laneSubjectsLeftOut").intValue() shouldBe 6
             }
 
-            it("gives every hand-posted lane its place before the lane subjects, with large lane subjects") {
+            it(
+                "gives every hand-posted lane its place before the lane subjects, with large lane subjects"
+            ) {
                 val records =
                     (1..6).map { largeRegistration(it.toLong(), "product-$it") } +
                         (1..3).map { handLane(100L + it, "lane-$it") }
@@ -173,7 +223,8 @@ class SnapshotLaneSubjectsTest :
                 bytes.size shouldBeLessThanOrEqual BYTE_CAP
                 answer.get("lanes").size() shouldBe 3
                 answer.has("lanesLeftOut") shouldBe false
-                answer.get("laneSubjects").size() + answer.get("laneSubjectsLeftOut").intValue() shouldBe 6
+                answer.get("laneSubjects").size() +
+                    answer.get("laneSubjectsLeftOut").intValue() shouldBe 6
             }
 
             it("leaves laneSubjectsLeftOut out while every lane subject fits") {
@@ -182,7 +233,9 @@ class SnapshotLaneSubjectsTest :
                 answer(records, FLAGS_WITH_LANE_SUBJECTS).has("laneSubjectsLeftOut") shouldBe false
             }
 
-            it("keeps the answer inside 65536 bytes when the hand-posted lanes fill the cap, and still counts each lane subject") {
+            it(
+                "keeps the answer inside 65536 bytes when the hand-posted lanes fill the cap, and still counts each lane subject"
+            ) {
                 val records =
                     listOf(
                         handPostedLane(7, goal = goalThatFillsTheCap()),
@@ -194,11 +247,16 @@ class SnapshotLaneSubjectsTest :
 
                 bytes.size shouldBeLessThanOrEqual BYTE_CAP
                 answer.get("lanes").size() + answer.path("lanesLeftOut").asInt() shouldBe 1
-                answer.get("laneSubjects").size() + answer.path("laneSubjectsLeftOut").asInt() shouldBe 1
+                answer.get("laneSubjects").size() +
+                    answer.path("laneSubjectsLeftOut").asInt() shouldBe 1
             }
 
             it("keeps a hand-posted lane that fills the cap while the lane subjects flag is off") {
-                val bytes = answerBytes(listOf(handPostedLane(7, goal = goalThatFillsTheCap())), FLAGS_WITH_LANES_ONLY)
+                val bytes =
+                    answerBytes(
+                        listOf(handPostedLane(7, goal = goalThatFillsTheCap())),
+                        FLAGS_WITH_LANES_ONLY,
+                    )
                 val answer = MAPPER.readTree(bytes)
 
                 bytes.size shouldBe BYTE_CAP
