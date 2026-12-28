@@ -22,6 +22,7 @@ internal object FakeIssuer {
     const val REFRESH_TOKEN = "test-only-refresh-token"
     const val PROBER_AUDIENCE = "undercurrent"
     private const val LIFETIME_SECONDS = 300L
+    const val USER_SEPARATOR = "."
 
     private val key: RSAKey = RSAKeyGenerator(2048).keyID("fake-issuer").generate()
 
@@ -29,7 +30,7 @@ internal object FakeIssuer {
         HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
             createContext("/.well-known/openid-configuration") { respond(it, discovery()) }
             createContext("/jwks") { respond(it, JWKSet(key.toPublicJWK()).toString()) }
-            createContext("/token") { respond(it, tokens(nonce = authorizationCode(it))) }
+            createContext("/token") { respond(it, tokens(code = authorizationCode(it))) }
             executor = Executors.newSingleThreadExecutor { Thread(it).apply { isDaemon = true } }
             start()
         }
@@ -49,9 +50,9 @@ internal object FakeIssuer {
             .single { it.startsWith("code=") }
             .removePrefix("code=")
 
-    private fun tokens(nonce: String): String =
+    private fun tokens(code: String): String =
         """{"access_token":"$ACCESS_TOKEN","refresh_token":"$REFRESH_TOKEN",""" +
-            """"token_type":"Bearer","expires_in":$LIFETIME_SECONDS,"id_token":"${idToken(nonce)}"}"""
+            """"token_type":"Bearer","expires_in":$LIFETIME_SECONDS,"id_token":"${idToken(code)}"}"""
 
     fun signedToken(
         issuer: String = uri,
@@ -69,8 +70,10 @@ internal object FakeIssuer {
         return SignedJWT(header, claims).apply { sign(RSASSASigner(key)) }.serialize()
     }
 
-    private fun idToken(nonce: String): String {
+    private fun idToken(code: String): String {
         val now = Instant.now()
+        val parts = code.split(USER_SEPARATOR, limit = 2)
+        val preferredUsername = parts.getOrNull(1)
         val claims =
             JWTClaimsSet.Builder()
                 .issuer(uri)
@@ -78,7 +81,10 @@ internal object FakeIssuer {
                 .audience("golden-path")
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(now.plusSeconds(LIFETIME_SECONDS)))
-                .claim("nonce", nonce)
+                .claim("nonce", parts[0])
+                .apply {
+                    if (preferredUsername != null) claim("preferred_username", preferredUsername)
+                }
                 .build()
         val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.keyID).build()
         return SignedJWT(header, claims).apply { sign(RSASSASigner(key)) }.serialize()
