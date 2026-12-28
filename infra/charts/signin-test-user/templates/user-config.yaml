@@ -162,7 +162,10 @@ data:
     if [ "$CHECK_SNAPSHOT" = "true" ]; then
       snap=$(curl -s --cacert "$CA" -b "$J1" -o /work/snapshot.json -w '%{http_code}' "$SNAPSHOT")
       if [ "$snap" != "200" ]; then
-        echo "cockpit snapshot answered HTTP $snap. To fix: turn on undercurrent.cockpit-snapshot in this environment, then read the log of the Undercurrent BFF."
+        case "$snap" in
+          404) echo "cockpit snapshot answered HTTP 404. To fix: turn on undercurrent.cockpit-snapshot in this environment, then read the log of the Undercurrent BFF." ;;
+          *) echo "cockpit snapshot answered HTTP $snap. To fix: check the route /api/cockpit/snapshot in the Undercurrent BFF, read its log, then sync again." ;;
+        esac
         exit 1
       fi
       echo "cockpit snapshot: read"

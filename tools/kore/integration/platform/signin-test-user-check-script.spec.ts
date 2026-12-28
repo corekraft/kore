@@ -131,16 +131,73 @@ describe("the sign-in test user check: the write probe, run with a stub curl", (
   );
 });
 
+describe("the sign-in test user check: the second sign-in after the delete", () => {
+  it(
+    "passes when the login page refuses the deleted User, and no session exists",
+    async () => {
+      const script = checkScriptOf(await renderSignin());
+      const result = runCheck(script, { secondSignIn: "refused" });
+      expect(result.status).toBe(0);
+      expect(result.output).toContain(
+        "second sign-in: the login page refused the deleted user, and no session exists",
+      );
+    },
+    timeout,
+  );
+
+  it(
+    "fails when the second sign-in gets a session, and never says that no session exists",
+    async () => {
+      const script = checkScriptOf(await renderSignin());
+      const result = runCheck(script, { secondSignIn: "succeeds" });
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(
+        "second sign-in: a session exists, which must not happen",
+      );
+      expect(result.output).not.toContain("no session exists");
+    },
+    timeout,
+  );
+
+  it(
+    "fails when the second sign-in is answered with a redirect, and never says that no session exists",
+    async () => {
+      const script = checkScriptOf(await renderSignin());
+      const result = runCheck(script, { secondSignIn: "redirects" });
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(
+        "second sign-in: the form did not answer with the login page, HTTP 302",
+      );
+      expect(result.output).not.toContain("no session exists");
+    },
+    timeout,
+  );
+});
+
 describe("the sign-in test user check: the cockpit snapshot and the refusal setting", () => {
   it(
-    "fails with its fix when the cockpit snapshot does not answer 200",
+    "names the cockpit flag as the fix when the snapshot answers 404, which the route returns with the flag off",
+    async () => {
+      const script = checkScriptOf(await renderSignin());
+      const result = runCheck(script, { snapshotCode: 404 });
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(
+        "cockpit snapshot answered HTTP 404. To fix: turn on undercurrent.cockpit-snapshot in this environment, then read the log of the Undercurrent BFF.",
+      );
+    },
+    timeout,
+  );
+
+  it(
+    "names no flag, and sends the reader to the route and its log, when the snapshot answers 503",
     async () => {
       const script = checkScriptOf(await renderSignin());
       const result = runCheck(script, { snapshotCode: 503 });
       expect(result.status).toBe(1);
       expect(result.output).toContain(
-        "cockpit snapshot answered HTTP 503. To fix: turn on undercurrent.cockpit-snapshot in this environment, then read the log of the Undercurrent BFF.",
+        "cockpit snapshot answered HTTP 503. To fix: check the route /api/cockpit/snapshot in the Undercurrent BFF, read its log, then sync again.",
       );
+      expect(result.output).not.toContain("undercurrent.cockpit-snapshot");
     },
     timeout,
   );

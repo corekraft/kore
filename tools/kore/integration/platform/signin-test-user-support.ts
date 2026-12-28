@@ -133,6 +133,7 @@ export interface Stub {
   callbackCode?: string;
   whoamiBeforeCode?: string;
   whoamiAfterCode?: string;
+  secondSignIn?: "refused" | "redirects" | "succeeds";
   availabilityCode?: string;
   userDeleteCode?: string;
   secretDeleteCode?: string;
@@ -158,6 +159,7 @@ function curlStub(options: {
   loginAction: string;
   writeCode: number;
   snapshotCode: number;
+  secondPost: string;
   userCreate: string;
   userRead: string;
   secretRead: string;
@@ -183,7 +185,7 @@ function curlStub(options: {
     "code=200; body=''",
     'case "$*" in',
     "  *redirect_url*)",
-    '    if [ -f "$st/first" ]; then : > "$st/second"; printf \'200 \'; else : > "$st/first"; printf \'302 https://undercurrent.example/callback\'; fi',
+    `    if [ -f "$st/first" ]; then : > "$st/second"; printf '${options.secondPost}'; else : > "$st/first"; printf '302 https://undercurrent.example/callback'; fi`,
     "    exit 0 ;;",
     "  */api/whoami*)",
     `    if [ -f "$st/second" ]; then ${options.whoamiAfter}; elif [ -f "$st/first" ]; then ${options.whoamiBefore}; else code=200; body='{}'; fi ;;`,
@@ -337,9 +339,12 @@ export function runCheck(script: string, stub: Stub = {}): Run {
           ? `code=200; body='{${marker}}'`
           : `code=${stub.whoamiBeforeCode}; body='{}'`,
       whoamiAfter:
-        stub.whoamiAfterCode === undefined
-          ? "code=200; body='{}'"
-          : `code=${stub.whoamiAfterCode}; body='{}'`,
+        stub.secondSignIn === "succeeds"
+          ? `code=200; body='{${marker}}'`
+          : stub.whoamiAfterCode === undefined
+            ? "code=200; body='{}'"
+            : `code=${stub.whoamiAfterCode}; body='{}'`,
+      secondPost: stub.secondSignIn === "redirects" ? "302 https://undercurrent.example/callback" : "200 ",
       availability: stub.availabilityCode ?? "200",
       userDelete:
         stub.userDeleteCode === undefined
