@@ -13,8 +13,9 @@ const REGISTRY_CHECK =
   "Refuse a registry tag that names another digest, or gives no clear answer";
 const SCAN_CHECK = "Refuse an image file that the scan did not pass";
 const SCAN = "Scan the saved image files for secrets, before any upload";
-const RERUN_FIX =
-  "rerun all jobs; if the registry then refuses the tag, release a new tag";
+const READ_FIX = "rerun the failed jobs, not all jobs";
+const MISMATCH_FIX =
+  "rerun all jobs; if the registry then refuses the tag, release a new tag.";
 const PUSH = "Push each scanned image file with crane";
 const LOCK_WRITE = "Write the image lock, with one entry for each image";
 const TAG = "v1.2.3";
@@ -207,22 +208,25 @@ test("each refusal before the push names its fix", async () => {
   for (const name of [RELEASE_CHECK, REGISTRY_CHECK]) {
     assert.match(
       stepOf(job, name),
-      new RegExp(RERUN_FIX),
+      new RegExp(READ_FIX),
       `the step ${name} names the fix of each refusal`,
     );
   }
 });
 
-test("every message of the image job that asks for a rerun says to rerun all jobs, and to release a new tag if the registry then refuses the tag", async () => {
-  const messages = jobText(await releaseWorkflow(), JOB)
-    .split("\n")
-    .filter((line) => /rerun/i.test(line));
-  assert.ok(messages.length > 0, "the image job has a message that asks for a rerun");
-  for (const message of messages) {
-    assert.match(
-      message,
-      new RegExp(RERUN_FIX, "i"),
-      `the message names the fix: ${message.trim()}`,
+test("the image job has three messages that ask for a rerun: a failed read reruns the failed jobs, and a scan mismatch reruns all jobs and ends at the new tag", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const messages = job.split("\n").filter((line) => /rerun/i.test(line));
+  assert.equal(messages.length, 3, `the image job asks for a rerun in: ${messages.join("\n")}`);
+  const mismatch = stepOf(job, SCAN_CHECK);
+  assert.ok(
+    mismatch.toLowerCase().includes(`${MISMATCH_FIX}" >&2`),
+    "the scan mismatch reruns all jobs, and ends at: release a new tag.",
+  );
+  for (const name of [RELEASE_CHECK, REGISTRY_CHECK]) {
+    assert.ok(
+      stepOf(job, name).includes(`${READ_FIX}." >&2`),
+      `the failed read of the step ${name} reruns the failed jobs`,
     );
   }
 });
@@ -464,7 +468,7 @@ test("a registry that gives no clear answer refuses before any push, and names t
       run.stderr,
       /could not read .+ from the registry, so nothing is pushed/,
     );
-    assert.match(run.stderr, new RegExp(`then ${RERUN_FIX}`));
+    assert.match(run.stderr, new RegExp(`then ${READ_FIX}`));
     assert.equal(await pushCount(world), 0);
   } finally {
     await rm(world.base, { recursive: true, force: true });
