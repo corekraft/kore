@@ -50,6 +50,40 @@ test("covers every exempt namespace of a deny rule that names no namespace", () 
   ]);
 });
 
+test("covers an exempt namespace that a wildcard in the rule's match names", () => {
+  const text = constraint(
+    "  enforcementAction: deny",
+    "  match:",
+    '    namespaces: ["kube-*"]',
+  );
+
+  expect(coverageOf(text)).toEqual([{ file, rule, namespace: "kube-system" }]);
+});
+
+test("a wildcard between two names matches only the namespaces that hold both, in order", () => {
+  const text = constraint(
+    "  enforcementAction: deny",
+    "  match:",
+    '    namespaces: ["kube-*-system"]',
+  );
+
+  expect(
+    coverageOf(text, ["kube-x-system", "kube-system", "system-kube-x"]).map(
+      ({ namespace }) => namespace,
+    ),
+  ).toEqual(["kube-x-system"]);
+});
+
+test("a wildcard in the rule's exclusions leaves out each exempt namespace it names", () => {
+  const text = constraint(
+    "  enforcementAction: deny",
+    "  match:",
+    '    excludedNamespaces: ["kube-*"]',
+  );
+
+  expect(coverageOf(text)).toEqual([{ file, rule, namespace: "kore-system" }]);
+});
+
 test("ignores a dryrun rule that covers an exempt namespace", () => {
   const text = constraint(
     "  enforcementAction: dryrun",

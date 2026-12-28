@@ -60,8 +60,12 @@ export function denyRuleCoverage(
       .filter(
         (namespace) =>
           (rule.namespaces === undefined ||
-            rule.namespaces.includes(namespace)) &&
-          !rule.excludedNamespaces.includes(namespace),
+            rule.namespaces.some((pattern) =>
+              namespaceMatches(pattern, namespace),
+            )) &&
+          !rule.excludedNamespaces.some((pattern) =>
+            namespaceMatches(pattern, namespace),
+          ),
       )
       .map((namespace) => ({
         file: rule.file,
@@ -69,6 +73,32 @@ export function denyRuleCoverage(
         namespace,
       })),
   );
+}
+
+function namespaceMatches(pattern: string, namespace: string): boolean {
+  const parts = pattern.split("*");
+  if (parts.length === 1) {
+    return pattern === namespace;
+  }
+  const [first = "", ...middle] = parts;
+  const last = middle.pop() ?? "";
+  if (
+    !namespace.startsWith(first) ||
+    !namespace.endsWith(last) ||
+    namespace.length < first.length + last.length
+  ) {
+    return false;
+  }
+  const end = namespace.length - last.length;
+  let position = first.length;
+  for (const part of middle) {
+    const found = namespace.indexOf(part, position);
+    if (found === -1 || found + part.length > end) {
+      return false;
+    }
+    position = found + part.length;
+  }
+  return true;
 }
 
 export function denyCoverageErrors(
