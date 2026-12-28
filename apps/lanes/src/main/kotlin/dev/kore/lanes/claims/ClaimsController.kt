@@ -3,12 +3,14 @@ package dev.kore.lanes.claims
 import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
+import dev.kore.lanes.redaction.refusal
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
@@ -65,6 +67,38 @@ class ClaimsController(
             is ClaimOutcome.Refused -> when (outcome.refusal) {
                 ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(leafAlreadyClaimed())
+                else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
+            }
+        }
+    }
+
+    @PostMapping("/claims/{key}/give-back")
+    fun giveBackClaim(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestBody(required = false) body: String?,
+        @PathVariable key: String,
+    ): ResponseEntity<*> {
+        if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+
+        val store = storeProvider.getIfUnique() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(noDurableStore())
+
+        val verdict = gate.check(authorization, MAKE_CLAIM_SCOPE)
+        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+
+        try {
+            parseGiveBackRequest(body)
+        } catch (refusal: GiveBackRequestRefused) {
+            return ResponseEntity.badRequest().body(refusal.error)
+        }
+
+        return when (val outcome = store.end(key, EndReason.GIVEN_BACK)) {
+            is ClaimOutcome.Done -> ResponseEntity.ok(outcome.claim)
+            is ClaimOutcome.Refused -> when (outcome.refusal) {
+                ClaimRefusal.CLAIM_NOT_FOUND -> ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(claimNotFound())
+                ClaimRefusal.CLAIM_ALREADY_ENDED -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(claimAlreadyEnded())
                 else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
             }
         }
@@ -142,7 +176,60 @@ class ClaimsController(
         next = "The database is not configured. The lead of Lanes configures the database. A retry does not help.",
     )
 
+    private fun claimNotFound() = ErrorBody(
+        code = "claim-not-found",
+        message = "No claim has this key",
+        next = "Check the claim key and try again.",
+    )
+
+    private fun claimAlreadyEnded() = ErrorBody(
+        code = "claim-already-ended",
+        message = "This claim already ended",
+        next = "There is nothing to give back. Do not send this call again.",
+    )
+
+    private fun parseGiveBackRequest(body: String?): String {
+        if (body == null) throw GiveBackRequestRefused(badGiveBackBody("Body is missing"))
+        val node = try {
+            mapper.readTree(body)
+        } catch (e: JacksonException) {
+            throw GiveBackRequestRefused(badGiveBackBody("Body is not valid JSON"))
+        }
+        if (!node.isObject) throw GiveBackRequestRefused(badGiveBackBody("Body is not a JSON object"))
+
+        val reasonNode = node.get("reason")
+        if (reasonNode == null || !reasonNode.isString) {
+            throw GiveBackRequestRefused(badGiveBackBody("Reason must be a string"))
+        }
+        val reason = reasonNode.asString()
+
+        if (reason.isBlank() || reason.length > 200) {
+            throw GiveBackRequestRefused(badGiveBackBody("Reason must be 1 to 200 characters"))
+        }
+
+        val refusalCode = refusal(reason)
+        if (refusalCode != null) {
+            throw GiveBackRequestRefused(redactionRefusal())
+        }
+
+        return reason
+    }
+
+    private fun badGiveBackBody(message: String) = ErrorBody(
+        code = "bad-request",
+        message = message,
+        next = "Send a JSON body with reason (string, 1 to 200 characters).",
+    )
+
+    private fun redactionRefusal() = ErrorBody(
+        code = "bad-request",
+        message = "Reason contains a token-like text or private path",
+        next = "Remove each token-like text, such as a hash of 32 or more hex characters, and each private path (/home/, /Users/, ~/) from the reason. Then send it again.",
+    )
+
     private class ClaimRequestRefused(val error: ErrorBody) : Exception(error.message)
+
+    private class GiveBackRequestRefused(val error: ErrorBody) : Exception(error.message)
 
     companion object {
         const val FLAG = "lanes-claims"
