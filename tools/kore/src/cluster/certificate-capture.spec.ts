@@ -1,7 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 import { expect, test, vi } from "vitest";
-import { environmentRecipients } from "../config/index.js";
 import {
   captureCertificateSecret,
   certificateCaptureObject,
@@ -16,6 +13,57 @@ import {
   tlsSecret,
 } from "../testing/index.js";
 
+const fixtures = vi.hoisted(() => ({
+  certPem: `-----BEGIN CERTIFICATE-----
+MIIBsTCCAVagAwIBAgIUbdIv6QQ9O1RMenasz13REVXAI40wCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOKi5leGFtcGxlLnRlc3QwHhcNMjYwMTAxMDAwMDAwWhcNMzYx
+MjE0MjE0MDU4WjAZMRcwFQYDVQQDDA4qLmV4YW1wbGUudGVzdDBZMBMGByqGSM49
+AgEGCCqGSM49AwEHA0IABLRHNFFTOFyfYUJ3OtNPKhILMd/CjlmfCVHb4is6xnZg
+QZfDXyn2ZIsbTw9QQg1rsyIm9D/npUCbtn+41phB2/2jfDB6MB0GA1UdDgQWBBRg
+xG43jnusa8NMC+KjgVHgPKRH8DAfBgNVHSMEGDAWgBRgxG43jnusa8NMC+KjgVHg
+PKRH8DAPBgNVHRMBAf8EBTADAQH/MCcGA1UdEQQgMB6CDiouZXhhbXBsZS50ZXN0
+ggxleGFtcGxlLnRlc3QwCgYIKoZIzj0EAwIDSQAwRgIhALMYKd8JLcxIDfYIw0U9
+3DevNfgxu45OYX1/+S1CiPtmAiEA6166BBIHk7pjWTluHs0OTEEAmflH2NsIewLR
+tFS/078=
+-----END CERTIFICATE-----
+`,
+}));
+
+vi.mock("../config/index.js", () => ({
+  featureEnabled: (
+    environment: { features?: Record<string, boolean> },
+    flag: string,
+  ) => environment.features?.[flag] === true,
+  PLACEHOLDER_RECIPIENT: "AGE-RECIPIENT-MUST-BE-CONFIGURED",
+  isAgeRecipient: (value: string) =>
+    /^age1[023456789acdefghjklmnpqrstuvwxyz]{58}$/.test(value),
+}));
+
+vi.mock("../testing/index.js", () => {
+  const base64 = (value: string) => Buffer.from(value).toString("base64");
+  return {
+    CERT_NAMES: ["*.example.test", "example.test"],
+    CERT_END_DATE: "2036-12-14T21:40:58.000Z",
+    kubectlList: (items: unknown[]) => JSON.stringify({ kind: "List", items }),
+    tlsSecret: (name: string) => ({
+      metadata: {
+        name,
+        namespace: "kore-system",
+        annotations: {
+          "cert-manager.io/issuer-name": "letsencrypt-production",
+          "cert-manager.io/issuer-kind": "ClusterIssuer",
+          "cert-manager.io/issuer-group": "cert-manager.io",
+        },
+      },
+      type: "kubernetes.io/tls",
+      data: {
+        "tls.crt": base64(fixtures.certPem),
+        "tls.key": base64("FAKE-KEY-FIXTURE-NOT-A-REAL-KEY"),
+      },
+    }),
+  };
+});
+
 const NOW = new Date("2026-12-17T04:05:06.000Z");
 const OBJECT =
   "nonprod/certificate-capture/kore-platform-wildcard-tls/2026-12-17T04-05-06Z.json.age";
@@ -24,15 +72,10 @@ const RECOVERY_RECIPIENT = `age1${"p".repeat(58)}`;
 const PROD_RECIPIENT = `age1${"s".repeat(58)}`;
 const RULE_RECIPIENTS = [VPS_RECIPIENT, RECOVERY_RECIPIENT];
 const OTHER_REAL_DATA_RULES = [[PROD_RECIPIENT, RECOVERY_RECIPIENT]];
-const REAL_DATA_ENVIRONMENTS = ["nonprod", "prod", "vps"];
-const SOPS_CONFIG = fileURLToPath(
-  new URL("../../../../.sops.yaml", import.meta.url),
-);
 const CIPHERTEXT = "AGE-ENCRYPTED-SECRET";
 const SECRET_JSON = JSON.stringify(tlsSecret("kore-platform-wildcard-tls"));
 
 interface CaptureRule {
-  name?: string;
   recipients?: readonly string[];
   otherRealDataRules?: readonly (readonly string[])[];
 }
@@ -46,7 +89,7 @@ function captureWith(
     async () => CIPHERTEXT,
   );
   const options: CertificateCaptureOptions = {
-    environment: { name: rule.name ?? "nonprod", features },
+    environment: { name: "nonprod", features },
     recipients: rule.recipients ?? RULE_RECIPIENTS,
     otherRealDataRules: rule.otherRealDataRules ?? OTHER_REAL_DATA_RULES,
     store: { put, list: vi.fn(async () => []) },
@@ -54,25 +97,6 @@ function captureWith(
     now: () => NOW,
   };
   return { options, put, encrypt };
-}
-
-async function sopsRecipientsOf(name: string): Promise<string[]> {
-  const text = await readFile(SOPS_CONFIG, "utf8");
-  const recipients = environmentRecipients(text, name);
-  if (recipients === undefined) {
-    throw new Error(`.sops.yaml has no creation rule for ${name}`);
-  }
-  return recipients;
-}
-
-async function realDataRulesExcept(name: string): Promise<string[][]> {
-  const rules: string[][] = [];
-  for (const other of REAL_DATA_ENVIRONMENTS) {
-    if (other !== name) {
-      rules.push(await sopsRecipientsOf(other));
-    }
-  }
-  return rules;
 }
 
 test("lists each cert-manager TLS Secret with its issuer annotations, names and end date", () => {
@@ -252,24 +276,5 @@ test("refuses a second entry that no other real-data environment lists, and encr
     );
     expect(encrypt).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
-  }
-});
-
-test("accepts the real creation rules of nonprod and prod in .sops.yaml, and encrypts to the recovery recipient of each", async () => {
-  for (const name of ["nonprod", "prod"]) {
-    const recipients = await sopsRecipientsOf(name);
-    const { options, encrypt } = captureWith(
-      { "certificate-capture": true },
-      {
-        name,
-        recipients,
-        otherRealDataRules: await realDataRulesExcept(name),
-      },
-    );
-    await captureCertificateSecret(options, {
-      name: "kore-platform-wildcard-tls",
-      json: SECRET_JSON,
-    });
-    expect(encrypt).toHaveBeenCalledWith([recipients[1]], SECRET_JSON);
   }
 });

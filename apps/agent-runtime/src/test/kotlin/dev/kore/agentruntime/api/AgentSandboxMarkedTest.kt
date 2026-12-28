@@ -27,6 +27,7 @@ private val OPEN_TO_AN_AGENT_CLIENT = setOf(
     "delete $ONE",
     "post $ONE/suspend",
     "post $ONE/resume",
+    "get $ONE/work",
 )
 
 private val REFUSED_TO_AN_AGENT_CLIENT = mapOf(
@@ -35,6 +36,8 @@ private val REFUSED_TO_AN_AGENT_CLIENT = mapOf(
     "get $ONE/work/result" to "",
     "get $ONE/terminal" to "",
 )
+
+private val ONLY_THE_PERSON_OF_A_CONSENT = setOf("post /api/v1/consents/{number}/stop")
 
 private fun refusal(id: String) =
     "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
@@ -104,7 +107,10 @@ class AgentSandboxMarkedTest {
             operations.propertyNames().map { "$it $path" }
         }
 
-        assertEquals(routes.toSet(), OPEN_TO_AN_AGENT_CLIENT + REFUSED_TO_AN_AGENT_CLIENT.keys)
+        assertEquals(
+            routes.toSet(),
+            OPEN_TO_AN_AGENT_CLIENT + REFUSED_TO_AN_AGENT_CLIENT.keys + ONLY_THE_PERSON_OF_A_CONSENT,
+        )
     }
 
     @Test
