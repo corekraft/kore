@@ -180,6 +180,7 @@
       "capability-line-blocks": false,
       "evidence-on-actions": true,
       "evidence-in-ci": true,
+      "pr-open-quick-checks": false,
       "type-aware-lint-in-ci": true,
       "related-tests-in-ci": true,
       "runner-access-token": false,
