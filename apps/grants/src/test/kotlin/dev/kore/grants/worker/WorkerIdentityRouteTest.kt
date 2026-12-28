@@ -296,6 +296,18 @@ class WorkerIdentityRouteTest {
     }
 
     @Test
+    fun `the 401 fix says that each call needs azp, and only issue, revoke and read by id also need kore_suborg`() {
+        val body = mockMvc.perform(post(ROUTE).contentType(MediaType.APPLICATION_JSON).content(issueJson(sandboxId = "sandbox-2")))
+            .andExpect(status().isUnauthorized())
+            .andReturn()
+            .response
+            .contentAsString
+
+        assertTrue(body.contains("Each call needs the claim `azp`."), body)
+        assertTrue(body.contains("Only issue, revoke and read by id also need the claim `kore_suborg`."), body)
+    }
+
+    @Test
     fun `a call without a valid token gets 401`() {
         issue().andExpect(status().isCreated())
 
@@ -476,6 +488,7 @@ class WorkerIdentityRouteTest {
     @Test
     fun `a client that is not on the reading list gets 403 for a known and an unknown sandbox id, with the same body, and the store does not change`() {
         issue().andExpect(status().isCreated())
+        approved = emptyMap()
 
         for (token in listOf(TOKEN_AGENT_7, TOKEN_CDN, TOKEN_AGENT_9, TOKEN_NO_SUBORG)) {
             val known = answerOf(lookup("sandbox-1", token = token))
@@ -486,6 +499,7 @@ class WorkerIdentityRouteTest {
             assertTrue(known.contains("grants.worker-identity.sandbox-reading-clients"), known)
             assertEquals(known, unknown)
         }
+        approved = acmeApprovals
         read("wid-route-1")
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.state").value("active"))

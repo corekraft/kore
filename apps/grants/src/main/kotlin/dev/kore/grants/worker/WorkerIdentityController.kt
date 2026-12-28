@@ -253,7 +253,7 @@ class WorkerIdentityController(private val service: WorkerIdentityService, priva
 
     private fun fixFor(code: RefusalCode): String =
         when (code) {
-            RefusalCode.NO_VALID_TOKEN -> "Send the header `Authorization: Bearer <token>`, with a token of the realm platform for the audience `grants` whose client carries the claims `azp` and `kore_suborg`."
+            RefusalCode.NO_VALID_TOKEN -> "Send the header `Authorization: Bearer <token>`, with a token of the realm platform for the audience `grants`. Each call needs the claim `azp`. Only issue, revoke and read by id also need the claim `kore_suborg`."
             RefusalCode.KEY_SET_UNREACHABLE -> "Send the call again. If it fails again, ask the owner of Grants to check that Grants reaches `grants.worker-identity.caller-tokens.jwk-set-uri`."
             RefusalCode.APPROVALS_OUT_OF_DATE -> "Send the call again. If it fails again, ask the owner of Grants to finish the rollout of the new version."
             RefusalCode.CALLER_NOT_LISTED -> "Send the call from a client on the list `grants.worker-identity.issuing-clients`, or ask the owner of Grants to add the client to that list."

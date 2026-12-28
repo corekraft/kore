@@ -417,7 +417,7 @@ class WorkerIdentityTest {
     }
 
     @Test
-    fun `readBySandbox refuses a blank sandbox id from a listed client, and no log line holds the id`() {
+    fun `refuses a sandbox id with a control character`() {
         val refusal = assertThrows(WorkerIdentityRefused::class.java) {
             service().readBySandbox(reader, "sandbox\u0007-secret-probe")
         }
