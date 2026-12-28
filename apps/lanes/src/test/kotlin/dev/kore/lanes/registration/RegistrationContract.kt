@@ -51,7 +51,11 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
 
     private fun settingsAdvice(status: Int): String? =
         when (status) {
-            401, 403 ->
+            403 ->
+                "Undercurrent accepted the token, but the subject of the token may not write the product " +
+                    "of the report. Add the product to UNDERCURRENT_REGISTRATION_SUBJECTS as the entry " +
+                    "${keys.subjectEntry()}, then run the test again."
+            401 ->
                 "Undercurrent refused the token. Give Undercurrent this issuer, key set address, audience and subject, " +
                     "as the run printed them: issuer ${keys.issuer}, key set address ${keys.keySetAddress}, " +
                     "audience ${RegistrationKeys.AUDIENCE}, and the entry ${keys.subjectEntry()} " +
