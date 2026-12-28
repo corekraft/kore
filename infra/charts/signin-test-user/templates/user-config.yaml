@@ -18,6 +18,7 @@ data:
     AVAIL={{ required "availabilityUrl must be set to the cockpit availability call" .Values.availabilityUrl | quote }}
     WHOAMI={{ required "whoamiUrl must be set to a call that answers signed in or not" .Values.whoamiUrl | quote }}
     MARK={{ .Values.signedInMarker | quote }}
+    CA="/local-ca/bundle.crt"
     USERS=$API/apis/user.keycloak.m.crossplane.io/v1alpha1/namespaces/$NS/users
     SECRETS=$API/api/v1/namespaces/$NS/secrets
     printf 'header = "Authorization: Bearer %s"\n' "$(cat $SA/token)" > /tmp/kauth.conf
@@ -71,7 +72,7 @@ data:
       sleep 5
     done
     login_form() {
-      curl -s -L -c "$1" -b "$1" -o /tmp/login.html "$APP/" || return 1
+      curl -s --cacert "$CA" -L -c "$1" -b "$1" -o /tmp/login.html "$APP/" || return 1
       action=$(grep -o 'action="[^"]*"' /tmp/login.html | head -1 | sed 's/^action="//; s/"$//; s/&amp;/\&/g')
       case "$action" in
         "$LOGIN"*) printf '%s' "$action" ;;
@@ -79,10 +80,10 @@ data:
       esac
     }
     post_form() {
-      printf 'username=%s&password=%s&credentialId=' kore-signin-test-proof "$PW" | curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -c "$1" -b "$1" -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data-binary @- "$2"
+      printf 'username=%s&password=%s&credentialId=' kore-signin-test-proof "$PW" | curl -s --cacert "$CA" -o /dev/null -w '%{http_code} %{redirect_url}' -c "$1" -b "$1" -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data-binary @- "$2"
     }
     signed_in() {
-      curl -s -c "$1" -b "$1" "$WHOAMI" | grep -q "$MARK"
+      curl -s --cacert "$CA" -c "$1" -b "$1" "$WHOAMI" | grep -q "$MARK"
     }
     J1=/tmp/jar.first
     rm -f "$J1"
@@ -98,13 +99,13 @@ data:
       echo "first sign-in: the form redirect is empty"
       exit 1
     fi
-    curl -s -L -c "$J1" -b "$J1" -o /dev/null "$redirect" || { echo "first sign-in: the callback failed"; exit 1; }
+    curl -s --cacert "$CA" -L -c "$J1" -b "$J1" -o /dev/null "$redirect" || { echo "first sign-in: the callback failed"; exit 1; }
     if ! signed_in "$J1"; then
       echo "first sign-in: the signed-in check did not match"
       exit 1
     fi
     echo "first sign-in: signed in"
-    avail=$(curl -s -b "$J1" -o /tmp/avail.json -w '%{http_code}' "$AVAIL")
+    avail=$(curl -s --cacert "$CA" -b "$J1" -o /tmp/avail.json -w '%{http_code}' "$AVAIL")
     if [ "$avail" = "200" ]; then
       tr -d ' \n' < /tmp/avail.json > /tmp/avail1.json
       echo "cockpit availability state: $(grep -o '"state":"[^"]*"' /tmp/avail1.json | head -1 | cut -d'"' -f4)"
