@@ -42,6 +42,7 @@ export interface Component {
   values?: string[];
   readiness: string[];
   readinessFlags?: Record<string, string>;
+  readinessOffFlags?: Record<string, string>;
   valuesFlags?: Record<string, string>;
   layersFilteredByValuesFlags?: boolean;
   helm?: HelmOptions;
