@@ -64,7 +64,7 @@ function makeScript(): string {
     `if [ -e ${sealPath} ]; then exit ${existsExit}; fi`,
     `mkdir -p ${sealDirectory}`,
     `chmod 0755 ${sealDirectory}`,
-    `(umask 077; head -c 32 /dev/urandom | base64 > ${sealPath})`,
+    `(umask 077; head -c 32 /dev/urandom | base64 | tr -d '\\n' > ${sealPath})`,
     `chown ${sealOwner} ${sealPath}`,
     `chmod 0400 ${sealPath}`,
   ].join("; ");

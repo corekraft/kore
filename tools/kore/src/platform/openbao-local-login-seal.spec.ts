@@ -74,6 +74,14 @@ describe("SealKey", () => {
     expect(script(callAt(calls, 0))).not.toMatch(/\b(cat|echo)\b/);
   });
 
+  test("removes the newline from the key text, so OpenBao reads it as a base64 key", async () => {
+    const { seal, calls } = nodeWith(() => ok());
+
+    await seal.make();
+
+    expect(script(callAt(calls, 0))).toContain("| tr -d '\\n' >");
+  });
+
   test("refuses to replace a key that already exists on the node, and does not own it", async () => {
     const { seal, calls } = nodeWith(() => ({
       stdout: "",
