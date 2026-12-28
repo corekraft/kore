@@ -66,6 +66,12 @@ describe("the cockpit lane post workflow grants token scopes on one job", () => 
 });
 
 describe("the cockpit lane post workflow queues one run for each lane", () => {
+  it("names each run for its lane, as the watch looks for it", () => {
+    expect(TOP).toMatch(
+      /^run-name: cockpit-lane-post \$\{\{ fromJSON\(inputs\.record\)\.name \}\}$/m,
+    );
+  });
+
   it("groups by the lane name in the record and never cancels", () => {
     expect(TEXT).toMatch(
       /^concurrency:\n {2}group: cockpit-lane-post-\$\{\{ fromJSON\(inputs\.record\)\.name \}\}\n {2}cancel-in-progress: false$/m,
@@ -99,6 +105,7 @@ describe("the cockpit lane post workflow checks the record before it asks for a 
       .filter((line) => line.includes("inputs.record"))
       .map((line) => line.trim());
     expect(mentions).toEqual([
+      "run-name: cockpit-lane-post ${{ fromJSON(inputs.record).name }}",
       "group: cockpit-lane-post-${{ fromJSON(inputs.record).name }}",
       `jq -j '.inputs.record' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/record.json"`,
     ]);

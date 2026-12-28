@@ -86,12 +86,21 @@ export {
   type ReleasePull,
 } from "./release-gate.js";
 export { RELEASE_BRANCH } from "./release-origin.js";
+export {
+  closingReferencesIn,
+  withoutClosingWords,
+} from "./release-closing-words.js";
 export { releaseProofOn } from "./release-proof-flag.js";
 export {
   UPSTREAM_RULE,
   upstreamGateModeOf,
   type UpstreamMode,
 } from "./upstream-gate.js";
+export {
+  APP_FLAG_RULE,
+  appFlagRefusalModeOf,
+  type AppFlagRefusalMode,
+} from "./feature-gates.js";
 export {
   authorCheck,
   type AuthorCategory,
@@ -136,7 +145,20 @@ export {
   type SampledMerge,
   type SampleReview,
 } from "./light-sample-run.js";
-export { hasSentBack, sendBackBody, sentBackAt } from "./send-back.js";
+export {
+  hasSentBack,
+  ignoredSendBackLine,
+  sendBackBody,
+  sentBackAt,
+} from "./send-back.js";
+export {
+  ignoredVerdictLine,
+  trustOf,
+  trustedPrComments,
+  type AuthoredBody,
+  type JudgeTrust,
+} from "./trusted-comments.js";
+export { parsePrComments } from "./pr-comments.js";
 export {
   recordSendBackEvent,
   sendBackLabel,

@@ -10,5 +10,6 @@ object RoutePolicy {
             "/login/oauth2/**",
             "/api/tiles",
             "/api/events",
+            "/api/health",
         )
 }

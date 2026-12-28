@@ -70,6 +70,15 @@ describe("mainRoot: the main checkout", () => {
     expect(d.run).not.toHaveBeenCalled();
   });
 
+  it("names a git call that did not answer within the limit of the caller", async () => {
+    const d = deps();
+    d.run.mockResolvedValue({ stdout: "", stderr: "", code: 124 });
+
+    await expect(mainRoot(d)).rejects.toThrow(
+      "git did not answer in time, so the main checkout is not known. Run `git -C /work/tree rev-parse --git-common-dir` to see why, or set KORE_ROOT to the root of the main checkout.",
+    );
+  });
+
   it("is undefined when git cannot say", async () => {
     const d = deps();
     d.run.mockResolvedValue({ stdout: "", stderr: "fatal", code: 128 });

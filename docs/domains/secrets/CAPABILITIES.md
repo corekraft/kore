@@ -343,8 +343,8 @@ provider of #1595 lands, the store reads through the `kubernetes` provider.
 
 A `provider` value on the store switches each suborg's store from `kubernetes`
 to OpenBao behind the same name. The pinned OpenTofu `vault` config owns the
-`kore-suborgs` role, its templated policy, the `secret/` mount and the auth
-method they sit on, as [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
+`kore-suborgs` role, its templated policy, the `kore-suborgs/` KV mount, the
+`secret/` mount and the auth method they sit on, as [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
 decides. The flag named here, `openbao-secret-provider`, is a new
 dark flag that #1595 declares in `infra/catalog/flags.yaml`; it is not in the
 catalog yet.
@@ -355,7 +355,9 @@ catalog yet.
   included), and
   [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
   (accepted on #2624, 2026-12-02), which answers that section for the role,
-  the policy, the mount and the auth method.
+  the policy, the mount and the auth method, and
+  [Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>/proof in it](decisions/0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it.md#decision),
+  which adds the `kore-suborgs/` mount.
 - **Flag:** `openbao-secret-provider` (new, not yet declared).
 - **Products:** Secrets itself; Suborgs, whose stores switch; Suborg sandbox.
 - **Items:** #1594 (the decision, brief #2272, live spec in PR #2128), still

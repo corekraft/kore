@@ -237,8 +237,8 @@ class SubstrateRestartTest {
             listOf(
                 "The service could not read the record of the agent sandbox bad, so it did not end it. " +
                     "End its session in the account settings. Then restore bad.json in the directory of " +
-                    "agent-runtime.substrate.records; the service log names the cause. Only if the file " +
-                    "does not parse, delete it and its actor with kubectl-ate.",
+                    "agent-runtime.substrate.records; the service log names the cause. If you cannot restore the " +
+                    "file, stop and ask agent-runtime.",
             ),
             service.notices("factory") { _, _ -> false }.map { it.message },
         )
@@ -321,8 +321,8 @@ class SubstrateRestartTest {
 
         val refused = assertThrows(QuotaExceeded::class.java) { started().start(request("single")) }
 
-        val named = "It counts each record that cannot be read: bad. Restore its record file. Only if it does " +
-            "not parse, delete it and its actor with kubectl-ate."
+        val named = "It counts each record that cannot be read: bad. Restore its record file. If you cannot, " +
+            "stop and ask agent-runtime."
         assertTrue(named in refused.message.orEmpty(), refused.message)
     }
 

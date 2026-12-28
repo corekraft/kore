@@ -16,8 +16,12 @@ export interface ProbeOptions {
 }
 
 const PORT = 8080;
-const SERVICE = "netpol-target";
+const HBONE_PORT = 15008;
+export const SERVICE = "netpol-target";
 const ROLE = "netpol-role";
+const PART_OF = "app.kubernetes.io/part-of";
+const ALLOWED_ACCOUNT = "netpol-allowed";
+const STRANGER_ACCOUNT = "netpol-stranger";
 const IDLE = "setInterval(() => {}, 60000)";
 const SERVER = `require("node:http").createServer((request, response) => response.end("ok")).listen(${PORT})`;
 
@@ -25,7 +29,17 @@ export const PROBE_PODS = {
   server: SERVICE,
   allowed: "client-allowed",
   denied: "client-denied",
+  stranger: "client-stranger",
 } as const;
+
+export function clientPods(pair: Pair): string[] {
+  const shared = [PROBE_PODS.allowed, PROBE_PODS.denied];
+  return pair === "enrolled" ? [...shared, PROBE_PODS.stranger] : shared;
+}
+
+export function grantOf(names: Names): string {
+  return `${names.source}/${ALLOWED_ACCOUNT}`;
+}
 
 export function throwawayNames(suffix: string, pair: Pair): Names {
   return {
@@ -50,6 +64,7 @@ interface PodSpec {
   labels: Record<string, string>;
   script: string;
   ports?: Json[];
+  serviceAccountName?: string | undefined;
 }
 
 function pod(spec: PodSpec, options: ProbeOptions): Json {
@@ -62,6 +77,7 @@ function pod(spec: PodSpec, options: ProbeOptions): Json {
       labels: spec.labels,
     },
     spec: {
+      serviceAccountName: spec.serviceAccountName,
       securityContext: {
         runAsNonRoot: true,
         runAsUser: 1000,
@@ -86,8 +102,21 @@ function pod(spec: PodSpec, options: ProbeOptions): Json {
   };
 }
 
-export function probePods(names: Names, options: ProbeOptions): Json[] {
-  return [
+function serviceAccounts(namespace: string, accounts: string[]): Json[] {
+  return accounts.map((name) => ({
+    apiVersion: "v1",
+    kind: "ServiceAccount",
+    metadata: { name, namespace },
+  }));
+}
+
+export function probePods(
+  names: Names,
+  options: ProbeOptions,
+  pair: Pair,
+): Json[] {
+  const enrolled = pair === "enrolled";
+  const docs: Json[] = [
     {
       apiVersion: "v1",
       kind: "Service",
@@ -101,7 +130,9 @@ export function probePods(names: Names, options: ProbeOptions): Json[] {
       {
         name: PROBE_PODS.server,
         namespace: names.target,
-        labels: { app: SERVICE },
+        labels: enrolled
+          ? { app: SERVICE, [PART_OF]: SERVICE }
+          : { app: SERVICE },
         script: SERVER,
         ports: [{ containerPort: PORT }],
       },
@@ -113,6 +144,7 @@ export function probePods(names: Names, options: ProbeOptions): Json[] {
         namespace: names.source,
         labels: { [ROLE]: "client" },
         script: IDLE,
+        serviceAccountName: enrolled ? ALLOWED_ACCOUNT : undefined,
       },
       options,
     ),
@@ -122,6 +154,23 @@ export function probePods(names: Names, options: ProbeOptions): Json[] {
         namespace: names.source,
         labels: { app: PROBE_PODS.denied },
         script: IDLE,
+      },
+      options,
+    ),
+  ];
+  if (!enrolled) {
+    return docs;
+  }
+  return [
+    ...serviceAccounts(names.source, [ALLOWED_ACCOUNT, STRANGER_ACCOUNT]),
+    ...docs,
+    pod(
+      {
+        name: PROBE_PODS.stranger,
+        namespace: names.source,
+        labels: { [ROLE]: "client" },
+        script: IDLE,
+        serviceAccountName: STRANGER_ACCOUNT,
       },
       options,
     ),
@@ -137,7 +186,8 @@ export function denyPolicy(names: Names): Json {
   };
 }
 
-export function allowPolicy(names: Names): Json {
+export function allowPolicy(names: Names, pair: Pair): Json {
+  const ports = pair === "enrolled" ? [PORT, HBONE_PORT] : [PORT];
   return {
     apiVersion: "networking.k8s.io/v1",
     kind: "NetworkPolicy",
@@ -155,7 +205,7 @@ export function allowPolicy(names: Names): Json {
               podSelector: { matchLabels: { [ROLE]: "client" } },
             },
           ],
-          ports: [{ protocol: "TCP", port: PORT }],
+          ports: ports.map((port) => ({ protocol: "TCP", port })),
         },
       ],
     },
@@ -163,17 +213,36 @@ export function allowPolicy(names: Names): Json {
 }
 
 export function connectCommand(target: string): string[] {
-  const host = JSON.stringify(`${SERVICE}.${target}.svc.cluster.local`);
-  const script = `const socket = require("node:net").connect({ host: ${host}, port: ${PORT} }); socket.setTimeout(5000, () => { console.log("timeout"); socket.destroy(); }); socket.on("connect", () => { console.log("connected"); socket.destroy(); }); socket.on("error", (error) => console.log(error.code));`;
+  const host = `${SERVICE}.${target}.svc.cluster.local`;
+  const request = JSON.stringify(
+    `GET / HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`,
+  );
+  const script = [
+    `const socket = require("node:net").connect({ host: ${JSON.stringify(host)}, port: ${PORT} });`,
+    `let done = false; let reply = "";`,
+    `const finish = (word) => { if (!done) { done = true; console.log(word); socket.destroy(); } };`,
+    `socket.setTimeout(5000, () => finish("timeout"));`,
+    `socket.on("connect", () => socket.write(${request}));`,
+    `socket.on("data", (chunk) => { reply += chunk; });`,
+    `socket.on("error", (error) => finish(error.code));`,
+    `socket.on("end", () => finish(reply.endsWith("ok") ? "connected" : "blocked"));`,
+  ].join(" ");
   return ["node", "-e", script];
 }
+
+const REFUSED_WORDS = new Set([
+  "blocked",
+  "timeout",
+  "ECONNREFUSED",
+  "ECONNRESET",
+]);
 
 export function parseConnection(output: string): Connection {
   const word = output.trim();
   if (word === "connected") {
     return "connected";
   }
-  return word === "timeout" || word === "ECONNREFUSED" ? "blocked" : "error";
+  return REFUSED_WORDS.has(word) ? "blocked" : "error";
 }
 
 export function verdict(observations: Record<Pair, PairObservation>): Verdict {

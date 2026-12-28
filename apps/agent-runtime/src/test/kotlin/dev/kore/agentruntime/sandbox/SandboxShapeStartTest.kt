@@ -7,7 +7,9 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SandboxShapeStartTest {
@@ -70,6 +72,44 @@ class SandboxShapeStartTest {
         val late = request.copy(requestKey = "key-a", preset = "retired", services = listOf("retired"))
 
         assertEquals(first, service.start(late))
+    }
+
+    private fun storedStartWithPreset(name: String) {
+        cluster.create(
+            SandboxSpec(
+                id = "sbx-1",
+                suborg = "factory",
+                lane = "a6",
+                product = "agent-runtime",
+                idea = "sandboxes",
+                size = SandboxSize(name, 4, 4),
+                requestKey = "key-a",
+            ),
+            "session-1",
+            Instant.parse("2026-12-22T08:00:00Z"),
+        )
+    }
+
+    @Test
+    fun `with the compare on, a late repeat gives the stored sandbox though the preset list no longer holds its preset`() {
+        storedStartWithPreset("retired")
+
+        val late = request.copy(requestKey = "key-a", preset = "retired")
+
+        assertEquals(service.get("sbx-1"), service.startReporting(late, compareFields = { true }).view)
+    }
+
+    @Test
+    fun `with the compare on, a repeat with another preset answers RequestKeyChanged that names size, and no preset`() {
+        storedStartWithPreset("retired")
+
+        val refused = assertThrows(RequestKeyChanged::class.java) {
+            service.startReporting(request.copy(requestKey = "key-a", preset = "writer-4gi"), compareFields = { true })
+        }
+
+        assertEquals("size", refused.field)
+        assertTrue("size" in refused.message.orEmpty(), refused.message)
+        assertFalse(listOf("retired", "writer-4gi").any { it in refused.message.orEmpty() }, refused.message)
     }
 
     @Test

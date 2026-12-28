@@ -71,6 +71,10 @@ class SnapshotRecordAppender(
                 }
             }
             for (plan in post.json.get("plans")) appendPlan(handle, plan, posted)
+            for (product in post.json.path("products")) appendProduct(handle, product, posted)
+            for (service in post.json.get("services")) {
+                if (service.has("domain")) appendServiceDomain(handle, service, posted)
+            }
             val mandates = post.json.get("mandates")
             if (mandates == null) {
                 clearMandates(handle, posted)
@@ -120,6 +124,32 @@ class SnapshotRecordAppender(
     ) {
         val body = MAPPER.createObjectNode().set("mandates", mandates)
         appendSubject(handle, MANDATES_KEY, body, SubjectKind.MANDATES, posted)
+    }
+
+    private fun appendProduct(
+        handle: Handle,
+        product: JsonNode,
+        posted: Posted,
+    ) {
+        val slug = product.get("slug").asString()
+        appendSubject(
+            handle,
+            "$slug:product:$slug",
+            (product as ObjectNode).deepCopy(),
+            SubjectKind.PRODUCT,
+            posted,
+        )
+    }
+
+    private fun appendServiceDomain(
+        handle: Handle,
+        service: JsonNode,
+        posted: Posted,
+    ) {
+        val name = service.get("name").asString()
+        val body = MAPPER.createObjectNode().put("name", name)
+        body.set("domain", service.get("domain"))
+        appendSubject(handle, "$name:service:$name", body, SubjectKind.SERVICE, posted)
     }
 
     private fun appendPlan(

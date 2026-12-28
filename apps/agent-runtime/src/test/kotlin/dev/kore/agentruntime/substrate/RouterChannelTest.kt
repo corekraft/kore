@@ -2,6 +2,7 @@ package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.TerminalsFull
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -88,12 +89,47 @@ class RouterChannelTest {
     }
 
     @Test
+    fun `the output of a command is in no error text of a bad answer`() {
+        val marker = "made-up-output-marker"
+        val bad = listOf(
+            answer("503 Service Unavailable", "no upstream $marker"),
+            answer("200 OK", """{"stdout": "$marker"}"""),
+            answer("200 OK", "not JSON $marker"),
+            answer("200 OK", """{"stdout": "$marker", """),
+        )
+
+        bad.forEach { response ->
+            val failed = assertThrows(SubstrateFailed::class.java) { channel(response).run("sandbox-7", "true") }
+
+            assertFalse(marker in failed.stackTraceToString(), failed.message)
+            assertTrue("sandbox-7" in failed.message.orEmpty() && failed.mayHaveRun, failed.message)
+        }
+    }
+
+    @Test
+    fun `an answer with more than 100 header lines ends the call`() {
+        val channel = channel(answer("200 OK", """{"exitCode": 0}""", "x: y\r\n".repeat(100)))
+
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.run("sandbox-7", "true") }
+
+        val named = "atenet-router sent more than 100 header lines for the actor sandbox-7."
+        assertTrue(named in failed.message.orEmpty() && failed.mayHaveRun, failed.message)
+    }
+
+    @Test
+    fun `an answer with 100 header lines is read`() {
+        val channel = channel(answer("200 OK", """{"exitCode": 0}""", "x: y\r\n".repeat(99)))
+
+        assertEquals(0, channel.run("sandbox-7", "true").exitCode)
+    }
+
+    @Test
     fun `the log text of an answer that is not 200 holds the status and none of the answer`() {
         val channel = channel(answer("500 Internal Server Error", "made-up-value"))
 
         val failed = assertThrows(SubstrateFailed::class.java) { channel.run("sandbox-7", "true") }
 
-        assertTrue("made-up-value" in failed.message.orEmpty(), failed.message)
+        assertFalse("made-up-value" in failed.message.orEmpty(), failed.message)
         assertTrue("atenet-router answered 500" in failed.withoutOutput, failed.withoutOutput)
         assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
     }
@@ -103,6 +139,17 @@ class RouterChannelTest {
         val channel = channel(answer("200 OK", "{}"))
 
         assertTrue(assertThrows(SubstrateFailed::class.java) { channel.run("sandbox-7", "true") }.mayHaveRun)
+    }
+
+    @Test
+    fun `an answer with no exit code names none of the answer in the text that logs carry`() {
+        val channel = channel(answer("200 OK", """{"stdout": "made-up-value"}"""))
+
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.run("sandbox-7", "true") }
+
+        assertTrue(failed.mayHaveRun, failed.withoutOutput)
+        assertTrue("atenet-router answered 200" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
     }
 
     @Test
@@ -308,11 +355,11 @@ class RouterChannelTest {
                 FakeRouter(ACCEPTED)
             },
             "router.invalid",
-            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 2),
         )
         val first = channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
 
-        assertThrows(SandboxActionUnavailable::class.java) { channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80) }
+        assertThrows(TerminalsFull::class.java) { channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80) }
         assertEquals(1, opened)
 
         first.close()
@@ -325,7 +372,7 @@ class RouterChannelTest {
         val channel = RouterChannel(
             { FakeRouter(answers.removeFirst()) },
             "router.invalid",
-            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 2),
         )
         assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80) }
 
@@ -333,18 +380,61 @@ class RouterChannelTest {
     }
 
     @Test
+    fun `one terminal session stays free for the person when agent clients use all others`() {
+        val channel = RouterChannel(
+            { FakeRouter(ACCEPTED) },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 2),
+        )
+        channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
+
+        assertThrows(TerminalsFull::class.java) { channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80) }
+        val person = channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80, person = true)
+        assertThrows(TerminalsFull::class.java) {
+            channel.terminal("sandbox-10", "main", RFC_KEY, 24, 80, person = true)
+        }
+
+        person.close()
+        assertThrows(TerminalsFull::class.java) { channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80) }
+        channel.terminal("sandbox-10", "main", RFC_KEY, 24, 80, person = true)
+    }
+
+    @Test
+    fun `a refused agent client is told the slots of agent clients and no count of open terminals`() {
+        val channel = RouterChannel(
+            { FakeRouter(ACCEPTED) },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 3),
+        )
+        channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80, person = true)
+        channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
+        channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
+
+        val refused = assertThrows(TerminalsFull::class.java) {
+            channel.terminal("sandbox-10", "main", RFC_KEY, 24, 80)
+        }
+
+        assertEquals(
+            "blocked: no terminal slot is free for agent clients. The number of terminal slots for agent clients " +
+                "is 2. Send the call again after a terminal of the service closes, or ask the owner of agent-runtime " +
+                "to raise agent-runtime.substrate.terminal-sessions.",
+            refused.message,
+        )
+    }
+
+    @Test
     fun `closing a terminal twice frees one session, not two`() {
         val channel = RouterChannel(
             { FakeRouter(ACCEPTED) },
             "router.invalid",
-            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 2),
         )
         val first = channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
         first.close()
         first.close()
 
         channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
-        assertThrows(SandboxActionUnavailable::class.java) { channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80) }
+        assertThrows(TerminalsFull::class.java) { channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80) }
     }
 
     @Test

@@ -11,7 +11,10 @@ import {
 import type { Runner } from "../runtime/index.js";
 import { deployedImage } from "./admission-probe.js";
 import { live, namespace, read, setup } from "./identity-live.js";
-import { platformUp } from "./index.js";
+import {
+  applyConstraintFile,
+  withConstraintSelfHealPaused,
+} from "./policy-promotion-support.js";
 import { workloadVerdict } from "./workload-probe.js";
 
 const name = "kore-workload-identity";
@@ -53,13 +56,34 @@ async function recordLiveAudit(
   );
 }
 
+async function enforcementAction(
+  repository: Repository,
+  runner: Runner,
+): Promise<string> {
+  return (
+    await read(
+      repository,
+      runner,
+      "get",
+      "koreworkloadidentity.constraints.gatekeeper.sh",
+      name,
+      "--output=jsonpath={.spec.enforcementAction}",
+    )
+  ).trim();
+}
+
 test(
-  "promoting kore-workload-identity rejects a default-ServiceAccount workload, and rolling back admits it again",
+  "proves that the kore-workload-identity constraint rejects a default-ServiceAccount workload once enforced, and admits it after rollback, not the way a real promotion takes",
   live,
   async () => {
     const { repository, runner } = await setup();
     const constraintPath = join(repository.root, constraintFile);
     const recordPath = join(repository.root, recordFile);
+    const cluster = {
+      context: repository.environment.kubeContext,
+      runner,
+      log: (line: string) => console.log(line),
+    };
     const originalConstraint = await readFile(constraintPath, "utf8");
     const originalRecord = await readFile(recordPath, "utf8").catch(
       () => undefined,
@@ -72,59 +96,51 @@ test(
     const image = await deployedImage(repository, runner, namespace);
     const probe = () =>
       workloadVerdict(repository, runner, namespace, image, "default");
-    const action = async (): Promise<string> =>
-      (
-        await read(
-          repository,
-          runner,
-          "get",
-          "koreworkloadidentity.constraints.gatekeeper.sh",
-          name,
-          "--output=jsonpath={.spec.enforcementAction}",
-        )
-      ).trim();
+    const action = () => enforcementAction(repository, runner);
 
-    try {
-      assert.equal(
-        (await probe()).admitted,
-        true,
-        "dryrun admits the workload",
-      );
+    await withConstraintSelfHealPaused(cluster, async () => {
+      try {
+        assert.equal(
+          (await probe()).admitted,
+          true,
+          "dryrun admits the workload",
+        );
 
-      await recordLiveAudit(repository, runner);
-      await promoteConstraint(repository, name);
-      await platformUp(repository, runner);
-      await until("the constraint to enforce deny", async () =>
-        (await action()) === "deny" ? true : undefined,
-      );
-      const rejected = await until(
-        "the default ServiceAccount to be rejected",
-        async () => {
-          const verdict = await probe();
-          return verdict.admitted ? undefined : verdict;
-        },
-      );
-      assert.match(rejected.detail, /default ServiceAccount is forbidden/);
+        await recordLiveAudit(repository, runner);
+        await promoteConstraint(repository, name);
+        await applyConstraintFile(cluster, constraintPath);
+        await until("the constraint to enforce deny", async () =>
+          (await action()) === "deny" ? true : undefined,
+        );
+        const rejected = await until(
+          "the default ServiceAccount to be rejected",
+          async () => {
+            const verdict = await probe();
+            return verdict.admitted ? undefined : verdict;
+          },
+        );
+        assert.match(rejected.detail, /default ServiceAccount is forbidden/);
 
-      await rollbackConstraint(repository, name);
-      await platformUp(repository, runner);
-      await until("the constraint to return to dryrun", async () =>
-        (await action()) === "dryrun" ? true : undefined,
-      );
-      await until(
-        "the default ServiceAccount to be admitted again",
-        async () => ((await probe()).admitted ? true : undefined),
-      );
-    } finally {
-      await writeFile(constraintPath, originalConstraint);
-      if (originalRecord === undefined) {
-        await rm(recordPath, { force: true });
-      } else {
-        await writeFile(recordPath, originalRecord);
+        await rollbackConstraint(repository, name);
+        await applyConstraintFile(cluster, constraintPath);
+        await until("the constraint to return to dryrun", async () =>
+          (await action()) === "dryrun" ? true : undefined,
+        );
+        await until(
+          "the default ServiceAccount to be admitted again",
+          async () => ((await probe()).admitted ? true : undefined),
+        );
+      } finally {
+        await writeFile(constraintPath, originalConstraint);
+        if (originalRecord === undefined) {
+          await rm(recordPath, { force: true });
+        } else {
+          await writeFile(recordPath, originalRecord);
+        }
+        if ((await action()) !== "dryrun") {
+          await applyConstraintFile(cluster, constraintPath);
+        }
       }
-      if ((await action()) !== "dryrun") {
-        await platformUp(repository, runner);
-      }
-    }
+    });
   },
 );

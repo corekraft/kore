@@ -16,6 +16,7 @@ vi.mock("./commands-delivery.js", () => ({
   n1Command: vi.fn(),
   appImagesCommand: vi.fn(),
   imagesCommand: vi.fn(),
+  ticketResultCommand: vi.fn(),
 }));
 vi.mock("./commands-ops.js", () => ({ opsCommand: vi.fn() }));
 vi.mock("./commands-policy.js", () => ({ policyCommand: vi.fn() }));
@@ -87,6 +88,28 @@ test("usage describes images copy-app: its two flags, the copy of the locked ima
   expect(line).toContain("copies the locked images");
   expect(line).toContain("a second run copies nothing");
   expect(line).toContain("--json");
+});
+
+test("usage shows --frontend as optional on images lock, and says when the Service record requires it or refuses it", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images lock"));
+  expect(line).toBeDefined();
+  expect(line).toContain("[--frontend sha256:<hex>]");
+  expect(line).not.toContain(" --frontend sha256:<hex> --bff");
+  expect(line).toContain("the Service record requires it");
+  expect(line).toContain("refuses it");
+});
+
+test("usage says images lock reads the app images at the digests given, bff and frontend when given", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images lock"));
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "the app images at the digests given (bff, and frontend when given)",
+  );
+  expect(line).not.toContain("the two app images at those digests");
 });
 
 test("usage describes images verify-release: the file, the trust subjects, the three causes, the exit status and --json", () => {
@@ -221,11 +244,13 @@ test("usage names the read-only fetch-lock action with its output and commit fla
   );
 });
 
-test("usage names app-secret, its four flags, and that its value comes on stdin and never in a flag", () => {
+test("usage names app-secret and says it refuses to write, because application secrets never enter git", () => {
   expect(usage).toContain(
     "kore app-secret --environment <name> --service <name> --entry <org>/<service>/<key> --name <file name>",
   );
-  expect(usage).toContain("the value comes on stdin, never in argv");
+  expect(usage).toContain("refuses to write");
+  expect(usage).toContain("application secrets never enter git");
+  expect(usage).not.toContain("encrypts the value that stdin carries");
 });
 
 test("usage lists kore platform compose-config-delivery with its environment, commit and output", () => {

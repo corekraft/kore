@@ -52,7 +52,7 @@ describe("buildSnapshot returns a snapshot that passes the schema", () => {
   });
 
   it("refuses a plan whose purpose is over 80 characters, and says the snapshot fails the schema", () => {
-    const longPurpose = `${"x".repeat(81)}.`;
+    const longPurpose = `${"word ".repeat(16)}x.`;
     const text = PLAN_TEXT.replace(
       "Show the demo service to its owner. Nothing else.",
       longPurpose,
@@ -173,5 +173,120 @@ describe("isCockpitSnapshot checks a value against the snapshot contract", () =>
   it("refuses a value that is not an object", () => {
     expect(isCockpitSnapshot("all well")).toBe(false);
     expect(isCockpitSnapshot(null)).toBe(false);
+  });
+});
+
+const OTHER = "https://github.com/invented/tool/issues/";
+
+function built(plan: string) {
+  const said: string[] = [];
+  const snapshot = buildSnapshot(
+    input({
+      plans: [{ service: "demo", planFile: "demo.md", text: plan }],
+      onLeftOut: (line) => said.push(line),
+    }),
+  );
+  return { steps: snapshot.plans[0]!.steps, said };
+}
+
+describe("buildSnapshot and a ticket link of another github.com owner", () => {
+  const text = PLAN_TEXT.replaceAll(
+    "https://github.com/corekraft/kore/issues/",
+    OTHER,
+  );
+
+  it("keeps the row and its text without the link, and says so", () => {
+    const own = built(PLAN_TEXT).steps;
+
+    const { steps, said } = built(text);
+
+    expect(own[0]!.proofLink).not.toBeNull();
+
+    expect(steps).toEqual(
+      own.map((step) => ({ ...step, link: null, proofLink: null })),
+    );
+    expect(said).toEqual(
+      [
+        ["proofLink", own[0]!.title],
+        ["link", own[1]!.title],
+      ].map(
+        ([field, title]) =>
+          `The snapshot leaves out a link that is not an allowed link of https://github.com/corekraft/kore/, the ${field} of the step "${title}" in infra/plans/demo.md. The row shows its text without it. Link an issue or a pull request of corekraft/kore to show a link.\n`,
+      ),
+    );
+  });
+
+  it("leaves out a link of another repository of corekraft and keeps the post", () => {
+    const plan = PLAN_TEXT.replace(
+      "https://github.com/corekraft/kore/issues/1002",
+      "https://github.com/corekraft/invented/issues/1002",
+    );
+
+    const { steps, said } = built(plan);
+
+    expect(steps[1]!.link).toBeNull();
+    expect(said).toHaveLength(1);
+  });
+
+  it("writes no owner or repository name of a left-out link into the notice or the snapshot", () => {
+    const token = ["gh", "o_", "0".repeat(16)].join("");
+    const plan = text.replace(
+      `${OTHER}1002`,
+      `https://github.com/invented/${token}/issues/1002`,
+    );
+    const { steps, said } = built(plan);
+    const written = [said.join(""), JSON.stringify(steps)].join("");
+
+    expect(written).not.toContain(token);
+    expect(written).not.toContain("invented");
+    expect(steps[1]!.link).toBeNull();
+  });
+
+  it("leaves a link with a token of a known form in place, and the refusal holds its field and not the token", () => {
+    const token = ["gh", "p_", "0".repeat(16)].join("");
+    const plan = text.replace(
+      `${OTHER}1002`,
+      `https://github.com/invented/${token}/issues/1002`,
+    );
+    let refused: unknown;
+    let said: string[] = [];
+
+    try {
+      said = built(plan).said;
+    } catch (error) {
+      refused = error;
+    }
+
+    expect(refused).toMatchObject({
+      secretPaths: ["$.plans[0].steps[1].link"],
+    });
+    expect(String(refused)).not.toContain(token);
+    expect(said.join("")).not.toContain(token);
+  });
+
+  it("keeps a link of corekraft and says nothing", () => {
+    const { steps, said } = built(PLAN_TEXT);
+
+    expect(steps[1]!.link).toBe(
+      "https://github.com/corekraft/kore/issues/1002",
+    );
+    expect(said).toEqual([]);
+  });
+});
+
+describe("buildSnapshot and a pull link of corekraft/kore that is not an allowed link", () => {
+  it("says that the link is not an allowed link, and names no link", () => {
+    const text = PLAN_TEXT.replace(
+      "https://github.com/corekraft/kore/issues/1002",
+      "https://github.com/corekraft/kore/wiki/pull/3",
+    );
+
+    const { steps, said } = built(text);
+
+    expect(steps[1]!.link).toBeNull();
+    expect(said).toEqual([
+      'The snapshot leaves out a link that is not an allowed link of https://github.com/corekraft/kore/, the link of the step "Ship" in infra/plans/demo.md. The row shows its text without it. Link an issue or a pull request of corekraft/kore to show a link.\n',
+    ]);
+    expect(said.join("")).not.toContain("wiki");
   });
 });

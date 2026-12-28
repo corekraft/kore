@@ -42,7 +42,19 @@ const rerunWith = (answer: RerunAnswer): World => ({
 
 const vitestReport = (fullName: string, duration: number, status = "passed") =>
   JSON.stringify({
-    testResults: [{ assertionResults: [{ fullName, status, duration }] }],
+    testResults: [
+      {
+        assertionResults: [
+          {
+            ancestorTitles: [],
+            title: fullName,
+            fullName,
+            status,
+            duration,
+          },
+        ],
+      },
+    ],
   });
 
 describe("harness hook test-budget: rerun", () => {
@@ -174,5 +186,52 @@ describe("harness hook test-budget: rerun limits", () => {
     expect(err).toBe(
       `test-budget: ${SPEC} > t1 took 101 ms, 1 ms over the 100 ms test budget; not rerun, because only the five slowest slow tests are rerun; mock what it imports and drop real timers and processes, so it tests one unit alone (ADR 0098)\n`,
     );
+  });
+});
+
+const NESTED = "outer block > inner block > slow case";
+const NESTED_REPORT_MS = 128.895036;
+const NESTED_RERUN_FAST =
+  '{"numTotalTestSuites":3,"numPassedTestSuites":3,"numFailedTestSuites":0,"numPendingTestSuites":0,"numTotalTests":1,"numPassedTests":1,"numFailedTests":0,"numPendingTests":0,"numTodoTests":0,"snapshot":{"added":0,"failure":false,"filesAdded":0,"filesRemoved":0,"filesRemovedList":[],"filesUnmatched":0,"filesUpdated":0,"matched":0,"total":0,"unchecked":0,"uncheckedKeysByFile":[],"unmatched":0,"updated":0,"didUpdate":false},"startTime":1798143490894,"success":true,"testResults":[{"assertionResults":[{"ancestorTitles":["outer block","inner block"],"fullName":"outer block inner block slow case","status":"passed","title":"slow case","duration":8.75753199999997,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]}],"startTime":1798143491182,"endTime":1798143491190.7576,"status":"passed","message":"","name":"/home/agent/development/corekraft/kore/.claude/worktrees/unit-shards/tools/harness/src/hook/zz-capture-9085.spec.ts"}]}';
+const NESTED_RERUN_SLOW =
+  '{"numTotalTestSuites":3,"numPassedTestSuites":3,"numFailedTestSuites":0,"numPendingTestSuites":0,"numTotalTests":1,"numPassedTests":1,"numFailedTests":0,"numPendingTests":0,"numTodoTests":0,"snapshot":{"added":0,"failure":false,"filesAdded":0,"filesRemoved":0,"filesRemovedList":[],"filesUnmatched":0,"filesUpdated":0,"matched":0,"total":0,"unchecked":0,"uncheckedKeysByFile":[],"unmatched":0,"updated":0,"didUpdate":false},"startTime":1798143492643,"success":true,"testResults":[{"assertionResults":[{"ancestorTitles":["outer block","inner block"],"fullName":"outer block inner block slow case","status":"passed","title":"slow case","duration":125.93421399999988,"failureMessages":[],"meta":{},"tags":[],"benchmarks":[]}],"startTime":1798143492946,"endTime":1798143493071.9343,"status":"passed","message":"","name":"/home/agent/development/corekraft/kore/.claude/worktrees/unit-shards/tools/harness/src/hook/zz-capture-9085.spec.ts"}]}';
+const nestedRerun = [
+  "npx",
+  [
+    "vitest",
+    "run",
+    "src/security/scan.spec.ts",
+    "-t",
+    NESTED,
+    "--reporter=json",
+    OUTPUT,
+  ],
+  { cwd: `${ROOT}/tools/kore` },
+];
+
+describe("harness hook test-budget: rerun of a test in a describe block", () => {
+  it("passes a slow nested test whose rerun is inside the budget, reading its time from the rerun's report", async () => {
+    const { code, err, out, calls } = await runHook(
+      handler,
+      rerunWith({ code: 0, json: NESTED_RERUN_FAST }),
+      [one("security/scan.spec.ts", NESTED, NESTED_REPORT_MS)],
+    );
+    expect(code).toBe(0);
+    expect(err).toBe("");
+    expect(out).toContain(
+      `${SPEC} > ${NESTED} took 129 ms, 29 ms over the 100 ms test budget, but its rerun took 9 ms, so it passes on rerun`,
+    );
+    expect(calls).toContainEqual(nestedRerun);
+  });
+
+  it("still fails a slow nested test whose rerun is also over the budget, naming the rerun time", async () => {
+    const { code, err } = await runHook(
+      handler,
+      rerunWith({ code: 0, json: NESTED_RERUN_SLOW }),
+      [one("security/scan.spec.ts", NESTED, NESTED_REPORT_MS)],
+    );
+    expect(code).toBe(1);
+    expect(err).toContain(`${SPEC} > ${NESTED} took 129 ms`);
+    expect(err).toContain("its rerun took 126 ms");
   });
 });

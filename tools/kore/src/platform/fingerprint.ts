@@ -10,16 +10,29 @@ import {
 import { helmUpgradeArgs } from "./helm.js";
 
 export interface HelmRuntime {
-  secretVersion?: string;
+  secretVersion?: string | undefined;
+  setupVersion?: string | undefined;
+  apiAddressVersion?: string | undefined;
 }
 
 export function helmRuntimeArgs(
   component: Component,
   runtime: HelmRuntime,
 ): string[] {
-  return runtime.secretVersion === undefined
-    ? []
-    : externalDnsSecretVersionArgs(component.name, runtime.secretVersion);
+  return [
+    ...(runtime.secretVersion === undefined
+      ? []
+      : externalDnsSecretVersionArgs(component.name, runtime.secretVersion)),
+    ...(runtime.setupVersion === undefined
+      ? []
+      : ["--set-string", `substrateSetupVersion=${runtime.setupVersion}`]),
+    ...(runtime.apiAddressVersion === undefined
+      ? []
+      : [
+          "--set-string",
+          `kubernetesApiAddressVersion=${runtime.apiAddressVersion}`,
+        ]),
+  ];
 }
 
 export function helmReleaseArgs(
