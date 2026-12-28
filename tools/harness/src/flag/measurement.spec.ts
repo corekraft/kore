@@ -253,6 +253,28 @@ describe("proofMeasuringRule with the switch off and with the last record", () =
   });
 });
 
+describe("proofMeasuringRule with the switch missing from the overlay", () => {
+  beforeEach(() => {
+    vi.mocked(readManifest).mockResolvedValue([
+      manifestEntry("ingress-agentgateway", "feature"),
+    ]);
+  });
+
+  it("does not measure a feature flag in local when the switch is missing, even with its record", async () => {
+    vi.mocked(readOverlay).mockResolvedValue({
+      environment: "local",
+      path: "infra/environments/local/environment.yaml",
+      text: "",
+      features: {},
+    });
+    const measures = await proofMeasuringRule(
+      filesWith(RECORD("local", "measurement")),
+      "/repo",
+    );
+    expect(measures("ingress-agentgateway", LOCAL)).toBe(false);
+  });
+});
+
 describe("flag progress text with the switch off", () => {
   it("prints no live run for a flag on in local with a measurement record, and no measuring label", async () => {
     switchIs(false);

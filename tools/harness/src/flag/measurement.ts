@@ -17,12 +17,20 @@ const MEASURED_KINDS: readonly FlagKind[] = [
   "environment",
 ];
 
+async function readLocalSwitch(
+  fs: FileSystem,
+  root: string,
+  name: string,
+): Promise<boolean> {
+  const local = await readOverlay(fs, root, LOCAL_ENVIRONMENT);
+  return local.features[name] === true;
+}
+
 export async function measurementAccepted(
   fs: FileSystem,
   root: string,
 ): Promise<boolean> {
-  const local = await readOverlay(fs, root, LOCAL_ENVIRONMENT);
-  return local.features[MEASUREMENT_FLAG] === true;
+  return await readLocalSwitch(fs, root, MEASUREMENT_FLAG);
 }
 
 interface MeasuredOverlay {
@@ -67,12 +75,14 @@ export async function measuringRule(
 }
 
 async function switchOn(fs: FileSystem, base: string): Promise<boolean> {
-  return await measurementAccepted(fs, base).catch((cause: unknown) => {
-    if (cause instanceof FlagError) {
-      return false;
-    }
-    throw cause;
-  });
+  return await readLocalSwitch(fs, base, MEASUREMENT_FLAG).catch(
+    (cause: unknown) => {
+      if (cause instanceof FlagError) {
+        return false;
+      }
+      throw cause;
+    },
+  );
 }
 
 async function measuredInLocal(
