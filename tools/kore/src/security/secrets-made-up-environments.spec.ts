@@ -14,10 +14,10 @@ const madeUpFlagIn = (environment: string): unknown =>
     ).toJS() as { features: Record<string, unknown> }
   ).features[madeUpFlag];
 
-test.each(["local", "nonprod", "prod"])(
-  "the made-up flag is off in %s, because only the owner turns a flag on, after a live proof",
+test.each(["prod", "vps", "managed-example"])(
+  "the made-up flag has no key in %s. Activation turns it on in kore-local first, then in kore-nonprod after a recorded kore-local run.",
   (environment) => {
-    expect(madeUpFlagIn(environment)).toBe(false);
+    expect(madeUpFlagIn(environment)).toBeUndefined();
   },
 );
 
