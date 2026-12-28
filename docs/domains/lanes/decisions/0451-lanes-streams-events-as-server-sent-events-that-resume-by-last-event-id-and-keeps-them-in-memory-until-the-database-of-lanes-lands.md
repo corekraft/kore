@@ -36,10 +36,13 @@ lands. That ticket must land before the flag `lanes-weights` is activated.
 - A listener that throws does not stop the other listeners, and does not fail
   the append. The store logs the event id and the cause.
 - A feed closes when a send fails with an IOException or an
-  IllegalStateException, and that failure does not escape. Any other exception
-  from a send reaches the store, which logs it, and the feed stays open. If the
-  first replay of `start` throws, the feed unsubscribes and the exception reaches
-  the caller.
+  IllegalStateException, and that failure does not escape. On an IOException,
+  the client went away. On an IllegalStateException, the feed logs the event id,
+  product, cause and the fix ("The feed ends the response. The caller connects
+  again with Last-Event-ID."), then calls a callback with the exception. Any
+  other exception from a send reaches the store, which logs it, and the feed
+  stays open. If the first replay of `start` throws, the feed unsubscribes and
+  the exception reaches the caller.
 
 ## Reason
 
@@ -50,7 +53,7 @@ lands. That ticket must land before the flag `lanes-weights` is activated.
   brings one.
 - The weight calls already keep a request key, as
   [A late weight call is refused by its key and version, and both last until a restart](0407-a-late-weight-call-is-refused-by-its-key-and-version-and-both-last-until-a-restart.md)
-  records. The event store keeps none until a caller needs one.
+  records. The event store keeps a key only when a caller brings one. It keeps the key until a restart.
 
 ## Consequences
 

@@ -16,7 +16,7 @@ class EventFeedTest {
         store.add(event(kind = "wake"))
         store.add(event(kind = "state-too-old"))
         val sent = mutableListOf<String>()
-        val feed = EventFeed(store, "alpha", afterId = 0L) { sent += it.kind }
+        val feed = EventFeed(store, "alpha", afterId = 0L, { sent += it.kind }, {})
 
         feed.start()
 
@@ -29,7 +29,7 @@ class EventFeedTest {
         store.add(event(product = "beta"))
         store.add(event())
         val sent = mutableListOf<Long>()
-        val feed = EventFeed(store, "alpha", afterId = 0L) { sent += it.id }
+        val feed = EventFeed(store, "alpha", afterId = 0L, { sent += it.id }, {})
 
         feed.start()
         store.add(event())
@@ -41,7 +41,7 @@ class EventFeedTest {
     @Test
     fun `sends an event once and in order when a notification arrives out of order`() {
         val sent = mutableListOf<Long>()
-        val feed = EventFeed(store, "alpha", afterId = 0L) { sent += it.id }
+        val feed = EventFeed(store, "alpha", afterId = 0L, { sent += it.id }, {})
         feed.start()
 
         store.add(event())
@@ -59,10 +59,8 @@ class EventFeedTest {
         store.add(event())
         store.add(event())
         val sent = mutableListOf<Long>()
-        val feed = EventFeed(store, "alpha", afterId = 0L) {
-            sent += it.id
-            throw java.io.IOException("the connection is closed")
-        }
+        val callbacks = mutableListOf<Exception>()
+        val feed = EventFeed(store, "alpha", afterId = 0L, { sent += it.id; throw java.io.IOException("the connection is closed") }, { callbacks += it })
 
         feed.start()
         store.add(event())
@@ -70,6 +68,7 @@ class EventFeedTest {
 
         assertThat(sent).containsExactly(1L)
         assertThat(store.listenerCount()).isZero()
+        assertThat(callbacks).isEmpty()
     }
 
     @Test
@@ -77,10 +76,8 @@ class EventFeedTest {
         store.add(event())
         store.add(event())
         val sent = mutableListOf<Long>()
-        val feed = EventFeed(store, "alpha", afterId = 0L) {
-            sent += it.id
-            throw IllegalStateException("the response has completed")
-        }
+        val callbacks = mutableListOf<Exception>()
+        val feed = EventFeed(store, "alpha", afterId = 0L, { sent += it.id; throw IllegalStateException("the response has completed") }, { callbacks += it })
 
         feed.start()
         store.add(event())
@@ -88,12 +85,13 @@ class EventFeedTest {
 
         assertThat(sent).containsExactly(1L)
         assertThat(store.listenerCount()).isZero()
+        assertThat(callbacks).hasSize(1).allMatch { it is IllegalStateException }
     }
 
     @Test
     fun `unsubscribes and rethrows when the first replay on start throws, so no listener stays subscribed`() {
         store.add(event())
-        val feed = EventFeed(store, "alpha", afterId = 0L) { throw IllegalArgumentException("the event cannot be encoded") }
+        val feed = EventFeed(store, "alpha", afterId = 0L, { throw IllegalArgumentException("the event cannot be encoded") }, {})
 
         assertThatThrownBy { feed.start() }.isInstanceOf(IllegalArgumentException::class.java)
         assertThat(store.listenerCount()).isZero()
@@ -102,10 +100,10 @@ class EventFeedTest {
     @Test
     fun `leaves the feed open when a send throws something other than an IOException or an IllegalStateException, so the store logs it`() {
         val sent = mutableListOf<Long>()
-        val feed = EventFeed(store, "alpha", afterId = 0L) {
+        val feed = EventFeed(store, "alpha", afterId = 0L, {
             sent += it.id
             throw IllegalArgumentException("the event cannot be encoded")
-        }
+        }, {})
         feed.start()
 
         store.add(event())

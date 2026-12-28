@@ -43,9 +43,11 @@ class EventStreamController(
     private fun streamOf(product: String, afterId: Long): SseEmitter {
         val emitter = SseEmitter(NO_TIMEOUT)
         val feed =
-            EventFeed(store, product, afterId) { event ->
+            EventFeed(store, product, afterId, { event ->
                 emitter.send(SseEmitter.event().id(event.id.toString()).name(event.kind).data(MAPPER.writeValueAsString(bodyOf(event))))
-            }
+            }, { error ->
+                emitter.completeWithError(error)
+            })
         emitter.onCompletion { feed.close() }
         emitter.onTimeout { feed.close() }
         emitter.onError { feed.close() }

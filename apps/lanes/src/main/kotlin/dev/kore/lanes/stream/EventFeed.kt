@@ -1,12 +1,14 @@
 package dev.kore.lanes.stream
 
 import java.io.IOException
+import org.slf4j.LoggerFactory
 
 class EventFeed(
     private val store: EventStore,
     private val product: String,
     afterId: Long,
     private val send: (StoredEvent) -> Unit,
+    private val onSendFailed: (Exception) -> Unit,
 ) : AutoCloseable {
     private var sentUpTo = afterId
     private var closed = false
@@ -34,7 +36,9 @@ class EventFeed(
                     close()
                     return
                 } catch (failure: IllegalStateException) {
+                    log.error("Event id: {}, product: {}, cause: {}. The feed ends the response. The caller connects again with Last-Event-ID.", event.id, product, failure.message)
                     close()
+                    onSendFailed(failure)
                     return
                 }
             }
@@ -51,5 +55,6 @@ class EventFeed(
 
     private companion object {
         val STREAMED_KINDS = setOf("slot-free", "wake", "state-too-old")
+        val log = LoggerFactory.getLogger("dev.kore.lanes.stream")
     }
 }
