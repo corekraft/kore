@@ -6,9 +6,11 @@ import {
   type RunResult,
 } from "../runtime/index.js";
 import {
+  makeAccount,
   ProofCalls,
   reasonOf,
   redact,
+  removeAccount,
   runEnvironment,
 } from "./openbao-local-login-calls.js";
 
@@ -156,6 +158,72 @@ describe("ProofCalls: the token", () => {
 
     expect(calls.map(commandLine).join("\n")).not.toContain("hvs.secret");
     expect(calls.map((call) => call.input)).toEqual(["hvs.secret\n"]);
+  });
+});
+
+describe("ProofCalls: the login account", () => {
+  const noAccount =
+    'Error from server (NotFound): serviceaccounts "openbao-bootstrap" not found';
+  const token = ["hvs", "token", "secret"].join(".");
+
+  test("makes the login account in the proof namespace, in the proof context", async () => {
+    const { runner, calls } = recording(succeeds());
+
+    await makeAccount(new ProofCalls(runner));
+
+    expect(calls.map(commandLine)).toEqual([
+      "kubectl --context k3d-kore-local create serviceaccount openbao-bootstrap --namespace openbao",
+    ]);
+  });
+
+  test("names the command and the error text when the account cannot be made", async () => {
+    const { runner } = recording({ stdout: "", stderr: "forbidden", code: 1 });
+
+    await expect(makeAccount(new ProofCalls(runner))).rejects.toThrow(
+      "kubectl create serviceaccount failed with exit code 1: forbidden",
+    );
+  });
+
+  test("keeps a token out of the error text of a failed make", async () => {
+    const { runner } = recording({
+      stdout: "",
+      stderr: `denied with ${token}`,
+      code: 1,
+    });
+
+    await expect(makeAccount(new ProofCalls(runner))).rejects.not.toThrow(
+      token,
+    );
+  });
+
+  test("removes the login account from the proof namespace and waits for it to end", async () => {
+    const { runner, calls } = recording(succeeds());
+
+    await removeAccount(new ProofCalls(runner));
+
+    expect(calls.map(commandLine)).toEqual([
+      "kubectl --context k3d-kore-local delete serviceaccount openbao-bootstrap --namespace openbao --wait=true",
+    ]);
+  });
+
+  test("does not call a missing account removed, and names the command to remove it by hand", async () => {
+    const { runner } = recording({ stdout: "", stderr: noAccount, code: 1 });
+
+    await expect(removeAccount(new ProofCalls(runner))).rejects.toThrow(
+      /not found.*Remove the account by hand with kubectl --context k3d-kore-local --namespace openbao delete serviceaccount openbao-bootstrap/s,
+    );
+  });
+
+  test("keeps a token out of the error text of a failed removal", async () => {
+    const { runner } = recording({
+      stdout: "",
+      stderr: `denied with ${token}`,
+      code: 1,
+    });
+
+    await expect(removeAccount(new ProofCalls(runner))).rejects.not.toThrow(
+      token,
+    );
   });
 });
 

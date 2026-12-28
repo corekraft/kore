@@ -71,14 +71,14 @@ describe("LocalLoginProof: the login answer", () => {
     expect(String(error)).not.toContain("was refused");
   });
 
-  test("states the mount removed when a login without a token is refused with permission denied", async () => {
+  test("states the mount and the account removed when a login without a token is refused with permission denied", async () => {
     const { runner } = cluster();
     const { deps, lines } = depsFor(runner);
 
     await new LocalLoginProof(deps).run();
 
     expect(lines).toContain(
-      "step 6 remove-login-mount: mount bootstrap removed; a login is refused",
+      "step 6 remove-login-mount: mount bootstrap removed; a login is refused; service account openbao-bootstrap removed",
     );
   });
 

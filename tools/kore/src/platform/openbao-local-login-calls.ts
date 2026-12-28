@@ -5,6 +5,7 @@ import {
   type Runner,
 } from "../runtime/index.js";
 import {
+  loginAccount,
   proofContext,
   proofNamespace,
   proofPod,
@@ -141,5 +142,38 @@ export class ProofCalls {
     } catch (error) {
       return failedResult(error);
     }
+  }
+}
+
+export async function makeAccount(calls: ProofCalls): Promise<void> {
+  try {
+    await calls.kubectl("create serviceaccount", [
+      "create",
+      "serviceaccount",
+      loginAccount,
+      "--namespace",
+      proofNamespace,
+    ]);
+  } catch (error) {
+    throw new Error(
+      `${reasonOf(error)}. The login account is made in namespace ${proofNamespace} after the install of step 2, so check that the install made that namespace in ${proofContext}.`,
+    );
+  }
+}
+
+export async function removeAccount(calls: ProofCalls): Promise<void> {
+  try {
+    await calls.kubectl("delete serviceaccount", [
+      "delete",
+      "serviceaccount",
+      loginAccount,
+      "--namespace",
+      proofNamespace,
+      "--wait=true",
+    ]);
+  } catch (error) {
+    throw new Error(
+      `${reasonOf(error)}. Remove the account by hand with kubectl --context ${proofContext} --namespace ${proofNamespace} delete serviceaccount ${loginAccount}.`,
+    );
   }
 }

@@ -1,5 +1,10 @@
 import type { Runner } from "../runtime/index.js";
-import { ProofCalls, reasonOf } from "./openbao-local-login-calls.js";
+import {
+  makeAccount,
+  ProofCalls,
+  reasonOf,
+  removeAccount,
+} from "./openbao-local-login-calls.js";
 import {
   auditDevice,
   auditLog,
@@ -178,6 +183,7 @@ export class LocalLoginProof {
   }
 
   private async login(): Promise<string> {
+    await makeAccount(this.calls);
     const attempt = await this.tryLogin();
     if (!attempt.accepted) {
       throw new Error(
@@ -190,7 +196,7 @@ export class LocalLoginProof {
       );
     }
     this.token = attempt.token;
-    return `logged in as ${loginAccount}; token of ${loginSeconds} s`;
+    return `service account ${loginAccount} made; logged in as ${loginAccount}; token of ${loginSeconds} s`;
   }
 
   private async tryLogin(): Promise<Login> {
@@ -252,7 +258,8 @@ export class LocalLoginProof {
         `the login at auth/${loginMount} was still accepted after its mount was removed. Check that auth disable ${loginMount} reached this server`,
       );
     }
-    return `mount ${loginMount} removed; a login is refused`;
+    await removeAccount(this.calls);
+    return `mount ${loginMount} removed; a login is refused; service account ${loginAccount} removed`;
   }
 
   private async wayBack(): Promise<void> {

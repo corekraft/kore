@@ -33,6 +33,8 @@ export const token = ["hvs", "token", "secret"].join(".");
 export const share = "share-secret";
 export const commit = "519b43113fc970ecd8cd87ec5efe14502d57ae84";
 const localContext = "k3d-kore-local";
+const noAccount =
+  'Error from server (NotFound): serviceaccounts "openbao-bootstrap" not found';
 
 export const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
 export const fail = (stderr: string, code = 1): RunResult => ({
@@ -87,7 +89,45 @@ function loginAnswer(scenario: Scenario, removed: boolean): RunResult {
   );
 }
 
-function setupRules(scenario: Scenario, state: { removed: boolean }): Rule[] {
+interface State {
+  removed: boolean;
+  account: boolean;
+}
+
+function accountRules(state: State): Rule[] {
+  return [
+    [
+      includes("create serviceaccount openbao-bootstrap"),
+      () => {
+        state.account = true;
+        return ok("serviceaccount/openbao-bootstrap created\n");
+      },
+    ],
+    [
+      includes("create token"),
+      () => (state.account ? ok(`${jwt}\n`) : fail(noAccount)),
+    ],
+    [
+      includes("delete serviceaccount openbao-bootstrap"),
+      () => {
+        if (!state.account) {
+          return fail(noAccount);
+        }
+        state.account = false;
+        return ok('serviceaccount "openbao-bootstrap" deleted\n');
+      },
+    ],
+    [
+      includes("delete namespace openbao"),
+      () => {
+        state.account = false;
+        return ok();
+      },
+    ],
+  ];
+}
+
+function setupRules(scenario: Scenario, state: State): Rule[] {
   const failing = (scenario.failingCommands ?? []).map(
     ({ part, stderr }): Rule => [includes(part), () => fail(stderr)],
   );
@@ -110,7 +150,7 @@ function setupRules(scenario: Scenario, state: { removed: boolean }): Rule[] {
         scenario.helmFails ? fail("the chart could not be rendered") : ok(),
     ],
     [includes("test -s /openbao/audit"), () => ok("12\n")],
-    [includes("create token"), () => ok(`${jwt}\n`)],
+    ...accountRules(state),
     [
       includes("auth/bootstrap/login"),
       () => loginAnswer(scenario, state.removed),
@@ -155,11 +195,13 @@ function setupRules(scenario: Scenario, state: { removed: boolean }): Rule[] {
 export interface Cluster {
   runner: Runner;
   calls: Call[];
+  accountExists: () => boolean;
 }
 
 export function cluster(scenario: Scenario = {}): Cluster {
   const calls: Call[] = [];
-  const rules = setupRules(scenario, { removed: false });
+  const state: State = { removed: false, account: false };
+  const rules = setupRules(scenario, state);
   const runner = {
     run: vi.fn(
       async (command: string, args: readonly string[], options?: Options) => {
@@ -174,7 +216,7 @@ export function cluster(scenario: Scenario = {}): Cluster {
       },
     ),
   } as unknown as Runner;
-  return { runner, calls };
+  return { runner, calls, accountExists: () => state.account };
 }
 
 export function depsFor(
