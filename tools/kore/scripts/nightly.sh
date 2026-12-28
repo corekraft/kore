@@ -148,7 +148,7 @@ create_scratch_overlay() {
     try {
       policy = JSON.parse(fs.readFileSync(file, "utf8"));
     } catch (error) {
-      console.error(`${file} is not JSON: ${error.message}`);
+      console.error(`${file} is not JSON: ${error.message}. Write infra/environments/local/values/image-policy.yaml as JSON, then rerun`);
       process.exit(1);
     }
     if (!Object.hasOwn(policy, "appSigners")) {
@@ -159,7 +159,7 @@ create_scratch_overlay() {
     fs.writeFileSync(file, `${JSON.stringify(policy, null, 2)}\n`);
   ' "$policy" 2>&1)" || fail_setup "could not remove appSigners from $policy: $policy_error"
   ! grep -qF '"appSigners"' "$policy" ||
-    fail_setup "$policy still holds appSigners after the removal; the scratch overlay must not keep a setting that only the local environment reads"
+    fail_setup "$policy still holds appSigners after the removal, so the scratch overlay would keep a setting that only the local environment reads. Check that $policy is writable, then rerun"
   if exclude="$(git rev-parse --git-path info/exclude 2>/dev/null)"; then
     grep -qxF "/$scratch_dir/" "$exclude" 2>/dev/null || echo "/$scratch_dir/" >>"$exclude"
   fi
