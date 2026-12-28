@@ -811,6 +811,7 @@ test("the kore unit tests run in the PR check, and check waits for them, when a 
     assert.match(job, new RegExp(`^ {10}name: unit-kore-shard-${index}$`, "m"));
   }
   const merge = checkJob("unit-kore");
+  assert.match(merge, /persist-credentials: false\n {10}fetch-depth: 0\n/);
   assert.match(
     merge,
     /^ {4}needs: \[changes, unit-kore-shard-1, unit-kore-shard-2\]$/m,
