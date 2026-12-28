@@ -29,6 +29,7 @@ test("the nonprod flag file of agent-runtime turns sandbox-api, substrate, calle
       "agent-runtime.substrate": true,
       "agent-runtime.caller-tokens": true,
       "agent-runtime.start-waits": false,
+      "agent-runtime.resume-waits": false,
       "agent-runtime.credential-filter": false,
       "agent-runtime.ticket-work": true,
       "agent-runtime.ticket-work-paths": false,

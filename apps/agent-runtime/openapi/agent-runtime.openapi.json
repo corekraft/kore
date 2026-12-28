@@ -287,7 +287,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
-            "description": "ACTION_FAILED: the sandbox cluster did not do the call. The service log names the cause. The field retry of the answer tells if the call may be sent again.",
+            "description": "ACTION_FAILED: the sandbox cluster did not do the call. The service log names the cause. The field retry of the answer tells if the call may be sent again. SANDBOX_NOT_LISTENING: the agent sandbox is RUNNING at the runVersion of the answer, but it takes no connection yet. If retry is true, read runVersion with get, then send a resume with a new requestId and that runVersion. If retry is false, do not send the resume again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
