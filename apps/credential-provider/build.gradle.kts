@@ -36,3 +36,8 @@ protobuf {
 tasks.test {
     useJUnitPlatform()
 }
+
+val copyRuntimeLibs by tasks.registering(Copy::class) {
+    from(configurations.runtimeClasspath)
+    into(layout.buildDirectory.dir("runtime-libs"))
+}
