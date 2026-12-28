@@ -425,6 +425,26 @@ const factory = record({
   stale: boolean,
 });
 
+const sandboxItem = record({
+  product: laneSlug,
+  lane: laneSlug,
+  sandbox: laneSlug,
+  state: oneOf(['working', 'waiting', 'checked', 'refused', 'failed', 'suspended', 'ended']),
+  link: subjectLink,
+  observedAt: utcDateTime,
+  stale: boolean,
+});
+const sandboxRows: Rule = (value, path) => {
+  if (!Array.isArray(value)) return refuse(path, 'should be a list.');
+  if (value.length > 20) return refuse(path, `has ${String(value.length)} items, over the 20-item limit.`);
+  return [];
+};
+const sandboxBlock = record({ total: count, items: sandboxRows });
+
+export function sandboxRowFits(value: unknown): boolean {
+  return sandboxItem(value, '$').length === 0;
+}
+
 const snapshot = record(
   {
     schemaVersion: guard((value) => value === 1, 'should be the integer 1.'),
@@ -441,6 +461,7 @@ const snapshot = record(
     lanesLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER),
     laneSubjects: list(laneSubject),
     laneSubjectsLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER),
+    sandboxes: sandboxBlock,
     factory,
   },
 );
