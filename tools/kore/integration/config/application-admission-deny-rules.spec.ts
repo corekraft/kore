@@ -3,15 +3,15 @@ import {
   denyCoverageErrors,
   denyRuleCoverage,
   denyRules,
-} from "./admission-deny-rules.js";
+} from "./application-admission-deny-support.js";
 
-const file = "infra/policies/gatekeeper/constraints/fixture.yaml";
-const valuesFile =
+const fixtureFile = "infra/policies/gatekeeper/constraints/fixture.yaml";
+const fixtureValues =
   "infra/environments/common/values/gatekeeper-admission-deny.yaml";
-const exempt = ["kube-system", "kore-system"];
-const rule = "KoreFixtureRule deny-fixture-rule";
+const fixtureExempt = ["kube-system", "kore-system"];
+const fixtureRule = "KoreFixtureRule deny-fixture-rule";
 
-function constraint(...specLines: string[]): string {
+function fixtureConstraint(...specLines: string[]): string {
   return [
     "apiVersion: constraints.gatekeeper.sh/v1beta1",
     "kind: KoreFixtureRule",
@@ -21,101 +21,111 @@ function constraint(...specLines: string[]): string {
   ].join("\n");
 }
 
-function coverageOf(text: string, exemptNamespaces = exempt) {
-  return denyRuleCoverage(denyRules(file, text), exemptNamespaces);
+function fixtureCoverage(text: string, exempt = fixtureExempt) {
+  return denyRuleCoverage(denyRules(fixtureFile, text), exempt);
 }
 
 test("finds a deny rule that names an exempt namespace in its match", () => {
-  const text = constraint(
+  const text = fixtureConstraint(
     "  enforcementAction: deny",
     "  match:",
     "    namespaces: [kube-system]",
   );
 
-  expect(coverageOf(text)).toEqual([{ file, rule, namespace: "kube-system" }]);
+  expect(fixtureCoverage(text)).toEqual([
+    { file: fixtureFile, rule: fixtureRule, namespace: "kube-system" },
+  ]);
 });
 
 test("treats a rule with no enforcementAction as deny", () => {
-  const text = constraint("  match:", "    namespaces: [kore-system]");
+  const text = fixtureConstraint("  match:", "    namespaces: [kore-system]");
 
-  expect(coverageOf(text)).toEqual([{ file, rule, namespace: "kore-system" }]);
+  expect(fixtureCoverage(text)).toEqual([
+    { file: fixtureFile, rule: fixtureRule, namespace: "kore-system" },
+  ]);
 });
 
 test("covers every exempt namespace of a deny rule whose namespace list is empty", () => {
-  const text = constraint(
+  const text = fixtureConstraint(
     "  enforcementAction: deny",
     "  match:",
     "    namespaces: []",
   );
 
-  expect(coverageOf(text).map(({ namespace }) => namespace)).toEqual([
+  expect(fixtureCoverage(text).map(({ namespace }) => namespace)).toEqual([
     "kube-system",
     "kore-system",
   ]);
 });
 
 test("covers every exempt namespace of a deny rule that names no namespace", () => {
-  const text = constraint("  enforcementAction: deny");
+  const text = fixtureConstraint("  enforcementAction: deny");
 
-  expect(coverageOf(text).map(({ namespace }) => namespace)).toEqual([
+  expect(fixtureCoverage(text).map(({ namespace }) => namespace)).toEqual([
     "kube-system",
     "kore-system",
   ]);
 });
 
 test("covers an exempt namespace that a wildcard in the rule's match names", () => {
-  const text = constraint(
+  const text = fixtureConstraint(
     "  enforcementAction: deny",
     "  match:",
     '    namespaces: ["kube-*"]',
   );
 
-  expect(coverageOf(text)).toEqual([{ file, rule, namespace: "kube-system" }]);
+  expect(fixtureCoverage(text)).toEqual([
+    { file: fixtureFile, rule: fixtureRule, namespace: "kube-system" },
+  ]);
 });
 
 test("a wildcard between two names matches only the namespaces that hold both, in order", () => {
-  const text = constraint(
+  const text = fixtureConstraint(
     "  enforcementAction: deny",
     "  match:",
     '    namespaces: ["kube-*-system"]',
   );
 
   expect(
-    coverageOf(text, ["kube-x-system", "kube-system", "system-kube-x"]).map(
-      ({ namespace }) => namespace,
-    ),
+    fixtureCoverage(text, [
+      "kube-x-system",
+      "kube-system",
+      "system-kube-x",
+    ]).map(({ namespace }) => namespace),
   ).toEqual(["kube-x-system"]);
 });
 
 test("a wildcard in the rule's exclusions leaves out each exempt namespace it names", () => {
-  const text = constraint(
+  const text = fixtureConstraint(
     "  enforcementAction: deny",
     "  match:",
     '    excludedNamespaces: ["kube-*"]',
   );
 
-  expect(coverageOf(text)).toEqual([{ file, rule, namespace: "kore-system" }]);
+  expect(fixtureCoverage(text)).toEqual([
+    { file: fixtureFile, rule: fixtureRule, namespace: "kore-system" },
+  ]);
 });
 
 test("ignores a dryrun rule that covers an exempt namespace", () => {
-  const text = constraint(
+  const text = fixtureConstraint(
     "  enforcementAction: dryrun",
     "  match:",
     "    namespaces: [kube-system]",
   );
 
-  expect(coverageOf(text)).toEqual([]);
+  expect(fixtureCoverage(text)).toEqual([]);
 });
 
 test("ignores a deny rule that excludes the exempt namespace", () => {
-  const text = constraint(
+  const text = fixtureConstraint(
     "  enforcementAction: deny",
     "  match:",
     "    namespaces: [kube-system]",
     "    excludedNamespaces: [kube-system]",
   );
 
-  expect(coverageOf(text)).toEqual([]);
+  expect(fixtureCoverage(text)).toEqual([]);
 });
 
 test("ignores a document that is not a Gatekeeper constraint", () => {
@@ -126,22 +136,22 @@ test("ignores a document that is not a Gatekeeper constraint", () => {
     "spec: {}",
   ].join("\n");
 
-  expect(coverageOf(text)).toEqual([]);
+  expect(fixtureCoverage(text)).toEqual([]);
 });
 
 test("refuses a file that is not valid YAML, and names the file", () => {
-  expect(() => denyRules(file, "spec: [")).toThrow(file);
+  expect(() => denyRules(fixtureFile, "spec: [")).toThrow(fixtureFile);
 });
 
 test("the failure names the rule, its file and the exempt namespace it covers", () => {
-  const text = constraint("  enforcementAction: deny");
+  const text = fixtureConstraint("  enforcementAction: deny");
   const message = denyCoverageErrors(
-    coverageOf(text, ["kube-system"]),
-    valuesFile,
+    fixtureCoverage(text, ["kube-system"]),
+    fixtureValues,
   ).join("\n");
 
-  expect(message).toContain(rule);
-  expect(message).toContain(file);
+  expect(message).toContain(fixtureRule);
+  expect(message).toContain(fixtureFile);
   expect(message).toContain("kube-system");
-  expect(message).toContain(valuesFile);
+  expect(message).toContain(fixtureValues);
 });

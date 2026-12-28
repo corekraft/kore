@@ -12,14 +12,14 @@ import {
   type Component,
   type Repository,
 } from "../../src/config/index.js";
+import { helmTemplateArgs } from "../../src/platform/index.js";
+import { withAbsoluteChart } from "../../src/testing/index.js";
 import {
   denyCoverageErrors,
   denyRuleCoverage,
   denyRules,
-  helmTemplateArgs,
   type DenyRule,
-} from "../../src/platform/index.js";
-import { withAbsoluteChart } from "../../src/testing/index.js";
+} from "./application-admission-deny-support.js";
 import { rejectionOf } from "./flag-manifest-support.js";
 
 const run = promisify(execFile);

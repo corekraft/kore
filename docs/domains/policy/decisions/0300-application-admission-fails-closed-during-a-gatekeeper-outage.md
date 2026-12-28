@@ -59,4 +59,4 @@ Platform namespaces stay outside the webhook only while `database-backups` is of
 
 ## Refinement, 2026-12-28: a catalog namespace stays inside the webhook
 
-"The namespace kore-signin-test stays inside the webhook, because a rule there refuses. An outage also stops its creates."
+kore-signin-test stays inside the webhook, because the guard KoreSigninUserGuard refuses there. An outage also stops its creates and updates.
