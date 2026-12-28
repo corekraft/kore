@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
-import { appImageComponentNames } from "../../src/images/app-image-lock.js";
+import { appImageComponentNames } from "../../src/images/index.js";
 
 test("apps/lanes lists an image, and every image it lists is named as a component the app image lock knows", async () => {
   const root = await findRoot();
