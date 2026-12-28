@@ -5,7 +5,7 @@ import {
   withFlags,
 } from "../platform-config-delivery-project-support.js";
 
-test("the delivery chart schema accepts a release for every argocd-owned catalog component when every flag is on", async () => {
+test("the delivery chart schema accepts a release for every argocd-owned catalog component when every flag is on except openbao-snapshots", async () => {
   const { handedOver, applications } = await renderDelivery(
     await withFlags(true),
   );

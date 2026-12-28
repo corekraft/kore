@@ -45,7 +45,7 @@ async function renderedClusterKinds(repository: Repository): Promise<string[]> {
 }
 
 for (const on of [true, false]) {
-  test(`the AppProject admits every cluster-scoped kind and namespace the argocd-owned components render with ${on ? "every flag on except backup-request-hook" : "every flag off"}, and with a backed-up database as well`, async () => {
+  test(`the AppProject admits every cluster-scoped kind and namespace the argocd-owned components render with ${on ? "every flag on except backup-request-hook and openbao-snapshots" : "every flag off"}, and with a backed-up database as well`, async () => {
     const flagged = withHook(await withFlags(on), false);
     const repository = await composed(
       on ? withBackedUpDatabase(flagged) : flagged,
@@ -102,7 +102,7 @@ test("the AppProject admits the CustomResourceDefinition kind only while databas
   assert.ok(!admitted(appProject(unflagged)).clusterKinds.includes(kind));
 }, 120_000);
 
-test("with every flag on, the hostname-ownership constraint kind is an argocd-owned render the AppProject admits", async () => {
+test("with every flag on except openbao-snapshots, the hostname-ownership constraint kind is an argocd-owned render the AppProject admits", async () => {
   const repository = await composed(await withFlags(true));
   const resources = await renderedResources(
     repository,
@@ -119,7 +119,7 @@ test("with every flag on, the hostname-ownership constraint kind is an argocd-ow
   );
 }, 120_000);
 
-test("with every flag on, the listener-set hostname constraint kind is an argocd-owned render the AppProject admits", async () => {
+test("with every flag on except openbao-snapshots, the listener-set hostname constraint kind is an argocd-owned render the AppProject admits", async () => {
   const repository = await composed(await withFlags(true));
   const resources = await renderedResources(
     repository,
@@ -136,7 +136,7 @@ test("with every flag on, the listener-set hostname constraint kind is an argocd
   );
 }, 120_000);
 
-test("the AppProject whitelists exactly the cluster-scoped kinds the argocd-owned components render with every flag on except backup-request-hook, with no wildcard", async () => {
+test("the AppProject whitelists exactly the cluster-scoped kinds the argocd-owned components render with every flag on except backup-request-hook and openbao-snapshots, with no wildcard", async () => {
   const flagged = withHook(await withFlags(true), false);
   const repository = await composed(flagged);
   const { docs } = await renderDelivery(flagged);
