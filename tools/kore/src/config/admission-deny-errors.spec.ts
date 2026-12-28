@@ -50,6 +50,6 @@ test("passes any other read error on, naming the deny values file", async () => 
   );
 
   await expect(readAdmissionDenyValues("/repo")).rejects.toThrow(
-    `cannot read ${admissionDenyValuesFile}: permission denied`,
+    `cannot read ${admissionDenyValuesFile}: permission denied. Make that file readable by this user, then rerun the command.`,
   );
 });

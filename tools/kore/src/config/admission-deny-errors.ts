@@ -20,7 +20,9 @@ export async function readAdmissionDenyValues(root: string): Promise<string> {
       return "";
     }
     const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`cannot read ${admissionDenyValuesFile}: ${reason}`);
+    throw new Error(
+      `cannot read ${admissionDenyValuesFile}: ${reason}. Make that file readable by this user, then rerun the command.`,
+    );
   }
 }
 
