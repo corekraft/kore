@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import type { FileSystem, RunOptions, RunResult } from "../runtime/index.js";
 import { fakeContext } from "./command-support.js";
+import { fromResultCommand, type FromResultPorts } from "./pr-from-result.js";
 import { sumOf } from "./pr-from-result-sum.js";
 
 export const ROOT = "/repo";
@@ -167,6 +168,72 @@ export function fsWith({
       async (path: string) => existing.has(path) || files.has(path),
     ),
   } as unknown as FileSystem;
+}
+
+export type FakePorts = FromResultPorts & {
+  openRun: ReturnType<typeof vi.fn>;
+};
+
+export function fakePorts(): FakePorts {
+  return {
+    repo: vi.fn(async () => REPO),
+    openRun: vi.fn(async () => 0),
+  };
+}
+
+export const SANDBOX_RUN = "run-9304-a";
+
+export interface HarnessOptions {
+  noSandboxRun?: boolean;
+  sandboxRun?: string;
+  paths?: string[];
+  replies?: Record<string, Reply>;
+  present?: string[];
+  records?: Record<string, string>;
+  ticket?: unknown;
+  digest?: string;
+  contents?: Record<string, string>;
+  digestField?: string;
+}
+
+export function harness(options: HarnessOptions = {}) {
+  const runner = runnerWith({
+    ...happyReplies(),
+    ...options.replies,
+  });
+  const fs = fsWith({
+    paths: options.paths ?? [RELAY, RELAY_TEST],
+    present: options.present ?? [],
+    ticket: options.ticket,
+    records: options.records,
+    contents: options.contents,
+    digest: options.digestField,
+  });
+  const port = fakePorts();
+  const { context, out, err } = fakeContext({
+    operand: RESULT,
+    options: {
+      ...(options.noSandboxRun === true
+        ? {}
+        : { "sandbox-run": options.sandboxRun ?? SANDBOX_RUN }),
+      ...(options.digest === undefined ? {} : { digest: options.digest }),
+    },
+  });
+  Object.assign(context.deps, {
+    runner: { run: runner.run },
+    fs,
+    root: () => Promise.resolve(ROOT),
+    cwd: ROOT,
+  });
+  return {
+    run: () => fromResultCommand(port).run(context),
+    runner,
+    port,
+    out,
+    err,
+    fs,
+    context,
+  };
 }
 
 export function depsFor(
