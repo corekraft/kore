@@ -1,0 +1,106 @@
+import {
+  activationOn,
+  auditDeclaration,
+  JudgeError,
+  patternNoneOn,
+} from "../judge/index.js";
+import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
+import { localFlagOn } from "./pr-open-review.js";
+
+export const QUICK_CHECKS_FLAG = "pr-open-quick-checks";
+
+const PRETTIER = "tools/kore/node_modules/.bin/prettier";
+const FORMATTED = /\.(ts|tsx|js|mjs|cjs|json|md|ya?ml)$/;
+const COMMANDS_FILE = "tools/kore/src/cli/commands.ts";
+const README_COMMANDS_SPEC = "tools/kore/src/cli/readme-commands.spec.ts";
+
+async function changedFiles(context: CommandContext): Promise<string[]> {
+  const { deps } = context;
+  const done = await deps.runner.run(
+    "git",
+    ["diff", "--name-only", "origin/main...HEAD"],
+    { cwd: await deps.root() },
+  );
+  if (done.code !== 0) {
+    throw new JudgeError(
+      `git could not list the changed files: ${done.stderr.trim()}. Fetch origin/main, then rerun \`harness pr open\`.`,
+    );
+  }
+  return done.stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
+async function declarationRefusal(
+  context: CommandContext,
+  body: string,
+): Promise<void> {
+  const { deps } = context;
+  const main = await bundleMainRoot(deps);
+  const audit = auditDeclaration(
+    body,
+    await patternNoneOn(deps.fs, main),
+    await activationOn(deps.fs, main),
+  );
+  if (!audit.ok) {
+    throw new JudgeError(
+      `PR body declaration: ${audit.reason} Fix the body, then rerun \`harness pr open\`.`,
+    );
+  }
+}
+
+async function formatRefusals(
+  context: CommandContext,
+  files: readonly string[],
+): Promise<void> {
+  const { deps } = context;
+  for (const file of files.filter((name) => FORMATTED.test(name))) {
+    const done = await deps.runner.run(PRETTIER, ["--check", file], {
+      cwd: await deps.root(),
+    });
+    if (done.code === 1) {
+      throw new JudgeError(
+        `${file} fails the format check. Run \`mise run format ${file}\`, then rerun \`harness pr open\`.`,
+      );
+    }
+    if (done.code !== 0) {
+      throw new JudgeError(
+        `the format check could not read ${file}: ${done.stderr.trim()}. Fix the file, then rerun \`harness pr open\`.`,
+      );
+    }
+  }
+}
+
+async function readmeRefusal(
+  context: CommandContext,
+  files: readonly string[],
+): Promise<void> {
+  if (!files.includes(COMMANDS_FILE)) {
+    return;
+  }
+  const { deps } = context;
+  const done = await deps.runner.run(
+    "mise",
+    ["run", "test-related", README_COMMANDS_SPEC],
+    { cwd: await deps.root() },
+  );
+  if (done.code !== 0) {
+    throw new JudgeError(
+      `The README Commands section does not name every kore command: ${done.stdout.trim()}. Name each missing \`kore <name>\` in the README.md Commands section, then rerun \`harness pr open\`.`,
+    );
+  }
+}
+
+export async function quickChecksOf(
+  context: CommandContext,
+  body: string,
+): Promise<void> {
+  if (!(await localFlagOn(context, QUICK_CHECKS_FLAG))) {
+    return;
+  }
+  await declarationRefusal(context, body);
+  const files = await changedFiles(context);
+  await formatRefusals(context, files);
+  await readmeRefusal(context, files);
+}
