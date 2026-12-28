@@ -56,6 +56,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          description: GitHub did not give the issues. The body carries the refusal code and message of the GitHub port.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     post:
       operationId: makeClaim
       summary: Make a claim on one ready leaf for one agent sandbox.

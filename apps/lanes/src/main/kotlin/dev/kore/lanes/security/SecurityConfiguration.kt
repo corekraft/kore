@@ -56,7 +56,9 @@ class SecurityConfiguration {
                     "/actuator/health",
                     "/actuator/health/readiness",
                     "/actuator/health/liveness",
-                ).permitAll().anyRequest().denyAll()
+                ).permitAll()
+                it.requestMatchers(HttpMethod.GET, "/claims", "/claims/*").permitAll()
+                it.anyRequest().denyAll()
             }
             .build()
     }
