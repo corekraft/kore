@@ -21,7 +21,7 @@ internal class GitHubRestClient(
         return when (response.statusCode()) {
             404 -> null
             in 200..299 -> parse(path, response.body())
-            else -> throw GitHubRequestFailed(fullPath(path), response.statusCode(), response.headers())
+            else -> throw GitHubRequestFailed(fullPath(path), response.statusCode(), response.headers(), response.body())
         }
     }
 
@@ -55,7 +55,7 @@ internal class GitHubRestClient(
                     }
                     result
                 }
-                else -> throw GitHubRequestFailed("/graphql", response.statusCode(), response.headers(), method = "POST")
+                else -> throw GitHubRequestFailed("/graphql", response.statusCode(), response.headers(), response.body(), method = "POST")
             }
         } catch (failure: IOException) {
             throw GitHubRequestFailed("/graphql", null, method = "POST")
@@ -113,7 +113,7 @@ internal class GitHubRestClient(
     }
 }
 
-internal class GitHubRequestFailed(val path: String, val status: Int?, val headers: HttpHeaders? = null, val reason: String? = null, val method: String = "GET") :
+internal class GitHubRequestFailed(val path: String, val status: Int?, val headers: HttpHeaders? = null, val body: String? = null, val reason: String? = null, val method: String = "GET") :
     RuntimeException(
         when {
             reason != null -> "GitHub $method $path: $reason"

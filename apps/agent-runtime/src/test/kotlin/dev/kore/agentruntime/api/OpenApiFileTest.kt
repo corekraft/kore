@@ -53,14 +53,24 @@ class OpenApiFileTest {
     }
 
     @Test
-    fun `the route POST work of a marked agent sandbox answers four fields and takes the ticket only`() {
+    fun `the route POST work of a marked agent sandbox answers four fields and an optional path, and takes the ticket only`() {
         val route = file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")
         val request = route.path("requestBody").path("content").path("application/json").path("schema")
         val answer = route.path("responses").path("200").path("content").path("application/json").path("schema")
 
         assertEquals("sendTicketToAgentSandbox", route.path("operationId").asString())
         assertEquals(listOf("ticket"), names(request.path("required")))
-        assertEquals(listOf("ticket", "state", "code", "digest"), answer.path("properties").propertyNames().toList())
+        assertEquals(listOf("ticket", "state", "code", "digest", "path"), answer.path("properties").propertyNames().toList())
+        assertEquals(listOf("ticket", "state", "code", "digest"), names(answer.path("required")))
+    }
+
+    @Test
+    fun `the answer 422 of the work route names the codes WORK_TICKET, WORK_SOURCE_SIZE and WORK_FILES`() {
+        val description =
+            file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")
+                .path("responses").path("422").path("description").asString()
+
+        assertEquals(emptyList<String>(), listOf("WORK_TICKET", "WORK_SOURCE_SIZE", "WORK_FILES").filterNot { it in description })
     }
 
     @Test

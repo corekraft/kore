@@ -376,7 +376,11 @@
                     "ticket": { "type": "integer" },
                     "state": { "type": "string", "enum": ["working", "waiting", "checked", "refused", "failed"] },
                     "code": { "type": ["string", "null"] },
-                    "digest": { "type": ["string", "null"] }
+                    "digest": { "type": ["string", "null"] },
+                    "path": {
+                      "type": "string",
+                      "description": "Only with the flag agent-runtime.ticket-work-paths on and a refused result (code RESULT_PATH): the changed path that the rule refused, when the path is printable ASCII, at most 200 characters, and holds no secret form. Absent otherwise."
+                    }
                   }
                 }
               }
@@ -407,7 +411,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "WORK_TICKET: the ticket is not usable. WORK_SOURCE_SIZE: the source of the ticket is too large.",
+            "description": "WORK_TICKET: the ticket is not usable. WORK_SOURCE_SIZE: the source of the ticket is too large; with the flag agent-runtime.ticket-work-paths on, the docs of main and the files of the section Files count together. WORK_FILES: the section Files of the ticket names a path that a fixed rule refuses, so no work started; the message names it.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "500": {
