@@ -21,7 +21,7 @@ Proposed on 2026-12-28, with the pull request that adds it.
 
 - On kore-local only, `appSigners.trust.subjects` in the local `image-policy` values names the exact app images workflow commits that the image lock and the delivery accept. The block is keyless with the GitHub issuer, and each subject names the workflow at a 40 hex commit.
 - Every other environment refuses the `appSigners` setting and keeps `trust.appSubjects`.
-- Admission reads no app signer. Local admission still trusts the local signing key alone.
+- This change leaves admission unchanged. A later record of Agent Runtime decides admission on kore-local.
 - A commit joins the local list before a caller's pin moves to it. [Trust roots, certificate and secret rotation](../../../operations/trust-and-rotation.md) names the list.
 
 ## Reason
