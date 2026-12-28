@@ -280,8 +280,57 @@ describe("the sign-in test user check: the Ready wait and the wait after the del
       const script = checkScriptOf(await renderSignin(refusalExpected));
       const result = runCheck(script, { writeCode: 403 });
       expect(result.status).toBe(0);
+      expect(result.output).toContain("first sign-in: signed in");
       expect(result.output).toContain(
         "the User and the password Secret are deleted",
+      );
+    },
+    timeout,
+  );
+});
+
+describe("the sign-in test user check: the lines that name a wait that ran out", () => {
+  it(
+    "stops after its wait with the fix when another run still holds the User, and prints the still-holds line",
+    async () => {
+      const script = checkScriptOf(await renderSignin());
+      const result = runCheck(script, { existingUser: true });
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(
+        "another sign-in check still holds the test User or its password Secret; this run stopped and deleted nothing.",
+      );
+    },
+    timeout,
+  );
+
+  it(
+    "stops after its wait with the fix when the User this run made never becomes Ready, and prints the Ready line",
+    async () => {
+      const script = checkScriptOf(await renderSignin());
+      const result = runCheck(script, { userReadAfterCreate: "200" });
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(
+        "the User did not become Ready; this run stopped and deletes the User and the password Secret it made.",
+      );
+      expect(
+        result.calls.some(
+          (call) =>
+            call.includes("-X DELETE") &&
+            call.includes("/users/signin-check-proof"),
+        ),
+      ).toBe(true);
+    },
+    timeout,
+  );
+
+  it(
+    "stops after its wait with the fix when the User is still there after its delete, and prints the not-gone line",
+    async () => {
+      const script = checkScriptOf(await renderSignin());
+      const result = runCheck(script, { userReadAfterDelete: "200" });
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(
+        "the User is not gone after its delete; this run stopped and deletes what it made.",
       );
     },
     timeout,

@@ -55,4 +55,10 @@ describe("the sign-in test user sweeper: who it is, as rendered", () => {
     },
     timeout,
   );
+
+  it("the Secret checks of the sweeper command each catch the line they forbid", () => {
+    expect("kubectl get secret signin-test-password").toMatch(/get secret/);
+    expect("kubectl get secrets -n kore").toMatch(/get\s+secrets?\b/);
+    expect("kubectl get users -o yaml").toMatch(/-o\s*(yaml|json)\b/);
+  });
 });

@@ -227,6 +227,7 @@ export function sweepScriptOf(rendered: string): string {
 export interface SweepStub {
   userDeleteRc?: number;
   secretDeleteRc?: number;
+  noUsers?: boolean;
 }
 
 export interface SweepRun {
@@ -240,13 +241,16 @@ export function runSweep(script: string, stub: SweepStub = {}): SweepRun {
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const log = join(dir, "calls.log");
+  const listing = stub.noUsers
+    ? ":"
+    : "printf '%s\\n' 'signin-check-proof|2000-01-01T00:00:00Z'";
   writeFileSync(
     join(bin, "kubectl"),
     [
       "#!/bin/sh",
       `echo "$*" >> "${log}"`,
       'case "$*" in',
-      "  *\"get users\"*) printf '%s\\n' 'signin-check-proof|2000-01-01T00:00:00Z' ;;",
+      `  *"get users"*) ${listing} ;;`,
       `  *"delete users"*) exit ${stub.userDeleteRc ?? 0} ;;`,
       `  *"delete secret"*) exit ${stub.secretDeleteRc ?? 0} ;;`,
       "esac",

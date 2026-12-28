@@ -47,9 +47,32 @@ describe("the sign-in test user chart, as rendered", () => {
     "prints no password, traces no shell, and decodes no Secret value",
     async () => {
       const rendered = await renderSignin();
-      expect(rendered).not.toMatch(/echo[^\n]*\$\{?PASSWORD/);
+      expect(rendered).not.toMatch(/echo[^\n]*\$\{?PW\b/);
       expect(rendered).not.toMatch(/set -x/);
       expect(rendered).not.toMatch(/base64/);
+    },
+    timeout,
+  );
+
+  it(
+    "the text checks catch a planted Secret read with -o yaml, a shell trace and a base64 decode",
+    async () => {
+      const rendered = await renderSignin();
+      expect(`${rendered}\nkubectl get secret signin-test -o yaml\n`).toMatch(
+        /get secret[^\n]*-o\s*(yaml|json)/,
+      );
+      expect(`${rendered}\nset -x\n`).toMatch(/set -x/);
+      expect(`${rendered}\necho x | base64 -d\n`).toMatch(/base64/);
+    },
+    timeout,
+  );
+
+  it(
+    "the password check catches a rendered line that echoes the password variable PW",
+    async () => {
+      const rendered = await renderSignin();
+      const leaked = `${rendered}\n        echo "$PW"\n`;
+      expect(leaked).toMatch(/echo[^\n]*\$\{?PW\b/);
     },
     timeout,
   );
@@ -60,6 +83,7 @@ describe("the sign-in test user chart, as rendered", () => {
       const kinds = documentsOf(await renderSignin()).map(
         (document) => document.kind,
       );
+      expect(kinds).toContain("Job");
       expect(kinds).not.toContain("Realm");
       expect(kinds).not.toContain("Password");
       expect(kinds).not.toContain("ExternalSecret");
@@ -83,6 +107,7 @@ describe("the sign-in test user chart, as rendered", () => {
       const rules = JSON.stringify(
         rulesOf(await renderSignin(), "Role", "signin-test-job"),
       );
+      expect(rules).toContain("users");
       expect(rules).not.toContain("group.keycloak");
       expect(rules).not.toContain("roles.keycloak");
       expect(rules).not.toContain("memberships");
@@ -96,6 +121,7 @@ describe("the sign-in test user chart, as rendered", () => {
       const rules = JSON.stringify(
         rulesOf(await renderSignin(), "Role", "signin-test-job"),
       );
+      expect(rules).toContain("users");
       expect(rules).not.toContain("external-secrets.io");
     },
     timeout,

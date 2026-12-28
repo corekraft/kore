@@ -44,4 +44,17 @@ describe("the sign-in test user check: another run of the check", () => {
     },
     timeout,
   );
+
+  it(
+    "exits 0 and prints the deleted line when no other run's User or Secret exists, which is the status the two stop cases must not reach",
+    async () => {
+      const script = checkScriptOf(await renderSignin());
+      const result = runCheck(script, {});
+      expect(result.status).toBe(0);
+      expect(result.output).toContain(
+        "the User and the password Secret are deleted",
+      );
+    },
+    timeout,
+  );
 });

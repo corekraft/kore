@@ -97,6 +97,17 @@ describe("the lane check run through the ConfigMap mount's symlink", () => {
     expect(result.stderr).not.toContain("is missing");
   }, 60_000);
 
+  it("says the snapshot file is missing when the path names no file, which is the line the directory case must not print", () => {
+    const { dir, entry } = mountLikeConfigMap();
+    const absent = join(dir, "no-snapshot-here.json");
+    const result = spawnSync(process.execPath, [entry, absent], {
+      env: { ...cleanGitEnv(), SIGNIN_LANES: sixLanes.join(",") },
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("The snapshot file is missing at");
+  }, 60_000);
+
   it("shows the stack of an error the check did not expect, not only its message", () => {
     const withNullRow = JSON.stringify({
       lanes: [null, ...JSON.parse(freshRows(sixLanes.slice(1))).lanes],

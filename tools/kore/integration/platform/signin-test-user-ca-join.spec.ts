@@ -175,6 +175,7 @@ describe("the sign-in test user check trusts the joined CA bundle", () => {
         expect(call).toMatch(/CA-FILE-TEXT: system local /);
         expect(call).not.toMatch(/ (-k|--insecure) /);
       }
+      expect(" curl -k https://x ").toMatch(/ (-k|--insecure) /);
     },
     timeout,
   );

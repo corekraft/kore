@@ -72,4 +72,5 @@ test("with the flag on, the Job mounts the local CA bundle, and every curl of th
   expect(curls.length).toBeGreaterThan(0);
   expect(curls.filter((line) => !line.includes("--cacert"))).toEqual([]);
   expect(text).not.toMatch(/curl[^\n]* (-k|--insecure)\b/);
+  expect("    curl -k https://x").toMatch(/curl[^\n]* (-k|--insecure)\b/);
 });

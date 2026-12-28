@@ -379,4 +379,30 @@ describe("the sign-in test user proof Job: the six lanes and the run", () => {
     },
     timeout,
   );
+
+  it("the negative checks of the proof script each catch the line they forbid", () => {
+    const planted: Array<[string, RegExp]> = [
+      ["foo || return 0", /\|\| return 0/],
+      ["cat /tmp/avail.json", /cat \/tmp\/avail/],
+      ["cat /tmp/login.html", /cat \/tmp\/login/],
+      ["grant_type=password", /grant_type=password/],
+      ["/protocol/openid-connect/token", /protocol\/openid-connect\/token/],
+      ["client_id=admin-cli", /client_id=admin-cli/],
+      ["curl https://x/login?p=$PW", /https?:\/\/[^\n]*\$PW/],
+      ['curl -d "p=$PW" x', /-d "[^"]*\$PW/],
+      ["echo $PW", /echo[^\n]*\$PW/],
+      ["echo $(cat $SA/token)", /echo[^\n]*\$\(cat \$SA\/token\)/],
+      ["set -x", /set -x/],
+      ["echo x | base64 -d", /base64/],
+      ["kubectl get secret s -o yaml", /get secret[^\n]*-o\s*(yaml|json)/],
+      ["cat /work/snapshot.json", /cat \/work/],
+      ["realmIdRef: x", /realmIdRef/],
+      ["kore-test-ends-at: x", /kore-test-ends-at/],
+    ];
+    for (const [line, pattern] of planted) {
+      expect(line, `the pattern ${pattern} must catch this line`).toMatch(
+        pattern,
+      );
+    }
+  });
 });
