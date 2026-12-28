@@ -317,17 +317,40 @@ class SnapshotRecordAppenderTest :
                 } shouldBe listOf(COMMIT_CARD, OTHER)
             }
 
-            it("stores no time of a card: no asOf, and no read time on the commit line") {
+            it(
+                "stores no time of a card that equals the time of its post, and no read time on the commit line"
+            ) {
                 val database = PostgresForTests.migratedDatabase()
 
                 withPool(database) { pool ->
                     appenderOn(pool, flags = CARDS_ON)
-                        .append(SnapshotPost(withCards(planned(), card(COMMIT_LINE))))
+                        .append(
+                            SnapshotPost(
+                                withCards(planned().observedAt(FIRST_OBSERVED), card(COMMIT_LINE))
+                            )
+                        )
                 }
 
                 val stored = database.latestBody(PLATFORM_CARDS_KEY).toString()
                 stored shouldNotContain "asOf"
                 stored shouldNotContain ", read "
+            }
+
+            it("stores an asOf that is older than the time of its post") {
+                val database = PostgresForTests.migratedDatabase()
+
+                withPool(database) { pool ->
+                    appenderOn(pool, flags = CARDS_ON)
+                        .append(
+                            SnapshotPost(
+                                withCards(planned().observedAt(LATER_OBSERVED), card(COMMIT_LINE))
+                            )
+                        )
+                }
+
+                val uptime =
+                    database.latestBody(PLATFORM_CARDS_KEY).get("cards").single().get("uptime")
+                uptime.get("kore-nonprod").get("asOf").asString() shouldBe FIRST_OBSERVED
             }
 
             it("stores no card list when a post holds only the planned services") {
@@ -360,7 +383,12 @@ class SnapshotRecordAppenderTest :
                 withPool(database) { pool ->
                     val appender = appenderOn(pool, flags = CARDS_ON)
                     appender.append(
-                        SnapshotPost(withCards(planned(), card("$COMMIT_CARD, read 12-16 10:00Z")))
+                        SnapshotPost(
+                            withCards(
+                                planned().observedAt(FIRST_OBSERVED),
+                                card("$COMMIT_CARD, read 12-16 10:00Z"),
+                            )
+                        )
                     )
                     appender.append(
                         SnapshotPost(

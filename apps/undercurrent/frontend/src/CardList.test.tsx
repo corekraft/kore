@@ -239,3 +239,11 @@ test('the list shows a platform card that no plan names, with its commit line, f
   expect(container.querySelector(`[data-service="${PLATFORM_COMMIT_CARD.name}"]`)).not.toBeNull();
   expect(container.textContent).toContain(PLATFORM_COMMIT_CARD.name);
 });
+
+test('the list shows one line for the cards that the snapshot left out, and none when it left out no card', () => {
+  const left = renderList({ ...ALL_WELL, cardsLeftOut: 3 });
+  expect(left.querySelector('.card-missing')?.textContent).toBe('3 services not shown');
+  cleanup();
+  const none = renderList(ALL_WELL);
+  expect(none.querySelector('.card-missing')).toBeNull();
+});

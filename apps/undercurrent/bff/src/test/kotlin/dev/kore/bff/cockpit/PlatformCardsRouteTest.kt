@@ -24,6 +24,7 @@ private const val LATER = "2026-12-16T12:30:00Z"
 private const val CLOCK_NOW = "2026-12-16T12:30:00Z"
 private const val COMMIT_CARD = "Platform as declared at commit d4e9e2cc"
 private const val COMMIT_LINE = "$COMMIT_CARD, read 12-16 12:05Z"
+private const val THREE_HOURS_BEFORE = "2026-12-16T09:05:00Z"
 private const val BYTE_CAP = 65_536
 private const val CARDS_AND_SNAPSHOT =
     """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-platform-cards":true}"""
@@ -64,6 +65,18 @@ private fun storedCard(
     return """{"name":"$name",$marker"ideas":[],"features":[$FEATURE],""" +
         """"uptime":{"$ENV":{"state":"unknown","lastRecord":null,"strip":[],"worstDay":null,"deploys":null}}}"""
 }
+
+private fun storedCardWithOldUptime(name: String): String =
+    """{"name":"$name","ideas":[],"features":[$FEATURE],""" +
+        """"uptime":{"$ENV":{"state":"unknown","lastRecord":null,"strip":[],"worstDay":null,""" +
+        """"deploys":null,"asOf":"$THREE_HOURS_BEFORE"}}}"""
+
+private fun postedCardWithOldUptime(name: String): String =
+    """{"name":"$name","ideas":[],"features":[{"name":"new-search","group":null,""" +
+        """"cells":{"$ENV":{"cell":"off","since":null,"reason":null}},""" +
+        """"subjectKey":"flagger:flag:new-search","lastChange":null,"aliases":[],""" +
+        """"asOf":"$OBSERVED"}],"uptime":{"$ENV":{"state":"unknown","lastRecord":null,""" +
+        """"strip":[],"worstDay":null,"deploys":null,"asOf":"$THREE_HOURS_BEFORE"}}}"""
 
 private fun cardsRecord(vararg cards: String): LatestRecord =
     LatestRecord(
@@ -161,6 +174,47 @@ class PlatformCardsRouteTest :
 
                 card.get("features").single().get("asOf").asString() shouldBe POSTED
                 card.get("uptime").get(ENV).get("asOf").asString() shouldBe POSTED
+            }
+
+            it("keeps the time of an uptime entry that is older than its post") {
+                val card =
+                    answerOf(
+                            CardsView(
+                                listOf(
+                                    PLAN_RECORD,
+                                    cardsRecord(storedCardWithOldUptime("Flagger")),
+                                )
+                            )
+                        )
+                        .service("Flagger")
+
+                card.get("uptime").get(ENV).get("asOf").asString() shouldBe THREE_HOURS_BEFORE
+                card.get("features").single().get("asOf").asString() shouldBe POSTED
+            }
+
+            it("keeps the time of an uptime entry that a post stores, and serves it") {
+                val database = PostgresForTests.migratedDatabase()
+
+                val answer =
+                    withPool(database) { pool ->
+                        val appender =
+                            SnapshotRecordAppender(pool, FlagStates { RECORDS_AND_CARDS }) {
+                                Instant.parse(POSTED)
+                            }
+                        appender.append(
+                            SnapshotPost(
+                                planned()
+                                    .observedAt(OBSERVED)
+                                    .withCard(postedCardWithOldUptime("Flagger"))
+                            )
+                        )
+                        answerOf(JdbcLatestView(pool))
+                    }
+
+                answer.service("Flagger").get("uptime").get(ENV).get("asOf").asString() shouldBe
+                    THREE_HOURS_BEFORE
+                answer.service("Flagger").get("features").single().get("asOf").asString() shouldBe
+                    POSTED
             }
 
             it("drops a card that a later post no longer holds") {

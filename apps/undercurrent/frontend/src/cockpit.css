@@ -902,6 +902,11 @@ body:has(.cockpit-screen) .cell {
   font-style: italic;
 }
 
+.cockpit-screen .card-missing {
+  color: var(--muted);
+  font-style: italic;
+}
+
 .cockpit-screen .lane-list {
   display: grid;
   gap: 0.75rem;
