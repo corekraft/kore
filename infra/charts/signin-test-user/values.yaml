@@ -13,5 +13,7 @@ availabilityUrl: ""
 curlVersion: "8.20.0"
 whoamiUrl: ""
 signedInMarker: '"signedIn":true'
+flagsNamespace: ""
+flagsConfigMap: ""
 localCa:
   configMap: ""

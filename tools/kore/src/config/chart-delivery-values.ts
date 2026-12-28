@@ -3,6 +3,7 @@ import {
   pvcOwnershipAdmissionFlag,
   signinTestUserProofFlag,
 } from "./features.js";
+import { serviceNamespace } from "./service-namespace.js";
 import type { Environment } from "./types.js";
 
 export interface ChartDeliveryValues {
@@ -27,6 +28,7 @@ export interface ChartDeliveryValues {
   workloadDefaults?: true;
   pvcOwnership?: true;
   signinTestUserGuard?: true;
+  signinTestUserFlagsNamespace?: string;
   listenerSetHostnameOwnership?: true;
   externalGatewayAdmission?: true;
   externalGatewayIssuer?: string;
@@ -40,14 +42,23 @@ export interface ChartDeliveryValues {
 }
 
 export function constraintAdmissionValues(
-  environment: Pick<Environment, "features">,
-): Pick<ChartDeliveryValues, "pvcOwnership" | "signinTestUserGuard"> {
+  environment: Pick<Environment, "features" | "name">,
+): Pick<
+  ChartDeliveryValues,
+  "pvcOwnership" | "signinTestUserGuard" | "signinTestUserFlagsNamespace"
+> {
   return {
     ...(featureEnabled(environment, pvcOwnershipAdmissionFlag)
       ? { pvcOwnership: true as const }
       : {}),
     ...(featureEnabled(environment, signinTestUserProofFlag)
-      ? { signinTestUserGuard: true as const }
+      ? {
+          signinTestUserGuard: true as const,
+          signinTestUserFlagsNamespace: serviceNamespace(
+            "undercurrent",
+            environment.name,
+          ),
+        }
       : {}),
   };
 }

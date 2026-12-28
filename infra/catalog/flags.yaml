@@ -834,7 +834,7 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["vps", "managed-example", "prod"],
         "pending": true,
-        "reason": "The sign-in test user chart stays off in vps, managed-example and prod, which never deliver it. In local and nonprod the flag stays pending until the chart's nonprod proof has run."
+        "reason": "The sign-in test user chart stays off in vps, managed-example and prod, which never deliver it. In local and nonprod the flag stays pending until the recorded kore-local run."
       },
       {
         "name": "agent-runtime-owner-client",

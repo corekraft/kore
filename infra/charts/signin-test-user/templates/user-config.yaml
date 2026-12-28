@@ -18,7 +18,8 @@ data:
     AVAIL={{ required "availabilityUrl must be set to the cockpit availability call" .Values.availabilityUrl | quote }}
     WHOAMI={{ required "whoamiUrl must be set to a call that answers signed in or not" .Values.whoamiUrl | quote }}
     MARK={{ .Values.signedInMarker | quote }}
-    CA="/local-ca/bundle.crt"
+    cat /etc/ssl/certs/ca-certificates.crt /local-ca/bundle.crt > /tmp/ca.crt || { echo "the CA bundles are not readable; no check runs"; exit 1; }
+    CA=/tmp/ca.crt
     USERS=$API/apis/user.keycloak.m.crossplane.io/v1alpha1/namespaces/$NS/users
     SECRETS=$API/api/v1/namespaces/$NS/secrets
     printf 'header = "Authorization: Bearer %s"\n' "$(cat $SA/token)" > /tmp/kauth.conf
@@ -29,6 +30,18 @@ data:
     kquiet() {
       curl -s -o /dev/null -w '%{http_code}' --cacert $SA/ca.crt -K /tmp/kauth.conf "$@"
     }
+    FLAGS_NS={{ required "flagsNamespace must be set to the Undercurrent namespace of this environment, undercurrent--nonprod in nonprod" .Values.flagsNamespace }}
+    FLAGS=$API/api/v1/namespaces/$FLAGS_NS/configmaps/{{ required "flagsConfigMap must be set to the name of the ConfigMap that the Undercurrent workload writes, undercurrent-flags" .Values.flagsConfigMap }}
+    code=$(kapi -X GET "$FLAGS")
+    if [ "$code" != "200" ]; then
+      echo "the flag is unknown, so no User is made: HTTP $code from $FLAGS_NS/{{ .Values.flagsConfigMap }}"
+      exit 1
+    fi
+    if ! tr -d ' \n' < /tmp/kapi.out | grep -qF 'undercurrent.signin-test-read-only\":true'; then
+      echo "the flag undercurrent.signin-test-read-only is not true in $FLAGS_NS/{{ .Values.flagsConfigMap }}. No User is made. Turn the flag on through its Undercurrent flag activation, then rerun"
+      exit 1
+    fi
+    echo "the flag undercurrent.signin-test-read-only is true; the check may make its User"
     cleanup() {
       kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
       kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null

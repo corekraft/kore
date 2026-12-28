@@ -885,6 +885,10 @@ run = "opa test --v0-compatible infra/charts/signin-test-user/files -v"
 description = "Run the sign-in test user sweeper spec that spawns the sweeper script under stub commands. It starts a process, so it belongs to the integration tier, not the unit tier"
 run = "npm --prefix tools/kore run test:integration -- integration/signin-test-user-sweeper-run.spec.ts"
 
+[tasks.test-integration-signin-test-user-gate]
+description = "Run the sign-in test user Job's gate spec: the check script runs under stub curl and sleep, with the Undercurrent flag ConfigMap off, missing and on. With the flag off or missing it makes no User and no Secret; with it on it reads the flag first. It starts a process, so it belongs to the integration tier, not the unit tier"
+run = "npm --prefix tools/kore run test:integration -- integration/signin-test-user-gate-run.spec.ts"
+
 [tasks.test-integration-signin-test-user-local-render]
 description = "Render the sign-in test user chart for the local environment with helm alone, no cluster: the flag off makes no object, and the flag on makes the proof Job and the user config with the local Undercurrent and Keycloak addresses"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-local-render.spec.ts"

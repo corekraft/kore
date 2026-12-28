@@ -1,0 +1,28 @@
+{{- if .Values.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: signin-test-flags-reader
+  namespace: {{ required "flagsNamespace must be set to the Undercurrent namespace of this environment, undercurrent--nonprod in nonprod" .Values.flagsNamespace }}
+  annotations: {"argocd.argoproj.io/sync-wave": "1"}
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ required "flagsConfigMap must be set to the name of the ConfigMap that the Undercurrent workload writes, undercurrent-flags" .Values.flagsConfigMap | quote }}]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: signin-test-flags-reader
+  namespace: {{ required "flagsNamespace must be set to the Undercurrent namespace of this environment, undercurrent--nonprod in nonprod" .Values.flagsNamespace }}
+  annotations: {"argocd.argoproj.io/sync-wave": "1"}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: signin-test-flags-reader
+subjects:
+  - kind: ServiceAccount
+    name: signin-test-job
+    namespace: {{ .Values.namespace }}
+{{- end }}

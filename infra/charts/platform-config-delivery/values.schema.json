@@ -94,6 +94,10 @@
       "description": "Only while signin-test-user-proof is on, kore passes true, and the AppProject admits the exact group and kind of the sign-in test user's guard constraint and no other. Absent, the project is unchanged.",
       "type": "boolean"
     },
+    "signinTestUserFlagsNamespace": {
+      "description": "Only while signin-test-user-proof is on, kore passes the Undercurrent namespace of the environment, and the AppProject admits that namespace as a destination, where the sign-in test user reads the flag ConfigMap. Absent, the project is unchanged.",
+      "type": "string"
+    },
     "listenerSetHostnameOwnership": {
       "description": "Only while service-listener-sets is on, kore passes true, and the AppProject admits the listener-set hostname constraint kind. Absent, the project is unchanged.",
       "type": "boolean"

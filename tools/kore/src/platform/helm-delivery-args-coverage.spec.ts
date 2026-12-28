@@ -46,6 +46,9 @@ const settings: Record<
   workloadDefaults: { workloadDefaults: true },
   pvcOwnership: { pvcOwnership: true },
   signinTestUserGuard: { signinTestUserGuard: true },
+  signinTestUserFlagsNamespace: {
+    signinTestUserFlagsNamespace: "undercurrent--nonprod",
+  },
   listenerSetHostnameOwnership: { listenerSetHostnameOwnership: true },
   externalGatewayAdmission: { externalGatewayAdmission: true },
   externalGatewayIssuer: { externalGatewayIssuer: "letsencrypt-staging" },

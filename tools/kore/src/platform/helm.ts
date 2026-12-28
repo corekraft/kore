@@ -67,12 +67,19 @@ const gatewayClassKeys: Record<string, string | undefined> = {
 function constraintAdmissionArgs(delivery: {
   pvcOwnership?: true;
   signinTestUserGuard?: true;
+  signinTestUserFlagsNamespace?: string;
 }): string[] {
   return [
     ...(delivery.pvcOwnership === true ? ["--set", "pvcOwnership=true"] : []),
     ...(delivery.signinTestUserGuard === true
       ? ["--set", "signinTestUserGuard=true"]
       : []),
+    ...(delivery.signinTestUserFlagsNamespace === undefined
+      ? []
+      : [
+          "--set-string",
+          `signinTestUserFlagsNamespace=${delivery.signinTestUserFlagsNamespace}`,
+        ]),
   ];
 }
 
