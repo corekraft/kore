@@ -17,6 +17,16 @@ interface SandboxCluster {
 
     fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord
 
+    fun create(spec: SandboxSpec, holder: String?, startedAt: Instant, files: SandboxFiles?): SandboxRecord {
+        if (files != null) {
+            throw SandboxActionUnavailable(
+                "blocked: this cluster does not write files into an agent sandbox at its start, so no agent sandbox starts with work. " +
+                    "Send the start without work, or ask the owner of agent-runtime to change the cluster.",
+            )
+        }
+        return create(spec, holder, startedAt)
+    }
+
     fun find(id: String): SandboxRecord?
 
     fun list(suborg: String): List<SandboxRecord>
