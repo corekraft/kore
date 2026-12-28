@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "kind": "sandbox",
+  "observedAt": "2026-12-28T11:55:00Z",
+  "product": "undercurrent",
+  "lane": "sandbox-rows",
+  "sandbox": "sandbox-rows-1",
+  "state": "working",
+  "workItem": {
+    "link": "https://github.com/corekraft/kore/issues/9477"
+  }
+}
