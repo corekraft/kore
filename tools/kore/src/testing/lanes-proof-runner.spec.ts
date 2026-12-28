@@ -38,11 +38,14 @@ describe("lanes proof runner proof case", () => {
       {
         name: "queue-ordering",
         ticketNumber: 7482,
+        title: "feat(lanes): the envoy of a product orders its queue",
         real: validateQueueOrdering,
       },
       {
         name: "claim-refusal",
         ticketNumber: 7484,
+        title:
+          "feat(lanes): the next claim for one sandbox, or a refusal that names the product that is next",
         real: validateClaimRefusal,
       },
     ];
@@ -63,11 +66,14 @@ describe("lanes proof runner failed step", () => {
       {
         name: "queue-ordering",
         ticketNumber: 7482,
+        title: "feat(lanes): the envoy of a product orders its queue",
         real: validateQueueOrdering,
       },
       {
         name: "claim-fails",
         ticketNumber: 7484,
+        title:
+          "feat(lanes): the next claim for one sandbox, or a refusal that names the product that is next",
         real: validateWithError,
       },
     ];
@@ -89,11 +95,14 @@ describe("lanes proof runner fake step", () => {
       {
         name: "queue-ordering",
         ticketNumber: 7482,
+        title: "feat(lanes): the envoy of a product orders its queue",
         real: validateQueueOrdering,
       },
       {
         name: "sandbox-creation",
         ticketNumber: 9379,
+        title:
+          "feat(lanes): Lanes asks agent-runtime for an agent sandbox for a claim",
       },
     ];
 
@@ -113,10 +122,14 @@ describe("lanes proof runner fake step", () => {
       {
         name: "sandbox-creation",
         ticketNumber: 9379,
+        title:
+          "feat(lanes): Lanes asks agent-runtime for an agent sandbox for a claim",
       },
       {
         name: "persistence",
         ticketNumber: 9380,
+        title:
+          "feat(lanes): Lanes has its app record and database claim on kore-local",
       },
     ];
 
@@ -128,17 +141,49 @@ describe("lanes proof runner fake step", () => {
     expect(result.steps[0]!.status).toBe("fake");
     expect(result.steps[1]!.status).toBe("fake");
   });
+});
 
-  it("formats proof result correctly", async () => {
+describe("lanes proof runner allowFakes with real step failure", () => {
+  it("exit code is 1 with allowFakes when a real step fails", async () => {
     const steps: ProofStep[] = [
       {
         name: "queue-ordering",
         ticketNumber: 7482,
+        title: "feat(lanes): the envoy of a product orders its queue",
+        real: validateWithError,
+      },
+      {
+        name: "sandbox-creation",
+        ticketNumber: 9379,
+        title:
+          "feat(lanes): Lanes asks agent-runtime for an agent sandbox for a claim",
+      },
+    ];
+
+    const result = await runProof(steps, { allowFakes: true });
+
+    expect(result.verdict).toBe("not a proof");
+    expect(result.exitCode).toBe(1);
+    expect(result.steps).toHaveLength(2);
+    expect(result.steps[0]!.status).toBe("failed");
+    expect(result.steps[1]!.status).toBe("fake");
+  });
+});
+
+describe("lanes proof runner result formatting", () => {
+  it("the report shows the verdict, each passed step, each fake step and the exit code", async () => {
+    const steps: ProofStep[] = [
+      {
+        name: "queue-ordering",
+        ticketNumber: 7482,
+        title: "feat(lanes): the envoy of a product orders its queue",
         real: validateQueueOrdering,
       },
       {
         name: "sandbox-creation",
         ticketNumber: 9379,
+        title:
+          "feat(lanes): Lanes asks agent-runtime for an agent sandbox for a claim",
       },
     ];
 
