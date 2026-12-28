@@ -182,12 +182,10 @@ test("local up discards a local lock left by a vanished signing key before re-si
       pruneImageTags: async () => undefined,
       syncSecrets: async () => 0,
       buildImage: async () => {
-        if (lockDuringBuild === "unset") {
-          lockDuringBuild = await readFile(
-            join(state, "local-images.lock.json"),
-            "utf8",
-          ).catch(() => undefined);
-        }
+        lockDuringBuild = await readFile(
+          join(state, "local-images.lock.json"),
+          "utf8",
+        ).catch(() => undefined);
         return {
           image: {
             reference: `${platform.registry}/reference@sha256:${"a".repeat(64)}`,
