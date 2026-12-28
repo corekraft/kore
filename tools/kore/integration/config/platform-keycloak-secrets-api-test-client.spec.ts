@@ -84,6 +84,26 @@ test("with the test clients on and no secretStore, the render refuses, naming th
   });
 });
 
+test("with the test clients on and an environment values file that names the store, the render succeeds and each ExternalSecret reads from that store", async () => {
+  const valuesFile = join(
+    await findRoot(),
+    "tools/kore/integration/config/fixtures/platform-keycloak-test-clients-store.yaml",
+  );
+  const externalSecrets = documentsOf(
+    await render([...enabledWithoutStore, "--values", valuesFile]),
+    "ExternalSecret",
+  );
+  assert.equal(externalSecrets.length, testClientNames.length);
+  for (const document of externalSecrets) {
+    assert.match(
+      document,
+      new RegExp(
+        `secretStoreRef:\\n\\s+kind: SecretStore\\n\\s+name: ${storeName}\\n`,
+      ),
+    );
+  }
+});
+
 test("each test ExternalSecret reads its client secret from the secretStore that the value names", async () => {
   const objects = testClientObjects(await render(enabled));
   const externalSecrets = objects.filter(
