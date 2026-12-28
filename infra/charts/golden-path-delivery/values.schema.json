@@ -86,6 +86,10 @@
       "description": "Set by kore only while undercurrent-delivery is on. The sync then selects the Undercurrent Service record in the ApplicationSet and applies its file with the records Application. Absent, both hold that record back.",
       "type": "boolean"
     },
+    "flagServiceDelivery": {
+      "description": "Set by kore only while flag-service is on. The sync then selects the flag service Service record in the ApplicationSet and applies its file with the records Application. Absent, both hold that record back.",
+      "type": "boolean"
+    },
     "appDelivery": {
       "description": "Set by kore only while app-delivery is on (ADR 0166, ADR 0172). The sync then gives each Application its service's release file and flags file as optional values files, so the workload deploys the release's digest. Off, the sync sets no values file, except with suborgTenancy, which passes the release file and imageLockOnly=true, so the release's digest is not used.",
       "type": "boolean"
@@ -228,7 +232,7 @@
       }
     },
     "excludedServices": {
-      "description": "The names of the Service records that do not apply to the environment, because spec.environments names other environments only. Set by kore from the records at the revision. The ApplicationSet selector leaves each name out, so it makes no Application for a record with no namespace in the environment. Absent, the selector holds back only undercurrent while undercurrentDelivery is off.",
+      "description": "The names of the Service records that do not apply to the environment, because spec.environments names other environments only. Set by kore from the records at the revision. The ApplicationSet selector leaves each name out, so it makes no Application for a record with no namespace in the environment. Absent, the selector holds back undercurrent while undercurrentDelivery is off, and flag-service while flagServiceDelivery is off.",
       "type": "array",
       "items": {
         "type": "string",
