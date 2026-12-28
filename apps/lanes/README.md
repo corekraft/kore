@@ -50,6 +50,10 @@ While the flag `lanes-claims` is off, the service answers from the fake GitHub p
 
 Every other route is denied until a later ticket permits it. The route `/probe/read` is a placeholder that the claims routes replace.
 
+## Database configuration
+
+The service stores claims in a PostgreSQL database when the property `spring.datasource.url` is set. The database connection requires three properties: `spring.datasource.url`, `spring.datasource.username` and `spring.datasource.password`. When these are not set, the service starts without a durable store; the route `/claims` returns 404 when the flag is off, and 503 when the flag is on. The migrate command creates the database schema. Its class is `dev.kore.lanes.migration.MigrateKt`, in `apps/lanes/src/main/kotlin/dev/kore/lanes/migration/Migrate.kt`.
+
 ## App flags
 
 The platform mounts the state of the service's flags at `/etc/kore/flags`, as the file `flags.json`. The setting `lanes.flags.state-file` names the path, which defaults to `/etc/kore/flags/flags.json`. The file is one JSON object of flag name to boolean, such as `{"lanes-claims": true}`. A flag is on only when the file sets it to `true` and the flag manifest declares it. The service re-reads the file at most every 30 seconds, so a change takes effect with no restart.
