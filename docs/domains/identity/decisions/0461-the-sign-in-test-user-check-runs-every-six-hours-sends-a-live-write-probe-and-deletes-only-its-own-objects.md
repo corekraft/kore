@@ -41,6 +41,7 @@ Choice 4. [A temporary sign-in user checks the signed-in pages and changes nothi
 ## Consequences
 
 - The Sync hook ends green when the sign-in and the write refusal pass. A green Sync hook does not prove a lane row.
-- A scheduled run ends red when a lane row is missing or when the check cannot read it.
-- The schedule stays off on kore-nonprod until the first read there passes. A later change turns it on.
+- A row of 30 minutes or older passes. The run prints the lane as silent, with its age. Only a missing row, or a row that the check cannot read, fails. A green scheduled run does not prove that a lane posts now.
+- The reason for the 30-minute limit is in the decision on [A temporary sign-in user checks the signed-in pages and changes nothing](https://github.com/corekraft/kore/issues/9229). Lanes post at least every two hours, so a 30-minute limit would fail a lane that works.
+- The schedule on kore-nonprod stays off until the first read there passes. The first read is the Sync hook run of the first delivery with the flag on there. It passes when the Job ends green: the sign-in works, the service refuses the write, and no User of the run stays. A later change in git turns the schedule on.
 - The lane rows stay open until one scheduled run ends green on kore-nonprod.
