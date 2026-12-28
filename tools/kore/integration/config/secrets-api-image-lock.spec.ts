@@ -12,6 +12,9 @@ const RELEASE_CHECK = "Refuse a release that already holds the lock file";
 const REGISTRY_CHECK =
   "Refuse a registry tag that names another digest, or gives no clear answer";
 const SCAN_CHECK = "Refuse an image file that the scan did not pass";
+const SCAN = "Scan the saved image files for secrets, before any upload";
+const RERUN_FIX =
+  "rerun all jobs; if the registry then refuses the tag, release a new tag";
 const PUSH = "Push each scanned image file with crane";
 const LOCK_WRITE = "Write the image lock, with one entry for each image";
 const TAG = "v1.2.3";
@@ -204,13 +207,13 @@ test("each refusal before the push names its fix", async () => {
   for (const name of [RELEASE_CHECK, REGISTRY_CHECK]) {
     assert.match(
       stepOf(job, name),
-      /Release a new tag to ship a new image[\s\S]*rerun the failed jobs, not all jobs|rerun the failed jobs, not all jobs[\s\S]*Release a new tag to ship a new image/,
+      new RegExp(RERUN_FIX),
       `the step ${name} names the fix of each refusal`,
     );
   }
 });
 
-test("every message of the image job that asks for a rerun says to rerun the failed jobs, not all jobs", async () => {
+test("every message of the image job that asks for a rerun says to rerun all jobs, and to release a new tag if the registry then refuses the tag", async () => {
   const messages = jobText(await releaseWorkflow(), JOB)
     .split("\n")
     .filter((line) => /rerun/i.test(line));
@@ -218,8 +221,8 @@ test("every message of the image job that asks for a rerun says to rerun the fai
   for (const message of messages) {
     assert.match(
       message,
-      /rerun the failed jobs, not all jobs/i,
-      `the message names the failed jobs: ${message.trim()}`,
+      new RegExp(RERUN_FIX, "i"),
+      `the message names the fix: ${message.trim()}`,
     );
   }
 });
@@ -261,6 +264,15 @@ test("the image job names its images under the kore namespace, as the canary pro
   const job = jobText(await releaseWorkflow(), JOB);
   assert.match(job, /^      IMAGE_NAMESPACE: ghcr\.io\/corekraft\/kore$/m);
   assert.match(job, /ref="\$IMAGE_NAMESPACE\/\$name"/);
+});
+
+test("the scan of the secrets API images reads the accepted file of the secrets API", async () => {
+  const scan = stepOf(jobText(await releaseWorkflow(), BUILD), SCAN);
+  assert.match(
+    scan,
+    /--accepted apps\/secrets-api\/image-secret-scan-accepted\.json/,
+    "the scan step passes the accepted file of the secrets API",
+  );
 });
 
 const FAKE_MISE = `#!/usr/bin/env bash
@@ -452,7 +464,7 @@ test("a registry that gives no clear answer refuses before any push, and names t
       run.stderr,
       /could not read .+ from the registry, so nothing is pushed/,
     );
-    assert.match(run.stderr, /then rerun the failed jobs, not all jobs/);
+    assert.match(run.stderr, new RegExp(`then ${RERUN_FIX}`));
     assert.equal(await pushCount(world), 0);
   } finally {
     await rm(world.base, { recursive: true, force: true });
