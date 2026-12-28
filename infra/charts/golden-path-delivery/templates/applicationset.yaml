@@ -37,6 +37,9 @@
 {{- fail "serviceListenerSets needs ingress.internalDomain and ingress.internalGateway with a name and a namespace: kore passes them while service-listener-sets is on, and each route and ListenerSet is named from them" }}
 {{- end }}
 {{- $excluded := .Values.excludedServices | default list }}
+{{- range (.Values.heldServices | default list) }}
+{{- $excluded = append $excluded . }}
+{{- end }}
 {{- if not .Values.undercurrentDelivery }}
 {{- $excluded = append $excluded "undercurrent" }}
 {{- end }}
