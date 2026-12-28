@@ -219,6 +219,7 @@ class ApiErrors {
     @ExceptionHandler
     fun resumeNotListening(error: ResumeNotListening): ResponseEntity<ApiError> {
         val status = error.status
+        log.warn("The agent sandbox {} takes no connection after its resume: {}", status.id, error.withoutOutput)
         val next = if (error.retry) {
             "The agent sandbox is RUNNING at runVersion ${status.runVersion}, but it takes no connection yet. " +
                 "Read runVersion with get, then send a resume with a new requestId and that runVersion."

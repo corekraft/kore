@@ -13,7 +13,7 @@ class RunStateStale(val status: RunStatus, action: String) : RuntimeException(
         "to change.",
 )
 
-class ResumeNotListening(val status: RunStatus, val retry: Boolean) : RuntimeException(
+class ResumeNotListening(val status: RunStatus, val retry: Boolean, val withoutOutput: String) : RuntimeException(
     "The agent sandbox ${status.id} is ${status.runState} at runVersion ${status.runVersion}, and it takes no " +
         "connection yet.",
 )

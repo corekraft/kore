@@ -1,9 +1,15 @@
 package dev.kore.agentruntime.api
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -168,4 +174,32 @@ class AgentSandboxRunStateTest {
                 .andExpect(jsonPath("$.retry").value(false))
                 .andExpect(jsonPath("$.message").value(containsString("Do not send the resume again")))
         }
+
+    @Test
+    fun `a resume that takes no connection and may not be sent again logs the cause, and no output of the command`() {
+        val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        root.addAppender(appender)
+        try {
+            withApi(cluster = cluster, suspendEnabled = true) {
+                val id = heldSandbox()
+                runStateCall(id, "suspend", "req-1", 0).andExpect(status().isOk)
+                cluster.listening = false
+                cluster.listenRetry = false
+                cluster.listenCause = "The agent sandbox did not take a connection after its resume. " +
+                    "atenet-router answered 503 for the agent sandbox of this start. Read the log of atenet-router."
+                cluster.listenOutput = "planted-command-output"
+
+                runStateCall(id, "resume", "req-2", 1)
+                    .andExpect(status().isBadGateway)
+                    .andExpect(jsonPath("$.retry").value(false))
+            }
+        } finally {
+            root.detachAppender(appender)
+        }
+
+        val logged = appender.list.single { "takes no connection" in it.formattedMessage }.formattedMessage
+        assertTrue("answered 503" in logged, logged)
+        assertFalse("planted-command-output" in logged, logged)
+    }
 }

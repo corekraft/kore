@@ -384,7 +384,7 @@ class SandboxService(
             actions.resume(id)
         } catch (unlistened: ActorNotListening) {
             val status = moveRun(record, call, RunState.RUNNING, answered = false)
-            throw ResumeNotListening(status, unlistened.retry)
+            throw ResumeNotListening(status, unlistened.retry, unlistened.withoutOutput)
         }
         moveRun(record, call, RunState.RUNNING)
     }

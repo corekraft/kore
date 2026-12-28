@@ -50,6 +50,8 @@ internal class ActingCluster(
     var failWrites = false
     var listening = true
     var listenRetry = true
+    var listenCause = "The agent sandbox did not take a connection after its resume."
+    var listenOutput = ""
 
     override fun remember(record: SandboxRecord) {
         if (failWrites) throw SandboxActionFailed("The record of the agent sandbox cannot be written.")
@@ -70,10 +72,10 @@ internal class ActingCluster(
         suspended -= id
         if (!listening) {
             throw ActorNotListening(
-                "The agent sandbox did not take a connection after its resume.",
+                "$listenCause $listenOutput",
                 retry = listenRetry,
                 mayHaveRun = false,
-                withoutOutput = "The agent sandbox did not take a connection after its resume.",
+                withoutOutput = listenCause,
             )
         }
     }
