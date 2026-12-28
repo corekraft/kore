@@ -1,0 +1,42 @@
+{{- $features := .Values.features | default dict }}
+{{- if and (index $features "local-app-admission") (index $features "agent-runtime-service") }}
+{{- $subjects := dig "trust" "subjects" (list) (.Values.appSigners | default dict) }}
+{{- if not $subjects }}
+{{- fail "appSigners.trust.subjects must name the app images workflow at its exact commit while the flags local-app-admission and agent-runtime-service are on. Set it in the local image-policy values, or turn local-app-admission off." }}
+{{- end }}
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: kore-app-agent-runtime
+  labels: {app.kubernetes.io/managed-by: Helm}
+spec:
+  mode: enforce
+  images:
+    - glob: "ghcr.io/corekraft/agent-runtime/**"
+  authorities:
+    - name: local-signing-key
+      key:
+        secretRef:
+          name: {{ .Values.trust.keyRef.name | quote }}
+          namespace: {{ .Values.trust.keyRef.namespace | quote }}
+      {{- with .Values.trust.signaturePullSecret }}
+      source:
+        - signaturePullSecrets:
+            - name: {{ . | quote }}
+      {{- end }}
+    - name: app-image-workflow
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          {{- range $subjects }}
+          - issuer: {{ $.Values.appSigners.trust.issuer | quote }}
+            subject: {{ . | quote }}
+          {{- end }}
+      ctlog:
+        url: https://rekor.sigstore.dev
+      {{- with .Values.trust.signaturePullSecret }}
+      source:
+        - signaturePullSecrets:
+            - name: {{ . | quote }}
+      {{- end }}
+{{- end }}
