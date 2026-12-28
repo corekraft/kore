@@ -37,8 +37,10 @@ The secret goes onto the host only when these limits work:
 - An alarm reports a misuse of the client.
 - Its tests use a second user.
 - The declaration of the client names no secret, and a spec test checks that.
+- The client reaches no sandbox of a person through agent-runtime. The only exception is the one sandbox of a consent. [Lanes gives tickets under a consent of the signed-in person](0437-lanes-gives-tickets-under-a-consent-of-the-signed-in-person.md) sets the three calls, the highest number of tickets and the end time.
+- A test shows both sides. With no consent, the client reaches no sandbox. With a consent, it reaches only the named one.
 
-A person puts the secret on the host, and only after a go of owner-main. The secret is in no git file, log or message. Nothing changes on kore-nonprod before 2027-01-03.
+A person puts the secret on the host, and only after a go of owner-main. The secret is in no git file, log or message. Each change on kore-nonprod needs a go of owner-main.
 
 ## Consequences
 

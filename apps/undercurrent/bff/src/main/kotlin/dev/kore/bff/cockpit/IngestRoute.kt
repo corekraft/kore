@@ -27,7 +27,10 @@ sealed interface IngestResult {
         override val httpStatus: Int = 422
     }
 
-    data class Redacted(val pointers: List<String>) : IngestResult {
+    data class Redacted(
+        val pointers: List<String>,
+        val fix: String? = null,
+    ) : IngestResult {
         override val httpStatus: Int = 422
     }
 
@@ -40,19 +43,24 @@ sealed interface IngestResult {
     }
 }
 
-class IngestRoute(private val appender: RecordAppender) {
+class IngestRoute(
+    private val appender: RecordAppender,
+    private val textCheck: CockpitTextCheck = CockpitTextCheck({ emptySet() }),
+) {
     fun post(
         json: JsonNode,
         runAddresses: Boolean = false,
         mandateValues: Boolean = false,
     ): IngestResult {
-        val errors = SchemaCheck.check(json, runAddresses, mandateValues)
-        val secrets = findSecrets(json)
-        return when {
-            errors.isNotEmpty() -> IngestResult.Invalid(errors)
-            secrets.isNotEmpty() -> IngestResult.Redacted(secrets)
-            else -> handOn(json)
-        }
+        val errors =
+            SchemaCheck.check(
+                json,
+                runAddresses,
+                placesOnly = textCheck.isOn(),
+                mandateValues = mandateValues,
+            )
+        if (errors.isNotEmpty()) return IngestResult.Invalid(errors)
+        return textCheck.redactionOf("snapshot", json) ?: handOn(json)
     }
 
     private fun handOn(json: JsonNode): IngestResult =
