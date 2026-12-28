@@ -360,6 +360,31 @@ class RelayTest(unittest.TestCase):
         with socket.create_connection(self.server.server_address, timeout=5) as following:
             self.assert_cut_off_while_it_sends(following, b"x", 0.05)
 
+    def test_gives_the_503_answer_to_a_caller_above_the_limit_that_sends_nothing(self):
+        caller = self.above_the_limit()
+        self.assert_the_whole_refusal(caller)
+
+    def test_drains_the_next_refused_caller_after_a_refusal_ends_and_gives_it_the_whole_refusal(self):
+        self.limit(DRAIN_SECONDS=0.5)
+        self.assert_the_whole_refusal(self.above_the_limit())
+        deadline = time.monotonic() + 5
+        while True:
+            caller = socket.create_connection(self.server.server_address, timeout=5)
+            try:
+                caller.sendall(b"POST /commands HTTP/1.1\r\nHost: x\r\nContent-Length: 19\r\n\r\n")
+                time.sleep(0.1)
+                caller.sendall(b'{"command":')
+                time.sleep(0.1)
+                caller.sendall(b' "true"}')
+                self.assert_the_whole_refusal(caller)
+                return
+            except (OSError, AssertionError):
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.05)
+            finally:
+                caller.close()
+
     def test_cuts_the_output_above_the_limit_and_marks_the_cut(self):
         self.limit(OUTPUT_LIMIT=1000)
         answer = self.command("head -c 3000000 /dev/zero | tr '\\0' a; printf short >&2")
