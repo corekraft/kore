@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -124,5 +125,47 @@ class AgentSandboxRunStateTest {
             )
 
             assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
+    fun `a resume whose sandbox takes no connection answers RUNNING at the new version, and says how to resume`() =
+        withApi(cluster = cluster, suspendEnabled = true) {
+            val id = heldSandbox()
+            runStateCall(id, "suspend", "req-1", 0).andExpect(status().isOk)
+            cluster.listening = false
+
+            runStateCall(id, "resume", "req-2", 1)
+                .andExpect(status().isBadGateway)
+                .andExpect(jsonPath("$.code").value("SANDBOX_NOT_LISTENING"))
+                .andExpect(jsonPath("$.retry").value(true))
+                .andExpect(jsonPath("$.message").value(containsString("RUNNING at runVersion 2")))
+                .andExpect(jsonPath("$.message").value(containsString("with a new requestId and that runVersion")))
+                .andExpect(jsonPath("$.detail.id").value(id))
+                .andExpect(jsonPath("$.detail.runState").value("RUNNING"))
+                .andExpect(jsonPath("$.detail.runVersion").value(2))
+
+            mvc.perform(get("/api/v1/agent-sandboxes/$id"))
+                .andExpect(jsonPath("$.runState").value("RUNNING"))
+                .andExpect(jsonPath("$.runVersion").value(2))
+
+            cluster.listening = true
+            runStateCall(id, "resume", "req-3", 2)
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.runVersion").value(3))
+        }
+
+    @Test
+    fun `a resume whose sandbox takes no connection, and may not be sent again, says not to send it again`() =
+        withApi(cluster = cluster, suspendEnabled = true) {
+            val id = heldSandbox()
+            runStateCall(id, "suspend", "req-1", 0).andExpect(status().isOk)
+            cluster.listening = false
+            cluster.listenRetry = false
+
+            runStateCall(id, "resume", "req-2", 1)
+                .andExpect(status().isBadGateway)
+                .andExpect(jsonPath("$.code").value("SANDBOX_NOT_LISTENING"))
+                .andExpect(jsonPath("$.retry").value(false))
+                .andExpect(jsonPath("$.message").value(containsString("Do not send the resume again")))
         }
 }

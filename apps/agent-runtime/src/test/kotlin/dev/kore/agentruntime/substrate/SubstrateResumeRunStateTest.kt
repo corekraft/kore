@@ -1,11 +1,11 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.admission.LocalAdmission
-import dev.kore.agentruntime.sandbox.ActorNotListening
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.RunCall
 import dev.kore.agentruntime.sandbox.RunState
 import dev.kore.agentruntime.sandbox.RunStateStale
+import dev.kore.agentruntime.sandbox.ResumeNotListening
 import dev.kore.agentruntime.sandbox.RunStatus
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
@@ -87,7 +87,9 @@ class SubstrateResumeRunStateTest {
         service.suspend(started.id, RunCall("suspend-1", 0))
         channel.listening = false
 
-        assertThrows(ActorNotListening::class.java) { service.resume(started.id, RunCall("resume-1", 1)) }
+        val failed = assertThrows(ResumeNotListening::class.java) { service.resume(started.id, RunCall("resume-1", 1)) }
+        assertEquals(RunStatus(started.id, RunState.RUNNING, 2L), failed.status)
+        assertEquals(true, failed.retry)
 
         val after = service.get(started.id)
         assertEquals(RunState.RUNNING, after.runState)
