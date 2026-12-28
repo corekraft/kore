@@ -15,12 +15,14 @@ const gitEnv = cleanGitEnv();
 
 type Step = {
   id?: string;
+  uses?: string;
   run?: string;
   env?: Record<string, string>;
 };
 type Job = {
   needs?: string;
   if?: string;
+  concurrency?: Record<string, unknown>;
   permissions?: Record<string, string>;
   env?: Record<string, string>;
   steps?: Step[];
@@ -239,6 +241,14 @@ describe("the release-checks job of the release workflow", () => {
     );
   });
 
+  it("queues its runs in one group and cancels none, so a late job never cancels a newer one", () => {
+    expect(job()?.concurrency).toEqual({
+      group: "release-checks",
+      "cancel-in-progress": false,
+      queue: "max",
+    });
+  });
+
   it("holds actions write and two read scopes, and no other new right", () => {
     expect(job()?.permissions).toEqual({
       actions: "write",
@@ -266,6 +276,8 @@ describe("the release-checks job of the release workflow", () => {
     const steps = job()?.steps ?? [];
     const script = steps.findIndex((s) => s.run === `bash ${START}`);
     expect(script).toBeGreaterThan(0);
-    expect(steps.slice(0, script).some((s) => s.run === undefined)).toBe(true);
+    expect(
+      steps.slice(0, script).some((s) => s.uses?.startsWith("actions/checkout@")),
+    ).toBe(true);
   });
 });

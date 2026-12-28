@@ -18,6 +18,7 @@ const START = ".github/scripts/start-release-checks.sh";
 const BRANCH = "release-please--branches--main";
 const HEAD = "1".repeat(40);
 const OLD = "0".repeat(40);
+const FORK = "2".repeat(40);
 
 const FAKE_GH = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$FAKE_LOG"
@@ -53,7 +54,7 @@ function start(env: Record<string, string>) {
     PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
     GH_REPO: "corekraft/kore",
     FAKE_LOG: fakeLog,
-    FAKE_PRS: JSON.stringify([{ headRefOid: HEAD }]),
+    FAKE_PRS: JSON.stringify([{ headRefOid: HEAD, isCrossRepository: false }]),
     FAKE_OLD_RUNS: '{"workflow_runs":[]}',
     FAKE_INTEGRATION_RUNS: '{"total_count":0}',
     ...env,
@@ -121,12 +122,34 @@ describe("the release checks start script", () => {
   it("refuses two open release pull requests and names the one to close", () => {
     const run = start({
       FAKE_PRS: JSON.stringify([
-        { headRefOid: HEAD },
-        { headRefOid: OLD },
+        { headRefOid: HEAD, isCrossRepository: false },
+        { headRefOid: OLD, isCrossRepository: false },
       ]),
     });
     expect(run.status).toBe(1);
     expect(run.stderr).toContain("release-please keeps one");
     expect(run.stderr).toContain("Close the extra ones");
+  });
+
+  it("ignores a fork pull request of the same branch name, so no run starts on its head", () => {
+    const run = start({
+      FAKE_PRS: JSON.stringify([
+        { headRefOid: FORK, isCrossRepository: true },
+        { headRefOid: HEAD, isCrossRepository: false },
+      ]),
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.calls.some((c) => c.includes(FORK))).toBe(false);
+    expect(run.calls).toContain(`workflow run check.yml --ref ${BRANCH}`);
+    expect(run.calls).toContain(`workflow run integration.yml --ref ${BRANCH}`);
+  });
+
+  it("with only a fork pull request of the branch name, does nothing and says so", () => {
+    const run = start({
+      FAKE_PRS: JSON.stringify([{ headRefOid: FORK, isCrossRepository: true }]),
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain("No open release pull request");
+    expect(run.calls.some((c) => c.startsWith("workflow run"))).toBe(false);
   });
 });

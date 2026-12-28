@@ -96,6 +96,10 @@ jobs:
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: release-checks
+      cancel-in-progress: false
+      queue: max
     permissions:
       actions: write
       contents: read

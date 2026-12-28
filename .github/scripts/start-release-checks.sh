@@ -3,7 +3,7 @@ set -euo pipefail
 branch="release-please--branches--main"
 workflows=(check.yml integration.yml)
 
-pulls="$(gh pr list --head "$branch" --state open --json headRefOid)"
+pulls="$(gh pr list --head "$branch" --state open --json headRefOid,isCrossRepository | jq '[.[] | select(.isCrossRepository == false)]')"
 count="$(jq 'length' <<<"$pulls")"
 case "$count" in
   0)

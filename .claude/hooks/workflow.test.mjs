@@ -3184,6 +3184,7 @@ test("each release job that all commits share a group for keeps the pending requ
   for (const [name, group] of [
     ["release-please", "release-please"],
     ["guard", "release-tag-guard"],
+    ["release-checks", "release-checks"],
   ]) {
     const block = jobText(name).match(/^ {4}concurrency:\n((?: {6}.*\n)+)/m)[1];
     assert.equal(
