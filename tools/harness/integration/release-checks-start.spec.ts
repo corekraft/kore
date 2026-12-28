@@ -32,6 +32,7 @@ case "$1" in
       *status=queued*) printf '%s\\n' "$FAKE_OLD_RUNS" ;;
       *status=in_progress*) printf '%s\\n' '{"workflow_runs":[]}' ;;
       *integration.yml*) printf '%s\\n' "$FAKE_INTEGRATION_RUNS" ;;
+      *check.yml*) printf '%s\\n' "$FAKE_CHECK_RUNS" ;;
       *) printf '%s\\n' '{"total_count":0}' ;;
     esac ;;
 esac
@@ -68,6 +69,7 @@ function start(env: Record<string, string>) {
     FAKE_LOG: fakeLog,
     FAKE_PRS: JSON.stringify([{ headRefOid: HEAD, isCrossRepository: false }]),
     FAKE_OLD_RUNS: '{"workflow_runs":[]}',
+    FAKE_CHECK_RUNS: '{"total_count":0}',
     FAKE_INTEGRATION_RUNS: '{"total_count":0}',
     ...env,
   });
@@ -148,6 +150,19 @@ describe("the release checks start script", () => {
     expect(run.stderr).toContain("Close the extra ones");
     expect(run.calls.some((c) => c.startsWith("workflow run"))).toBe(false);
     expect(run.calls.some((c) => c.startsWith("run cancel"))).toBe(false);
+  });
+});
+
+describe("the release checks start script with both workflows on the head", () => {
+  it("starts no run when check and integration both run on the head already", () => {
+    const run = start({
+      FAKE_CHECK_RUNS: '{"total_count":1}',
+      FAKE_INTEGRATION_RUNS: '{"total_count":1}',
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain("check.yml already runs on");
+    expect(run.stdout).toContain("integration.yml already runs on");
+    expect(run.calls.some((c) => c.startsWith("workflow run"))).toBe(false);
   });
 });
 
