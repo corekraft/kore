@@ -472,15 +472,18 @@ test("check.yml runs the fast set and the scans only", () => {
   );
   const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
   assert.deepEqual(runs, [
+    "bash .github/scripts/resolve-check-range.sh",
     ...installSteps,
     'mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"',
     "mise run lint:comments",
     "mise run lint:yaml-flow",
     "mise run lint:yaml-scalars",
+    "bash .github/scripts/resolve-check-range.sh",
     "mise run scan",
     "npm ci --prefix tools/kore",
     "mise run test-integration-scanner-options",
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
+    "bash .github/scripts/resolve-check-range.sh",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "npm exec -- playwright-core install chromium-headless-shell",
     "npm run test:layout",
@@ -532,8 +535,8 @@ test("check.yml runs the type-aware lint of each changed package only when the t
     [
       "      - name: Type-aware lint of each changed package",
       "        env:",
-      "          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}",
-      "          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
+      "          BASE_SHA: ${{ steps.range.outputs.base }}",
+      "          HEAD_SHA: ${{ steps.range.outputs.head }}",
       "        run: |",
       '          on="$(node --input-type=module -e \'import { readTypeAwareLintInCi } from "./tools/kore/.husky/type-aware-lint-flag.mjs"; process.stdout.write(String(readTypeAwareLintInCi(process.cwd())))\')"',
       '          if [ "$on" != "true" ]; then',
@@ -577,9 +580,9 @@ test("full.yml is dispatch-only, so a pull request or a push never runs the full
   assert.doesNotMatch(full(), /^ {2}(?:push|pull_request|schedule):/m);
 });
 
-test("check needs fast and scan, and check.yml has no dispatch trigger, so a dispatch never posts a check", () => {
+test("check needs fast and scan, and check.yml starts on a dispatch, so a dispatch posts a check", () => {
   assert.match(check(), checkNeeds);
-  assert.doesNotMatch(check(), /workflow_dispatch/);
+  assert.match(check(), /^on:\n[\s\S]*?\n {2}workflow_dispatch:\n/m);
 });
 
 test("the barrel-rule test runs in the PR check, and check waits for it, when a PR changes a directory under src", () => {
@@ -841,6 +844,7 @@ function changeOutputs(file, job, paths) {
         env: {
           ...gitEnvironment,
           EVENT_NAME: "pull_request",
+          RANGE: "true",
           BASE_SHA: base,
           HEAD_SHA: head,
           GITHUB_OUTPUT: output,
