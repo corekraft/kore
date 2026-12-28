@@ -10,6 +10,7 @@ import dev.kore.agentruntime.work.SourceTooLarge
 import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.WorkBusy
+import dev.kore.agentruntime.work.WorkFilesRefused
 import dev.kore.agentruntime.work.WorkTicketTaken
 import dev.kore.agentruntime.work.WorkNoResult
 import dev.kore.agentruntime.work.WorkNotStarted
@@ -110,6 +111,10 @@ private const val WORK_SOURCE_NEXT = "The source of the ticket could not be read
 private const val WORK_SOURCE_SIZE_NEXT = "The source of the ticket is too large for the agent sandbox: " +
     "docs/ of main is over a limit of 1200 files, 2 MiB in one file or 12 MiB in total. " +
     "A smaller ticket does not fix it. The owner of agent-runtime raises the limit or docs/ gets smaller."
+private const val WORK_SOURCE_SIZE_FILES_NEXT = "The source of the ticket is too large for the agent sandbox. " +
+    "The docs of main and the files of the section Files count together against a limit of 1200 files, 2 MiB in one file " +
+    "and 12 MiB in total. If your ticket has a section Files, name fewer or smaller files and send it again. " +
+    "Else the owner of agent-runtime raises the limit or docs/ gets smaller."
 private const val WORK_RELAY_NEXT = "The relay to the agent sandbox failed, and the work may have started. " +
     "Send the same call again: it reads the state of the work and starts no second work. " +
     "If it fails again, ask the owner of agent-runtime; the service log names the cause."
@@ -317,6 +322,10 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "WORK_TAKEN", error, emptyMap(), message = WORK_TAKEN_NEXT)
 
     @ExceptionHandler
+    fun workFilesRefused(error: WorkFilesRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_FILES", error, emptyMap())
+
+    @ExceptionHandler
     fun workRefused(error: WorkRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "WORK_REFUSED", error, emptyMap(), message = workRefusedNext(error.reason))
 
@@ -344,7 +353,13 @@ class ApiErrors {
 
     @ExceptionHandler
     fun sourceTooLarge(error: SourceTooLarge): ResponseEntity<ApiError> =
-        refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_SOURCE_SIZE", error, emptyMap(), message = WORK_SOURCE_SIZE_NEXT)
+        refuse(
+            HttpStatus.UNPROCESSABLE_CONTENT,
+            "WORK_SOURCE_SIZE",
+            error,
+            emptyMap(),
+            message = if (error.files) WORK_SOURCE_SIZE_FILES_NEXT else WORK_SOURCE_SIZE_NEXT,
+        )
 
     @ExceptionHandler
     fun relayFailed(error: RelayFailed): ResponseEntity<ApiError> =
