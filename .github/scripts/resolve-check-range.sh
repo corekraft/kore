@@ -8,13 +8,20 @@ case "$EVENT_NAME" in
     ;;
   workflow_dispatch)
     head="$SHA"
-    if [ "$REF_NAME" = main ]; then
-      range=false
-      base="$(git rev-parse "$SHA^")"
-    else
-      range=true
-      base="$(git merge-base origin/main "$SHA")"
-    fi
+    case "$REF_NAME" in
+      main)
+        range=false
+        base="$(git rev-parse "$SHA^")"
+        ;;
+      release-please--branches--main)
+        range=true
+        base="$(git merge-base origin/main "$SHA")"
+        ;;
+      *)
+        range=false
+        base="$(git merge-base origin/main "$SHA")"
+        ;;
+    esac
     ;;
   *)
     range=false

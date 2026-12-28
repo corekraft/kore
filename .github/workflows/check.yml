@@ -649,6 +649,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Refuse a dispatch on a branch that check does not run on
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: bash .github/scripts/check-dispatch-branch.sh
       - name: Fail unless every check job passed
         env:
           NEEDS: ${{ toJSON(needs) }}

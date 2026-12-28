@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: After release-please writes the open release pull request, the job release-checks dispatches check and integration on its branch with the job token, so a dispatched run posts its check on the head and the release pull request gets its checks with no hand step.
 date: 2026-12-28
 last-verified: 2026-12-28
@@ -11,13 +11,13 @@ Refines: [A release pull request lands through the judge on a release content pr
 
 ## Status
 
-Proposed on 2026-12-28. owner-main has not accepted it yet.
+Accepted on 2026-12-28 by owner-main, which gave its yes for the two limits under Decision.
 
 ## Context
 
 release-please opens the release pull request with its own token. GitHub starts no `pull_request` run for a pull request that such a token opens, so its head gets no check. A person then started `check` and `integration` by hand. The ticket [release checks start by themselves](https://github.com/corekraft/kore/issues/6057) asks that no hand step remain.
 
-`check.yml` had no `workflow_dispatch` trigger, so a dispatch never posted a check. The hook test that pinned this now asserts that a dispatch posts a check.
+`check.yml` had no `workflow_dispatch` trigger, so a dispatch never posted a check. The hook test that pinned this now asserts that a dispatch never posts a passing check on an ordinary branch.
 
 ## Decision
 
@@ -29,9 +29,14 @@ After release-please writes the open release pull request on `main`, the job `re
 
 `check.yml` accepts `workflow_dispatch`. A dispatched run on a release branch diffs its head from the merge base with `main`, so the checks test the head itself, not the merge with `main`.
 
+Two limits apply to a dispatch on any other branch:
+
+1. `check.yml` runs on a dispatch only on `main` and on the release branch. On any other branch, the first step of its job `check` ends the job red and names the branch. The job is not skipped, because a skipped job counts as passing.
+2. `integration.yml` on any other branch gives no range. It runs every job, as it did before this decision.
+
 The job holds `actions: write` and reads the job token. It uses no secret and no key. A GitHub App token or a personal token would add a secret, so neither is used.
 
-Why a dispatch now posts a check: a dispatched run reports its check on the commit it runs, and `check.yml` now accepts the dispatch. The release pull request therefore gets the same checks that a person used to start by hand.
+Why a dispatch now posts a check: a dispatched run reports its check on the commit it runs, and `check.yml` now accepts the dispatch on `main` and on the release branch. The release pull request therefore gets the same checks that a person used to start by hand. On an ordinary branch a dispatch of `check.yml` never posts a passing check.
 
 ## Consequences
 

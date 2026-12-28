@@ -24,7 +24,7 @@ const FAKE_GH = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$FAKE_LOG"
 case "$1" in
   pr) printf '%s\\n' "$FAKE_PRS" ;;
-  run) if [ "$FAKE_CANCEL_FAILS" = 1 ]; then exit 1; fi ;;
+  run) cat > /dev/null; if [ "$FAKE_CANCEL_FAILS" = 1 ]; then exit 1; fi ;;
   api)
     case "$*" in
       *status=queued*) printf '%s\\n' "$FAKE_OLD_RUNS" ;;
@@ -131,6 +131,22 @@ describe("the release checks start script", () => {
     expect(run.stderr).toContain("Close the extra ones");
   });
 
+});
+
+describe("the release checks start script cancels each older run", () => {
+  it("a cancel reads nothing from the list of older runs, so every older run is cancelled", () => {
+    const run = start({
+      FAKE_OLD_RUNS: JSON.stringify({
+        workflow_runs: [
+          { id: 11, head_sha: OLD },
+          { id: 12, head_sha: OLD },
+        ],
+      }),
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.calls).toContain("run cancel 11");
+    expect(run.calls).toContain("run cancel 12");
+  });
 });
 
 describe("the release checks start script with a fork pull request", () => {

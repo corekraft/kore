@@ -503,6 +503,7 @@ test("check.yml runs the fast set and the scans only", () => {
     ...installSteps,
     "mise run test-kore",
     ...installSteps,
+    "bash .github/scripts/check-dispatch-branch.sh",
   ]);
 });
 
@@ -580,9 +581,13 @@ test("full.yml is dispatch-only, so a pull request or a push never runs the full
   assert.doesNotMatch(full(), /^ {2}(?:push|pull_request|schedule):/m);
 });
 
-test("check needs fast and scan, and check.yml starts on a dispatch, so a dispatch posts a check", () => {
+test("a dispatch never posts a passing check on an ordinary branch", () => {
   assert.match(check(), checkNeeds);
   assert.match(check(), /^on:\n[\s\S]*?\n {2}workflow_dispatch:\n/m);
+  assert.match(
+    check(),
+    /^ {6}- name: Refuse a dispatch on a branch that check does not run on\n {8}env:\n {10}EVENT_NAME: \$\{\{ github\.event_name \}\}\n {10}REF_NAME: \$\{\{ github\.ref_name \}\}\n {8}run: bash \.github\/scripts\/check-dispatch-branch\.sh\n/m,
+  );
 });
 
 test("the barrel-rule test runs in the PR check, and check waits for it, when a PR changes a directory under src", () => {

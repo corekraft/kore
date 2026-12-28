@@ -144,6 +144,16 @@ describe("the range a check diffs", () => {
     ).toEqual({ range: "false", base: first, head: main });
   });
 
+  it("a dispatched run on another branch gives no range, so it keeps the merge base with main", () => {
+    expect(
+      resolveRange({
+        EVENT_NAME: "workflow_dispatch",
+        REF_NAME: "batch/x",
+        SHA: release,
+      }),
+    ).toEqual({ range: "false", base: first, head: release });
+  });
+
   it("a pull request keeps the base and head of its event", () => {
     expect(
       resolveRange({
