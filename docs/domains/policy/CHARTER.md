@@ -111,8 +111,8 @@ its items wait like any unranked item.
   dryrun to its recorded target, and refuses with no record, no evidence for the
   environment, any violation, or evidence older than 14 days.
   `kore policy rollback` returns it to dryrun and keeps its evidence.
-  `kore validate` applies the same checks. The commands call no cluster; the change is a pull request
-  that `kore platform up` applies. Decided by
+  `kore validate` applies the same checks. The commands call no cluster; the change is a pull request.
+  Where Argo CD owns the constraint, a new platform chart lock lets `kore platform up` move its digest, and Argo CD applies it. Decided by
   [Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md#decision) and
   [A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision).
   No committed constraint is promoted yet, and the opt-in live round trip

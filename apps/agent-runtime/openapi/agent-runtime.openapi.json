@@ -17,6 +17,10 @@
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
           "403": {
             "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -59,6 +63,10 @@
           },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
@@ -104,6 +112,10 @@
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, for example while the caller check is off.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
           "403": {
             "description": "PERSON_NOT_ALLOWED: the token is of the person, who has no right on this call. Send it with the token of an agent client.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -126,6 +138,10 @@
           },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
@@ -156,6 +172,10 @@
           },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
@@ -194,6 +214,10 @@
           "400": { "description": "FIELD_INVALID: the field requestId or runVersion is missing or not valid.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } } },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
@@ -236,6 +260,10 @@
           "400": { "description": "FIELD_INVALID: the field requestId or runVersion is missing or not valid.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } } },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
@@ -284,6 +312,10 @@
           },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
@@ -344,7 +376,11 @@
                     "ticket": { "type": "integer" },
                     "state": { "type": "string", "enum": ["working", "waiting", "checked", "refused", "failed"] },
                     "code": { "type": ["string", "null"] },
-                    "digest": { "type": ["string", "null"] }
+                    "digest": { "type": ["string", "null"] },
+                    "path": {
+                      "type": "string",
+                      "description": "Only with the flag agent-runtime.ticket-work-paths on and a refused result (code RESULT_PATH): the changed path that the rule refused, when the path is printable ASCII, at most 200 characters, and holds no secret form. Absent otherwise."
+                    }
                   }
                 }
               }
@@ -367,7 +403,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "WORK_SANDBOX: the agent sandbox is not marked, not held or refuses work. WORK_BUSY: a ticket already works in the agent sandbox. WORK_REFUSED: the relay did not start the ticket, and nothing runs; the message says what to do next. WORK_SECRET: a secret is in the result of an earlier ticket.",
+            "description": "WORK_SANDBOX: the agent sandbox is not marked, not held or refuses work. WORK_BUSY: a ticket already works in the agent sandbox, or, with the flag agent-runtime.ticket-work-repeat on, the checked result of the ticket before is not taken yet. WORK_TAKEN: the result of this ticket was already taken in the agent sandbox, so the ticket starts no work again. WORK_REFUSED: the relay did not start the ticket, and nothing runs; the message says what to do next. WORK_SECRET: a secret is in the result of an earlier ticket.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -375,7 +411,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "WORK_TICKET: the ticket is not usable. WORK_SOURCE_SIZE: the source of the ticket is too large.",
+            "description": "WORK_TICKET: the ticket is not usable. WORK_SOURCE_SIZE: the source of the ticket is too large; with the flag agent-runtime.ticket-work-paths on, the docs of main and the files of the section Files count together. WORK_FILES: the section Files of the ticket names a path that a fixed rule refuses, so no work started; the message names it.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "500": {
@@ -387,7 +423,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "503": {
-            "description": "WORK_OWNER: the service has no owner login, so it refuses the ticket of a person. The file owner-login of the ConfigMap agent-runtime-person names the owner; set it, then restart the service.",
+            "description": "WORK_OWNER: the service has no owner login, so it refuses the ticket of a person. The file owner-login of the ConfigMap agent-runtime-person names the owner; set it, then restart the service. KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -405,6 +441,10 @@
           },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
@@ -483,7 +523,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "503": {
-            "description": "AUDIT_NOT_WRITTEN: the service could not write the audit line, so it opened no terminal.",
+            "description": "AUDIT_NOT_WRITTEN: the service could not write the audit line, so it opened no terminal. KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }

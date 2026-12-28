@@ -156,6 +156,25 @@ test("images lock takes the environment lock once and prints the locked entry wi
   expect(print).toHaveBeenCalledWith(entry, true);
 });
 
+test("images lock needs no --frontend, and locks a service with only a bff image", async () => {
+  flagsOn(goldenPathAppImagesFlag, appImageTrustFlag);
+  vi.mocked(stringFlag).mockImplementation((_parsed, name) =>
+    name === "frontend" ? undefined : lockFlags[name],
+  );
+  const context = fakeContext({
+    command: "images",
+    action: "lock",
+    parsed: parsedArgs(),
+  });
+
+  await expect(imagesCommand(context)).resolves.toBe(0);
+  expect(lockAppImage).toHaveBeenCalledWith(
+    context.runner,
+    context.repository,
+    { service: "undercurrent", commit, bff, source },
+  );
+});
+
 const copyResult: AppImageCopyResult = {
   service: "undercurrent",
   images: [],
@@ -175,6 +194,19 @@ test("images refuses any action other than lock, copy-app or verify-release, nam
   expect(lockAppImage).not.toHaveBeenCalled();
   expect(copyAppImageService).not.toHaveBeenCalled();
   expect(context.mutate).not.toHaveBeenCalled();
+});
+
+test("images names the lock command with --frontend as optional when it refuses an unknown action", async () => {
+  flagsOn(goldenPathAppImagesFlag, appImageTrustFlag);
+  const context = fakeContext({
+    command: "images",
+    action: "build",
+    parsed: parsedArgs(),
+  });
+
+  await expect(imagesCommand(context)).rejects.toThrow(
+    "[--frontend sha256:<hex>] --bff sha256:<hex>",
+  );
 });
 
 test("images copy-app refuses while registry-tailnet-forward is off, names the flag and the command, and copies nothing", async () => {
