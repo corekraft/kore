@@ -133,14 +133,20 @@ test("the backup flags are declared as features, openbao-snapshots requires open
   }
 });
 
-test("database-backups is off in the nonprod and prod overlays, the two overlays it now applies to, and openbao-snapshots does not apply to them", async () => {
+test("database-backups is off in the nonprod and prod overlays, openbao-snapshots applies to nonprod and not to prod, and openbao-snapshots is on in neither overlay", async () => {
   const { flags } = await loadRepository("prod");
+  assert.ok(flagEntry(flags, "openbao-snapshots")?.applies.includes("nonprod"));
   assert.ok(!flagEntry(flags, "openbao-snapshots")?.applies.includes("prod"));
   for (const name of ["nonprod", "prod"]) {
     const repository = await loadRepository(name);
     assert.equal(
       repository.environment.features?.["database-backups"],
       false,
+      name,
+    );
+    assert.notEqual(
+      repository.environment.features?.["openbao-snapshots"],
+      true,
       name,
     );
   }

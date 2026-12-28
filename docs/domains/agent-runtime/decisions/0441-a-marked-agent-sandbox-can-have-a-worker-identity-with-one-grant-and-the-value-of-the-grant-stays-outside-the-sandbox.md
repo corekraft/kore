@@ -11,6 +11,9 @@ Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.m
 
 Refines:
 
+- [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
+  - The reason: a start with `signIn` true asks for no worker identity, and this record changes that for one grant.
+- [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
 - [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md)
 
 ## Context
@@ -29,6 +32,15 @@ Refines:
 6. A host is in the list only if it never returns the header of a request. This includes error answers. The gateway follows no redirect with the header. A test of each entry shows the answer, an error answer and a redirect.
 7. The sign-in exception does not change. The agent sandbox still holds one credential.
 8. Until the owner gives a further yes, the grant value is a made-up one that starts with `made-up-`. The host is a test receiver inside the cluster. Environments: kore-local and kore-nonprod, behind a flag that is off. Not kore-prod.
+9. The grant needs three changes to the install record. Each change applies only to the grant host of one marked agent sandbox. It applies on kore-local and kore-nonprod, behind the flag that is off. Every other name keeps the whole rule.
+
+   - Rule 16 of [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md) passes a connection only on port 443. For the grant host, the port is the port of its list entry.
+     - The reason: the test receiver is inside the cluster and has no TLS, so it does not listen on port 443.
+   - Rule 16 refuses each private address. For the grant host only, the gateway accepts a private address. Each loopback and link-local address stays refused.
+     - The reason: the test receiver is inside the cluster, so its address is private.
+   - Condition 5 of [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
+     - It names the only hosts that the marked agent sandbox reaches. The grant host is one more host, and each such host needs the approval of owner-main.
+     - The reason: the sandbox must reach the grant host, so that host must be on the list that owner-main approves.
 
 ## What the agent can do, and the risk that stays
 

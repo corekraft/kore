@@ -1,8 +1,8 @@
 ---
 status: accepted
-summary: The platform polls each application's repository for signed candidates, copies one into the cluster registry, opens a bump pull request through its own identity, and the judge merges it by a deterministic checklist; Argo CD deploys it dark, and a deploy that is not healthy in 15 minutes is reverted through git and its digest is never bumped again.
+summary: The platform polls each application's repository for signed candidates, copies one into the cluster registry on vps (on kore-nonprod and kore-prod it copies nothing, and the digest is verified at ghcr.io), opens a bump pull request through its own identity, and the judge merges it by a deterministic checklist; Argo CD deploys it dark, and a deploy that is not healthy in 15 minutes is reverted through git and its digest is never bumped again.
 date: 2026-12-02
-last-verified: 2026-12-02
+last-verified: 2026-12-27
 ---
 
 # ADR 0172: The platform bumps the app record and the judge merges it dark
@@ -144,3 +144,14 @@ record holds no digest, repository or rejected list.
 - The existing namespace form `<service>--<environment>` in the ApplicationSet
   conflicts with record 13 (a namespace per suborg, no environment in names);
   concept 6 settles it.
+
+## Dated change, 2026-12-27: the place of the pass and the registry
+
+This change changes four things: the place of the pass, the registry that the pass checks, one item of the judge's checklist, and the bump rule for prod. Every other rule of this record stays. Where this section and the text above differ, this section holds.
+
+- **Place.** The pass does not run on `kore-agents`, and it does not copy to the registry of kore-vps. The pass runs as a job inside the cluster of kore-nonprod. The job reads the key of the `kore-platform` App from the secrets store of that environment. The proof of the pass runs on kore-local against a stand-in for GitHub. The reason: the pass reads its key and verifies its digests where the environment pulls its images, so the key and the check stay in one cluster.
+- **Registry.** On kore-nonprod and kore-prod, a pod pulls a public app image from ghcr.io by digest, as [A managed pod pulls an app image from ghcr.io by digest](0266-a-managed-pod-pulls-an-app-image-from-ghcr-io-by-digest.md) sets out for those two environments. So the pass copies nothing there. The pass and the checklist verify the digest at ghcr.io. The checklist item "it exists in the vps registry" now reads "it exists in the registry that the environment pulls from". The signature and attestation checks stay.
+- **App and key.** The `kore-platform` App and its rights stay as this record writes them. The owner creates the App when its key has a place in the secrets store.
+- **Prod.** kore-prod gets no second pass and no App key. The same pass opens the prod bump as a separate pull request. It does so only for a digest that ran healthy on kore-nonprod. The prod bump merges with no ask of the owner, as the text above says. It changes what the live site runs. So it also follows the points of [owner-main decides each change to the live site, and the owner is not asked](../../platform-releases/decisions/0438-owner-main-decides-each-change-to-the-live-site-and-the-owner-is-not-asked.md).
+
+[owner-main decides each change to the live site, and the owner is not asked](../../platform-releases/decisions/0438-owner-main-decides-each-change-to-the-live-site-and-the-owner-is-not-asked.md) gives the rule for a change to the live site.

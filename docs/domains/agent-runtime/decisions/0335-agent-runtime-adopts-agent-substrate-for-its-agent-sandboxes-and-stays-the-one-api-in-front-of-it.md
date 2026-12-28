@@ -192,7 +192,7 @@ that memory.
 
 A start with `signIn` true asks for no worker identity, so that agent sandbox
 gets no outbound credential. The sandbox holds the sign-in of the owner, so it
-gets no other credential.
+gets no other credential. One exception: [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md).
 
 No agent client runs a command in a marked agent sandbox or opens its terminal.
 The sessions on one host share one agent client. So without this rule, each

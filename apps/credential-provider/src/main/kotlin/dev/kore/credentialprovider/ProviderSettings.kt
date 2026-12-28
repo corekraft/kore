@@ -92,13 +92,16 @@ data class ProviderSettings(
             val address = try {
                 URI.create(text)
             } catch (malformed: IllegalArgumentException) {
-                throw IllegalArgumentException("$OPENBAO_ADDRESS is \"$text\", which is not an address. Set it to the address of OpenBao, such as $OPENBAO_EXAMPLE.")
+                throw IllegalArgumentException("$OPENBAO_ADDRESS is not an address that parses. Set it to the address of OpenBao, such as $OPENBAO_EXAMPLE.")
             }
             require(address.scheme in setOf("http", "https") && address.host != null) {
-                "$OPENBAO_ADDRESS is \"$text\", which has no http or https scheme and host. Set it to the address of OpenBao, such as $OPENBAO_EXAMPLE."
+                "$OPENBAO_ADDRESS has no http or https scheme and host. Set it to the address of OpenBao, such as $OPENBAO_EXAMPLE."
+            }
+            require(address.rawUserInfo == null) {
+                "$OPENBAO_ADDRESS holds user information before the host. Set it to the address of OpenBao with no user part, such as $OPENBAO_EXAMPLE."
             }
             require(address.scheme == "https" || allowHttp) {
-                "$OPENBAO_ADDRESS is \"$text\", which is plain http, so the token would cross the network unencrypted. " +
+                "$OPENBAO_ADDRESS is plain http, so the token would cross the network unencrypted. " +
                     "Set it to an https address, or set $OPENBAO_ALLOW_HTTP to true to choose plain http on purpose."
             }
             return address
