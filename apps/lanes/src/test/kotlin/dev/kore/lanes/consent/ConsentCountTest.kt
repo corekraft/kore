@@ -475,7 +475,7 @@ class ConsentCountTest {
             "13" to ConsentConfig(
                 consentNumber = "13",
                 clientIds = listOf("client-a"),
-                highest = 10,
+                highest = 1,
                 endTime = Instant.parse("2026-12-28T00:00:00Z"),
                 startTime = Instant.parse("2026-12-27T00:00:00Z")
             )
@@ -493,7 +493,7 @@ class ConsentCountTest {
         )
         assertThat(result).isInstanceOf(ConsentCheckResult.NotStarted::class.java)
 
-        val stored = store.checkAndIncrement("13", "client-a", "req-2", 2, 10)
+        val stored = store.checkAndIncrement("13", "client-a", "req-2", 2, 1)
         assertThat(stored).isEqualTo(StoreCheckResult.Allowed)
     }
 
@@ -504,7 +504,7 @@ class ConsentCountTest {
             "14" to ConsentConfig(
                 consentNumber = "14",
                 clientIds = listOf("client-a"),
-                highest = 10,
+                highest = 1,
                 endTime = Instant.parse("2026-12-28T00:00:00Z"),
                 startTime = Instant.parse("2026-12-27T00:00:00Z")
             )
@@ -522,7 +522,7 @@ class ConsentCountTest {
         )
         assertThat(result).isInstanceOf(ConsentCheckResult.EndTimePassed::class.java)
 
-        val stored = store.checkAndIncrement("14", "client-a", "req-2", 2, 10)
+        val stored = store.checkAndIncrement("14", "client-a", "req-2", 2, 1)
         assertThat(stored).isEqualTo(StoreCheckResult.Allowed)
     }
 
@@ -543,7 +543,7 @@ class ConsentCountTest {
         )
         assertThat(result).isInstanceOf(ConsentCheckResult.NoConsent::class.java)
 
-        val stored = store.checkAndIncrement("99", "client-a", "req-2", 2, 10)
+        val stored = store.checkAndIncrement("99", "client-a", "req-2", 2, 1)
         assertThat(stored).isEqualTo(StoreCheckResult.Allowed)
     }
 
