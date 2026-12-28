@@ -13,6 +13,13 @@ class ClaimsFlagOnSeam {
 }
 
 @TestConfiguration(proxyBeanMethods = false)
+class ClaimsFlagOffSeam {
+    @Bean
+    @Primary
+    fun claimsFlagOff(): FlagSource = { flagName -> flagName != "lanes-claims" }
+}
+
+@TestConfiguration(proxyBeanMethods = false)
 class ClaimsStoreSeam {
     @Bean
     fun claimStore(): ClaimStore = ClaimStore(ClaimsDatabase.migratedJdbc()) { flagName -> flagName == "lanes-claims" }

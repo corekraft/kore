@@ -66,7 +66,7 @@ paths:
         - name: Idempotency-Key
           in: header
           required: true
-          description: A unique key for this claim request. Use the same key to repeat a request; a new key opens a new claim or returns a conflict.
+          description: A unique key for this claim request. Use the same key to repeat a request; a new key for a claim that the same sandbox and role hold returns that claim with 200.
           schema:
             type: string
             maxLength: 64

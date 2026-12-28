@@ -47,10 +47,39 @@ class ClaimsRouteTest {
     }
 
     @Test
-    fun `answers 409 for a different sandbox with the same leaf`() {
-        val body1 = createBody(leaf = 2, sandbox = "test-sandbox-1", role = "worker")
-        val body2 = createBody(leaf = 2, sandbox = "test-sandbox-2", role = "worker")
-        val key = "test-key-2"
+    fun `answers 200 for the same sandbox and role with the same leaf and a new key`() {
+        val body = createBody(leaf = 2, sandbox = "test-sandbox-1", role = "worker")
+        val firstKey = "test-key-first"
+        val secondKey = "test-key-second"
+
+        val first = call("POST", "/claims", makeClaimToken, body, firstKey)
+        assertThat(first.statusCode()).isEqualTo(201)
+
+        val second = call("POST", "/claims", makeClaimToken, body, secondKey)
+        assertThat(second.statusCode()).isEqualTo(200)
+        assertThat(second.body()).isEqualTo(first.body())
+    }
+
+    @Test
+    fun `answers 409 for leaf-already-claimed when a different sandbox tries to claim the same leaf with a new key`() {
+        val body1 = createBody(leaf = 8, sandbox = "test-sandbox-1", role = "worker")
+        val body2 = createBody(leaf = 8, sandbox = "test-sandbox-2", role = "worker")
+        val firstKey = "test-key-first-leaf"
+        val secondKey = "test-key-second-leaf"
+
+        val first = call("POST", "/claims", makeClaimToken, body1, firstKey)
+        assertThat(first.statusCode()).isEqualTo(201)
+
+        val different = call("POST", "/claims", makeClaimToken, body2, secondKey)
+        assertThat(different.statusCode()).isEqualTo(409)
+        assertThat(different.body()).contains("\"code\":\"leaf-already-claimed\"")
+    }
+
+    @Test
+    fun `answers 409 for request-id-reused when the same key opens a different claim`() {
+        val body1 = createBody(leaf = 3, sandbox = "test-sandbox-1", role = "worker")
+        val body2 = createBody(leaf = 3, sandbox = "test-sandbox-2", role = "worker")
+        val key = "test-key-reused"
 
         val first = call("POST", "/claims", makeClaimToken, body1, key)
         assertThat(first.statusCode()).isEqualTo(201)
@@ -62,8 +91,8 @@ class ClaimsRouteTest {
 
     @Test
     fun `answers 401 when no token is provided`() {
-        val body = createBody(leaf = 3, sandbox = "test-sandbox-3", role = "worker")
-        val key = "test-key-3"
+        val body = createBody(leaf = 7, sandbox = "test-sandbox-7", role = "worker")
+        val key = "test-key-7"
 
         val response = call("POST", "/claims", null, body, key)
 
@@ -77,7 +106,7 @@ class ClaimsRouteTest {
         val response = call("POST", "/claims", makeClaimToken, body, "")
 
         assertThat(response.statusCode()).isEqualTo(400)
-        assertThat(response.body()).contains("\"code\":\"bad-request\"")
+        assertThat(response.body()).contains("\"message\":\"Idempotency-Key is blank or longer than 64 characters\"")
     }
 
     @Test
@@ -88,7 +117,17 @@ class ClaimsRouteTest {
         val response = call("POST", "/claims", makeClaimToken, body, longKey)
 
         assertThat(response.statusCode()).isEqualTo(400)
-        assertThat(response.body()).contains("\"code\":\"bad-request\"")
+        assertThat(response.body()).contains("\"message\":\"Idempotency-Key is blank or longer than 64 characters\"")
+    }
+
+    @Test
+    fun `answers 400 when no Idempotency-Key is provided`() {
+        val body = createBody(leaf = 6, sandbox = "test-sandbox-6", role = "worker")
+
+        val response = call("POST", "/claims", makeClaimToken, body, null)
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"message\":\"Idempotency-Key header is missing\"")
     }
 
     private fun createBody(leaf: Int, sandbox: String, role: String) =
@@ -99,12 +138,12 @@ class ClaimsRouteTest {
         path: String,
         token: String?,
         body: String,
-        idempotencyKey: String,
+        idempotencyKey: String?,
     ): HttpResponse<String> {
         val builder = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
             .header("Content-Type", "application/json")
         if (token != null) builder.header("Authorization", "Bearer $token")
-        if (idempotencyKey.isNotEmpty()) builder.header("Idempotency-Key", idempotencyKey)
+        if (idempotencyKey != null) builder.header("Idempotency-Key", idempotencyKey)
         val publisher = HttpRequest.BodyPublishers.ofString(body)
         return HttpClient.newHttpClient().send(builder.method(method, publisher).build(), HttpResponse.BodyHandlers.ofString())
     }
