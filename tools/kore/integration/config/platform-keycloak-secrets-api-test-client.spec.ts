@@ -68,9 +68,13 @@ test("the default render holds no secrets API test client, so with the flag off 
   assert.deepEqual(testClientObjects(await render()), []);
 });
 
-test("with the test clients on and no secretStore, the render refuses, naming the value, the keycloak namespace, the client paths and the ticket", async () => {
+test("with the test clients on and no secretStore, the render refuses, naming the value, the environment values file, the keycloak namespace, the client paths and the ticket", async () => {
   await assert.rejects(render(enabledWithoutStore), (error: Error) => {
     assert.match(error.message, /secretsApiTestClient\.secretStore is empty/);
+    assert.match(
+      error.message,
+      /infra\/environments\/local\/values\/platform-keycloak\.yaml/,
+    );
     assert.match(error.message, /a SecretStore of the namespace keycloak/);
     assert.match(
       error.message,
@@ -205,7 +209,7 @@ const disabled = [
   `secretsApiTestClient.secretStore=${storeName}`,
 ];
 
-test("with disabled on and the flag off the render holds both test Clients with enabled false, their mappers, and the Prune=false annotation", async () => {
+test("with disabled on the render holds both test Clients with enabled false, their ExternalSecrets and mappers, and the Prune=false annotation", async () => {
   const objects = testClientObjects(await render(disabled));
   assert.deepEqual(
     objects

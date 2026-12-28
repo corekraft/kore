@@ -117,7 +117,7 @@
       }
     },
     "secretsApiTestClient": {
-      "description": "The test Keycloak clients of the platform realm that carry the audience secrets-api for the live proof of the secrets API. The chart renders one Client and one AudienceProtocolMapper for each entry of clients while enabled is true. The default is false, and the render holds no test client while it is false. No test client has a groups claim: Secrets maps each caller by its azp claim.",
+      "description": "The test Keycloak clients of the platform realm that carry the audience secrets-api for the live proof of the secrets API. The chart renders one Client, one ExternalSecret and one AudienceProtocolMapper for each entry of clients while enabled or disabled is true, and none while both are false. Turning the flag off does not end existing clients; set disabled to true for that. The default is false, and the render holds no test client while both are false. No test client has a groups claim: Secrets maps each caller by its azp claim.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

@@ -16,7 +16,7 @@ const keycloakHost = [
 const testClientOn = ["--set", "secretsApiTestClient.enabled=true"];
 const overlays = ["local", "managed-example", "nonprod", "prod", "vps"];
 
-test("with secrets-api-test-client on the platform-keycloak chart is handed secretsApiTestClient.enabled=true, so the test client is rendered", () => {
+test("with secrets-api-test-client on the platform-keycloak chart is handed secretsApiTestClient.enabled=true, which renders the test clients once a secretStore is set", () => {
   const on = fakeEnvironment({
     ...platform,
     features: { [secretsApiTestClientFlag]: true },

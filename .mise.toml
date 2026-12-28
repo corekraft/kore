@@ -211,7 +211,7 @@ description = "Run the config spec of the flag service clients in the platform K
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-flag-service-clients.spec.ts"
 
 [tasks.test-integration-platform-keycloak-secrets-api-test-client]
-description = "Run the config spec of the secrets API test client in the platform Keycloak chart, rendered by helm alone: with the flag off the render holds no test client. With secretsApiTestClient.enabled on and secretStore set, it holds, for each test client, one Client that takes the service account grant, one ExternalSecret that reads from the store, and one AudienceProtocolMapper for the audience secrets-api, and no groups mapper. The render refuses while secretStore is empty. No cluster"
+description = "Run the config spec of the secrets API test client in the platform Keycloak chart, rendered by helm alone: with the flag off the render holds no test client. With secretsApiTestClient.enabled or disabled on and secretStore set, it holds, for each test client, one Client that takes the service account grant, one ExternalSecret that reads from the store, and one AudienceProtocolMapper for the audience secrets-api, and no groups mapper. With disabled on, each Client has enabled false. The render refuses while secretStore is empty. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-secrets-api-test-client.spec.ts"
 
 [tasks.test-integration-platform-keycloak-crd-schema]
