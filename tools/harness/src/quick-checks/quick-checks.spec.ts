@@ -27,7 +27,7 @@ describe("quick checks refuse a body with no valid declaration, and skip the dec
     await expect(runQuickChecks(context, VALID_BODY)).resolves.toBeUndefined();
   });
 
-  it("checks no declaration when the caller gives no body, as the CI check does", async () => {
+  it("checks no declaration when the caller gives no body", async () => {
     const { context } = contextWith([], {});
     await expect(runQuickChecks(context, undefined)).resolves.toBeUndefined();
   });
