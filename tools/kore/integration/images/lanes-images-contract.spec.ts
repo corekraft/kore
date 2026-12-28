@@ -4,11 +4,15 @@ import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 import { appImageComponentNames } from "../../src/images/app-image-lock.js";
 
-test("every image that apps/lanes lists is named as a component the app image lock knows", async () => {
+test("apps/lanes lists an image, and every image it lists is named as a component the app image lock knows", async () => {
   const root = await findRoot();
   const listed = JSON.parse(
     await readFile(join(root, "apps/lanes/images.json"), "utf8"),
   ) as Array<{ name: string }>;
+  expect(
+    listed.length,
+    "apps/lanes/images.json lists no image. List the Lanes image, named frontend or bff.",
+  ).toBeGreaterThan(0);
   const unknown = listed
     .map((image) => image.name)
     .filter(
