@@ -41,6 +41,19 @@ test("treats a rule with no enforcementAction as deny", () => {
   expect(coverageOf(text)).toEqual([{ file, rule, namespace: "kore-system" }]);
 });
 
+test("covers every exempt namespace of a deny rule whose namespace list is empty", () => {
+  const text = constraint(
+    "  enforcementAction: deny",
+    "  match:",
+    "    namespaces: []",
+  );
+
+  expect(coverageOf(text).map(({ namespace }) => namespace)).toEqual([
+    "kube-system",
+    "kore-system",
+  ]);
+});
+
 test("covers every exempt namespace of a deny rule that names no namespace", () => {
   const text = constraint("  enforcementAction: deny");
 

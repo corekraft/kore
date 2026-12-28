@@ -40,11 +40,12 @@ export function denyRules(file: string, text: string): DenyRule[] {
     if ((constraint.spec?.enforcementAction ?? "deny") !== "deny") {
       return [];
     }
+    const named = constraint.spec?.match?.namespaces ?? [];
     return [
       {
         file,
         rule: `${constraint.kind ?? "(unkinded)"} ${constraint.metadata?.name ?? "(unnamed)"}`,
-        namespaces: constraint.spec?.match?.namespaces,
+        namespaces: named.length > 0 ? named : undefined,
         excludedNamespaces: constraint.spec?.match?.excludedNamespaces ?? [],
       },
     ];
