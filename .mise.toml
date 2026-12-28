@@ -972,6 +972,22 @@ run = "npm --prefix tools/kore run test:integration -- integration/signin-test-u
 description = "Render the sign-in test user chart for the local environment with helm alone, no cluster: the flag off makes no object, and the flag on makes the proof Job and the user config with the local Undercurrent and Keycloak addresses"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-local-render.spec.ts"
 
+[tasks.test-integration-signin-test-user-ca-join]
+description = "Render the sign-in test user chart for the local environment with helm, run its check script with a stub curl that logs its arguments and the text of its CA file: each app and Keycloak call gets the joined bundle, which holds the system and the local bundle, the cluster CA stays on the kube calls, and a missing local bundle makes no call. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-ca-join.spec.ts"
+
+[tasks.test-integration-signin-test-user-lane-check-symlink]
+description = "Run the lane check through a symlink, as the ConfigMap mount runs it: a named lane missing from the snapshot exits non-zero and names it, six lanes that all pass exit zero, and fewer than six names exit non-zero. It starts a node process, so it belongs to the integration tier. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-lane-check-symlink.spec.ts"
+
+[tasks.test-integration-signin-test-user-render]
+description = "Render the sign-in test user chart with helm and check the rendered documents: the schedule, the RBAC rules, the proof Job and its check script, the sweeper, and the check's behavior with a stub curl for the write probe and the snapshot. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-chart.spec.ts integration/platform/signin-test-user-check-script.spec.ts integration/platform/signin-test-user-proof-job.spec.ts integration/platform/signin-test-user-proof-job-pod.spec.ts integration/platform/signin-test-user-check-script-earlier-run.spec.ts integration/platform/signin-test-user-check-script-status.spec.ts integration/platform/signin-test-user-schedule.spec.ts integration/platform/signin-test-user-sweeper.spec.ts integration/platform/signin-test-user-sweeper-script.spec.ts"
+
+[tasks.test-integration-signin-test-user-own-objects]
+description = "Render the sign-in test user chart for the local environment with helm, and run its check script with a stub curl: with the User and the Secret of another run in place the check sends no DELETE and no create, and when the User create answers 409 it deletes only its own Secret. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-own-objects.spec.ts"
+
 [tasks.test-integration-signin-test-user-flag-off]
 description = "Load each environment with the repository loader and check that, with the sign-in test user flag off, the sign-in test user component is not enabled and its flag is declared false. No cluster, no render"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-flag-off.spec.ts"

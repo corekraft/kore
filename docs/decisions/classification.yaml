@@ -1457,6 +1457,11 @@
       "home": "secrets",
       "why": "Records the age key of kore-agent-runner as an exception to secrets living only in the store, which only the secrets domain decides.",
     },
+  "0355":
+    {
+      "home": "agent-runtime",
+      "why": "Records the client secret that the host of the agent runtime holds to call its API, which only the agent runtime uses.",
+    },
   "0356":
     {
       "home": "agent-runtime",
@@ -1686,6 +1691,11 @@
     {
       "home": "platform",
       "why": "Decides the platform services that the cockpit shows and the repository variable that names their commit, across the platform and the cockpit.",
+    },
+  "0461":
+    {
+      "home": "identity",
+      "why": "Sets the schedule, the lane and snapshot reads, the write probe and the deletes of the sign-in test user check, which the identity domain owns.",
     },
   "0465":
     {
