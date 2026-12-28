@@ -175,11 +175,11 @@ test("the freshness record is written after the object and its manifest, and the
   );
 });
 
-test("an empty snapshot is refused before anything is encrypted or stored, and the message names the role's read path", async () => {
+test("an empty snapshot is refused before anything is encrypted or stored, and the message names the step and the fix", async () => {
   const { deps, store } = scriptedDeps();
   deps.openbao.snapshot = vi.fn(async () => Buffer.alloc(0));
   await expect(runOpenBaoSnapshot(deps, job)).rejects.toThrow(
-    "OpenBao returned an empty snapshot, so nothing was encrypted or stored; check that the snapshot role may read sys/storage/raft/snapshot",
+    "OpenBao's Raft snapshot read returned an empty snapshot; check that the snapshot role may read sys/storage/raft/snapshot, then run the snapshot again; the job stored nothing",
   );
   expect(steps.encryptSnapshot).not.toHaveBeenCalled();
   expect(store.put).not.toHaveBeenCalled();

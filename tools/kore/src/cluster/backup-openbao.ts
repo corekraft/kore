@@ -58,7 +58,7 @@ export async function runOpenBaoSnapshot(
   const snapshot = await deps.openbao.snapshot(token);
   if (snapshot.byteLength === 0) {
     throw new Error(
-      "OpenBao returned an empty snapshot, so nothing was encrypted or stored; check that the snapshot role may read sys/storage/raft/snapshot",
+      "OpenBao's Raft snapshot read returned an empty snapshot; check that the snapshot role may read sys/storage/raft/snapshot, then run the snapshot again; the job stored nothing",
     );
   }
   const version = await deps.openbao.version();
@@ -97,6 +97,9 @@ export async function runOpenBaoSnapshot(
 
 const NEXT_STEP =
   "check KORE_OPENBAO_ADDR, that the OpenBao pod runs, and that the job's NetworkPolicy allows its port";
+const ANSWER_STEP =
+  "check that KORE_OPENBAO_ADDR points at OpenBao and that no proxy answers for it, then run the snapshot again";
+const STORED = "the job stored nothing";
 
 function causeOf(error: unknown, secrets: readonly string[]): string {
   const inner = innerMessage(error);
@@ -112,20 +115,55 @@ function innerMessage(error: unknown): string {
   return error.cause instanceof Error ? error.cause.message : error.message;
 }
 
-function reaching(address: string) {
-  return async (
-    call: () => Promise<Response>,
-    step: string,
-    outcome: string,
-    secrets: readonly string[] = [],
-  ): Promise<Response> => {
-    try {
-      return await call();
-    } catch (error) {
-      throw new Error(
-        `OpenBao did not answer the ${step} at ${address} (${causeOf(error, secrets)}); ${NEXT_STEP}; ${outcome}`,
-      );
-    }
+function cutError(
+  address: string,
+  step: string,
+  error: unknown,
+  secrets: readonly string[],
+): Error {
+  return new Error(
+    `OpenBao's answer to the ${step} at ${address} was cut (${causeOf(error, secrets)}); ${NEXT_STEP}; ${STORED}`,
+  );
+}
+
+function answersFrom(address: string) {
+  return {
+    async reach(
+      call: () => Promise<Response>,
+      step: string,
+      secrets: readonly string[] = [],
+    ): Promise<Response> {
+      try {
+        return await call();
+      } catch (error) {
+        throw new Error(
+          `OpenBao did not answer the ${step} at ${address} (${causeOf(error, secrets)}); ${NEXT_STEP}; ${STORED}`,
+        );
+      }
+    },
+    async json(response: Response, step: string): Promise<unknown> {
+      try {
+        return await response.json();
+      } catch (error) {
+        if (error instanceof SyntaxError) {
+          throw new Error(
+            `OpenBao's answer to the ${step} at ${address} is not JSON; ${ANSWER_STEP}; ${STORED}`,
+          );
+        }
+        throw cutError(address, step, error, []);
+      }
+    },
+    async bytes(
+      response: Response,
+      step: string,
+      secrets: readonly string[],
+    ): Promise<Buffer> {
+      try {
+        return Buffer.from(await response.arrayBuffer());
+      } catch (error) {
+        throw cutError(address, step, error, secrets);
+      }
+    },
   };
 }
 
@@ -134,7 +172,7 @@ function clientTokenOf(body: unknown, role: string): string {
     ?.client_token;
   if (typeof token !== "string" || token === "") {
     throw new Error(
-      `OpenBao answered the login as ${role} with no client token; nothing was read`,
+      `OpenBao answered the Kubernetes login as ${role} with no client token; ${ANSWER_STEP}; ${STORED}`,
     );
   }
   return token;
@@ -144,7 +182,7 @@ function versionOf(body: unknown): string {
   const version = (body as { version?: unknown }).version;
   if (typeof version !== "string" || version === "") {
     throw new Error(
-      "OpenBao's seal status names no version, so the snapshot cannot name the server version; nothing was encrypted or stored",
+      `OpenBao's seal status read names no version; ${ANSWER_STEP}; ${STORED}`,
     );
   }
   return version;
@@ -156,10 +194,10 @@ export function openbaoClient(
 ): OpenBaoClient {
   const root = address.replace(/\/+$/, "");
   const base = `${root}/v1`;
-  const reach = reaching(root);
+  const answers = answersFrom(root);
   return {
     async login(jwt, role) {
-      const response = await reach(
+      const response = await answers.reach(
         () =>
           fetchFn(`${base}/auth/kubernetes/login`, {
             method: "POST",
@@ -168,46 +206,46 @@ export function openbaoClient(
             redirect: "error",
           }),
         "Kubernetes login",
-        "nothing was read",
         [jwt],
       );
       if (!response.ok) {
         throw new Error(
-          `OpenBao refused the Kubernetes login as ${role} (HTTP ${response.status}): check that the role exists and is bound to the ServiceAccount of this job; nothing was read`,
+          `OpenBao refused the Kubernetes login as ${role} (HTTP ${response.status}); check that the role exists and is bound to the ServiceAccount of this job; ${STORED}`,
         );
       }
-      return clientTokenOf(await response.json(), role);
+      return clientTokenOf(
+        await answers.json(response, "Kubernetes login"),
+        role,
+      );
     },
     async snapshot(token) {
-      const response = await reach(
+      const response = await answers.reach(
         () =>
           fetchFn(`${base}/sys/storage/raft/snapshot`, {
             headers: { "X-Vault-Token": token },
             redirect: "error",
           }),
         "Raft snapshot read",
-        "nothing was encrypted or stored",
         [token],
       );
       if (!response.ok) {
         throw new Error(
-          `OpenBao refused the Raft snapshot (HTTP ${response.status}): check that the snapshot role may read sys/storage/raft/snapshot; nothing was encrypted or stored`,
+          `OpenBao refused the Raft snapshot read (HTTP ${response.status}); check that the snapshot role may read sys/storage/raft/snapshot, then run the snapshot again; ${STORED}`,
         );
       }
-      return Buffer.from(await response.arrayBuffer());
+      return answers.bytes(response, "Raft snapshot read", [token]);
     },
     async version() {
-      const response = await reach(
+      const response = await answers.reach(
         () => fetchFn(`${base}/sys/seal-status`, { redirect: "error" }),
         "seal status read",
-        "nothing was encrypted or stored",
       );
       if (!response.ok) {
         throw new Error(
-          `OpenBao did not report its seal status (HTTP ${response.status}), so the snapshot cannot name the server version; nothing was encrypted or stored`,
+          `OpenBao refused the seal status read (HTTP ${response.status}); check that the OpenBao pod is ready and unsealed, then run the snapshot again; ${STORED}`,
         );
       }
-      return versionOf(await response.json());
+      return versionOf(await answers.json(response, "seal status read"));
     },
   };
 }
