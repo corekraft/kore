@@ -23,7 +23,6 @@
           "kore-dns",
           "kore-external-dns",
           "kore-registry",
-          "kore-signin-test",
           "kore-system",
           "kube-node-lease",
           "kube-public",
