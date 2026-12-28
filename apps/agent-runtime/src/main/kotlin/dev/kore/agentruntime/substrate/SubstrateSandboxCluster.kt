@@ -194,7 +194,7 @@ class SubstrateSandboxCluster(
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
             install(spec.id, kept = !ours)
-            files?.let { SandboxFileWriter { command -> run(spec.id, command) }.write(it) }
+            files?.let { SandboxFileWriter(ended = ours) { command -> run(spec.id, command) }.write(it) }
             records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey), unfinished = false) }
                 ?: records.put(started)
         } catch (failure: RuntimeException) {

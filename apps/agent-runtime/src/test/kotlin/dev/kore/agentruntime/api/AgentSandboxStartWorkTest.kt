@@ -7,6 +7,7 @@ import dev.kore.agentruntime.flags.START_WITH_WORK
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxFiles
+import dev.kore.agentruntime.sandbox.SandboxFilesNotWritten
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.work.TicketNotUsable
@@ -23,11 +24,15 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-class RecordingFilesCluster(private val inner: FakeSandboxCluster = FakeSandboxCluster()) : SandboxCluster by inner {
+class RecordingFilesCluster(
+    private val inner: FakeSandboxCluster = FakeSandboxCluster(),
+    private val refusal: SandboxFilesNotWritten? = null,
+) : SandboxCluster by inner {
     val written = mutableListOf<SandboxFiles>()
 
     override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant, files: SandboxFiles?): SandboxRecord {
         files?.let { written += it }
+        refusal?.let { throw it }
         return inner.create(spec, holder, startedAt)
     }
 }
@@ -134,5 +139,52 @@ class AgentSandboxStartWorkTest {
         assertEquals(1, cluster.written.size)
         assertEquals("Fix the sign-in page.", cluster.written.single().brief)
         assertFalse(cluster.written.any { it.brief == "A different brief." })
+    }
+
+    @Test
+    fun `a repeat after the flag goes off gets the stored agent sandbox, and a new start with work is still refused`() {
+        val cluster = RecordingFilesCluster()
+        val key = UUID.randomUUID().toString()
+        var flagOn = true
+        val switchable = FlagSource { flag, _ ->
+            flag == SANDBOX_API || flag == CREDENTIAL_FILTER || (flag == START_WITH_WORK && flagOn)
+        }
+
+        withApi(flags = switchable, cluster = cluster, sources = sourceOf("Fix the page", "The page is blank.", mutableListOf())) {
+            start(startWithWork(), key).andExpect(status().isCreated())
+            flagOn = false
+            start(startWithWork(), key).andExpect(status().is2xxSuccessful())
+            start(startWithWork()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail.field").value("work"))
+        }
+
+        assertEquals(1, cluster.written.size)
+        assertEquals(1, cluster.list("factory").size)
+    }
+
+    @Test
+    fun `a file that is not written answers 502 FILES_NOT_WRITTEN, names the file, and says the agent sandbox is ended`() {
+        val cluster = RecordingFilesCluster(refusal = SandboxFilesNotWritten("~/start/brief.md", 1, ended = true))
+
+        withApi(flags = flagsWithWork, cluster = cluster, sources = sourceOf("Fix the page", "The page is blank.", mutableListOf())) {
+            start(startWithWork())
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("FILES_NOT_WRITTEN"))
+                .andExpect(content().string(containsString("~/start/brief.md")))
+                .andExpect(content().string(containsString("the agent sandbox is ended")))
+        }
+    }
+
+    @Test
+    fun `a file that is not written on an agent sandbox that the start did not make says it is kept, not ended`() {
+        val cluster = RecordingFilesCluster(refusal = SandboxFilesNotWritten("~/start/brief.md", 1, ended = false))
+
+        withApi(flags = flagsWithWork, cluster = cluster, sources = sourceOf("Fix the page", "The page is blank.", mutableListOf())) {
+            start(startWithWork())
+                .andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("FILES_NOT_WRITTEN"))
+                .andExpect(content().string(containsString("the agent sandbox is kept")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("is ended"))))
+        }
     }
 }

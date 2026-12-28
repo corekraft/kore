@@ -407,13 +407,6 @@ class AgentSandboxController(
         }
         if (body.holder != caller.id) throw HolderForbidden(body.holder, caller.id)
         val work = body.work?.let { raw ->
-            if (!startWithWorkOn(body.suborg)) {
-                throw FieldInvalid(
-                    "work",
-                    "The flag $START_WITH_WORK is off, so a start with work is refused and no agent sandbox starts. " +
-                        "Send the start without work, or ask the owner of agent-runtime to turn the flag on, then send the start again.",
-                )
-            }
             if (body.signIn) {
                 throw FieldInvalid(
                     "work",
@@ -447,6 +440,13 @@ class AgentSandboxController(
                         SUBSTRATE,
                         "The flag $SUBSTRATE was off when the service started, so no agent sandbox starts. " +
                             "Ask the owner of agent-runtime to turn it on and restart the service.",
+                    )
+                }
+                if (work != null && !startWithWorkOn(body.suborg)) {
+                    throw FieldInvalid(
+                        "work",
+                        "The flag $START_WITH_WORK is off, so a start with work is refused and no agent sandbox starts. " +
+                            "Send the start without work, or ask the owner of agent-runtime to turn the flag on, then send the start again.",
                     )
                 }
                 if (body.signIn && service.archiveOrResultsSet) {

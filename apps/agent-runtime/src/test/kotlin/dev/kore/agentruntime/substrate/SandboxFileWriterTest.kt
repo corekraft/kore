@@ -6,6 +6,7 @@ import dev.kore.agentruntime.sandbox.SandboxFiles
 import dev.kore.agentruntime.sandbox.SandboxFilesNotWritten
 import java.util.Base64
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -14,7 +15,7 @@ class SandboxFileWriterTest {
     private val sent = mutableListOf<String>()
 
     private fun writerAnswering(exitCode: Int = 0, failingFolder: String? = null): SandboxFileWriter =
-        SandboxFileWriter { command ->
+        SandboxFileWriter(ended = true) { command ->
             sent += command
             val failing = failingFolder != null && command.contains(failingFolder)
             CommandResult("", "", if (failing) exitCode else 0)
@@ -57,6 +58,19 @@ class SandboxFileWriterTest {
         assertTrue(refused.message.orEmpty().contains("~/start/brief.md"))
         assertTrue(refused.message.orEmpty().contains("Send the start again"))
         assertEquals(2, sent.size, "the writer stops at the failed file and does not write the state")
+    }
+
+    @Test
+    fun `a failed file of an agent sandbox that the start did not make says the sandbox is kept, not ended`() {
+        val refused = assertThrows(SandboxFilesNotWritten::class.java) {
+            SandboxFileWriter(ended = false) { command ->
+                CommandResult("", "", if (command.contains("brief.md")) 1 else 0)
+            }.write(SandboxFiles("Ticket title\n\nTicket body.", "Do the brief.", "Half done."))
+        }
+
+        assertTrue(refused.message.orEmpty().contains("the agent sandbox is kept"), refused.message)
+        assertFalse(refused.message.orEmpty().contains("is ended"), refused.message)
+        assertTrue(refused.message.orEmpty().contains("DELETE /api/v1/agent-sandboxes/{id}"), refused.message)
     }
 
     private fun assertDecodes(command: String, path: String, text: String) {

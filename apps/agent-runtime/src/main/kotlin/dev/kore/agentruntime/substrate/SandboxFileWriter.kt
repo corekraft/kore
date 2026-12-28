@@ -5,13 +5,13 @@ import dev.kore.agentruntime.sandbox.SandboxFiles
 import dev.kore.agentruntime.sandbox.SandboxFilesNotWritten
 import java.util.Base64
 
-class SandboxFileWriter(private val run: (String) -> CommandResult) {
+class SandboxFileWriter(private val ended: Boolean, private val run: (String) -> CommandResult) {
     fun write(files: SandboxFiles) {
         listOf("ticket" to files.ticket, "brief" to files.brief, "state" to files.state).forEach { (name, text) ->
             val path = "~/start/$name.md"
             val encoded = Base64.getEncoder().encodeToString(text.toByteArray(Charsets.UTF_8))
             val answer = run("mkdir -p ~/start && printf %s '$encoded' | base64 -d > $path")
-            if (answer.exitCode != 0) throw SandboxFilesNotWritten(path, answer.exitCode)
+            if (answer.exitCode != 0) throw SandboxFilesNotWritten(path, answer.exitCode, ended)
         }
     }
 }
