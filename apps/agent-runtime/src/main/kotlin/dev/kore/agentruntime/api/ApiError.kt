@@ -2,6 +2,7 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
 import dev.kore.agentruntime.work.OwnerLoginNotSet
 import dev.kore.agentruntime.work.RelayFailed
 import dev.kore.agentruntime.work.SandboxRefusesWork
@@ -11,6 +12,9 @@ import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.WorkBusy
 import dev.kore.agentruntime.work.WorkFilesRefused
+import dev.kore.agentruntime.work.WorkOtherTicket
+import dev.kore.agentruntime.work.WorkResultUntaken
+import dev.kore.agentruntime.work.WorkRuns
 import dev.kore.agentruntime.work.WorkTicketTaken
 import dev.kore.agentruntime.work.WorkNoResult
 import dev.kore.agentruntime.work.WorkNotStarted
@@ -84,6 +88,17 @@ class WorkOff : RuntimeException(
     "The flag $TICKET_WORK is off, or the service cannot read it, so no ticket work starts. " +
         "Ask the owner of agent-runtime to turn the flag on, then send the call again.",
 )
+
+class WorkCloseOff : RuntimeException()
+
+private const val WORK_CLOSE_OFF_NEXT = "The flag $TICKET_WORK_REPEAT is off, so the service closes no ticket. " +
+    "Each agent sandbox takes one ticket, as before. Nothing changed."
+private const val WORK_RUNS_NEXT = "The ticket still runs, so the service closes nothing. " +
+    "Send the same ticket to the work route to read its state, then send the close once it is no longer working."
+private const val WORK_RESULT_UNTAKEN_NEXT = "The checked result of this ticket is not taken yet, so the service closes nothing. " +
+    "Fetch it with GET .../work/result, then send the close again."
+private const val WORK_OTHER_TICKET_NEXT = "The ticket is not the one that the work of this agent sandbox holds. " +
+    "Send the ticket number that the last work answer named."
 
 private const val NOT_A_WORK = "The body is not a ticket request. Send a JSON object with the one field ticket, " +
     "a whole number from 1 up, such as {\"ticket\": 1234}."
@@ -324,6 +339,22 @@ class ApiErrors {
     @ExceptionHandler
     fun workFilesRefused(error: WorkFilesRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_FILES", error, emptyMap())
+
+    @ExceptionHandler
+    fun workCloseOff(error: WorkCloseOff): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "WORK_CLOSE_OFF", error, emptyMap(), message = WORK_CLOSE_OFF_NEXT)
+
+    @ExceptionHandler
+    fun workRuns(error: WorkRuns): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_RUNS", error, emptyMap(), message = WORK_RUNS_NEXT)
+
+    @ExceptionHandler
+    fun workResultUntaken(error: WorkResultUntaken): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_RESULT_UNTAKEN", error, emptyMap(), message = WORK_RESULT_UNTAKEN_NEXT)
+
+    @ExceptionHandler
+    fun workOtherTicket(error: WorkOtherTicket): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "WORK_OTHER_TICKET", error, emptyMap(), message = WORK_OTHER_TICKET_NEXT)
 
     @ExceptionHandler
     fun workRefused(error: WorkRefused): ResponseEntity<ApiError> =
