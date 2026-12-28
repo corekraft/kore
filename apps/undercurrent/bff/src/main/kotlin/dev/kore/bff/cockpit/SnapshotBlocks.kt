@@ -71,14 +71,21 @@ object SnapshotBlocks {
         extras: SnapshotExtras,
         now: Instant,
     ) {
+        val sandboxes = extras.sandboxRecords?.let { SandboxRows.of(it, now) }
+        val sandboxesBytes = sandboxes?.let { emptySandboxesBytes(it.total) } ?: 0
         extras.factory?.let {
             set(FACTORY_FIELD, factoryNode(it, asOf(it, extras.heartbeats), now))
         }
         extras.lanes?.let {
-            putLanes(it, extras.heartbeats, now, laneSubjectsBytes(extras.laneSubjects))
+            putLanes(
+                it,
+                extras.heartbeats,
+                now,
+                laneSubjectsBytes(extras.laneSubjects) + sandboxesBytes,
+            )
         }
-        extras.laneSubjects?.let { putLaneSubjects(it) }
-        extras.sandboxRecords?.let { putSandboxes(SandboxRows.of(it, now)) }
+        extras.laneSubjects?.let { putLaneSubjects(it, sandboxesBytes) }
+        sandboxes?.let { putSandboxes(it) }
     }
 
     private fun ObjectNode.putSandboxes(list: SandboxList) {
@@ -105,12 +112,15 @@ object SnapshotBlocks {
         }
     }
 
-    private fun ObjectNode.putLaneSubjects(records: List<LatestRecord>) {
+    private fun ObjectNode.putLaneSubjects(
+        records: List<LatestRecord>,
+        reservedBytes: Int,
+    ) {
         val subjects = putArray(LANE_SUBJECTS_FIELD)
         val ordered = records.sortedBy { it.body.path("product").asString() }
         val fitting =
             countThatFits(
-                bytesOf(this),
+                bytesOf(this) + reservedBytes,
                 ordered.map { bytesOf(it.body) },
                 LANE_SUBJECTS_LEFT_OUT_FIELD,
             )
@@ -181,5 +191,8 @@ private fun leftOutBytes(
     field: String,
     count: Int,
 ): Int = ",\"$field\":$count".length
+
+private fun emptySandboxesBytes(total: Int): Int =
+    ""","$SANDBOXES_FIELD":{"total":$total,"$SANDBOX_ITEMS_FIELD":[]}""".length
 
 private fun bytesOf(node: JsonNode): Int = MAPPER.writeValueAsBytes(node).size

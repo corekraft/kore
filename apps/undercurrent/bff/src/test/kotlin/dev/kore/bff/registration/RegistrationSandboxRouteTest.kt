@@ -17,6 +17,13 @@ import java.time.Duration
 import java.time.Instant
 import java.util.Date
 import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+
+private val MAPPER = JsonMapper.builder().build()
+private const val SANDBOX_LAYOUT_CAUSE =
+    "The body breaks the sandbox report layout. Each refusal names its pointer and rule."
+private const val LANE_LAYOUT_CAUSE =
+    "The body breaks the lane subject layout. Each refusal names its pointer and rule."
 
 private const val VALID_SANDBOX =
     """{"schemaVersion":1,"kind":"sandbox","observedAt":"2026-12-27T09:00:00Z",""" +
@@ -127,6 +134,36 @@ class RegistrationSandboxRouteTest :
                 appender.received.size shouldBe 0
             }
 
+            it("names the sandbox report layout in the cause of a refused sandbox report") {
+                val appender = RecordingSandboxAppender()
+                val sleeping =
+                    VALID_SANDBOX.replace(""""state":"working"""", """"state":"sleeping"""")
+
+                val answer =
+                    routeWith(appender).answer(true, validBearer(), sandboxesOn = true) {
+                        bytes(sleeping)
+                    }
+
+                answer.status shouldBe 422
+                MAPPER.readTree(answer.json).path("cause").asString() shouldBe SANDBOX_LAYOUT_CAUSE
+            }
+
+            it("answers 400 to a body that is not JSON, with a fix that names both layouts") {
+                val appender = RecordingSandboxAppender()
+
+                val answer =
+                    routeWith(appender).answer(true, validBearer(), sandboxesOn = true) {
+                        bytes("not json {")
+                    }
+
+                val fields = MAPPER.readTree(answer.json)
+                answer.status shouldBe 400
+                fields.path("cause").asString() shouldBe "The body is not JSON."
+                fields.path("fix").asString() shouldContain "lane subject layout"
+                fields.path("fix").asString() shouldContain "sandbox report layout"
+                appender.received.size shouldBe 0
+            }
+
             it("refuses a sandbox report with an unknown field with 422, and shows no field name") {
                 val appender = RecordingSandboxAppender()
                 val coloured = VALID_SANDBOX.replace(""""state":""", """"colour":"red","state":""")
@@ -154,6 +191,7 @@ class RegistrationSandboxRouteTest :
 
                 answer.status shouldBe 422
                 answer.json shouldContain "/kind"
+                MAPPER.readTree(answer.json).path("cause").asString() shouldBe LANE_LAYOUT_CAUSE
                 appender.received.size shouldBe 0
             }
         }
