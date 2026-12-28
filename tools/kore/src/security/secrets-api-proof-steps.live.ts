@@ -32,6 +32,7 @@ import {
 } from "./secrets-api-proof-cluster.live.js";
 import {
   askReservedDelete,
+  askWriteGate,
   type ProofCall,
 } from "./secrets-api-proof-reserved.live.js";
 import {
@@ -223,6 +224,22 @@ function serverCall(cluster: ProofCluster, names: ProofNames): ProofCall {
     });
 }
 
+async function serverLogs(
+  cluster: ProofCluster,
+  names: ProofNames,
+): Promise<string> {
+  return expectOk(
+    await cluster.kubectl([
+      "-n",
+      names.namespace,
+      "logs",
+      "deployment/secrets-api",
+    ]),
+    "read the server log",
+    `Read the log with kubectl --context ${proofContext} -n ${names.namespace} logs deployment/secrets-api, then run the proof again.`,
+  );
+}
+
 export async function askServer(
   cluster: ProofCluster,
   names: ProofNames,
@@ -246,7 +263,13 @@ export async function askServer(
   const list = await call("GET", secrets, writer);
   const noToken = await call("GET", secrets);
   const wrongSuborg = await call("GET", secrets, other);
-  const writeGate = await call("PUT", secret, writer, {
+  const writeGate = await askWriteGate({
+    cluster,
+    names,
+    call,
+    writer,
+    rootToken,
+    secret,
     value: values.refused,
   });
   const afterBrokenBody = await breakBodyAndList(
@@ -262,16 +285,7 @@ export async function askServer(
     writer,
     rootToken,
   );
-  const logs = expectOk(
-    await cluster.kubectl([
-      "-n",
-      names.namespace,
-      "logs",
-      "deployment/secrets-api",
-    ]),
-    "read the server log",
-    `Read the log with kubectl --context ${proofContext} -n ${names.namespace} logs deployment/secrets-api, then run the proof again.`,
-  );
+  const logs = await serverLogs(cluster, names);
   const madeUp = await askMadeUp(cluster, names, {
     ...values,
     rootToken,
@@ -281,7 +295,7 @@ export async function askServer(
     list,
     noToken,
     wrongSuborg,
-    writeGate,
+    ...writeGate,
     afterBrokenBody,
     ...reserved,
     logs,

@@ -61,6 +61,6 @@ describe("the secrets API proof on kore-local", () => {
     const double = clusterDouble();
     const result = await run(double);
     expect(result.ok).toBe(true);
-    expect(result.checks).toHaveLength(16);
+    expect(result.checks).toHaveLength(18);
   });
 });

@@ -124,6 +124,35 @@ describe("the made-up checks of the proof, on the write and the reader", () => {
   });
 });
 
+describe("the version check of the refused plain-value write", () => {
+  test("fails when the refused 400 write of a plain value under a made-up- name changes the entry version", () => {
+    const checks = checkProofAnswers(
+      answersWith({ badValueVersionAfter: 2 }),
+      values,
+    );
+    expect(failedCheckNames(checks)).toContain(
+      proofCheckNames.refusesPlainValueKeepsVersion,
+    );
+  });
+
+  test("fails when the entry has no version after the refused 400 write", () => {
+    const checks = checkProofAnswers(
+      answersWith({ badValueVersionAfter: undefined }),
+      values,
+    );
+    expect(failedCheckNames(checks)).toContain(
+      proofCheckNames.refusesPlainValueKeepsVersion,
+    );
+  });
+
+  test("holds when the refused 400 write of a plain value under a made-up- name keeps the entry version", () => {
+    const check = checkProofAnswers(answersWith(), values).find(
+      (item) => item.name === proofCheckNames.refusesPlainValueKeepsVersion,
+    );
+    expect(check?.holds).toBe(true);
+  });
+});
+
 describe("the refused calls of the proof, on the reader and the audit", () => {
   test("fails the no-right check when the second reader is not refused with 403", () => {
     const checks = checkProofAnswers(

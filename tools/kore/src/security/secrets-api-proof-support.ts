@@ -13,6 +13,8 @@ const madeUpDefaults: MadeUpAnswers = {
         "The secret name `made-up-proof-value` starts with `made-up-`, so its value must start with `made-up-` too.",
     }),
   },
+  badValueVersionBefore: seededVersion,
+  badValueVersionAfter: seededVersion,
   readerRead: { status: 200, equal: true },
   secondWrite: {
     status: 200,
@@ -62,6 +64,8 @@ export function answersWith(
           "The first application value of this environment waits for facts that the record does not show: `restoreDrillPassed`, `snapshotJobRan`, `offBoxCopiesConfirmed`.",
       }),
     },
+    writeGateVersionBefore: seededVersion,
+    writeGateVersionAfter: seededVersion,
     afterBrokenBody: {
       list: {
         status: 200,

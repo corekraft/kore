@@ -174,12 +174,13 @@ export interface BrokenBodyAnswers {
   restartsBefore: number;
   restartsAfter: number;
 }
-
 export interface ProofAnswers extends MadeUpAnswers {
   list: ServerAnswer;
   noToken: ServerAnswer;
   wrongSuborg: ServerAnswer;
   writeGate: ServerAnswer;
+  writeGateVersionBefore: number | undefined;
+  writeGateVersionAfter: number | undefined;
   afterBrokenBody: BrokenBodyAnswers;
   reservedDelete: ServerAnswer;
   reservedVersionAfterDelete: number | undefined;
@@ -191,7 +192,6 @@ export interface ProofCheck {
   holds: boolean;
   detail: string;
 }
-
 const baseCheckNames = {
   serverListens: "the server log says it listens with the flag secrets-api on",
   listNamesSecret:
@@ -202,6 +202,8 @@ const baseCheckNames = {
     "a valid token of another suborg is refused with 403 on the proof suborg and no value",
   writeGateRefuses:
     "the first-value gate refuses a write with 409, names the missing facts and no value",
+  writeGateKeepsVersion:
+    "the refused 409 write under a name with no made-up- start leaves the store entry at the same version",
   brokenBodyKeepsServer:
     "a request whose body breaks off leaves the server up: the list call still answers 200 with the secret, and the server pod has no new restart",
   logHoldsNoValue: "no server log line holds a made-up value",
@@ -215,7 +217,6 @@ export const proofCheckNames = {
 } as const;
 
 export const listCheckName = proofCheckNames.listNamesSecret;
-
 function parseBody(body: string): unknown {
   try {
     return JSON.parse(body) as unknown;
@@ -233,6 +234,16 @@ function holdsSecret(body: string): boolean {
       Array.isArray(secret.versions) &&
       secret.versions.includes(1),
   );
+}
+
+function writeGateVersionCheck(answers: ProofAnswers): ProofCheck {
+  return {
+    name: proofCheckNames.writeGateKeepsVersion,
+    holds:
+      answers.writeGateVersionBefore !== undefined &&
+      answers.writeGateVersionBefore === answers.writeGateVersionAfter,
+    detail: `the 409 write under a name with no made-up- start to ${proofSecretPath} had version ${answers.writeGateVersionBefore ?? "none"} before it and ${answers.writeGateVersionAfter ?? "none"} after it`,
+  };
 }
 
 export function checkProofAnswers(
@@ -277,6 +288,7 @@ export function checkProofAnswers(
         firstValueFacts.every((fact) => answers.writeGate.body.includes(fact)),
       detail: `the write answered ${answers.writeGate.status}, or its answer is not the first-value refusal, or it does not name all of ${firstValueFacts.join(", ")}, or it holds a made-up value`,
     },
+    writeGateVersionCheck(answers),
     {
       name: proofCheckNames.brokenBodyKeepsServer,
       holds:

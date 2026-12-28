@@ -3,6 +3,7 @@ import {
   checkProofAnswers,
   failedCheckNames,
   proofCheckNames,
+  seededVersion,
 } from "./secrets-api-proof.js";
 import { answersWith } from "./secrets-api-proof-support.js";
 
@@ -49,6 +50,33 @@ describe("the first-value check of the write", () => {
     expect(failedCheckNames(checks)).toContain(
       proofCheckNames.writeGateRefuses,
     );
+  });
+});
+
+describe("the first-value write-gate version check of the proof", () => {
+  test("fails when the refused 409 write under a name with no made-up- start changes the entry version", () => {
+    const checks = checkProofAnswers(
+      answersWith({ writeGateVersionAfter: seededVersion + 1 }),
+      [madeUpValue],
+    );
+    expect(failedCheckNames(checks)).toContain(
+      proofCheckNames.writeGateKeepsVersion,
+    );
+  });
+
+  test("fails when the entry has no version after the refused 409 write", () => {
+    const checks = checkProofAnswers(
+      answersWith({ writeGateVersionAfter: undefined }),
+      [madeUpValue],
+    );
+    expect(failedCheckNames(checks)).toContain(
+      proofCheckNames.writeGateKeepsVersion,
+    );
+  });
+
+  test("holds when the refused 409 write under a name with no made-up- start keeps the entry version", () => {
+    const check = checkNamed(proofCheckNames.writeGateKeepsVersion);
+    expect(check?.holds).toBe(true);
   });
 });
 

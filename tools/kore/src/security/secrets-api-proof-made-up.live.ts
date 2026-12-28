@@ -21,6 +21,7 @@ import {
   expectOk,
   type ProofCluster,
 } from "./secrets-api-proof-cluster.live.js";
+import { readVersion } from "./secrets-api-proof-reserved.live.js";
 
 export interface MadeUpValues {
   refused: string;
@@ -41,10 +42,8 @@ interface OpenBaoCall {
 }
 
 const tokenLifetime = "10m";
-const readerPath = openBaoKvPath(
-  proofSuborg,
-  `${proofService}/${proofMadeUpName}`,
-);
+const readerSecretPath = `${proofService}/${proofMadeUpName}`;
+const readerPath = openBaoKvPath(proofSuborg, readerSecretPath);
 const otherPath = openBaoKvPath(
   proofSuborg,
   `${proofService}/${proofMadeUpOtherName}`,
@@ -215,6 +214,37 @@ async function readAuditFile(
   );
 }
 
+async function refusePlainValueWrite(
+  cluster: ProofCluster,
+  names: ProofNames,
+  input: MadeUpInput,
+): Promise<
+  Pick<
+    MadeUpAnswers,
+    "badValueWrite" | "badValueVersionBefore" | "badValueVersionAfter"
+  >
+> {
+  const badValueVersionBefore = await readVersion(
+    cluster,
+    names,
+    input.rootToken,
+    readerSecretPath,
+  );
+  const badValueWrite = await writeThroughApi(
+    cluster,
+    names,
+    input.writer,
+    "plain-value-for-the-refusal",
+  );
+  const badValueVersionAfter = await readVersion(
+    cluster,
+    names,
+    input.rootToken,
+    readerSecretPath,
+  );
+  return { badValueWrite, badValueVersionBefore, badValueVersionAfter };
+}
+
 export async function askMadeUp(
   cluster: ProofCluster,
   names: ProofNames,
@@ -242,12 +272,7 @@ export async function askMadeUp(
     input.writer,
     input.first,
   );
-  const badValueWrite = await writeThroughApi(
-    cluster,
-    names,
-    input.writer,
-    "plain-value-for-the-refusal",
-  );
+  const badValue = await refusePlainValueWrite(cluster, names, input);
   const readerRead = await readAs(
     cluster,
     names,
@@ -272,7 +297,7 @@ export async function askMadeUp(
   const auditFile = await readAuditFile(cluster, names);
   return {
     writerWrites,
-    badValueWrite,
+    ...badValue,
     readerRead,
     secondWrite,
     readerReadAfterSecond,

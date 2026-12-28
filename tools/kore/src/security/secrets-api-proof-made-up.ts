@@ -19,6 +19,8 @@ export interface ReaderAnswer {
 export interface MadeUpAnswers {
   writerWrites: ProofAnswer;
   badValueWrite: ProofAnswer;
+  badValueVersionBefore: number | undefined;
+  badValueVersionAfter: number | undefined;
   readerRead: ReaderAnswer;
   secondWrite: ProofAnswer;
   readerReadAfterSecond: ReaderAnswer;
@@ -38,6 +40,8 @@ export const madeUpCheckNames = {
     "the test writer writes a made-up value under a made-up- name, and the answer is 200 with no value",
   refusesPlainValueUnderMadeUpName:
     "a write of a plain value under a made-up- name is refused with 400 and no value",
+  refusesPlainValueKeepsVersion:
+    "the refused 400 write of a plain value under a made-up- name leaves the store entry at the same version",
   readerReadsValue:
     "the test reader reads its one path with status 200, and the value it reads is the one written",
   secondWriteChangesValue:
@@ -139,6 +143,13 @@ export function madeUpChecks(
       name: madeUpCheckNames.refusesPlainValueUnderMadeUpName,
       holds: refusedWith(answers.badValueWrite, 400),
       detail: `the write of a plain value under the made-up name answered ${answers.badValueWrite.status}, or its answer holds a made-up value`,
+    },
+    {
+      name: madeUpCheckNames.refusesPlainValueKeepsVersion,
+      holds:
+        answers.badValueVersionBefore !== undefined &&
+        answers.badValueVersionBefore === answers.badValueVersionAfter,
+      detail: `the 400 write of a plain value under a made-up- name to ${readPath} had version ${answers.badValueVersionBefore ?? "none"} before it and ${answers.badValueVersionAfter ?? "none"} after it`,
     },
     {
       name: madeUpCheckNames.readerReadsValue,

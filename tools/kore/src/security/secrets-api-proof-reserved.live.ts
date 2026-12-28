@@ -1,5 +1,6 @@
 import {
   proofReservedPath,
+  proofSecretPath,
   proofSuborg,
   seededVersion,
   type ProofAnswers,
@@ -15,6 +16,41 @@ export type ProofCall = (
   body?: unknown,
   ifMatch?: string,
 ) => Promise<ServerAnswer>;
+
+interface WriteGateInput {
+  cluster: ProofCluster;
+  names: ProofNames;
+  call: ProofCall;
+  writer: string;
+  rootToken: string;
+  secret: string;
+  value: string;
+}
+
+export async function askWriteGate(
+  input: WriteGateInput,
+): Promise<
+  Pick<
+    ProofAnswers,
+    "writeGate" | "writeGateVersionBefore" | "writeGateVersionAfter"
+  >
+> {
+  const { cluster, names, call, writer, rootToken, secret, value } = input;
+  const writeGateVersionBefore = await readVersion(
+    cluster,
+    names,
+    rootToken,
+    proofSecretPath,
+  );
+  const writeGate = await call("PUT", secret, writer, { value });
+  const writeGateVersionAfter = await readVersion(
+    cluster,
+    names,
+    rootToken,
+    proofSecretPath,
+  );
+  return { writeGate, writeGateVersionBefore, writeGateVersionAfter };
+}
 
 export async function askReservedDelete(
   cluster: ProofCluster,
@@ -36,17 +72,19 @@ export async function askReservedDelete(
     cluster,
     names,
     rootToken,
+    proofReservedPath,
   );
   return { reservedDelete, reservedVersionAfterDelete };
 }
 
-async function readVersion(
+export async function readVersion(
   cluster: ProofCluster,
   names: ProofNames,
   rootToken: string,
+  secretPath: string,
 ): Promise<number | undefined> {
   const answer = await cluster.inPod({
-    url: `${names.openBaoAddress}/v1/kore-suborgs/metadata/${proofSuborg}/${proofReservedPath}`,
+    url: `${names.openBaoAddress}/v1/kore-suborgs/metadata/${proofSuborg}/${secretPath}`,
     method: "GET",
     headers: { "X-Vault-Token": rootToken },
     body: null,
