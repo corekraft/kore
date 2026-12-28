@@ -892,7 +892,7 @@
             "evidence":
               {
                 "method": "cosign-keyless",
-                "source": "The image is built in run 52263931072 of the workflow on main at a3b17d2519a3141303e979967b1ee887544eedf6, which calls app-images.yml at 808fdaeb29f14b7be94277515a847cb2681371bc. cosign verify with the certificate identity and issuer below passes. The mirror job of the release that carries this entry copies it.",
+                "source": "The image is built in run 52263931072 of the agent-runtime-images workflow on main at a3b17d2519a3141303e979967b1ee887544eedf6, which calls app-images.yml at 808fdaeb29f14b7be94277515a847cb2681371bc. cosign verify with the certificate identity and issuer below passes. The mirror job of the release that carries this entry copies it.",
                 "checked": "2026-12-28",
                 "provenance":
                   {
@@ -925,7 +925,7 @@
             "evidence":
               {
                 "method": "cosign-keyless",
-                "source": "The image is built in run 52263931072 of the workflow on main at a3b17d2519a3141303e979967b1ee887544eedf6, which calls app-images.yml at 808fdaeb29f14b7be94277515a847cb2681371bc. cosign verify with the certificate identity and issuer below passes. The mirror job of the release that carries this entry copies it.",
+                "source": "The image is built in run 52263931072 of the agent-runtime-images workflow on main at a3b17d2519a3141303e979967b1ee887544eedf6, which calls app-images.yml at 808fdaeb29f14b7be94277515a847cb2681371bc. cosign verify with the certificate identity and issuer below passes. The mirror job of the release that carries this entry copies it.",
                 "checked": "2026-12-28",
                 "provenance":
                   {
