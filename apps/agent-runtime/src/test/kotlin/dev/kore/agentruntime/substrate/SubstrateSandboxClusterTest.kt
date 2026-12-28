@@ -4,6 +4,8 @@ import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxFiles
+import dev.kore.agentruntime.sandbox.SandboxFilesNotWritten
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -12,6 +14,8 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import dev.kore.agentruntime.work.RelayState
+import java.io.ByteArrayInputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -111,10 +115,10 @@ class SubstrateSandboxClusterTest {
         vcpu = 2,
         memoryGiB = 1,
     )
-    private val cluster = SubstrateSandboxCluster(ate, settings, records) { actor, command ->
+    private val cluster = SubstrateSandboxCluster(ate, settings, records, ActorChannel { actor, command ->
         ate.calls += "in $actor: $command"
         installed
-    }
+    })
     private val install = "in sandbox-7: /usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
     private val started = Instant.parse("2026-12-22T22:00:00Z")
 
@@ -385,10 +389,15 @@ class SubstrateSandboxClusterTest {
     @Test
     fun `a command reaches no actor whose policy is absent, empty or different`() {
         val asked = mutableListOf<String>()
-        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space"), records) { actor, _ ->
-            asked += actor
-            CommandResult("", "", 0)
-        }
+        val talking = SubstrateSandboxCluster(
+            ate,
+            AgentRuntimeSettings.Substrate(atespace = "trial-space"),
+            records,
+            ActorChannel { actor, _ ->
+                asked += actor
+                CommandResult("", "", 0)
+            },
+        )
         ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
         for (live in others) {
             ate.livePolicy = live
@@ -542,7 +551,7 @@ class SubstrateSandboxClusterTest {
 
     @Test
     fun `the service makes only these Substrate calls, each on an actor of its atespace`() {
-        val talking = SubstrateSandboxCluster(ate, settings, records) { _, _ -> CommandResult("", "", 0) }
+        val talking = SubstrateSandboxCluster(ate, settings, records, ActorChannel { _, _ -> CommandResult("", "", 0) })
 
         talking.create(spec("7"), "session-1", started)
         talking.find("7")
@@ -1013,10 +1022,15 @@ class SubstrateSandboxClusterTest {
     @Test
     fun `a command goes to the actor of the agent sandbox`() {
         val asked = mutableListOf<Pair<String, String>>()
-        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space"), records) { actor, command ->
-            asked += actor to command
-            CommandResult("hello", "", 0)
-        }
+        val talking = SubstrateSandboxCluster(
+            ate,
+            AgentRuntimeSettings.Substrate(atespace = "trial-space"),
+            records,
+            ActorChannel { actor, command ->
+                asked += actor to command
+                CommandResult("hello", "", 0)
+            },
+        )
         talking.create(spec("7"), "session-1", started)
         asked.clear()
 
@@ -1039,6 +1053,101 @@ class SubstrateSandboxClusterTest {
         assertTrue(ate.calls.none { it.startsWith("delete") })
         assertThrows(SandboxActionUnavailable::class.java) { routeless.create(spec("8"), "session-1", started) }
         assertTrue("sandbox-8" !in ate.actors)
+    }
+
+    @Test
+    fun `the work relay of the cluster starts the work in the actor of a bare sandbox id`() {
+        val installedAnswer = """{"stdout": "", "stderr": "", "exitCode": 0}"""
+        val workingAnswer = """{"state": "working"}"""
+        val router = StrictRouter({ ate.actors.keys }) { request ->
+            val body = if (request.startsWith("POST /commands")) installedAnswer else workingAnswer
+            ByteArrayInputStream("HTTP/1.1 200 OK\r\ncontent-length: ${body.length}\r\n\r\n$body".toByteArray())
+        }
+        val wired = SubstrateSandboxCluster(ate, settings, records, RouterChannel({ router.open() }, "router.invalid", settings))
+        wired.create(spec("7"), "session-1", started)
+
+        val relay = checkNotNull(wired.workRelay())
+
+        assertEquals(RelayState.Working, relay.start("7", "fix the test", byteArrayOf(1)))
+        assertTrue("\r\nate-target-actor: trial-space/sandbox-7\r\n" in router.sent, router.sent)
+    }
+
+    @Test
+    fun `the work relay sends nothing to an agent sandbox whose policy is absent, empty or different`() {
+        val router = StrictRouter({ ate.actors.keys }) { request ->
+            val body = if (request.startsWith("POST /commands")) {
+                """{"stdout": "", "stderr": "", "exitCode": 0}"""
+            } else {
+                """{"state": "working"}"""
+            }
+            ByteArrayInputStream("HTTP/1.1 200 OK\r\ncontent-length: ${body.length}\r\n\r\n$body".toByteArray())
+        }
+        val wired = SubstrateSandboxCluster(ate, settings, records, RouterChannel({ router.open() }, "router.invalid", settings))
+        wired.create(spec("7"), "session-1", started)
+        val relay = checkNotNull(wired.workRelay())
+        val opened = router.opened
+
+        ate.livePolicy = ""
+        val missing = assertThrows(SubstrateFailed::class.java) { relay.start("7", "fix the test", byteArrayOf(1)) }
+        assertTrue("sandbox-7 has no egress policy" in missing.message.orEmpty(), missing.message)
+        for (live in others) {
+            ate.livePolicy = live
+
+            assertThrows(SubstrateFailed::class.java, { relay.start("7", "fix the test", byteArrayOf(1)) }, live)
+            assertThrows(SubstrateFailed::class.java, { relay.read("7") }, live)
+        }
+        assertEquals(opened, router.opened)
+    }
+
+    private fun answering(answer: (String) -> CommandResult): SubstrateSandboxCluster =
+        SubstrateSandboxCluster(ate, settings, records, ActorChannel { actor, command ->
+            ate.calls += "in $actor: $command"
+            answer(command)
+        })
+
+    @Test
+    fun `the three start files reach the sandbox while its record is still unfinished`() {
+        val unfinished = mutableListOf<Boolean?>()
+        val wired = answering { command ->
+            if (command.startsWith("mkdir -p ~/start")) unfinished += records.get("7")?.unfinished
+            installed
+        }
+
+        wired.create(spec("7"), "session-1", started, SandboxFiles("Ticket title", "Do the brief.", "Half done."))
+
+        assertEquals(listOf(true, true, true), unfinished)
+        assertEquals(false, records.get("7")?.unfinished)
+    }
+
+    @Test
+    fun `a file that is not written deletes the actor this start made, leaves no record, and says it is ended`() {
+        val wired = answering { command -> if (command.contains("brief.md")) CommandResult("", "", 1) else installed }
+
+        val refused = assertThrows(SandboxFilesNotWritten::class.java) {
+            wired.create(spec("7"), "session-1", started, SandboxFiles("Ticket title", "Do the brief.", "Half done."))
+        }
+
+        assertTrue("the agent sandbox is ended" in refused.message.orEmpty(), refused.message)
+        assertEquals("7", refused.id)
+        assertTrue(ate.actors.isEmpty())
+        assertNull(records.get("7"))
+    }
+
+    @Test
+    fun `a file that is not written on an actor this start did not make keeps the actor on record and says it is kept`() {
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        val wired = answering { command -> if (command.contains("brief.md")) CommandResult("", "", 1) else installed }
+
+        val refused = assertThrows(SandboxFilesNotWritten::class.java) {
+            wired.create(spec("7"), "session-1", started, SandboxFiles("Ticket title", "Do the brief.", "Half done."))
+        }
+
+        assertTrue("the agent sandbox is kept" in refused.message.orEmpty(), refused.message)
+        assertTrue("DELETE /api/v1/agent-sandboxes/7," in refused.message.orEmpty(), refused.message)
+        assertFalse("{id}" in refused.message.orEmpty(), refused.message)
+        assertEquals("7", refused.id)
+        assertTrue(ate.actors.containsKey("sandbox-7"))
+        assertTrue(records.get("7") != null)
     }
 
     companion object {

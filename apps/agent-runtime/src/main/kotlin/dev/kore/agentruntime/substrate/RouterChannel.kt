@@ -44,7 +44,7 @@ private class Limit(val seconds: Long, val setting: String, val starts: Boolean 
 private fun acceptOf(key: String): String =
     Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + WEBSOCKET_GUID).toByteArray()))
 
-private class Answer(val status: Int, val headers: Map<String, String>, val rest: InputStream)
+internal class Answer(val status: Int, val headers: Map<String, String>, val rest: InputStream)
 
 private class TooManyHeaders : Exception()
 
@@ -83,6 +83,12 @@ class RouterChannel(
 
     override fun awaitListening(actor: String) {
         if (!startWaits()) return
+        untilListening(actor)
+    }
+
+    override fun awaitResumed(actor: String) = untilListening(actor)
+
+    private fun untilListening(actor: String) {
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(settings.startWaitSeconds)
         while (true) {
             val refusal = knock(actor, end) ?: return
@@ -148,6 +154,11 @@ class RouterChannel(
             }
         }
     }
+
+    internal fun <T> exchange(actor: String, line: String, headers: List<String>, body: ByteArray, read: (Answer) -> T): T =
+        reach(actor, command = false) { socket ->
+            socket.use { read(ask(it, line, actor, headers, body)) }
+        }
 
     override fun terminal(
         actor: String,

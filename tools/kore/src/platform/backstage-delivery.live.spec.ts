@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkBackstageDelivery } from "../testing/index.js";
-import { live, setup } from "./identity-live.js";
+import { checkBackstageDelivery, localSetup } from "../testing/index.js";
+import { live } from "./identity-live.js";
 
 const service = process.env.KORE_BACKSTAGE_SERVICE;
 
@@ -14,7 +14,7 @@ test(
         "set KORE_BACKSTAGE_SERVICE to the delivered Service's name, such as golden-path-example",
       );
     }
-    const { repository, runner } = await setup();
+    const { repository, runner } = await localSetup();
     const result = await checkBackstageDelivery(repository, runner, service);
     console.log(JSON.stringify(result));
     assert.deepEqual(

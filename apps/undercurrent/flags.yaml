@@ -158,6 +158,18 @@
       }
     },
     {
+      "name": "undercurrent.cockpit-text-check",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows no report of this check for a posted record"],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "undercurrent.tile-probe-rate-limit",
       "default": false,
       "owner": "undercurrent-lead",
@@ -226,6 +238,66 @@
       "rollout": {
         "kind": "flag",
         "criteria": ["a live run on kore-nonprod shows that a session ends eight hours after the sign-in at Keycloak, and that sign-out leads to the password form"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.outside-check",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a workflow_dispatch run of the Undercurrent outside check on main writes one line to the job summary and reads the public address up"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.signin-test-read-only",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod refuses a write of a sign-in test user with 403 and answers the same user's read"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.registration",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod answers 202 to one subject report that the registration route stores"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-lane-subjects",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows one lane row for each product that a registration push of Lanes stored, with its stations and its ticket"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-sandboxes",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows one sandbox row for each agent sandbox that a registration push of agent-runtime stored, with its lane, its ticket and its state"],
         "soakHours": 24
       }
     }

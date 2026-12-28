@@ -61,6 +61,11 @@ class SignInChanged : RequestKeyRefused(
     "blocked: an earlier start with this Idempotency-Key has another value of signIn; send a new Idempotency-Key",
 )
 
+class RequestKeyChanged(val field: String) : RequestKeyRefused(
+    "blocked: an earlier start with this Idempotency-Key has another $field; " +
+        "send the first request again unchanged, or send a new Idempotency-Key",
+)
+
 class StartEnded : RequestKeyRefused(
     "blocked: the agent sandbox of this Idempotency-Key has ended; start a new one with a new key",
 )

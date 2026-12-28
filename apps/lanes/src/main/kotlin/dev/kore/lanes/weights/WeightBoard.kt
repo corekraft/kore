@@ -1,6 +1,14 @@
 package dev.kore.lanes.weights
 
-data class ProductWeight(val product: String, val weight: Long, val share: Double, val realShare: Double)
+import dev.kore.lanes.audit.AuditLog
+
+data class ProductWeight(
+    val product: String,
+    val weight: Long,
+    val share: Double,
+    val realShare: Double,
+    val version: Long,
+)
 
 sealed class SetWeightOutcome {
     object Written : SetWeightOutcome()
@@ -17,14 +25,10 @@ sealed class SetWeightOutcome {
 class WeightBoard(
     private val store: WeightStore,
     private val claims: OpenClaimCounter,
+    private val audit: AuditLog,
 ) {
     @Synchronized
-    fun setWeight(product: String, weight: Long, reason: String) {
-        store.append(WeightEntry(product, weight, reason))
-    }
-
-    @Synchronized
-    fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long): SetWeightOutcome {
+    fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String): SetWeightOutcome {
         val entries = store.entries()
         val stored = entries.firstOrNull { it.key == key }
         if (stored != null) {
@@ -39,12 +43,22 @@ class WeightBoard(
             store.append(WeightEntry(product, weight, reason, key, version, changed = false))
             return SetWeightOutcome.Unchanged
         }
+        audit.audit(
+            caller = caller,
+            subject = "weight/$product",
+            before = (last?.weight ?: 0L).toString(),
+            after = weight.toString(),
+            reason = reason,
+            key = key,
+        )
         store.append(WeightEntry(product, weight, reason, key, version))
         return SetWeightOutcome.Written
     }
 
+    @Synchronized
     fun listWeights(): List<ProductWeight> {
         val weights = store.currentWeights()
+        val versions = store.entries().filter { it.changed }.groupingBy { it.product }.eachCount()
         val openClaims = claims.openClaimsByProduct()
         val products = (weights.keys + openClaims.keys).sorted()
         val weightTotal = products.sumOf { weights[it] ?: 0L }
@@ -57,9 +71,14 @@ class WeightBoard(
                 weight = weight,
                 share = ratio(weight, weightTotal),
                 realShare = ratio(claimCount, claimTotal),
+                version = (versions[product] ?: 0).toLong(),
             )
         }
     }
 
     private fun ratio(part: Long, total: Long): Double = if (total == 0L) 0.0 else part.toDouble() / total
+
+    companion object {
+        const val CALLER = "set-weight"
+    }
 }

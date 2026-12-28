@@ -62,6 +62,14 @@ paths:
       security:
         - oauth2:
             - make-claim
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A unique key for this claim request. Use the same key to repeat a request; a new key for a claim that the same sandbox and role hold returns that claim with 200.
+          schema:
+            type: string
+            maxLength: 64
       requestBody:
         required: true
         content:
@@ -100,7 +108,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Another claim holds this leaf. The code is leaf-already-claimed.
+          description: Another claim holds this leaf, or this Idempotency-Key already opened a different claim. The code is leaf-already-claimed or request-id-reused.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The claim store is not available. The code is no-durable-store.
           content:
             application/json:
               schema:
@@ -111,6 +125,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LeafNotEligibleError'
+  /pull-requests/linked-issues:
+    get:
+      operationId: listLinkedIssues
+      summary: List the open pull requests with the issues they link; product keeps only those that link an issue of the product.
+      security:
+        - oauth2:
+            - read
+      parameters:
+        - name: product
+          in: query
+          required: false
+          description: Keeps only the pull requests that link an issue with the label product-<slug>, and only those issues.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The pull requests that match the query. The field pullRequests holds the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkedIssueList'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the read scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: The flag lanes-claims is off, so the route is not served.
+        '503':
+          description: GitHub did not give the pull requests. The body carries the refusal code and message of the GitHub port.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /claims/{key}:
     get:
       operationId: getClaim
@@ -172,7 +227,7 @@ paths:
               $ref: '#/components/schemas/GiveBackRequest'
       responses:
         '200':
-          description: The claim ended. Its endReason is given-back.
+          description: The claim ended. Its endReason is given-back. A repeat on a claim that already ended as given-back returns 200 with the same claim and writes no new row.
           content:
             application/json:
               schema:
@@ -202,7 +257,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: The claim has already ended. The code is claim-already-ended.
+          description: The claim already ended as merged or sandbox-gone. The code is claim-already-ended.
           content:
             application/json:
               schema:
@@ -229,7 +284,7 @@ paths:
               $ref: '#/components/schemas/EndRequest'
       responses:
         '200':
-          description: The claim ended with the reason in the request.
+          description: The claim ended with the reason in the request. A repeat on a claim that already ended with that same reason returns 200 with the same claim and writes no new row.
           content:
             application/json:
               schema:
@@ -259,7 +314,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: The claim has already ended. The code is claim-already-ended.
+          description: The claim already ended with a reason other than the one in the request. The code is claim-already-ended.
           content:
             application/json:
               schema:
@@ -390,6 +445,11 @@ components:
             - leaf-already-claimed
             - claim-already-ended
             - leaf-not-eligible
+            - request-id-reused
+            - no-durable-store
+            - not-enabled
+            - credential-absent
+            - github-unavailable
         message:
           type: string
           description: What went wrong.
@@ -415,3 +475,47 @@ components:
           properties:
             reason:
               $ref: '#/components/schemas/EligibilityReason'
+    LinkedIssueList:
+      type: object
+      required:
+        - pullRequests
+      properties:
+        pullRequests:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkedPullRequest'
+    LinkedPullRequest:
+      type: object
+      required:
+        - number
+        - title
+        - link
+        - issues
+      properties:
+        number:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+          maxLength: 80
+        link:
+          type: string
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkedIssue'
+    LinkedIssue:
+      type: object
+      required:
+        - number
+        - title
+        - link
+      properties:
+        number:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+          maxLength: 80
+        link:
+          type: string

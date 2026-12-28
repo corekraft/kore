@@ -51,16 +51,16 @@ class OpenBaoSecretStore(
         )
     }
 
-    override fun read(suborg: String, grantName: String): ByteArray? {
+    override fun read(suborg: String, grantName: String, deadline: Deadline): ByteArray? {
         require(NAME_FORM.matches(suborg) && NAME_FORM.matches(grantName)) {
             "the suborg \"$suborg\" and the grant name \"$grantName\" must each be one DNS label of at most 63 characters. Fix the URI before it reaches the store."
         }
-        val deadline = System.nanoTime() + settings.timeout.toNanos()
-        val token = login(deadline)
-        return readValue(suborg, grantName, token, deadline)
+        val limit = deadline.within(settings.timeout)
+        val token = login(limit)
+        return readValue(suborg, grantName, token, limit)
     }
 
-    private fun login(deadline: Long): String {
+    private fun login(deadline: Deadline): String {
         val body = mapper.createObjectNode().put("role", settings.role).put("jwt", jwtOf()).toString()
         val request = HttpRequest.newBuilder(settings.address.resolve("/v1/auth/${settings.authMount}/login"))
             .header("Content-Type", "application/json")
@@ -115,7 +115,7 @@ class OpenBaoSecretStore(
         }
     }
 
-    private fun readValue(suborg: String, grantName: String, token: String, deadline: Long): ByteArray? {
+    private fun readValue(suborg: String, grantName: String, token: String, deadline: Deadline): ByteArray? {
         val path = "/v1/${settings.kvMount}/data/${settings.pathPrefix}/$suborg/$grantName"
         val request = HttpRequest.newBuilder(settings.address.resolve(path))
             .header("X-Vault-Token", token)
@@ -166,12 +166,12 @@ class OpenBaoSecretStore(
             )
         }
 
-    private fun send(request: HttpRequest.Builder, deadline: Long): HttpResponse<String> {
-        val remaining = Duration.ofNanos(deadline - System.nanoTime())
-        if (remaining.isNegative || remaining.isZero) throw unanswered()
-        val exchange = http.sendAsync(request.timeout(remaining).build(), HttpResponse.BodyHandlers.ofString())
+    private fun send(request: HttpRequest.Builder, deadline: Deadline): HttpResponse<String> {
+        val remaining = deadline.remainingNanos()
+        if (remaining == 0L) throw unanswered()
+        val exchange = http.sendAsync(request.timeout(Duration.ofNanos(remaining)).build(), HttpResponse.BodyHandlers.ofString())
         return try {
-            exchange.get(remaining.toNanos(), TimeUnit.NANOSECONDS)
+            exchange.get(remaining, TimeUnit.NANOSECONDS)
         } catch (stalled: TimeoutException) {
             exchange.cancel(true)
             throw unanswered()

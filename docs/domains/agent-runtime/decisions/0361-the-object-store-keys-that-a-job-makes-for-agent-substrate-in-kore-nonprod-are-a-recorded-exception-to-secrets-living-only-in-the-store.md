@@ -2,7 +2,7 @@
 status: accepted
 summary: A Job in kore-nonprod can make the keys of the two identities of the Agent Substrate object store and keep them in one Kubernetes Secret, until 2027-03-31 at the latest.
 date: 2026-12-23
-last-verified: 2026-12-23
+last-verified: 2026-12-28
 ---
 
 # ADR 0361: The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store
@@ -129,6 +129,23 @@ So can each of these:
 - an identity that can run a command in a pod that reads the Secret
 - an identity that can add a debug container to that pod
 
+### One exception for a workstation, on 2026-12-26
+
+The owner permitted one exception to the rule that no key goes to a runner or
+a workstation. It applied to the checks of the rehearsals and of the first
+sign-in in kore-nonprod. The checks used it, and it ended on 2026-12-26 with
+that sign-in.
+
+- It covered the key pair of `substrate-writer` only.
+- Two checks used it. With writes closed, one check tried a write that the
+  store must refuse. The other check compared the objects in `ate-golden` with
+  the record of the golden snapshot.
+- For each request to the store, a check read the key pair from the Secret
+  `ate-golden-store` and passed it through a pipe. No check showed the key or
+  saved it.
+- The exception permits no later use. A later use needs a new decision of
+  the owner.
+
 ### Copies of a key
 
 These Secrets stay in the same k3s datastore as the signing keys. On
@@ -155,9 +172,10 @@ Each `kubectl` step uses `--context kore-nonprod`.
    the new key at its next run.
 6. Confirm that each part is ready and that one actor runs.
 
-A rotation is not free of downtime. The exception to It just works is in
-[The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-exception-to-it-just-works).
-It covers these keys.
+A rotation is not free of downtime. The exception to It just works, which covers
+these keys, is in the record below:
+
+[The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-exception-to-it-just-works)
 
 A rotation does not change a copy. An old copy of the datastore still holds the
 old keys.
@@ -194,6 +212,19 @@ In the run of 2026-12-23, a run script makes the key pairs in three Secrets:
 
 Until 2027-01-06, the exception also covers one throwaway local cluster at a time
 for the rehearsal of the rotation steps, with the same limits.
+
+### kore-local
+
+The object store key pairs may stay on kore-local, the k3d cluster named kore-local. The limits of the kore-local section apply, as the record below states:
+
+[The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#kore-local)
+
+For the scope, read [kore-local starts Agent Substrate and agent-runtime by itself](0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md). The 24-hour limit of the local proof cluster does not apply to these key pairs.
+
+- The end events of [When it ends](#when-it-ends) apply to kore-local too, and so does 2027-03-31.
+- The role agent-runtime-lead deletes the Secret `ate-golden-store` in `ate-system` and the object store with its data, on kore-local, with `--context k3d-kore-local`. The deletion is due at the first end event of [When it ends](#when-it-ends), and by 2027-03-31 at the latest.
+- The start of [kore-local starts Agent Substrate and agent-runtime by itself](0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md) replaces the two merged changes of a golden build. No person and no local commit make them on kore-local. The three conditions of [The identities](#the-identities) still apply before the start opens the writes. The start closes the writes when the build ends, also after an error and after a stopped or killed run.
+- The role agent-runtime-lead replaces these key pairs at least every 30 days, with the Rotate steps of this record and `--context k3d-kore-local`. Steps 2 to 6 apply. Step 1 does not apply, because it asks for the approval of owner-main for kore-nonprod work.
 
 ## Consequences
 

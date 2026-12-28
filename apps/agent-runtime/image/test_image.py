@@ -47,27 +47,63 @@ class ImageTest(unittest.TestCase):
         self.assertIn(copy, self.text)
         self.assertLess(self.text.index(directory), self.text.index(copy))
 
-    def test_claude_code_starts_in_a_mode_that_asks_before_a_change(self):
+    def test_claude_code_starts_in_auto_mode_with_the_managed_settings_of_the_image(self):
         with open(os.path.join(HERE, "managed-settings.json")) as file:
             settings = json.load(file)
 
         self.assertEqual(
             {
                 "allowManagedHooksOnly": True,
+                "allowManagedMcpServersOnly": True,
                 "allowManagedPermissionRulesOnly": True,
+                "allowedMcpServers": [],
                 "disableClaudeAiConnectors": True,
                 "forceLoginMethod": "claudeai",
                 "enableArtifact": False,
-                "env": {"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_TELEMETRY": "1"},
+                "env": {
+                    "ANTHROPIC_BASE_URL": "https://api.anthropic.com",
+                    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+                    "DISABLE_TELEMETRY": "1",
+                },
+                "model": "sonnet",
                 "permissions": {
-                    "defaultMode": "default",
-                    "disableAutoMode": "disable",
+                    "defaultMode": "auto",
                     "disableBypassPermissionsMode": "disable",
                     "deny": ["Read(~/.claude/**)"],
                 },
+                "strictKnownMarketplaces": [],
             },
             settings,
         )
+
+    def test_the_managed_settings_leave_auto_mode_enabled_and_bypass_mode_disabled(self):
+        with open(os.path.join(HERE, "managed-settings.json")) as file:
+            permissions = json.load(file)["permissions"]
+
+        self.assertEqual("auto", permissions["defaultMode"])
+        self.assertNotIn("disableAutoMode", permissions)
+        self.assertEqual("disable", permissions["disableBypassPermissionsMode"])
+        self.assertNotEqual("bypassPermissions", permissions["defaultMode"])
+
+    def test_the_managed_settings_keep_the_deny_rule_for_the_settings_folder_of_claude_code(self):
+        with open(os.path.join(HERE, "managed-settings.json")) as file:
+            permissions = json.load(file)["permissions"]
+
+        self.assertEqual(["Read(~/.claude/**)"], permissions["deny"])
+
+    def test_sends_claude_code_to_the_model_host_and_closes_the_mcp_servers_and_plugins_of_the_user_and_project(self):
+        with open(os.path.join(HERE, "managed-settings.json")) as file:
+            settings = json.load(file)
+
+        self.assertEqual("https://api.anthropic.com", settings["env"]["ANTHROPIC_BASE_URL"])
+        self.assertIs(True, settings["allowManagedMcpServersOnly"])
+        self.assertEqual([], settings["strictKnownMarketplaces"])
+
+    def test_allows_no_mcp_server_of_any_settings_file_since_the_list_of_allowed_servers_is_empty(self):
+        with open(os.path.join(HERE, "managed-settings.json")) as file:
+            settings = json.load(file)
+
+        self.assertEqual([], settings["allowedMcpServers"])
 
     def test_turns_the_updates_of_claude_code_off(self):
         settings = dict(re.findall(r"\b([A-Z_]+)=(\S+)", self.text))
@@ -171,6 +207,12 @@ class ImageTest(unittest.TestCase):
 
         for name in ("install_claude.py", "claude-release.json", "relay.py", "ws.py"):
             self.assertIn(name, copied)
+
+    def test_holds_each_module_of_the_relay(self):
+        copied = " ".join(re.findall(r"^COPY\s+(.+)$", self.text, re.MULTILINE)).split()
+        modules = [name for name in os.listdir(HERE) if name.endswith(".py") and not name.startswith("test_")]
+
+        self.assertEqual([], sorted(set(modules) - set(copied)))
 
 
 if __name__ == "__main__":

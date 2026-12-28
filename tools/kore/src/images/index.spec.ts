@@ -30,6 +30,7 @@ import * as appImageLock from "./app-image-lock.js";
 import * as appImageReferenceModule from "./app-image-reference.js";
 import * as appImageVerify from "./app-image-verify.js";
 import * as releaseVerify from "./release-verify.js";
+import * as appImageComponents from "./app-image-components.js";
 import * as serviceSourceRepository from "./service-source-repository.js";
 import * as appImageLocking from "./app-image-locking.js";
 import * as appImageCopy from "./app-image-copy.js";
@@ -126,6 +127,7 @@ test("the images barrel exposes exactly the public surface, each name from the m
     verifyRelease: releaseVerify.verifyRelease,
     readServiceSourceRepository:
       serviceSourceRepository.readServiceSourceRepository,
+    componentRefusal: appImageComponents.componentRefusal,
     lockAppImage: appImageLocking.lockAppImage,
     copyAppImageService: appImageCopy.copyAppImageService,
   };

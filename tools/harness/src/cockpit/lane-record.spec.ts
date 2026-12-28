@@ -115,13 +115,14 @@ describe("the Cockpit section of a handoff file", () => {
   const tooMany =
     "is one blocker or ask too many. A lane record holds at most 5 of each. Remove the line.";
   const noLane =
-    "names no lane. Write a lane name of a to z, 0 to 9 and `-`, at most 40 characters, such as `owner-main`.";
+    "names no lane. Write a lane name of a to z, 0 to 9 and `-`, at most 40 characters, with no run of 20 or more hex characters, such as `owner-main`.";
 
   it.each([
     [Array<string>(6).fill("Blocker: x"), 7, tooMany],
     [Array<string>(6).fill("Ask lane-b: x"), 7, tooMany],
     [["Ask Lane_B: x"], 2, noLane],
     [["Pull #1 waits on Lane_B"], 2, noLane],
+    [[`Ask lane-${"0f".repeat(10)}: x`], 2, noLane],
   ])("refuses %j, which the record cannot hold", (lines, at, problem) => {
     expect(cockpit("## Cockpit", ...lines)).toBe(
       `Line ${at} of /lanes/handoff.md ${problem}`,
@@ -217,6 +218,24 @@ describe("the lane record", () => {
       10,
       10,
     ]);
+  });
+});
+
+describe("the lane that the record is posted for", () => {
+  it("is undercurrent, whatever lanes its handoff file and pulls name", () => {
+    const record = lane.laneRecordOf({
+      observedAt: AT.toISOString(),
+      lastActivityAt: AT.toISOString(),
+      cockpit: {
+        ...PARSED,
+        goal: "the goal of lane-b",
+        writers: new Set(["lane-b"]),
+      },
+      pulls: PULLS,
+      writers: [],
+    });
+
+    expect(record.name).toBe("undercurrent");
   });
 });
 

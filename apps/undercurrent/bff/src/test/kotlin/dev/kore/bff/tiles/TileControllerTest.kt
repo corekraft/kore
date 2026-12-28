@@ -44,14 +44,28 @@ private fun snapshotAnswering(board: TileBoard): TileSnapshot = mockk {
     every { read() } returns board
 }
 
+private fun signinTestAnswering(refusal: String? = null): SigninTestWrites = mockk {
+    every { refusalText(any()) } returns refusal
+}
+
 private fun mockMvcFor(
     store: TileStore,
     signin: SigninSettings = SigninSettings.Disabled,
     prober: ProberCredentialCheck = mockk(),
     probeLimit: ProbeWriteLimit = mockk(),
-    snapshot: TileSnapshot = mockk(),
+    signinTest: SigninTestWrites = signinTestAnswering(),
 ): MockMvc {
-    val controller = TileController(store, snapshot, signin, prober, probeLimit)
+    val controller = TileController(store, mockk(), signin, prober, probeLimit, signinTest)
+    return MockMvcBuilders.standaloneSetup(controller).build()
+}
+
+private fun mockMvcReading(
+    store: TileStore,
+    snapshot: TileSnapshot,
+    signin: SigninSettings = SigninSettings.Disabled,
+): MockMvc {
+    val controller =
+        TileController(store, snapshot, signin, mockk(), mockk(), signinTestAnswering())
     return MockMvcBuilders.standaloneSetup(controller).build()
 }
 
@@ -72,7 +86,7 @@ private fun MockMvc.writeTile(
 private fun warmUpTheRoutes() {
     val store = storeAnswering(1L)
     val snapshot = snapshotAnswering(TileBoard(0L, emptyList()))
-    val routes = mockMvcFor(store, SIGNIN_ON, snapshot = snapshot)
+    val routes = mockMvcReading(store, snapshot, SIGNIN_ON)
     routes.writeTile(RED_TILE, writer = Principal { "warm-up" }, writeHeader = "1")
     routes.writeTile("{")
     routes.perform(get("/api/tiles"))
@@ -432,10 +446,114 @@ class TileControllerTest :
             }
         }
 
+        describe("the sign-in test write refusal of the tile write route") {
+            it(
+                "answers 403 with the refusal's error, and stores nothing, to a sign-in test write"
+            ) {
+                val store = mockk<TileStore>()
+
+                val response =
+                    mockMvcFor(
+                            store,
+                            SIGNIN_ON,
+                            signinTest = signinTestAnswering(SIGNIN_TEST_REFUSAL),
+                        )
+                        .writeTile(
+                            RED_TILE,
+                            writer = Principal { "kore-signin-test-probe" },
+                            writeHeader = "1",
+                        )
+
+                response.status shouldBe 403
+                response.contentAsString shouldContain "Sign in with another user name to write"
+                verify(exactly = 0) { store.append(any()) }
+            }
+
+            it("answers 403 with the error text that the sign-in test rule gives for the refusal") {
+                val store = mockk<TileStore>()
+
+                val response =
+                    mockMvcFor(
+                            store,
+                            SIGNIN_ON,
+                            signinTest = signinTestAnswering(SIGNIN_TEST_NO_USER_NAME_REFUSAL),
+                        )
+                        .writeTile(RED_TILE, writer = Principal { "" }, writeHeader = "1")
+
+                response.status shouldBe 403
+                response.contentAsString shouldContain SIGNIN_TEST_NO_USER_NAME_REFUSAL
+                verify(exactly = 0) { store.append(any()) }
+            }
+
+            it(
+                "answers 403 to a sign-in test write to the probe cell without asking the probe limit"
+            ) {
+                val store = mockk<TileStore>()
+                val limit = mockk<ProbeWriteLimit>()
+
+                val response =
+                    mockMvcFor(
+                            store,
+                            SIGNIN_ON,
+                            probeLimit = limit,
+                            signinTest = signinTestAnswering(SIGNIN_TEST_REFUSAL),
+                        )
+                        .writeTile(
+                            cellBody(-1, -1),
+                            writer = Principal { "kore-signin-test-probe" },
+                            writeHeader = "1",
+                        )
+
+                response.status shouldBe 403
+                verify(exactly = 0) { store.append(any()) }
+            }
+
+            it(
+                "answers 403 to a body it cannot read from a sign-in test user, and stores nothing"
+            ) {
+                val store = mockk<TileStore>()
+
+                val response =
+                    mockMvcFor(
+                            store,
+                            SIGNIN_ON,
+                            signinTest = signinTestAnswering(SIGNIN_TEST_REFUSAL),
+                        )
+                        .writeTile(
+                            "{",
+                            writer = Principal { "kore-signin-test-probe" },
+                            writeHeader = "1",
+                        )
+
+                response.status shouldBe 403
+                verify(exactly = 0) { store.append(any()) }
+            }
+
+            it(
+                "leaves a bearer write to the prober's own check, whatever the sign-in test rule says"
+            ) {
+                val store = storeAnswering(9L)
+                val rule = signinTestAnswering(SIGNIN_TEST_REFUSAL)
+
+                val response =
+                    mockMvcFor(
+                            store,
+                            SIGNIN_ON,
+                            proberAnswering(true),
+                            signinTest = rule,
+                        )
+                        .writeTile(RED_TILE, authorization = PROBER_AUTHORIZATION)
+
+                response.status shouldBe 201
+                verify(exactly = 0) { rule.refusalText(any()) }
+                verify(exactly = 1) { store.append(RED) }
+            }
+        }
+
         describe("the tile read route") {
             it("answers the board that the snapshot reads, with its seq") {
                 val snapshot = snapshotAnswering(TileBoard(3L, listOf(RED)))
-                val routes = mockMvcFor(mockk(), snapshot = snapshot)
+                val routes = mockMvcReading(mockk(), snapshot)
 
                 val response = routes.perform(get("/api/tiles")).andReturn().response
 

@@ -13,7 +13,21 @@ import {
   liveEnvironment,
 } from "../runtime/index.js";
 import { scaleDeployment } from "./admission-probe.js";
-import { platformStatus } from "./status.js";
+import {
+  applicationExists,
+  applicationNames,
+  type ApplicationTarget,
+  deploymentStatus,
+  describeReplicas,
+  expectedOutageRows,
+  notReadyLines,
+  notReadyNames,
+  outageSettled,
+  printApplication,
+  restoreDeclaredPolicy,
+  withSelfHealPaused,
+} from "./resilience-outage-support.js";
+import { type ComponentStatus, platformStatus } from "./status.js";
 
 const restartable = ["cert-manager", "gatekeeper", "crossplane"];
 
@@ -90,10 +104,13 @@ const live = {
   timeout: 20 * 60 * 1000,
 };
 
-async function session() {
+type Step = (repository: Repository, runner: Runner) => Promise<void>;
+
+async function session(beforeHealth: Step = async () => undefined) {
   const repository = await loadRepository(liveEnvironment(), await findRoot());
   const runner = new ProcessRunner();
   await assertExpectedCluster(repository, runner);
+  await beforeHealth(repository, runner);
   const names = enabledComponents(repository).map(({ name }) => name);
   assert.deepEqual(
     await brokenComponents(repository, runner, names),
@@ -123,11 +140,77 @@ for (const component of restartable) {
   );
 }
 
+async function awaitOutage(
+  repository: Repository,
+  names: readonly string[],
+  application: ApplicationTarget,
+  workload: { namespace: string; deployment: string },
+  expected: readonly string[],
+): Promise<ComponentStatus[]> {
+  try {
+    return await until("status to report the outage", async () => {
+      const rows = await platformStatus(repository, application.runner, names);
+      const replicas = await describeReplicas(
+        application,
+        workload.namespace,
+        workload.deployment,
+      );
+      for (const line of notReadyLines(rows)) {
+        application.log(`${new Date().toISOString()} ${line}`);
+      }
+      application.log(`${new Date().toISOString()} ${replicas}`);
+      return outageSettled(notReadyNames(rows), expected) ? rows : undefined;
+    });
+  } catch (error) {
+    await printApplication(application).catch((printError: unknown) =>
+      application.log(
+        `could not read Application opa-authorizer: ${String(printError)}`,
+      ),
+    );
+    throw error;
+  }
+}
+
+function assertOutageRows(
+  rows: readonly ComponentStatus[],
+  expected: readonly string[],
+): void {
+  assert.deepEqual(notReadyNames(rows), expected);
+  if (expected.includes("kore-config-delivery")) {
+    const delivery = rows.find(({ name }) => name === "kore-config-delivery");
+    assert.deepEqual(applicationNames(delivery?.detail ?? ""), [
+      "opa-authorizer",
+    ]);
+  }
+}
+
+function authorizerTarget(repository: Repository, runner: Runner) {
+  return {
+    context: repository.environment.kubeContext,
+    runner,
+    application: "opa-authorizer",
+    log: (line: string) => console.log(line),
+  };
+}
+
 test(
-  "an OPA authorizer outage is reported degraded for that component only, then recovers",
+  "an OPA authorizer outage is reported degraded for the authorizer, and for config delivery while its Application exists, then recovers",
   live,
   async () => {
-    const { repository, runner, names } = await session();
+    const { repository, runner, names } = await session(async (repo, run) => {
+      const target = authorizerTarget(repo, run);
+      if (await restoreDeclaredPolicy(target)) {
+        const { namespace, deployment } = deploymentOf(repo, "opa-authorizer");
+        await until("the authorizer to have available replicas", async () => {
+          const { status } = await deploymentStatus(
+            target,
+            namespace,
+            deployment,
+          );
+          return (status?.availableReplicas ?? 0) > 0 ? true : undefined;
+        });
+      }
+    });
     const { namespace, deployment } = deploymentOf(
       repository,
       "opa-authorizer",
@@ -148,21 +231,30 @@ test(
     const original = Number(stdout.trim());
     assert.ok(original >= 1, "the authorizer must be running before the spec");
 
+    const application = authorizerTarget(repository, runner);
+    const scale = (replicas: number) =>
+      scaleDeployment(repository, runner, namespace, deployment, replicas);
+
     try {
-      await scaleDeployment(repository, runner, namespace, deployment, 0);
-      const broken = await until("status to report the outage", async () => {
-        const result = await brokenComponents(repository, runner, names);
-        return result.length > 0 ? result : undefined;
+      await withSelfHealPaused(application, async () => {
+        const expected = expectedOutageRows(
+          await applicationExists(application),
+        );
+        try {
+          await scale(0);
+          const rows = await awaitOutage(
+            repository,
+            names,
+            application,
+            { namespace, deployment },
+            expected,
+          );
+          assertOutageRows(rows, expected);
+        } finally {
+          await scale(original);
+        }
       });
-      assert.deepEqual(broken, ["opa-authorizer"]);
     } finally {
-      await scaleDeployment(
-        repository,
-        runner,
-        namespace,
-        deployment,
-        original,
-      );
       await rollout(repository, runner, namespace, deployment, "status");
     }
 

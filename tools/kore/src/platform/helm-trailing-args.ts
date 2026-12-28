@@ -2,6 +2,7 @@ import {
   alertEmailHelmArgs,
   alertForwardingHelmArgs,
   applicationImageArgs,
+  backupAlertDataSourceHelmArgs,
   dashboardSidecarHelmArgs,
   featureEnabled,
   keycloakOperatorProbeHelmArgs,
@@ -38,6 +39,7 @@ export function trailingArgs(
     ...canaryProberHelmArgs(repository, component),
     ...sandboxEgressHelmArgs(repository, component.name),
     ...dashboardSidecarHelmArgs(repository.environment, component.name),
+    ...backupAlertDataSourceHelmArgs(repository.environment, component.name),
     ...prometheusPortalHelmArgs(repository.environment, component.name),
     ...keycloakOperatorProbeHelmArgs(repository.environment, component.name),
   ];
@@ -70,10 +72,15 @@ function alertAndServiceArgs(
 
 function deliveredServiceRecords(repository: Repository): ServiceRecord[] {
   const records = repository.serviceRecords ?? [];
-  const delivered =
+  const delivered = (
     repository.environment.features?.["undercurrent-delivery"] === true
       ? [...records]
-      : records.filter(({ name }) => name !== "undercurrent");
+      : records.filter(({ name }) => name !== "undercurrent")
+  ).filter(
+    ({ name }) =>
+      name !== "lanes" ||
+      repository.environment.features?.["lanes-delivery"] === true,
+  );
   const recordFilterOn =
     featureEnabled(repository.environment, appEnvRecordFilterFlag) &&
     featureEnabled(repository.environment, observabilityRecordFilterFlag);

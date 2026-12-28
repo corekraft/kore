@@ -15,6 +15,7 @@ const options: ProofOptions = {
   storeName: "kore-local-store",
   source: { key: "source", property: "value" },
   target: { secret: "target", key: "value" },
+  sharedGateway: false,
 };
 
 function clusterWith(runner: Runner): Cluster {

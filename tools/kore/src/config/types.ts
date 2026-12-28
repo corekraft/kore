@@ -42,6 +42,7 @@ export interface Component {
   values?: string[];
   readiness: string[];
   readinessFlags?: Record<string, string>;
+  readinessOffFlags?: Record<string, string>;
   valuesFlags?: Record<string, string>;
   layersFilteredByValuesFlags?: boolean;
   helm?: HelmOptions;
@@ -107,6 +108,7 @@ export interface FlagEntry {
   pending?: boolean;
   notApplicable?: string[];
   reason?: string;
+  gates?: string[];
 }
 
 export interface FlagManifest {
@@ -203,11 +205,17 @@ export interface SeedManifest {
   seeds: Seed[];
 }
 
+export interface ApprovedNextImage {
+  image: string;
+  evidence: SeedEvidence;
+}
+
 export interface ApprovedImage {
   image: string;
   name: string;
   component: string;
   evidence: SeedEvidence;
+  next?: ApprovedNextImage;
 }
 
 export interface ApprovedImageManifest {
@@ -243,11 +251,14 @@ export interface GoldenPathDeliveryValues {
   revision: string;
   environment: string;
   templateImages: Record<string, { image: string; digest: string }>;
-  appImages?: Record<string, { frontend: string; bff: string }>;
+  appImages?: Record<string, { frontend?: string; bff: string }>;
+  componentDeclarations?: true;
   claimedNames?: Record<string, string[]>;
+  environmentRecordsPath?: string;
   ingress: GoldenPathIngressValues;
   serviceListenerSets?: boolean;
   goldenPathExternalFrontend?: boolean;
+  goldenPathIngressLimit?: boolean;
   goldenPathSessionClaimPruneGuard?: boolean;
   sharedGateway?: boolean;
   templateAdmission?: boolean;
@@ -262,6 +273,7 @@ export interface GoldenPathDeliveryValues {
   migrationHook?: boolean;
   dynamicDdlCredential?: boolean;
   undercurrentDelivery?: boolean;
+  heldServices?: string[];
   appDelivery?: boolean;
   appImageGhcrPull?: boolean;
   registryAddress?: string;

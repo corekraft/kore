@@ -18,6 +18,7 @@ import { print } from "./output.js";
 export { appCheckCommand } from "./commands-app-check.js";
 export { imagesCommand } from "./commands-images.js";
 export { n1Command } from "./commands-n1.js";
+export { ticketResultCommand } from "./commands-ticket-result.js";
 
 const SHAPE = 'such as {"1.2.2+def5678": "sha256:<hex>"}';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

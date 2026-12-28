@@ -1,11 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import {
-  committedEnvironment,
-  featureEnabled,
-  isLocalProvider,
-  parseRecord,
-  servicesDirectory,
-} from "../config/index.js";
+import * as config from "../config/index.js";
 import { appMigrationValues } from "./golden-path-delivery-app-migrations.js";
 import { refuseMigrationWithoutRoute } from "./golden-path-delivery-migration-exception.js";
 import { git } from "./kore-repository.js";
@@ -49,11 +43,14 @@ beforeEach(async () => {
     await vi.importActual<typeof import("../config/index.js")>(
       "../config/index.js",
     );
-  vi.mocked(parseRecord).mockImplementation(actual.parseRecord);
-  vi.mocked(isLocalProvider).mockReturnValue(false);
-  vi.mocked(featureEnabled).mockReturnValue(false);
-  vi.mocked(committedEnvironment).mockImplementation(({ name }) => name);
-  vi.mocked(servicesDirectory).mockImplementation(
+  vi.mocked(config.parseRecord).mockImplementation(actual.parseRecord);
+  vi.mocked(config.serviceRecordFiles).mockImplementation(
+    actual.serviceRecordFiles,
+  );
+  vi.mocked(config.isLocalProvider).mockReturnValue(false);
+  vi.mocked(config.featureEnabled).mockReturnValue(false);
+  vi.mocked(config.committedEnvironment).mockImplementation(({ name }) => name);
+  vi.mocked(config.servicesDirectory).mockImplementation(
     (name) => `infra/environments/${name}/services`,
   );
 });
@@ -192,7 +189,7 @@ test("skips a record whose environments leave this environment out", async () =>
 });
 
 test("composes nothing in a local environment, which runs from the app image lock", async () => {
-  vi.mocked(isLocalProvider).mockReturnValue(true);
+  vi.mocked(config.isLocalProvider).mockReturnValue(true);
   tree({
     [`${environmentDirectory}/ledger.json`]: record({ migration: { command } }),
   });
@@ -241,7 +238,7 @@ test("finds the command of a record in block style the same as of the same recor
 });
 
 function withReleaseWait(on: boolean) {
-  vi.mocked(featureEnabled).mockImplementation(
+  vi.mocked(config.featureEnabled).mockImplementation(
     (_environment, flag) => on && flag === "migration-waits-for-release",
   );
 }
@@ -333,7 +330,7 @@ test("with migration-waits-for-release off, prints no notice", async () => {
   await appMigrationValues(repositoryWith(flagsOn), runner, revision);
 
   expect(write).not.toHaveBeenCalled();
-  expect(featureEnabled).toHaveBeenCalledWith(
+  expect(config.featureEnabled).toHaveBeenCalledWith(
     expect.objectContaining({ name: "nonprod" }),
     "migration-waits-for-release",
   );

@@ -7,10 +7,14 @@ import {
 } from "./declaration.js";
 import { activationOf, type ActivationSource } from "./activation-run.js";
 import type { ChangedFile } from "./diff.js";
-import { hintsFor, type BaseOverlay, type Hints } from "./hints.js";
+import { hintsFor, type Hints } from "./hints.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
-import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
-import { appFlagModeGate, featureGatesOf } from "./feature-gates.js";
+import type { Api } from "./manifest-source.js";
+import {
+  productionRead,
+  productionTurnOnOf,
+  withAppFlagMode,
+} from "./production-read.js";
 import { provesAtBase } from "./proof-at-base.js";
 export { declarationOf } from "./declaration-gate.js";
 export { withManifestSides } from "./manifest-source.js";
@@ -23,20 +27,6 @@ export { releaseEvidence } from "./release-evidence.js";
 export type { Api, Declaration, Hints, Pattern };
 export type { Report } from "./precheck-report.js";
 export { parseDeclaration };
-const NO_GATES = {
-  before: new Map<string, string>(),
-  after: new Map<string, string>(),
-};
-function withAppFlagMode(
-  hints: Hints,
-  pattern: Pattern,
-  overlays: readonly BaseOverlay[],
-  mode: Mode | undefined,
-): Hints {
-  return pattern === "feature-flagged"
-    ? { ...hints, ...appFlagModeGate(overlays, mode) }
-    : hints;
-}
 export async function hintsOf(
   pattern: Pattern,
   api: Api,
@@ -62,29 +52,29 @@ export async function hintsOf(
     });
     return { activation };
   }
-  const { overlays, constants, unreadable } =
-    pattern === "feature-flagged" || pattern === NONE
-      ? await flagSources(api, repo, view, files, pattern === "feature-flagged")
-      : { overlays: [], constants: [], unreadable: [] };
-  const gates =
-    pattern === "feature-flagged"
-      ? {
-          ...(await gateTextsOf(api, repo, view.baseSha, view.headSha, files)),
-          ...(await featureGatesOf(overlays, api, repo, view, files)),
-        }
-      : NO_GATES;
-  const hints = withAppFlagMode(
-    hintsFor(pattern, files, overlays, constants, gates),
+  const read = await productionRead(pattern, api, repo, view, files);
+  const turnOn = productionTurnOnOf(
     pattern,
-    overlays,
+    files,
+    read.overlays,
+    read.failures,
+  );
+  const hints = withAppFlagMode(
+    pattern === "feature-flagged" || pattern === NONE
+      ? hintsFor(pattern, files, read.overlays, read.constants, read.gates)
+      : hintsFor(pattern, files, [], [], read.gates),
+    pattern,
+    read.overlays,
     view.appFlagMode,
   );
+  const checked: Hints =
+    turnOn === undefined ? hints : { ...hints, productionTurnOn: turnOn };
   if (pattern !== NONE) {
-    return hints;
+    return checked;
   }
   return {
-    ...hints,
-    unreadableFlagSources: unreadable ?? [],
+    ...checked,
+    unreadableFlagSources: read.unreadable ?? [],
     provenAtBase: provesAtBase(view.body, view.headSha),
     title: view.title,
     closedIssues:

@@ -90,6 +90,10 @@
       "description": "Only while pvc-ownership-admission is on, kore passes true, and the AppProject admits the PVC-ownership constraint kind (issue 1666). Absent, the project is unchanged.",
       "type": "boolean"
     },
+    "signinTestUserGuard": {
+      "description": "Only while signin-test-user-proof is on, kore passes true, and the AppProject admits the exact group and kind of the sign-in test user's guard constraint and no other. Absent, the project is unchanged.",
+      "type": "boolean"
+    },
     "listenerSetHostnameOwnership": {
       "description": "Only while service-listener-sets is on, kore passes true, and the AppProject admits the listener-set hostname constraint kind. Absent, the project is unchanged.",
       "type": "boolean"
@@ -177,7 +181,7 @@
     "project": { "type": "string", "minLength": 1 },
     "operatorsGroup": { "type": "string", "minLength": 1 },
     "charts": {
-      "description": "One lock entry per handed-over release. The image policy is not one: kore keeps it (ADR 0028). The feature-gated releases (kore-policy-sync, kore-hostname-ownership-templates, kore-hostname-ownership, kore-hostname-ownership-listener-sets-templates, kore-hostname-ownership-listener-sets, kore-workload-defaults-templates, kore-workload-defaults, kore-pvc-ownership-templates, kore-pvc-ownership, kore-canary-prober, kore-agent-sandbox-runtime-classes) are allowed but never required: with their flag off kore hands over none of them.",
+      "description": "One lock entry per handed-over release. The image policy is not one: kore keeps it (ADR 0028). The feature-gated releases (kore-policy-sync, kore-hostname-ownership-templates, kore-hostname-ownership, kore-hostname-ownership-listener-sets-templates, kore-hostname-ownership-listener-sets, kore-workload-defaults-templates, kore-workload-defaults, kore-pvc-ownership-templates, kore-pvc-ownership, kore-canary-prober, kore-agent-sandbox-runtime-classes, kore-signin-test-user) are allowed but never required: with their flag off kore hands over none of them.",
       "type": "object",
       "required": [
         "opa-authorizer",
@@ -215,7 +219,8 @@
         "kore-canary-prober": { "$ref": "#/definitions/entry" },
         "kore-agent-sandbox-runtime-classes": {
           "$ref": "#/definitions/entry"
-        }
+        },
+        "kore-signin-test-user": { "$ref": "#/definitions/entry" }
       }
     },
     "releaseValues": {
@@ -255,7 +260,8 @@
         "kore-canary-prober": { "$ref": "#/definitions/valuesFiles" },
         "kore-agent-sandbox-runtime-classes": {
           "$ref": "#/definitions/valuesFiles"
-        }
+        },
+        "kore-signin-test-user": { "$ref": "#/definitions/valuesFiles" }
       }
     },
     "releaseOrder": {
@@ -308,7 +314,8 @@
         "kore-canary-prober": { "$ref": "#/definitions/namespace" },
         "kore-agent-sandbox-runtime-classes": {
           "$ref": "#/definitions/namespace"
-        }
+        },
+        "kore-signin-test-user": { "$ref": "#/definitions/namespace" }
       }
     }
   },

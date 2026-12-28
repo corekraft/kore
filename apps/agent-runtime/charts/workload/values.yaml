@@ -14,6 +14,7 @@ resources:
 startupProbe: {}
 egressAllow: []
 egressAllowMinPrefix: { ipv4: 16, ipv6: 48 }
+githubEgress: { read: "", ranges: [] }
 callerTokens: { issuer: "", jwkSetUri: "" }
 tls: { issuer: "" }
 person: { clientId: "" }

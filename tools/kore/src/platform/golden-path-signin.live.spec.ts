@@ -9,9 +9,10 @@ import {
   checkSignIn,
   goldenPathSignInOrganization,
   goldenPathSignInTarget,
+  localSetup,
 } from "../testing/index.js";
 import { goldenPathReach } from "./golden-path-reach.live.js";
-import { live, setup } from "./identity-live.js";
+import { live } from "./identity-live.js";
 
 const service = process.env.KORE_SIGNIN_SERVICE;
 
@@ -24,7 +25,7 @@ test(
         "set KORE_SIGNIN_SERVICE to the delivered golden-path Service's name, such as golden-path-example",
       );
     }
-    const { repository, runner } = await setup();
+    const { repository, runner } = await localSetup();
     const organization = await goldenPathSignInOrganization(
       await findRoot(),
       repository.environment,

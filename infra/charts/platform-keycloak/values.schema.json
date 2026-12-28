@@ -32,7 +32,7 @@
       }
     },
     "features": {
-      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal, keycloak-public-route and agent-runtime-owner-client are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders; agent-runtime-owner-client on, the public client kore-terminal renders with its audience mapper and scopes.",
+      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal, keycloak-public-route, agent-runtime-owner-client and lanes-token-scopes are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders; agent-runtime-owner-client on, the public client kore-terminal renders with its audience mapper and scopes; lanes-token-scopes on, the realm declares the eight Lanes scopes, and an agent client that names scopes gets them as optional scopes.",
       "type": "object"
     },
     "publicGateway": {
@@ -125,7 +125,7 @@
           "type": "boolean"
         },
         "clients": {
-          "description": "The agent clients, each with its name, clientId, credential mode and displayName. A client that names the audience agent-runtime also names its suborg, and the chart renders its token mappers and its five-minute token lifespan. A client has no roles key.",
+          "description": "The agent clients, each with its name, clientId, credential mode and displayName. A client that names an audience also names its suborg, and the chart renders its token mappers and its five-minute token lifespan. A client has no roles key.",
           "type": "array",
           "items": {
             "type": "object",
@@ -149,7 +149,7 @@
                 "minLength": 1
               },
               "audience": {
-                "description": "The audience the token of the client holds. The chart maps only agent-runtime, the one audience an agent client takes.",
+                "description": "The audience the token of the client holds. The chart maps agent-runtime and lanes, the two audiences an agent client takes.",
                 "type": "string",
                 "minLength": 1
               },
@@ -157,6 +157,19 @@
                 "description": "The home suborg of the client. The token carries it in the fixed claim kore_suborg, which a caller cannot set.",
                 "type": "string",
                 "minLength": 1
+              },
+              "product": {
+                "description": "The one product that the client speaks for, a product slug. Only a client with the audience lanes names a product. The token carries it in the fixed claim kore_product, which a caller cannot set. A client that speaks for several products names none.",
+                "type": "string",
+                "minLength": 1
+              },
+              "scopes": {
+                "description": "The Lanes scopes that the client may request, each a name that the chart declares. Only a client with the audience lanes names scopes, and while the flag lanes-token-scopes is on the chart attaches them as optional scopes.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
               },
               "disabled": {
                 "description": "true ends the client: the chart renders enabled false. Removing the client from values does not end it, because the object is orphaned.",

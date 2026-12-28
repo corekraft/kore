@@ -17,7 +17,7 @@ epyc_vms:
     memory: 32GiB
     disk: 60GiB
     cpu_weight: 300
-    state_disk: 30GiB
+    state_disk: 10GiB
     bridge: incusbr-nonprod
     bridge_address: 10.81.0.1/24
     address: 10.81.0.10

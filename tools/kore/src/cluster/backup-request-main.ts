@@ -8,7 +8,6 @@ import { backupRequestGroup } from "./backup-request.js";
 export interface ClientOptions {
   namespace: string;
   name: string;
-  clusters: string[];
   request: ApiRequest;
   now: () => number;
   pause: (milliseconds: number) => Promise<void>;
@@ -75,6 +74,16 @@ function notDeleted(options: ClientOptions, reason: string): string {
   return `the request ${options.name} was not deleted, because ${reason}: delete it by hand. Run this command against the cluster where the hook ran. ${deleteCommand(options)}`;
 }
 
+function createFixOf(response: ApiResponse): string {
+  if (
+    (response.status === 400 || response.status === 422) &&
+    response.body.includes("clusters")
+  ) {
+    return "The definition still requires spec.clusters, so it is the old one: backup-request-hook is off here, and it turns on only through harness flag activate, after its live-run outcome is recorded. Do not run this request until then.";
+  }
+  return failureFix(response.status, true);
+}
+
 function createFailed(options: ClientOptions, reason: string): string {
   return `the create of request ${options.name} failed (${reason}), so the request may exist: delete it with ${deleteCommand(options)}, then run the release again`;
 }
@@ -90,7 +99,7 @@ function failureFix(status: number, isCreate: boolean): string {
     return "The API server is limiting requests: wait, then run the hook again.";
   }
   if (isCreate && (status === 400 || status === 422)) {
-    return "The create body is wrong: check the request name and the clusters the release passes, then run the release again.";
+    return "The create body is wrong: check the request name, then run the release again.";
   }
   if (status === 408 || status >= 500) {
     return "The API server failed: run the hook again after it recovers.";
@@ -105,7 +114,7 @@ export async function createRequest(options: ClientOptions): Promise<void> {
       apiVersion: `${backupRequestGroup}/v1alpha1`,
       kind: "BackupRequest",
       metadata: { name: options.name, namespace: options.namespace },
-      spec: { clusters: options.clusters },
+      spec: {},
     });
   } catch (error) {
     throw new Error(createFailed(options, errorText(error)));
@@ -118,7 +127,7 @@ export async function createRequest(options: ClientOptions): Promise<void> {
       `the request ${options.name} already exists, so another request holds the name: this client touches nothing and exits 1; give this run a new request name and run again`,
     );
   }
-  const reason = `creating the request ${options.name} failed with HTTP ${response.status}: ${response.body.trim()}. ${failureFix(response.status, true)}`;
+  const reason = `creating the request ${options.name} failed with HTTP ${response.status}: ${response.body.trim()}. ${createFixOf(response)}`;
   const retry = response.status === 408 || response.status >= 500;
   throw new Error(retry ? createFailed(options, reason) : reason);
 }
@@ -224,7 +233,7 @@ export async function requestBackupAndWait(
 export async function runClientCommand(
   argv: readonly string[],
   env: NodeJS.ProcessEnv,
-  dependencies: Omit<ClientOptions, "namespace" | "name" | "clusters">,
+  dependencies: Omit<ClientOptions, "namespace" | "name">,
 ): Promise<number> {
   try {
     const inputs = clientInputs(argv, env);
@@ -235,10 +244,7 @@ export async function runClientCommand(
   }
 }
 
-type ClientDependencies = Omit<
-  ClientOptions,
-  "namespace" | "name" | "clusters"
->;
+type ClientDependencies = Omit<ClientOptions, "namespace" | "name">;
 
 function liveDependencies(env: NodeJS.ProcessEnv): ClientDependencies {
   if (env["KUBERNETES_SERVICE_HOST"] === undefined) {

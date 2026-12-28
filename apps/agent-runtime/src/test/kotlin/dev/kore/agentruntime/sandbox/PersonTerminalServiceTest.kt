@@ -92,6 +92,7 @@ private class Ticking(var now: Instant = Instant.parse("2026-12-23T08:00:00Z")) 
 }
 
 private const val NEW_ONE = "starts a new marked agent sandbox. Then attach to the new one with its id."
+private const val PERSON_SESSION = "made-up-session"
 
 @ExtendWith(OutputCaptureExtension::class)
 class PersonTerminalServiceTest {
@@ -126,14 +127,28 @@ class PersonTerminalServiceTest {
         if (flagsUnreadable) error("made-up flag failure")
         personAdmitted && flag == CALLER_TOKENS && subject == "kore-terminal"
     }
-    private val service =
-        SandboxService(cluster, settings, clock, ids, confirming, flags = flags, personClientId = "kore-terminal")
+    private var signedOut = false
+    private var sessionsUnreadable = false
+    private val sessions = PersonSessions { session ->
+        if (sessionsUnreadable) error("made-up session failure")
+        session == PERSON_SESSION && !signedOut
+    }
+    private val service = SandboxService(
+        cluster,
+        settings,
+        clock,
+        ids,
+        confirming,
+        flags = flags,
+        personClientId = "kore-terminal",
+        personSessions = sessions,
+    )
 
     private fun sandbox(signIn: Boolean = true) = service
         .start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "lane-writer", false, signIn = signIn))
         .id
 
-    private fun attach(id: String) = service.openPersonTerminal(id, "main", "key", 24, 80)
+    private fun attach(id: String) = service.openPersonTerminal(id, "main", "key", 24, 80, PERSON_SESSION)
 
     private fun closed() = cluster.done.filter { it.startsWith("closed") }
 
@@ -356,6 +371,36 @@ class PersonTerminalServiceTest {
         sweeper.sweep()
 
         assertEquals(listOf("closed $id"), closed())
+    }
+
+    @Test
+    fun `the sweep closes a terminal of the person after the person signs out`(output: CapturedOutput) {
+        val id = sandbox()
+        attach(id)
+        val sweeper = ExpirySweeper(service, settings, clock)
+        sweeper.sweep()
+        assertEquals(emptyList<String>(), closed())
+
+        signedOut = true
+        sweeper.sweep()
+
+        assertEquals(listOf("closed $id"), closed())
+        assertTrue("the session of the person has ended" in output.out, output.out)
+    }
+
+    @Test
+    fun `the sweep closes a terminal of the person when its session cannot be checked, and logs the cause`(
+        output: CapturedOutput,
+    ) {
+        val id = sandbox()
+        attach(id)
+        sessionsUnreadable = true
+
+        ExpirySweeper(service, settings, clock).sweep()
+
+        assertEquals(listOf("closed $id"), closed())
+        assertTrue("could not check the session of the person" in output.all, output.all)
+        assertFalse("made-up session failure" in output.all, output.all)
     }
 
     @Test

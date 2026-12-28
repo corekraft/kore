@@ -3,7 +3,12 @@ import {
   rotateRegistryCredentials,
   swapLocalSigningKey,
 } from "../images/index.js";
-import { localDown, localUp, withHostResolver } from "../local/index.js";
+import {
+  localDown,
+  localUp,
+  measuredFlagsNote,
+  withHostResolver,
+} from "../local/index.js";
 import {
   applyBackupCredential,
   applyCloudflareTokens,
@@ -35,12 +40,23 @@ export async function localCommand(context: CommandContext): Promise<number> {
   }
   return await mutateAction(context, {
     up: async (_context, runner) => {
-      const delivered = await composeLocalDelivery(context, runner);
-      return await withHostResolver(
-        delivered,
-        runner,
-        async () => await localUp(delivered, runner),
-      );
+      try {
+        const delivered = await composeLocalDelivery(context, runner);
+        return await withHostResolver(
+          delivered,
+          runner,
+          async () => await localUp(delivered, runner),
+        );
+      } catch (error) {
+        const note = await measuredFlagsNote(
+          repository.root,
+          repository.environment.features,
+        );
+        if (note !== undefined) {
+          process.stderr.write(note);
+        }
+        throw error;
+      }
     },
     down: async (_context, runner) =>
       await localDown(repository, runner, {

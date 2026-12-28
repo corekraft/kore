@@ -64,10 +64,11 @@ class PersonTerminalsTest {
     private fun open(
         id: String = "sbx-1",
         label: String = "one",
+        session: String = "made-up-session",
         shown: InputStream = ByteArrayInputStream(byteArrayOf(1)),
         onClose: () -> Unit = {},
     ) =
-        terminals.open(id) {
+        terminals.open(id, session) {
             done += "opened $label"
             terminal(label, shown, onClose)
         }
@@ -131,7 +132,9 @@ class PersonTerminalsTest {
 
     @Test
     fun `an open that fails frees the place and writes the close line`() {
-        assertThrows(IOException::class.java) { terminals.open("sbx-1") { throw IOException("no actor") } }
+        assertThrows(IOException::class.java) {
+            terminals.open("sbx-1", "made-up-session") { throw IOException("no actor") }
+        }
 
         assertEquals(listOf("audit open sbx-1", "audit close sbx-1"), done)
         open()
@@ -169,6 +172,25 @@ class PersonTerminalsTest {
         terminals.closeStale { true }
 
         assertEquals(listOf("closed one"), done.filter { it.startsWith("closed") })
+    }
+
+    @Test
+    fun `a terminal whose session has ended is closed by the session check`() {
+        open(session = "made-up-session")
+        open("sbx-2", "two", session = "made-up-other-session")
+
+        terminals.closeEnded { _, session -> session == "made-up-session" }
+
+        assertEquals(listOf("closed one"), done.filter { it.startsWith("closed") })
+    }
+
+    @Test
+    fun `a terminal whose session is still active stays open through the session check`() {
+        open(session = "made-up-session")
+
+        terminals.closeEnded { _, _ -> false }
+
+        assertEquals(emptyList<String>(), done.filter { it.startsWith("closed") })
     }
 
     @Test

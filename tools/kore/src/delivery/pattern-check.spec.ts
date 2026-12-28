@@ -112,3 +112,28 @@ test("a range of no commit is checked as a whole against the head commit, as bef
   expect(rangePattern).not.toHaveBeenCalled();
   expect(patternFailures).toHaveBeenCalledOnce();
 });
+
+test("a flag turn-on that changes nothing of the app is attested as no-behaviour-change", async () => {
+  vi.mocked(safetyTrailer).mockReturnValue("activation");
+  const checked = await checkPattern(ranged([]), {}, head, base);
+  expect(checked.failures).toEqual([]);
+  expect(checked.pattern).toBe("no-behaviour-change");
+});
+
+test("a flag turn-on at the head leaves the one commit that changes the app judged by its own pattern", async () => {
+  vi.mocked(safetyTrailer).mockReturnValue("activation");
+  const checked = await checkPattern(ranged([second]), {}, head, base);
+  expect(vi.mocked(rangePattern).mock.calls[0]?.[0]).toEqual([
+    expect.objectContaining({ sha: "bbbbbbb2222", message: second.message }),
+  ]);
+  expect(checked.pattern).toBe("expand-contract");
+});
+
+test("a range whose only pattern is a flag turn-on is attested as no-behaviour-change", async () => {
+  vi.mocked(rangePattern).mockReturnValue({
+    failures: [],
+    pattern: "activation",
+  });
+  const checked = await checkPattern(ranged([first, second]), {}, head, base);
+  expect(checked.pattern).toBe("no-behaviour-change");
+});

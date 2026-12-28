@@ -11,7 +11,8 @@ import { failed, prNumber } from "./judge-shared.js";
 import { reviewCommands, reviewPostRun } from "./review-commands.js";
 import { ghReviewIo, type ReviewIo } from "./review-gh.js";
 
-vi.mock("./review-gh.js", () => ({
+vi.mock("./review-gh.js", async (original) => ({
+  ...(await original<typeof import("./review-gh.js")>()),
   ghReviewIo: vi.fn<(context: CommandContext) => Promise<ReviewIo>>(),
 }));
 
@@ -263,5 +264,25 @@ describe("harness review post wires the GitHub port into the command", () => {
     vi.mocked(ghReviewIo).mockResolvedValue(f.io as unknown as ReviewIo);
     expect(await reviewCommands["post"]?.run(f.context)).toBe(0);
     expect(ghReviewIo).toHaveBeenCalledWith(f.context);
+  });
+});
+
+describe("harness review run's help says what a posted verdict carries and when a re-review reads the whole difference", () => {
+  it("names the review-run line, and the three cases that give a full review", () => {
+    const help = JSON.stringify(reviewCommands["run"]?.help);
+
+    expect(help).toContain("review-run line");
+    expect(help).toContain("the earlier verdict has no review-run line");
+    expect(help).toContain(
+      "its review-run line names another head than that verdict",
+    );
+    expect(help).toContain("bundle is not the harness of the merge base");
+    expect(help).not.toContain("The verdict format is unchanged");
+  });
+
+  it("says in its effects that the same verdict posts again when the review-run line differs", () => {
+    const effects = JSON.stringify(reviewCommands["run"]?.help.effects);
+
+    expect(effects).toContain("posts again when the review-run line differs");
   });
 });

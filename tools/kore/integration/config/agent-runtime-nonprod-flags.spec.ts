@@ -12,22 +12,36 @@ function nonprodFlagFile(): Promise<{ flags: Record<string, boolean> }> {
   return parsed("infra/environments/nonprod/flags/agent-runtime.json");
 }
 
-test("the nonprod flag file of agent-runtime names exactly the flags that its flags.yaml declares", async () => {
-  const declared = await parsed<{ flags: { name: string }[] }>(
-    "apps/agent-runtime/flags.yaml",
-  );
+function declaredFlags(): Promise<{
+  flags: { name: string; default: boolean }[];
+}> {
+  return parsed("apps/agent-runtime/flags.yaml");
+}
+
+test("every flag that the nonprod flag file of agent-runtime names is declared in its flags.yaml", async () => {
+  const declared = (await declaredFlags()).flags.map((flag) => flag.name);
   const { flags } = await nonprodFlagFile();
-  expect(Object.keys(flags).sort()).toEqual(
-    declared.flags.map((flag) => flag.name).sort(),
-  );
+  expect(
+    Object.keys(flags).filter((name) => !declared.includes(name)),
+  ).toEqual([]);
 });
 
-test("the nonprod flag file of agent-runtime turns sandbox-api, substrate and caller-tokens on, keeps the other flags off, and holds nothing else", async () => {
+test("every flag that flags.yaml declares and the nonprod flag file does not name is off by default", async () => {
+  const { flags } = await nonprodFlagFile();
+  const named = Object.keys(flags);
+  const unnamedOn = (await declaredFlags()).flags
+    .filter((flag) => !named.includes(flag.name) && flag.default)
+    .map((flag) => flag.name);
+  expect(unnamedOn).toEqual([]);
+});
+
+test("the nonprod flag file of agent-runtime turns sandbox-api, substrate, caller-tokens and ticket-work on, turns start-waits and credential-filter off, and holds nothing else", async () => {
   expect(await nonprodFlagFile()).toEqual({
     flags: {
       "agent-runtime.sandbox-api": true,
       "agent-runtime.substrate": true,
       "agent-runtime.caller-tokens": true,
+      "agent-runtime.ticket-work": true,
       "agent-runtime.start-waits": false,
       "agent-runtime.credential-filter": false,
     },

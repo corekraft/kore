@@ -19,6 +19,7 @@ export {
   writeReleaseLock,
 } from "./app-fixtures.js";
 export type { Call } from "./app-fixtures.js";
+export { fakeSigner, identitiesChecked } from "./app-image-signer.fixtures.js";
 export {
   fakeRunner,
   fast,
@@ -50,6 +51,7 @@ export {
 } from "./data-export.fixtures.js";
 export { registryCaPem, registryTlsSecret } from "./registry-tls-fixtures.js";
 export { readyRows } from "./platform-readiness.fixtures.js";
+export { localSetup } from "./local-profile.js";
 export { checkSignIn } from "./signin-check.js";
 export { checkSessionTokens } from "./signin-token-check.js";
 export { checkBackstageDelivery } from "./backstage-delivery-check.js";
@@ -232,6 +234,7 @@ export {
 export {
   PROBE_PODS,
   allowPolicy,
+  clientPods,
   connectCommand,
   deleteNamespaceArgs,
   denyPolicy,
@@ -242,6 +245,7 @@ export {
   verdict,
 } from "./network-policy-proof.js";
 export type { Names, Pair, ProbeOptions } from "./network-policy-proof.js";
+export { renderIdentityRule } from "./network-policy-identity.js";
 export { pairEnforces } from "./network-policy-pair.js";
 export type { Connection, PairObservation } from "./network-policy-pair.js";
 export {

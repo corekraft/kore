@@ -38,3 +38,27 @@ The image of the agent sandbox used the agent-writer image as its base, so it he
 - Auto mode and bypass mode are off, because in those modes Claude Code makes changes without a question to a person.
 - The read tool cannot read the settings folder of Claude Code in the home folder, because that folder can hold a sign-in.
 - Claude Code offers only the sign-in with a Claude account, because no API key enters an agent sandbox.
+
+## Amendment: the managed settings name the model by an alias
+
+The managed settings name the model alias `sonnet`, not an exact model ID. This is a recorded exception to [Pin everything](../../../principles/platform/pin-everything.md). Decided by: owner, 2026-12-26.
+
+The default model is the alias `sonnet`, not a fixed version. The model behind it can change without a change in this repository. We accept this. A person at the terminal sees the model at the start and can choose another with `/model`. No result enters main without a review. Pin a fixed model when a run must be repeatable.
+
+No record keeps the model ID that a run used. We examine this exception again at each new pin of Claude Code, and before the first run that must be repeatable.
+
+## Amendment: Claude Code starts in auto mode
+
+Source: [Claude Code in the sandbox image starts in auto mode, and a question with no person ends the ticket](https://github.com/corekraft/kore/issues/9481). Date: 2026-12-27.
+
+This amendment replaces the consequences about the start mode and about auto mode. The other consequences stand.
+
+Most of the time no person is at the screen of a sandbox. In the default mode Claude Code asks before most actions, so the work waits. Auto mode is acceptable here for three reasons. The sandbox holds no token but the sign-in of the person. It reaches only the hosts of its egress list. No result enters main without a review. One risk stays: a program in the sandbox can read the sign-in.
+
+The managed settings set `permissions.defaultMode` to `auto`. They no longer set `disableAutoMode`. Bypass mode stays forbidden by `disableBypassPermissionsMode`. The deny rules do not change.
+
+Auto mode stops the actions that its safety checks block. It runs the other actions without a question to a person. A deny rule for a file read stops only the read tool of Claude Code. It does not stop a program that opens the same file.
+
+Auto mode pauses after many blocked actions. It goes back to questions after 3 blocked actions in a row, or after 20 blocked actions in total. A question waits for a person. The relay types nothing while a question is open.
+
+The footer of auto mode is `⏵⏵ auto mode on (shift+tab to cycle)`. The relay types into an empty input line under this footer, and a test shows it. The footer text comes from the probe of Claude Code 2.1.357 in [the screen of auto mode](../../../../apps/agent-runtime/image/screens/empty-auto.txt). This change did not probe it again. A probe needs a signed-in Claude Code.

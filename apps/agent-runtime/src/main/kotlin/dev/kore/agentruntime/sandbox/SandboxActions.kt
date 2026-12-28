@@ -61,6 +61,13 @@ open class SandboxActionFailed(
     val withoutOutput: String = message,
 ) : RuntimeException(message)
 
+class ActorNotListening(
+    message: String,
+    retry: Boolean,
+    mayHaveRun: Boolean,
+    withoutOutput: String,
+) : SandboxActionFailed(message, retry = retry, mayHaveRun = mayHaveRun, withoutOutput = withoutOutput)
+
 class SandboxActionUnavailable(
     message: String = "blocked: this cluster cannot suspend or resume an agent sandbox; stop the agent sandbox instead",
 ) : RuntimeException(message)

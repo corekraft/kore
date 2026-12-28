@@ -2,7 +2,7 @@
 status: accepted
 summary: Each spawned worker gets one Grants record of its identity, with only the grant names that the provider approver approved for its suborg, and the record ends with the sandbox.
 date: 2026-12-22
-last-verified: 2026-12-23
+last-verified: 2026-12-26
 ---
 
 # ADR 0333: A worker identity is a Grants record that ends with its sandbox
@@ -26,7 +26,7 @@ This record makes three changes to the records above for workers, and each has a
 3. The grant names are the exact names that the worker asks for. The provider approver approves each name for the suborg under the approval policy of the Grants service. A Grants setting holds the approved names. The requester does not edit that setting. The Grants service refuses the whole request when it finds any name that the setting does not hold. A grant name in the secrets list is the name of the secret, such as model-key.
 4. The identity and its grants end when the sandbox ends for any reason. They also end at the end time, which is at most 24 hours after the request.
 5. Each use of a grant names one worker identity.
-6. The sandbox holds no token. The egress gateway of Agent Substrate asks the Kore credential provider for each credential, as [The credential provider lives in its own small Kotlin app that Identity owns](./0336-the-credential-provider-lives-in-its-own-small-kotlin-app-that-identity-owns.md) sets. The provider tells two workers apart by the sandbox ID in the actor SPIFFE ID of each request, which has the form `spiffe://substrate-actor.local/actor/<atespace>/sandbox-<sandboxId>`. It reads the one worker identity that holds that sandbox ID.
+6. The sandbox holds no token. The egress gateway of Agent Substrate asks the Kore credential provider for each credential. This follows [The credential provider lives in its own small Kotlin app that Identity owns](./0336-the-credential-provider-lives-in-its-own-small-kotlin-app-that-identity-owns.md). The provider tells two workers apart by the sandbox ID. The sandbox ID is in the actor SPIFFE ID of each request, which has the form `spiffe://substrate-actor.local/actor/<atespace>/sandbox-<sandboxId>`. The provider reads the one worker identity that holds that sandbox ID.
 
 ## Consequences
 
@@ -34,6 +34,20 @@ This record makes three changes to the records above for workers, and each has a
 - A refusal of a grant name carries the code `GRANT_NOT_APPROVED` and names the grant. The Problem schema gets the optional field `code`.
 - The Grants service refuses an end time more than 24 hours after the request with 400. A lost revoke ends the identity at its end time.
 - No code reads the new operations yet. No flag turns them on.
-- Not proven: that the egress gateway sets the actor SPIFFE ID from its own attestation of each sandbox. No code in `apps/credential-provider` checks it. The provider takes the sandbox ID from the request as the gateway sends it. The adoption record, [Agent runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](../../agent-runtime/decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md), states that no test showed the reach between actors with an egress policy.
-- Not proven: that a sandbox ID is unique across suborgs. The provider looks up the worker identity by sandbox ID, then refuses it when its suborg is not the suborg of the URI.
+- Not proven: that the egress gateway sets the actor SPIFFE ID from its own attestation of each sandbox. No code in `apps/credential-provider` checks it. The provider takes the sandbox ID from the request as the gateway sends it. The adoption record is [Agent runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](../../agent-runtime/decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md). It says that no test showed the reach between actors with an egress policy.
+- Proven: a sandbox ID is unique across suborgs in the Grants service. While the first identity is active, the Grants service refuses a second issue from another suborg for the same sandbox ID. The refusal is `SANDBOX_CONFLICT`, and nothing changes. The test [refuses a sandbox id that another suborg holds and keeps the first identity](../../../../apps/grants/src/test/kotlin/dev/kore/grants/worker/WorkerIdentityDatabaseTest.kt) runs on the database. The same test runs on the store in memory in [WorkerIdentityTest](../../../../apps/grants/src/test/kotlin/dev/kore/grants/worker/WorkerIdentityTest.kt).
+- Not proven for the provider: the provider still looks up the worker identity by sandbox ID alone. Then it refuses the identity when its suborg is not the suborg of the URI.
 - Not built: the Grants contract and the production routes have no read of a worker identity by sandbox ID. The Grants service has `readBySandbox`, which no production route calls. Only the test-only Grants launcher serves `GET /api/v1/worker-identities?sandboxId=`. So the provider cannot get a worker identity by sandbox ID from production Grants yet.
+
+## Refinement 2026-12-27
+
+This refinement records how the Grants routes decide who calls them. The Decision stands. This refinement adds eight points to it. The routes are in [the worker identity routes authenticate the caller](https://github.com/corekraft/kore/issues/8504).
+
+- The routes know the caller from its token. Each call sends a token of the realm platform for the audience `grants`. Grants reads the client from the claim `azp` and the suborg from the claim `kore_suborg`. The body does not name the caller. Grants refuses a body that names another requester or another suborg than the token. Reason: a caller sends its own body, so the body cannot prove who the caller is.
+- Only listed clients issue and revoke. A client must be on the list `grants.worker-identity.issuing-clients` to issue or revoke. The list is empty by default, so no client can issue until a person adds it. Reason: a client that is not listed must not create or end a worker identity.
+- A caller reads only in its own suborg. A read or a revoke of an identity of another suborg gets the same answer as an unknown id, and nothing changes. Reason: the answer does not show that the id exists.
+- A withdrawn approval ends the identity for good. At each read and each repeat, Grants checks the names of the identity against the current approvals. If an approval no longer holds, Grants stores the identity as revoked. A new approval does not restore it. Reason: the provider approver can withdraw a grant at any time. A withdrawn grant must not come back through a new approval of the same identity.
+- A token that fails its check gets 401. The caller must not send that token again, because it cannot become valid. A key set that Grants cannot read gets 503. The caller can send the call again, because the key set can come back. Reason: the caller can act on each answer only when the answer says what to do.
+- A newer process stores the revoke of an identity. Each process takes a number from a database sequence when it starts. Each identity keeps the number of the process that issued it. A process with a higher number than the issuer stores the revoke when the identity has a name that the process does not approve. Reason: the newer process holds the newer approvals.
+- An older process stores nothing. It answers 503 with the code APPROVALS_OUT_OF_DATE. The caller can send the call again. Reason: the older process cannot tell whether the name still holds, so it must not end the identity.
+- The limit: a process that starts during a rollout with the old approvals counts as newer. It can revoke a new identity, and the worker then needs a new sandbox. Reason: a process cannot tell at start which approvals are current.

@@ -11,6 +11,7 @@ export {
   externalGatewayAcmeIssuersErrors,
 } from "./acme-issuers.js";
 export { acmeDns01Values } from "./acme-dns01.js";
+export { backupAlertDataSourceHelmArgs } from "./backup-alert-datasource.js";
 export { dashboardSidecarHelmArgs } from "./dashboard-sidecar.js";
 export { keycloakOperatorProbeHelmArgs } from "./keycloak-operator-probe.js";
 export { prometheusPortalHelmArgs } from "./prometheus-memory.js";
@@ -22,6 +23,13 @@ export {
   serviceRegistrationsDirectory,
   type ServiceRecord,
 } from "./service-registrations.js";
+export {
+  environmentRecordsFolder,
+  readServiceRecord,
+  recordFolderFiles,
+  serviceRecordFiles,
+  serviceRecordPaths,
+} from "./service-record-reader.js";
 export { parseRecord } from "./yaml-record.js";
 export { loadYaml } from "./yaml-package.js";
 export { probeTargetHelmArgs } from "./probe-targets.js";
@@ -215,8 +223,7 @@ export {
   helmInstalledComponents,
   releaseOwner,
 } from "./ownership.js";
-export { managedCluster } from "./managed-cluster.js";
-export type { ManagedCluster } from "./managed-cluster.js";
+export { managedCluster, type ManagedCluster } from "./managed-cluster.js";
 export {
   committedFraction,
   cpuMillis,
@@ -246,6 +253,8 @@ export {
 export { exists } from "./files.js";
 export { platformClaimErrors } from "./platform-claims.js";
 export { serviceSloFieldFlag } from "./service-slo.js";
+export { databasePodLabel } from "./database-composition.js";
+export { meshProbeCIDR } from "./mesh-probe.js";
 export {
   checkAppRecords,
   servicesDirectory,

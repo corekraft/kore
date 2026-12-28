@@ -99,6 +99,10 @@ jobs:
           SCAN_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SCAN_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: mise run scan
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Run the scanner options spec
+        run: mise run test-integration-scanner-options
       - name: Test the image secret scan
         run: mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan
 
@@ -117,6 +121,7 @@ jobs:
       policy_static: ${{ steps.filter.outputs.policy_static }}
       tofu_static: ${{ steps.filter.outputs.tofu_static }}
       kore_unit: ${{ steps.filter.outputs.kore_unit }}
+      base_image_node_version: ${{ steps.filter.outputs.base_image_node_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -139,6 +144,7 @@ jobs:
               echo "policy_static=true"
               echo "tofu_static=true"
               echo "kore_unit=true"
+              echo "base_image_node_version=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -218,6 +224,11 @@ jobs:
             kore_unit=true
           fi
           echo "kore_unit=$kore_unit" >> "$GITHUB_OUTPUT"
+          base_image_node_version=false
+          if grep -qE '^(images/([^/]+/)*Dockerfile|infra/catalog/versions\.yaml|\.github/workflows/check\.yml)$' <<<"$changed"; then
+            base_image_node_version=true
+          fi
+          echo "base_image_node_version=$base_image_node_version" >> "$GITHUB_OUTPUT"
 
   undercurrent:
     needs: changes
@@ -497,6 +508,29 @@ jobs:
         if: needs.changes.outputs.tofu_static == 'true'
         run: mise run validate-tofu
 
+  base-image-node-version:
+    needs: changes
+    if: needs.changes.outputs.base_image_node_version == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Log the Node version of the distroless runtime image
+        run: |
+          set -eu
+          image=gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661
+          docker pull "$image"
+          version="$(docker run --rm --network none --user 65532:65532 --entrypoint /nodejs/bin/node "$image" -v)"
+          echo "Node version of $image: $version"
+          case "$version" in
+            v26.*) ;;
+            *)
+              echo "expected a Node 26 runtime from the distroless base, got '$version'; check the FROM lines in images/backstage/Dockerfile" >&2
+              exit 1
+              ;;
+          esac
+
   unit-kore:
     needs: changes
     if: needs.changes.outputs.kore_unit == 'true'
@@ -608,6 +642,7 @@ jobs:
       - static-checks
       - unit-kore
       - knowledge-base
+      - base-image-node-version
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

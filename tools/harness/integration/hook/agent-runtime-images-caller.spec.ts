@@ -11,10 +11,11 @@ afterEach(removeStepRoots);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const READ = "Read the agent-runtime-images flag from the nonprod overlay";
 const OVERLAY = "infra/environments/nonprod/environment.yaml";
-const NEW_COMMIT = "94f8283ddb8769ee027a1c56ae20532fae62dd07";
+const NEW_COMMIT = "808fdaeb29f14b7be94277515a847cb2681371bc";
 const SIGNERS_THAT_SIGN_IN_THE_LEGACY_FORM = [
   "f74adba696a53b244ebcb99276517051710a8299",
   "47edb19a16c1ffd4be0596585c826df5bdc8f787",
+  "94f8283ddb8769ee027a1c56ae20532fae62dd07",
   NEW_COMMIT,
 ];
 const SIGNERS_THAT_SCAN_THE_IMAGE = [

@@ -17,7 +17,10 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 const IMAGE = fileURLToPath(new URL("../../../../apps/agent-runtime/image/", import.meta.url));
 const FAKE_HC = `#!/bin/sh
 echo "$*" >> "$HC_LOG"
-[ "$1" != get ] || exit 1
+if [ "$1" = get ]; then
+  printf '%s' '{"error":{"hint":"see \`hc ls --all\`","kind":"not_found","message":"no terminal \\"'"$2"'\\""}}' >&2
+  exit 3
+fi
 exit 0
 `;
 

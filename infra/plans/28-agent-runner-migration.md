@@ -1,7 +1,7 @@
 ---
 status: active
-summary: The move of kore-agent-runner into the tainted agent sandbox node of kore-nonprod. This plan sets the steps of Stage 1, the spike, with its check and its way back. Stages 2 to 6 each need their own decision item first. The plan becomes active when its pull request merges.
-last-verified: 2026-12-20
+summary: The move of the lanes on kore-agent-runner into agent sandboxes, in six stages. This plan sets the steps of Stage 1, the spike, with its check and its way back. Stages 2 to 6 each need their own decision item first. kore-agent-runner does not join kore-nonprod as a node.
+last-verified: 2026-12-27
 ---
 
 # Agent Runner Migration Plan
@@ -23,6 +23,12 @@ The plan adds no code and changes no host. Its facts come from a read-only repor
 
 - Owner-main approves this plan with a comment on its pull request. The comment names the head of the pull request. owner-main 2026-12-20.
 - The status of this plan is draft until the pull request merges. On merge, the status becomes active. owner-main 2026-12-20.
+
+### The join is dropped
+
+The owner decided on 2026-12-27 that kore-agent-runner does not join kore-nonprod as a node: [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../../docs/domains/host-node/decisions/0433-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md). That record names the points that are still open.
+
+This plan had a node join in Stage 2. The join, its firewall rule, its taint, its kubelet reservation and its uninstall no longer apply. The answers of 2026-12-20 below stay as a record of the spike and of that day.
 
 ## 1. Current State of kore-agent-runner
 
@@ -54,19 +60,19 @@ The plan adds no code and changes no host. Its facts come from a read-only repor
 ### Taints
 
 - No taint exists in code and none exists on the host.
-- The accepted decision [kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](../../docs/domains/host-node/decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md) does not yet apply to the host.
+- No taint comes. [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../../docs/domains/host-node/decisions/0433-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md) drops the join.
 
 ### Kubelet reservation
 
 - No kubelet reservation for the runner exists in code.
-- The join decision item sets the reservation from measured use. See [What a Failed Join Does](#4-what-a-failed-join-does) and the join decision item.
+- No reservation comes for the join. See [The join is dropped](#the-join-is-dropped).
 
 ### Ansible role
 
 - The play "Converge the agent runner VM" in `infra/hosts/vps/epyc.yaml` runs these roles: base, sshd, hc, agents, agents-housekeeping and epyc-guest-keys.
 - The README of `infra/hosts/vps` runs the play with `ansible-playbook --diff epyc.yaml`. No mise task runs it. Plain `ansible-playbook` is the accepted route. A mise task is an optional later ticket. owner-main 2026-12-20.
 - The firewall of the runner is not in the virtual machine. It is the table `inet kore_epyc` on kore-epyc, in `infra/hosts/vps/roles/epyc-network/templates/nftables.conf.j2`. The virtual machine runs no nftables.
-- The join rule allows TCP 10250 and UDP 8472 from kore-nonprod. It exists only as a render, in `infra/hosts/vps/test/agent-join-access.nft.j2`. It is not live.
+- A rule for the dropped join allows TCP 10250 and UDP 8472 from kore-nonprod. It is behind `epyc_network_agent_node_flag`, which is off. It is not live, and a later change removes it.
 
 ### What runs on the runner
 
@@ -126,18 +132,13 @@ The canary uninstall for the spike is `k3s-uninstall.sh`. The spike installs a s
 
 **Way back:** the canary uninstall and the saved rules.
 
-### Stage 2: Dark Build and Node Join
+### Stage 2: Dark Build
 
-This plan does not set the steps of Stage 2. The join decision item sets them. owner-main 2026-12-20.
+agent-runtime starts dark behind its flags. This stage has no node join. See [The join is dropped](#the-join-is-dropped).
 
-Owner-main sets these points for Stage 2, in advance of its decision item.
+This plan does not set how agent-runtime leases capacity on kore-agent-runner. The decision item of this stage sets it.
 
-- The join rule sits behind its own flag in the epyc-network role. The rule is not live until its flag is on. owner-main 2026-12-20.
-- A failed join runs the canary uninstall. Owner-relay runs the kore-epyc play with that flag off. owner-main 2026-12-20.
-- The join is a separate step. That step sets `CANARY_K3S_UNINSTALL` to `k3s-agent-uninstall.sh`, the uninstall script that the k3s installer writes for an agent node. owner-main 2026-12-20.
-- The reservation has no number in this plan. The join decision item sets it from the measured peak use of the lanes over 24 hours. It compares that peak with the measured total of the virtual machine as available memory. This plan uses no figure from earlier drafts before that measurement. owner-main 2026-12-20.
-
-**Way back to Stage 1, from the ticket:** the flag turns off. The uninstall of the agent node removes the node. The firewall change only adds a rule, so the rule comes out. The lanes never stop.
+**Way back to Stage 1:** the flag turns off. The lanes never stop.
 
 ### Stage 3: Slice Proof
 
@@ -157,7 +158,7 @@ Stage 4 needs its own decision item first. The default candidate for the lane of
 
 **Check, from the spec:** the lane delivers a pull request from agent sandboxes only. No other lane notices the move.
 
-**Way back, from the ticket:** the lane starts its sessions on the host again. Its worktree and its checkout stay on the host until Stage 6. The reservation goes up again by the same amount.
+**Way back, from the ticket:** the lane starts its sessions on the host again. Its worktree and its checkout stay on the host until Stage 6.
 
 ### Stage 5: All Lanes Move
 
@@ -165,23 +166,19 @@ Stage 5 needs its own decision item first. Owner-main names the order of the mov
 
 **Check, from the spec:** no lane runs on the host outside an agent sandbox.
 
-**Way back, from the ticket:** one lane at a time returns to the host. The reservation goes up by the memory of that lane. The agent runtime keeps the lanes that stay.
+**Way back, from the ticket:** one lane at a time returns to the host. The agent runtime keeps the lanes that stay.
 
 ### Stage 6: The Host Is Clean
 
 Stage 6 needs its own decision item first. Owner-main 2026-12-20 set the cleanup rule for it. A step removes only what it names. Before each removal, the step bundles the unpushed work of that worktree. The details go in the Stage 6 item.
 
-**Check, from the spec:** the runner holds no worktree, no checkout and no bare agent tooling. The runner has no kubelet reservation.
+**Check, from the spec:** the runner holds no worktree, no checkout and no bare agent tooling.
 
 **Way back, from the ticket:** Ansible from git rebuilds the host tooling. Each lane returns to the host from git. The data of each session is in the archive.
 
-## 4. What a Failed Join Does
+## 4. The Failed Join
 
-The ticket states the rule. The join stops itself, and the lanes keep running. The Stage 2 decision item names the mechanism that stops the join. Owner-main 2026-12-20 answered these points under [Stage 2: Dark Build and Node Join](#stage-2-dark-build-and-node-join).
-
-- The join rule sits behind its own flag. A failed join runs the canary uninstall. Owner-relay runs the kore-epyc play with that flag off.
-
-**Check after a failed join:** the node is absent from kore-nonprod. The rule is absent from the firewall of kore-epyc. The lane terminals are still listed. The canary check passes.
+This part gave the way back from a failed join. No join runs, so it no longer applies. See [The join is dropped](#the-join-is-dropped).
 
 ## 5. What Stops the Agent Lanes, and for How Long
 
@@ -294,7 +291,7 @@ Three more groups exist at the snapshot. Node wrapper processes use 3.36 GiB acr
 
 Snapshot totals at 04:21:45Z: the host has 58.84 GiB in total. It uses 23.59 GiB, has 5.99 GiB free and has 35.24 GiB available. It has no swap.
 
-This plan gives no kubelet reservation number. The join decision item sets the reservation from measured peak use. See [Stage 2: Dark Build and Node Join](#stage-2-dark-build-and-node-join). owner-main 2026-12-20.
+The join is dropped, so this plan needs no reservation number for it. See [The join is dropped](#the-join-is-dropped).
 
 ## 10. The Spike Start
 
@@ -320,7 +317,7 @@ Owner-main answered each open point and each conflict on 2026-12-20. Each answer
 - **The spike ends with standalone k3s removed.** Owner-main confirmed it. owner-main 2026-12-20.
 - **Host or virtual machine.** "The host" means the virtual machine kore-agent-runner. owner-main 2026-12-20.
 - **The uninstall script of the spike.** The spike uses `k3s-uninstall.sh`, the current default of the canary. owner-main 2026-12-20.
-- **The uninstall script of the join.** The join sets `CANARY_K3S_UNINSTALL` to `k3s-agent-uninstall.sh` in its own step. No ticket changes the canary default. owner-main 2026-12-20.
+- **The uninstall script of the join (dropped on 2026-12-27).** The join sets `CANARY_K3S_UNINSTALL` to `k3s-agent-uninstall.sh` in its own step. No ticket changes the canary default. owner-main 2026-12-20.
 - **The uninstall check.** Right after each install, the canary checks that its uninstall script exists and can run. If the script is missing, the canary fails before anything else. owner-main 2026-12-20.
 - **The snapshot folder.** `/var/lib/kore/canary-snapshot` on the virtual machine. It is root-owned, with mode 0700. Ansible from git creates it in the step before the spike. `CANARY_SNAPSHOT_DIR` points there. owner-main 2026-12-20.
 - **The spike ticket.** The spike ticket is [spike(agent-runtime): answer the seven questions of the spike on standalone k3s on kore-agent-runner](https://github.com/corekraft/kore/issues/7335). The ticket [feat(agent-runtime): start the apps/agent-runtime Kotlin service dark behind the flag agent-runtime.sandbox-api](https://github.com/corekraft/kore/issues/7336) is Stage 2 work. owner-main 2026-12-20.
@@ -330,8 +327,8 @@ Owner-main answered each open point and each conflict on 2026-12-20. Each answer
 - **The Ansible runs.** Owner-relay runs `epyc.yaml` from git, in check mode with `--diff` first. It posts the diff on the ticket of this plan. Then it runs the real run. Plain `ansible-playbook` is the accepted route. owner-main 2026-12-20.
 - **The firewall play.** Owner-relay runs the kore-epyc play with `ansible-playbook`. A mise task is an optional later ticket. owner-main 2026-12-20.
 - **The spike check.** Owner-relay has no part in it. The spike session runs the check of step 2 and posts server lines only, never credentials. owner-main 2026-12-20.
-- **The failed join.** The join rule sits behind its own flag in the epyc-network role. A failed join runs the canary uninstall. Owner-relay runs the kore-epyc play with that flag off. The join decision item shows both renders. owner-main 2026-12-20.
-- **The reservation.** This plan gives no number. The join decision item sets it. It uses the measured peak use of the lanes over 24 hours. It compares that peak with the measured total of the virtual machine, as available memory. owner-main 2026-12-20.
+- **The failed join (dropped on 2026-12-27).** The join rule sits behind its own flag in the epyc-network role. A failed join runs the canary uninstall. Owner-relay runs the kore-epyc play with that flag off. The join decision item shows both renders. owner-main 2026-12-20.
+- **The reservation (dropped on 2026-12-27).** This plan gives no number. The join decision item sets it. It uses the measured peak use of the lanes over 24 hours. It compares that peak with the measured total of the virtual machine, as available memory. owner-main 2026-12-20.
 - **The host sessions of the moved lane.** The moved lane cuts over at a quiet point. Its host sessions end their turn and stop. Its lead starts again in a sandbox. Stage 4 names it. owner-main 2026-12-20.
 - **Stage 6 and the worktrees.** Stage 6 follows the cleanup rule. A step removes only what it names. Before each removal, the step bundles the unpushed work of the worktree. owner-main 2026-12-20.
 - **The ledger.** The ledger stays in the main checkout on the runner until the Stage 2 decision item moves it. owner-main 2026-12-20.
@@ -343,5 +340,4 @@ Owner-main answered each open point and each conflict on 2026-12-20. Each answer
 ### Points still open
 
 - **The stop time.** No measured number exists yet. The measurement in [The stop time](#the-stop-time) sets it.
-- **The reservation.** No number exists yet. The join decision item sets it.
-- **The mechanism of a failed join.** The Stage 2 decision item names the mechanism.
+- **The lease.** How agent-runtime leases capacity on kore-agent-runner is open. [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../../docs/domains/host-node/decisions/0433-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md) lists the points.

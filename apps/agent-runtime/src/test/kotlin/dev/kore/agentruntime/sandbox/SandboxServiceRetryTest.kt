@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.settings.SandboxSize
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -9,6 +10,8 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SandboxServiceRetryTest {
@@ -46,6 +49,11 @@ class SandboxServiceRetryTest {
             creates++
             return inner.create(spec, holder, startedAt)
         }
+    }
+
+    private class TemplateSizedCluster(private val inner: SandboxCluster) : SandboxCluster by inner {
+        override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =
+            inner.create(spec.copy(size = SandboxSize(spec.size.name, 8, 16)), holder, startedAt)
     }
 
     private val cluster = RecordingCluster(FakeSandboxCluster())
@@ -96,6 +104,56 @@ class SandboxServiceRetryTest {
         assertEquals("session-1", repeat.holder)
         assertEquals(first, repeat)
         assertEquals(1, cluster.creates)
+    }
+
+    @Test
+    fun `with the compare on, a repeat that changes the lane is a conflict naming the lane, and creates nothing`() {
+        service.start(request(requestKey = "key-a"))
+        val created = cluster.creates
+
+        val refused = assertThrows(RequestKeyChanged::class.java) {
+            service.startReporting(request(requestKey = "key-a").copy(lane = "agent-runtime-a7"), compareFields = { true })
+        }
+
+        assertEquals("lane", refused.field)
+        assertEquals(created, cluster.creates)
+    }
+
+    @Test
+    fun `with the compare on, a repeat that changes the lane gives the stored view to a caller who cannot see it`() {
+        val first = service.start(request(requestKey = "key-a"))
+
+        val repeat = service.startReporting(
+            request(requestKey = "key-a").copy(lane = "agent-runtime-a7"),
+            compareFields = { true },
+            canSee = { false },
+        )
+
+        assertTrue(repeat.replayed)
+        assertEquals(first, repeat.view)
+        assertEquals(1, cluster.creates)
+    }
+
+    @Test
+    fun `with the compare off, a repeat that changes the lane gives the stored view and creates nothing`() {
+        val first = service.start(request(requestKey = "key-a"))
+
+        val repeat = service.startReporting(request(requestKey = "key-a").copy(lane = "agent-runtime-a7"))
+
+        assertTrue(repeat.replayed)
+        assertEquals(first, repeat.view)
+        assertEquals(1, cluster.creates)
+    }
+
+    @Test
+    fun `with the compare on, an equal repeat replays the stored view when the cluster stores the template numbers`() {
+        val templated = SandboxService(TemplateSizedCluster(FakeSandboxCluster()), settings, clock, CountingIds())
+        val first = templated.start(request(requestKey = "key-a"))
+
+        val repeat = templated.startReporting(request(requestKey = "key-a"), compareFields = { true })
+
+        assertTrue(repeat.replayed)
+        assertEquals(first, repeat.view)
     }
 
     @Test

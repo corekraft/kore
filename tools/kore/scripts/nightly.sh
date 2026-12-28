@@ -140,6 +140,26 @@ create_scratch_overlay() {
   [ ! -e "$scratch_dir" ] || fail_setup "$scratch_dir already exists; the nightly will not delete a directory it did not create. Remove it (and any cluster $cluster) by hand, then rerun"
   cp -R infra/environments/local "$scratch_dir" || fail_setup "could not copy the local overlay to $scratch_dir"
   overlay_created=1
+  local policy="$scratch_dir/values/image-policy.yaml" policy_error
+  policy_error="$("${node_cmd[@]}" -e '
+    const fs = require("fs");
+    const file = process.argv[1];
+    let policy;
+    try {
+      policy = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch (error) {
+      console.error(`${file} is not JSON: ${error.message}. Write infra/environments/local/values/image-policy.yaml as JSON, then rerun`);
+      process.exit(1);
+    }
+    if (!Object.hasOwn(policy, "appSigners")) {
+      console.error(`${file} has no appSigners key to remove; it is a copy of infra/environments/local/values/image-policy.yaml, which must keep appSigners for the local environment`);
+      process.exit(1);
+    }
+    delete policy.appSigners;
+    fs.writeFileSync(file, `${JSON.stringify(policy, null, 2)}\n`);
+  ' "$policy" 2>&1)" || fail_setup "could not remove appSigners from $policy: $policy_error"
+  ! grep -qF '"appSigners"' "$policy" ||
+    fail_setup "$policy still holds appSigners after the removal, so the scratch overlay would keep a setting that only the local environment reads. Check that $policy is writable, then rerun"
   if exclude="$(git rev-parse --git-path info/exclude 2>/dev/null)"; then
     grep -qxF "/$scratch_dir/" "$exclude" 2>/dev/null || echo "/$scratch_dir/" >>"$exclude"
   fi
@@ -267,7 +287,7 @@ elif ! suites="$(bash -c "$discover_cmd")"; then
   exit 1
 fi
 destructive_suites=(test:live:signer test:live:lifecycle)
-excluded_suites=(test:live:footprint test:live:golden-path-load test:live:golden-path-rollout test:live:golden-path-k3s-restart test:live:delivery-stage test:live:alert-delivery test:live:golden-path-signin test:live:golden-path-token test:live:backstage-delivery test:live:external-dns test:live:suborg-openbao test:live:canary test:live:argocd-registry-trust)
+excluded_suites=(test:live:footprint test:live:golden-path-load test:live:golden-path-rollout test:live:golden-path-k3s-restart test:live:delivery-stage test:live:alert-delivery test:live:golden-path-signin test:live:golden-path-token test:live:backstage-delivery test:live:external-dns test:live:suborg-openbao test:live:canary test:live:argocd-registry-trust test:live:secrets-api)
 suites_all="$suites"
 for excluded in "${excluded_suites[@]}"; do
   if printf '%s\n' "$suites_all" | grep -qxF "$excluded"; then
@@ -293,6 +313,7 @@ if ! run_stage "fetch the newest main chart lock" "${kore_cmd[@]}" local fetch-l
   exit 1
 fi
 locks=(--platform-chart-lock "$chart_lock" --platform-template-lock "$template_lock")
+export KORE_PLATFORM_CHART_LOCK="$chart_lock" KORE_PLATFORM_TEMPLATE_LOCK="$template_lock"
 
 run_stage "clean start: purge any old profile" "${kore_cmd[@]}" local down --environment "$environment" --prune --purge-data
 if run_stage "clean local up" "${kore_cmd[@]}" local up --environment "$environment" "${locks[@]}" &&

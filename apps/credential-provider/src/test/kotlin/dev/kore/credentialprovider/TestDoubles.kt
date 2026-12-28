@@ -16,12 +16,13 @@ internal fun identity(
     suborg: String = "acme",
     secretNames: Set<String> = setOf("payments"),
     endsAt: Instant = NOW.plusSeconds(3600),
+    state: IdentityState = IdentityState.ACTIVE,
 ) = WorkerIdentity(
     workerIdentityId = "worker-$sandboxId",
     suborg = suborg,
     secretNames = secretNames,
     endsAt = endsAt,
-    revoked = false,
+    state = state,
 )
 
 internal fun freshSecret(): String = "value-${UUID.randomUUID()}"
@@ -30,13 +31,16 @@ internal class FakeGrants(vararg identities: Pair<String, WorkerIdentity>) : Wor
     val identities = mutableMapOf(*identities)
     var failure: RuntimeException? = null
 
-    override fun findBySandbox(sandboxId: String): WorkerIdentity? {
+    val asked = mutableListOf<String>()
+
+    override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity? {
+        asked += sandboxId
         failure?.let { throw it }
         return identities[sandboxId]
     }
 
     fun revoke(sandboxId: String) {
-        identities[sandboxId] = identities.getValue(sandboxId).copy(revoked = true)
+        identities[sandboxId] = identities.getValue(sandboxId).copy(state = IdentityState.REVOKED)
     }
 }
 
@@ -44,7 +48,7 @@ internal class FakeStore(private val values: Map<Pair<String, String>, ByteArray
     val reads = mutableListOf<Pair<String, String>>()
     var failure: RuntimeException? = null
 
-    override fun read(suborg: String, grantName: String): ByteArray? {
+    override fun read(suborg: String, grantName: String, deadline: Deadline): ByteArray? {
         reads += suborg to grantName
         failure?.let { throw it }
         return values[suborg to grantName]

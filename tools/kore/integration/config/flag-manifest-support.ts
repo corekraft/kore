@@ -3,6 +3,7 @@ import type { Repository } from "../../src/config/index.js";
 
 export const vpsAppliedFlags = [
   "agent-runtime-images",
+  "secret-reference-kind",
   "agentgateway-mesh-enrollment",
   "autoscaling-defaults",
   "gateway-class-change-release",
@@ -74,6 +75,7 @@ export const vpsAppliedFlags = [
   "golden-path-image-digest-env",
   "golden-path-app-images",
   "golden-path-external-frontend",
+  "golden-path-ingress-limit",
   "app-delivery",
   "app-image-trust",
   "shadow-migration",

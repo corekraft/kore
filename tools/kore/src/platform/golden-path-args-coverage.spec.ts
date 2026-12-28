@@ -24,6 +24,7 @@ const settings: Record<
     templateImages: { "static-frontend": { image: "ghcr.io/o/fe", digest } },
   },
   appImages: { appImages: { auth: { frontend: "fe", bff: "bff" } } },
+  componentDeclarations: { componentDeclarations: true },
   claimedNames: { claimedNames: { auth: ["auth"] } },
   ingress: {
     ingress: { platformDomain: "other.internal", gatewayClassName: "istio" },
@@ -38,6 +39,7 @@ const settings: Record<
     },
   },
   goldenPathExternalFrontend: { goldenPathExternalFrontend: true },
+  goldenPathIngressLimit: { goldenPathIngressLimit: true },
   goldenPathSessionClaimPruneGuard: { goldenPathSessionClaimPruneGuard: true },
   sharedGateway: { sharedGateway: true },
   templateAdmission: { templateAdmission: true },
@@ -52,11 +54,15 @@ const settings: Record<
   migrationHook: { migrationHook: true },
   dynamicDdlCredential: { dynamicDdlCredential: true },
   undercurrentDelivery: { undercurrentDelivery: true },
+  heldServices: { heldServices: ["lanes"] },
   appDelivery: { appDelivery: true },
   appImageGhcrPull: { appImageGhcrPull: true },
   registryAddress: { registryAddress: "registry.kore.internal:5000" },
   autoscaling: { autoscaling: true },
   serviceRecords: { serviceRecords: true },
+  environmentRecordsPath: {
+    environmentRecordsPath: "infra/environments/nonprod/records",
+  },
   suborgTenancy: { suborgTenancy: true },
   signin: { signin: { issuerUri: "https://issuer.kore.internal" } },
   preview: {

@@ -2,11 +2,13 @@ import {
   appDeliveryFlag,
   autoscalingFlag,
   committedEnvironment,
+  databasePodLabel,
   gatewayClassName,
   helmInstalledComponents,
   internalDomain,
   internalGateway,
   keycloakHostname,
+  meshProbeCIDR,
   organizationServiceApisFlag,
   platformArgocdDeliveryFlag,
   platformPlan,
@@ -20,16 +22,18 @@ import type { Runner } from "../runtime/index.js";
 import {
   appImageGhcrPullValues,
   appImageValues,
+  componentDeclarationValues,
   composeAppImageLock,
 } from "./golden-path-delivery-app-references.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import {
   derivedValues,
+  environmentRecordsValues,
   followRevisionValues,
   migrationHookValues,
   recordOrganizationHostValues,
 } from "./golden-path-delivery-derived.js";
-import { undercurrentDeliveryValues } from "./golden-path-delivery-undercurrent.js";
+import { serviceRecordGateValues } from "./golden-path-delivery-records.js";
 import { lockedTemplateImages } from "./golden-path-delivery-template-images.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 
@@ -178,12 +182,43 @@ function listenerIngressValues(repository: Repository) {
   };
 }
 
+function databaseOperatorValues(repository: Repository): {
+  databaseOperator?: { namespace: string; podLabel: string };
+} {
+  if (repository.environment.features?.["golden-path-ingress-limit"] !== true) {
+    return {};
+  }
+  const operator = repository.catalog.components.find(
+    (component) => component.name === "cloudnative-pg",
+  );
+  if (operator === undefined) {
+    throw new Error(
+      "the component catalog has no cloudnative-pg entry, so golden-path-ingress-limit cannot name the database operator namespace; add cloudnative-pg to infra/catalog/components.yaml, or turn golden-path-ingress-limit off",
+    );
+  }
+  return {
+    databaseOperator: {
+      namespace: operator.namespace,
+      podLabel: databasePodLabel,
+    },
+  };
+}
+
+function meshProbeValues(repository: Repository): { meshProbeCIDR?: string } {
+  if (repository.environment.features?.["golden-path-ingress-limit"] !== true) {
+    return {};
+  }
+  return { meshProbeCIDR };
+}
+
 function ingressValues(repository: Repository) {
   return {
     platformDomain: platformPlan(repository.environment).domain,
     gatewayClassName: gatewayClassName(repository.environment),
     ...recordOrganizationHostValues(repository.environment),
     ...listenerIngressValues(repository),
+    ...databaseOperatorValues(repository),
+    ...meshProbeValues(repository),
   };
 }
 
@@ -203,6 +238,9 @@ function workloadFlagValues(repository: Repository) {
     ...(repository.environment.features?.["golden-path-external-frontend"] ===
     true
       ? { goldenPathExternalFrontend: true }
+      : {}),
+    ...(repository.environment.features?.["golden-path-ingress-limit"] === true
+      ? { goldenPathIngressLimit: true }
       : {}),
     ...(repository.environment.features?.["golden-path-follow-main"] === true
       ? { followMain: true }
@@ -241,6 +279,7 @@ export async function composeGoldenPathDelivery(
       environment: committedEnvironment(repository.environment),
       templateImages: templates,
       ...appImageValues(appImageLock),
+      ...componentDeclarationValues(repository),
       ingress: ingressValues(repository),
       ...serviceListenerSetsValues(repository),
       sharedGateway:
@@ -253,7 +292,8 @@ export async function composeGoldenPathDelivery(
       ...followRevisionValues(repository),
       ...migrationHookValues(repository),
       ...dynamicDdlCredentialValues(repository),
-      ...(await undercurrentDeliveryValues(repository)),
+      ...(await serviceRecordGateValues(repository)),
+      ...environmentRecordsValues(repository.environment),
       ...appDeliveryValues(repository),
       ...appImageGhcrPullValues(repository),
       ...suborgTenancyValues(repository),

@@ -267,7 +267,7 @@ describe("harness judge expand-proof is refused while its flag is off", () => {
     const { context, run, stderr } = contextOf("42");
 
     expect(await command?.run(context)).toBe(FAILED);
-    expect(localFlagOn).toHaveBeenCalledWith(undefined, MAIN, FLAG);
+    expect(localFlagOn).toHaveBeenCalledWith(context.deps.fs, MAIN, FLAG);
     expect(stderr).toHaveBeenCalledExactlyOnceWith(
       "The judge-expand-proof flag is off in the local overlay, so no expand proof was posted. Turn it on after its local outcome is recorded, with `harness flag activate`.\n",
     );

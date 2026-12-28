@@ -146,6 +146,16 @@
         "expirationSeconds": { "type": "integer" }
       }
     },
+    "registration": {
+      "description": "Opt-in, absent by default: the BFF gets the settings of the registration route of the Undercurrent server. Its variables are UNDERCURRENT_REGISTRATION_*, which only that server reads, so this value does nothing for another service. Each variable is set only when its key is set, so an unset key leaves its variable out and the server refuses until it is given. With keySetUrl set, the BFF also mounts the cluster CA from kube-root-ca.crt and a projected ServiceAccount token of the account the pod runs as, read-only, which the key set fetch uses: the service's own account with serviceIdentity, otherwise the namespace's default account. With no registration value, every render is unchanged.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issuer": { "type": "string" },
+        "keySetUrl": { "type": "string" },
+        "subjects": { "type": "string" }
+      }
+    },
     "bffSharedSession": {
       "description": "Set by the golden-path ApplicationSet only while golden-path-bff-shared-session is on (ADR 0184). Then the signed-in BFF keeps its session in the claimed PostgreSQL database, renders two replicas or its autoscaler, and drops the single-replica label; off, every render is unchanged.",
       "type": "boolean"
@@ -209,7 +219,12 @@
               "type": "array",
               "items": { "type": "string", "minLength": 1 }
             },
-            "activeDeadlineSeconds": { "type": "integer", "minimum": 1 }
+            "activeDeadlineSeconds": { "type": "integer", "minimum": 1 },
+            "image": {
+              "description": "The kore-backup image the request hook runs, pinned by digest as name@sha256:<64 hex characters>. Empty by default; while backup-request-hook is on, an empty value refuses the render and names this value.",
+              "type": "string",
+              "pattern": "^$|^[a-z0-9][a-z0-9._/-]*@sha256:[0-9a-f]{64}$"
+            }
           }
         },
         "shadow": {
@@ -249,7 +264,7 @@
       }
     },
     "features": {
-      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged. golden-path-external-frontend reads externalFrontend; off, every render is unchanged.",
+      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged. golden-path-external-frontend reads externalFrontend; off, every render is unchanged. golden-path-ingress-limit renders two NetworkPolicies in the release namespace: one admits its own pods, the gateways named in ingress (ingress.sharedGateway and its externalParent while service-listener-sets is off, ingress.internalGateway and ingress.externalGateway while it is on), the database operator namespace in ingress.databaseOperator and the mesh probe address, and the other admits only kore-backup on TCP 5432 to the pods that carry the label in ingress.databaseOperator.podLabel; off, every render is unchanged.",
       "type": "object",
       "additionalProperties": { "type": "boolean" }
     },
@@ -275,6 +290,10 @@
           }
         }
       }
+    },
+    "hasFrontend": {
+      "description": "Set by the golden-path ApplicationSet from the Service record's spec.components, and only while the delivery has componentDeclarations on. true: the record declares a frontend, so frontend.image is required. false: the record declares a bff and no frontend, so frontend.image must be absent, every path routes to the bff, and externalFrontend must be absent. Absent: the render is as before.",
+      "type": "boolean"
     },
     "externalFrontend": {
       "description": "Declared by a service whose frontend is hosted outside the cluster, the escape hatch of static frontends served in the cluster as signed images. Read only while golden-path-external-frontend is on; off, the key is ignored and every render is unchanged. The declaration needs bff. With it the chart renders the BFF alone, with no frontend workload, even when the delivery sets frontend.image, and carries reason on the BFF as an annotation; reason must be a non-blank string saying why the frontend is outside the cluster. Absent, the frontend renders in the cluster as before.",
@@ -304,7 +323,7 @@
           "minLength": 1
         },
         "sharedGateway": {
-          "description": "Set by the ApplicationSet only while platform-shared-gateway is on (ADR 0133): the shared platform Gateway and the organization's domain its wildcard listener serves, or the platform domain while suborg-gateway-listeners is on and service-listener-sets is off. A host under that domain also gets a route on it; any other host does not.",
+          "description": "Set by the ApplicationSet only while platform-shared-gateway is on (ADR 0133): the shared platform Gateway and the organization's domain its wildcard listener serves, or the platform domain while suborg-gateway-listeners is on and service-listener-sets is off. A host under that domain also gets a route on it; any other host does not. While golden-path-ingress-limit is on and service-listener-sets is off, its name and namespace, and those of externalParent when it is set, are the gateways the service's NetworkPolicy admits, and the render is refused without a name and namespace.",
           "type": "object",
           "required": ["name", "namespace", "domain"],
           "additionalProperties": false,
@@ -328,6 +347,20 @@
               }
             }
           }
+        },
+        "databaseOperator": {
+          "description": "Set by the ApplicationSet only while golden-path-ingress-limit is on: the namespace of the database operator, which the first NetworkPolicy admits, and the label that names the cluster of each database pod, which the second NetworkPolicy selects. The render is refused without either.",
+          "type": "object",
+          "required": ["namespace", "podLabel"],
+          "additionalProperties": false,
+          "properties": {
+            "namespace": { "type": "string" },
+            "podLabel": { "type": "string" }
+          }
+        },
+        "meshProbeCIDR": {
+          "description": "The source address of the health probes of the mesh, as a CIDR. Set by the ApplicationSet only while golden-path-ingress-limit is on. The first NetworkPolicy admits it for every pod. Without a value, the policy admits no probe address.",
+          "type": "string"
         },
         "gateway": {
           "description": "The service record's gateway, read only while service-listener-sets is on: internal parents the route on the internal Gateway and its suborg's internal ListenerSet; external also parents it on each public name's ListenerSet.",
@@ -357,7 +390,7 @@
           }
         },
         "internalGateway": {
-          "description": "The internal platform Gateway the route is parented on, read only while service-listener-sets is on.",
+          "description": "The internal platform Gateway the route is parented on, read only while service-listener-sets is on. While golden-path-ingress-limit and service-listener-sets are both on, its name and namespace are also the internal Gateway the service's NetworkPolicy admits.",
           "type": "object",
           "required": ["name", "namespace"],
           "additionalProperties": false,
@@ -372,7 +405,7 @@
           }
         },
         "externalGateway": {
-          "description": "The external platform Gateway, read only while service-listener-sets is on: each public name's ListenerSet attaches to it. A route parents on the ListenerSets, not on this Gateway, which has no https listener.",
+          "description": "The external platform Gateway, read only while service-listener-sets is on: each public name's ListenerSet attaches to it. A route parents on the ListenerSets, not on this Gateway, which has no https listener. While golden-path-ingress-limit and service-listener-sets are both on, its name and namespace are also admitted by the service's NetworkPolicy.",
           "type": "object",
           "required": ["name", "namespace"],
           "additionalProperties": false,

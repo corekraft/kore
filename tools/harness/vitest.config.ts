@@ -26,6 +26,7 @@ export default defineConfig({
         ? configDefaults.reporters
         : [...configDefaults.reporters, blobReporterOf(shard)],
       workers,
+      shard,
     ),
     projects: [
       {

@@ -98,7 +98,7 @@ it("runs both packages' tiers from one local command", () => {
   const mise = readFileSync(join(repo, ".mise.toml"), "utf8");
 
   expect(mise).toMatch(
-    /\[tasks\.test-integration\]\n(?:.*\n)*?run = \["npm --prefix tools\/kore run test:integration", "mise run test-integration-harness"\]/,
+    /\[tasks\.test-integration\]\n(?:.*\n)*?run = \["mise run test-integration-kore", "mise run test-integration-harness"\]/,
   );
 });
 
@@ -106,7 +106,7 @@ it("runs each package's tier from its own task, so the merge check can run the t
   const mise = readFileSync(join(repo, ".mise.toml"), "utf8");
 
   expect(mise).toMatch(
-    /\[tasks\.test-integration-kore\]\n(?:.*\n)*?run = "npm --prefix tools\/kore run test:integration"\n/,
+    /\[tasks\.test-integration-kore\]\n(?:.*\n)*?run = "mise install trufflehog && mise exec -- npm --prefix tools\/kore run test:integration"\n/,
   );
   expect(mise).toMatch(
     /\[tasks\.test-integration-harness\]\n(?:.*\n)*?run = "mise install yq && mise exec -- npm --prefix tools\/harness run test:integration"\n/,

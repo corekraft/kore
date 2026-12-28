@@ -13,7 +13,12 @@ object ClaudeCredentialForms {
 
     private val form = Regex(forms.joinToString("|"))
 
-    fun foundIn(content: ByteArray): Boolean = redact(content).hits > 0
+    private val marks = listOf(prefix, "claudeAiOauth", "accessToken", "refreshToken")
+
+    fun foundIn(content: ByteArray): Boolean {
+        val text = content.toString(Charsets.ISO_8859_1)
+        return marks.any { it in text } && form.containsMatchIn(text)
+    }
 
     fun redact(content: ByteArray): Redaction {
         var hits = 0

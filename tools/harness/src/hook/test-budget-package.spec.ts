@@ -40,7 +40,7 @@ describe("harness hook test-budget: package run", () => {
     const { code, err } = await run(world, slowRun, {}, 121_300);
     expect(code).toBe(1);
     expect(err).toBe(
-      "test-budget: the tools/kore unit run took 121300 ms, 1300 ms over the 120000 ms package budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (ADR 0098)\n",
+      "test-budget: the tools/kore unit run took 121300 ms, 1300 ms over the 120000 ms package budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (unit tests mock everything outside the unit)\n",
     );
   });
 
@@ -66,9 +66,13 @@ describe("harness hook test-budget: package run", () => {
 describe("harness hook test-budget: the harness package's own limit", () => {
   const HARNESS_SRC = `${ROOT}/tools/harness/src`;
 
-  async function runHarness(runMs: number) {
+  async function runHarness(
+    runMs: number,
+    shard?: { index: number; count: number },
+  ) {
     const report = JSON.stringify({
       runMs,
+      ...(shard === undefined ? {} : { shard }),
       files: [
         {
           name: `${HARNESS_SRC}/hook/io.spec.ts`,
@@ -104,11 +108,25 @@ describe("harness hook test-budget: the harness package's own limit", () => {
     expect(err).toBe("");
   });
 
+  it("passes a shard of the harness run at 149 seconds, under the 150 second shard limit", async () => {
+    const { code, err } = await runHarness(149_000, { index: 1, count: 2 });
+    expect(code).toBe(0);
+    expect(err).toBe("");
+  });
+
+  it("fails a harness shard over 150 seconds, although the whole run may take 240", async () => {
+    const { code, err } = await runHarness(151_300, { index: 2, count: 2 });
+    expect(code).toBe(1);
+    expect(err).toBe(
+      "test-budget: the tools/harness unit run of shard 2/2 took 151300 ms, 1300 ms over the 150000 ms shard budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (unit tests mock everything outside the unit)\n",
+    );
+  });
+
   it("fails a harness run over 240 seconds once every list is empty", async () => {
     const { code, err } = await runHarness(241_300);
     expect(code).toBe(1);
     expect(err).toBe(
-      "test-budget: the tools/harness unit run took 241300 ms, 1300 ms over the 240000 ms package budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (ADR 0098)\n",
+      "test-budget: the tools/harness unit run took 241300 ms, 1300 ms over the 240000 ms package budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (unit tests mock everything outside the unit)\n",
     );
   });
 });
@@ -166,7 +184,7 @@ describe("harness hook test-budget: missing and header-only lists", () => {
     );
     expect(code).toBe(1);
     expect(err).toBe(
-      "test-budget: the tools/kore unit run took 121300 ms, 1300 ms over the 120000 ms package budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (ADR 0098)\n",
+      "test-budget: the tools/kore unit run took 121300 ms, 1300 ms over the 120000 ms package budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (unit tests mock everything outside the unit)\n",
     );
   });
 });

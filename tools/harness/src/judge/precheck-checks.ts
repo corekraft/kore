@@ -9,6 +9,7 @@ import {
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { integrationGateOn } from "./integration-check.js";
 import { lightHeadsOf, withLightReview } from "./light-review.js";
+import { ignoredVerdictLine, trustOf } from "./trusted-comments.js";
 import { lightFields, type LightFields } from "./precheck-light.js";
 import { withManifestSides, type Pattern } from "./precheck-pattern.js";
 import { apiFor, readDiff } from "./pr-read.js";
@@ -70,7 +71,19 @@ export async function gatheredOf(read: GatherRead): Promise<Gathered> {
           carry,
         )
       : [view.headSha];
-  const base = withLightReview(gathered, view, light.light === true, heads);
+  const trust =
+    light.light === true ? await trustOf(context.deps.fs, root) : undefined;
+  const left = ignoredVerdictLine(view.comments, trust, pr);
+  if (left !== undefined) {
+    context.deps.stderr(`${left}\n`);
+  }
+  const base = withLightReview(
+    gathered,
+    view,
+    light.light === true,
+    heads,
+    trust,
+  );
   const serviceFlagKey = await serviceFlagKeyOf(api, repo, view, files);
   return {
     api,

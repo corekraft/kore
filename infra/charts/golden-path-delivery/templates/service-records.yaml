@@ -14,19 +14,27 @@ spec:
     directory:
       recurse: false
       include: "*.json"
-{{- if .Values.undercurrentDelivery }}
-      exclude: "*.release.json"
-{{- else }}
-      exclude: "{*.release.json,undercurrent.json}"
-{{- end }}
 {{- else }}
     path: {{ .Values.recordsPath | quote }}
     directory:
       recurse: false
       include: "*.yaml"
-{{- if not .Values.undercurrentDelivery }}
-      exclude: "undercurrent.yaml"
 {{- end }}
+{{- $held := .Values.heldServices | default list }}
+{{- if not .Values.undercurrentDelivery }}
+{{- $held = append $held "undercurrent" }}
+{{- end }}
+{{- $suffix := ".yaml" }}
+{{- $patterns := list }}
+{{- if .Values.suborgTenancy }}
+{{- $suffix = ".json" }}
+{{- $patterns = list "*.release.json" }}
+{{- end }}
+{{- range $held }}
+{{- $patterns = append $patterns (printf "%s%s" . $suffix) }}
+{{- end }}
+{{- if $patterns }}
+      exclude: {{ if eq (len $patterns) 1 }}{{ index $patterns 0 | quote }}{{ else }}{{ printf "{%s}" (join "," $patterns) | quote }}{{ end }}
 {{- end }}
   destination:
     server: https://kubernetes.default.svc
@@ -34,4 +42,38 @@ spec:
     automated:
       prune: false
       selfHeal: true
+{{- if .Values.environmentRecordsPath }}
+{{- $stageHeld := .Values.heldServices | default list }}
+{{- if not .Values.undercurrentDelivery }}
+{{- $stageHeld = append $stageHeld "undercurrent" }}
+{{- end }}
+{{- $stageExclude := list }}
+{{- range $stageHeld }}
+{{- $stageExclude = append $stageExclude (printf "%s.yaml" .) }}
+{{- end }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: environment-service-records
+  namespace: {{ .Values.namespace }}
+spec:
+  project: {{ .Values.project | quote }}
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.revision | quote }}
+    path: {{ .Values.environmentRecordsPath | quote }}
+    directory:
+      recurse: false
+      include: "*.yaml"
+{{- if $stageExclude }}
+      exclude: {{ if eq (len $stageExclude) 1 }}{{ index $stageExclude 0 | quote }}{{ else }}{{ printf "{%s}" (join "," $stageExclude) | quote }}{{ end }}
+{{- end }}
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+{{- end }}
 {{- end }}

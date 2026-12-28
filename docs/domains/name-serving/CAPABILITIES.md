@@ -168,7 +168,9 @@ waits until the Certificate is Ready and its Secret holds `tls.crt` and
 `tls.key`, and prints neither. `kore-platform-config` depends on `kore-local-tls`
 in the catalog, so the Gateway is created only after its certificate exists.
 The opt-in proof (`npm run test:live:gateway`, `gateway-proof.ts`) checks the
-Gateway, the certificate and the Secret together.
+Gateway, the certificate and the Secret together. Its platform-creation test
+also needs the two lock variables that the
+[policy changes](../../operations/policy-changes.md) page names.
 
 - **Decided by**
   [Issue the local TLS certificate before installing the Gateway](../names-certificates/decisions/0013-local-tls-before-gateway.md#decision)

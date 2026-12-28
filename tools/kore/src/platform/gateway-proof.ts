@@ -9,6 +9,7 @@ export interface ProofOptions {
   storeName: string;
   source: { key: string; property: string };
   target: { secret: string; key: string };
+  sharedGateway: boolean;
 }
 
 const BACKEND = "echo";
@@ -115,7 +116,12 @@ export function proofManifests(options: ProofOptions): Json[] {
       kind: "Namespace",
       metadata: {
         name: options.namespace,
-        labels: { "kore.dev/proof": "gateway-tls" },
+        labels: {
+          "kore.dev/proof": "gateway-tls",
+          ...(options.sharedGateway
+            ? { "platform.kore.dev/shared-gateway": "true" }
+            : {}),
+        },
       },
     },
     ...backend(options),

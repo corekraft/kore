@@ -61,7 +61,13 @@ spec:
       {{- end }}
   {{- end }}
   {{- end }}
-  {{- range $index, $entry := .Values.egressAllow }}
+  {{- $allow := .Values.egressAllow }}
+  {{- if index (default dict .Values.flags) "agent-runtime.ticket-work" }}
+  {{- range $cidr := (default dict .Values.githubEgress).ranges }}
+  {{- $allow = append $allow (dict "to" (list (dict "ipBlock" (dict "cidr" $cidr))) "ports" (list (dict "protocol" "TCP" "port" 443))) }}
+  {{- end }}
+  {{- end }}
+  {{- range $index, $entry := $allow }}
   {{- $open := or (not $entry.to) (not $entry.ports) }}
   {{- range $peer := $entry.to }}
   {{- if $peer.ipBlock }}

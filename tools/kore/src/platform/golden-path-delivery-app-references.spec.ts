@@ -3,6 +3,7 @@ import { isLocalProvider, type Repository } from "../config/index.js";
 import { readAppImageLock, type AppImageLock } from "../images/index.js";
 import {
   appImageValues,
+  componentDeclarationValues,
   composeAppImageLock,
 } from "./golden-path-delivery-app-references.js";
 import { fakeRepository } from "./platform-support.js";
@@ -67,6 +68,7 @@ test("with golden-path-app-images on and no lock, resolves no lock and writes on
   const warning = String(write.mock.calls[0]?.[0]);
   expect(warning.startsWith("warning: ")).toBe(true);
   expect(warning).toContain("kore images lock");
+  expect(warning).toContain("[--frontend sha256:<hex>]");
   expect(warning).toContain("--source <folder>");
   write.mockRestore();
 });
@@ -105,4 +107,46 @@ test("maps no lock to no app images", () => {
 
 test("maps a lock with no services to no app images", () => {
   expect(appImageValues({ version: 1, services: {} })).toEqual({});
+});
+
+test("gives a service whose lock has only a bff image its locked bff image, and no frontend image", () => {
+  const bffOnly = {
+    commit: "a".repeat(40),
+    components: {
+      bff: {
+        repository: "ghcr.io/corekraft/ledger/bff",
+        digest: `sha256:${"4".repeat(64)}`,
+      },
+    },
+  };
+
+  expect(appImageValues({ version: 1, services: { ledger: bffOnly } })).toEqual(
+    {
+      appImages: {
+        ledger: {
+          bff: `ghcr.io/corekraft/ledger/bff@sha256:${"4".repeat(64)}`,
+        },
+      },
+    },
+  );
+});
+
+test("passes componentDeclarations while golden-path-app-images is on, so the ApplicationSet reads each record's frontend declaration", () => {
+  const declared = fakeRepository({
+    name: "local",
+    features: { "golden-path-app-images": true },
+  });
+
+  expect(componentDeclarationValues(declared)).toEqual({
+    componentDeclarations: true,
+  });
+});
+
+test("passes no componentDeclarations while golden-path-app-images is off, so the ApplicationSet renders as before", () => {
+  const plain = fakeRepository({
+    name: "local",
+    features: { "golden-path-app-images": false },
+  });
+
+  expect(componentDeclarationValues(plain)).toEqual({});
 });

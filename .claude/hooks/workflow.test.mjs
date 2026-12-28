@@ -253,6 +253,7 @@ const checkNeeds = new RegExp(
     "static-checks",
     "unit-kore",
     "knowledge-base",
+    "base-image-node-version",
   ]
     .map((job) => ` {6}- ${job}\\n`)
     .join("")} {4}if: always\\(\\)$`,
@@ -276,7 +277,11 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
     ...installSteps,
     "mise run test-kore",
     ...installSteps,
-    "mise run harness-test",
+    "mise run harness-test-shard",
+    ...installSteps,
+    "mise run harness-test-shard",
+    ...installSteps,
+    "mise run harness-test-merge",
     ...installSteps,
     "npm --prefix tools/kore run check",
     "mise run test-hooks",
@@ -357,7 +362,13 @@ const mergeStepBody = (job) =>
     .split(/^      - name:/m)[0];
 
 test("each full.yml job that runs tests merges origin/main into the branch after its checkout and before its installs", () => {
-  for (const name of ["unit-kore", "unit-harness", "static-checks"]) {
+  for (const name of [
+    "unit-kore",
+    "unit-harness-shard-1",
+    "unit-harness-shard-2",
+    "unit-harness-merge",
+    "static-checks",
+  ]) {
     const job = fullJob(name);
     const merge = job.indexOf(mergeStep);
     assert.ok(
@@ -375,11 +386,33 @@ test("each full.yml job that runs tests merges origin/main into the branch after
   }
 });
 
+const pinnedMergeJobs = [
+  "unit-harness-shard-1",
+  "unit-harness-shard-2",
+  "unit-harness-merge",
+];
+
 test("the merge step is local: it never pushes, and it names the cause and the fix when the branch conflicts with main", () => {
-  for (const name of ["unit-kore", "unit-harness", "static-checks"]) {
+  for (const name of [
+    "unit-kore",
+    "unit-harness-shard-1",
+    "unit-harness-shard-2",
+    "unit-harness-merge",
+    "static-checks",
+  ]) {
     const body = mergeStepBody(fullJob(name));
     assert.doesNotMatch(body, /git push/, `${name} never pushes the merge`);
-    assert.match(body, /git merge --no-edit --no-ff origin\/main/, name);
+    if (pinnedMergeJobs.includes(name)) {
+      assert.match(
+        body,
+        /^ {10}MAIN: \$\{\{ needs\.pin-main\.outputs\.commit \}\}$/m,
+        `${name} reads the commit that pin-main recorded`,
+      );
+      assert.match(body, /git merge --no-edit --no-ff "\$MAIN"/, name);
+      assert.doesNotMatch(body, /--no-ff origin\/main/, name);
+    } else {
+      assert.match(body, /git merge --no-edit --no-ff origin\/main/, name);
+    }
     assert.match(body, /branch conflicts with main/, name);
     assert.match(body, /git diff --name-only --diff-filter=U/, name);
     assert.match(
@@ -392,6 +425,44 @@ test("the merge step is local: it never pushes, and it names the cause and the f
 
 test("the full job runs no tests and so merges nothing", () => {
   assert.doesNotMatch(fullJob("full"), /Merge origin\/main/);
+});
+
+test("a first job of full.yml records the commit of origin/main, and the shard and merge jobs merge exactly that commit", () => {
+  const text = full();
+  assert.ok(
+    text.indexOf("\n  pin-main:\n") < text.indexOf("\n  unit-kore:\n"),
+    "pin-main is the first job of full.yml",
+  );
+  const pin = fullJob("pin-main");
+  assert.match(
+    pin,
+    /^ {4}outputs:\n {6}commit: \$\{\{ steps\.main\.outputs\.commit \}\}$/m,
+  );
+  assert.match(pin, /^ {8}id: main$/m);
+  assert.match(
+    pin,
+    /echo "commit=\$\(git rev-parse origin\/main\)" >> "\$GITHUB_OUTPUT"/,
+  );
+  assert.match(pin, /^ {10}fetch-depth: 0$/m);
+  assert.doesNotMatch(pin, /Merge origin\/main/);
+  for (const name of pinnedMergeJobs) {
+    const job = fullJob(name);
+    assert.match(
+      job,
+      /^ {4}needs: \[.*\bpin-main\b.*\]$/m,
+      `${name} needs pin-main`,
+    );
+    assert.match(
+      job,
+      /^ {10}MAIN: \$\{\{ needs\.pin-main\.outputs\.commit \}\}$/m,
+      name,
+    );
+    assert.match(
+      job,
+      /commit=\$\(git rev-parse --verify "\$MAIN\^\{commit\}"\)/,
+      `${name} records the commit it merges`,
+    );
+  }
 });
 
 test("check.yml runs the fast set and the scans only", () => {
@@ -408,6 +479,8 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run lint:yaml-flow",
     "mise run lint:yaml-scalars",
     "mise run scan",
+    "npm ci --prefix tools/kore",
+    "mise run test-integration-scanner-options",
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "npm exec -- playwright-core install chromium-headless-shell",
@@ -803,12 +876,37 @@ const checkOutputs = (on = []) =>
       "policy_static",
       "tofu_static",
       "kore_unit",
+      "base_image_node_version",
     ].map((name) => [name, on.includes(name)]),
   );
 
 const checkChanges = (paths) => changeOutputs("check.yml", "changes", paths);
 const integrationChanges = (paths) =>
   changeOutputs("integration.yml", "changes", paths);
+
+test("the base image Node version job runs when a base image Dockerfile, the version catalog or check.yml changes, and not otherwise", () => {
+  for (const path of [
+    "images/backstage/Dockerfile",
+    "images/kore-backup/Dockerfile",
+    "infra/catalog/versions.yaml",
+    ".github/workflows/check.yml",
+  ]) {
+    assert.equal(
+      checkChanges([path]).base_image_node_version,
+      true,
+      `${path} starts the base image Node version job`,
+    );
+  }
+  assert.equal(
+    checkChanges(["images/backstage/README.md"]).base_image_node_version,
+    false,
+    "a README beside a base image does not start the base image Node version job",
+  );
+  assert.match(
+    checkJob("base-image-node-version"),
+    /^ {4}if: needs\.changes\.outputs\.base_image_node_version == 'true'$/m,
+  );
+});
 
 test("a docs-only pull request skips flag-service, undercurrent and validate-catalogs, and still runs the unit tier", () => {
   assert.deepEqual(
@@ -1126,7 +1224,7 @@ test("the workflows never call a model", () => {
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
     [check(), 9],
-    [full(), 4],
+    [full(), 6],
   ]) {
     const jobs = text
       .split(/^ {2}(?=[\w-]+:\n)/m)
@@ -1162,8 +1260,14 @@ const commitFile = (dir, file, text, message) => {
   return gitIn(dir, "rev-parse", "HEAD");
 };
 
-test("the unit-kore, unit-harness and flag-service jobs of full.yml cut their clone back right after the merge, and static-checks keeps its full history", () => {
-  for (const name of ["unit-kore", "unit-harness", "flag-service"]) {
+test("the unit-kore, unit-harness-shard-1, unit-harness-shard-2, unit-harness-merge and flag-service jobs of full.yml cut their clone back right after the merge, and static-checks keeps its full history", () => {
+  for (const name of [
+    "unit-kore",
+    "unit-harness-shard-1",
+    "unit-harness-shard-2",
+    "unit-harness-merge",
+    "flag-service",
+  ]) {
     const names = stepNames(fullJob(name));
     const merge = names.indexOf("Merge origin/main into the branch");
     assert.notEqual(merge, -1, `${name} has the merge step`);
@@ -1179,6 +1283,96 @@ test("the unit-kore, unit-harness and flag-service jobs of full.yml cut their cl
     "static-checks keeps its full history for kb-check, so it has no cut step",
   );
   assert.match(fullJob("static-checks"), /^ {10}fetch-depth: 0$/m);
+});
+
+test("each unit-harness shard job runs its own shard, budget-checks it, and keeps its report and blobs for the merge job", () => {
+  for (const index of [1, 2]) {
+    const job = fullJob(`unit-harness-shard-${index}`);
+    assert.match(job, /^ {4}needs: \[pin-main\]$/m);
+    assert.match(job, new RegExp(`^ {6}KORE_UNIT_SHARD: "${index}/2"$`, "m"));
+    assert.match(
+      job,
+      new RegExp(
+        `^ {6}KORE_UNIT_REPORT: test-results/unit-${index}.json$`,
+        "m",
+      ),
+    );
+    assert.match(job, /^ {8}run: mise run harness-test-shard$/m);
+    assert.match(job, /uses: actions\/upload-artifact@/);
+    assert.match(
+      job,
+      new RegExp(`^ {10}name: unit-harness-shard-${index}$`, "m"),
+    );
+    assert.match(job, /^ {12}tools\/harness\/test-results\/blob\/$/m);
+    const upload = job
+      .split(/^      - /m)
+      .find((step) => step.includes("uses: actions/upload-artifact@"));
+    assert.match(
+      upload ?? "",
+      /^ {10}overwrite: true$/m,
+      `unit-harness-shard-${index} sets overwrite: true on its upload step, so a rerun of the failed job can replace the artifact`,
+    );
+  }
+});
+
+test("the merge job runs after both shards even when one fails, downloads their results, and checks them with the main commit it tested", () => {
+  const job = fullJob("unit-harness-merge");
+  assert.match(
+    job,
+    /^ {4}needs: \[pin-main, unit-harness-shard-1, unit-harness-shard-2\]$/m,
+  );
+  assert.match(job, /^ {4}if: always\(\)$/m);
+  assert.match(job, /uses: actions\/download-artifact@/);
+  assert.match(job, /^ {10}pattern: unit-harness-shard-\*$/m);
+  assert.match(job, /^ {10}UNIT_SHARD_JOBS: \$\{\{ toJSON\(needs\) \}\}$/m);
+  assert.match(
+    job,
+    /^ {10}UNIT_SHARD_MAIN: \$\{\{ steps\.main\.outputs\.commit \}\}$/m,
+  );
+  assert.match(job, /^ {8}run: mise run harness-test-merge$/m);
+});
+
+test("each of the three unit-harness jobs records the main commit it tests before it merges, and each shard passes its commit on", () => {
+  for (const name of [
+    "unit-harness-shard-1",
+    "unit-harness-shard-2",
+    "unit-harness-merge",
+  ]) {
+    const job = fullJob(name);
+    const record = job.indexOf(
+      "      - name: Record the main commit this job tests\n",
+    );
+    const merge = job.indexOf(mergeStep);
+    assert.ok(record >= 0, `${name} has the record step`);
+    assert.ok(
+      record < merge,
+      `${name} records its main commit before it merges`,
+    );
+    assert.match(job, /^        id: main$/m, name);
+  }
+  for (const index of [1, 2]) {
+    assert.match(
+      fullJob(`unit-harness-shard-${index}`),
+      /^ {6}main-commit: \$\{\{ steps\.main\.outputs\.commit \}\}$/m,
+    );
+  }
+});
+
+test("full needs the pin-main job, the two unit-harness shard jobs and their merge job, and fails a job that was skipped as well as one that failed", () => {
+  const needs = fullJob("full").match(/^ {4}needs:\n((?: {6}- [\w-]+\n)+)/m);
+  assert.deepEqual(
+    [...(needs?.[1] ?? "").matchAll(/- ([\w-]+)/g)].map((match) => match[1]),
+    [
+      "pin-main",
+      "unit-kore",
+      "unit-harness-shard-1",
+      "unit-harness-shard-2",
+      "unit-harness-merge",
+      "static-checks",
+      "flag-service",
+    ],
+  );
+  assert.match(full(), /select\(\.value\.result != "success"\)/);
 });
 
 const cutFixture = (run) => {
@@ -1201,22 +1395,31 @@ const cutFixture = (run) => {
   }
 };
 
-const runStepScript = (work, script) =>
+const runStepScript = (work, script, env = {}) =>
   spawnSync("bash", ["-eo", "pipefail", "-c", script], {
     cwd: work,
-    env: gitEnvironment,
+    env: { ...gitEnvironment, ...env },
     encoding: "utf8",
   });
 
-test("in each of the three cutting jobs, after the merge the clone shows one commit and misses the commits before it, as the integration clone does", () => {
-  for (const name of ["unit-kore", "unit-harness", "flag-service"]) {
+test("in each of the five cutting jobs, after the merge the clone shows one commit and misses the commits before it, as the integration clone does", () => {
+  for (const name of [
+    "unit-kore",
+    "unit-harness-shard-1",
+    "unit-harness-shard-2",
+    "unit-harness-merge",
+    "flag-service",
+  ]) {
     cutFixture(({ remote, work, base }) => {
       const job = fullJob(name);
+      const pinned = pinnedMergeJobs.includes(name)
+        ? { MAIN: gitIn(work, "rev-parse", "origin/main") }
+        : {};
       for (const script of [
         stepRun(job, "Merge origin/main into the branch"),
         stepRun(job, cutStep),
       ]) {
-        const result = runStepScript(work, script);
+        const result = runStepScript(work, script, pinned);
         assert.equal(result.status, 0, `${name}: ${result.stderr}`);
       }
 
@@ -1254,10 +1457,7 @@ test("in each of the three cutting jobs, after the merge the clone shows one com
 test("a detached run stops the cut with the dispatch command, and leaves its clone alone", () => {
   cutFixture(({ work }) => {
     gitIn(work, "checkout", "-q", "--detach");
-    const result = runStepScript(
-      work,
-      stepRun(fullJob("unit-kore"), cutStep),
-    );
+    const result = runStepScript(work, stepRun(fullJob("unit-kore"), cutStep));
     assert.notEqual(result.status, 0);
     assert.match(result.stdout, /gh workflow run full\.yml --ref <branch>/);
     assert.equal(gitIn(work, "rev-list", "--count", "HEAD"), "2");
@@ -1452,11 +1652,11 @@ test("the mirror job verifies the pulled digest, upstream provenance, and the co
   const job = jobText("mirror");
   const order = [
     /crane digest "\$ref"/,
-    /verify_with_retry "\$name" "\$tuf_root" "\$verify_err" \\\n\s+--certificate-identity "\$upstream_identity"/,
+    /verify_with_retry "\$label" "\$tuf_root" "\$verify_err" \\\n\s+--certificate-identity "\$upstream_identity"/,
     /link-mirror-package\.sh "\$MIRROR\/\$name"/,
-    /crane copy "\$ref" "\$MIRROR\/\$name:\$TAG"/,
+    /crane copy "\$ref" "\$MIRROR\/\$name:\$tag"/,
     /cosign sign --yes "\$MIRROR\/\$name@\$digest"/,
-    /verify_with_retry "\$name" "\$tuf_root" "\$verify_err" \\\n\s+--certificate-identity "\$IDENTITY"/,
+    /verify_with_retry "\$label" "\$tuf_root" "\$verify_err" \\\n\s+--certificate-identity "\$IDENTITY"/,
   ];
   let at = -1;
   for (const step of order) {
@@ -1516,6 +1716,18 @@ const stubIssuer = "https://token.actions.githubusercontent.com";
 const stubIdentity =
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v9.9.9";
 const stubTag = "v9.9.9";
+const stubNextDigest = `sha256:${"b".repeat(64)}`;
+const stubNext = (name) => ({
+  image: `ghcr.io/example/${name}@${stubNextDigest}`,
+  evidence: {
+    provenance: {
+      signed: true,
+      issuer: stubIssuer,
+      identity:
+        "https://github.com/example/kore-stub/release.yaml@refs/tags/v1.0.0",
+    },
+  },
+});
 
 const craneStub = [
   "#!/usr/bin/env bash",
@@ -1558,7 +1770,7 @@ const cosignStub = [
   'mkdir "$root/lock" 2>/dev/null || { echo "failed to persist metadata: $root is in use by another cosign" >&2; exit 1; }',
   'sleep 0.2; rmdir "$root/lock"',
   "n=0",
-  'while read -r verb needle seconds code once; do',
+  "while read -r verb needle seconds code once; do",
   "  n=$((n + 1))",
   '  [ "$verb" = "$1" ] || continue',
   '  case "$ref" in *"$needle"*) ;; *) continue ;; esac',
@@ -1576,6 +1788,7 @@ function runMirrorSteps({
   legacy = "false",
   tagDigest = "",
   extra = [],
+  next = [],
   rules = "",
   workflowText = release(),
 }) {
@@ -1619,6 +1832,7 @@ function runMirrorSteps({
       join(work, "infra", "catalog", "approved-images.yaml"),
       JSON.stringify({
         images: extra.map((name) => ({
+          ...(next.includes(name) ? { next: stubNext(name) } : {}),
           image: `ghcr.io/example/${name}@${stubDigest}`,
           name,
           evidence: {
@@ -1674,7 +1888,11 @@ function runMirrorSteps({
     const mirror = spawnSync(
       "bash",
       [
-        "--noprofile", "--norc", "-eo", "pipefail", "-c",
+        "--noprofile",
+        "--norc",
+        "-eo",
+        "pipefail",
+        "-c",
         releaseStepScript(
           "Mirror, verify, and sign each approved platform image",
           workflowText,
@@ -1848,23 +2066,25 @@ test("one failed image fails the step with the exit code of the first failed ima
     rules: "sign /kore-stub-1@ 0 7\nsign /kore-stub-2@ 0 9\n",
   });
   assert.equal(run.status, 7, run.stderr);
-  assert.match(run.stderr, /kore-stub-1: .*exit 7/);
-  assert.match(run.stderr, /kore-stub-2: .*exit 9/);
+  assert.match(
+    run.stderr,
+    /kore-stub-1 sha256:a{64} \(approved\): mirror failed with exit 7/,
+  );
+  assert.match(
+    run.stderr,
+    /kore-stub-2 sha256:a{64} \(approved\): mirror failed with exit 9/,
+  );
 });
 
 test("when image 1 fails at once among more than eight images, the step starts at most nine images and writes no lock", () => {
   const extra = Array.from({ length: 10 }, (_, i) => `kore-stub-${i + 1}`);
-  const slow = extra
-    .slice(1)
-    .map((name) => `sign /${name}@ 0.5 0`);
+  const slow = extra.slice(1).map((name) => `sign /${name}@ 0.5 0`);
   const run = runMirrorSteps({
     held: false,
     extra,
-    rules: [
-      "sign /kore-stub@ 0.5 0",
-      "sign /kore-stub-1@ 0 7",
-      ...slow,
-    ].join("\n") + "\n",
+    rules:
+      ["sign /kore-stub@ 0.5 0", "sign /kore-stub-1@ 0 7", ...slow].join("\n") +
+      "\n",
   });
   assert.equal(run.status, 7, run.stderr);
   const starts = run.events.filter((event) => event.startsWith("start "));
@@ -1873,7 +2093,11 @@ test("when image 1 fails at once among more than eight images, the step starts a
     `${starts.length} images started, the step allows at most 9\nevents:\n${run.events.join("\n")}`,
   );
   assert.equal(run.lock, null, "the failed step wrote a platform image lock");
-  assert.equal(run.entriesWritten, false, "the failed step wrote entries.ndjson");
+  assert.equal(
+    run.entriesWritten,
+    false,
+    "the failed step wrote entries.ndjson",
+  );
 });
 
 test("the lock lists the images in catalog order, byte-identical, when a later image finishes first", () => {
@@ -1958,9 +2182,18 @@ test("each image keeps its steps in order, link, copy, sign, then verify, while 
   }
 });
 
-const describeTuf = (run) => run.tuf.map((call) => `${call.verb} ${call.ref} root=${call.root}`).join("\n");
-const countCalls = (run, verb, image) => run.calls.filter((call) => call.startsWith(`cosign ${verb} `) && call.includes(image)).length;
-const retryLines = (run) => run.stdout.split("\n").filter((line) => line.includes("cosign verify failed"));
+const describeTuf = (run) =>
+  run.tuf
+    .map((call) => `${call.verb} ${call.ref} root=${call.root}`)
+    .join("\n");
+const countCalls = (run, verb, image) =>
+  run.calls.filter(
+    (call) => call.startsWith(`cosign ${verb} `) && call.includes(image),
+  ).length;
+const retryLines = (run) =>
+  run.stdout
+    .split("\n")
+    .filter((line) => line.includes("cosign verify failed"));
 
 test("the step runs cosign initialize once, before the first image, and no cosign call changes HOME", () => {
   const run = runMirrorSteps({
@@ -1968,9 +2201,17 @@ test("the step runs cosign initialize once, before the first image, and no cosig
     extra: ["kore-stub-1", "kore-stub-2"],
   });
   assert.equal(run.status, 0, run.stderr);
-  assert.equal(run.tuf.filter((call) => call.verb === "initialize").length, 1, describeTuf(run));
+  assert.equal(
+    run.tuf.filter((call) => call.verb === "initialize").length,
+    1,
+    describeTuf(run),
+  );
   assert.equal(run.tuf[0].verb, "initialize", describeTuf(run));
-  assert.notEqual(run.tuf[0].root, "unset", "cosign initialize ran without TUF_ROOT");
+  assert.notEqual(
+    run.tuf[0].root,
+    "unset",
+    "cosign initialize ran without TUF_ROOT",
+  );
   for (const call of run.tuf) {
     assert.equal(call.home, run.home, `cosign ${call.verb} changed HOME`);
   }
@@ -1991,10 +2232,17 @@ test("each image copies the warm TUF folder, runs its cosign calls in its own co
     const own = [...new Set(calls.map((call) => call.root))];
     assert.equal(own.length, 1, `${name} used ${own.join(", ")}`);
     assert.notEqual(own[0], "unset", `${name} ran cosign without TUF_ROOT`);
-    assert.ok(calls.every((call) => call.trusted === "yes"), `${name} did not start from the warm copy`);
+    assert.ok(
+      calls.every((call) => call.trusted === "yes"),
+      `${name} did not start from the warm copy`,
+    );
     folders.add(own[0]);
   }
-  assert.equal(folders.size, extra.length + 1, "two images shared a TUF folder");
+  assert.equal(
+    folders.size,
+    extra.length + 1,
+    "two images shared a TUF folder",
+  );
   assert.deepEqual(run.leftovers, [], "a job left its TUF folder behind");
 });
 
@@ -2009,7 +2257,7 @@ test("a cosign verify that fails once passes on its second run, prints one retry
   assert.equal(retries.length, 1, run.stdout);
   assert.match(
     retries[0],
-    /^kore-stub: .*Error: stub verify refused .*\/kore-stub@sha256:/,
+    /^kore-stub sha256:a{64} \(approved\): cosign verify failed, retrying once .*Error: stub verify refused .*\/kore-stub@sha256:/,
   );
   assert.equal(countCalls(run, "verify", "mirror/kore-stub@"), 2);
 });
@@ -2021,7 +2269,10 @@ test("a cosign verify that fails on its retry too fails the image with the exit 
   });
   assert.equal(run.status, 7, run.stderr);
   assert.equal(retryLines(run).length, 1, run.stdout);
-  assert.match(run.stderr, /kore-stub: mirror failed with exit 7/);
+  assert.match(
+    run.stderr,
+    /kore-stub sha256:a{64} \(approved\): mirror failed with exit 7/,
+  );
   assert.equal(run.lock, null, "the failed step wrote a platform image lock");
 });
 
@@ -2031,9 +2282,122 @@ test("a cosign sign that fails fails the image at once, with one sign call and n
     rules: "sign mirror/kore-stub@ 0 5 once\n",
   });
   assert.equal(run.status, 5, run.stderr);
-  assert.equal(countCalls(run, "sign", "mirror/kore-stub@"), 1, run.calls.join("\n"));
+  assert.equal(
+    countCalls(run, "sign", "mirror/kore-stub@"),
+    1,
+    run.calls.join("\n"),
+  );
   assert.equal(retryLines(run).length, 0, run.stdout);
-  assert.match(run.stderr, /kore-stub: mirror failed with exit 5/);
+  assert.match(
+    run.stderr,
+    /kore-stub sha256:a{64} \(approved\): mirror failed with exit 5/,
+  );
+});
+
+test("a next digest that fails to sign is named in the failure message by its image name, its digest and the word next", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub-1"],
+    next: ["kore-stub-1"],
+    rules: `sign ${stubNextDigest} 0 5\n`,
+  });
+  assert.equal(run.status, 5, run.stderr);
+  assert.match(
+    run.stderr,
+    new RegExp(
+      `kore-stub-1 ${stubNextDigest} \\(next\\): mirror failed with exit 5`,
+    ),
+  );
+});
+
+test("a cosign verify retry of a next digest names its image name, its digest and the word next", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub-1"],
+    next: ["kore-stub-1"],
+    rules: `verify ${stubNextDigest} 0 1 once\n`,
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const retries = retryLines(run);
+  assert.equal(retries.length, 1, run.stdout);
+  assert.match(
+    retries[0],
+    new RegExp(
+      `^kore-stub-1 ${stubNextDigest} \\(next\\): cosign verify failed, retrying once`,
+    ),
+  );
+});
+
+test("a next digest is copied under the next tag, signed and verified, and no other tag moves to it", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub-1"],
+    next: ["kore-stub-1"],
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const nextRef = `${stubMirror}/kore-stub-1@${stubNextDigest}`;
+  assert.deepEqual(
+    run.calls.filter(
+      (call) => call.startsWith("crane copy") && call.includes(stubNextDigest),
+    ),
+    [
+      `crane copy ghcr.io/example/kore-stub-1@${stubNextDigest} ${stubMirror}/kore-stub-1:${stubTag}-next`,
+    ],
+  );
+  assertCallsInOrder(
+    run.calls.filter((call) => call.includes(stubNextDigest)),
+    [
+      `crane copy ghcr.io/example/kore-stub-1@${stubNextDigest} ${stubMirror}/kore-stub-1:${stubTag}-next`,
+      `cosign sign --yes ${nextRef}`,
+      `cosign verify --certificate-identity ${stubIdentity} --certificate-oidc-issuer ${stubIssuer} ${nextRef}`,
+    ],
+  );
+});
+
+test("the approved digest of an image with a next digest keeps the release tag and its own signature", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub-1"],
+    next: ["kore-stub-1"],
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const approvedRef = `${stubMirror}/kore-stub-1@${stubDigest}`;
+  assertCallsInOrder(
+    run.calls.filter((call) => call.includes(stubDigest)),
+    [
+      `crane copy ghcr.io/example/kore-stub-1@${stubDigest} ${stubMirror}/kore-stub-1:${stubTag}`,
+      `cosign sign --yes ${approvedRef}`,
+      `cosign verify --certificate-identity ${stubIdentity} --certificate-oidc-issuer ${stubIssuer} ${approvedRef}`,
+    ],
+  );
+});
+
+test("a next digest stays out of the platform image lock, which holds only the approved digests", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub-1"],
+    next: ["kore-stub-1"],
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.lockStatus, 0);
+  const entries = JSON.parse(run.lock).entries;
+  assert.deepEqual(Object.keys(entries).sort(), ["kore-stub", "kore-stub-1"]);
+  assert.equal(
+    entries["kore-stub-1"].mirror,
+    `${stubMirror}/kore-stub-1@${stubDigest}`,
+  );
+  assert.equal(run.lock.includes(stubNextDigest), false);
+});
+
+test("a repeated mirror name stops the step before any copy, even when the repeated image has a next digest", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub"],
+    next: ["kore-stub"],
+  });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /duplicate mirror name: kore-stub/);
+  assert.deepEqual(run.calls, []);
 });
 
 test("the mirror job emits a versioned platform image lock artifact beside the app lock", () => {
@@ -2098,7 +2462,10 @@ const nightlyFailureJob = () => {
 const nightlyJob = (name) => {
   const text = readFileSync(join(workflows, "nightly.yml"), "utf8");
   const match = text.match(
-    new RegExp(`^ {2}${name}:\\n([\\s\\S]*?)(?=^ {2}[\\w-]+:\\n|(?![\\s\\S]))`, "m"),
+    new RegExp(
+      `^ {2}${name}:\\n([\\s\\S]*?)(?=^ {2}[\\w-]+:\\n|(?![\\s\\S]))`,
+      "m",
+    ),
   );
   assert.ok(match, `job ${name} exists in nightly.yml`);
   return match[1] ?? "";
@@ -2116,7 +2483,10 @@ test("the live and integration jobs run on a dispatch run of any ref, and on the
 
 test("the live job holds exactly contents read and actions read, the second for the lock artifact, and reads no secret but GITHUB_TOKEN", () => {
   const job = nightlyJob("live");
-  assert.match(job, /^ {4}permissions:\n {6}contents: read\n {6}actions: read\n/m);
+  assert.match(
+    job,
+    /^ {4}permissions:\n {6}contents: read\n {6}actions: read\n/m,
+  );
   assert.doesNotMatch(job, /secrets\.(?!GITHUB_TOKEN)/);
 });
 
@@ -2308,7 +2678,11 @@ test("a red live job alone opens the issue, naming the live job, while the integ
 });
 
 test("a red live job updates the open failure issue, and a green integration job does not close it", () => {
-  const run = runFailureScript({ result: "success", live: "failure", open: "7" });
+  const run = runFailureScript({
+    result: "success",
+    live: "failure",
+    open: "7",
+  });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(run.made, [
     "run view --job 99 --repo corekraft/kore --log-failed",
@@ -2324,7 +2698,11 @@ test("a red run of both jobs names both jobs in the issue body", () => {
 });
 
 test("a green integration job closes nothing while the live job is cancelled", () => {
-  const run = runFailureScript({ result: "success", live: "cancelled", open: "7" });
+  const run = runFailureScript({
+    result: "success",
+    live: "cancelled",
+    open: "7",
+  });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(run.made, []);
 });
@@ -2548,7 +2926,7 @@ const fakeGh = [
   '    ref=""',
   '    prev=""',
   '    for arg in "$@"; do [ "$prev" = --ref ] && ref="$arg"; prev="$arg"; done',
-  "    printf '%s success\\n' \"${ref#refs/tags/}\" >> \"$TAG_RUNS\" ;;",
+  '    printf \'%s success\\n\' "${ref#refs/tags/}" >> "$TAG_RUNS" ;;',
   "esac",
   "",
 ].join("\n");
@@ -2643,15 +3021,12 @@ test("the guard always prints one line naming the newest tag with no run, dispat
 });
 
 test("the repository's vps overlay holds the flag false, and a missing flag reads as off, so the guard dispatches nothing", () => {
-  withReleaseGuard(
-    { refs: ["v0.9.0"], useRepoOverlay: true },
-    (guard) => {
-      const result = guard.run();
-      assert.equal(result.status, 0, result.stderr);
-      assert.equal(result.stdout, "would dispatch: v0.9.0\n");
-      assert.deepEqual(result.dispatched, []);
-    },
-  );
+  withReleaseGuard({ refs: ["v0.9.0"], useRepoOverlay: true }, (guard) => {
+    const result = guard.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "would dispatch: v0.9.0\n");
+    assert.deepEqual(result.dispatched, []);
+  });
   withReleaseGuard({ refs: ["v0.9.0"] }, (guard) => {
     assert.deepEqual(guard.run().dispatched, []);
   });
@@ -2672,8 +3047,16 @@ test("a release tag with a run in any state gets no dispatch, so the guard never
 
 test("the guard names only release tags, the newest five by version, and the newest of those with no run", () => {
   const cases = [
-    [["v0.10.0", "v0.11.0", "v0.9.0", "v0.8.0"], ["v0.11.0", "v0.9.0"], "v0.10.0"],
-    [["v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0", "v0.9.0", "v0.10.0", "v0.11.0"], ["v0.11.0", "v0.10.0", "v0.9.0", "v0.8.0", "v0.7.0"], "none"],
+    [
+      ["v0.10.0", "v0.11.0", "v0.9.0", "v0.8.0"],
+      ["v0.11.0", "v0.9.0"],
+      "v0.10.0",
+    ],
+    [
+      ["v0.5.0", "v0.6.0", "v0.7.0", "v0.8.0", "v0.9.0", "v0.10.0", "v0.11.0"],
+      ["v0.11.0", "v0.10.0", "v0.9.0", "v0.8.0", "v0.7.0"],
+      "none",
+    ],
     [["v0.12.0-rc.1", "v1.0", "vnext", "v0.12.0"], [], "v0.12.0"],
   ];
   for (const [refs, runs, named] of cases) {
@@ -2683,7 +3066,10 @@ test("the guard names only release tags, the newest five by version, and the new
         const result = guard.run();
         assert.equal(result.status, 0, result.stderr);
         assert.equal(result.stdout, `would dispatch: ${named}\n`);
-        assert.deepEqual(result.dispatched, named === "none" ? [] : [`refs/tags/${named}`]);
+        assert.deepEqual(
+          result.dispatched,
+          named === "none" ? [] : [`refs/tags/${named}`],
+        );
       },
     );
   }
@@ -2705,7 +3091,10 @@ test("a failed dispatch fails the guard and names the tag and the command that s
 
 test("release-tag-guard is false in the local, vps and managed-example overlays, and no other overlay declares it", () => {
   const overlay = (name) =>
-    readFileSync(join(root, "infra", "environments", name, "environment.yaml"), "utf8");
+    readFileSync(
+      join(root, "infra", "environments", name, "environment.yaml"),
+      "utf8",
+    );
   for (const name of ["local", "vps", "managed-example"]) {
     assert.match(overlay(name), /"release-tag-guard": false,/, name);
   }
@@ -2717,7 +3106,9 @@ test("release-tag-guard is false in the local, vps and managed-example overlays,
 const jobsOf = (text) => {
   const body = text.slice(text.indexOf("\njobs:\n") + 1);
   return [
-    ...body.matchAll(/^ {2}([\w-]+):\n([\s\S]*?)(?=^ {2}[\w-]+:\n|(?![\s\S]))/gm),
+    ...body.matchAll(
+      /^ {2}([\w-]+):\n([\s\S]*?)(?=^ {2}[\w-]+:\n|(?![\s\S]))/gm,
+    ),
   ].map(([, name, text]) => ({ name, text }));
 };
 
@@ -2730,7 +3121,11 @@ const gateOpens = (gate, { event, ref, refType }) =>
       .replace(/'/g, '"')});`,
   )();
 
-const scheduled = { event: "schedule", ref: "refs/heads/main", refType: "branch" };
+const scheduled = {
+  event: "schedule",
+  ref: "refs/heads/main",
+  refType: "branch",
+};
 
 function jobStarts(name, jobs, scope) {
   const job = jobs.get(name);
@@ -2778,23 +3173,45 @@ test("the guard job runs on a schedule and on a push to main, checks out the rep
   const gate = guard.text.match(/^ {4}if: (.+)$/m)[1];
   assert.equal(gateOpens(gate, scheduled), true);
   assert.equal(
-    gateOpens(gate, { event: "push", ref: "refs/heads/main", refType: "branch" }),
+    gateOpens(gate, {
+      event: "push",
+      ref: "refs/heads/main",
+      refType: "branch",
+    }),
     true,
   );
   assert.equal(
     gateOpens(gate, { event: "push", ref: "refs/tags/v0.9.0", refType: "tag" }),
     false,
   );
-  assert.match(guard.text, /^ {4}permissions:\n {6}actions: write\n {6}contents: read\n/m);
-  assert.match(guard.text, /^ {4}concurrency:\n {6}group: release-tag-guard\n {6}cancel-in-progress: false\n {6}queue: max\n/m);
-  assert.match(guard.text, /^ {6}- uses: actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n {8}with:\n {10}persist-credentials: false\n/m);
-  assert.match(guard.text, /^ {8}run: \.github\/scripts\/release-tag-guard\.sh\n/m);
+  assert.match(
+    guard.text,
+    /^ {4}permissions:\n {6}actions: write\n {6}contents: read\n/m,
+  );
+  assert.match(
+    guard.text,
+    /^ {4}concurrency:\n {6}group: release-tag-guard\n {6}cancel-in-progress: false\n {6}queue: max\n/m,
+  );
+  assert.match(
+    guard.text,
+    /^ {6}- uses: actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n {8}with:\n {10}persist-credentials: false\n/m,
+  );
+  assert.match(
+    guard.text,
+    /^ {8}run: \.github\/scripts\/release-tag-guard\.sh\n/m,
+  );
 });
 
 test("each release job that all commits share a group for keeps the pending request of each commit", () => {
-  for (const [name, group] of [["release-please", "release-please"], ["guard", "release-tag-guard"]]) {
+  for (const [name, group] of [
+    ["release-please", "release-please"],
+    ["guard", "release-tag-guard"],
+  ]) {
     const block = jobText(name).match(/^ {4}concurrency:\n((?: {6}.*\n)+)/m)[1];
-    assert.equal(block, `      group: ${group}\n      cancel-in-progress: false\n      queue: max\n`);
+    assert.equal(
+      block,
+      `      group: ${group}\n      cancel-in-progress: false\n      queue: max\n`,
+    );
   }
 });
 
@@ -2804,5 +3221,8 @@ test("the dispatch job keeps its gate and its tag dispatch, so the guard adds no
     job,
     /^ {4}if: \$\{\{ !cancelled\(\) && needs\.release-please\.outputs\.release_created == 'true' \}\}\n/m,
   );
-  assert.match(job, /^ {8}run: gh workflow run release\.yaml --ref "refs\/tags\/\$TAG"\n/m);
+  assert.match(
+    job,
+    /^ {8}run: gh workflow run release\.yaml --ref "refs\/tags\/\$TAG"\n/m,
+  );
 });

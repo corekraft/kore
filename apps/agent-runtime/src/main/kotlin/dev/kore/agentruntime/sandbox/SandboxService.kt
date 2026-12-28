@@ -62,6 +62,7 @@ class SandboxService(
     private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
     private val flags: FlagSource = FlagSource { _, _ -> false },
     private val personClientId: String = "",
+    private val personSessions: PersonSessions? = null,
     private val refills: Executor = Executor { Thread.ofVirtual().name("warm-pool-refill").start(it) },
     private val credentialFilter: CredentialFilter = NoFilter,
 ) {
@@ -96,10 +97,22 @@ class SandboxService(
 
     val servesStarts: Boolean get() = cluster.servesStarts
 
-    fun startReporting(request: SandboxRequest, requireStartsOn: () -> Unit = {}): StartResult =
-        locked(suborgLocks, request.suborg) { startLocked(request, requireStartsOn) }
+    fun startReporting(
+        request: SandboxRequest,
+        compareFields: () -> Boolean = { false },
+        canSee: (SandboxView) -> Boolean = { true },
+        requireStartsOn: () -> Unit = {},
+        readFiles: () -> SandboxFiles? = { null },
+    ): StartResult =
+        locked(suborgLocks, request.suborg) { startLocked(request, compareFields, canSee, requireStartsOn, readFiles) }
 
-    private fun startLocked(request: SandboxRequest, requireStartsOn: () -> Unit): StartResult {
+    private fun startLocked(
+        request: SandboxRequest,
+        compareFields: () -> Boolean,
+        canSee: (SandboxView) -> Boolean,
+        requireStartsOn: () -> Unit,
+        readFiles: () -> SandboxFiles?,
+    ): StartResult {
         request.requestKey?.let { refuseEnding(request.suborg, it) }
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
@@ -109,7 +122,9 @@ class SandboxService(
             if (repeated.spec.id in history.pendingEnds()) throw StartEnded()
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
             if (repeated.spec.signIn && repeated.state == SandboxState.GONE) throw StartEnded()
-            return StartResult(view(repeated), true)
+            val stored = view(repeated)
+            if (canSee(stored) && compareFields()) differingField(repeated, request)?.let { throw RequestKeyChanged(it) }
+            return StartResult(stored, true)
         }
         requireStartsOn()
         val asked = request.requestKey?.let { "${request.suborg}/$it" }
@@ -147,8 +162,9 @@ class SandboxService(
             services,
             signIn = request.signIn,
         )
+        val files = readFiles()
         val created = try {
-            createAdmitted(spec, request.holder)
+            createAdmitted(spec, request.holder, files)
         } catch (waiting: SandboxWaiting) {
             asked?.let { waitingMarks[it] = request.signIn }
             throw waiting
@@ -162,29 +178,51 @@ class SandboxService(
         if (keyedIds(suborg, key).any { it in ending }) throw StartEnded()
     }
 
+    private fun differingField(stored: SandboxRecord, request: SandboxRequest): String? = when {
+        stored.spec.lane != request.lane -> "lane"
+        stored.spec.product != request.product -> "product"
+        stored.spec.idea != request.idea -> "idea"
+        stored.holder != request.holder -> "holder"
+        sizeDiffers(stored.spec.size, request) -> "size"
+        stored.spec.services != request.services.distinct() -> "services"
+        else -> null
+    }
+
+    private fun sizeDiffers(stored: SandboxSize, request: SandboxRequest): Boolean {
+        val shape = request.shape
+        return when {
+            request.preset != null && shape != null -> true
+            request.preset != null -> stored.name != request.preset
+            shape != null ->
+                stored.name != SHAPE_SIZE_NAME || stored.vcpu != shape.vcpu || stored.memoryGiB != shape.memoryGiB
+            else -> stored.name != (if (request.live) settings.sizes.live else settings.sizes.standard).name
+        }
+    }
+
     private fun refuseEnded(suborg: String, key: String) {
         val ids = keyedIds(suborg, key)
         val ended = history.endedOf(suborg).any { it.id in ids }
         if (ended || cluster.lost(suborg).any { it.spec.requestKey == key }) throw StartEnded()
     }
 
-    private fun createAdmitted(spec: SandboxSpec, holder: String, attempt: Int = 1): SandboxRecord {
+    private fun createAdmitted(spec: SandboxSpec, holder: String, files: SandboxFiles?, attempt: Int = 1): SandboxRecord {
         admit(spec)
         return try {
-            admission.releasingOnFailure(spec.id, cluster) { createIdentified(spec, holder) }.also { issueEnds.remove(spec.id) }
+            admission.releasingOnFailure(spec.id, cluster) { createIdentified(spec, holder, files) }.also { issueEnds.remove(spec.id) }
         } catch (refused: IdentityRefused) {
             val key = spec.requestKey
             if (admission == null || key == null || refused.code != SANDBOX_ENDED) throw refused
             val free = freeIds(spec.suborg, key)
             if (attempt >= free.size) throw IdentityRefused(refused.code, IDENTITIES_USED_UP)
-            createAdmitted(spec.copy(id = free[attempt]), holder, attempt + 1)
+            createAdmitted(spec.copy(id = free[attempt]), holder, files, attempt + 1)
         }
     }
 
-    private fun createIdentified(spec: SandboxSpec, holder: String): SandboxRecord {
+    private fun createIdentified(spec: SandboxSpec, holder: String, files: SandboxFiles?): SandboxRecord {
         val identified = identify(spec, holder)
         return try {
-            cluster.create(identified, holder, clock.instant())
+            if (files == null) cluster.create(identified, holder, clock.instant())
+            else cluster.create(identified, holder, clock.instant(), files)
         } catch (failed: RuntimeException) {
             if (cluster.confirmsNone(identified.id, failed)) {
                 runCatching { revoke(identified) }.onFailure { failed.addSuppressed(it) }
@@ -345,7 +383,13 @@ class SandboxService(
         repeatedAnswer(record, call, RunState.RUNNING)?.let { return@locked it }
         refuseStale(record, call, "resume")
         refuseFaulted(id)
-        held(record).resume(id)
+        val actions = held(record)
+        try {
+            actions.resume(id)
+        } catch (unlistened: ActorNotListening) {
+            val status = moveRun(record, call, RunState.RUNNING, answered = false)
+            throw ResumeNotListening(status, unlistened.retry, unlistened.withoutOutput)
+        }
         moveRun(record, call, RunState.RUNNING)
     }
 
@@ -359,8 +403,9 @@ class SandboxService(
         if (call.runVersion != record.runVersion) throw RunStateStale(runStatusOf(record), action)
     }
 
-    private fun moveRun(record: SandboxRecord, call: RunCall, target: RunState): RunStatus {
-        val moved = record.copy(runState = target, runVersion = record.runVersion + 1, runRequestId = call.requestId)
+    private fun moveRun(record: SandboxRecord, call: RunCall, target: RunState, answered: Boolean = true): RunStatus {
+        val requestId = if (answered) call.requestId else record.runRequestId
+        val moved = record.copy(runState = target, runVersion = record.runVersion + 1, runRequestId = requestId)
         cluster.remember(moved)
         kept.compute(record.spec.id) { _, own ->
             (own ?: moved).copy(runState = moved.runState, runVersion = moved.runVersion, runRequestId = moved.runRequestId)
@@ -384,7 +429,7 @@ class SandboxService(
         return result
     }
 
-    private fun countAsWork(id: String) {
+    fun countAsWork(id: String) {
         try {
             touch(id)
         } catch (failed: SandboxActionFailed) {
@@ -413,19 +458,49 @@ class SandboxService(
         return terminal
     }
 
-    fun openPersonTerminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+    fun openPersonTerminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        session: String = "",
+    ): SandboxTerminal =
         locked(sandboxLocks, id) {
             refuseFaulted(id, person = true)
             val record = find(id, person = true)
             if (!view(record).signIn) throw NotMarkedForAPerson(id)
             val actions = held(record, person = true) { SandboxActionUnavailable(NO_TERMINALS) }
-            persons.open(id) {
+            persons.open(id, session) {
                 countAsWork(id)
                 actions.terminal(id, name, key, rows, cols, person = true)
             }
         }
 
-    fun closePersonTerminals() = persons.closeStale(::admitsThePerson)
+    fun closePersonTerminals() {
+        persons.closeStale(::admitsThePerson)
+        personSessions?.let { sessions -> persons.closeEnded { id, session -> sessionEnded(sessions, id, session) } }
+    }
+
+    private fun sessionEnded(sessions: PersonSessions, id: String, session: String): Boolean = try {
+        val ended = !sessions.isActive(session)
+        if (ended) {
+            log.warn(
+                "Closed the terminal of the person in the agent sandbox {}: the session of the person has ended. " +
+                    "The person signs in again, then attaches again.",
+                id,
+            )
+        }
+        ended
+    } catch (unknown: RuntimeException) {
+        log.warn(
+            "Closed the terminal of the person in the agent sandbox {}: the service could not check the session " +
+                "of the person: {}. Correct that cause, then attach again.",
+            id,
+            withoutOutput(unknown),
+        )
+        true
+    }
 
     private fun admitsThePerson(id: String): Boolean = personFlagHolds(id) && holdsAMarkedSandbox(id)
 

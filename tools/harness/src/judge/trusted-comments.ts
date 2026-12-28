@@ -4,8 +4,10 @@ import {
   trustedAuthor,
   type AuthorTrust,
 } from "../marker-author/index.js";
+import { withoutSender } from "../sender/index.js";
 import type { FileSystem } from "../runtime/index.js";
 import { JudgeError } from "./errors.js";
+import { VERDICT_LINE } from "./review-verdict.js";
 
 export interface AuthoredBody {
   readonly body: string;
@@ -43,6 +45,28 @@ export function trustedPrComments<T extends AuthoredBody>(
   return comments.filter((c) =>
     trustedAuthor({ login: c.author ?? "", type: c.type ?? "" }, trust.owner),
   );
+}
+
+const isVerdict = (c: AuthoredBody): boolean =>
+  VERDICT_LINE.test(withoutSender(c.body));
+
+export function ignoredVerdictLine(
+  comments: readonly AuthoredBody[],
+  trust: AuthorTrust | undefined,
+  pr: number,
+): string | undefined {
+  if (trust === undefined) {
+    return undefined;
+  }
+  const left =
+    comments.filter(isVerdict).length -
+    trustedPrComments(comments, trust).filter(isVerdict).length;
+  if (left === 0) {
+    return undefined;
+  }
+  return left === 1
+    ? `Left out 1 comment on PR #${pr} that holds a verdict, because its author is not trusted (marker-known-authors).`
+    : `Left out ${left} comments on PR #${pr} that hold a verdict, because their authors are not trusted (marker-known-authors).`;
 }
 
 export type JudgeTrust = AuthorTrust | undefined;

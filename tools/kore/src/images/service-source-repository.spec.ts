@@ -54,6 +54,7 @@ test("reads the repository from the environment's record first and returns that 
     file: environmentRecord,
     repository,
     signingRepository: repository,
+    declaresFrontend: true,
   });
 
   expect(readFile).toHaveBeenCalledWith(environmentRecord, "utf8");
@@ -69,6 +70,7 @@ test("reads the record in infra/services when the environment has no record", as
     file: sharedRecord,
     repository,
     signingRepository: repository,
+    declaresFrontend: true,
   });
 
   expect(readFile).toHaveBeenCalledWith(sharedRecord, "utf8");
@@ -79,7 +81,12 @@ test("returns the signingRepository a record names beside its repository, so the
 
   await expect(
     readServiceSourceRepository(root, environment, service),
-  ).resolves.toEqual({ file: sharedRecord, repository, signingRepository });
+  ).resolves.toEqual({
+    file: sharedRecord,
+    repository,
+    signingRepository,
+    declaresFrontend: true,
+  });
 });
 
 test.each([
@@ -179,6 +186,7 @@ spec:
     file: sharedRecord,
     repository,
     signingRepository: repository,
+    declaresFrontend: true,
   });
 });
 
@@ -189,4 +197,32 @@ test("names both record paths when neither record exists", async () => {
 
   await expect(failure).rejects.toThrow(environmentRecord);
   await expect(failure).rejects.toThrow(sharedRecord);
+});
+
+test("reports declaresFrontend false for a record whose spec.components names bff and no frontend", async () => {
+  filesOn({
+    [environmentRecord]: record({ repository, components: { bff: {} } }),
+  });
+
+  await expect(
+    readServiceSourceRepository(root, environment, service),
+  ).resolves.toEqual({
+    file: environmentRecord,
+    repository,
+    signingRepository: repository,
+    declaresFrontend: false,
+  });
+});
+
+test("reports declaresFrontend true for a record whose spec.components names frontend as well as bff", async () => {
+  filesOn({
+    [environmentRecord]: record({
+      repository,
+      components: { frontend: {}, bff: {} },
+    }),
+  });
+
+  await expect(
+    readServiceSourceRepository(root, environment, service),
+  ).resolves.toMatchObject({ declaresFrontend: true });
 });
