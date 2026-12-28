@@ -1,9 +1,9 @@
 import type { Component, Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { envOption, helmEnv, withAbsoluteChart } from "./helm.js";
-import { withFailFast } from "./fail-fast.js";
 import { desiredFingerprint, helmReleaseArgs } from "./fingerprint.js";
 import { helmRuntime } from "./reconcile.js";
+import type { WatchRuns } from "./substrate-watch.js";
 import { valuesDescription } from "./substrate-values-description.js";
 
 export interface ReleaseValues {
@@ -17,12 +17,13 @@ export async function upgradeWithValues(
   runner: Runner,
   component: Component,
   values: ReleaseValues,
+  watch: WatchRuns | undefined,
 ): Promise<void> {
   const runtime = await helmRuntime(repository, runner, component);
   const description = values.current
     ? desiredFingerprint(repository, component, runtime)
     : valuesDescription(values.text);
-  await withFailFast(repository, runner, component, (guarded) =>
+  const run = (guarded: Runner) =>
     guarded.run(
       "helm",
       withAbsoluteChart(repository, component, [
@@ -37,6 +38,10 @@ export async function upgradeWithValues(
         cwd: repository.root,
         ...envOption(helmEnv(repository, component)),
       },
-    ),
-  );
+    );
+  if (watch === undefined) {
+    await run(runner);
+    return;
+  }
+  await watch(component, run);
 }

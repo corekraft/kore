@@ -87,11 +87,18 @@ export async function applySubstrateSettings(
   );
   const releaseText = substrateReleaseValuesFile(settings);
   apply.files.write(releaseFile, releaseText);
-  await upgradeWithValues(apply.repository, apply.runner, substrate, {
-    path: releaseFile,
-    text: releaseText,
-    current: substrateValuesAreConfigured(settings),
-  });
+  const watch = settings.storeWrites ? apply.watch : undefined;
+  await upgradeWithValues(
+    apply.repository,
+    apply.runner,
+    substrate,
+    {
+      path: releaseFile,
+      text: releaseText,
+      current: substrateValuesAreConfigured(settings),
+    },
+    watch,
+  );
   const flagFile = join(
     apply.repository.root,
     ".kore",
@@ -100,17 +107,25 @@ export async function applySubstrateSettings(
   );
   const flagText = sandboxApiValuesFile(settings.sandboxApi);
   apply.files.write(flagFile, flagText);
-  await upgradeWithValues(apply.repository, apply.runner, service, {
-    path: flagFile,
-    text: flagText,
-    current: !settings.sandboxApi || apply.configured.sandboxApi,
-  });
-  await apply.watch(
-    { ...service, namespace: apply.serviceNamespace },
-    (guarded) =>
-      waitForServiceRollout(
-        { ...apply.reads, runner: guarded },
-        apply.serviceNamespace,
-      ),
+  await upgradeWithValues(
+    apply.repository,
+    apply.runner,
+    service,
+    {
+      path: flagFile,
+      text: flagText,
+      current: !settings.sandboxApi || apply.configured.sandboxApi,
+    },
+    watch,
   );
+  const rollout = (guarded: Runner) =>
+    waitForServiceRollout(
+      { ...apply.reads, runner: guarded },
+      apply.serviceNamespace,
+    );
+  if (watch === undefined) {
+    await rollout(apply.runner);
+    return;
+  }
+  await watch({ ...service, namespace: apply.serviceNamespace }, rollout);
 }

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { Repository } from "../config/index.js";
-import { watchRuns } from "./substrate-watch.js";
+import { watchRuns, type WatchOptions } from "./substrate-watch.js";
 import {
   catalogComponent,
   realFiles,
@@ -47,6 +47,7 @@ export function applyFor(
   reads: SubstrateApply["reads"],
   files: SubstrateFiles,
   configured: SubstrateSettings,
+  watchOptions: WatchOptions = {},
 ): SubstrateApply {
   return {
     repository,
@@ -55,7 +56,7 @@ export function applyFor(
     files,
     serviceNamespace: serviceNamespace(repository.catalog),
     configured,
-    watch: watchRuns(repository, reads.runner),
+    watch: watchRuns(repository, reads.runner, watchOptions),
   };
 }
 
