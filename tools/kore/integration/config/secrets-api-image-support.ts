@@ -107,6 +107,14 @@ if [ "$1" = digest ]; then
     cat "$FAKE_REGISTRY/$(key "$2")"
     exit 0
   fi
+  if [ -f "$FAKE_REGISTRY/missing-binary" ]; then
+    echo 'exec: "crane": executable file not found in $PATH' >&2
+    exit 1
+  fi
+  if [ -f "$FAKE_REGISTRY/name-unknown" ]; then
+    echo "NAME_UNKNOWN: repository name not known to registry" >&2
+    exit 1
+  fi
   echo "MANIFEST_UNKNOWN: manifest unknown" >&2
   exit 1
 fi

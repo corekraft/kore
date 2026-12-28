@@ -93,8 +93,9 @@ test("the image job refuses an unclear answer from the registry, before it pushe
   );
   assert.match(
     stepOf(job, REGISTRY_CHECK),
-    /grep -qiE 'not found[\s\S]*could not read \$ref:\$TAG/,
+    /grep -qE '\(MANIFEST_UNKNOWN\|NAME_UNKNOWN\):' "\$err"[\s\S]*could not read \$ref:\$TAG/,
   );
+  assert.doesNotMatch(stepOf(job, REGISTRY_CHECK), /not found/);
   await withWorld(async (world) => {
     await writeFile(join(world.registry, "unreadable"), "");
     const run = runSteps(job, [REGISTRY_CHECK], world);
@@ -102,6 +103,41 @@ test("the image job refuses an unclear answer from the registry, before it pushe
     assert.match(run.stderr, /could not read .+ from the registry, so nothing is pushed/);
     assert.match(run.stderr, new RegExp(`then ${READ_FIX}`));
     assert.equal(await pushCount(world), 0);
+  });
+});
+
+test("the image job refuses an error that says not found but names no registry code, before it pushes", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  await withWorld(async (world) => {
+    await writeFile(join(world.registry, "missing-binary"), "");
+    const run = runSteps(job, [REGISTRY_CHECK], world);
+    assert.notEqual(run.status, 0, run.stderr);
+    assert.match(run.stderr, /could not read .+ from the registry, so nothing is pushed/);
+    assert.equal(await pushCount(world), 0);
+  });
+});
+
+test("the image job accepts a NAME_UNKNOWN answer as an absent tag, and records no tag as present", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  await withWorld(async (world) => {
+    await writeFile(join(world.registry, "name-unknown"), "");
+    const run = runSteps(job, [REGISTRY_CHECK], world);
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(await linesIn(join(world.scan, "present.txt")), 0);
+  });
+});
+
+test("the release job names itself in the message for a release it cannot read", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  assert.doesNotMatch(job, /secrets-api-image cannot read/);
+  await withWorld(async (world) => {
+    await writeFile(join(world.release, "unreadable"), "");
+    const run = runSteps(job, [RELEASE_CHECK], world);
+    assert.notEqual(run.status, 0, run.stderr);
+    assert.match(
+      run.stderr,
+      /^the release job cannot read the assets of release v1\.2\.3, so nothing is pushed/m,
+    );
   });
 });
 
