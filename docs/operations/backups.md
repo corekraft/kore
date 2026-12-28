@@ -127,7 +127,7 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   2-day lock refuses a delete or an overwrite. A person withdraws the vps key and
   makes no new one, before a person makes the kore-prod key. The order is in [The backup write key is a recorded exception to secrets living only in the store](../domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 - **Retention and prune (built, dark).** The newest 14 daily backups per database
-  are kept, or the newest 3 in nonprod. Prune still keeps 14 in every overlay until it reads the overlay's count. Where the target cannot enforce that itself, `kore backup prune
+  are kept, or the newest 3 in nonprod. Prune keeps the overlay's count: 14, or 3 in nonprod. Where the target cannot enforce that itself, `kore backup prune
 --environment vps` removes the rest as the controller: it lists with the read
   credential, asks for consent on a terminal, and only then deletes with the
   delete credential, each backup's manifest first. It refuses in a job or a pod,

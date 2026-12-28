@@ -4,7 +4,7 @@ import {
   controllerCredentials,
   errorText,
 } from "./backup-controller-credentials.js";
-import { DAILY_RETENTION, prunableBackups } from "./backup-retention.js";
+import { prunableBackups } from "./backup-retention.js";
 import type { ObjectAdmin } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
 import { MANIFEST_SUFFIX } from "./export-manifest.js";
@@ -92,11 +92,12 @@ export async function pruneBackups(
     PRUNE,
   );
   const listed = await listBackups(options.admin(read), environment.name);
-  const selected = prunableBackups(listed);
+  const kept = declared.retention.daily;
+  const selected = prunableBackups(listed, kept);
   if (selected.length === 0) {
     return { status: "nothing-to-prune", bucket: target.bucket, deleted: [] };
   }
-  const question = `Delete ${selected.length} backup object(s) from ${target.bucket} at ${target.endpoint}, keeping the newest ${DAILY_RETENTION} per database? Type y to delete: `;
+  const question = `Delete ${selected.length} backup object(s) from ${target.bucket} at ${target.endpoint}, keeping the newest ${kept} per database? Type y to delete: `;
   if (!(await options.confirm(question))) {
     throw new Error(
       `backup prune was not confirmed; nothing was deleted; rerun kore backup prune --environment ${environment.name} and type y to delete`,
