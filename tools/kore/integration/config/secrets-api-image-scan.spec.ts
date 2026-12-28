@@ -13,7 +13,7 @@ import {
 } from "./secrets-api-image-support.js";
 
 const BUILD = "build-secrets-api-image";
-const JOB = "secrets-api-image";
+const JOB = "release";
 const SCAN = /tools\/image-secret-scan\/cli\.py/;
 const UPLOAD = /uses: actions\/upload-artifact/;
 const DOWNLOAD = /uses: actions\/download-artifact/;
@@ -181,12 +181,18 @@ test("a job env names no runner context, because a job env cannot read it, so ea
   assert.doesNotMatch(jobEnv(publish), /\$\{\{\s*runner\./);
 });
 
-test("each job sets the scan folder once, in its first step, so every later step reads the same value", async () => {
+test("each job sets the scan folder once, before the first step that reads it, so every later step reads the same value", async () => {
   const { build, publish } = await releaseJobs();
+  const setFolder = /SCAN_DIR=\$\{\{ runner\.temp \}\}\/image-scan" >> "\$GITHUB_ENV"/;
   for (const job of [build, publish]) {
-    assert.match(
-      steps(job)[1] ?? "",
-      /SCAN_DIR=\$\{\{ runner\.temp \}\}\/image-scan" >> "\$GITHUB_ENV"/,
+    assert.equal(
+      steps(job).filter((step) => setFolder.test(step)).length,
+      1,
+      "the job sets the scan folder in exactly one step",
+    );
+    assert.ok(
+      stepIndex(job, setFolder) < stepIndex(job, /\$SCAN_DIR/),
+      "the scan folder is set before the first step that reads it",
     );
   }
 });

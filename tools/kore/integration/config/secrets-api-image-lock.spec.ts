@@ -7,6 +7,7 @@ import {
   ATTACH,
   ATTACH_JOB,
   JOB,
+  PUSH,
   jobText,
   permissionsOf,
   releaseWorkflow,
@@ -16,21 +17,13 @@ import {
   withWorld,
 } from "./secrets-api-image-support.js";
 
-function jobsNeeding(workflow: string, name: string): string[] {
-  return workflow.split(/^(?= {2}[a-z][a-z-]*:\n)/m).flatMap((block) => {
-    const job = /^ {2}([a-z][a-z-]*):\n/.exec(block)?.[1] ?? "";
-    const needs = /^ {4}needs: (.+)$/m.exec(block)?.[1] ?? "";
-    return needs.split(/[[\], ]+/).includes(name) ? [job] : [];
-  });
-}
-
-test("the image job pushes each scanned file with crane, never the copy in the Docker daemon", async () => {
-  const job = jobText(await releaseWorkflow(), JOB);
-  assert.match(job, /mise exec -- crane push "\$file" "\$ref:\$TAG"/);
-  assert.doesNotMatch(job, /docker push/);
+test("the image steps push each scanned file with crane, never the copy in the Docker daemon", async () => {
+  const push = stepOf(jobText(await releaseWorkflow(), JOB), PUSH);
+  assert.match(push, /mise exec -- crane push "\$file" "\$ref:\$TAG"/);
+  assert.doesNotMatch(push, /docker push/);
 });
 
-test("the image job signs each digest and verifies each signature against the release identity", async () => {
+test("the image steps sign each digest and verify each signature against the release identity", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   assert.match(job, /mise exec -- cosign sign --yes "\$\{image\}@\$\{digest\}"/);
   assert.match(
@@ -39,7 +32,7 @@ test("the image job signs each digest and verifies each signature against the re
   );
 });
 
-test("the image job writes the lock with one entry for each image of the list, named by the image, with its digest and the release signer", async () => {
+test("the image steps write the lock with one entry for each image of the list, named by the image, with its digest and the release signer", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   assert.match(
     job,
@@ -48,42 +41,27 @@ test("the image job writes the lock with one entry for each image of the list, n
   assert.match(job, /> secrets-api-image\.lock\.json/);
 });
 
-test("the image job verifies every lock entry before it uploads the lock", async () => {
+test("the image steps verify every lock entry before they upload the lock", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   const verify = job.indexOf(
     "jq -r '.entries[] | \"\\(.image)@\\(.digest)\"' secrets-api-image.lock.json",
   );
   const upload = job.indexOf("name: secrets-api-image.lock.json");
-  assert.ok(verify >= 0, "the image job reads each lock entry");
+  assert.ok(verify >= 0, "the release job reads each lock entry");
   assert.ok(upload > verify, "the upload comes after the verification");
 });
 
-test("the image job takes the release job's condition, permissions, tag check and registry login", async () => {
-  const workflow = await releaseWorkflow();
-  const release = jobText(workflow, "release");
-  const job = jobText(workflow, JOB);
-  assert.match(release, /^    if: github\.ref_type == 'tag'$/m);
-  assert.match(job, /^    if: github\.ref_type == 'tag'$/m);
-  assert.notEqual(permissionsOf(release), "");
-  assert.equal(permissionsOf(job), permissionsOf(release));
-  for (const name of [
-    "Check the tag is a release version",
-    "Log in to the registry",
-  ]) {
-    assert.notEqual(stepOf(release, name), "", `the release job has ${name}`);
-    assert.equal(stepOf(job, name), stepOf(release, name));
-  }
-});
-
-test("the release job holds no secrets API step, and no job waits for the image job except its attach job", async () => {
-  const release = jobText(await releaseWorkflow(), "release");
-  assert.doesNotMatch(release, /secrets-api/);
-  assert.doesNotMatch(release, /^    needs:/m);
+test("the release job holds the packages and identity rights that its image steps use, and installs cosign and crane to run them", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const permissions = permissionsOf(job);
+  assert.match(permissions, /^ {6}packages: write$/m);
+  assert.match(permissions, /^ {6}id-token: write$/m);
+  assert.match(job, /install_args: cosign crane$/m);
 });
 
 test("the attach job puts the secrets API lock on the tagged release, and refuses a release that holds a different lock", async () => {
   const attach = jobText(await releaseWorkflow(), ATTACH_JOB);
-  assert.match(attach, /needs: secrets-api-image/);
+  assert.match(attach, /^    needs: release$/m);
   assert.match(attach, /github\.ref_type == 'tag'/);
   assert.match(attach, /name: secrets-api-image\.lock\.json/);
   assert.match(
@@ -113,14 +91,8 @@ test("no row exists before the first publish gives a digest", async () => {
   );
 });
 
-test("the image job names its images under the kore namespace, as the canary prober image is named", async () => {
+test("the image steps name their images under the kore namespace, as the canary prober image is named", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   assert.match(job, /^      IMAGE_NAMESPACE: ghcr\.io\/corekraft\/kore$/m);
   assert.match(job, /ref="\$IMAGE_NAMESPACE\/\$name"/);
-});
-
-test("only the attach job of the secrets API lock needs the secrets API image job", async () => {
-  assert.deepEqual(jobsNeeding(await releaseWorkflow(), JOB), [
-    "attach-secrets-api-lock",
-  ]);
 });

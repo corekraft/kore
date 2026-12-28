@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { findRoot } from "../../src/config/index.js";
 
-export const JOB = "secrets-api-image";
+export const JOB = "release";
 export const BUILD = "build-secrets-api-image";
 export const RELEASE_CHECK = "Refuse a release that already holds the lock file";
 export const REGISTRY_CHECK =
@@ -41,7 +41,7 @@ export function permissionsOf(job: string): string {
   return /\n {4}permissions:\n(?: {6}.*\n)+/.exec(job)?.[0] ?? "";
 }
 
-function steps(job: string): string[] {
+export function steps(job: string): string[] {
   return job.split(/\n(?= {6}- )/);
 }
 
