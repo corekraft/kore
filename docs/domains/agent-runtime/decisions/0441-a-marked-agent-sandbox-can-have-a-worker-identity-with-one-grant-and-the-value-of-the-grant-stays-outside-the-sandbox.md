@@ -37,10 +37,13 @@ Refines:
    - Rule 16 of [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md) passes a connection only on port 443. For the grant host, the port is the port of its list entry.
      - The reason: the test receiver is inside the cluster and has no TLS, so it does not listen on port 443.
    - Rule 16 refuses each private address. For the grant host only, the gateway accepts a private address. Each loopback and link-local address stays refused.
-     - The reason: the test receiver is inside the cluster, so its address is private.
+     - The grant host is the full Service name of the test receiver. The gateway accepts only the address of that Service and the one port of the list entry. A network policy lets the gateway reach, for this rule, only the pods of the test receiver on that port. A test shows that the gateway refuses the same name with a different private address.
+     - The reason: the test receiver is inside the cluster, so its address is private. A name can point to any address in the cluster, including the API server.
    - Condition 5 of [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
      - It names the only hosts that the marked agent sandbox reaches. The grant host is one more host, and each such host needs the approval of owner-main.
      - The reason: the sandbox must reach the grant host, so that host must be on the list that owner-main approves.
+
+   This path has no TLS. A real value never goes over a connection without TLS. So this item holds only for a made-up value. It ends when the HTTPS host comes.
 
 ## What the agent can do, and the risk that stays
 
