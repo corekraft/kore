@@ -30,7 +30,7 @@ The owner permitted the copy on the agent runner host on 2026-12-27. owner-main 
 
 **Rotation and revoke.** No tested rotation route exists for this secret yet. Until one exists, a leak has one answer: revoke. Set `disabled: true` on the client. A person then deletes the credential on the host. In the cluster, take the declaration out of git and delete the Client object by hand. Then delete the Secret and check that it does not come back. A token from before stays valid for 5 minutes at most.
 
-**The declaration of the lane client.** The lane client is not an entry of `agentClients`. Its declaration has [its own template, in the pull request that renders the client behind a flag that is off](https://github.com/corekraft/kore/pull/9395), with no ExternalSecret. Nothing writes its Secret again. A person puts the Secret into the cluster.
+**The declaration of the lane client.** The lane client is not an entry of `agentClients`. Its declaration has [its own template, in the pull request that renders the client behind a flag that is off](https://github.com/corekraft/kore/pull/9395), with no ExternalSecret. While the Client object exists, the Keycloak provider writes the Secret `agent-nonprod-lane-oidc`, through `writeConnectionSecretToRef`. No ExternalSecret writes it, and no person puts it into the cluster. A person puts only the host copy onto the host.
 
 The secret goes onto the host only when these limits work:
 
