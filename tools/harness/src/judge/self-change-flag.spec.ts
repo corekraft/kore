@@ -61,10 +61,29 @@ describe("a local overlay flag", () => {
     expect(await localFlagOn(fs, "/main", "another")).toBe(false);
   });
 
+  it("names the path, the code and the fix of an overlay file that cannot be read", async () => {
+    overlay({});
+    vi.mocked(readOverlay).mockRejectedValue(
+      Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }),
+    );
+
+    await expect(localFlagOn(fs, "/main", "a-flag")).rejects.toThrow(
+      "The a-flag flag cannot be read: /main/infra/environments/local/environment.yaml cannot be read (EACCES). Restore infra/environments/local/environment.yaml in the main checkout to its last readable version, then rerun the command.",
+    );
+  });
+
+  it("rethrows an error that is neither a flag error nor a file error", async () => {
+    overlay({});
+    const bug = new TypeError("the overlay is not an object");
+    vi.mocked(readOverlay).mockRejectedValue(bug);
+
+    await expect(localFlagOn(fs, "/main", "a-flag")).rejects.toBe(bug);
+  });
+
   it("names the flag it could not read", async () => {
     vi.mocked(environments).mockRejectedValue(new FlagError("bad overlay"));
     await expect(localFlagOn(fs, "/main", "a-flag")).rejects.toThrow(
-      "The a-flag flag cannot be read from the local overlay: bad overlay",
+      "The a-flag flag cannot be read from the local overlay: bad overlay. Restore infra/environments/local/environment.yaml in the main checkout to its last readable version, then rerun the command.",
     );
   });
 });
