@@ -93,10 +93,17 @@ test("the runtime stage is the nonroot distroless Node image that the canary pro
   const final = text.slice(text.lastIndexOf("\nFROM ") + 1);
   assert.match(
     final,
-    /^FROM gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:1d736cf8b5716c07a245301f92717143215d248fd55771ee1936ef4b3302e531$/m,
+    /^FROM gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661$/m,
   );
   assert.match(final, /^USER 65532:65532$/m);
   assert.doesNotMatch(final, /^RUN /m);
+});
+
+test("the build stage is the Node 26.15.1 Trixie image pinned by digest", async () => {
+  assert.match(
+    await dockerfile(),
+    /^FROM node:26\.15\.1-trixie@sha256:92161bd46fb90ae229ff170d73c37f231bb152f52d2264b72b8ac5d00c760f21 AS program$/m,
+  );
 });
 
 test("the uptime publisher Dockerfile pins each base image by digest", async () => {

@@ -36,6 +36,15 @@
 {{- if and .Values.serviceListenerSets (not (and .Values.ingress .Values.ingress.internalDomain .Values.ingress.internalGateway .Values.ingress.internalGateway.name .Values.ingress.internalGateway.namespace)) }}
 {{- fail "serviceListenerSets needs ingress.internalDomain and ingress.internalGateway with a name and a namespace: kore passes them while service-listener-sets is on, and each route and ListenerSet is named from them" }}
 {{- end }}
+{{- if and .Values.environmentRecordsPath (eq .Values.environment "prod") }}
+{{- fail "environmentRecordsPath is refused for prod: prod reads only infra/services. Remove environmentRecordsPath, or render local or nonprod." }}
+{{- end }}
+{{- if and .Values.environmentRecordsPath (not .Values.serviceRecords) }}
+{{- fail "environmentRecordsPath needs serviceRecords: the records Application applies the records of the environment's folder only with serviceRecords. Turn serviceRecords on, or remove environmentRecordsPath." }}
+{{- end }}
+{{- if and .Values.environmentRecordsPath .Values.suborgTenancy }}
+{{- fail "environmentRecordsPath needs suborgTenancy off: the suborg records come from each suborg's own folder, which environmentRecordsPath does not reach. Turn suborgTenancy off, or remove environmentRecordsPath." }}
+{{- end }}
 {{- $excluded := .Values.excludedServices | default list }}
 {{- range (.Values.heldServices | default list) }}
 {{- $excluded = append $excluded . }}
@@ -70,6 +79,9 @@ spec:
         revision: {{ .Values.revision | quote }}
         files:
           - path: {{ .Values.registrationsPath | quote }}
+{{- if .Values.environmentRecordsPath }}
+          - path: {{ printf "%s/*.yaml" .Values.environmentRecordsPath | quote }}
+{{- end }}
 {{- if $excluded }}
       selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [{{ join ", " $excluded }}]}]}
 {{- end }}
