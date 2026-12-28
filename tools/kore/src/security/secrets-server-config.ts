@@ -3,11 +3,13 @@ import { noFirstValueFacts } from "./secrets-first-value-gate.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import { SecretsServerFailure } from "./secrets-server-failure.js";
 import type { ServerOptions } from "./secrets-server.js";
+import { signingKeysFor } from "./secrets-signing-keys.js";
 import {
   keycloakTokenVerifier,
-  type SigningKey,
   type TokenMapping,
 } from "./secrets-token-verifier.js";
+
+export { signingKeysFor } from "./secrets-signing-keys.js";
 
 export type Variables = Record<string, string | undefined>;
 
@@ -27,23 +29,6 @@ export interface SecretsServerSettings {
 const defaultPort = 8080;
 const defaultServiceTokenFile = "/var/run/secrets/openbao/token";
 const maxBodyBytes = 65536;
-const keyCacheMilliseconds = 5 * 60 * 1000;
-const unknownKeyReadMilliseconds = 30 * 1000;
-
-function needsRead(
-  cached: { keys: SigningKey[]; loadedAt: number },
-  keyId: string | undefined,
-  now: number,
-): boolean {
-  const age = now - cached.loadedAt;
-  if (age >= keyCacheMilliseconds) {
-    return true;
-  }
-  const unknown =
-    keyId !== undefined &&
-    !cached.keys.some((key) => (key as { kid?: unknown }).kid === keyId);
-  return unknown && age >= unknownKeyReadMilliseconds;
-}
 
 function requiredSetting(
   variables: Variables,
@@ -167,51 +152,6 @@ function mappingSetting(text: string, path: string): TokenMapping[] {
     );
   }
   return parsed.map((row: unknown, index) => mappingRow(row, index + 1));
-}
-
-export function signingKeysFor(
-  url: string,
-  deps: SecretsServerDeps,
-): (keyId?: string) => Promise<SigningKey[]> {
-  let cached: { keys: SigningKey[]; loadedAt: number } | undefined;
-  return async (keyId) => {
-    const now = deps.now();
-    if (cached !== undefined && !needsRead(cached, keyId, now)) {
-      return cached.keys;
-    }
-    let response: Response;
-    try {
-      response = await deps.fetch(url);
-    } catch {
-      throw new SecretsServerFailure(
-        `The key set at ${url} cannot be reached. Check SECRETS_API_KEYCLOAK_JWKS_URL and that Keycloak answers, then retry.`,
-      );
-    }
-    if (!response.ok) {
-      throw new SecretsServerFailure(
-        `The key set at ${url} answered ${response.status}. Check SECRETS_API_KEYCLOAK_JWKS_URL, then restart the server.`,
-      );
-    }
-    let body: unknown;
-    try {
-      body = await response.json();
-    } catch {
-      throw new SecretsServerFailure(
-        `The key set at ${url} is not JSON. Check that the chart value \`keycloak.jwksUrl\` names the realm's certs endpoint, then retry.`,
-      );
-    }
-    const keys =
-      typeof body === "object" && body !== null && "keys" in body
-        ? body.keys
-        : undefined;
-    if (!Array.isArray(keys)) {
-      throw new SecretsServerFailure(
-        `The key set at ${url} holds no key list. Check that the chart value \`keycloak.jwksUrl\` names the realm's certs endpoint, then retry.`,
-      );
-    }
-    cached = { keys: keys as SigningKey[], loadedAt: now };
-    return cached.keys;
-  };
 }
 
 export function secretsServerSettings(

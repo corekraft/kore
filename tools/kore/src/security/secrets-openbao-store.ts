@@ -16,6 +16,7 @@ import {
   type TokenStore,
 } from "./secrets-openbao-token-store.js";
 import { isReservedName } from "./secrets-token-request.js";
+import { limitedFetch } from "./secrets-outside-call.js";
 
 export { SECRETS_API_FLAG } from "./secrets-openbao-wire.js";
 export type { TokenKeys, TokenStore } from "./secrets-openbao-token-store.js";
@@ -37,7 +38,7 @@ export function openBaoSecretStore(
   const base = options.address.replace(/\/+$/, "");
   const mount = options.mount ?? "kore-suborgs";
   const transport: Transport =
-    options.transport ?? ((input, init) => fetch(input, init));
+    options.transport ?? ((input, init) => limitedFetch(input, init));
 
   const send: Send = sendTo(options, base, mount, transport);
 

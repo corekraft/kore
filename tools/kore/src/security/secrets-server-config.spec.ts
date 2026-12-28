@@ -281,7 +281,9 @@ describe("signingKeysFor", () => {
     });
     const failure = signingKeysFor(jwksUrl, deps)();
     await expect(failure).rejects.toBeInstanceOf(SecretsServerFailure);
-    await expect(failure).rejects.toThrow(/cannot be reached.*JWKS_URL/);
+    await expect(failure).rejects.toThrow(
+      /cannot be reached.*chart value `keycloak\.jwksUrl`/,
+    );
   });
 
   test("refuses a JWKS answer that is not JSON, as a server failure that holds no part of the answer", async () => {
