@@ -10,6 +10,9 @@ import dev.kore.agentruntime.api.PlatformTokenCallers
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RestKubernetesApi
+import dev.kore.agentruntime.consent.Consent
+import dev.kore.agentruntime.consent.ConsentLedger
+import dev.kore.agentruntime.consent.ConsentWork
 import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
 import dev.kore.agentruntime.flags.FlagManifest
@@ -258,6 +261,21 @@ class AgentRuntimeConfiguration {
         return StoredTicketWork(Path.of(settings.substrate.records), sources, relay) { sandbox, text ->
             log.warn("The work of the sandbox {} stopped because a secret is in the result of the ticket: {}", sandbox, text)
         }
+    }
+
+    @Bean
+    fun consentWork(settings: AgentRuntimeSettings, clock: Clock, person: PersonValues): ConsentWork? {
+        val consent = Consent.read(settings.consentFile) ?: return null
+        check(consent.person == person.subject) {
+            "The consent ${consent.number} names a person other than the person of agent-runtime.person. " +
+                "Name the person of agent-runtime.person in the consent, so that only that person can stop it."
+        }
+        check(settings.substrate.records.isNotBlank()) {
+            "agent-runtime.consent-file names a consent, and agent-runtime.substrate.records is not set. " +
+                "Set it to a directory on a volume that stays when the service stops, so the service keeps the count of the consent."
+        }
+        val ledger = ConsentLedger(Path.of(settings.substrate.records, "consent"), consent, clock)
+        return ConsentWork(consent, ledger)
     }
 
     @Bean

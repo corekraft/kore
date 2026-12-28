@@ -3,11 +3,16 @@ package dev.kore.agentruntime.api
 import com.fasterxml.jackson.annotation.JsonInclude
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
+import dev.kore.agentruntime.consent.ConsentOff
+import dev.kore.agentruntime.consent.ConsentWork
+import dev.kore.agentruntime.consent.NotAClient
+import dev.kore.agentruntime.consent.StateReadsOnlyByClient
 import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.flags.TICKET_WORK_LANES
 import dev.kore.agentruntime.flags.TICKET_WORK_PATHS
 import dev.kore.agentruntime.flags.START_WITH_WORK
 import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
@@ -31,6 +36,7 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
 import dev.kore.agentruntime.undercurrent.SandboxReports
+import dev.kore.agentruntime.work.WorkNotStarted
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import java.time.Instant
@@ -93,6 +99,8 @@ data class WorkAnswer(
 
 data class RunCallRequest(val requestId: String? = null, val runVersion: Long? = null)
 
+private class NamedClient(val consent: ConsentWork, val client: Caller)
+
 class PersonNotAllowed : RuntimeException(
     "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
         "Send each other call with the token of an agent client.",
@@ -120,6 +128,7 @@ private const val NO_FILTER =
 private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
 private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
+private val SHA256 = Regex("[0-9a-f]{64}")
 
 private fun HttpServletRequest.lists(header: String, token: String) =
     getHeaders(header).asSequence().flatMap { it.split(',') }.any { it.trim().equals(token, ignoreCase = true) }
@@ -148,6 +157,7 @@ class AgentSandboxController(
     private val flags: FlagSource,
     private val tickets: TicketWork? = null,
     private val reports: SandboxReports? = null,
+    private val consent: ConsentWork? = null,
     private val sources: TicketSources? = null,
 ) {
     @GetMapping
@@ -285,9 +295,12 @@ class AgentSandboxController(
     fun work(
         @PathVariable id: String,
         @RequestBody(required = false) body: Map<String, Any?>?,
+        @RequestHeader(REQUEST_KEY_HEADER, required = false) requestKey: String?,
         request: HttpServletRequest,
     ): WorkAnswer {
+        namedClient(request)?.let { return giveUnderConsent(it, id, body, requestKey) }
         if (!isThePerson(request)) {
+            if (consent != null) throw NotAClient()
             val sandbox = requireHolder(id, request)
             service.requireUnmarked(sandbox)
             throw NotMarkedForAPerson(id)
@@ -304,13 +317,35 @@ class AgentSandboxController(
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
 
+    @GetMapping("/{id}/work")
+    fun workState(
+        @PathVariable id: String,
+        @RequestParam(required = false) ticket: Int?,
+        request: HttpServletRequest,
+    ): WorkAnswer {
+        val named = namedClient(request) ?: throw StateReadsOnlyByClient(id)
+        requireConsentOn(named.client.suborg)
+        val sandbox = namedSandbox(named.consent, id)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        val source = tickets ?: throw WorkOff()
+        val number = ticket ?: throw FieldInvalid(
+            "ticket",
+            "The query parameter ticket is missing. Call GET /api/v1/agent-sandboxes/<id>/work?ticket=<number>, such as ?ticket=1234.",
+        )
+        named.consent.requireGiven(number, heldBySandbox = source.currentTicket(id) == number)
+        val status = source.state(id, number)
+        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
+    }
+
     @GetMapping("/{id}/work/result")
     fun workResult(
         @PathVariable id: String,
         request: HttpServletRequest,
         response: HttpServletResponse,
     ) {
+        namedClient(request)?.let { return resultUnderConsent(it, id, response) }
         if (!isThePerson(request)) {
+            if (consent != null) throw NotAClient()
             val sandbox = requireHolder(id, request)
             service.requireUnmarked(sandbox)
             throw NotMarkedForAPerson(id)
@@ -324,6 +359,64 @@ class AgentSandboxController(
         response.contentType = "application/json"
         response.outputStream.write(result)
         response.outputStream.flush()
+    }
+
+    private fun namedClient(request: HttpServletRequest): NamedClient? {
+        val consent = consent ?: return null
+        if (isThePerson(request)) return null
+        val client = callers.resolve(request)
+        return if (consent.names(client.id)) NamedClient(consent, client) else null
+    }
+
+    private fun giveUnderConsent(
+        named: NamedClient,
+        id: String,
+        body: Map<String, Any?>?,
+        requestKey: String?,
+    ): WorkAnswer {
+        requireConsentOn(named.client.suborg)
+        val ticket = ticketOf(body, extra = setOf("sha256"))
+        val sum = sumOf(body)
+        val key = requestKey ?: throw FieldInvalid(
+            REQUEST_KEY_HEADER,
+            "The header $REQUEST_KEY_HEADER is missing. Send a new key for each new ticket, and the same key to repeat a give.",
+        )
+        val sandbox = namedSandbox(named.consent, id)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
+        val source = tickets ?: throw WorkOff()
+        val status = named.consent.give(key, named.client.id, ticket, sum) { hook, admit ->
+            source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg), admit) {
+                hook()
+                service.countAsWork(id)
+            }
+        }
+        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
+    }
+
+    private fun resultUnderConsent(named: NamedClient, id: String, response: HttpServletResponse) {
+        requireConsentOn(named.client.suborg)
+        val sandbox = namedSandbox(named.consent, id)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        val source = tickets ?: throw WorkOff()
+        named.consent.requireGiven(source.currentTicket(id) ?: throw WorkNotStarted(), heldBySandbox = true)
+        val result = source.resultBytes(id)
+        response.contentType = "application/json"
+        response.outputStream.write(result)
+        response.outputStream.flush()
+    }
+
+    private fun namedSandbox(consent: ConsentWork, id: String): SandboxView {
+        consent.requireRunning()
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        consent.requireSandbox(id)
+        val sandbox = service.get(id, person = true)
+        consent.requireHolder(id, sandbox.holder)
+        return sandbox
+    }
+
+    private fun requireConsentOn(suborg: String) {
+        if (!runCatching { flags.isOn(TICKET_WORK_LANES, suborg) }.getOrDefault(false)) throw ConsentOff()
     }
 
     private fun startWithWorkOn(suborg: String): Boolean =
@@ -379,15 +472,31 @@ class AgentSandboxController(
     private fun ticketRepeatOn(suborg: String): Boolean =
         runCatching { flags.isOn(TICKET_WORK_REPEAT, suborg) }.getOrDefault(false)
 
-    private fun ticketOf(body: Map<String, Any?>?): Int {
+    private fun sumOf(body: Map<String, Any?>?): String {
+        val sum = body?.get("sha256")
+        if (sum !is String || !SHA256.matches(sum)) {
+            throw FieldInvalid(
+                "sha256",
+                "The field sha256 is missing or not a lower-case hexadecimal SHA-256. Send the SHA-256 of the title, one newline " +
+                    "and the body of the ticket, such as {\"ticket\": 1234, \"sha256\": \"<64 lower-case hex characters>\"}.",
+            )
+        }
+        return sum
+    }
+
+    private fun ticketOf(body: Map<String, Any?>?, extra: Set<String> = emptySet()): Int {
         if (body == null) {
             throw FieldInvalid("body", "The body is missing. Send a JSON object with the field ticket, such as {\"ticket\": 1234}.")
         }
-        body.keys.firstOrNull { it != "ticket" }?.let { field ->
+        val allowed = listOf("ticket") + extra
+        body.keys.firstOrNull { it !in allowed }?.let { field ->
+            val examples = mapOf("ticket" to "1234", "sha256" to "\"<64 lower-case hex characters>\"")
+            val fields = if (allowed.size == 1) "field" else "fields"
+            val example = allowed.joinToString(", ") { "\"$it\": ${examples.getValue(it)}" }
             throw FieldInvalid(
                 field,
                 "The body holds the field $field, which this route does not take. " +
-                    "Send only the field ticket, such as {\"ticket\": 1234}.",
+                    "Send only the $fields ${allowed.joinToString(" and ")}, such as {$example}.",
             )
         }
         val ticket = body["ticket"]

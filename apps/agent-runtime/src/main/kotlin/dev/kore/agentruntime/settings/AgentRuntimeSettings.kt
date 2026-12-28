@@ -21,6 +21,7 @@ class AgentRuntimeSettings(
     val serviceImageRepository: String = "ghcr.io/cloudnative-pg",
     val flagger: Flagger = Flagger(),
     val flagsFile: String = "",
+    val consentFile: String = "",
     val substrate: Substrate = Substrate(),
     val suspendEnabled: Boolean = false,
     val undercurrent: Undercurrent = Undercurrent(),
