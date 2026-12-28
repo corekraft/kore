@@ -222,4 +222,33 @@ describe("the image digest check render: each listed namespace, and no more", ()
     expect(kinds).not.toContain("ClusterRole");
     expect(kinds).not.toContain("ClusterRoleBinding");
   });
+
+  test("renders no Secret", () => {
+    const kinds = parseAllDocuments(
+      helmTemplate(["--set", "enabled=true"]),
+    ).map((doc) => doc.toJSON()?.kind);
+    expect(kinds).not.toContain("Secret");
+  });
+
+  test("renders a script that reads no Secret, runs no kubectl logs and runs no kubectl exec", () => {
+    const script = renderedScript();
+    expect(script).not.toMatch(/secrets?\b/);
+    expect(script).not.toMatch(/\blogs?\b/);
+    expect(script).not.toMatch(/\bexec\b/);
+  });
+
+  test("runs as the image-digest-check service account, which the chart renders once", () => {
+    const docs = parseAllDocuments(
+      helmTemplate(["--set", "enabled=true"]),
+    ).map((doc) => doc.toJSON());
+    const cronjob = docs.find((doc) => doc?.kind === "CronJob");
+    expect(cronjob.spec.jobTemplate.spec.template.spec.serviceAccountName).toBe(
+      "image-digest-check",
+    );
+    const serviceAccounts = docs.filter(
+      (doc) => doc?.kind === "ServiceAccount",
+    );
+    expect(serviceAccounts).toHaveLength(1);
+    expect(serviceAccounts[0].metadata.name).toBe("image-digest-check");
+  });
 });

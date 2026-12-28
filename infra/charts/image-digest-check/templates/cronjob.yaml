@@ -25,7 +25,7 @@ data:
       fi
       jp="{range .items[*]}{.metadata.name}{\" \"}{.status.containerStatuses[?(@.name==\"$container\")].imageID}{\"\\n\"}{end}"
       if ! pods=$(kubectl -n "$ns" get pods -l "$selector" -o jsonpath="$jp" 2>&1); then
-        echo "$name: kubectl cannot read the pods in $ns: $pods"
+        echo "$name: kubectl cannot read the pods in $ns: $pods; check the Role and RoleBinding of image-digest-check in that namespace and the API server connection"
         failed=1
         return
       fi
@@ -51,13 +51,13 @@ data:
         case "$imageID" in
           *@sha256:*) digest=${imageID##*@} ;;
           *)
-            echo "$name: pod $pod runs $imageID, which has no repository digest; the digest of the running image cannot be read"
+            echo "$name: pod $pod runs $imageID, which has no repository digest; the digest of the running image cannot be read; deploy the image by repository@sha256"
             failed=1
             continue
             ;;
         esac
         if [ "$digest" != "$expected" ]; then
-          echo "$name: pod $pod runs $digest, but git names $expected"
+          echo "$name: pod $pod runs $digest, but git names $expected; redeploy the workload with the listed image, or update the digest in the chart values and its source file if the new image is approved"
           failed=1
         else
           echo "$name: pod $pod runs $digest, as git names"

@@ -31,43 +31,6 @@ function listedChecks(): Check[] {
   return parse(readChart("values.yaml")).checks;
 }
 
-describe("the image digest check: what it may read", () => {
-  it("reads pods only: its Roles grant get and list on pods and no other resource", () => {
-    const rbac = readChart("templates/rbac.yaml");
-    expect(rbac.match(/resources: \[.*\]/g)).toEqual(['resources: ["pods"]']);
-    expect(rbac.match(/verbs: \[.*\]/g)).toEqual(['verbs: ["get", "list"]']);
-  });
-
-  it("makes no ClusterRole and no ClusterRoleBinding", () => {
-    const all =
-      readChart("templates/rbac.yaml") + readChart("templates/cronjob.yaml");
-    expect(all).not.toMatch(/kind: ClusterRole/);
-    expect(all).not.toMatch(/kind: ClusterRoleBinding/);
-  });
-
-  it("reads no Secret, no log and runs no exec", () => {
-    const all =
-      readChart("templates/rbac.yaml") + readChart("templates/cronjob.yaml");
-    expect(all).not.toMatch(/secrets?\b/);
-    expect(all).not.toMatch(/\blogs?\b/);
-    expect(all).not.toMatch(/\bexec\b/);
-  });
-
-  it("runs as one service account, which the chart namespace holds", () => {
-    const cronjob = readChart("templates/cronjob.yaml");
-    expect(cronjob).toMatch(/serviceAccountName: image-digest-check\n/);
-    expect(readChart("templates/rbac.yaml")).toMatch(
-      /kind: ServiceAccount\nmetadata:\n  name: image-digest-check\n/,
-    );
-  });
-
-  it("gives a Role and a RoleBinding to each listed namespace, not to a fixed one", () => {
-    const rbac = readChart("templates/rbac.yaml");
-    expect(rbac).toMatch(/\{\{- range \.Values\.checks \}\}/);
-    expect(rbac).toMatch(/namespace: \{\{ \.namespace \}\}/);
-  });
-});
-
 describe("the image digest check: what it compares", () => {
   it("lists at least one image, so an empty list is never the whole check", () => {
     expect(listedChecks().length).toBeGreaterThan(0);
