@@ -142,6 +142,7 @@
       "app-image-trust": false,
       "shadow-migration": false,
       "flag-service": false,
+      "secrets-api-test-client": false,
       "app-sizing": false,
       "policy-inventory": false,
       "platform-release-failure-logs": false,

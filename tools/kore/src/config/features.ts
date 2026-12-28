@@ -168,6 +168,8 @@ export const platformPortalFlag = "platform-portal";
 
 export const keychainSecretReadFlag = "keychain-secret-read";
 
+export const secretsApiTestClientFlag = "secrets-api-test-client";
+
 export const keycloakWaitFlag = "platform-keycloak-wait";
 
 export const backstageStartupProbeFlag = "backstage-startup-probe";

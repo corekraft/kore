@@ -210,6 +210,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/agent-
 description = "Run the config spec of the flag service clients in the platform Keycloak chart, rendered by helm alone: each Crossplane client orphans on delete and is never pruned, the chart's list of the four clients is the namedClients output, and a credential mode or role the chart does not map fails the render. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-flag-service-clients.spec.ts"
 
+[tasks.test-integration-platform-keycloak-secrets-api-test-client]
+description = "Run the config spec of the secrets API test client in the platform Keycloak chart, rendered by helm alone: with the flag off the render holds no test client, and with secretsApiTestClient.enabled on it holds one Client that takes the service account grant and one AudienceProtocolMapper for the audience secrets-api, and no groups mapper. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-secrets-api-test-client.spec.ts"
+
 [tasks.test-integration-platform-keycloak-crd-schema]
 description = "Run the schema spec of the platform Keycloak chart: with every client on, each provider object the chart renders has no spec field that its CRD schema in the pinned provider package lacks and no value outside an enum, and each managed object keeps the orphan rule. Helm only, no cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-crd-schema.spec.ts"

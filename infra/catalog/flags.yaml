@@ -516,6 +516,11 @@
         "applies": ["local"]
       },
       {
+        "name": "secrets-api-test-client",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "shadow-migration",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
