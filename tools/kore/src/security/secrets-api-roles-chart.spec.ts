@@ -1,17 +1,25 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { expect, test } from "vitest";
 
 const root = new URL("../../../../", import.meta.url);
+const chartDirectory = "apps/secrets-api/charts/";
 const realValueAudience = "openbao-real-values";
 const anySuborgAudience = "openbao-any-suborg";
 
 const read = (path: string) => readFile(new URL(path, root), "utf8");
 
 async function chartText(): Promise<string> {
-  const files = [
-    "apps/secrets-api/charts/workload/values.yaml",
-    "apps/secrets-api/charts/workload/templates/secrets-api.yaml",
-  ];
+  const names = await readdir(new URL(chartDirectory, root), {
+    recursive: true,
+  });
+  const files = [];
+  for (const name of names) {
+    const path = `${chartDirectory}${name}`;
+    if ((await stat(new URL(path, root))).isFile()) {
+      files.push(path);
+    }
+  }
+  expect(files.length).toBeGreaterThan(0);
   return (await Promise.all(files.map(read))).join("\n");
 }
 

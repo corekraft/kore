@@ -14,7 +14,7 @@ Every role binds the ServiceAccount named by `service_account_name` in the names
 | `secrets-api-credentials-<suborg>` | `openbao-real-values` | create and update below `secret/data/kore-workers/<suborg>/*`; list the folder `secret/metadata/kore-workers/<suborg>/`; delete below `secret/metadata/kore-workers/<suborg>/*`; update on `secret/delete/kore-workers/<suborg>/*` and `secret/undelete/kore-workers/<suborg>/*`. No read. |
 | `secrets-api-workers-<suborg>` | `openbao` | create and update on `secret/data/kore-workers/<suborg>/made-up-*`, and nothing else. |
 
-The service role gives no delete on any metadata path, so a permanent delete needs a role of its own. The credentials role removes worker credentials of its own suborg and never reads them. The worker role writes only; its grant names begin with `made-up-`, as the owner ruled. Its policy grants no right on the service paths, and the service policy gives no right below `kore-workers`.
+The service role gives no delete on any metadata path, so a permanent delete needs a role of its own. The credentials role removes worker credentials of its own suborg and never reads them. The worker role writes only; its grant names begin with `made-up-`. Its policy grants no right on the service paths, and the service policy gives no right below `kore-workers`.
 
 ## Inputs
 
