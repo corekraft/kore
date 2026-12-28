@@ -442,3 +442,10 @@ both ADRs are accepted now, so the status command writes its rung.
   ServiceAccount that only reads the Raft snapshot. [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) and [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md). Flag
   `openbao-snapshots`. Products: secrets, data-protection, rebuild-the-box.
   Items: #2569.
+- **`secrets-api`**: the secrets API server, which verifies a Keycloak token,
+  logs in to OpenBao per suborg with its own identity, and serves the write,
+  list and DELETE routes. It rests on the proposed ADR
+  [The secrets API verifies a Keycloak token and logs in to OpenBao per suborg with its own identity](decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md).
+  It enters the list above once that ADR is accepted. Flag: `secrets-api`, off in
+  every overlay. Products: secrets, with requests to the owners of the image and
+  the overlay wiring. Items: [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369) and [request(secrets): the secret of an agent client reaches the namespace keycloak from the Secrets API](https://github.com/corekraft/kore/issues/8512).
