@@ -189,6 +189,7 @@ const EXPORTED: readonly string[] = [
   "requireJudge",
   "reviewBody",
   "reviewCheck",
+  "reviewRunLine",
   "reviewerBrief",
   "reviewersFor",
   "ruleLabels",

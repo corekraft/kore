@@ -251,8 +251,10 @@ export interface GoldenPathDeliveryValues {
   revision: string;
   environment: string;
   templateImages: Record<string, { image: string; digest: string }>;
-  appImages?: Record<string, { frontend: string; bff: string }>;
+  appImages?: Record<string, { frontend?: string; bff: string }>;
+  componentDeclarations?: true;
   claimedNames?: Record<string, string[]>;
+  environmentRecordsPath?: string;
   ingress: GoldenPathIngressValues;
   serviceListenerSets?: boolean;
   goldenPathExternalFrontend?: boolean;

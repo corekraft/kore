@@ -2,20 +2,15 @@ import type { CliDeps, CommandHelp } from "../runtime/index.js";
 import { hookCommand, type HookResult } from "./io.js";
 import { checkoutOf } from "./test-budget-checkout.js";
 import type { BudgetReport } from "./test-budget-reporter.js";
+import {
+  SHARDED_PACKAGES,
+  type ShardedPackage,
+} from "./test-shards-packages.js";
 
 export const SHARD_COUNT = 2;
-export const SHARD_JOBS = [
-  "unit-harness-shard-1",
-  "unit-harness-shard-2",
-] as const;
-export const MERGE_JOB = "unit-harness-merge";
 
 const PREFIX = "test-shards: ";
-const EACH_ONCE =
-  "each spec file must run in exactly one shard. Run mise run harness-test-sharded, then check again";
 const LIST_COMMAND = ["vitest", "list", "--filesOnly", "--json"];
-const LOCAL_REPAIR =
-  "Run mise run harness-test-sharded to write both reports, then check again";
 
 interface NeedsEntry {
   result?: string;
@@ -42,18 +37,23 @@ async function readIfPresent(
   }
 }
 
-function missingReportRepair(index: number, jobs: boolean): string {
+function missingReportRepair(
+  index: number,
+  pkg: ShardedPackage,
+  jobs: boolean,
+): string {
   if (!jobs) {
-    return LOCAL_REPAIR;
+    return `Run mise run ${pkg.task} to write both reports, then check again`;
   }
-  const job = SHARD_JOBS[index - 1];
-  return `In CI the merge job does not have that report. The download step of ${MERGE_JOB} has continue-on-error, and the artifact of ${job} expires after 1 day (retention-days: 1). Open the download step of ${MERGE_JOB} and the upload step of ${job} in .github/workflows/full.yml, then dispatch the full run again`;
+  const job = pkg.shardJobs[index - 1];
+  return `In CI the merge job does not have that report. The download step of ${pkg.mergeJob} has continue-on-error, and the artifact of ${job} expires after 1 day (retention-days: 1). Open the download step of ${pkg.mergeJob} and the upload step of ${job} in .github/workflows/full.yml, then dispatch the full run again`;
 }
 
 async function shardRuns(
   deps: CliDeps,
   root: string,
   packageDir: string,
+  pkg: ShardedPackage,
   jobs: boolean,
 ): Promise<{ ran: string[]; problems: string[] }> {
   const ran: string[] = [];
@@ -63,7 +63,7 @@ async function shardRuns(
     const text = await readIfPresent(deps, `${root}/${report}`);
     if (text === undefined) {
       problems.push(
-        `${PREFIX}shard ${index} of ${SHARD_COUNT} wrote no unit report at ${report}, so its spec files are unknown. ${missingReportRepair(index, jobs)}`,
+        `${PREFIX}shard ${index} of ${SHARD_COUNT} wrote no unit report at ${report}, so its spec files are unknown. ${missingReportRepair(index, pkg, jobs)}`,
       );
       continue;
     }
@@ -90,11 +90,17 @@ async function unshardedFiles(
   return { files: entries.map((entry) => relativeTo(root, entry.file)) };
 }
 
-function compareFiles(ran: string[], unsharded: string[]): string[] {
+function compareFiles(
+  ran: string[],
+  unsharded: string[],
+  packageDir: string,
+  task: string,
+): string[] {
+  const eachOnce = `each spec file must run in exactly one shard. Run mise run ${task}, then check again`;
   const problems: string[] = [];
   if (ran.length !== unsharded.length) {
     problems.push(
-      `${PREFIX}the shards ran ${ran.length} spec files, and the unsharded list has ${unsharded.length}; the two counts must be equal. Run mise run harness-test-sharded, then check again`,
+      `${PREFIX}the shards ran ${ran.length} spec files, and the unsharded list has ${unsharded.length}; the two counts must be equal. Run mise run ${task}, then check again`,
     );
   }
   const times = new Map<string, number>();
@@ -104,7 +110,7 @@ function compareFiles(ran: string[], unsharded: string[]): string[] {
   for (const file of unsharded) {
     if (!times.has(file)) {
       problems.push(
-        `${PREFIX}${file} runs in no shard, but the unsharded list has it; ${EACH_ONCE}`,
+        `${PREFIX}${file} runs in no shard, but the unsharded list has it; ${eachOnce}`,
       );
     }
   }
@@ -112,19 +118,22 @@ function compareFiles(ran: string[], unsharded: string[]): string[] {
   for (const [file, count] of times) {
     if (count > 1) {
       problems.push(
-        `${PREFIX}${file} runs ${count} times across the shards; ${EACH_ONCE}`,
+        `${PREFIX}${file} runs ${count} times across the shards; ${eachOnce}`,
       );
     }
     if (!listed.has(file)) {
       problems.push(
-        `${PREFIX}${file} ran in a shard, but the unsharded list does not have it. The unsharded list is what vitest list --filesOnly --json prints. Run mise run harness-test-sharded to write new reports and to check again. If the message stays, compare the include globs in tools/harness/vitest.config.ts`,
+        `${PREFIX}${file} ran in a shard, but the unsharded list does not have it. The unsharded list is what vitest list --filesOnly --json prints. Run mise run ${task} to write new reports and to check again. If the message stays, compare the include globs in ${packageDir}/vitest.config.ts`,
       );
     }
   }
   return problems;
 }
 
-function jobsCheck(env: Readonly<Record<string, string | undefined>>): {
+function jobsCheck(
+  env: Readonly<Record<string, string | undefined>>,
+  pkg: ShardedPackage,
+): {
   problems: string[];
   main: string;
 } {
@@ -149,11 +158,11 @@ function jobsCheck(env: Readonly<Record<string, string | undefined>>): {
   const needs = JSON.parse(jobsText) as Needs;
   const problems: string[] = [];
   const mains: [string, string][] = [];
-  for (const job of SHARD_JOBS) {
+  for (const job of pkg.shardJobs) {
     const entry = needs[job];
     if (entry === undefined) {
       problems.push(
-        `${PREFIX}${job} is not in the needs of ${MERGE_JOB}, so its result is unknown. Add it to needs in .github/workflows/full.yml`,
+        `${PREFIX}${job} is not in the needs of ${pkg.mergeJob}, so its result is unknown. Add it to needs in .github/workflows/full.yml`,
       );
       continue;
     }
@@ -171,7 +180,7 @@ function jobsCheck(env: Readonly<Record<string, string | undefined>>): {
       );
     }
   }
-  mains.push([MERGE_JOB, own]);
+  mains.push([pkg.mergeJob, own]);
   if (new Set(mains.map(([, main]) => main)).size > 1) {
     problems.push(
       `${PREFIX}the jobs tested different main commits: ${mains.map(([job, main]) => `${job} ${main}`).join(", ")}. Dispatch the full run again, so the three jobs merge one origin/main`,
@@ -184,9 +193,10 @@ async function check(
   deps: CliDeps,
   packageDir: string,
   jobs: boolean,
+  pkg: ShardedPackage,
 ): Promise<HookResult> {
   const root = await checkoutOf(deps);
-  const shards = await shardRuns(deps, root, packageDir, jobs);
+  const shards = await shardRuns(deps, root, packageDir, pkg, jobs);
   const problems = [...shards.problems];
   let stdout = "";
   if (shards.problems.length === 0) {
@@ -194,7 +204,12 @@ async function check(
     if ("problem" in list) {
       problems.push(list.problem);
     } else {
-      const fileProblems = compareFiles(shards.ran, list.files);
+      const fileProblems = compareFiles(
+        shards.ran,
+        list.files,
+        packageDir,
+        pkg.task,
+      );
       problems.push(...fileProblems);
       if (fileProblems.length === 0) {
         stdout += `${PREFIX}the ${SHARD_COUNT} shards ran ${shards.ran.length} spec files, each once, the same as the unsharded list\n`;
@@ -202,10 +217,10 @@ async function check(
     }
   }
   if (jobs) {
-    const result = jobsCheck(deps.env);
+    const result = jobsCheck(deps.env, pkg);
     problems.push(...result.problems);
     if (result.problems.length === 0) {
-      stdout += `${PREFIX}${SHARD_JOBS.join(" and ")} passed, and every job tested main commit ${result.main}\n`;
+      stdout += `${PREFIX}${pkg.shardJobs.join(" and ")} passed, and every job tested main commit ${result.main}\n`;
     }
   }
   return {
@@ -217,13 +232,13 @@ async function check(
 
 const testShardsHelp: CommandHelp = {
   purpose:
-    "Checks the two shards of the tools/harness unit run. Each shard's report must exist, and together the shards must run each spec file of the unsharded list once: the same count, no file missing and no file twice. With --jobs, it reads the needs of the merge job from UNIT_SHARD_JOBS and the main commit the merge job tested from UNIT_SHARD_MAIN: each shard job must conclude success, and the three jobs must have tested one main commit. It prints one line per passed part on stdout and every problem on stderr.",
-  when: "The merge job of full.yml runs it with --jobs before it merges the coverage. Run it by hand after mise run harness-test-sharded to check the split of the spec files.",
+    "Checks the two shards of the unit run of a sharded package: tools/harness or tools/kore. Each shard's report must exist, and together the shards must run each spec file of the unsharded list once: the same count, no file missing and no file twice. With --jobs, it reads the needs of the merge job from UNIT_SHARD_JOBS and the main commit the merge job tested from UNIT_SHARD_MAIN: each shard job must conclude success, and the three jobs must have tested one main commit. It prints one line per passed part on stdout and every problem on stderr.",
+  when: "The merge job of full.yml runs it with --jobs before it merges the coverage, and the merge job of check.yml runs it without --jobs. Run it by hand after mise run harness-test-sharded or mise run test-kore-sharded to check the split of the spec files.",
   whenNot:
-    "To run the shards, use mise run harness-test-sharded; to check the speed of one run, use the package's test:budget.",
+    "To run the shards, use mise run harness-test-sharded or mise run test-kore-sharded; to check the speed of one run, use the package's test:budget.",
   flags: {
     package:
-      "The package directory from the repository root, such as tools/harness. Required: without it the hook exits 1.",
+      "The package directory from the repository root, tools/harness or tools/kore. Required: without it the hook exits 1.",
     jobs: "Also check the shard jobs and the main commit, read from UNIT_SHARD_JOBS and UNIT_SHARD_MAIN. Without it, only the spec files are checked.",
     strict:
       "Accepted for uniformity: a fault already exits 1 here, so --strict changes nothing.",
@@ -235,7 +250,7 @@ const testShardsHelp: CommandHelp = {
         "exit 0 with one line, when the two shards ran each spec file once, the same as the unsharded list",
     },
     {
-      command: "harness hook test-shards --package tools/harness --jobs",
+      command: "harness hook test-shards --package tools/kore --jobs",
       shows:
         "exit 1 with a line for each shard job that did not conclude success, or each main commit that differs, when UNIT_SHARD_JOBS or UNIT_SHARD_MAIN is set wrong",
     },
@@ -249,7 +264,7 @@ const testShardsHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a shard report is missing, a spec file runs in no shard or twice, the counts differ, vitest list fails, or with --jobs a shard job did not pass or the main commits differ; stderr names each",
+        "a shard report is missing, a spec file runs in no shard or twice, the counts differ, vitest list fails, the package is not sharded, or with --jobs a shard job did not pass or the main commits differ; stderr names each",
     },
   ],
   effects: {
@@ -262,7 +277,7 @@ const testShardsHelp: CommandHelp = {
 
 export const testShardsHook = hookCommand(
   "test-shards",
-  "check that the two unit shards ran each spec file once, and that the jobs tested one main commit",
+  "check that the two unit shards of a package ran each spec file once, and that the jobs tested one main commit",
   ({ deps, options }) => {
     const packageDir = options["package"];
     if (typeof packageDir !== "string") {
@@ -271,7 +286,17 @@ export const testShardsHook = hookCommand(
         stderr: "test-shards: pass --package <dir, such as tools/harness>\n",
       });
     }
-    return check(deps, packageDir, options["jobs"] === true);
+    const pkg = SHARDED_PACKAGES.get(packageDir);
+    if (pkg === undefined) {
+      const named = [...SHARDED_PACKAGES.keys()]
+        .map((key) => `--package ${key}`)
+        .join(" or ");
+      return Promise.resolve({
+        code: 1,
+        stderr: `${PREFIX}${packageDir} has no shard jobs. Pass ${named}, the sharded packages\n`,
+      });
+    }
+    return check(deps, packageDir, options["jobs"] === true, pkg);
   },
   {
     flags: { package: "string", jobs: "boolean" },

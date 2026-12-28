@@ -205,6 +205,7 @@
       "golden-path-ingress-limit": false,
       "golden-path-app-images": false,
       "golden-path-digest-pr": false,
+      "environment-records-stage": false,
       "app-delivery": false,
       "app-image-trust": false,
       "local-app-admission": false,
@@ -252,9 +253,12 @@
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
+      "local-substrate-opening": false,
       "agent-runtime-operator-client": false,
+      "agent-nonprod-lane-client": false,
       "agent-runtime-owner-client": false,
       "agent-runtime-sandbox-reports": false,
+      "lanes-token-scopes": false,
       "proof-run-gate": true,
       "verdict-carry": true,
       "judge-close-tickets": false,
@@ -325,6 +329,10 @@
         ["infra/environments/local/values/policy-controller.yaml"],
       "external-dns": ["infra/environments/local/values/external-dns.yaml"],
       "kore-signin-test-user":
-        ["infra/environments/local/values/signin-test-user.yaml"]
+        ["infra/environments/local/values/signin-test-user.yaml"],
+      "kore-agent-runtime":
+        ["infra/environments/local/values/agent-runtime.yaml"],
+      "kore-agent-substrate":
+        ["infra/environments/local/values/agent-substrate.yaml"]
     }
 }

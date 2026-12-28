@@ -902,6 +902,11 @@ body:has(.cockpit-screen) .cell {
   font-style: italic;
 }
 
+.cockpit-screen .card-missing {
+  color: var(--muted);
+  font-style: italic;
+}
+
 .cockpit-screen .lane-list {
   display: grid;
   gap: 0.75rem;
@@ -966,11 +971,30 @@ body:has(.cockpit-screen) .cell {
 }
 
 .cockpit-screen .lane-pulls,
-.cockpit-screen .lane-writers {
+.cockpit-screen .lane-writers,
+.cockpit-screen .lane-subject-requests,
+.cockpit-screen .lane-subject-items {
   margin: 0.5rem 0 0;
   padding: 0;
   list-style: none;
   font-size: 0.9rem;
+}
+
+.cockpit-screen .lane-subject-requests li,
+.cockpit-screen .lane-subject-items li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.cockpit-screen .lane-subject-requests a,
+.cockpit-screen .lane-subject-items a {
+  color: var(--info);
+}
+
+.cockpit-screen .lane-row[data-state='grey'] .lane-subject-requests a,
+.cockpit-screen .lane-row[data-state='grey'] .lane-subject-items a {
+  color: var(--muted);
 }
 
 .cockpit-screen .lane-pulls li {

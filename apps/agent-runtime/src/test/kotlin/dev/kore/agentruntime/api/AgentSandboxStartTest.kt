@@ -10,6 +10,7 @@ import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.work.TicketSources
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
@@ -82,6 +83,7 @@ fun withApi(
     credentialFilter: CredentialFilter = FakeCredentialFilter,
     tickets: TicketWork? = null,
     reports: SandboxReports? = null,
+    sources: TicketSources? = null,
     check: Api.() -> Unit,
 ) {
     var issued = 0
@@ -107,7 +109,8 @@ fun withApi(
         .withBean(FlagSource::class.java, Supplier { flags })
         .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
     val withTickets = tickets?.let { runner.withBean(TicketWork::class.java, Supplier { it }) } ?: runner
-    val withReports = reports?.let { withTickets.withBean(SandboxReports::class.java, Supplier { it }) } ?: withTickets
+    val withSources = sources?.let { withTickets.withBean(TicketSources::class.java, Supplier { it }) } ?: withTickets
+    val withReports = reports?.let { withSources.withBean(SandboxReports::class.java, Supplier { it }) } ?: withSources
     withReports
         .run { context ->
             val mvc = MockMvcBuilders.webAppContextSetup(context)

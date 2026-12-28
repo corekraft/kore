@@ -51,6 +51,7 @@ import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import dev.kore.agentruntime.substrate.withTemplateFile
 import dev.kore.agentruntime.work.GitHubTicketSources
 import dev.kore.agentruntime.work.StoredTicketWork
+import dev.kore.agentruntime.work.TicketSources
 import dev.kore.agentruntime.work.TicketWork
 import jakarta.servlet.http.HttpServletRequest
 import java.io.File
@@ -237,19 +238,22 @@ class AgentRuntimeConfiguration {
     ): ExpirySweeper = ExpirySweeper(service, settings, clock, reports)
 
     @Bean
+    fun ticketSources(person: PersonValues): TicketSources {
+        val hosts = GitHubHosts.PUBLIC
+        return GitHubTicketSources(
+            HttpGitHubTransport(hosts.api, hosts),
+            HttpGitHubTransport(hosts.source, hosts),
+            person.ownerLogin,
+        )
+    }
+
+    @Bean
     fun ticketWork(
         cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
-        person: PersonValues,
+        sources: TicketSources,
     ): TicketWork? {
         val relay = (cluster as? SubstrateSandboxCluster)?.workRelay() ?: return null
-        val hosts = GitHubHosts.PUBLIC
-        val sources =
-            GitHubTicketSources(
-                HttpGitHubTransport(hosts.api, hosts),
-                HttpGitHubTransport(hosts.source, hosts),
-                person.ownerLogin,
-            )
         val log = LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java)
         return StoredTicketWork(Path.of(settings.substrate.records), sources, relay) { sandbox, text ->
             log.warn("The work of the sandbox {} stopped because a secret is in the result of the ticket: {}", sandbox, text)

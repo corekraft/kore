@@ -1367,6 +1367,11 @@
       "home": "policy",
       "why": "Admission policy writes an app's admission rule to kore-nonprod or kore-prod only after owner-main's approval, and moves it to enforce only after a live revert round trip on local and three checks.",
     },
+  "0312":
+    {
+      "home": "policy",
+      "why": "A rule in observe refuses nothing, and the whole-namespace outage refusal belongs to the gate that Admission policy owns.",
+    },
   "0313":
     {
       "home": "kore-api",
@@ -1632,10 +1637,25 @@
       "home": "images",
       "why": "Decides which flag turn-on commits the publish evaluation accepts and what the image attestation then says.",
     },
+  "0431":
+    {
+      "home": "identity",
+      "why": "Sets the Keycloak client agent-nonprod-lane of kore-nonprod and its recorded secret exception on the agent runner host, which the identity domain owns.",
+    },
+  "0432":
+    {
+      "home": "secrets",
+      "why": "Sets how the secrets API verifies a caller's token and logs in to OpenBao for each suborg, which only the secrets domain decides.",
+    },
   "0433":
     {
       "home": "host-node",
       "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
+    },
+  "0435":
+    {
+      "home": "identity",
+      "why": "The realm platform gives an agent client with the audience lanes its Lanes scopes as optional scopes, and it names the one product of a client in the claim kore_product; a client for several products gets no claim, and the flag lanes-token-scopes controls only the scopes and is off.",
     },
   "0437":
     {
@@ -1656,6 +1676,11 @@
     {
       "home": "agent-runtime",
       "why": "Decides the kore-local settings of Agent Substrate and agent-runtime, which the agent-runtime domain runs.",
+    },
+  "0447":
+    {
+      "home": "agent-runtime",
+      "why": "Lets a start of an unmarked agent sandbox take a ticket, a brief and a state behind a flag that is off, and leaves the rules of the first ticket of a marked agent sandbox unchanged.",
     },
   "0449":
     {

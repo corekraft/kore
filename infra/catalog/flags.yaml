@@ -485,6 +485,11 @@
         "applies": ["local", "nonprod"]
       },
       {
+        "name": "environment-records-stage",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "golden-path-external-frontend",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -527,12 +532,13 @@
         "name": "flag-service-gateway-route",
         "kind": "feature",
         "applies": ["nonprod", "prod"],
-        "requires": [
-          "flag-service",
-          "external-gateway",
-          "external-gateway-static-listener",
-          "platform-shared-gateway"
-        ]
+        "requires":
+          [
+            "flag-service",
+            "external-gateway",
+            "external-gateway-static-listener",
+            "platform-shared-gateway"
+          ]
       },
       {
         "name": "grants-service",
@@ -637,7 +643,7 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["database-backups"],
         "notApplicable": ["local", "managed-example"],
-        "reason": "The backup hook asks the daily backup job for a backup on the vps; local and managed-example have no daily backup job ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md))."
+        "reason": "The backup hook asks the daily backup job for a backup on the vps. It also gives the backup request watcher its rights on requests and on the daily job, and turns its watch of requests on; with it off, the watcher serves the freshness numbers from database-backups alone. local and managed-example have no daily backup job ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md))."
       },
       {
         "name": "ledger-offsite-copy",
@@ -823,18 +829,31 @@
         "name": "agent-runtime-service",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "notApplicable": ["local", "vps", "managed-example", "prod"],
-        "reason": "only kore-nonprod runs the agent-runtime service, as a platform component for a limited time (agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time); each other environment keeps the key false."
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "only kore-nonprod and the kore-local cluster run the agent-runtime service, as a platform component for a limited time (agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time); each other environment keeps the key false."
       },
       {
         "name": "agent-substrate",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "notApplicable": ["local", "vps", "managed-example", "prod"],
-        "reason": "this mark stays for each environment but kore-nonprod, because the two records that permit their keys as secrets-store exceptions, The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md) and The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md), cover only kore-nonprod and one local proof cluster"
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "this mark stays for each environment but kore-nonprod and the kore-local cluster, because the two records that permit their keys as secrets-store exceptions, The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md) and The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md), cover only kore-nonprod and the kore-local cluster. Each record has a kore-local section. The start is in kore-local starts Agent Substrate and agent-runtime by itself (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md)"
+      },
+      {
+        "name": "local-substrate-opening",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "nonprod", "prod"],
+        "requires": ["agent-substrate"],
+        "reason": "only the kore-local cluster opens the Agent Substrate store for its golden build, as kore-local starts Agent Substrate and agent-runtime by itself (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md); each other environment leaves the key unset"
       },
       {
         "name": "agent-runtime-operator-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
+        "name": "agent-nonprod-lane-client",
         "kind": "feature",
         "applies": ["local", "nonprod"]
       },
@@ -855,6 +874,11 @@
         "name": "agent-runtime-sandbox-reports",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "lanes-token-scopes",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
       },
       {
         "name": "egress-credential-provider",

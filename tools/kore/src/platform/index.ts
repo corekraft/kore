@@ -44,6 +44,7 @@ export {
   fetchNewestMainChartLock,
 } from "./chart-lock-fetch.js";
 export type { MainChartLock, NewestMainChartLock } from "./chart-lock-fetch.js";
+export { fetchLocalStartLocks } from "./local-start-locks.js";
 export {
   shadowDigestPullRequest,
   writeDigestPullRequestFile,

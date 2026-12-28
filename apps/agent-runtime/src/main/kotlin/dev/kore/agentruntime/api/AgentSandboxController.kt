@@ -9,8 +9,12 @@ import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.flags.TICKET_WORK_PATHS
+import dev.kore.agentruntime.flags.START_WITH_WORK
 import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
+import dev.kore.agentruntime.sandbox.SandboxFiles
+import dev.kore.agentruntime.sandbox.StartFileRefused
 import dev.kore.agentruntime.work.SandboxRefusesWork
+import dev.kore.agentruntime.work.TicketSources
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
@@ -53,6 +57,7 @@ data class StartRequest(
     val preset: String? = null,
     val shape: WorkloadShape? = null,
     val signIn: Boolean = false,
+    val work: Map<String, Any?>? = null,
 )
 
 data class SandboxList(
@@ -143,6 +148,7 @@ class AgentSandboxController(
     private val flags: FlagSource,
     private val tickets: TicketWork? = null,
     private val reports: SandboxReports? = null,
+    private val sources: TicketSources? = null,
 ) {
     @GetMapping
     fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
@@ -320,6 +326,23 @@ class AgentSandboxController(
         response.outputStream.flush()
     }
 
+    private fun startWithWorkOn(suborg: String): Boolean =
+        runCatching { flags.isOn(START_WITH_WORK, suborg) }.getOrDefault(false)
+
+    private fun filesOf(work: StartWork): SandboxFiles {
+        val source = sources
+            ?: throw FieldInvalid(
+                "work",
+                "The service cannot read tickets, so no agent sandbox starts with work. Send the start without work.",
+            )
+        val ticket = source.read(work.ticket)
+        try {
+            return SandboxFiles("${ticket.title}\n\n${ticket.body}", work.brief, work.state)
+        } catch (refused: StartFileRefused) {
+            throw FieldInvalid(refused.field, refused.message.orEmpty())
+        }
+    }
+
     @PostMapping("/{id}/work/close")
     fun closeWork(
         @PathVariable id: String,
@@ -413,6 +436,16 @@ class AgentSandboxController(
             )
         }
         if (body.holder != caller.id) throw HolderForbidden(body.holder, caller.id)
+        val work = body.work?.let { raw ->
+            if (body.signIn) {
+                throw FieldInvalid(
+                    "work",
+                    "The start takes work only with signIn false. A marked agent sandbox takes its ticket through " +
+                        "POST /{id}/work. Send the start with signIn false, or leave work out.",
+                )
+            }
+            StartWork.of(raw)
+        }
         val result = service.startReporting(
             SandboxRequest(
                 body.suborg,
@@ -429,20 +462,29 @@ class AgentSandboxController(
             ),
             compareFields = { ticketWorkOn(body.suborg) },
             canSee = { Visibility.canSee(caller, it) },
-        ) {
-            if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()
-            if (!service.servesStarts) {
-                throw StartsOff(
-                    SUBSTRATE,
-                    "The flag $SUBSTRATE was off when the service started, so no agent sandbox starts. " +
-                        "Ask the owner of agent-runtime to turn it on and restart the service.",
-                )
-            }
-            if (body.signIn && service.archiveOrResultsSet) {
-                if (!service.filterWired) throw SandboxActionUnavailable(NO_FILTER)
-                if (!flags.isOn(CREDENTIAL_FILTER, body.suborg)) throw SandboxActionUnavailable(FLAG_OFF)
-            }
-        }
+            readFiles = { work?.let { filesOf(it) } },
+            requireStartsOn = {
+                if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()
+                if (!service.servesStarts) {
+                    throw StartsOff(
+                        SUBSTRATE,
+                        "The flag $SUBSTRATE was off when the service started, so no agent sandbox starts. " +
+                            "Ask the owner of agent-runtime to turn it on and restart the service.",
+                    )
+                }
+                if (work != null && !startWithWorkOn(body.suborg)) {
+                    throw FieldInvalid(
+                        "work",
+                        "The flag $START_WITH_WORK is off, so a start with work is refused and no agent sandbox starts. " +
+                            "Send the start without work, or ask the owner of agent-runtime to turn the flag on, then send the start again.",
+                    )
+                }
+                if (body.signIn && service.archiveOrResultsSet) {
+                    if (!service.filterWired) throw SandboxActionUnavailable(NO_FILTER)
+                    if (!flags.isOn(CREDENTIAL_FILTER, body.suborg)) throw SandboxActionUnavailable(FLAG_OFF)
+                }
+            },
+        )
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
     }

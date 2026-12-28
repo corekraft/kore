@@ -7,6 +7,7 @@ import dev.kore.bff.withPool
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import java.sql.DriverManager
 import java.time.Instant
@@ -298,4 +299,150 @@ class SnapshotRecordAppenderTest :
                 database.rows("SELECT COUNT(*) FROM heartbeat")[0][0] shouldBe "0"
             }
         }
+
+        describe("the platform cards of a post") {
+            it("stores the cards that no plan names as one record under one fixed key") {
+                val database = PostgresForTests.migratedDatabase()
+
+                withPool(database) { pool ->
+                    appenderOn(pool, flags = CARDS_ON)
+                        .append(SnapshotPost(withCards(planned(), card(COMMIT_LINE), card(OTHER))))
+                }
+
+                database
+                    .rows("SELECT subjectKey, kind FROM record WHERE kind = 'platformcards'")
+                    .shouldBe(listOf(listOf(PLATFORM_CARDS_KEY, "platformcards")))
+                database.latestBody(PLATFORM_CARDS_KEY).get("cards").toList().map {
+                    it.get("name").asString()
+                } shouldBe listOf(COMMIT_CARD, OTHER)
+            }
+
+            it(
+                "stores no time of a card that equals the time of its post, and no read time on the commit line"
+            ) {
+                val database = PostgresForTests.migratedDatabase()
+
+                withPool(database) { pool ->
+                    appenderOn(pool, flags = CARDS_ON)
+                        .append(
+                            SnapshotPost(
+                                withCards(planned().observedAt(FIRST_OBSERVED), card(COMMIT_LINE))
+                            )
+                        )
+                }
+
+                val stored = database.latestBody(PLATFORM_CARDS_KEY).toString()
+                stored shouldNotContain "asOf"
+                stored shouldNotContain ", read "
+            }
+
+            it("stores an asOf that is older than the time of its post") {
+                val database = PostgresForTests.migratedDatabase()
+
+                withPool(database) { pool ->
+                    appenderOn(pool, flags = CARDS_ON)
+                        .append(
+                            SnapshotPost(
+                                withCards(planned().observedAt(LATER_OBSERVED), card(COMMIT_LINE))
+                            )
+                        )
+                }
+
+                val uptime =
+                    database.latestBody(PLATFORM_CARDS_KEY).get("cards").single().get("uptime")
+                uptime.get("kore-nonprod").get("asOf").asString() shouldBe FIRST_OBSERVED
+            }
+
+            it("stores no card list when a post holds only the planned services") {
+                val database = PostgresForTests.migratedDatabase()
+
+                withPool(database) { pool ->
+                    appenderOn(pool, flags = CARDS_ON).append(SnapshotPost(planned()))
+                }
+
+                database.rows("SELECT COUNT(*) FROM record WHERE kind = 'platformcards'")[0][
+                    0,
+                ] shouldBe "0"
+            }
+
+            it("clears the stored cards when a later post holds none") {
+                val database = PostgresForTests.migratedDatabase()
+
+                withPool(database) { pool ->
+                    val appender = appenderOn(pool, flags = CARDS_ON)
+                    appender.append(SnapshotPost(withCards(planned(), card(COMMIT_LINE))))
+                    appender.append(SnapshotPost(planned().observedAt(LATER_OBSERVED)))
+                }
+
+                database.latestBody(PLATFORM_CARDS_KEY).has("cards") shouldBe false
+            }
+
+            it("writes no new row for two posts that differ only in the time") {
+                val database = PostgresForTests.migratedDatabase()
+
+                withPool(database) { pool ->
+                    val appender = appenderOn(pool, flags = CARDS_ON)
+                    appender.append(
+                        SnapshotPost(
+                            withCards(
+                                planned().observedAt(FIRST_OBSERVED),
+                                card("$COMMIT_CARD, read 12-16 10:00Z"),
+                            )
+                        )
+                    )
+                    appender.append(
+                        SnapshotPost(
+                            withCards(
+                                planned().observedAt(LATER_OBSERVED),
+                                card("$COMMIT_CARD, read 12-16 12:00Z", at = LATER_OBSERVED),
+                            )
+                        )
+                    )
+                }
+
+                database.rows("SELECT COUNT(*) FROM record WHERE kind = 'platformcards'")[0][
+                    0,
+                ] shouldBe "1"
+            }
+
+            it("stores no card with the platform cards flag off, and writes the rest of the post") {
+                val database = PostgresForTests.migratedDatabase()
+
+                withPool(database) { pool ->
+                    appenderOn(pool, flags = RECORDS_ON)
+                        .append(SnapshotPost(withCards(planned(), card(COMMIT_LINE))))
+                }
+
+                database.rows("SELECT COUNT(*) FROM record WHERE kind = 'platformcards'")[0][
+                    0,
+                ] shouldBe "0"
+                database.recordCount() shouldBe 13
+            }
+        }
     })
+
+private const val COMMIT_CARD = "Platform as declared at commit d4e9e2cc"
+private const val COMMIT_LINE = "$COMMIT_CARD, read 12-16 10:00Z"
+private const val OTHER = "Flagger"
+private const val CARD_FEATURE = "undercurrent.cockpit-platform-cards"
+private val CARDS_ON = """{"$RECORDS_FLAG":true,"$PLATFORM_CARDS_FLAG":true}"""
+
+private fun card(
+    name: String,
+    at: String = FIRST_OBSERVED,
+): ObjectNode =
+    ObjectMapper()
+        .readTree(
+            """{"name":"$name","ideas":[],"features":[{"name":"$CARD_FEATURE","group":null,""" +
+                """"cells":{"kore-nonprod":{"cell":"off","since":null,"reason":null}},""" +
+                """"asOf":"$at","subjectKey":"undercurrent:flag:$CARD_FEATURE","lastChange":null,""" +
+                """"aliases":[]}],"uptime":{"kore-nonprod":{"state":"unknown","lastRecord":null,""" +
+                """"strip":[],"worstDay":null,"deploys":null,"asOf":"$at"}}}"""
+        ) as ObjectNode
+
+private fun withCards(
+    post: ObjectNode,
+    vararg cards: ObjectNode,
+): ObjectNode = post.also { target ->
+    cards.forEach { (target.get("services") as ArrayNode).add(it) }
+}
