@@ -24,6 +24,7 @@ const settings: Record<
     templateImages: { "static-frontend": { image: "ghcr.io/o/fe", digest } },
   },
   appImages: { appImages: { auth: { frontend: "fe", bff: "bff" } } },
+  componentDeclarations: { componentDeclarations: true },
   claimedNames: { claimedNames: { auth: ["auth"] } },
   ingress: {
     ingress: { platformDomain: "other.internal", gatewayClassName: "istio" },

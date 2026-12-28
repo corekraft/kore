@@ -5,7 +5,7 @@
 {{- $pullSecret := .Values.appImagePullSecret }}
 {{- $pullSecretRef := "" }}
 {{- range $service, $components := .Values.appImages }}
-{{- $frontendRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $components.frontend $frontendRef }}
+{{- $frontendRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service ($components.frontend | default "") $frontendRef }}
 {{- $bffRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $components.bff $bffRef }}
 {{- $pullSecretRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $pullSecret $pullSecretRef }}
 {{- end }}
@@ -102,8 +102,13 @@ spec:
           parameters:
             - name: service
               value: '{{`{{ .metadata.name }}`}}'
+            {{- if .Values.componentDeclarations }}
+            - name: '{{`{{ if and (hasKey .spec "components") (not (hasKey .spec.components "frontend")) }}hasFrontend{{ else }}frontend.image{{ end }}`}}'
+              value: "{{`{{ if and (hasKey .spec \"components\") (not (hasKey .spec.components \"frontend\")) }}false{{ else }}`}}{{ $frontendRef | quote | trimAll "\"" }}{{`{{ end }}`}}"
+            {{- else }}
             - name: frontend.image
               value: {{ $frontendRef | quote }}
+            {{- end }}
             - name: bff.image
               value: {{ $bffRef | quote }}
             {{- if .Values.appDelivery }}

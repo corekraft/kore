@@ -71,6 +71,17 @@ const flagsOn = {
   "app-image-trust": true,
 };
 
+function declaringBffOnly(bffOnlyService: string): void {
+  vi.mocked(readServiceSourceRepository).mockImplementation(
+    async (_root, _environment, service) => ({
+      file: `/repo/services/${service}.yaml`,
+      repository: `github.com/corekraft/${service}`,
+      signingRepository: "github.com/corekraft/kore",
+      declaresFrontend: service !== bffOnlyService,
+    }),
+  );
+}
+
 const run = vi.fn();
 const runner = { run } as unknown as Runner;
 let stderr: MockInstance<typeof process.stderr.write>;
@@ -90,17 +101,6 @@ beforeEach(async () => {
   vi.mocked(verifyAppImageService).mockResolvedValue("ready");
   stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
 });
-
-function absentWarningFor(service: string): string {
-  const warning = vi
-    .mocked(stderr)
-    .mock.calls.map(([chunk]) => String(chunk))
-    .find((chunk) => chunk.includes(`app image service ${service} is absent`));
-  if (warning === undefined) {
-    throw new Error(`no absent warning was written for ${service}`);
-  }
-  return warning;
-}
 
 test("throws the refusal of componentRefusal for a stale entry, before it verifies the entry", async () => {
   vi.mocked(readAppImageLock).mockResolvedValue({
@@ -135,48 +135,6 @@ test("the no-lock warning names --frontend as optional and --source, so the comm
   expect(warning).toContain("--source <folder>");
 });
 
-test("the absent warning for a bff-only entry names only --bff, because the entry has no frontend", async () => {
-  vi.mocked(readServiceSourceRepository).mockImplementation(
-    async (_root, _environment, service) => ({
-      file: `/repo/services/${service}.yaml`,
-      repository: `github.com/corekraft/${service}`,
-      signingRepository: "github.com/corekraft/kore",
-      declaresFrontend: service !== "ledger",
-    }),
-  );
-  vi.mocked(readAppImageLock).mockResolvedValue({
-    version: 1,
-    services: {
-      undercurrent: lockService("undercurrent"),
-      ledger: {
-        commit: sha,
-        components: { bff: lockService("ledger").components.bff },
-      },
-    },
-  });
-  vi.mocked(verifyAppImageService).mockImplementation(
-    async (_runner, service) => (service === "ledger" ? "absent" : "ready"),
-  );
-
-  await applyGoldenPathAppImages(repositoryWith(flagsOn), runner);
-
-  const warning = absentWarningFor("ledger");
-  expect(warning).toContain("--bff sha256:<hex> --source <folder>");
-  expect(warning).not.toContain("--frontend");
-});
-
-test("the absent warning for an entry with a frontend names --frontend with its digest", async () => {
-  vi.mocked(verifyAppImageService).mockImplementation(
-    async (_runner, service) => (service === "ledger" ? "absent" : "ready"),
-  );
-
-  await applyGoldenPathAppImages(repositoryWith(flagsOn), runner);
-
-  expect(absentWarningFor("ledger")).toContain(
-    "--frontend sha256:<hex> --bff sha256:<hex> --source <folder>",
-  );
-});
-
 test("with golden-path-app-images off, returns the same repository, reads no lock and runs nothing", async () => {
   const repository = repositoryWith({});
 
@@ -197,7 +155,10 @@ test("with no app image lock, removes appImages, warns naming kore images lock, 
 
   expect(result).not.toHaveProperty("goldenPathDelivery.appImages");
   expect(stderr).toHaveBeenCalledTimes(1);
-  expect(vi.mocked(stderr).mock.calls[0]?.[0]).toContain("kore images lock");
+  const warning = String(vi.mocked(stderr).mock.calls[0]?.[0]);
+  expect(warning).toContain("kore images lock");
+  expect(warning).toContain("[--frontend sha256:<hex>]");
+  expect(warning).toContain("--source <folder>");
   expect(run).not.toHaveBeenCalled();
 });
 
@@ -261,37 +222,6 @@ test("removes the appImages key when every service is absent, and warns naming e
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining("ledger"));
 });
 
-test("a service whose lock has only a bff image keeps the template images for it, and warns naming it", async () => {
-  vi.mocked(readServiceSourceRepository).mockImplementation(
-    async (_root, _environment, service) => ({
-      file: `/repo/services/${service}.yaml`,
-      repository: `github.com/corekraft/${service}`,
-      signingRepository: "github.com/corekraft/kore",
-      declaresFrontend: service !== "ledger",
-    }),
-  );
-  vi.mocked(readAppImageLock).mockResolvedValue({
-    version: 1,
-    services: {
-      undercurrent: lockService("undercurrent"),
-      ledger: {
-        commit: sha,
-        components: { bff: lockService("ledger").components.bff },
-      },
-    },
-  });
-
-  const result = await applyGoldenPathAppImages(
-    repositoryWith(flagsOn),
-    runner,
-  );
-
-  expect(Object.keys(result.goldenPathDelivery?.appImages ?? {})).toEqual([
-    "undercurrent",
-  ]);
-  expect(stderr).toHaveBeenCalledWith(expect.stringContaining("ledger"));
-});
-
 test("checks each service against its signing repository and the subjects from trustedAppSubjects", async () => {
   await applyGoldenPathAppImages(repositoryWith(flagsOn), runner);
 
@@ -326,4 +256,64 @@ test("throws before any cluster command when the lock has the wrong shape", asyn
   ).rejects.toThrow("has no services object");
   expect(verifyAppImageService).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
+});
+
+test("a service whose lock has only a bff image gets its locked bff image and no frontend image in appImages", async () => {
+  declaringBffOnly("ledger");
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: {
+      undercurrent: lockService("undercurrent"),
+      ledger: {
+        commit: sha,
+        components: { bff: lockService("ledger").components.bff },
+      },
+    },
+  });
+
+  const result = await applyGoldenPathAppImages(
+    repositoryWith(flagsOn),
+    runner,
+  );
+
+  expect(result.goldenPathDelivery?.appImages?.ledger).toEqual({
+    bff: `ghcr.io/corekraft/ledger/bff@${digest("4")}`,
+  });
+  expect(result.goldenPathDelivery?.appImages?.undercurrent).toEqual({
+    frontend: `ghcr.io/corekraft/undercurrent/frontend@${digest("3")}`,
+    bff: `ghcr.io/corekraft/undercurrent/bff@${digest("4")}`,
+  });
+});
+
+test("stops the delivery with the refusal componentRefusal gives when a locked service has a frontend digest its record refuses", async () => {
+  declaringBffOnly("ledger");
+  vi.mocked(componentRefusal).mockReturnValue(
+    "/repo/services/ledger.yaml names bff and no frontend, refused by the record",
+  );
+
+  await expect(
+    applyGoldenPathAppImages(repositoryWith(flagsOn), runner),
+  ).rejects.toThrow(
+    "/repo/services/ledger.yaml names bff and no frontend, refused by the record",
+  );
+  expect(verifyAppImageService).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("a bff-only service with no lock entry gets no appImages entry, so it keeps the template bff image, and nothing fails", async () => {
+  declaringBffOnly("ledger");
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: { undercurrent: lockService("undercurrent") },
+  });
+
+  const result = await applyGoldenPathAppImages(
+    repositoryWith(flagsOn, []),
+    runner,
+  );
+
+  expect(result.goldenPathDelivery?.appImages).toEqual(
+    appImagesFor(["undercurrent"]),
+  );
+  expect(stderr).not.toHaveBeenCalledWith(expect.stringContaining("ledger"));
 });
