@@ -44,7 +44,7 @@ import { upgradeRecovering } from "./upgrade-recovery.js";
 export { recoverUndeployedRelease } from "./upgrade-recovery.js";
 export type { ReconcileOptions } from "./fail-fast.js";
 
-async function helmRuntime(
+export async function helmRuntime(
   repository: Repository,
   runner: Runner,
   component: Component,

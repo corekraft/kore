@@ -15,6 +15,7 @@ import {
 } from "./handover.js";
 import { enrollPlatformNamespaces } from "./enrollment.js";
 import type { ReadinessEvidence } from "./readiness-manifest.js";
+import { closeKilledWindowOnUp } from "./substrate-up.js";
 import { platformUp } from "./up.js";
 import { writePlatformState } from "./platform-state.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
@@ -44,6 +45,10 @@ vi.mock("./enrollment.js", () => ({ enrollPlatformNamespaces: vi.fn() }));
 vi.mock("./gated-release.js", () => ({ assertNoOrphanedReleases: vi.fn() }));
 vi.mock("./rollout-removal.js", () => ({ checkOrphansOrRemove: vi.fn() }));
 vi.mock("./platform-state.js", () => ({ writePlatformState: vi.fn() }));
+vi.mock("./substrate-up.js", () => ({
+  closeKilledWindowOnUp: vi.fn(),
+  startAgentSubstrateOnUp: vi.fn(),
+}));
 vi.mock("./golden-path-pull-secrets.js", () => ({
   applyGoldenPathPullSecrets: vi.fn(),
 }));
@@ -136,6 +141,7 @@ test("platform up with recover set hands it to the controller bootstrap, which a
     recover: true,
     refuseLiveHold: true,
     onHost: false,
+    afterClusterCheck: expect.any(Function),
   });
 });
 
@@ -146,8 +152,22 @@ test("platform up with recover unset hands the controller bootstrap no recover, 
     orphanCheck: "caller",
     refuseLiveHold: true,
     onHost: false,
+    afterClusterCheck: expect.any(Function),
   });
   expect(order[0]).toBe("bootstrap");
+});
+
+test("platform up hands the window close to the controller bootstrap, which runs it right after the cluster check", async () => {
+  const { runner } = fakeRunner();
+  await platformUp(local, runner);
+  expect(bootstrapControllers).toHaveBeenCalledWith(
+    local,
+    runner,
+    expect.objectContaining({ afterClusterCheck: expect.any(Function) }),
+  );
+  const options = vi.mocked(bootstrapControllers).mock.calls.at(-1)?.[2];
+  await options?.afterClusterCheck?.(local);
+  expect(closeKilledWindowOnUp).toHaveBeenCalledWith(local, runner);
 });
 
 test("a local environment installs local trust once its controllers are bootstrapped", async () => {
