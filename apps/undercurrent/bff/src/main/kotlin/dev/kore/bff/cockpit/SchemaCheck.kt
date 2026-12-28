@@ -6,9 +6,14 @@ object SchemaCheck {
     fun check(
         json: JsonNode,
         runAddresses: Boolean = true,
+        placesOnly: Boolean = false,
         mandateValues: Boolean = true,
     ): List<String> =
-        Layout(if (runAddresses) factoryRunAddressFields else emptyList(), mandateValues)
+        Layout(
+                if (runAddresses) factoryRunAddressFields else emptyList(),
+                placesOnly,
+                mandateValues,
+            )
             .apply { snapshot(json) }
             .errors
 }
@@ -183,6 +188,7 @@ private fun Layout.factoryTotals(
 
 private class Layout(
     val runAddressFields: List<String>,
+    private val placesOnly: Boolean,
     val mandateValues: Boolean,
 ) {
     val errors = mutableListOf<String>()
@@ -286,19 +292,25 @@ private class Layout(
                 errors += "$path is missing the required field `$it`."
             }
         val names = known + optional
-        node
-            .properties()
-            .map { it.key }
-            .filterNot { it in names }
-            .forEach {
+        val unknown = node.properties().map { it.key }.filterNot { it in names }
+        val allowed = "The layout allows: ${names.joinToString()}."
+        if (placesOnly) {
+            if (unknown.isNotEmpty()) {
+                errors +=
+                    "$path has an unknown field. Remove each field that the layout does not name. " +
+                        allowed
+            }
+        } else {
+            unknown.forEach {
                 val what =
                     if (showNames) {
                         "an unknown field `$it`"
                     } else {
                         "an unknown field whose name is not shown"
                     }
-                errors += "$path has $what. The layout allows: ${names.joinToString()}."
+                errors += "$path has $what. $allowed"
             }
+        }
         return true
     }
 
@@ -325,7 +337,10 @@ private class Layout(
             errors += "$path must be an object keyed by environment."
             return
         }
-        node.properties().forEach { (env, value) -> check(value, "$path.$env") }
+        node.properties().forEachIndexed { index, (env, value) ->
+            val shown = if (!placesOnly || TextRules.isSlug(env)) env else "<key ${index + 1}>"
+            check(value, "$path.$shown")
+        }
     }
 
     fun word(

@@ -196,7 +196,28 @@ describe("kore ticket-work call", () => {
   test("refuses an answer that is not 200, and names the next step of its code", async () => {
     const { deps } = fakeDeps({ status: 409, body: { code: "WORK_BUSY" } });
     await expect(ticketWorkCommand(context(baseArgs), deps)).rejects.toThrow(
-      "The service answered 409 WORK_BUSY. The agent sandbox already has another ticket.",
+      "The service answered 409 WORK_BUSY. The agent sandbox does not take this ticket. Do what the message of the service says.",
     );
+  });
+});
+
+describe("kore ticket-work path of a refused result", () => {
+  test("prints the path that a refused result changed, so the person sees which file the rule refused", async () => {
+    const { deps } = fakeDeps({
+      status: 200,
+      body: {
+        ticket: 1234,
+        state: "refused",
+        code: "RESULT_PATH",
+        digest: null,
+        path: "apps/web/src/x.kt",
+      },
+    });
+    const printed: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: unknown) => {
+      printed.push(String(line));
+    });
+    await ticketWorkCommand(context(baseArgs), deps);
+    expect(printed).toContain("path: apps/web/src/x.kt");
   });
 });

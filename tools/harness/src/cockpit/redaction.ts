@@ -1,93 +1,64 @@
-const TOKEN_FRAGMENTS = ["ghp_", "github_pat_", "-----BEGIN"];
-const REJECTED_PATTERNS = [...TOKEN_FRAGMENTS, "/home/", "/Users/", "~/"];
-const WEB_ADDRESS = /https:[\\/]*github\.com[\\/]\S*/gi;
-const ADDRESS_START = /(?=https:[\\/]*github\.com[\\/])/i;
-const CORE_LEADING_ADDRESS =
-  /^https:[\\/]*github\.com[\\/]corekraft[\\/][\w./\\-]*/i;
-const PATH_START = /(?<![\p{L}\p{Nd}])\/[^\s/]/u;
-const GITHUB_PREFIX = "https://github.com/";
-const CORE_PREFIX = "https://github.com/corekraft/";
+import { brokenRulesOf, isAllowedLink, isCommitValue } from "./text-rules.js";
 
 export const REWORD_FIX =
-  "Remove a token, an owner name, an email address or a file path, and reword a word that starts with / or a web address outside https://github.com/corekraft/. Then run the command again:";
+  "Remove a token, an owner name, an email address, a network address or a file path, and reword a word that starts with / or a web address that is not an allowed link of https://github.com/corekraft/kore/. Then run the command again:";
 
-function resolvedAddress(address: string): string | null {
-  try {
-    return new URL(address).href;
-  } catch {
-    return null;
-  }
-}
+const WEB_ADDRESS_START = /^https:[\\/]*github\.com[\\/]/iu;
 
-function resolvesIntoCore(address: string): boolean {
-  const href = resolvedAddress(address);
-  return href !== null && href.startsWith(CORE_PREFIX);
-}
-
-export function isOtherOwnerLink(url: string): boolean {
-  const href = resolvedAddress(url);
-  if (href === null) {
-    return true;
-  }
-  return href.startsWith(GITHUB_PREFIX) && !href.startsWith(CORE_PREFIX);
-}
-
-function allowedPart(address: string): string {
-  return resolvesIntoCore(address)
-    ? address.replace(CORE_LEADING_ADDRESS, " ")
-    : address;
-}
-
-function addressesIn(token: string): string[] {
-  return token.split(ADDRESS_START);
-}
-
-export function outsideAllowedAddresses(text: string): string {
-  return text.replace(WEB_ADDRESS, (token) =>
-    addressesIn(token).map(allowedPart).join(""),
+export function isLeftOutLink(url: string): boolean {
+  return (
+    !isAllowedLink(url) && (WEB_ADDRESS_START.test(url) || !URL.canParse(url))
   );
-}
-
-export function holdsOtherOwnerAddress(text: string): boolean {
-  return (text.match(WEB_ADDRESS) ?? []).some((token) =>
-    addressesIn(token).some((address) => !resolvesIntoCore(address)),
-  );
-}
-
-export function holdsPathStart(text: string): boolean {
-  return PATH_START.test(outsideAllowedAddresses(text));
 }
 
 export function holdsTokenFragment(text: string): boolean {
-  return TOKEN_FRAGMENTS.some((fragment) => text.includes(fragment));
+  return brokenRulesOf(text, "snapshot").includes("token-fragment");
 }
 
 export function findSecrets(snapshot: unknown): string[] {
-  const found: string[] = [];
-  collectRejected(snapshot, "$", found);
+  return [...findBrokenRules(snapshot).keys()];
+}
+
+export function findBrokenRules(snapshot: unknown): Map<string, string[]> {
+  const found = new Map<string, string[]>();
+  collectRejected(snapshot, "$", "", found);
   return found;
 }
 
-function collectRejected(node: unknown, path: string, found: string[]): void {
+function rulesBrokenBy(text: string, field: string): string[] {
+  if (isCommitValue(text, field)) {
+    return [];
+  }
+  return brokenRulesOf(text, "snapshot");
+}
+
+function collectRejected(
+  node: unknown,
+  place: string,
+  field: string,
+  found: Map<string, string[]>,
+): void {
   if (typeof node === "string") {
-    if (
-      REJECTED_PATTERNS.some((pattern) => node.includes(pattern)) ||
-      holdsPathStart(node) ||
-      holdsOtherOwnerAddress(node)
-    ) {
-      found.push(path);
+    const rules = rulesBrokenBy(node, field);
+    if (rules.length > 0) {
+      found.set(place, rules);
     }
     return;
   }
   if (Array.isArray(node)) {
     node.forEach((item, index) =>
-      collectRejected(item, `${path}[${index}]`, found),
+      collectRejected(item, `${place}[${index}]`, field, found),
     );
     return;
   }
   if (typeof node === "object" && node !== null) {
-    for (const [key, value] of Object.entries(node)) {
-      collectRejected(value, `${path}.${key}`, found);
-    }
+    Object.entries(node).forEach(([key, value], index) => {
+      const rules = rulesBrokenBy(key, "");
+      const child = `${place}.${rules.length > 0 ? `<key ${index + 1}>` : key}`;
+      if (rules.length > 0) {
+        found.set(child, rules);
+      }
+      collectRejected(value, child, key, found);
+    });
   }
 }
