@@ -2,7 +2,6 @@ import {
   committedEnvironment,
   featureEnabled,
   isLocalProvider,
-  serviceRegistrationsDirectory,
   servicesDirectory,
   type Repository,
 } from "../config/index.js";
@@ -12,6 +11,7 @@ import {
   listing,
   recordSpec,
   serviceName,
+  serviceRecordFilesAt,
 } from "./golden-path-delivery-app-migrations.js";
 
 const releaseSuffix = ".release.json";
@@ -28,17 +28,17 @@ async function recordFiles(
     revision,
     servicesDirectory(committedEnvironment(repository.environment)),
   );
-  const inRegistrations = await listing(
+  const inRegistrations = await serviceRecordFilesAt(
     repository,
     runner,
     revision,
-    serviceRegistrationsDirectory,
+    repository.environment.name,
   );
   return [
     ...inEnvironment.filter(
       (file) => file.endsWith(".json") && !file.endsWith(releaseSuffix),
     ),
-    ...inRegistrations.filter((file) => file.endsWith(".yaml")),
+    ...inRegistrations,
   ];
 }
 
