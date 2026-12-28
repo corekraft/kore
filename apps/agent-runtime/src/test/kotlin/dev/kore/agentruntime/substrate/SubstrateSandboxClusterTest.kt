@@ -113,10 +113,10 @@ class SubstrateSandboxClusterTest {
         vcpu = 2,
         memoryGiB = 1,
     )
-    private val cluster = SubstrateSandboxCluster(ate, settings, records) { actor, command ->
+    private val cluster = SubstrateSandboxCluster(ate, settings, records, ActorChannel { actor, command ->
         ate.calls += "in $actor: $command"
         installed
-    }
+    })
     private val install = "in sandbox-7: /usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
     private val started = Instant.parse("2026-12-22T22:00:00Z")
 
@@ -387,10 +387,15 @@ class SubstrateSandboxClusterTest {
     @Test
     fun `a command reaches no actor whose policy is absent, empty or different`() {
         val asked = mutableListOf<String>()
-        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space"), records) { actor, _ ->
-            asked += actor
-            CommandResult("", "", 0)
-        }
+        val talking = SubstrateSandboxCluster(
+            ate,
+            AgentRuntimeSettings.Substrate(atespace = "trial-space"),
+            records,
+            ActorChannel { actor, _ ->
+                asked += actor
+                CommandResult("", "", 0)
+            },
+        )
         ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
         for (live in others) {
             ate.livePolicy = live
@@ -544,7 +549,7 @@ class SubstrateSandboxClusterTest {
 
     @Test
     fun `the service makes only these Substrate calls, each on an actor of its atespace`() {
-        val talking = SubstrateSandboxCluster(ate, settings, records) { _, _ -> CommandResult("", "", 0) }
+        val talking = SubstrateSandboxCluster(ate, settings, records, ActorChannel { _, _ -> CommandResult("", "", 0) })
 
         talking.create(spec("7"), "session-1", started)
         talking.find("7")
@@ -1015,10 +1020,15 @@ class SubstrateSandboxClusterTest {
     @Test
     fun `a command goes to the actor of the agent sandbox`() {
         val asked = mutableListOf<Pair<String, String>>()
-        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space"), records) { actor, command ->
-            asked += actor to command
-            CommandResult("hello", "", 0)
-        }
+        val talking = SubstrateSandboxCluster(
+            ate,
+            AgentRuntimeSettings.Substrate(atespace = "trial-space"),
+            records,
+            ActorChannel { actor, command ->
+                asked += actor to command
+                CommandResult("hello", "", 0)
+            },
+        )
         talking.create(spec("7"), "session-1", started)
         asked.clear()
 

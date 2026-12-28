@@ -622,6 +622,25 @@
         "readiness": ["deployment/canary-log-reader"]
       },
       {
+        "name": "kore-signin-test-user",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "kore-signin-test",
+        "kind": "local-chart",
+        "chart": "infra/charts/signin-test-user",
+        "version": "local",
+        "featureFlag": "signin-test-user-proof",
+        "values": ["infra/environments/common/values/signin-test-user.yaml"],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/signin-test-user.yaml": "signin-test-user-proof"
+          },
+        "ownsCRDs": [],
+        "dependencies": ["gatekeeper", "crossplane", "keycloak-provider"],
+        "timeout": "5m",
+        "readiness": ["configmap/signin-check-user"]
+      },
+      {
         "name": "kore-agent-sandbox-runtime-classes",
         "phase": "configuration",
         "owner": "argocd",
@@ -1370,10 +1389,15 @@
         "ownsCRDs": [],
         "dependencies": ["kore-storage"],
         "timeout": "10m",
-        "values": ["infra/environments/common/values/openbao.yaml"],
+        "values":
+          [
+            "infra/environments/common/values/openbao.yaml",
+            "infra/environments/common/values/openbao-auth-delegator.yaml"
+          ],
         "valuesFlags":
           {
             "infra/environments/common/values/openbao-memory-seal.yaml": "openbao",
+            "infra/environments/common/values/openbao-auth-delegator.yaml": "openbao",
             "infra/environments/nonprod/values/openbao-server-config.yaml": "openbao"
           },
         "layersFilteredByValuesFlags": true,

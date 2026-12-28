@@ -22,15 +22,19 @@ test("the nonprod flag file of agent-runtime names exactly the flags that its fl
   );
 });
 
-test("the nonprod flag file of agent-runtime turns sandbox-api, substrate and caller-tokens on, keeps the other flags off, and holds nothing else", async () => {
+test("the nonprod flag file of agent-runtime turns sandbox-api, substrate, caller-tokens and ticket-work on, keeps the other flags off, and holds nothing else", async () => {
   expect(await nonprodFlagFile()).toEqual({
     flags: {
       "agent-runtime.sandbox-api": true,
       "agent-runtime.substrate": true,
       "agent-runtime.caller-tokens": true,
       "agent-runtime.start-waits": false,
+      "agent-runtime.resume-waits": false,
       "agent-runtime.credential-filter": false,
-      "agent-runtime.ticket-work": false,
+      "agent-runtime.ticket-work": true,
+      "agent-runtime.ticket-work-paths": false,
+      "agent-runtime.ticket-work-repeat": false,
+      "agent-runtime.key-set-time-limit": false,
     },
   });
 });

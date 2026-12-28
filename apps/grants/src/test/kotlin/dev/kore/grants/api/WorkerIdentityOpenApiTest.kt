@@ -12,33 +12,51 @@ class WorkerIdentityOpenApiTest {
     private val document: JsonNode = JsonMapper().readTree(File("openapi/grants.openapi.json"))
 
     @Test
-    fun `the file lists the three worker identity operations with their answers`() {
+    fun `the file lists the three worker identity operations with the answers that the routes give, and the caller answers`() {
         val issue = operation("/api/v1/worker-identities", "post")
         assertEquals("issueWorkerIdentity", issue.text("operationId"))
-        assertEquals(setOf("200", "201", "400", "401", "403", "409", "422"), responseCodes(issue))
-        assertEquals("#/components/schemas/Problem", schemaRef(issue, "401"))
-        assertEquals("#/components/schemas/Problem", schemaRef(issue, "403"))
+        assertEquals(setOf("200", "201", "400", "401", "403", "409", "422", "503"), responseCodes(issue)) {
+            "The answers of issueWorkerIdentity must hold 401, 403 and 503 for the caller. Add them to openapi/grants.openapi.json."
+        }
         assertEquals("#/components/schemas/WorkerIdentity", schemaRef(issue, "201"))
         assertEquals("#/components/schemas/WorkerIdentity", schemaRef(issue, "200"))
         assertEquals("#/components/schemas/Problem", schemaRef(issue, "400"))
+        assertEquals("#/components/schemas/Problem", schemaRef(issue, "401"))
+        assertEquals("#/components/schemas/Problem", schemaRef(issue, "403"))
         assertEquals("#/components/schemas/Problem", schemaRef(issue, "409"))
         assertEquals("#/components/schemas/Problem", schemaRef(issue, "422"))
+        assertEquals("#/components/schemas/Problem", schemaRef(issue, "503"))
         assertTrue(description(issue, "422").contains("GRANT_NOT_APPROVED")) {
             "The 422 answer of issueWorkerIdentity must name GRANT_NOT_APPROVED. Set its description in openapi/grants.openapi.json."
+        }
+        assertTrue(description(issue, "409").contains("another suborg")) {
+            "The 409 answer of issueWorkerIdentity must say that it covers a sandboxId that another suborg holds. Set its description in openapi/grants.openapi.json."
+        }
+        assertTrue(description(issue, "503").contains("Send the call again")) {
+            "The 503 answer of issueWorkerIdentity must say that the caller can send the call again. Set its description in openapi/grants.openapi.json."
+        }
+        assertTrue(description(issue, "503").contains("APPROVALS_OUT_OF_DATE")) {
+            "The 503 answer of issueWorkerIdentity must name APPROVALS_OUT_OF_DATE, for a repeat in a process with older approvals. Set its description in openapi/grants.openapi.json."
         }
 
         val read = operation(WORKER_IDENTITY_PATH, "get")
         assertEquals("readWorkerIdentity", read.text("operationId"))
-        assertEquals(setOf("200", "401", "403", "404"), responseCodes(read))
-        assertEquals("#/components/schemas/Problem", schemaRef(read, "401"))
-        assertEquals("#/components/schemas/Problem", schemaRef(read, "403"))
+        assertEquals(setOf("200", "401", "404", "503"), responseCodes(read)) {
+            "The answers of readWorkerIdentity must hold 401 and 503 for the caller, and 404 for an unknown id or another suborg. Set them in openapi/grants.openapi.json."
+        }
         assertEquals("#/components/schemas/WorkerIdentity", schemaRef(read, "200"))
+        assertEquals("#/components/schemas/Problem", schemaRef(read, "401"))
         assertEquals("#/components/schemas/Problem", schemaRef(read, "404"))
+        assertEquals("#/components/schemas/Problem", schemaRef(read, "503"))
+        assertTrue(description(read, "503").contains("APPROVALS_OUT_OF_DATE")) {
+            "The 503 answer of readWorkerIdentity must name APPROVALS_OUT_OF_DATE, for a read in a process with older approvals. Set its description in openapi/grants.openapi.json."
+        }
 
         val revoke = operation(WORKER_IDENTITY_PATH, "delete")
         assertEquals("revokeWorkerIdentity", revoke.text("operationId"))
-        assertEquals(setOf("204", "401", "403"), responseCodes(revoke))
-        assertEquals("#/components/schemas/Problem", schemaRef(revoke, "401"))
+        assertEquals(setOf("204", "401", "403", "503"), responseCodes(revoke)) {
+            "The answers of revokeWorkerIdentity must hold 401, 403 and 503 for the caller. Add them to openapi/grants.openapi.json."
+        }
         assertEquals("#/components/schemas/Problem", schemaRef(revoke, "403"))
         assertTrue(description(revoke, "204").contains("unknown")) {
             "The 204 answer of revokeWorkerIdentity must say that a repeat and an unknown id also answer 204."
