@@ -1,6 +1,8 @@
 import {
   appDeliveryFlag,
   backupRequestHookFlag,
+  committedEnvironment,
+  environmentRecordsFolder,
   featureEnabled,
   goldenPathDatabasesFlag,
   platformPlan,
@@ -122,4 +124,16 @@ export function followRevisionValues(repository: Repository): {
     );
   }
   return { followProof: proofFlag };
+}
+
+const environmentRecordsStageFlag = "environment-records-stage";
+
+export function environmentRecordsValues(
+  environment: Pick<Environment, "name" | "provider" | "features">,
+): { environmentRecordsPath?: string } {
+  if (environment.features?.[environmentRecordsStageFlag] !== true) {
+    return {};
+  }
+  const folder = environmentRecordsFolder(committedEnvironment(environment));
+  return folder === undefined ? {} : { environmentRecordsPath: folder };
 }
