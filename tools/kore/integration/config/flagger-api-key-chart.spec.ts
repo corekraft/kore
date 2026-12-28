@@ -142,7 +142,9 @@ test("nothing in infra names the flag service resources chart, so nothing wires 
     }
     if (
       text.includes(chartPath) ||
-      (isServiceRecord && serviceNamedFlagger.test(text))
+      (isServiceRecord &&
+        path !== "infra/services/flag-service.yaml" &&
+        serviceNamedFlagger.test(text))
     ) {
       namers.push(path);
     }

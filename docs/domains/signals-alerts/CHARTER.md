@@ -144,6 +144,7 @@ nothing else from this domain:
   in a ConfigMap labelled `grafana_alert: "1"` in the `observability`
   namespace, in the folder `Kore`, over the Prometheus datasource (uid
   `prometheus`) ([Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)).
+- One exception: the backup alert rules, until observability-query-data is on ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)).
 - Each rule carries the labels `enforcement: notify-only` and a `severity`
   ([Forward fired Service alerts from the metrics store to Grafana's alert manager](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)), and names no address, no contact point and no domain value.
   Grafana's one root policy routes it; no rule adds a route.
@@ -220,7 +221,7 @@ nothing else from this domain:
   owner when a window fails (#1530, through #2544, which decides the verdict
   route).
 - **Data protection and recovery** puts its backup alerts on the one path by
-  following the contract (#1665), from recording rules it owns.
+  following the contract (#1665), from the numbers its own backup watcher serves.
 - **Names and certificates** owns the domain expiry check (#1622) and its
   route to the contact point (#2067). Its exporter design follows the
   contract; #2544's push route ([One shared push target takes pushed events for notify-only alerts, with no second contact point](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)) offers it a way without one, once the
@@ -343,6 +344,7 @@ charter are filed as requests against this domain:
   shared push target while `event-push-target` is on (#3259). Telemetry is
   dormant, so the request waits, unranked. The flag turns on only after a live
   proof, and that proof needs the scrape job.
+- [Signals and alerts takes over the data source of the backup alert rules](https://github.com/corekraft/kore/issues/9023): the own data source ends when observability-query-data is on in each environment with database-backups on ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)).
 
 ## Open questions
 

@@ -643,7 +643,7 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["database-backups"],
         "notApplicable": ["local", "managed-example"],
-        "reason": "The backup hook asks the daily backup job for a backup on the vps; local and managed-example have no daily backup job ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md))."
+        "reason": "The backup hook asks the daily backup job for a backup on the vps. It also gives the backup request watcher its rights on requests and on the daily job, and turns its watch of requests on; with it off, the watcher serves the freshness numbers from database-backups alone. local and managed-example have no daily backup job ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md))."
       },
       {
         "name": "ledger-offsite-copy",
