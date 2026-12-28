@@ -120,6 +120,9 @@ describe("a review run of an app pull request briefs the head gh returned", () =
       read: vi.fn().mockResolvedValue("VERDICT: none\nEND VERDICT\n"),
       close: vi.fn().mockResolvedValue(undefined),
       record: vi.fn().mockResolvedValue(undefined),
+      runLine: vi
+        .fn()
+        .mockResolvedValue(`review-run: worktree fix-x at ${HEAD}`),
     } as unknown as ReviewPorts;
     await new ReviewRun(ports, 3, APP).run(5, SENDER);
     const brief = spawn.mock.calls[0]?.[1] ?? "";

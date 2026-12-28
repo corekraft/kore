@@ -2,6 +2,8 @@ package dev.kore.bff.registration
 
 import dev.kore.bff.cockpit.AppendResult
 import dev.kore.bff.cockpit.LOCK_SUBJECT
+import dev.kore.bff.cockpit.SANDBOX_KEY_PREFIX
+import dev.kore.bff.cockpit.SANDBOX_KIND
 import java.security.MessageDigest
 import java.sql.SQLException
 import java.sql.SQLNonTransientConnectionException
@@ -33,8 +35,15 @@ private const val INSERT_REPORT =
 
 private val RECORD_MAPPER = JsonMapper.builder().build()
 
-internal fun registrationSubjectKey(report: JsonNode): String =
-    "registration/" + report.get("kind").asString() + "/" + report.get("product").asString()
+internal fun registrationSubjectKey(report: JsonNode): String {
+    val kind = report.get("kind").asString()
+    val product = report.get("product").asString()
+    return if (kind == SANDBOX_KIND) {
+        "$SANDBOX_KEY_PREFIX$product/" + report.get("sandbox").asString()
+    } else {
+        "registration/$kind/$product"
+    }
+}
 
 internal fun registrationSourceVersion(report: JsonNode): String {
     val body = RECORD_MAPPER.writeValueAsString(report).toByteArray(Charsets.UTF_8)

@@ -58,6 +58,7 @@ class FlagManifestTest :
                         "undercurrent.signin-test-read-only",
                         "undercurrent.registration",
                         "undercurrent.cockpit-lane-subjects",
+                        "undercurrent.cockpit-sandboxes",
                     )
             }
 

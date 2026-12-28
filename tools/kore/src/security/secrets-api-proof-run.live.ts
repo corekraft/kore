@@ -1,0 +1,289 @@
+import { randomBytes } from "node:crypto";
+import { join } from "node:path";
+import type { Runner } from "../runtime/index.js";
+import {
+  checkProofAnswers,
+  failedCheckNames,
+  mintProofKeys,
+  proofContext,
+  proofNames,
+  proofNodeContainer,
+  renderSuborgPolicy,
+  proofSuborg,
+  type ProofCheck,
+  type ProofNames,
+} from "./secrets-api-proof.js";
+import {
+  ProofCluster,
+  expectOk,
+  type ProofFiles,
+} from "./secrets-api-proof-cluster.live.js";
+import {
+  namespaceIsProofs,
+  preflight,
+  unlabelledNamespaceRefusal,
+} from "./secrets-api-proof-preflight.live.js";
+import {
+  askServer,
+  buildImage,
+  configureOpenBao,
+  installServer,
+  provision,
+  type ProofState,
+} from "./secrets-api-proof-steps.live.js";
+import { waitForOpenBao } from "./secrets-api-proof-wait.live.js";
+
+export interface ProofRunOptions {
+  runner: Runner;
+  root: string;
+  files: ProofFiles;
+  report: (line: string) => void;
+  runId?: string;
+  signal?: AbortSignal;
+}
+
+export interface ProofRunResult {
+  runId: string;
+  ok: boolean;
+  checks: ProofCheck[];
+}
+
+function madeUp(label: string): string {
+  return `made-up-${label}-${randomBytes(8).toString("hex")}`;
+}
+
+async function prove(
+  options: ProofRunOptions,
+  names: ProofNames,
+  runDir: string,
+  cluster: ProofCluster,
+  state: ProofState,
+): Promise<ProofRunResult> {
+  await preflight(cluster, names, { root: options.root, files: options.files });
+  await buildImage(cluster, options.root, names, state);
+  const keys = mintProofKeys(`proof-${names.runId}`);
+  const rootToken = madeUp("root");
+  const seeded = madeUp("seeded");
+  const refused = madeUp("refused");
+  const template = await options.files.read(
+    join(
+      options.root,
+      "infra/tofu/stacks/secrets-api/secrets-api-policy.hcl.tftpl",
+    ),
+  );
+  const policy = renderSuborgPolicy(template, proofSuborg);
+  await provision(cluster, names, keys, rootToken, state);
+  await waitForOpenBao(cluster, names, options.report);
+  await configureOpenBao(cluster, names, rootToken, seeded, policy);
+  await installServer(cluster, names, {
+    files: options.files,
+    root: options.root,
+    runDir,
+    values: [rootToken, seeded, refused],
+  });
+  const answers = await askServer(cluster, names, keys, refused, rootToken);
+  const checks = checkProofAnswers(answers, [seeded, refused]);
+  const ok = failedCheckNames(checks).length === 0;
+  for (const check of checks) {
+    options.report(`${check.holds ? "holds" : "FAILS"}: ${check.name}`);
+  }
+  await options.files.write(
+    join(options.root, ".kore/report", `secrets-api-proof-${names.runId}.json`),
+    `${JSON.stringify({ runId: names.runId, ok, checks }, null, 2)}\n`,
+  );
+  return { runId: names.runId, ok, checks };
+}
+
+async function proofsNamespaceExists(
+  cluster: ProofCluster,
+  names: ProofNames,
+): Promise<boolean> {
+  const read = await cluster.kubectl([
+    "get",
+    "namespace",
+    names.namespace,
+    "-o",
+    "json",
+  ]);
+  if (read.code !== 0 && /NotFound/.test(read.stderr)) {
+    return false;
+  }
+  const json = expectOk(
+    read,
+    `read the namespace ${names.namespace}`,
+    `Read the namespace by hand with kubectl --context ${proofContext} get namespace ${names.namespace}, then run the proof again.`,
+  );
+  if (!namespaceIsProofs(json)) {
+    throw new Error(unlabelledNamespaceRefusal(names));
+  }
+  return true;
+}
+
+async function confirmGone(
+  cluster: ProofCluster,
+  kind: string,
+  name: string,
+): Promise<void> {
+  const read = await cluster.kubectl(["get", kind, name, "-o", "name"]);
+  if (read.code === 0) {
+    throw new Error(
+      `${kind} ${name} still exists after its delete. Delete it by hand with kubectl --context ${proofContext} delete ${kind} ${name}, then run the proof again.`,
+    );
+  }
+  if (!/NotFound/.test(read.stderr)) {
+    expectOk(
+      read,
+      `read back ${kind} ${name}`,
+      `Read it by hand with kubectl --context ${proofContext} get ${kind} ${name}, then run the proof again.`,
+    );
+  }
+}
+
+function attemptInto(leftover: string[], report: (line: string) => void) {
+  return async (label: string, action: () => Promise<unknown>) => {
+    try {
+      await action();
+      report(`removed ${label}`);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      leftover.push(`${label}: ${reason}`);
+    }
+  };
+}
+
+async function removeCluster(
+  cluster: ProofCluster,
+  names: ProofNames,
+  state: ProofState,
+  attempt: (label: string, action: () => Promise<unknown>) => Promise<void>,
+): Promise<void> {
+  if (state.namespace) {
+    await attempt(`namespace ${names.namespace}`, async () => {
+      if (!(await proofsNamespaceExists(cluster, names))) {
+        return;
+      }
+      expectOk(
+        await cluster.kubectl([
+          "delete",
+          "namespace",
+          names.namespace,
+          "--ignore-not-found",
+          "--wait=true",
+          "--timeout=300s",
+        ]),
+        `delete the namespace ${names.namespace}`,
+        `Delete it by hand with kubectl --context ${proofContext} delete namespace ${names.namespace}, then run the proof again.`,
+      );
+      await confirmGone(cluster, "namespace", names.namespace);
+    });
+  }
+  if (state.binding) {
+    await attempt(`cluster role binding ${names.binding}`, async () => {
+      expectOk(
+        await cluster.kubectl([
+          "delete",
+          "clusterrolebinding",
+          names.binding,
+          "--ignore-not-found",
+        ]),
+        `delete the cluster role binding ${names.binding}`,
+        `Delete it by hand with kubectl --context ${proofContext} delete clusterrolebinding ${names.binding}, then run the proof again.`,
+      );
+      await confirmGone(cluster, "clusterrolebinding", names.binding);
+    });
+  }
+}
+
+async function removeImages(
+  cluster: ProofCluster,
+  names: ProofNames,
+  state: ProofState,
+  attempt: (label: string, action: () => Promise<unknown>) => Promise<void>,
+): Promise<void> {
+  if (state.hostImage) {
+    await attempt(`host image ${names.image}`, async () => {
+      expectOk(
+        await cluster.run("docker", ["image", "rm", names.image]),
+        `remove the host image ${names.image}`,
+        `Remove it by hand with docker image rm ${names.image}, then run the proof again.`,
+      );
+    });
+  }
+  if (state.nodeImage) {
+    await attempt(`node image ${names.image}`, async () => {
+      expectOk(
+        await cluster.run("docker", [
+          "exec",
+          proofNodeContainer,
+          "ctr",
+          "--namespace",
+          "k8s.io",
+          "images",
+          "rm",
+          `docker.io/${names.image}`,
+        ]),
+        `remove the node image ${names.image}`,
+        `Remove it by hand from the containerd of ${proofNodeContainer}, then run the proof again.`,
+      );
+    });
+  }
+}
+
+async function teardown(
+  cluster: ProofCluster,
+  options: ProofRunOptions,
+  names: ProofNames,
+  runDir: string,
+  state: ProofState,
+): Promise<string[]> {
+  const leftover: string[] = [];
+  const attempt = attemptInto(leftover, options.report);
+  await removeCluster(cluster, names, state, attempt);
+  await removeImages(cluster, names, state, attempt);
+  await attempt(`run folder ${runDir}`, () => options.files.removeDir(runDir));
+  return leftover;
+}
+
+export async function runSecretsApiProof(
+  options: ProofRunOptions,
+): Promise<ProofRunResult> {
+  const names = proofNames(options.runId ?? randomBytes(6).toString("hex"));
+  const runDir = join(
+    options.root,
+    ".kore/report",
+    `secrets-api-proof-${names.runId}`,
+  );
+  const cluster = new ProofCluster(options.runner, options.signal);
+  const state: ProofState = {
+    namespace: false,
+    binding: false,
+    hostImage: false,
+    nodeImage: false,
+  };
+  let outcome: ProofRunResult | Error;
+  try {
+    outcome = await prove(options, names, runDir, cluster, state);
+  } catch (error) {
+    outcome = error instanceof Error ? error : new Error(String(error));
+  }
+  const leftover = await teardown(
+    new ProofCluster(options.runner),
+    options,
+    names,
+    runDir,
+    state,
+  );
+  if (outcome instanceof Error) {
+    throw new Error(
+      leftover.length === 0
+        ? outcome.message
+        : `${outcome.message} The cleanup also failed: ${leftover.join("; ")}`,
+    );
+  }
+  if (leftover.length > 0) {
+    throw new Error(
+      `The proof ran, but its cleanup failed: ${leftover.join("; ")}. Remove what is left by hand, then run the proof again.`,
+    );
+  }
+  return outcome;
+}

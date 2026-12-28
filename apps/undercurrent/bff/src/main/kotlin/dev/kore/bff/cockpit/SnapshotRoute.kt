@@ -33,6 +33,7 @@ internal const val FEATURE_FLAG = "undercurrent.cockpit-feature-cells"
 internal const val SNAPSHOT_PATH = "/api/cockpit/snapshot"
 internal const val LANE_SUBJECTS_FLAG = "undercurrent.cockpit-lane-subjects"
 internal const val LANE_SUBJECT_KEY_PREFIX = "registration/lane/"
+internal const val SANDBOXES_FLAG = "undercurrent.cockpit-sandboxes"
 
 private val MAPPER: ObjectMapper = JsonMapper.builder().build()
 private val PLAN_FIELDS = listOf("service", "purpose", "source")
@@ -365,7 +366,9 @@ class SnapshotController(
         val byKind = latest.records.groupBy { it.kind }
         val records =
             latest.records.filterNot {
-                it.kind == SubjectKind.LANE.wire || it.kind == SubjectKind.FACTORY.wire
+                it.kind == SubjectKind.LANE.wire ||
+                    it.kind == SubjectKind.FACTORY.wire ||
+                    it.kind == SANDBOX_KIND
             }
         val postedAt = latest.lastPostAt
         val handPostedLanes =
@@ -392,6 +395,10 @@ class SnapshotController(
                 heartbeats = latest.blockHeartbeats,
                 cards = cards,
                 laneSubjects = storedLaneSubjects.takeIf { LANE_SUBJECTS_FLAG in onFlags },
+                sandboxRecords =
+                    latest.records
+                        .filter { it.subjectKey.startsWith(SANDBOX_KEY_PREFIX) }
+                        .takeIf { SANDBOXES_FLAG in onFlags },
             )
         val hasPlan = records.any { it.kind == SubjectKind.PLAN.wire }
         return when {

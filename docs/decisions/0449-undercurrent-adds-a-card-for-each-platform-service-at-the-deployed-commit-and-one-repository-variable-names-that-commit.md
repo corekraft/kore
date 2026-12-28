@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 scope: platform
 summary: The cockpit adds a card for each catalog component that runs a workload at the commit kore-nonprod runs, the commit comes from one repository variable, and the commit line stays a service entry until the contract has a field for it.
 date: 2026-12-28

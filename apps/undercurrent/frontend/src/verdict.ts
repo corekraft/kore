@@ -209,6 +209,21 @@ export interface LaneSubject {
   pullRequests?: SubjectList<SubjectItem>;
 }
 
+export interface SandboxItem {
+  product: string;
+  lane: string;
+  sandbox: string;
+  state: string;
+  link: string;
+  observedAt: string;
+  stale: boolean;
+}
+
+export interface SandboxBlock {
+  total: number;
+  items: SandboxItem[];
+}
+
 export type FactoryMainState = 'green' | 'red' | 'unknown';
 export type FactoryEnvironmentState = 'up' | 'down' | 'unknown';
 
@@ -277,6 +292,7 @@ export interface Snapshot {
   cardsLeftOut?: number;
   laneSubjects?: LaneSubject[];
   laneSubjectsLeftOut?: number;
+  sandboxes?: SandboxBlock;
   factory?: Factory;
   products?: Product[];
 }
