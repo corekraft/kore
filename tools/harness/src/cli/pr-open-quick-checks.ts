@@ -16,16 +16,30 @@ const README_COMMANDS_SPEC = "tools/kore/src/cli/readme-commands.spec.ts";
 const MISSING_COMMAND = "is missing from the README Commands section";
 const HELM_TEMPLATE = /(^|\/)templates\//;
 
+function baseOf({ options }: CommandContext): string {
+  const base = options["base"];
+  return typeof base === "string" ? base : "main";
+}
+
+function refuseNamedHead(context: CommandContext): void {
+  if (context.options["head"] !== undefined) {
+    throw new JudgeError(
+      "The quick checks read the current checkout, so they cannot check the branch that --head names. Run `harness pr open` from that branch, without --head, then rerun it.",
+    );
+  }
+}
+
 async function changedFiles(context: CommandContext): Promise<string[]> {
   const { deps } = context;
+  const base = baseOf(context);
   const done = await deps.runner.run(
     "git",
-    ["diff", "--name-only", "--diff-filter=d", "origin/main...HEAD"],
+    ["diff", "--name-only", "--diff-filter=d", `origin/${base}...HEAD`],
     { cwd: await deps.root() },
   );
   if (done.code !== 0) {
     throw new JudgeError(
-      `git could not list the changed files: ${done.stderr.trim()}. Fetch origin/main, then rerun \`harness pr open\`.`,
+      `git could not list the changed files: ${done.stderr.trim()}. Fetch origin/${base}, then rerun \`harness pr open\`.`,
     );
   }
   return done.stdout
@@ -64,6 +78,11 @@ async function formatRefusals(
     const done = await deps.runner.run(PRETTIER, ["--check", file], {
       cwd: await deps.root(),
     });
+    if (done.code === 127) {
+      throw new JudgeError(
+        `the pinned prettier at ${PRETTIER} could not start, so no file was checked. Run \`npm --prefix tools/kore ci\` to install its dependencies, then rerun \`harness pr open\`.`,
+      );
+    }
     if (done.code === 1) {
       throw new JudgeError(
         `${file} fails the format check. Run \`mise run format ${file}\`, then rerun \`harness pr open\`.`,
@@ -111,6 +130,7 @@ export async function quickChecksOf(
   if (!(await localFlagOn(context, QUICK_CHECKS_FLAG))) {
     return;
   }
+  refuseNamedHead(context);
   await declarationRefusal(context, body);
   const files = await changedFiles(context);
   await formatRefusals(context, files);

@@ -21,11 +21,14 @@ function contextWith(
   changed: string[],
   results: Record<string, Result>,
   deleted: string[] = [],
+  options: Record<string, string | boolean> = {},
 ) {
   const run = vi.fn(
     async (command: string, args: string[]): Promise<Result> => {
       const key = [command, ...args].join(" ");
-      if (key === "git diff --name-only --diff-filter=d origin/main...HEAD") {
+      if (
+        /^git diff --name-only --diff-filter=d origin\/.+\.\.\.HEAD$/.test(key)
+      ) {
         return { code: 0, stdout: changed.join("\n"), stderr: "" };
       }
       if (key === "git diff --name-only origin/main...HEAD") {
@@ -39,7 +42,7 @@ function contextWith(
     },
   );
   const context = {
-    options: {},
+    options,
     deps: {
       runner: { run },
       root: () => Promise.resolve("/repo"),
@@ -170,5 +173,38 @@ describe("pr open quick checks skip files the format check cannot read, and name
       },
     });
     await expect(quickChecksOf(context, VALID_BODY)).resolves.toBeUndefined();
+  });
+});
+
+describe("pr open quick checks check the named base, refuse a named head, and say when prettier cannot start", () => {
+  it("refuses a named --head, since the checks read the current checkout", async () => {
+    const { context } = contextWith([], {}, [], { head: "other-branch" });
+    await expect(quickChecksOf(context, VALID_BODY)).rejects.toThrow(
+      "cannot check the branch that --head names",
+    );
+  });
+
+  it("lists the changed files of the named --base, not of main", async () => {
+    const { context, run } = contextWith([], {}, [], { base: "release" });
+    await quickChecksOf(context, VALID_BODY);
+    expect(run).toHaveBeenCalledWith(
+      "git",
+      ["diff", "--name-only", "--diff-filter=d", "origin/release...HEAD"],
+      expect.anything(),
+    );
+  });
+
+  it("says that prettier could not start and names the install, when its exit code is 127", async () => {
+    const file = "tools/harness/src/cli/example.ts";
+    const { context } = contextWith([file], {
+      [`tools/kore/node_modules/.bin/prettier --check ${file}`]: {
+        code: 127,
+        stdout: "",
+        stderr: "not found",
+      },
+    });
+    await expect(quickChecksOf(context, VALID_BODY)).rejects.toThrow(
+      "npm --prefix tools/kore ci",
+    );
   });
 });
