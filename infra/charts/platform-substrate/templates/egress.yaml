@@ -113,7 +113,11 @@
 {{- range $arg := $container.args }}
 {{- if not (regexMatch "^--(client-cert-sds-uds-path|token-exchange-ca-file)=" $arg) }}{{- $args = append $args $arg }}{{- end }}
 {{- end }}
-{{- $_ := set $container "args" (append $args "--log-level=error") }}
+{{- $args = append $args "--log-level=error" }}
+{{- if index ($.Values.features | default dict) "egress-credential-provider" }}
+{{- range $arg := $patch.credentialProvider }}{{- $args = append $args $arg }}{{- end }}
+{{- end }}
+{{- $_ := set $container "args" $args }}
 {{- end }}
 {{- end }}
 {{- $volumes := list }}
