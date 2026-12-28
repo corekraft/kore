@@ -57,12 +57,17 @@ This refinement records how the Grants routes decide who calls them. The Decisio
 This refinement adds the read that the credential provider uses to find a worker identity by its sandbox ID. The Decision stands. The read is `GET /api/v1/worker-identities?sandboxId=<sandboxId>`. The ticket is [Grants reads a worker identity by sandbox ID for the credential provider](https://github.com/corekraft/kore/issues/8732).
 
 - A setting `grants.worker-identity.sandbox-reading-clients` lists the clients that may read by sandbox ID. The list is empty by default, so no client reads until a person adds it. Reason: a reader sees the identity of each suborg.
-- The reader is named by the claim `azp` of a token of the realm platform for the audience `grants`. The token must have a valid signature, issuer and expiry. The reader needs no claim `kore_suborg`. Reason: the credential provider acts for many suborgs, so one suborg cannot be its claim.
+- The claim `azp` of a token of the realm platform for the audience `grants` names the reader. Grants checks the token's signature, issuer and expiry. The reader needs no claim `kore_suborg`. Reason: the credential provider acts for many suborgs, so one suborg cannot be its claim.
 - A reader reads across suborgs. This narrows the rule of the 2026-12-27 refinement above that a caller reads only in its own suborg, for this read only. Reason: the credential provider must find the identity of the sandbox that calls it, in whichever suborg that sandbox runs.
 - Grants refuses to start when one client is on the reading list and on `grants.worker-identity.issuing-clients`. Reason: a client that can read and also issue or revoke mixes two duties.
 - The answer 200 has six fields: `workerIdentityId`, `sandboxId`, `suborg`, `state`, `expiresAt` and `secrets`. The field `secrets` lists the names that the identity holds, in each state. It never holds a value.
 - A revoked or expired identity answers 200 with its state. A withdrawn approval stores the revoke, as the other reads do.
-- The checks run in this order: the token, the reading list, the input, then the store. The answers are: 401 for no valid token and for a token with no `azp`. 403 with the code `READER_NOT_LISTED` for a client that is not on the reading list. Its fix names the reading list, and its body is the same for a known and an unknown sandbox ID. The store does not change. 400 with the code `INVALID_SANDBOX_ID` for a blank sandbox ID or one with a control character. 404 for an unknown sandbox ID. The body of the 404 does not repeat the sandbox ID. The retryable 503 answers `KEY_SET_UNREACHABLE` and `APPROVALS_OUT_OF_DATE` also apply to this read.
+- The checks run in this order: the token, the reading list, the input, then the store.
+- 401 for no valid token and for a token with no `azp`.
+- 403 with the code `READER_NOT_LISTED` for a client that is not on the reading list. The fix names the list. The body is the same for a known and an unknown sandbox ID, and the store does not change.
+- 400 with the code `INVALID_SANDBOX_ID` for a blank sandbox ID or one with a control character.
+- 404 for an unknown sandbox ID. The body does not repeat the sandbox ID.
+- The retryable 503 answers `KEY_SET_UNREACHABLE` and `APPROVALS_OUT_OF_DATE` also apply to this read.
 - Each read writes `azp`, `sandboxId`, `workerIdentityId` and `suborg`. Each refusal writes `azp` and the code. A bad sandbox ID is never written as it arrived.
 
 The limits of this read:
