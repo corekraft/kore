@@ -11,7 +11,7 @@ last-verified: 2026-12-28
 
 Accepted on 2026-12-28. It applies to the first delivery of Grants to local.
 
-The decision answers [Capability request: the lock entry of Grants in the local image lock, for the first delivery of Grants](https://github.com/corekraft/kore/issues/7974). The change is [feat(images): add the grants entry to the local image lock](https://github.com/corekraft/kore/pull/9583).
+The decision answers [Capability request: the lock entry of Grants in the local image lock, for the first delivery of Grants](https://github.com/corekraft/kore/issues/7974). The change is [feat(images): add the grants entry to the local image lock](https://github.com/corekraft/kore/pull/9682).
 
 ## Context
 
