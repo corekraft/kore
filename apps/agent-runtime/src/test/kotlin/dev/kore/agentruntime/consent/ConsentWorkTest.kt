@@ -89,11 +89,14 @@ class ConsentWorkTest {
         sandbox.call("sbx-1", 1234)
 
         listOf(sha256Of("$TITLE\n$BODY"), "f".repeat(64)).forEachIndexed { index, sum ->
-            assertThrows(TicketNotGivenUnderConsent::class.java) {
+            val failure = assertThrows(TicketHeldOutsideConsent::class.java) {
                 consent.give("req-${index + 1}", "agent-nonprod-lane", 1234, sum) { beforeStart, admit ->
                     sandbox.call("sbx-1", 1234, admit = admit, beforeStart = beforeStart)
                 }
             }
+            val message = checkNotNull(failure.message)
+            assertTrue(message.contains("take its result or close it"), "The message names no step the client can take: $message")
+            assertFalse(message.contains("Give the ticket under the consent first"), "The message repeats the give that is refused: $message")
         }
 
         assertEquals(0, countOn(directory), "A refused give made a count.")

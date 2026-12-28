@@ -90,7 +90,7 @@ class ConsentLedger(
                 if (charged) write(before)
                 throw refused
             }
-        if (!charged && !before.requests.values.contains(ticket)) throw TicketNotGivenUnderConsent(consent.number, ticket)
+        if (!charged && !before.requests.values.contains(ticket)) throw TicketHeldOutsideConsent(consent.number, ticket)
         return status
     }
 

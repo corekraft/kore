@@ -27,7 +27,6 @@ private val OPEN_TO_AN_AGENT_CLIENT = setOf(
     "delete $ONE",
     "post $ONE/suspend",
     "post $ONE/resume",
-    "get $ONE/work",
 )
 
 private val REFUSED_TO_AN_AGENT_CLIENT = mapOf(
@@ -39,6 +38,8 @@ private val REFUSED_TO_AN_AGENT_CLIENT = mapOf(
 )
 
 private val ONLY_THE_PERSON_OF_A_CONSENT = setOf("post /api/v1/consents/{number}/stop")
+
+private val ONLY_THE_CLIENT_OF_A_CONSENT = setOf("get $ONE/work")
 
 private fun refusal(id: String) =
     "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
@@ -110,9 +111,21 @@ class AgentSandboxMarkedTest {
 
         assertEquals(
             routes.toSet(),
-            OPEN_TO_AN_AGENT_CLIENT + REFUSED_TO_AN_AGENT_CLIENT.keys + ONLY_THE_PERSON_OF_A_CONSENT,
+            OPEN_TO_AN_AGENT_CLIENT + REFUSED_TO_AN_AGENT_CLIENT.keys + ONLY_THE_PERSON_OF_A_CONSENT + ONLY_THE_CLIENT_OF_A_CONSENT,
         )
     }
+
+    @Test
+    fun `an agent client that no consent names is refused the state of a marked agent sandbox with CONSENT_REFUSED`() =
+        withApi(cluster = cluster) {
+            val id = marked()
+
+            mvc.perform(get("/api/v1/agent-sandboxes/$id/work").param("ticket", "1234"))
+                .andExpect(status().isForbidden)
+                .andExpect(jsonPath("$.code").value("CONSENT_REFUSED"))
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
 
     @Test
     fun `each route that is named refused refuses a marked agent sandbox and reaches no action`() =

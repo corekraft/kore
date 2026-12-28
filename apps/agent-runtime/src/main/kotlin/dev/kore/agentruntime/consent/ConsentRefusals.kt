@@ -56,6 +56,12 @@ class StateReadsOnlyByClient(sandbox: String) : ConsentRefused(
         "The person reads the state by sending the ticket again with POST /api/v1/agent-sandboxes/$sandbox/work, such as {\"ticket\": 1234}.",
 )
 
+class TicketHeldOutsideConsent(number: Int, ticket: Int) : ConsentRefused(
+    "The agent sandbox already holds the ticket $ticket, which was not given under the consent $number, so this consent cannot give it. " +
+        "Ask the person to take its result or close it in the agent sandbox once its work has ended. " +
+        "Then give another ticket under the consent.",
+)
+
 class TicketNotGivenUnderConsent(number: Int, ticket: Int) : ConsentRefused(
     "The ticket $ticket was not given under the consent $number, so this client reads only the tickets that it gave under this consent. " +
         "Give the ticket under the consent first, then read it.",

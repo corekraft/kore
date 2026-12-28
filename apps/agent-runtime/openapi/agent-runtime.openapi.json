@@ -411,7 +411,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the agent sandbox has no mark. NOT_THE_HOLDER: the caller does not hold the agent sandbox. CONSENT_REFUSED: a client that a consent names is refused by the consent: the consent does not name the sandbox or its holder, the consent is stopped, the flag agent-runtime.ticket-work-lanes is off, or the caller is not a client that a consent names. TICKET_NOT_IN_QUEUE: the ticket has no label of the queue of the consent. TICKET_TEXT_CHANGED: the sha256 of the give differs from the text of the ticket, so the text changed after the pick.",
+            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the agent sandbox has no mark. NOT_THE_HOLDER: the caller does not hold the agent sandbox. CONSENT_REFUSED: a client that a consent names is refused by the consent: the consent does not name the sandbox or its holder, the consent is stopped, the flag agent-runtime.ticket-work-lanes is off, the caller is not a client that a consent names, the consent is not started yet, the consent has ended, the ticket limit of the consent is reached, the request id was used for another ticket, the count file of the consent is missing, the count file or the stop file of the consent cannot be read, or the ticket is held by the sandbox but was not given under the consent. TICKET_NOT_IN_QUEUE: the ticket has no label of the queue of the consent. TICKET_TEXT_CHANGED: the sha256 of the give differs from the text of the ticket, so the text changed after the pick.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -475,7 +475,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "CONSENT_REFUSED: the consent does not name the sandbox or its holder, the consent is stopped, the flag agent-runtime.ticket-work-lanes is off, the caller is not a client that a consent names, or the ticket was not given under this consent.",
+            "description": "CONSENT_REFUSED: the consent does not name the sandbox or its holder, the consent is stopped, the flag agent-runtime.ticket-work-lanes is off, the caller is not a client that a consent names, the count file or the stop file of the consent cannot be read, or the ticket was not given under this consent.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -630,7 +630,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the person reads only a marked agent sandbox. NOT_THE_HOLDER: the caller does not hold an unmarked agent sandbox. CONSENT_REFUSED: a client that a consent names may take only the result of a ticket that it gave under this consent, and the consent is refused by its sandbox, holder, flag, stop or client.",
+            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the person reads only a marked agent sandbox. NOT_THE_HOLDER: the caller does not hold an unmarked agent sandbox. CONSENT_REFUSED: a client that a consent names may take only the result of a ticket that it gave under this consent, and the consent is refused by its sandbox, holder, flag, stop or client, or the count file or the stop file of the consent cannot be read.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {

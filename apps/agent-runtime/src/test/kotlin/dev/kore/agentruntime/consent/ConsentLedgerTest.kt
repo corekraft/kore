@@ -109,6 +109,18 @@ class ConsentLedgerTest {
     }
 
     @Test
+    fun `a repeat of the first key after a second key keeps the count and the newer ticket`() {
+        give("req-1", 1234)
+        give("req-2", 1235)
+
+        give("req-1", 1234)
+
+        assertEquals(2, countOnDisk(), "The repeat of the first key changed the count.")
+        assertTrue(ledger().holds(1235), "The repeat of the first key lost the newer ticket.")
+        assertTrue(ledger().holds(1234))
+    }
+
+    @Test
     fun `counts a new request id for a ticket that is already counted, so a new give of the same ticket counts again`() {
         give("req-1", 1234)
         give("req-2", 1234)
@@ -192,6 +204,19 @@ class ConsentLedgerTest {
         ledger().stop()
 
         assertThrows(ConsentStopped::class.java) { give("req-2", 1235) }
+        assertThrows(ConsentStopped::class.java) { ledger().requireRunning() }
+    }
+
+    @Test
+    fun `a second stop keeps the first stop file, and the consent stays stopped`() {
+        give("req-1", 1234)
+        ledger().stop()
+        val first = Files.readString(directory.resolve("1.stop.json"))
+        clock.now = clock.now.plusSeconds(60)
+
+        ledger().stop()
+
+        assertEquals(first, Files.readString(directory.resolve("1.stop.json")), "A second stop rewrote the stop file.")
         assertThrows(ConsentStopped::class.java) { ledger().requireRunning() }
     }
 

@@ -22,6 +22,36 @@ class OpenApiFileTest {
         assertEquals("startAgentSandbox", start().path("operationId").asString())
     }
 
+    private fun refusalOf(path: String, method: String): String =
+        file.path("paths").path(path).path(method).path("responses").path("403").path("description").asString()
+
+    @Test
+    fun `the 403 of the give names each cause that the consent refuses it for`() {
+        val text = refusalOf("/api/v1/agent-sandboxes/{id}/work", "post")
+
+        listOf(
+            "not started yet",
+            "has ended",
+            "ticket limit",
+            "request id was used",
+            "count file",
+            "stop file",
+            "held by the sandbox but was not given under the consent",
+        ).forEach { cause ->
+            assertTrue(text.contains(cause), "The 403 of the give does not name the cause '$cause': $text")
+        }
+    }
+
+    @Test
+    fun `the 403 of the state and of the result name the unreadable stop file and count file`() {
+        listOf(
+            refusalOf("/api/v1/agent-sandboxes/{id}/work", "get"),
+            refusalOf("/api/v1/agent-sandboxes/{id}/work/result", "get"),
+        ).forEach { text ->
+            assertTrue(text.contains("stop file") && text.contains("count file"), "The 403 does not name the stop and count files: $text")
+        }
+    }
+
     private fun schema(name: String): JsonNode = file.path("components").path("schemas").path(name)
 
     private fun names(node: JsonNode): List<String> = node.values().map { it.asString() }

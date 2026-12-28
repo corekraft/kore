@@ -127,8 +127,8 @@ class WorkNoResult : RuntimeException()
 class WorkNotStarted : RuntimeException()
 
 class WorkNotHeld(ticket: Int, held: Int) : RuntimeException(
-    "The agent sandbox holds the state of the ticket $held, not the ticket $ticket, so it no longer shows the state of $ticket. " +
-        "Read the state of the ticket $held, or give the ticket $ticket again with a new Idempotency-Key.",
+    "The agent sandbox holds the state of the ticket $held, not the ticket $ticket, so the state of the ticket $ticket is no longer available. " +
+        "The ticket $ticket cannot be given again in this sandbox.",
 )
 
 class WorkRuns : RuntimeException()
