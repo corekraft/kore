@@ -74,7 +74,8 @@ describe("the sign-in test user proof Job: the sign-in and the Secret", () => {
       expect(script).toMatch(
         /if \[ "\$code" != "200" \] \|\| \[ -n "\$redirect" \]; then/,
       );
-      expect(script).toMatch(/if signed_in "\$J2"; then/);
+      expect(script).toMatch(/state=\$\(session_of "\$J2"\) \|\| exit 1/);
+      expect(script).toMatch(/if \[ "\$state" = "in" \]; then/);
     },
     timeout,
   );

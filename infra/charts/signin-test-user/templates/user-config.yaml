@@ -36,10 +36,16 @@ data:
     made_secret=0
     cleanup() {
       if [ "$made_user" = "1" ]; then
-        kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
+        del=$(kquiet -X DELETE "$USERS/signin-check-proof")
+        if [ "$del" != "200" ] && [ "$del" != "404" ]; then
+          echo "the test User was not deleted at the end of this run, HTTP $del. To fix: check that the Role signin-test-job may delete users, then delete it or let the sweeper remove it."
+        fi
       fi
       if [ "$made_secret" = "1" ]; then
-        kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null
+        del=$(kquiet -X DELETE "$SECRETS/signin-test-password")
+        if [ "$del" != "200" ] && [ "$del" != "404" ]; then
+          echo "the password Secret was not deleted at the end of this run, HTTP $del. To fix: check that the Role signin-test-job may delete the Secret by name, then delete it or let the sweeper remove it."
+        fi
       fi
     }
     trap cleanup EXIT
@@ -102,7 +108,11 @@ data:
       sleep 5
     done
     login_form() {
-      curl -s --cacert "$CA" -L -c "$1" -b "$1" -o /tmp/login.html "$APP/" || return 1
+      code=$(curl -s --cacert "$CA" -L -c "$1" -b "$1" -o /tmp/login.html -w '%{http_code}' "$APP/")
+      if [ "$code" != "200" ]; then
+        echo "the login page answered HTTP $code, not 200. To fix: check the Keycloak login page that the Undercurrent sign-in redirects to, and that the Keycloak host answers, then sync again." >&2
+        return 1
+      fi
       action=$(grep -o 'action="[^"]*"' /tmp/login.html | head -1 | sed 's/^action="//; s/"$//; s/&amp;/\&/g')
       case "$action" in
         "$LOGIN"*) printf '%s' "$action" ;;
@@ -112,8 +122,17 @@ data:
     post_form() {
       printf 'username=%s&password=%s&credentialId=' kore-signin-test-proof "$PW" | curl -s --cacert "$CA" -o /dev/null -w '%{http_code} %{redirect_url}' -c "$1" -b "$1" -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data-binary @- "$2"
     }
-    signed_in() {
-      curl -s --cacert "$CA" -c "$1" -b "$1" "$WHOAMI" | grep -q "$MARK"
+    session_of() {
+      code=$(curl -s --cacert "$CA" -c "$1" -b "$1" -o /tmp/whoami.json -w '%{http_code}' "$WHOAMI")
+      if [ "$code" != "200" ]; then
+        echo "the signed-in check answered HTTP $code, not 200, so it proves nothing. To fix: check that the Undercurrent whoami route answers 200, then sync again." >&2
+        return 1
+      fi
+      if tr -d ' \n' < /tmp/whoami.json | grep -q "$MARK"; then
+        echo in
+      else
+        echo out
+      fi
     }
     J1=/tmp/jar.first
     rm -f "$J1"
@@ -129,8 +148,13 @@ data:
       echo "first sign-in: the form redirect is empty"
       exit 1
     fi
-    curl -s --cacert "$CA" -L -c "$J1" -b "$J1" -o /dev/null "$redirect" || { echo "first sign-in: the callback failed"; exit 1; }
-    if ! signed_in "$J1"; then
+    cb=$(curl -s --cacert "$CA" -L -c "$J1" -b "$J1" -o /dev/null -w '%{http_code}' "$redirect")
+    if [ "$cb" != "200" ]; then
+      echo "first sign-in: the callback answered HTTP $cb, not 200. To fix: check the Undercurrent sign-in route that the Keycloak redirect calls, then sync again."
+      exit 1
+    fi
+    state=$(session_of "$J1") || exit 1
+    if [ "$state" != "in" ]; then
       echo "first sign-in: the signed-in check did not match"
       exit 1
     fi
@@ -157,9 +181,13 @@ data:
       echo "cockpit availability state: $(grep -o '"state":"[^"]*"' /tmp/avail1.json | head -1 | cut -d'"' -f4)"
       grep -o '"name":"[^"]*","availableReplicas":[^,]*,"specReplicas":[^}]*' /tmp/avail1.json
     else
-      echo "cockpit availability answered HTTP $avail"
+      echo "cockpit availability answered HTTP $avail. To fix: read the log of the Undercurrent BFF for the availability call, then sync again."
     fi
-    kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
+    udel=$(kquiet -X DELETE "$USERS/signin-check-proof")
+    if [ "$udel" != "200" ] && [ "$udel" != "404" ]; then
+      echo "the test User could not be deleted, HTTP $udel; this run stopped and deletes what it made at the end. To fix: check that the Role signin-test-job may delete users, then sync again."
+      exit 1
+    fi
     i=0
     while :; do
       gone_code=$(kapi -X GET "$USERS/signin-check-proof")
@@ -178,7 +206,11 @@ data:
       sleep 5
     done
     made_user=0
-    kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null
+    sdel=$(kquiet -X DELETE "$SECRETS/signin-test-password")
+    if [ "$sdel" != "200" ] && [ "$sdel" != "404" ]; then
+      echo "the password Secret could not be deleted, HTTP $sdel; this run stopped and deletes the Secret it made at the end. To fix: check that the Role signin-test-job may delete the Secret by name, then sync again."
+      exit 1
+    fi
     made_secret=0
     echo "the User and the password Secret are deleted"
     J2=/tmp/jar.second
@@ -191,7 +223,8 @@ data:
       echo "second sign-in: the form did not answer with the login page, HTTP $code"
       exit 1
     fi
-    if signed_in "$J2"; then
+    state=$(session_of "$J2") || exit 1
+    if [ "$state" = "in" ]; then
       echo "second sign-in: a session exists, which must not happen"
       exit 1
     fi

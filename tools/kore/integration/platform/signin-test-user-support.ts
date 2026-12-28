@@ -128,6 +128,13 @@ export interface Stub {
   userReadAfterCreate?: string;
   userReadAfterDelete?: string;
   secretReadCode?: string;
+  loginPageCode?: string;
+  callbackCode?: string;
+  whoamiBeforeCode?: string;
+  whoamiAfterCode?: string;
+  availabilityCode?: string;
+  userDeleteCode?: string;
+  secretDeleteCode?: string;
 }
 
 export interface Run {
@@ -153,6 +160,13 @@ function curlStub(options: {
   userCreate: string;
   userRead: string;
   secretRead: string;
+  loginPage: string;
+  callback: string;
+  whoamiBefore: string;
+  whoamiAfter: string;
+  availability: string;
+  userDelete: string;
+  secretDelete: string;
 }): string {
   return [
     "#!/bin/sh",
@@ -171,12 +185,11 @@ function curlStub(options: {
     '    if [ -f "$st/first" ]; then : > "$st/second"; printf \'200 \'; else : > "$st/first"; printf \'302 https://undercurrent.example/callback\'; fi',
     "    exit 0 ;;",
     "  */api/whoami*)",
-    `    if [ -f "$st/first" ] && [ ! -f "$st/second" ]; then printf '%s' '{${marker}}'; fi`,
-    "    exit 0 ;;",
+    `    if [ -f "$st/second" ]; then ${options.whoamiAfter}; elif [ -f "$st/first" ]; then ${options.whoamiBefore}; else code=200; body='{}'; fi ;;`,
     "  *kubernetes.default.svc*)",
     '    case "$*" in',
-    '      *"-X DELETE"*"/users/"*) : > "$st/deleted"; rm -f "$st/user"; code=200 ;;',
-    '      *"-X DELETE"*"/secrets/"*) rm -f "$st/secret"; code=200 ;;',
+    `      *"-X DELETE"*"/users/"*) ${options.userDelete} ;;`,
+    `      *"-X DELETE"*"/secrets/"*) ${options.secretDelete} ;;`,
     `      *"-X POST"*"/users"*) ${options.userCreate} ;;`,
     '      *"-X POST"*"/secrets"*) if [ -f "$st/secret" ]; then code=409; else : > "$st/secret"; code=201; fi ;;',
     `      */users/signin-check-proof*) ${options.userRead} ;;`,
@@ -184,16 +197,77 @@ function curlStub(options: {
     "      *) code=404 ;;",
     "    esac ;;",
     "  *login.html*)",
-    `    body='<form action="${options.loginAction}abc">' ;;`,
+    `    code=${options.loginPage}; body='<form action="${options.loginAction}abc">' ;;`,
+    `  *undercurrent.example/callback*) code=${options.callback} ;;`,
     `  */api/tiles*) code=${options.writeCode} ;;`,
     `  */api/cockpit/snapshot*) code=${options.snapshotCode}; body='{"lanes":[]}' ;;`,
+    `  */api/cockpit/availability*) code=${options.availability} ;;`,
     "  *) code=200 ;;",
     "esac",
     'if [ -n "$out" ] && [ "$out" != /dev/null ]; then printf \'%s\' "$body" > "$out"; fi',
     'if [ "$want" = 1 ]; then printf \'%s\' "$code"; fi',
+    'if [ -z "$out" ] && [ "$want" = 0 ]; then printf \'%s\' "$body"; fi',
     "exit 0",
     "",
   ].join("\n");
+}
+
+export function sweepScriptOf(rendered: string): string {
+  const script = documentOf(rendered, "ConfigMap", "signin-sweep").data?.[
+    "sweep.sh"
+  ];
+  if (typeof script !== "string") {
+    throw new Error(
+      "the rendered ConfigMap signin-sweep has no sweep.sh: the flag must be on for this spec",
+    );
+  }
+  return script;
+}
+
+export interface SweepStub {
+  userDeleteRc?: number;
+  secretDeleteRc?: number;
+}
+
+export interface SweepRun {
+  calls: string[];
+  status: number | null;
+  output: string;
+}
+
+export function runSweep(script: string, stub: SweepStub = {}): SweepRun {
+  const dir = mkdtempSync(join(tmpdir(), "signin-sweep-run-"));
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  const log = join(dir, "calls.log");
+  writeFileSync(
+    join(bin, "kubectl"),
+    [
+      "#!/bin/sh",
+      `echo "$*" >> "${log}"`,
+      'case "$*" in',
+      "  *\"get users\"*) printf '%s\\n' 'signin-check-proof|2000-01-01T00:00:00Z' ;;",
+      `  *"delete users"*) exit ${stub.userDeleteRc ?? 0} ;;`,
+      `  *"delete secret"*) exit ${stub.secretDeleteRc ?? 0} ;;`,
+      "esac",
+      "exit 0",
+      "",
+    ].join("\n"),
+  );
+  writeFileSync(join(dir, "sweep.sh"), script);
+  chmodSync(join(bin, "kubectl"), 0o755);
+  const result = spawnSync("sh", [join(dir, "sweep.sh")], {
+    env: { ...cleanGitEnv(), PATH: `${bin}:${process.env.PATH}` },
+    encoding: "utf8",
+  });
+  const calls = existsSync(log)
+    ? readFileSync(log, "utf8").split("\n").filter(Boolean)
+    : [];
+  return {
+    calls,
+    status: result.status,
+    output: `${result.stdout}${result.stderr}`,
+  };
 }
 
 function userReadOf(stub: Stub): string {
@@ -251,6 +325,25 @@ export function runCheck(script: string, stub: Stub = {}): Run {
           ? 'if [ -f "$st/user" ]; then code=409; else : > "$st/user"; code=201; fi'
           : `code=${stub.userCreate}`,
       userRead: userReadOf(stub),
+      loginPage: stub.loginPageCode ?? "200",
+      callback: stub.callbackCode ?? "200",
+      whoamiBefore:
+        stub.whoamiBeforeCode === undefined
+          ? `code=200; body='{${marker}}'`
+          : `code=${stub.whoamiBeforeCode}; body='{}'`,
+      whoamiAfter:
+        stub.whoamiAfterCode === undefined
+          ? "code=200; body='{}'"
+          : `code=${stub.whoamiAfterCode}; body='{}'`,
+      availability: stub.availabilityCode ?? "200",
+      userDelete:
+        stub.userDeleteCode === undefined
+          ? ': > "$st/deleted"; rm -f "$st/user"; code=200'
+          : `code=${stub.userDeleteCode}`,
+      secretDelete:
+        stub.secretDeleteCode === undefined
+          ? 'rm -f "$st/secret"; code=200'
+          : `code=${stub.secretDeleteCode}`,
       secretRead:
         stub.secretReadCode === undefined
           ? 'if [ -f "$st/secret" ]; then code=200; else code=404; fi'

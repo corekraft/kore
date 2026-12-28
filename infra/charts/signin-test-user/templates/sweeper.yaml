@@ -13,7 +13,7 @@ data:
     TTL={{ .Values.ttlSeconds }}
     failed=0
     cutoff=$(date -u -d @$(( $(date +%s) - TTL )) +%Y-%m-%dT%H:%M:%SZ) || { echo 'cannot compute the cutoff'; exit 1; }
-    users=$(kubectl -n "$NS" get users.user.keycloak.m.crossplane.io -o jsonpath='{range .items[*]}{.metadata.name}{"|"}{.metadata.creationTimestamp}{"\n"}{end}') || { echo 'cannot list Users'; exit 1; }
+    users=$(kubectl -n "$NS" get users.user.keycloak.m.crossplane.io -o jsonpath='{range .items[*]}{.metadata.name}{"|"}{.metadata.creationTimestamp}{"\n"}{end}') || { echo 'cannot list Users; this sweep stopped and removed nothing. To fix: check that the Role signin-test-sweeper may list users, then sync again.'; exit 1; }
     NL=$(printf '\nx')
     NL=${NL%x}
     IFS=$NL
@@ -25,9 +25,23 @@ data:
       created=$2
       [ -n "$name" ] || continue
       if [ "$created" != "$cutoff" ] && [ "$(printf '%s\n%s\n' "$created" "$cutoff" | sort | head -1)" = "$created" ]; then
-        echo "removing $name: created before the TTL"
-        kubectl -n "$NS" delete users.user.keycloak.m.crossplane.io "$name" --wait=false || failed=1
-        kubectl -n "$NS" delete secret signin-test-password --wait=false --ignore-not-found || failed=1
+        echo "trying to remove $name: created before the TTL"
+        kubectl -n "$NS" delete users.user.keycloak.m.crossplane.io "$name" --wait=false
+        rc=$?
+        if [ "$rc" = 0 ]; then
+          echo "removed $name"
+        else
+          echo "could not remove $name, kubectl exit $rc. To fix: check that the Role signin-test-sweeper may delete users, then sync again."
+          failed=1
+        fi
+        kubectl -n "$NS" delete secret signin-test-password --wait=false --ignore-not-found
+        rc=$?
+        if [ "$rc" = 0 ]; then
+          echo "the password Secret signin-test-password is gone"
+        else
+          echo "could not remove the password Secret signin-test-password, kubectl exit $rc. To fix: check that the Role signin-test-sweeper may delete the Secret by name, then sync again."
+          failed=1
+        fi
       else
         echo "keeping $name: created inside the TTL"
       fi
@@ -35,12 +49,19 @@ data:
     case "$users" in
       *signin-check-proof\|*) ;;
       *)
-        echo "no User remains; removing the password Secret if one is left"
-        kubectl -n "$NS" delete secret signin-test-password --wait=false --ignore-not-found || failed=1
+        echo "no User remains; trying to remove the password Secret if one is left"
+        kubectl -n "$NS" delete secret signin-test-password --wait=false --ignore-not-found
+        rc=$?
+        if [ "$rc" = 0 ]; then
+          echo "the password Secret signin-test-password is gone"
+        else
+          echo "could not remove the password Secret signin-test-password, kubectl exit $rc. To fix: check that the Role signin-test-sweeper may delete the Secret by name, then sync again."
+          failed=1
+        fi
         ;;
     esac
     if [ "$failed" != 0 ]; then
-      echo "a delete failed; the sweep finished the rest and now fails"
+      echo "a delete failed; the sweep finished the rest and now fails. To fix: read the lines above, check the Role signin-test-sweeper, then sync again."
       exit 1
     fi
 ---
