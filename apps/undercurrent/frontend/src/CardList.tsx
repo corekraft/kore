@@ -8,6 +8,7 @@ import { APP_NAME, SummaryBar, availabilityWord, markOf, type AvailabilityShown 
 import type { ActivationStage } from './api';
 import { MandateRows } from './MandateRows';
 import { LaneRows } from './LaneRows';
+import { LaneSubjectRows } from './LaneSubjectRows';
 import { TopLine } from './TopLine';
 import { ProductCard } from './ProductCard';
 
@@ -53,6 +54,7 @@ export function CardList({
       <SummaryBar snapshot={snapshot} now={now} availability={shown} pods={availability} heartbeat={heartbeat} />
       {snapshot.mandates === undefined ? null : <MandateRows mandates={snapshot.mandates} />}
       {lanes === null ? null : <LaneRows lanes={snapshot.lanes} leftOut={snapshot.lanesLeftOut} now={now} failed={lanes.failed} />}
+      <LaneSubjectRows subjects={snapshot.laneSubjects} now={now} leftOut={snapshot.laneSubjectsLeftOut} />
       <div className="cockpit-grid">
         {products.length > 0
           ? products.map((product) => <ProductCard key={product.slug} product={product} />)
