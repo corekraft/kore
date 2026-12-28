@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { RunResult, Runner } from "../runtime/index.js";
 import type { ProofFiles } from "./secrets-api-proof-cluster.live.js";
 import { runSecretsApiProof } from "./secrets-api-proof-run.live.js";
+import { proofPartOfKey, proofPartOfValue } from "./secrets-api-proof.js";
 
 const root = "/work/kore";
 const runId = "0123456789ab";
@@ -33,10 +34,10 @@ function ok(stdout = ""): RunResult {
   return { stdout, stderr: "", code: 0 };
 }
 
-function unlabelledNamespace(): RunResult {
-  return ok(
-    JSON.stringify({ metadata: { name: "secrets-api-proof", labels: {} } }),
-  );
+function namespaceAs(labelled: boolean): RunResult {
+  const labels = labelled ? { [proofPartOfKey]: proofPartOfValue } : {};
+  const metadata = { name: "secrets-api-proof", labels };
+  return ok(JSON.stringify({ metadata }));
 }
 
 function notFound(what: string): RunResult {
@@ -181,7 +182,7 @@ function clusterDouble(scenario: Scenario = {}) {
   function namespaceAnswer(verb: string): RunResult {
     if (verb === "get") {
       return state.namespace
-        ? unlabelledNamespace()
+        ? namespaceAs(!scenario.namespaceExists)
         : notFound(`namespaces "secrets-api-proof"`);
     }
     state.namespace = verb === "create";
@@ -199,7 +200,7 @@ function clusterDouble(scenario: Scenario = {}) {
         "The secrets API listens on port 8080. The flag secrets-api is on.\n",
       );
     }
-    if (resource === "namespace") {
+    if (resource === "namespace" || input?.includes('"kind":"Namespace"')) {
       return namespaceAnswer(verb);
     }
     if (resource === "clusterrolebinding") {
@@ -237,7 +238,7 @@ function commandsOf(double: ReturnType<typeof clusterDouble>): string[] {
 }
 
 describe("the secrets API proof on kore-local", () => {
-  test("refuses to start while the throwaway namespace exists, and deletes nothing", async () => {
+  test("refuses to start while a namespace of that name without the label of the proof exists, and deletes nothing", async () => {
     const double = clusterDouble({ namespaceExists: true });
     await expect(run(double)).rejects.toThrow(/already exists/);
     expect(

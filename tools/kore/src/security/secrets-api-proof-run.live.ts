@@ -18,7 +18,11 @@ import {
   expectOk,
   type ProofFiles,
 } from "./secrets-api-proof-cluster.live.js";
-import { preflight } from "./secrets-api-proof-preflight.live.js";
+import {
+  namespaceIsProofs,
+  preflight,
+  unlabelledNamespaceRefusal,
+} from "./secrets-api-proof-preflight.live.js";
 import {
   askServer,
   buildImage,
@@ -90,6 +94,31 @@ async function prove(
   return { runId: names.runId, ok, checks };
 }
 
+async function proofsNamespaceExists(
+  cluster: ProofCluster,
+  names: ProofNames,
+): Promise<boolean> {
+  const read = await cluster.kubectl([
+    "get",
+    "namespace",
+    names.namespace,
+    "-o",
+    "json",
+  ]);
+  if (read.code !== 0 && /NotFound/.test(read.stderr)) {
+    return false;
+  }
+  const json = expectOk(
+    read,
+    `read the namespace ${names.namespace}`,
+    `Read the namespace by hand with kubectl --context ${proofContext} get namespace ${names.namespace}, then run the proof again.`,
+  );
+  if (!namespaceIsProofs(json)) {
+    throw new Error(unlabelledNamespaceRefusal(names));
+  }
+  return true;
+}
+
 async function confirmGone(
   cluster: ProofCluster,
   kind: string,
@@ -130,6 +159,9 @@ async function removeCluster(
 ): Promise<void> {
   if (state.namespace) {
     await attempt(`namespace ${names.namespace}`, async () => {
+      if (!(await proofsNamespaceExists(cluster, names))) {
+        return;
+      }
       expectOk(
         await cluster.kubectl([
           "delete",
