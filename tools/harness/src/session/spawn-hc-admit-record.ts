@@ -9,7 +9,11 @@ export async function admitAndRecord(
   context: CommandContext,
   shareOf: ShareOf,
 ): Promise<Awaited<ReturnType<typeof admit>>> {
-  const bundle = await bundleGate(context.deps, bundleCommit);
+  const bundle = await bundleGate(
+    context.deps,
+    bundleCommit,
+    String(context.options.role),
+  );
   if (bundle !== undefined) {
     return bundle;
   }

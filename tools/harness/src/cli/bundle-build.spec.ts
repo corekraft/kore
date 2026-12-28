@@ -264,6 +264,12 @@ describe("BundleBuild is safe to run again", () => {
 });
 
 describe("harness bundle build tells the truth about the guard and about session spawn", () => {
+  it("names, in when, the refusal that a bundle does not match the merge base, for the flag on", () => {
+    expect(bundleBuildCommand.help.when).toContain(
+      "does not match the sources under tools/harness at the merge base",
+    );
+  });
+
   it("says the --json result has a rules list of the changed rule files, empty when none changed", () => {
     expect(JSON.stringify(bundleBuildCommand.help)).toContain(
       "rules lists the changed AGENTS.md or CLAUDE.md files, an empty list when none changed",
@@ -276,11 +282,15 @@ describe("harness bundle build tells the truth about the guard and about session
     );
   });
 
-  it("says session spawn does not yet take this bundle for a head that changes tools/harness", () => {
+  it("says session spawn takes this bundle for a head that changes tools/harness while the flag spawn-bundle-merge-base is on, and refuses that head while it is off", () => {
     const help = JSON.stringify(bundleBuildCommand.help);
 
     expect(help).toContain(
-      "session spawn does not yet take this bundle for a head that changes tools/harness",
+      "session spawn takes this bundle for a head that changes tools/harness while the flag spawn-bundle-merge-base is on; while it is off, spawn refuses that head.",
+    );
+    expect(help).not.toContain("does not yet take this bundle");
+    expect(help).toContain(
+      "With the flag off, a bundle from mise run harness-build on that head passes",
     );
     expect(help).not.toContain(
       "so the Reviewer of its head reads the harness of main: always",

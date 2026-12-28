@@ -18,6 +18,8 @@ const THIS_FILE = "tools/harness/tests/fixture-git-env.spec.ts";
 const FAKE_RUNNER_CALLS: Readonly<Record<string, number>> = {
   'tools/harness/src/runtime/git-location-cache.spec.ts run("git"': 19,
   'tools/harness/src/runtime/git-location-cache.spec.ts toHaveBeenCalledWith("git"': 1,
+  'tools/harness/src/session/spawn-bundle-merge-base.spec.ts toHaveBeenCalledWith("git"': 1,
+  'tools/harness/src/session/spawn-bundle.spec.ts toHaveBeenCalledWith("git"': 2,
   'tools/kore/integration/delivery/app-images-proof.spec.ts stub("git"': 1,
   'tools/kore/integration/delivery/app-images-seed.spec.ts stub("git"': 1,
   'tools/kore/src/cli/commands-delivery-folder.spec.ts toHaveBeenCalledWith("git"': 1,

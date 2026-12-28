@@ -67,7 +67,15 @@ export async function readOverlay(
       `No environment "${environment}" has an overlay at ${path}. Environments: ${(await environments(fs, root)).join(", ") || "none"}.`,
     );
   }
-  const text = await fs.readFile(`${root}/${path}`);
+  let text: string;
+  try {
+    text = await fs.readFile(`${root}/${path}`);
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    throw new FlagError(
+      `${path} cannot be read: ${cause}. Make the file readable, then rerun.`,
+    );
+  }
   const manifest = parse(path, text);
   const features = manifest["features"] ?? {};
   const valid =
