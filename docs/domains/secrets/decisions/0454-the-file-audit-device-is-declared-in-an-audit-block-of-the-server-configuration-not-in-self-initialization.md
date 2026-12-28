@@ -16,10 +16,10 @@ The vps OpenBao enabled its file audit device through an `initialize` block of i
 ## Decision
 
 - The store declares its file audit device in an `audit` block of the server configuration, at `/openbao/audit/audit.log`, audit-only.
-- The server configuration holds no `initialize` block. Self-initialization enables no device.
+- Self-initialization enables no device.
 
 ## Consequences
 
 - The sentences that say self-initialization enables the audit device, in the two records named above, are replaced by this record.
-- Nothing in the server configuration runs on the first start. OpenBao stays uninitialised until the operator runs `bao operator init` one time, in their own terminal. Its output never goes in git, a log or a message.
+- Other `initialize` blocks stay possible, and a store with none stays uninitialised on its first start.
 - A missing audit device still fails the readiness check of the platform.

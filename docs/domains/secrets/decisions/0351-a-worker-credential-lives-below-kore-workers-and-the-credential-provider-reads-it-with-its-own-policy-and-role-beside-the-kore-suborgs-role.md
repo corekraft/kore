@@ -53,7 +53,7 @@ If a worker credential sat below the suborg's own path, a reader of that suborg 
 - The exception ends with a write that an agent starts. The agent never sees the value in that write.
 - One top path keeps worker credentials away from each suborg's store. A reader of a suborg store cannot name the path.
 - One read-only role for the provider is smaller than one role per suborg. The separation of suborgs is already a check of the worker record.
-- OpenTofu owns the policy and the role. OpenBao's server configuration holds no `initialize` block, so nothing in it can add them to OpenBao.
+- OpenTofu owns the policy and the role. OpenBao's self-initialization runs once, on the first start. It cannot add them to an OpenBao that is already initialised.
 - The policy and the role belong to the credential provider. They do not belong to the objects of the vault config. So they sit in a stack of their own. That keeps the provider's state apart from the vault config's state. A change to the provider does not touch the objects that the vault config owns.
 - The secrets API logs in to OpenBao with its own service account. It does not use a service account of a suborg. The one templated policy names a path from the namespace of the caller. It cannot keep this login to one suborg.
 - One role with one policy for each suborg keeps each login to one suborg. The separation between suborgs then holds in OpenBao. It does not depend only on the code of the API.

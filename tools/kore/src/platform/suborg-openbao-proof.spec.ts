@@ -99,7 +99,7 @@ describe("preflightGaps", () => {
     });
     expect(gaps).toHaveLength(1);
     expect(gaps[0]).toMatch(/audit device/);
-    expect(gaps[0]).toMatch(/audit block of the server configuration/);
+    expect(gaps[0]).toMatch(/`audit` block/);
     expect(gaps[0]).toMatch(/ADR 0167/);
   });
 

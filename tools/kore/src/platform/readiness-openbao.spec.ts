@@ -84,23 +84,21 @@ test("an OpenBao with no audit device fails naming the missing audit device", as
   await expect(check?.run("0s")).rejects.toThrow(/OpenBao has no audit device/);
 });
 
-test("an OpenBao with no audit device names the audit block of the server configuration as the source", async () => {
+test("an OpenBao with no audit device names the audit block as the source", async () => {
   const { check } = checkWith({
     status: status({ initialized: true, sealed: false }),
     audit: "none",
   });
-  await expect(check?.run("0s")).rejects.toThrow(
-    /audit block of the server configuration/,
-  );
+  await expect(check?.run("0s")).rejects.toThrow(/in an `audit` block/);
 });
 
-test("an uninitialised OpenBao names the missing initialize block and that no start step initialises it", async () => {
+test("an uninitialised OpenBao says that the initialize blocks run it on its first start", async () => {
   const { check } = checkWith({
     status: status({ initialized: false, sealed: true }),
     audit: "audit",
   });
   await expect(check?.run("0s")).rejects.toThrow(
-    /the server configuration holds no initialize block, so no start step initialises it/,
+    /It runs on the first start from the `initialize` blocks of the server configuration/,
   );
 });
 
