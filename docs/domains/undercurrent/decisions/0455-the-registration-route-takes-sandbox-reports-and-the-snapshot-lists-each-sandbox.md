@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: A sandbox report is stored under the subject key `registration/sandbox/<product>/<sandbox>`, and the snapshot lists the newest report of each sandbox behind the flag `undercurrent.cockpit-sandboxes`.
 date: 2026-12-28
 last-verified: 2026-12-28

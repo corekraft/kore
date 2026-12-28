@@ -2,7 +2,7 @@
 status: accepted
 summary: The plaintext age key file of the user agent on kore-agent-runner, which opens the identity store of the harness, is a recorded exception to secrets living only in the store, and it ends when that identity store moves into the secrets store.
 date: 2026-12-23
-last-verified: 2026-12-23
+last-verified: 2026-12-28
 ---
 
 # ADR 0354: The age key on kore-agent-runner is a recorded exception to secrets living only in the store, ending when the identity store moves into the secrets store
@@ -33,12 +33,12 @@ The first lane App key on this host is a separate request. This record does not 
 
 ## Decision
 
-- **Scope.** This record covers the key in its use of today: it opens the identity store of the harness on kore-agent-runner. It does not cover a lane App key, nor any other use of the key.
+- **Scope.** This record covers the key in its use of today: it opens the identity store of the harness on kore-agent-runner. Changed 2026-12-28: it also covers one read by the kore CLI in `kore local up` on kore-local, which gets only the public half, as the reader below says. It does not cover a lane App key, nor any other use of the key.
 - **Who can read it.** The user `agent`, root, and each process that can get root.
 - **What the key opens:** The key opens the identity store `~/.config/kore/identities.sops.json` on kore-agent-runner. The store holds the App ID, installation ID and private key of the Apps `kore-writer`, `kore-reviewer`, `kore-orchestrator` and `kore-reader`. The store also holds the judge items, the machine-user token and the App items of `kore-judge`, unless the transfer omitted them. This record does not approve the judge items on this host. The decision that says where that key must live is [The judge runs on its own virtual machine that no agent pane can reach](../../factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md). The key is not known to open any other sops file, and the decrypt of the local secrets failed with it.
 - **Readers.** Each tool that reads the key on kore-agent-runner:
   - The identity store of the harness. [`tools/harness/src/session/identity-store.ts`](../../../../tools/harness/src/session/identity-store.ts) runs `sops decrypt` on the store, and [`tools/harness/src/session/role-token.ts`](../../../../tools/harness/src/session/role-token.ts) reads each role identity through it.
-  - The kore CLI. [`tools/kore/src/security/sops-age-identity.ts`](../../../../tools/kore/src/security/sops-age-identity.ts) reads the key at its default path only in the secrets sync of `kore local up` ([`secrets.ts`](../../../../tools/kore/src/security/secrets.ts)), and only while the flag `local-up-skip-without-identity` is on. No overlay turns that flag on, so this read does not run today.
+  - The kore CLI. [`tools/kore/src/security/sops-age-identity.ts`](../../../../tools/kore/src/security/sops-age-identity.ts) reads the key at its default path only in the secrets sync of `kore local up` ([`secrets.ts`](../../../../tools/kore/src/security/secrets.ts)), and only while the flag `local-up-skip-without-identity` is on. Changed 2026-12-28: the local overlay turns that flag on, so this read runs in `kore local up` on kore-local. This record covers this read, to get the public half only. The CLI reads the key file, gives it to `age-keygen -y` and keeps only the public half. It decrypts a local document only when that public half is a recipient of the document, and on 2026-12-28 no local document names it. This record does not cover such a decrypt. In the run of 2026-12-28 the start skipped the one local document and decrypted none.
   - The identity wizard. [`tools/harness/wizards/identities.sh`](../../../../tools/harness/wizards/identities.sh), in its transfer step, runs `age-keygen -y` on the host, which reads the private key to print the public key.
   - Sops itself. When the user `agent` runs sops with no other key set, sops reads the key at its default path. This record covers that read only when it opens the identity store. Any other sops read with this key is not covered by this record.
   - The Ansible role `judge` does not read this key. The Ansible role `judge` does not run on kore-agent-runner ([`infra/hosts/vps/epyc.yaml`](../../../../infra/hosts/vps/epyc.yaml) names the roles of that host). Its template [`judge-converge.sh.j2`](../../../../infra/hosts/vps/roles/judge/templates/judge-converge.sh.j2) makes a separate key for the user `judge` on the judge VM.

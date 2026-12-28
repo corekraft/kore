@@ -853,6 +853,11 @@
         "applies": ["local", "nonprod"]
       },
       {
+        "name": "agent-nonprod-lane-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "signin-test-user-proof",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
@@ -1096,6 +1101,11 @@
       { "name": "review-at-open", "kind": "harness", "applies": ["local"] },
       { "name": "review-delta", "kind": "harness", "applies": ["local"] },
       {
+        "name": "runner-access-token",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "unit-spec-mock-lint",
         "kind": "harness",
         "applies": ["local"]
@@ -1179,6 +1189,11 @@
         "applies": ["local"]
       },
       { "name": "evidence-in-ci", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "pr-open-quick-checks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       {
         "name": "type-aware-lint-in-ci",
         "kind": "harness",

@@ -39,8 +39,45 @@ description = "Run tests that do not require a cluster"
 run = "npm --prefix tools/kore test && npm --prefix apps/reference test && npm --prefix tools/harness test"
 
 [tasks.test-kore]
-description = "Run the tools/kore unit tests with their coverage threshold, then the reference app tests: the half of `test` that full.yml's unit-kore job runs (harness-test is the other half)"
+description = "Run the tools/kore unit tests with their coverage threshold, then the reference app tests, as one unsharded run: the half of `test` that the unit-kore jobs of full.yml and check.yml run as two shards (harness-test is the other half)"
 run = "npm --prefix tools/kore test && npm --prefix apps/reference test"
+
+[tasks.test-kore-sharded]
+description = "Run the tools/kore unit tests as two shards, each with its own budget check, then check that the shards ran each spec file once, then merge the shards' coverage and check the same thresholds as test-kore, then run the unit-specs check and the reference app tests. The merged coverage equals one unsharded test-kore run on the same commit. Four workers, as the CI shard jobs set"
+env = { KORE_TEST_WORKERS = "4" }
+run = [
+  "npm --prefix tools/kore run build",
+  "rm -rf tools/kore/test-results/blob",
+  "KORE_UNIT_SHARD=1/2 npm --prefix tools/kore run test:unit:shard",
+  "KORE_UNIT_REPORT=test-results/unit-1.json npm --prefix tools/kore run test:budget",
+  "KORE_UNIT_SHARD=2/2 npm --prefix tools/kore run test:unit:shard",
+  "KORE_UNIT_REPORT=test-results/unit-2.json npm --prefix tools/kore run test:budget",
+  "npm --prefix tools/kore run test:unit:shards",
+  "npm --prefix tools/kore run test:unit:merge",
+  "npm --prefix tools/kore run test:specs",
+  "npm --prefix apps/reference test",
+]
+
+[tasks.test-kore-shard]
+description = "Run one shard of the tools/kore unit tests and its budget check, as one CI shard job of full.yml and check.yml sets it: KORE_UNIT_SHARD names the shard, such as 1/2, and KORE_UNIT_REPORT its report"
+run = [
+  "npm --prefix tools/kore run build",
+  "npm --prefix tools/kore run test:unit:shard",
+  "npm --prefix tools/kore run test:budget",
+]
+
+[tasks.test-kore-jobs]
+description = "Check the two kore shard jobs of full.yml: each passed on one main commit, and together they ran each spec file once. The merge job of full.yml runs it, with UNIT_SHARD_JOBS and UNIT_SHARD_MAIN set"
+run = "npm --prefix tools/kore run test:unit:shards:jobs"
+
+[tasks.test-kore-merge]
+description = "Check that the two kore shards ran each spec file once, then merge their coverage and check the thresholds as test-kore does, run the unit-specs check, and run the reference app tests. The merge job of full.yml and of check.yml runs it, after its shard jobs"
+run = [
+  "npm --prefix tools/kore run test:unit:shards",
+  "npm --prefix tools/kore run test:unit:merge",
+  "npm --prefix tools/kore run test:specs",
+  "npm --prefix apps/reference test",
+]
 
 [tasks.test-related]
 description = "Typecheck, lint and run only the unit tests of the files given, through the commit hook's related-tests script: mise run test-related <files>. Each source file runs its own specs (same name, or the name and a hyphen), and only a file with no own spec runs the specs that import it. With the related-tests-in-ci flag on, it runs only the spec files named, except in CI check, which sets KORE_CI_CHECK=true and keeps each source file's own specs. Starts no cluster or integration run. The full suites and kb-check run only in full.yml, once per landing"
@@ -152,6 +189,10 @@ run = "KORE_CHECK_SUBSTRATE_DATABASE=1 npm --prefix tools/kore run test:integrat
 [tasks.test-integration-agent-substrate-store]
 description = "Run the store of the golden snapshots and its forwarder as rendered, with no network policy: only S3 answers, a request with no right is refused, and connections have a time limit and a count limit. Needs Docker"
 run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-store.docker.spec.ts"
+
+[tasks.test-integration-grants-image-lock]
+description = "Run the config spec of the local image lock's grants entry: its image, signer and sha256 digest, that kore app up refuses the grants entry in every environment folder, and that kore local up deploys the built grants digest, never the committed placeholder. Reads infra/catalog/images.lock.json. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image-lock.spec.ts"
 
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
@@ -934,6 +975,22 @@ run = "npm --prefix tools/kore run test:integration -- integration/signin-test-u
 [tasks.test-integration-signin-test-user-local-render]
 description = "Render the sign-in test user chart for the local environment with helm alone, no cluster: the flag off makes no object, and the flag on makes the proof Job and the user config with the local Undercurrent and Keycloak addresses"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-local-render.spec.ts"
+
+[tasks.test-integration-signin-test-user-ca-join]
+description = "Render the sign-in test user chart for the local environment with helm, run its check script with a stub curl that logs its arguments and the text of its CA file: each app and Keycloak call gets the joined bundle, which holds the system and the local bundle, the cluster CA stays on the kube calls, and a missing local bundle makes no call. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-ca-join.spec.ts"
+
+[tasks.test-integration-signin-test-user-lane-check-symlink]
+description = "Run the lane check through a symlink, as the ConfigMap mount runs it: a named lane missing from the snapshot exits non-zero and names it, six lanes that all pass exit zero, and fewer than six names exit non-zero. It starts a node process, so it belongs to the integration tier. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-lane-check-symlink.spec.ts"
+
+[tasks.test-integration-signin-test-user-render]
+description = "Render the sign-in test user chart with helm and check the rendered documents: the schedule, the RBAC rules, the proof Job and its check script, the sweeper, and the check's behavior with a stub curl for the write probe and the snapshot. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-chart.spec.ts integration/platform/signin-test-user-check-script.spec.ts integration/platform/signin-test-user-proof-job.spec.ts integration/platform/signin-test-user-proof-job-pod.spec.ts integration/platform/signin-test-user-check-script-earlier-run.spec.ts integration/platform/signin-test-user-check-script-status.spec.ts integration/platform/signin-test-user-schedule.spec.ts integration/platform/signin-test-user-sweeper.spec.ts integration/platform/signin-test-user-sweeper-script.spec.ts"
+
+[tasks.test-integration-signin-test-user-own-objects]
+description = "Render the sign-in test user chart for the local environment with helm, and run its check script with a stub curl: with the User and the Secret of another run in place the check sends no DELETE and no create, and when the User create answers 409 it deletes only its own Secret. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-own-objects.spec.ts"
 
 [tasks.test-integration-signin-test-user-flag-off]
 description = "Load each environment with the repository loader and check that, with the sign-in test user flag off, the sign-in test user component is not enabled and its flag is declared false. No cluster, no render"

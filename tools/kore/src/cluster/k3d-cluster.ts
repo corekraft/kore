@@ -1,9 +1,5 @@
 import type { Environment, K3dCluster, Repository } from "../config/index.js";
-import {
-  driftListingMappingsFlag,
-  featureEnabled,
-  k3dSecretsEncryptionFlag,
-} from "../config/index.js";
+import { featureEnabled, k3dSecretsEncryptionFlag } from "../config/index.js";
 import {
   k3dTrustDirectory,
   koreManagesRegistryAuth,
@@ -14,7 +10,13 @@ import {
 import { CommandError, type Runner } from "../runtime/index.js";
 import { ClusterUnavailableError } from "./cluster-unavailable.js";
 import { apiHostAddress } from "./k3d-drift.js";
-import { refuseDrift } from "./k3d-listing.js";
+import {
+  checkRunning,
+  refuseDrift,
+  refuseMissingSubstrateVolumes,
+  runningListingChecked,
+  substrateVolumeArgs,
+} from "./k3d-listing.js";
 import { activePorts, checkHostPorts, type PortProbe } from "./k3d-ports.js";
 
 export type { PortProbe };
@@ -96,6 +98,7 @@ export function k3dCreateArgs(
     ...(koreManagesRegistryAuth(repository)
       ? k3dTrustVolumeArgs(trustDirectory)
       : []),
+    ...substrateVolumeArgs(cluster.clusterName),
     "--kubeconfig-update-default=true",
     "--kubeconfig-switch-context=false",
     ...k3dWaitArgs,
@@ -246,6 +249,7 @@ export async function clusterUpK3d(
       entry,
     );
   }
+  await refuseMissingSubstrateVolumes(repository.environment, runner, entry);
   if (state === "absent") {
     await checkHostPorts(
       repository.environment.name,
@@ -281,12 +285,13 @@ export async function assertRunningK3dMatchesOverlay(
   runner: Runner,
 ): Promise<void> {
   const { environment } = repository;
-  if (!featureEnabled(environment, driftListingMappingsFlag)) {
+  if (!runningListingChecked(environment)) {
     return;
   }
   const info = await listOrUnavailable(environment, runner);
   if (info.state === "running" && info.entry !== undefined) {
-    await refuseDrift(runner, environment, k3dCluster(environment), info.entry);
+    const cluster = k3dCluster(environment);
+    await checkRunning(runner, environment, cluster, info.entry);
   }
 }
 

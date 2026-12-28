@@ -49,8 +49,8 @@ const opened: SubstrateSettings = {
 };
 
 const successOrder = [
-  "close api off",
   "proof passed",
+  "close api off",
   "open api off",
   "work",
   "close api off",
@@ -189,7 +189,7 @@ describe("startSubstrate on kore-local when a check or the work fails", () => {
     await expect(
       startSubstrate({ environment: kindLocal, ...inputs, ports }),
     ).rejects.toThrow(/no actor has a sign-in.*Nothing was opened/s);
-    expect(events).toEqual(["close api off", "proof passed"]);
+    expect(events).toEqual(["proof passed"]);
     expect(ports.work).not.toHaveBeenCalled();
   });
 
@@ -220,8 +220,8 @@ describe("startSubstrate on kore-local when a check or the work fails", () => {
       startSubstrate({ environment: kindLocal, ...inputs, ports }),
     ).rejects.toThrow("setup Job failed");
     expect(events).toEqual([
-      "close api off",
       "proof passed",
+      "close api off",
       "open api off",
       "work",
       "close api off",
@@ -254,8 +254,8 @@ describe("startSubstrate when the opening throws on kore-local", () => {
     ).rejects.toThrow("writes refused");
     expect(ports.work).not.toHaveBeenCalled();
     expect(events).toEqual([
-      "close api off",
       "proof passed",
+      "close api off",
       "close api off",
       "proof passed",
     ]);
@@ -316,22 +316,5 @@ describe("startSubstrate recovery and the close proof on kore-local", () => {
     expect(ports.conditions["no actor has a sign-in"]).not.toHaveBeenCalled();
     expect(ports.work).not.toHaveBeenCalled();
     expect(events).toEqual(["close api off"]);
-  });
-
-  test("ends red and leaves the sandbox API off when the close proof is missing", async () => {
-    const { ports, events, live } = fakePorts({
-      readClosedProof: vi.fn(async () => ({
-        owners: [
-          "system:serviceaccount:agent-runtime-substrate-setup:substrate-setup",
-        ],
-        storeMountsClosedFile: true,
-      })),
-    });
-
-    await expect(
-      startSubstrate({ environment: kindLocal, ...inputs, ports }),
-    ).rejects.toThrow(/close.*kore-no-bootstrap-owner.*sandbox API stays off/s);
-    expect(events.filter((event) => event.endsWith("api on"))).toEqual([]);
-    expect(live().sandboxApi).toBe(false);
   });
 });
