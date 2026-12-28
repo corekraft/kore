@@ -19,7 +19,7 @@ async function tofu(args: readonly string[]): Promise<string> {
   } catch (error) {
     const output =
       error instanceof Error && "stdout" in error && "stderr" in error
-        ? `${error.stdout}${error.stderr}`
+        ? `${String(error.stdout)}${String(error.stderr)}`
         : String(error);
     throw new Error(
       `tofu ${args.join(" ")} failed in the secrets-api stack. Run the same command there to see the failing run.\n${output}`,

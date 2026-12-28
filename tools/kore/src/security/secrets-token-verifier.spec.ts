@@ -102,25 +102,27 @@ test("refuses a token whose key id is not a key of the realm", async () => {
 });
 
 test("refuses a token of another issuer, an expired token, and a token of another audience", async () => {
-  const verify = verifierWith().verify;
+  const verifier = verifierWith();
   expect(
-    await verify(
+    await verifier.verify(
       signed(goodHeader, claims({ iss: "https://other.test/realms/x" })),
     ),
   ).toBeUndefined();
   expect(
-    await verify(signed(goodHeader, claims({ exp: now - 1 }))),
+    await verifier.verify(signed(goodHeader, claims({ exp: now - 1 }))),
   ).toBeUndefined();
   expect(
-    await verify(signed(goodHeader, claims({ aud: "elsewhere" }))),
+    await verifier.verify(signed(goodHeader, claims({ aud: "elsewhere" }))),
   ).toBeUndefined();
 });
 
 test("refuses an unsigned token and a token whose algorithm is not RS256", async () => {
-  const verify = verifierWith().verify;
-  expect(await verify(signed({ alg: "none" }, claims(), null))).toBeUndefined();
+  const verifier = verifierWith();
   expect(
-    await verify(signed({ alg: "HS256", kid }, claims(), privateKey)),
+    await verifier.verify(signed({ alg: "none" }, claims(), null)),
+  ).toBeUndefined();
+  expect(
+    await verifier.verify(signed({ alg: "HS256", kid }, claims(), privateKey)),
   ).toBeUndefined();
 });
 
