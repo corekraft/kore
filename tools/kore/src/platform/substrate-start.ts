@@ -26,6 +26,7 @@ export interface SubstrateStartPorts {
   conditions: Record<SubstrateCondition, () => Promise<boolean>>;
   readClosedProof(): Promise<ClosedProof>;
   work(): Promise<void>;
+  verify(): Promise<void>;
 }
 
 export interface SubstrateStartInput {
@@ -72,10 +73,12 @@ export async function startSubstrate(
     );
   }
   const workFailure = await openForWork(ports);
-  await closeWindow(ports, configuredSettings);
+  await closeAndProve(ports);
   if (workFailure !== undefined) {
     throw workFailure;
   }
+  await ports.verify();
+  await ports.applySettings(closedWith(configuredSettings.sandboxApi));
 }
 
 async function recoverOrProve(
@@ -109,9 +112,13 @@ async function closeWindow(
   ports: SubstrateStartPorts,
   configuredSettings: SubstrateSettings,
 ): Promise<void> {
+  await closeAndProve(ports);
+  await ports.applySettings(closedWith(configuredSettings.sandboxApi));
+}
+
+async function closeAndProve(ports: SubstrateStartPorts): Promise<void> {
   await ports.applySettings(closedWith(false));
   await requireClosedProof(ports);
-  await ports.applySettings(closedWith(configuredSettings.sandboxApi));
 }
 
 async function unmetConditions(ports: SubstrateStartPorts): Promise<string[]> {
