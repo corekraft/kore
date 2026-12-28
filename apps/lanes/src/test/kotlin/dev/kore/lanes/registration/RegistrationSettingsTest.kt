@@ -28,7 +28,7 @@ class RegistrationSettingsTest {
             assertThat(lines)
                 .contains("  UNDERCURRENT_REGISTRATION_ISSUER=${keys.issuer}")
                 .contains("  UNDERCURRENT_REGISTRATION_JWKS=${keys.keySetAddress}")
-                .contains("  UNDERCURRENT_REGISTRATION_SUBJECTS=lanes")
+                .contains("  UNDERCURRENT_REGISTRATION_SUBJECTS=lanes=pilot-product")
         }
     }
 
