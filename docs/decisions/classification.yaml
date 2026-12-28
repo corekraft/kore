@@ -1542,10 +1542,20 @@
       "home": "identity",
       "why": "Sets the confidential client agent-runtime-operator of local and nonprod, and its recorded secret exception, which the identity domain owns.",
     },
+  "0397":
+    {
+      "home": "data-protection",
+      "why": "Records the backup write key that the database backup job and the snapshot job use, a key that the secrets store does not yet serve.",
+    },
   "0401":
     {
       "home": "platform",
       "why": "It refines the cockpit decision of Undercurrent, and its checks run in the harness and in the ingest of the app.",
+    },
+  "0402":
+    {
+      "home": "factory",
+      "why": "Sets which session role may run the judge commands and the merge queue of the harness.",
     },
   "0403":
     {
@@ -1641,5 +1651,10 @@
     {
       "home": "images",
       "why": "Makes the image of apps/lanes a public package, because its sources are public and a public package cannot become private again.",
+    },
+  "0446":
+    {
+      "home": "agent-runtime",
+      "why": "Decides the kore-local settings of Agent Substrate and agent-runtime, which the agent-runtime domain runs.",
     },
 }
