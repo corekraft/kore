@@ -56,7 +56,7 @@
       "image-scan-report": false,
       "sealed-secrets": false,
       "proof-provenance": true,
-      "flag-activate-measurement": false,
+      "flag-activate-measurement": true,
       "agentgateway-mesh-enrollment": true,
       "autoscaling-defaults": true,
       "gateway-class-change-release": true,
