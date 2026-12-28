@@ -301,3 +301,27 @@ test("no-behaviour-change is refused for test_data/x.py, since a folder named te
     "no-behaviour-change allows only tests and docs; these changed files are not: test_data/x.py",
   ]);
 });
+
+test("with the identity source on, a Python source change passes when the Identity-test trailer names a changed test_<name>.py", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["src/relay.py", "src/test_relay.py"],
+      newFlags: [],
+      identity: { test: "src/test_relay.py" },
+    }),
+  ).toEqual([]);
+});
+
+test("with the identity source on, a Python source change is refused when the Identity-test trailer names a changed non-test .py file", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["src/relay.py", "src/other.py"],
+      newFlags: [],
+      identity: { test: "src/other.py" },
+    }),
+  ).toEqual([
+    "no-behaviour-change changed src/relay.py, src/other.py, which are not a test or a doc, and the Identity-test trailer names src/other.py, which is not a test file; name a spec or test file",
+  ]);
+});
