@@ -60,6 +60,23 @@ async function environmentNames(): Promise<string[]> {
   return names;
 }
 
+let sharedEnvironmentNames: Promise<string[]> | undefined;
+const sharedRepositories = new Map<string, Promise<Repository>>();
+
+function environmentNamesOnce(): Promise<string[]> {
+  sharedEnvironmentNames ??= environmentNames();
+  return sharedEnvironmentNames;
+}
+
+function loadEnvironmentOnce(name: string): Promise<Repository> {
+  let repository = sharedRepositories.get(name);
+  if (repository === undefined) {
+    repository = loadRepository(name);
+    sharedRepositories.set(name, repository);
+  }
+  return repository;
+}
+
 test("the common OpenBao values keep the chart's auth delegator off, so the common layer alone renders no system:auth-delegator binding", async () => {
   assert.equal(
     await authDelegatorSetting(commonValues),
@@ -77,8 +94,8 @@ test("a separate values file turns the chart's auth delegator on, which binds ea
 });
 
 test("with the openbao flag off, no layer that the render or the delivery reads for the openbao component turns the auth delegator on, in any environment", async () => {
-  for (const name of await environmentNames()) {
-    const repository = withOpenbao(await loadRepository(name), false);
+  for (const name of await environmentNamesOnce()) {
+    const repository = withOpenbao(await loadEnvironmentOnce(name), false);
     const layers = componentValues(repository, openbaoComponent(repository));
     assert.ok(
       layers.includes(commonValues),
@@ -95,7 +112,7 @@ test("with the openbao flag off, no layer that the render or the delivery reads 
 });
 
 test("with the openbao flag on, the auth delegator layer is read after the common OpenBao values, so it is the setting Helm keeps", async () => {
-  const repository = withOpenbao(await loadRepository("vps"), true);
+  const repository = withOpenbao(await loadEnvironmentOnce("vps"), true);
   const layers = componentValues(repository, openbaoComponent(repository));
   assert.ok(
     layers.includes(authDelegatorValues),
@@ -108,8 +125,8 @@ test("with the openbao flag on, the auth delegator layer is read after the commo
 });
 
 test("no environment enables the openbao component, so no cluster binding renders in any environment today", async () => {
-  for (const name of await environmentNames()) {
-    const repository = await loadRepository(name);
+  for (const name of await environmentNamesOnce()) {
+    const repository = await loadEnvironmentOnce(name);
     assert.equal(
       featureEnabled(repository.environment, "openbao"),
       false,
