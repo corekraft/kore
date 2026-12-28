@@ -7,8 +7,9 @@ import dev.kore.agentruntime.result.SecretForms
 class WorkFilesRefused(
     val entry: String,
 ) : RuntimeException(
-        "The section Files of the ticket names `$entry`, which a fixed rule refuses. " +
-            "Remove `$entry` from the section Files, then send the ticket again.",
+        "The section Files of the ticket names `$entry`, which a fixed rule refuses. The permitted forms are: a file in a source folder of an app (apps/<app>/src/<path>, apps/<app>/bff/src/<path> or apps/<app>/frontend/src/<path>); a file in tools/kore/src or tools/kore/integration; a Markdown file below docs/ that is not under decisions, ideas or agents; " +
+            "the relay files apps/agent-runtime/image/relay.py and apps/agent-runtime/image/test_relay.py. A folder entry ends with /, and it is at or below one of the source folders or docs/. No name in the path may be a refused name. " +
+            "Correct `$entry` or remove it from the section Files, then send the ticket again.",
     )
 
 internal object TicketFiles {

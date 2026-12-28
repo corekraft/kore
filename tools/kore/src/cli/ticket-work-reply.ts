@@ -24,7 +24,9 @@ const nextSteps: Record<string, string> = {
   WORK_TICKET:
     "The service does not take this ticket number. Check the number, then run the command again.",
   WORK_BUSY:
-    "The agent sandbox already has another ticket. One ticket for each sandbox, and a new ticket needs a new sandbox.",
+    "The agent sandbox does not take this ticket. Do what the message of the service says.",
+  WORK_TAKEN:
+    "The result of this ticket was already taken in the agent sandbox. Run the command with a new ticket number.",
   WORK_SOURCE: `The service could not read the source of the ticket. ${retryStep}`,
   WORK_SOURCE_SIZE:
     "Do what the message of the service says. If you cannot, the owner of agent-runtime raises the limit or docs/ gets smaller.",

@@ -45,7 +45,7 @@ class LinkedIssuesControllerTest {
 
     @Test
     fun `answers the pull requests that link an issue with the product label, with that issue only`() {
-        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted)
+        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted("caller"))
         given(port.openPullRequests()).willReturn(
             GitHubResult.Done(
                 listOf(
@@ -65,7 +65,7 @@ class LinkedIssuesControllerTest {
 
     @Test
     fun `answers 503 with the refusal code of the port when the port cannot read the pull requests`() {
-        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted)
+        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted("caller"))
         given(port.openPullRequests()).willReturn(GitHubResult.Refused("not-enabled", "The adapter reads no pull requests yet."))
 
         val response = controller.list(null, "Bearer t")
@@ -78,7 +78,7 @@ class LinkedIssuesControllerTest {
 
     @Test
     fun `tells the caller to set the credential when the port reports credential-absent`() {
-        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted)
+        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted("caller"))
         given(port.openPullRequests()).willReturn(GitHubResult.Refused("credential-absent", "The credential is absent."))
 
         val response = controller.list(null, "Bearer t")

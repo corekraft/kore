@@ -3,6 +3,12 @@ package dev.kore.bff.flags
 import java.nio.file.Path
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.env.Environment
+
+private const val FLAG_STATE_FILE_PROPERTY = "undercurrent.flags.state-file"
+
+internal fun flagStatePath(environment: Environment): Path =
+    Path.of(environment.getProperty(FLAG_STATE_FILE_PROPERTY, FlagStates.STATE_FILE))
 
 @Configuration(proxyBeanMethods = false)
 class FlagConfiguration {
@@ -16,7 +22,9 @@ class FlagConfiguration {
         return FlagManifest.parse(text)
     }
 
-    @Bean fun flagStates(): FlagStates = FlagStates.fromFile(Path.of(FlagStates.STATE_FILE))
+    @Bean
+    fun flagStates(environment: Environment): FlagStates =
+        FlagStates.fromFile(flagStatePath(environment))
 
     private companion object {
         const val MANIFEST = "/flags.yaml"
