@@ -377,16 +377,21 @@ function uptimeItems(service: Service, now: Date, card: boolean): LookFirstItem[
   }
   for (const [environment, reading] of Object.entries(service.uptime)) {
     if (reading === undefined) continue;
-    if (isStale(reading.asOf, PROMISED_AGE_MINUTES.uptime, now) || reading.state === 'unknown' || reading.state === 'not-measured') {
+    if (card && isUnmeasured(reading)) continue;
+    if (isStale(reading.asOf, PROMISED_AGE_MINUTES.uptime, now) || isUnmeasured(reading)) {
       missing.push(environment);
     } else if (reading.state === 'down' && environment === PROD_ENVIRONMENT) {
       items.push(item('outage', service, `${environment} is down now`));
     }
   }
-  if (missing.length > 0 && !card) {
+  if (missing.length > 0) {
     items.push(stale(service, `uptime is stale, unknown or not measured on ${missing.join(', ')}`));
   }
   return items;
+}
+
+function isUnmeasured(reading: Uptime): boolean {
+  return reading.state === 'unknown' || reading.state === 'not-measured';
 }
 
 function isNotMeasured(service: Service): boolean {

@@ -426,6 +426,30 @@ test('a platform card with a feature not proven on prod still gives Needs attent
   ]);
 });
 
+test('a platform card with a stale down reading on kore-nonprod gives the stale item and never All well', () => {
+  const stalled = platformCard({ features: [], uptime: { 'kore-nonprod': uptime({ state: 'down', asOf: STALE_UPTIME }) } });
+  const reading = readVerdict(withCards([], [stalled]), NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([
+    { kind: 'stale', service: CARD_NAME, text: `${CARD_NAME}: uptime is stale, unknown or not measured on kore-nonprod` },
+  ]);
+});
+
+test('a platform card with a stale down reading on kore-prod gives the stale item and never All well', () => {
+  const stalled = platformCard({ features: [], uptime: { 'kore-prod': uptime({ state: 'down', asOf: STALE_UPTIME }) } });
+  const reading = readVerdict(withCards([], [stalled]), NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([
+    { kind: 'stale', service: CARD_NAME, text: `${CARD_NAME}: uptime is stale, unknown or not measured on kore-prod` },
+  ]);
+});
+
+test('a platform card with a stale unknown reading stays quiet and gives All well', () => {
+  const unknown = platformCard({ features: [], uptime: { 'kore-nonprod': uptime({ state: 'unknown', asOf: STALE_UPTIME }) } });
+  const reading = readVerdict(withCards([], [unknown]), NOW);
+  expect(reading).toEqual({ verdict: 'All well', lookFirst: [], notMeasured: 0 });
+});
+
 test('healthy services and platform cards together give All well', () => {
   const reading = readVerdict(withCards([service()], [platformCard(), platformCard({ name: 'Flagger' })]), NOW);
   expect(reading).toEqual({ verdict: 'All well', lookFirst: [], notMeasured: 0 });
