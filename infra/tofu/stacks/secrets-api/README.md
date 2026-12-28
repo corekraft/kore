@@ -13,7 +13,7 @@ Every role binds the ServiceAccount named by `service_account_name` in the names
 | `secrets-api-<suborg>` | create and update below `kore-suborgs/data/<suborg>/*`; list the folder `kore-suborgs/metadata/<suborg>/`; read and list below `kore-suborgs/metadata/<suborg>/*`; update on `kore-suborgs/delete/<suborg>/*` and `kore-suborgs/undelete/<suborg>/*`. No delete. |
 | `secrets-api-workers-<suborg>` | create and update on `secret/data/kore-workers/<suborg>/made-up-*`, and nothing else. |
 
-The service role gives no delete on any metadata path, so a permanent delete needs a role of its own. The worker role writes only; its grant names begin with `made-up-`, as the owner ruled. Its policy grants no right on the service paths, and the service policy gives no right below `kore-workers`.
+The service role gives no delete on any metadata path, so a permanent delete needs a role of its own. The worker role writes only; its grant names begin with `made-up-`. Its policy grants no right on the service paths, and the service policy gives no right below `kore-workers`.
 
 ## Inputs
 

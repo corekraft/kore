@@ -1,7 +1,7 @@
 ---
 status: proposed
 scope: secrets
-summary: The secrets API runs as one small HTTP server that the Secrets product owns, behind the flag secrets-api. It verifies a Keycloak realm token and maps one group or client to one suborg. It logs in to OpenBao per request with its own Kubernetes identity and a role per suborg. Its DELETE route removes every version of a secret, and the server refuses each DELETE until a check proves a restorable backup of that version.
+summary: The secrets API runs as one small HTTP server that the Secrets product owns, behind the flag secrets-api. It verifies a Keycloak realm token and maps one group or client to one suborg. It logs in to OpenBao per request with its own Kubernetes identity and a role per suborg. Its DELETE route is meant to remove every version of a secret, but no role can delete permanently yet, and the server refuses each DELETE until a check proves a restorable backup of that version.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -14,6 +14,7 @@ Refines:
 
 - [Application secrets never enter git, not even encrypted](0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md). Values enter the platform only through the API that this record names.
 - [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md). This record adds the login per suborg that the path relies on.
+- [A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role](0351-a-worker-credential-lives-below-kore-workers-and-the-credential-provider-reads-it-with-its-own-policy-and-role-beside-the-kore-suborgs-role.md). Point 12 of that record gives each suborg one worker-credential role for its writes. This record narrows that role to grant names that begin with `made-up-`, and it gives the role no delete.
 
 ## Context
 
@@ -29,7 +30,7 @@ The secrets API takes an application value in a request body. It writes the valu
    - `secrets-api-workers-<suborg>`, audience `openbao`. It allows create and update on `secret/data/kore-workers/<suborg>/made-up-*`, and nothing else.
 
    Removing a suborg from the list removes its roles.
-5. **The DELETE route.** `DELETE /v1/suborgs/<suborg>/secrets/<service>/<name>` removes every version of the secret, but the server refuses each DELETE until a check proves a restorable backup of that version. It needs the write role and takes no value. The caller sends an `If-Match` header with the current version number. A missing header answers 428. A version that does not match answers 412. So do the value `*` and a secret that has no current version. The server reads the current version from the KV v2 metadata before it deletes. Its answer names the secret only. It waits for the same three first-value facts as a write. The gate refuses before any call, so its refusal says that nothing was deleted. A failed version read answers 502 with a fixed message that says nothing was deleted. A failed delete answers 502 with a fixed message that says the store did not confirm the delete, so the secret may or may not be deleted. That message tells the caller to list the secrets before it sends the delete again.
+5. **The DELETE route.** `DELETE /v1/suborgs/<suborg>/secrets/<service>/<name>` is meant to remove every version of the secret. No role can delete permanently yet: the service role gives no delete, and the removal role `secrets-api-removal-<suborg>`, which a later part adds, will be the only role that may call it. The server also refuses each DELETE until a check proves a restorable backup of that version. The caller takes no value. The caller sends an `If-Match` header with the current version number. A missing header answers 428. A version that does not match answers 412. So do the value `*` and a secret that has no current version. The server reads the current version from the KV v2 metadata before it deletes. Its answer names the secret only. It waits for the same three first-value facts as a write. The gate refuses before any call, so its refusal says that nothing was deleted. A failed version read answers 502 with a fixed message that says nothing was deleted. A failed delete answers 502 with a fixed message that says the store did not confirm the delete, so the secret may or may not be deleted. That message tells the caller to list the secrets before it sends the delete again.
    A person who deletes reads the current version first, with the list call `GET /v1/suborgs/<suborg>/secrets`. Each secret in its answer lists its versions, and the highest one is the current version. No identity code calls DELETE. The gate checks that each fact is recorded. It does not check the age of a drill or whether a snapshot holds the version to delete, so those checks are still to be built.
 
 ## Why
@@ -37,6 +38,9 @@ The secrets API takes an application value in a request body. It writes the valu
 - A Keycloak group maps to a suborg in one table that the owner reads. No caller can name a suborg in a value.
 - A login per suborg means that OpenBao holds a role for each suborg. Its policy names each suborg's path and no other.
 - Short tokens, with no default policy, keep a leaked OpenBao token useful for a minute.
+- A worker credential can spend money. So only a person writes one, and the worker role gives each suborg one login for those writes. Its own policy keeps the worker grants apart from the service paths: the service policy gives no right below `kore-workers`, and the worker policy names no service path.
+- The `made-up-` prefix narrows the worker role to the grant names that the rule allows. A write of any other name below the suborg's worker folder gets no policy path, so OpenBao refuses it.
+- The service role gives no delete. A delete removes every version, so a caller of the service role cannot remove a secret for good. A later part adds the removal role for that purpose.
 
 ## Refused
 

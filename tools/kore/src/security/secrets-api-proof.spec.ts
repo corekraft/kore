@@ -60,11 +60,13 @@ describe("the proof names of a run", () => {
 });
 
 describe("the OpenBao policy of the proof", () => {
-  test("renders the three paths of the stack for the proof suborg", () => {
+  test("renders the five paths of the stack for the proof suborg", () => {
     const policy = renderSuborgPolicy(policyTemplate, proofSuborg);
     expect(policy).toContain(`path "kore-suborgs/data/proof/*"`);
     expect(policy).toContain(`path "kore-suborgs/metadata/proof/"`);
     expect(policy).toContain(`path "kore-suborgs/metadata/proof/*"`);
+    expect(policy).toContain(`path "kore-suborgs/delete/proof/*"`);
+    expect(policy).toContain(`path "kore-suborgs/undelete/proof/*"`);
     expect(policy).not.toContain("${suborg}");
   });
 
