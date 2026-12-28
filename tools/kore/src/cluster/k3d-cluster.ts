@@ -52,7 +52,7 @@ const k3dWaitArgs = ["--wait", "--timeout", "300s"];
 function k3dSubstrateVolumeArgs(clusterName: string): string[] {
   return ["ate", "atelet"].flatMap((name) => [
     "--volume",
-    `${clusterName}-${name}:/var/lib/${name}@all`,
+    `k3d-${clusterName}-${name}:/var/lib/${name}@all`,
   ]);
 }
 

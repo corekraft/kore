@@ -24,9 +24,9 @@ export const TRUST_VOLUMES = [
 
 export const SUBSTRATE_VOLUMES = [
   "--volume",
-  "kore-local-ate:/var/lib/ate@all",
+  "k3d-kore-local-ate:/var/lib/ate@all",
   "--volume",
-  "kore-local-atelet:/var/lib/atelet@all",
+  "k3d-kore-local-atelet:/var/lib/atelet@all",
 ];
 
 export function createArgs(
