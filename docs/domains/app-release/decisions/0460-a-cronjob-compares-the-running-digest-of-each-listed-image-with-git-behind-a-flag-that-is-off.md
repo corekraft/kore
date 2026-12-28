@@ -11,9 +11,9 @@ Source: [ci(app-release): one check job compares each running image with the dig
 
 ## Context
 
-Checking that a running image is the one git names was a manual read. The ticket asked for one check job for both kinds of image: the agent sandbox image and an app. The owner decided on 2026-12-27 the bounds of the job: one service account inside the cluster, with get and list on pods, Roles in the named namespaces only, no ClusterRole, no exec, no logs and no Secrets, on git and the local platform now.
+Checking that a running image is the one git names was a manual read. The ticket asked for one check job for both kinds of image: the agent sandbox image and an app. owner-main decided on 2026-12-27 the bounds of the job: one service account inside the cluster, with get and list on pods, Roles in the named namespaces only, no ClusterRole, no exec, no logs and no Secrets, on git and the local platform now.
 
-An advisor decided the form on the ticket. The check reads the running digest from the cluster, so it needs a new access to the cluster, and that access is the one the owner bounded.
+An advisor decided the form on the ticket. The check reads the running digest from the cluster, so it needs a new access to the cluster, and that access is the one owner-main bounded.
 
 ## Decision
 
