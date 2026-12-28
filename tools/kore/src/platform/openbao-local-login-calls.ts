@@ -1,0 +1,119 @@
+import type { RunResult, Runner } from "../runtime/index.js";
+import {
+  proofContext,
+  proofNamespace,
+  proofPod,
+  serverEnv,
+} from "./openbao-local-login-names.js";
+
+export function redact(text: string): string {
+  return text
+    .replace(/https?:\/\/\S+/g, "<address>")
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?/g, "<address>")
+    .replace(/\bhv[sbr]\.\S+/g, "<token>");
+}
+
+export function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function runEnvironment(): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith("VAULT_")),
+  );
+}
+
+function firstLine(text: string): string {
+  return (
+    text
+      .split("\n")
+      .find((line) => line.trim() !== "")
+      ?.trim() ?? "no output"
+  );
+}
+
+export function failure(label: string, result: RunResult): Error {
+  return new Error(
+    `${label} failed with exit code ${result.code}: ${redact(firstLine(result.stderr))}`,
+  );
+}
+
+export class ProofCalls {
+  constructor(private readonly runner: Runner) {}
+
+  podRun(script: string, input?: string): Promise<RunResult> {
+    return this.runner.run(
+      "kubectl",
+      [
+        "--context",
+        proofContext,
+        "exec",
+        "--stdin",
+        "--namespace",
+        proofNamespace,
+        proofPod,
+        "--",
+        "sh",
+        "-c",
+        script,
+      ],
+      input === undefined ? { capture: true } : { capture: true, input },
+    );
+  }
+
+  async podText(script: string): Promise<string> {
+    const result = await this.podRun(script);
+    if (result.code !== 0) {
+      throw failure("exec", result);
+    }
+    return result.stdout;
+  }
+
+  async bao(args: string[], token: string): Promise<string> {
+    const result = await this.podRun(
+      `read -r BAO_TOKEN && export BAO_TOKEN && ${serverEnv()} bao ${args.join(" ")}`,
+      `${token}\n`,
+    );
+    if (result.code !== 0) {
+      throw failure(`bao ${args[0]}`, result);
+    }
+    return result.stdout;
+  }
+
+  kubectl(verb: string, args: string[]): Promise<string> {
+    return this.call(verb, "kubectl", ["--context", proofContext, ...args]);
+  }
+
+  helm(verb: string, args: string[]): Promise<string> {
+    return this.call(verb, "helm", args);
+  }
+
+  tofu(verb: string, env: NodeJS.ProcessEnv, args: string[]): Promise<string> {
+    return this.call(verb, "tofu", args, env);
+  }
+
+  async call(
+    verb: string,
+    command: string,
+    args: string[],
+    env?: NodeJS.ProcessEnv,
+  ): Promise<string> {
+    const result = await this.raw(
+      command,
+      args,
+      env === undefined ? {} : { env },
+    );
+    if (result.code !== 0) {
+      throw failure(`${command} ${verb}`, result);
+    }
+    return result.stdout;
+  }
+
+  raw(
+    command: string,
+    args: string[],
+    options: { input?: string; env?: NodeJS.ProcessEnv } = {},
+  ): Promise<RunResult> {
+    return this.runner.run(command, args, { capture: true, ...options });
+  }
+}

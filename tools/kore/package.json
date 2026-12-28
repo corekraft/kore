@@ -67,6 +67,7 @@
     "test:live:storage": "npm run build --silent && KORE_RUN_LIVE=1 node --import ./dist/src/runtime/live-lock-setup.js --test --test-concurrency=1 dist/src/platform/storage-lifecycle.live.spec.js",
     "test:live:secrets-api": "npm run build --silent && KORE_RUN_LIVE=1 node --import ./dist/src/runtime/live-lock-setup.js --test --test-concurrency=1 dist/src/security/secrets-api-proof.live.spec.js",
     "test:live:suborg-openbao": "npm run build --silent && KORE_RUN_LIVE=1 node --import ./dist/src/runtime/live-lock-setup.js dist/src/platform/suborg-openbao.live.spec.js",
+    "openbao:local-login": "npm run build --silent && node dist/src/platform/openbao-local-login-main.js",
     "prepare": "cd ../.. && husky tools/kore/.husky"
   },
   "devDependencies": {

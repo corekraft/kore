@@ -1,0 +1,88 @@
+import { describe, expect, test } from "vitest";
+import {
+  isUnsealed,
+  parseJson,
+  parseLogin,
+  plannedChanges,
+  shareCount,
+} from "./openbao-local-login-parse.js";
+
+describe("parseJson", () => {
+  test("refuses an answer that is not a JSON object", () => {
+    expect(() => parseJson("3")).toThrow(
+      "an answer of OpenBao is not a JSON object",
+    );
+    expect(() => parseJson("null")).toThrow(
+      "an answer of OpenBao is not a JSON object",
+    );
+  });
+});
+
+describe("parseLogin", () => {
+  test("reads the client token and the lease seconds of a login answer", () => {
+    const answer = JSON.stringify({
+      auth: { client_token: "token-value", lease_duration: 900 },
+    });
+
+    expect(parseLogin(answer)).toEqual({
+      accepted: true,
+      token: "token-value",
+      seconds: 900,
+    });
+  });
+
+  test("refuses a login answer that holds no client token", () => {
+    expect(() => parseLogin(JSON.stringify({ auth: {} }))).toThrow(
+      "the login answer holds no client token",
+    );
+  });
+});
+
+describe("shareCount", () => {
+  test("counts the keys_base64 list of a recovery answer", () => {
+    const answer = JSON.stringify({ keys_base64: ["a", "b", "c"] });
+
+    expect(shareCount(answer)).toBe(3);
+  });
+
+  test("counts the keys list when keys_base64 is absent", () => {
+    expect(shareCount(JSON.stringify({ keys: ["a", "b"] }))).toBe(2);
+  });
+
+  test("refuses an answer with no share list and names the policy to check", () => {
+    expect(() => shareCount("{}")).toThrow(/sys\/rotate\/recovery\/init/);
+  });
+});
+
+describe("plannedChanges", () => {
+  test("keeps only the changes that do something", () => {
+    const plan = JSON.stringify({
+      resource_changes: [
+        { address: "vault_mount.a", change: { actions: ["no-op"] } },
+        { address: "vault_mount.b", change: { actions: ["create"] } },
+      ],
+    });
+
+    expect(plannedChanges(plan)).toEqual([
+      { address: "vault_mount.b", actions: ["create"] },
+    ]);
+  });
+
+  test("reads a plan with no resource changes as no change", () => {
+    expect(plannedChanges("{}")).toEqual([]);
+  });
+});
+
+describe("isUnsealed", () => {
+  test("reads an answer that says unsealed as unsealed", () => {
+    expect(isUnsealed('{"sealed":false}')).toBe(true);
+  });
+
+  test("reads an answer that says sealed as not unsealed", () => {
+    expect(isUnsealed('{"sealed":true}')).toBe(false);
+  });
+
+  test("reads an answer that is not JSON as not unsealed", () => {
+    expect(isUnsealed("not json")).toBe(false);
+  });
+});

@@ -165,6 +165,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/backst
 description = "Run the specs of the app images proof script: the digest folder that download_digests removes on every exit, and the build-only and run paths. gh, git, crane and docker are stubs on the PATH, so no GitHub, no registry and no cluster are touched"
 run = "npm --prefix tools/kore run test:integration -- integration/delivery/app-images-build-only-digests.spec.ts integration/delivery/app-images-build-only.spec.ts integration/delivery/app-images-proof.spec.ts"
 
+[tasks.test-integration-openbao-owner-shares]
+description = "Run the spec of the owner's step that makes the OpenBao recovery shares, a bash script run with fake kubectl and bao on the PATH: a context other than kore-local or kore-nonprod is refused before any command, a key file that cannot be read is refused, the token and the JWT stay out of every argument, the count only prints on kore-local, the shares print to the owner's window on kore-nonprod, the owner's public key is sent as pgp_keys, and the login is removed and then refused. No cluster is touched"
+run = "npm --prefix tools/kore run test:integration -- integration/secrets/openbao-owner-shares.spec.ts"
+
 [tasks.test-integration-agent-substrate-pools]
 description = "Run the spec of the scripts that make the signing key pools of Agent Substrate, and of the chart that carries them. Helm only, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate-pools.spec.ts"
@@ -864,6 +868,10 @@ run = [
 [tasks.validate-tofu]
 description = "Run tofu validate in every infra/tofu/stacks directory that holds .tf files (passes when there are none)"
 run = "infra/tofu/validate-stacks.sh"
+
+[tasks.secrets-local-proof]
+description = "Prove the first login of OpenBao on k3d-kore-local. The program refuses any context but k3d-kore-local before it changes anything. It makes the static seal key on the k3d node with docker exec, never reads it, and removes it from the node at the end, also after a failure. It plans only; pass --apply after you read the plan: mise run secrets-local-proof -- --apply"
+run = "npm --prefix tools/kore run openbao:local-login --"
 
 [tasks.test-integration-credential-provider-stack]
 description = "Run the config spec of the credential provider's OpenTofu stack: its one policy reads only kore-workers below each suborg, its one Kubernetes-auth role binds the credential-provider ServiceAccount with 60-second single-use tokens, and it declares no mount or auth method. Its offline tofu test runs against a mock provider. Its apply script runs from scratch git checkouts against a stub OpenBao with made-up values. It refuses each flag, head of main, suborg list, stack change and hidden git bit that it checks. It reads the operator token from stdin, and it applies nothing yet: no cluster, no apply to a real OpenBao"
