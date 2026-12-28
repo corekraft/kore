@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
+import { cleanGitEnv } from "../ticket-result/git-env-support.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 
@@ -142,7 +143,7 @@ function runCheck(script: string, options: { dropLocalCa: boolean }): Run {
   chmodSync(join(bin, "curl"), 0o755);
   chmodSync(join(bin, "sleep"), 0o755);
   const result = spawnSync("sh", [join(dir, "check.sh")], {
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    env: { ...cleanGitEnv(), PATH: `${bin}:${process.env.PATH}` },
     encoding: "utf8",
   });
   const calls = existsSync(log)
