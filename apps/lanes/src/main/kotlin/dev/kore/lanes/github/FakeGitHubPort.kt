@@ -9,6 +9,7 @@ class FakeGitHubPort : GitHubPort {
     private val heldPullRequests = mutableListOf<HeldPullRequest>()
     private val recorded = mutableListOf<GitHubCall>()
     private var refuseOpenPullRequests = false
+    private var refuseIssueCode: String? = null
 
     val calls: List<GitHubCall>
         get() = recorded.toList()
@@ -34,6 +35,10 @@ class FakeGitHubPort : GitHubPort {
         refuseOpenPullRequests = true
     }
 
+    fun refuseIssue(code: String) {
+        refuseIssueCode = code
+    }
+
     override fun openPullRequests(): GitHubResult<List<PullRequestView>> {
         if (refuseOpenPullRequests) {
             return GitHubResult.Refused(
@@ -56,13 +61,20 @@ class FakeGitHubPort : GitHubPort {
     private fun linkedIssue(number: Int): LinkedIssue? =
         held[number]?.let { LinkedIssue(number, it.title, "https://github.com/corekraft/kore/issues/$number", it.view.labels) }
 
-    override fun issue(number: Int): GitHubResult<IssueView> =
-        held[number]?.let { entry ->
+    override fun issue(number: Int): GitHubResult<IssueView> {
+        refuseIssueCode?.let { code ->
+            return GitHubResult.Refused(
+                code = code,
+                message = "The test called refuseIssue($code). Remove that call to read the issue.",
+            )
+        }
+        return held[number]?.let { entry ->
             val filteredBlockers = entry.view.openBlockers.filter { blocker ->
                 held[blocker]?.view?.state != IssueState.CLOSED
             }
             GitHubResult.Done(entry.view.copy(openBlockers = filteredBlockers))
         } ?: notHeld(number)
+    }
 
     override fun parent(number: Int): GitHubResult<Int?> =
         held[number]?.let { GitHubResult.Done(it.parent) } ?: notHeld(number)
