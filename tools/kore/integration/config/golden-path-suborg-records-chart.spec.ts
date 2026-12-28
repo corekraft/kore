@@ -128,7 +128,7 @@ test("with suborgTenancy on the records Application syncs the environment's serv
   assert.match(app, /path: "infra\/environments\/local\/services"/);
   assert.match(
     app,
-    /include: "\*\.json"\n\s+exclude: "\{\*\.release\.json,undercurrent\.json\}"/,
+    /include: "\*\.json"\n\s+exclude: "\{\*\.release\.json,undercurrent\.json,flag-service\.json\}"/,
   );
   assert.doesNotMatch(app, /infra\/services/);
   assert.match(app, /prune: false/);

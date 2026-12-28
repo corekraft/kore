@@ -54,6 +54,7 @@ const settings: Record<
   migrationHook: { migrationHook: true },
   dynamicDdlCredential: { dynamicDdlCredential: true },
   undercurrentDelivery: { undercurrentDelivery: true },
+  flagServiceDelivery: { flagServiceDelivery: true },
   heldServices: { heldServices: ["lanes"] },
   appDelivery: { appDelivery: true },
   appImageGhcrPull: { appImageGhcrPull: true },
