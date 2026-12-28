@@ -33,5 +33,7 @@
               "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc"
             ]
         }
-    }
+    },
+  "localMirror":
+    { "repository": "registry.kore.internal:30500/agent-runtime-mirror" }
 }

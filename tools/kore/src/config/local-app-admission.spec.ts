@@ -83,12 +83,10 @@ test("refuses the flag in kore-local when appSigners lists no app subject, and n
   ]);
 });
 
-test("refuses the flag in kore-local while agent-runtime-service is on, since both rules admit the agent-runtime images", () => {
-  const both = repository(koreLocal, {
+test("accepts the flag in kore-local beside agent-runtime-service, since the two policies take the local key and the listed subjects", () => {
+  const beside = repository(koreLocal, {
     [localAppAdmissionFlag]: true,
     "agent-runtime-service": true,
   });
-  expect(localAppAdmissionErrors(both)).toEqual([
-    "local-app-admission and agent-runtime-service both admit ghcr.io/corekraft/agent-runtime/**; turn one of them off in the local environment overlay",
-  ]);
+  expect(localAppAdmissionErrors(beside)).toEqual([]);
 });
