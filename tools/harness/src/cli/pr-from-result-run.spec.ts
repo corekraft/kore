@@ -27,6 +27,38 @@ import {
   UNPACK,
 } from "./pr-from-result-support.js";
 
+const fakes = vi.hoisted(() => ({
+  JudgeError: class FakeJudgeError extends Error {},
+}));
+
+vi.mock("../judge/index.js", () => ({
+  ACTIVATION: "activation",
+  APP_FLAG_RULE: "judge-app-flag-refusals",
+  JudgeError: fakes.JudgeError,
+  KORE_CLI: "tools/kore/dist/src/cli/cli.js",
+  NONE: "none",
+  UPSTREAM_RULE: "judge-upstream-gate",
+  PATTERNS: [
+    "no-behaviour-change",
+    "feature-flagged",
+    "dark-launched",
+    "branch-by-abstraction",
+    "expand-contract",
+  ],
+}));
+
+vi.mock("../ledger/index.js", () => ({}));
+
+vi.mock("../flow/index.js", () => ({}));
+
+vi.mock("./judge-self-change.js", () => ({}));
+
+vi.mock("./judge-evidence.js", () => ({}));
+
+vi.mock("./judge-modes.js", () => ({}));
+
+vi.mock("./judge-target.js", () => ({}));
+
 vi.mock("./pr-from-result-flag.js", () => ({
   requireFromResultFlag: vi.fn(async () => undefined),
 }));
