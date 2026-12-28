@@ -15,12 +15,18 @@ import { ruleLabels } from "./review-rules.js";
 
 export const MAX_REVIEW_RUNS = 3;
 
+export interface BundleCheck {
+  sound: boolean;
+  gitError?: string;
+}
+
 export interface ReviewPorts {
   view(pr: number): Promise<PrView>;
   deltaOn(): Promise<boolean>;
   trust(): Promise<DeltaTrust>;
   notice(line: string): void;
   reviewers(): Promise<readonly string[] | undefined>;
+  listedReviewers(): Promise<readonly string[]>;
   comment(pr: number, body: string): Promise<string>;
   spawn(name: string, brief: string): Promise<void>;
   wait(name: string): Promise<{ outcome: "done" | "blocked" }>;
@@ -32,6 +38,8 @@ export interface ReviewPorts {
     findings?: number,
     rules?: readonly string[],
   ): Promise<void>;
+  runLine(): Promise<string>;
+  bundleSound(bundle: string, head: string): Promise<BundleCheck>;
 }
 
 export interface ReviewRunResult {
@@ -120,6 +128,7 @@ export class ReviewRun {
     const delta = await this.ports.deltaOn();
     const reviewers = await this.ports.reviewers();
     const trust = delta ? await this.ports.trust() : undefined;
+    const listed = delta ? await this.ports.listedReviewers() : [];
     for (let runs = 1; runs <= this.maxRuns; runs++) {
       const seen = await this.ports.view(pr);
       const reviewed = seen.headSha;
@@ -129,7 +138,7 @@ export class ReviewRun {
       const findings = await this.review(
         pr,
         reviewed,
-        delta ? earlierReview(seen, trust) : undefined,
+        delta ? await this.trustedEarlier(pr, seen, trust, listed) : undefined,
       );
       const now = await this.ports.view(pr);
       if (now.headSha !== reviewed) {
@@ -137,7 +146,14 @@ export class ReviewRun {
         continue;
       }
       const done = await postReview(
-        { pr, findings, dryRun: false, sender, reviewers },
+        {
+          pr,
+          findings,
+          dryRun: false,
+          sender,
+          reviewers,
+          runLine: await this.ports.runLine(),
+        },
         now,
         (body) => this.ports.comment(pr, body),
       );
@@ -153,6 +169,30 @@ export class ReviewRun {
     throw new JudgeError(
       `PR #${pr}'s head moved during every review (${this.maxRuns} runs), so no verdict was posted. Wait until the writer has stopped pushing, then rerun \`harness review run ${pr}\`.`,
     );
+  }
+
+  private async trustedEarlier(
+    pr: number,
+    view: PrView,
+    trust: DeltaTrust,
+    listed: readonly string[],
+  ): Promise<EarlierReview | undefined> {
+    const earlier = earlierReview(view, trust, listed);
+    const line = earlier?.line;
+    if (
+      earlier === undefined ||
+      line === undefined ||
+      !line.head.toLowerCase().startsWith(earlier.head.toLowerCase())
+    ) {
+      return undefined;
+    }
+    const check = await this.ports.bundleSound(line.bundle, line.head);
+    if (check.gitError !== undefined) {
+      this.ports.notice(
+        `Full review of PR #${pr}, because ${oneLine(check.gitError)}. Run \`git fetch origin\`, then rerun \`harness review run ${pr}\`.`,
+      );
+    }
+    return check.sound ? earlier : undefined;
   }
 
   private async review(

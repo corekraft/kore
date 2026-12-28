@@ -41,6 +41,7 @@ A slug of a cockpit record holds no run of 20 or more hex characters. Each slug 
 - `check.mjs`: the checker. It reads the schema with hand-written code and no validator library. It reads only the keywords that the schema uses, and a schema with any other keyword fails the test.
 - `check.test.mjs`: the test. Run it with `node --test schema/check.test.mjs`.
 - `lane-subject.schema.json`: the layout of the lane subject that Lanes pushes for one product. Its test is `lane-subject.test.mjs`, run it with `node --test schema/lane-subject.test.mjs`. Its fixtures are in `fixtures/lane-subject/`.
+- `sandbox-report.schema.json`: the layout of the report that an agent sandbox posts to the registration API. Its test is `sandbox-report.test.mjs`, run it with `node --test schema/sandbox-report.test.mjs`. Its fixtures are in `fixtures/sandbox/`. See [Sandbox report](#sandbox-report).
 - `agent-registration.schema.json`: the layout of the registration that an agent posts when it spawns: its role, lane, product and work item. The work item names the capability. Its test is `agent-registration.test.mjs`, run it with `node --test schema/agent-registration.test.mjs`. Its fixtures are in `fixtures/agent-registration/`.
 - `check-cli.mjs`: the command line entry of the checker: `node check-cli.mjs <schema-file> <record-file>`. It exits 0 for a record that matches, 1 for a record that does not, and 2 for a wrong call. On a refusal it prints pointers only (for example `$.now`), never the record and never a value. It shows the name of a field that the schema does not list as `<unknown-field>`, because that name is part of the record. The workflow `cockpit-lane-post.yml` calls it.
 - `check-cli.test.mjs`: the test of the entry. Run it with `node --test schema/check-cli.test.mjs`.
@@ -152,3 +153,9 @@ Between the check and the post, the workflow reads `/api/tiles` on the public na
 - An owner item `url` is an issue or a pull of `https://github.com/corekraft/kore/` and a number.
 - A `tier` and a terminal `host` are slugs that match `slugPattern` of `text-rules.json`. The counts are whole numbers of 0 or more.
 - Each list has a cap: `owner` 10, `ticketsByTier` 20 and `terminals` 4.
+
+## Sandbox report
+
+`sandbox-report.schema.json` is the body that an agent sandbox posts to the registration API of Undercurrent, behind the flag `undercurrent.cockpit-sandboxes`. The BFF check, `SandboxReportCheck`, has the same rules. A report holds `schemaVersion` 1, `kind` `sandbox`, `observedAt`, `product`, `lane`, `sandbox`, `state` and `workItem`, and no other field. The state takes `working`, `waiting`, `checked`, `refused`, `failed`, `suspended` or `ended`. The work item holds one `link`, an issue or a pull request of an allowed repository. A document is at most 16 KiB.
+
+The snapshot takes the newest report of each sandbox as the optional list `sandboxes`, with `total` and at most 20 `items`. A sandbox whose newest report says `ended`, or with no report for 24 hours, is left out. Each item is `stale` from 90 minutes of silence.

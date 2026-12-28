@@ -3,6 +3,8 @@ package dev.kore.bff.registration
 import dev.kore.bff.cockpit.AppendResult
 import dev.kore.bff.cockpit.LaneSubjectCheck
 import dev.kore.bff.cockpit.MAX_BYTES
+import dev.kore.bff.cockpit.SANDBOX_KIND
+import dev.kore.bff.cockpit.SandboxReportCheck
 import java.time.Instant
 import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
@@ -13,6 +15,8 @@ internal const val REGISTRATION_DATABASE_DOWN = "The records database is down."
 internal const val DATABASE_DOWN_FIX = "Post again in a minute."
 
 private const val PRODUCT_RULE = "product-not-allowed"
+private const val LANE_SUBJECT_LAYOUT = "lane subject layout"
+private const val SANDBOX_LAYOUT = "sandbox report layout"
 private const val APPEND_REFUSED_FIX =
     "Send the report again, with each field as the layout names it."
 private const val STATUS_ACCEPTED = 202
@@ -56,13 +60,14 @@ class RegistrationRoute(
     fun answer(
         flagOn: Boolean,
         authorization: String?,
+        sandboxesOn: Boolean = false,
         body: () -> ByteArray,
     ): RegistrationAnswer {
         val sender = if (flagOn) credential.senderOf(authorization) else null
         return when {
             !flagOn -> RegistrationAnswer(STATUS_NOT_FOUND)
             sender == null -> unauthorized()
-            else -> report(body(), sender)
+            else -> report(body(), sender, sandboxesOn)
         }
     }
 
@@ -79,10 +84,11 @@ class RegistrationRoute(
     private fun report(
         bytes: ByteArray,
         sender: RegistrationSender,
+        sandboxesOn: Boolean,
     ): RegistrationAnswer =
         when {
             bytes.size > MAX_BYTES -> tooLarge()
-            else -> parse(bytes)?.let { record(it, sender) } ?: notJson()
+            else -> parse(bytes)?.let { record(it, sender, sandboxesOn) } ?: notJson()
         }
 
     private fun productRefused(): RegistrationAnswer {
@@ -112,7 +118,8 @@ class RegistrationRoute(
             STATUS_BAD_REQUEST,
             answerJson(
                 "The body is not JSON.",
-                "Send one JSON object with the fields that the lane subject layout names.",
+                "Send one JSON object with the fields that the lane subject layout or the " +
+                    "sandbox report layout names.",
             ),
         )
 
@@ -126,29 +133,47 @@ class RegistrationRoute(
     private fun record(
         json: JsonNode,
         sender: RegistrationSender,
+        sandboxesOn: Boolean,
     ): RegistrationAnswer {
-        val refusals = refusalsOf(json)
+        val layout = layoutOf(json, sandboxesOn)
+        val refusals = refusalsOf(json, sandboxesOn)
         return when {
-            refusals.isNotEmpty() -> unprocessable(refusals)
+            refusals.isNotEmpty() -> unprocessable(refusals, layout)
             !sender.writes(json.path("product").asString()) -> productRefused()
-            else -> store(json)
+            else -> store(json, layout)
         }
     }
 
-    private fun refusalsOf(json: JsonNode): List<RegistrationRefusal> {
+    private fun refusalsOf(
+        json: JsonNode,
+        sandboxesOn: Boolean,
+    ): List<RegistrationRefusal> {
+        if (isSandboxReport(json, sandboxesOn)) {
+            val sandbox =
+                SandboxReportCheck.check(json).map {
+                    RegistrationRefusal(it.pointer, it.rule, it.fix)
+                }
+            return if (sandbox.isNotEmpty()) sandbox else RegistrationCheck.check(json, now())
+        }
         val layout =
             LaneSubjectCheck.check(json).map { RegistrationRefusal(it.pointer, it.rule, it.fix) }
         return if (layout.isNotEmpty()) layout else RegistrationCheck.check(json, now())
     }
 
-    private fun store(json: JsonNode): RegistrationAnswer =
+    private fun store(
+        json: JsonNode,
+        layout: String,
+    ): RegistrationAnswer =
         when (val result = appender.append(json)) {
             AppendResult.Appended -> {
                 RegistrationAnswer(STATUS_ACCEPTED)
             }
 
             is AppendResult.Refused -> {
-                unprocessable(listOf(RegistrationRefusal("", "append-refused", APPEND_REFUSED_FIX)))
+                unprocessable(
+                    listOf(RegistrationRefusal("", "append-refused", APPEND_REFUSED_FIX)),
+                    layout,
+                )
             }
 
             is AppendResult.Unavailable -> {
@@ -156,7 +181,10 @@ class RegistrationRoute(
             }
         }
 
-    private fun unprocessable(refusals: List<RegistrationRefusal>): RegistrationAnswer {
+    private fun unprocessable(
+        refusals: List<RegistrationRefusal>,
+        layout: String,
+    ): RegistrationAnswer {
         refusals.forEach { refusal ->
             log(
                 "A registration report was refused at ${refusal.pointer} by the rule ${refusal.rule}."
@@ -165,7 +193,7 @@ class RegistrationRoute(
         return RegistrationAnswer(
             STATUS_UNPROCESSABLE,
             answerJson(
-                "The body breaks the lane subject layout. Each refusal names its pointer and rule.",
+                "The body breaks the $layout. Each refusal names its pointer and rule.",
                 "Change each refused field as its fix says, then post again.",
                 mapOf(
                     "refusals" to
@@ -177,3 +205,13 @@ class RegistrationRoute(
         )
     }
 }
+
+private fun layoutOf(
+    json: JsonNode,
+    sandboxesOn: Boolean,
+): String = if (isSandboxReport(json, sandboxesOn)) SANDBOX_LAYOUT else LANE_SUBJECT_LAYOUT
+
+private fun isSandboxReport(
+    json: JsonNode,
+    sandboxesOn: Boolean,
+): Boolean = sandboxesOn && json.path("kind").asString() == SANDBOX_KIND
