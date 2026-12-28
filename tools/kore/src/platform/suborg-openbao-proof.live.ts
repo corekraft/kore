@@ -252,7 +252,7 @@ function openbaoGaps(
   }
   if (!facts.auditDeviceFound) {
     gaps.push(
-      "no audit device is enabled in OpenBao: the server configuration declares the file audit device only in an `audit` block of infra/environments/vps/values/openbao.yaml, and the local values have no such block, so the openbao component's self-initialization owns the gap (ADR 0167); the claim that the audit device records both requests cannot run without it",
+      "no audit device is enabled in OpenBao: the server configuration declares the file audit device only in an `audit` block of infra/environments/vps/values/openbao.yaml, and the local values have no such block, so the openbao component's server configuration owns the gap (ADR 0167); the claim that the audit device records both requests cannot run without it",
     );
   }
   if (!facts.kvMountFound) {

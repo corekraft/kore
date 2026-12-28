@@ -87,6 +87,8 @@ const ready = {
   },
 };
 
+const auditGapOwner = /openbao component's server configuration owns the gap/;
+
 describe("preflightGaps", () => {
   it("names no gap when every prerequisite is present", () => {
     expect(preflightGaps(ready)).toEqual([]);
@@ -100,6 +102,7 @@ describe("preflightGaps", () => {
     expect(gaps).toHaveLength(1);
     expect(gaps[0]).toMatch(/audit device/);
     expect(gaps[0]).toMatch(/`audit` block/);
+    expect(gaps[0]).toMatch(auditGapOwner);
     expect(gaps[0]).toMatch(/ADR 0167/);
   });
 
