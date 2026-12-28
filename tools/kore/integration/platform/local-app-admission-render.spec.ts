@@ -55,55 +55,34 @@ const policyOf = (rendered: string, name: string): string => {
   return policy;
 };
 
-test("with local-app-admission and agent-runtime-service on, kore-local renders both agent-runtime policies, each beside the local key and the listed subject", () => {
-  const rendered = renderWith(localOverlay, localFlags);
-  for (const name of [agentRuntime, mirror]) {
-    const policy = policyOf(rendered, name);
-    assert.match(policy, /mode: enforce/, name);
-    assert.match(policy, /name: local-signing-key/, name);
-    assert.match(policy, /name: "kore-local-signing-pub"/, name);
-    assert.match(policy, /namespace: "cosign-system"/, name);
-    assert.match(policy, /name: app-image-workflow/, name);
-    assert.ok(policy.includes(`issuer: "${issuer}"`), name);
-    assert.ok(policy.includes(`subject: "${listed}"`), name);
-  }
+test("with local-app-admission and agent-runtime-service on, kore-local renders the agent-runtime policy beside the local key and the listed subject", () => {
+  const policy = policyOf(renderWith(localOverlay, localFlags), agentRuntime);
+  assert.match(policy, /mode: enforce/);
+  assert.match(policy, /name: local-signing-key/);
+  assert.match(policy, /name: "kore-local-signing-pub"/);
+  assert.match(policy, /namespace: "cosign-system"/);
+  assert.match(policy, /name: app-image-workflow/);
+  assert.ok(policy.includes(`issuer: "${issuer}"`));
+  assert.ok(policy.includes(`subject: "${listed}"`));
+  assert.ok(policy.includes('"ghcr.io/corekraft/agent-runtime/**"'));
 });
 
-test("each agent-runtime policy names exactly the local key and the one listed subject, with no pattern, no warn mode and no attestation", () => {
-  const rendered = renderWith(localOverlay, localFlags);
-  for (const name of [agentRuntime, mirror]) {
-    const policy = policyOf(rendered, name);
-    const subjects = [...policy.matchAll(/subject: "([^"]*)"/g)].map(
-      (match) => match[1],
-    );
-    assert.deepEqual(subjects, [listed], name);
-    assert.equal(policy.match(/ key:/g)?.length, 1, name);
-    assert.doesNotMatch(policy, /mode: warn/, name);
-    assert.doesNotMatch(
-      policy,
-      /attestations|subjectRegExp|issuerRegExp/,
-      name,
-    );
-  }
+test("with local-app-admission and agent-runtime-service on, kore-local renders no mirror policy, because nothing pulls the mirror name", () => {
+  assert.equal(named(renderWith(localOverlay, localFlags), mirror), undefined);
 });
 
-test("the mirror policy matches the mirror repository of local by digest and by tag, and the service policy matches ghcr", async () => {
-  const { localMirror } = JSON.parse(await readFile(localOverlay, "utf8")) as {
-    localMirror: { repository: string };
-  };
-  const rendered = renderWith(localOverlay, localFlags);
-  const mirrorPolicy = policyOf(rendered, mirror);
-  const service = `${localMirror.repository}/agent-runtime-service`;
-  assert.ok(mirrorPolicy.includes(`"${service}@**"`));
-  assert.ok(mirrorPolicy.includes(`"${service}:**"`));
-  assert.ok(
-    policyOf(rendered, agentRuntime).includes(
-      '"ghcr.io/corekraft/agent-runtime/**"',
-    ),
+test("the agent-runtime policy names exactly the local key and the one listed subject, with no pattern, no warn mode and no attestation", () => {
+  const policy = policyOf(renderWith(localOverlay, localFlags), agentRuntime);
+  const subjects = [...policy.matchAll(/subject: "([^"]*)"/g)].map(
+    (match) => match[1],
   );
+  assert.deepEqual(subjects, [listed]);
+  assert.equal(policy.match(/ key:/g)?.length, 1);
+  assert.doesNotMatch(policy, /mode: warn/);
+  assert.doesNotMatch(policy, /attestations|subjectRegExp|issuerRegExp/);
 });
 
-test("the local overlay renders the agent-runtime policies with no trust.appSubjects and no agentRuntimeMirrorSubjects", async () => {
+test("the local overlay renders the agent-runtime policy with no trust.appSubjects and no agentRuntimeMirrorSubjects", async () => {
   const values = await readFile(localOverlay, "utf8");
   assert.doesNotMatch(values, /appSubjects|agentRuntimeMirrorSubjects/);
   renderWith(localOverlay, localFlags);
@@ -135,15 +114,6 @@ test("with local-app-admission on and no app subject listed, the render fails an
     `appSigners={"trust":{"type":"keyless","issuer":"${issuer}"}}`,
   ]);
   assert.match(refusal, /appSigners\.trust\.subjects/);
-});
-
-test("with local-app-admission on and no mirror repository, the render fails and names localMirror", () => {
-  const refusal = outcome(localOverlay, [
-    ...localFlags,
-    "--set-json",
-    'localMirror={"repository":""}',
-  ]);
-  assert.match(refusal, /localMirror\.repository/);
 });
 
 test("with local-app-admission off, the render of local, nonprod and prod is the same to the byte as with the flag absent", () => {
