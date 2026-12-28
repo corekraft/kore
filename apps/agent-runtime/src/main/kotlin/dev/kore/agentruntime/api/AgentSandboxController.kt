@@ -388,6 +388,7 @@ class AgentSandboxController(
     }
 
     private fun namedSandbox(consent: ConsentWork, id: String): SandboxView {
+        consent.requireRunning()
         if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
         consent.requireSandbox(id)
         val sandbox = service.get(id, person = true)

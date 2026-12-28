@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 private const val ROUTE = "/api/v1/agent-sandboxes"
+private const val CONSENTS = "/api/v1/consents"
 private const val CLIENT = "agent-nonprod-lane"
 private const val OTHER_CLIENT = "agent-other-lane"
 private const val PERSON_CLIENT = "kore-terminal"
@@ -104,6 +105,15 @@ private fun Api.state(token: String, id: String, ticket: Int): ResultActions =
 
 private fun Api.result(token: String, id: String): ResultActions =
     mvc.perform(get("$ROUTE/$id/work/result").header("Authorization", "Bearer $token"))
+
+private fun personToken(who: String) = token {
+    claim("azp", PERSON_CLIENT)
+    claim("kore_suborg", null)
+    subject(who)
+}
+
+private fun Api.stop(token: String, number: Int): ResultActions =
+    mvc.perform(post("$CONSENTS/$number/stop").header("Authorization", "Bearer $token"))
 
 private fun ResultActions.refusedByConsent(): ResultActions =
     andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("CONSENT_REFUSED"))
@@ -200,6 +210,52 @@ class AgentSandboxConsentTest {
 
             clock.now = opens.plus(Duration.ofHours(24))
             give(clientToken(), id, 1234, "key-2").refusedByConsent()
+        }
+    }
+
+    @Test
+    fun `the person stops the consent, and each later call of the named client is refused`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            give(clientToken(), id, 1, "key-1").andExpect(status().isOk)
+            stop(personToken(PERSON), 1).andExpect(status().isOk).andExpect(jsonPath("$.state").value("stopped"))
+            give(clientToken(), id, 2, "key-2").refusedByConsent()
+            state(clientToken(), id, 1).refusedByConsent()
+            result(clientToken(), id).refusedByConsent()
+        }
+    }
+
+    @Test
+    fun `a restart keeps the stop`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+            personSandbox()
+            stop(personToken(PERSON), 1).andExpect(status().isOk)
+        }
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            give(clientToken(), id, 2, "key-2").refusedByConsent()
+        }
+    }
+
+    @Test
+    fun `only the person of the consent can stop it`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+            personSandbox()
+            stop(clientToken(), 1).refusedByConsent()
+            stop(personToken("someone-else"), 1).andExpect(status().is4xxClientError)
+        }
+    }
+
+    @Test
+    fun `stops only the consent number that is configured`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            stop(personToken(PERSON), 2).refusedByConsent()
+            give(clientToken(), id, 1, "key-1").andExpect(status().isOk)
         }
     }
 

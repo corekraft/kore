@@ -22,10 +22,23 @@ class ConsentLedger(
     private val clock: Clock,
 ) {
     private val file = directory.resolve("${consent.number}.count.json")
+    private val stopFile = directory.resolve("${consent.number}.stop.json")
     private val mapper = JsonMapper.builder().build()
 
     @Synchronized
+    fun stop() {
+        if (Files.exists(stopFile)) return
+        durably(stopFile, mapper.writeValueAsBytes(mapOf("number" to consent.number, "stoppedAt" to clock.instant().toString())))
+    }
+
+    @Synchronized
+    fun requireRunning() {
+        if (Files.exists(stopFile)) throw ConsentStopped(consent.number)
+    }
+
+    @Synchronized
     fun give(requestId: String, ticket: Int, work: (beforeStart: () -> Unit) -> WorkStatus): WorkStatus {
+        requireRunning()
         val now = clock.instant()
         if (now.isBefore(consent.start)) throw ConsentNotStarted(consent.number, consent.start)
         if (!now.isBefore(consent.end)) throw ConsentEnded(consent.number, consent.end)

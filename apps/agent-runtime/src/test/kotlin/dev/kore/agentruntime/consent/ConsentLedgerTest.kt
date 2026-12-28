@@ -145,4 +145,13 @@ class ConsentLedgerTest {
         Files.delete(file)
         assertThrows(CountMissing::class.java) { give("req-4", 1237) }
     }
+
+    @Test
+    fun `refuses each give after the stop, and a new ledger reads the stop from the volume`() {
+        give("req-1", 1234)
+        ledger().stop()
+
+        assertThrows(ConsentStopped::class.java) { give("req-2", 1235) }
+        assertThrows(ConsentStopped::class.java) { ledger().requireRunning() }
+    }
 }

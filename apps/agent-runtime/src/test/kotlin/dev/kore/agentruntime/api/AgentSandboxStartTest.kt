@@ -105,7 +105,7 @@ fun withApi(
         .withBean(SandboxService::class.java, Supplier { service })
         .withBean(CallerResolver::class.java, Supplier { callers })
         .withBean(FlagSource::class.java, Supplier { flags })
-        .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
+        .withUserConfiguration(AgentSandboxController::class.java, ConsentController::class.java, ApiErrors::class.java)
     val withTickets = tickets?.let { runner.withBean(TicketWork::class.java, Supplier { it }) } ?: runner
     val withConsent = consent?.let { withTickets.withBean(ConsentWork::class.java, Supplier { it }) } ?: withTickets
     withConsent

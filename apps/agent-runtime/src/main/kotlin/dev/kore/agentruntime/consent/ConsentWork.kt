@@ -26,6 +26,18 @@ class ConsentWork(
         }
     }
 
+    fun requireRunning() = ledger.requireRunning()
+
+    fun stop(number: Int) {
+        if (number != consent.number) {
+            throw ConsentRefused(
+                "No consent with number $number is configured. The service has the consent ${consent.number}. " +
+                    "Send the stop call with that number.",
+            )
+        }
+        ledger.stop()
+    }
+
     fun give(requestId: String, ticket: Int, work: (beforeStart: () -> Unit) -> WorkStatus): WorkStatus =
         ledger.give(requestId, ticket, work)
 }

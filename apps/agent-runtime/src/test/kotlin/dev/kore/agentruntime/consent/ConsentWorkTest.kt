@@ -63,6 +63,21 @@ class ConsentWorkTest {
     }
 
     @Test
+    fun `refuses a stop with a number that the consent does not name`() {
+        assertThrows(ConsentRefused::class.java) { work(directory).stop(2) }
+    }
+
+    @Test
+    fun `refuses each give once the consent is stopped`() {
+        val consent = work(directory)
+        consent.stop(1)
+
+        assertThrows(ConsentStopped::class.java) {
+            consent.give("req-1", 1234) { hook -> hook(); WorkStatus(1234, WorkState.WORKING, null, null) }
+        }
+    }
+
+    @Test
     fun `gives a ticket through the ledger and returns the answer of the work`() {
         val status = work(directory).give("req-1", 1234) { hook ->
             hook()
