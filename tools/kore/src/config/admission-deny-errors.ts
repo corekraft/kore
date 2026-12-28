@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
   applicationAdmissionDenyFlag,
   databaseBackupsFlag,
@@ -9,6 +11,18 @@ export const admissionDenyValuesFile =
   "infra/environments/common/values/gatekeeper-admission-deny.yaml";
 
 const backupNamespaces = ["kore-backup", "kore-backup-freshness"];
+
+export async function readAdmissionDenyValues(root: string): Promise<string> {
+  try {
+    return await readFile(join(root, admissionDenyValuesFile), "utf8");
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return "";
+    }
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`cannot read ${admissionDenyValuesFile}: ${reason}`);
+  }
+}
 
 export function admissionDenyErrors(
   environment: Environment,

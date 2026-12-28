@@ -5,7 +5,10 @@ import {
   fakeEnvironment,
   fakeRepository,
 } from "./config-support.js";
-import { admissionDenyErrors } from "./admission-deny-errors.js";
+import {
+  admissionDenyErrors,
+  readAdmissionDenyValues,
+} from "./admission-deny-errors.js";
 import { alertEmailErrors } from "./alert-email.js";
 import { backupEndpointErrors } from "./backup-endpoint.js";
 import { backupTargetErrors } from "./backup-target.js";
@@ -30,6 +33,7 @@ vi.mock("./overlay-port-table.js", () => ({ hostPortTableErrors: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(admissionDenyErrors).mockReturnValue([]);
+  vi.mocked(readAdmissionDenyValues).mockResolvedValue("");
   vi.mocked(alertEmailErrors).mockReturnValue([]);
   vi.mocked(providerFlagErrors).mockReturnValue([]);
   vi.mocked(flagManifestErrors).mockReturnValue([]);

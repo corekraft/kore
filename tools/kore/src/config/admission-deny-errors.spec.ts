@@ -1,9 +1,13 @@
-import { expect, test } from "vitest";
+import { readFile } from "node:fs/promises";
+import { expect, test, vi } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import {
   admissionDenyErrors,
   admissionDenyValuesFile,
+  readAdmissionDenyValues,
 } from "./admission-deny-errors.js";
+
+vi.mock("node:fs/promises", () => ({ readFile: vi.fn() }));
 
 const bothFlagsOn = fakeEnvironment({
   name: "nonprod",
@@ -30,4 +34,22 @@ test("passes application-admission-deny with database-backups on when the deny v
       '"kore-backup",\n"kore-backup-freshness",\n"kore-system",\n',
     ),
   ).toEqual([]);
+});
+
+test("reads the deny values as empty text when the deny values file does not exist", async () => {
+  vi.mocked(readFile).mockRejectedValueOnce(
+    Object.assign(new Error("no such file"), { code: "ENOENT" }),
+  );
+
+  expect(await readAdmissionDenyValues("/repo")).toBe("");
+});
+
+test("passes any other read error on, naming the deny values file", async () => {
+  vi.mocked(readFile).mockRejectedValueOnce(
+    Object.assign(new Error("permission denied"), { code: "EACCES" }),
+  );
+
+  await expect(readAdmissionDenyValues("/repo")).rejects.toThrow(
+    `cannot read ${admissionDenyValuesFile}: permission denied`,
+  );
 });
