@@ -23,6 +23,23 @@ export interface TicketWorkDeps extends GrantClock {
   announce(line: string): void;
 }
 
+interface TicketCall {
+  command: string;
+  route: string;
+  closes: boolean;
+}
+
+const giveTicket: TicketCall = {
+  command: "kore ticket-work",
+  route: "work",
+  closes: false,
+};
+const closeTicket: TicketCall = {
+  command: "kore ticket-work-close",
+  route: "work/close",
+  closes: true,
+};
+
 const terminalClient: GrantClient = {
   clientId: "kore-terminal",
   command: "kore ticket-work",
@@ -42,6 +59,7 @@ export function liveTicketWorkDeps(): TicketWorkDeps {
 }
 
 function requiredFlag(
+  call: TicketCall,
   parsed: ParsedArgs,
   name: string,
   placeholder: string,
@@ -49,15 +67,15 @@ function requiredFlag(
 ): string {
   const value = stringFlag(parsed, name);
   if (value === undefined) {
-    throw new Error(`kore ticket-work needs --${name} ${placeholder}. ${hint}`);
+    throw new Error(`${call.command} needs --${name} ${placeholder}. ${hint}`);
   }
   return value;
 }
 
-function ticketOf(text: string | undefined): number {
+function ticketOf(call: TicketCall, text: string | undefined): number {
   if (text === undefined || !/^[1-9]\d*$/.test(text)) {
     throw new Error(
-      `The ticket must be a positive whole number, such as 1234, and it is ${JSON.stringify(text ?? "missing")}. Run kore ticket-work <sandbox id> <ticket number> with the number of the ticket.`,
+      `The ticket must be a positive whole number, such as 1234, and it is ${JSON.stringify(text ?? "missing")}. Run ${call.command} <sandbox id> <ticket number> with the number of the ticket.`,
     );
   }
   return Number(text);
@@ -87,20 +105,22 @@ async function signIn(deps: TicketWorkDeps, issuer: string): Promise<string> {
   return granted.accessToken;
 }
 
-export async function ticketWorkCommand(
+async function sendTicketCall(
+  call: TicketCall,
   context: CommandContext,
-  deps: TicketWorkDeps = liveTicketWorkDeps(),
+  deps: TicketWorkDeps,
 ): Promise<number> {
   const { parsed, json } = context;
   const sandbox = parsed.positional[0];
   if (sandbox === undefined) {
     throw new Error(
-      "kore ticket-work needs the id of an agent sandbox and a ticket number: run kore ticket-work <sandbox id> <ticket number>, such as kore ticket-work sbx-1 1234.",
+      `${call.command} needs the id of an agent sandbox and a ticket number: run ${call.command} <sandbox id> <ticket number>, such as ${call.command} sbx-1 1234.`,
     );
   }
-  const ticket = ticketOf(parsed.positional[1]);
+  const ticket = ticketOf(call, parsed.positional[1]);
   const target: ServiceTarget = {
     service: requiredFlag(
+      call,
       parsed,
       "service",
       "<url>",
@@ -108,6 +128,7 @@ export async function ticketWorkCommand(
     ),
     address: stringFlag(parsed, "address") ?? defaultAddress,
     ca: requiredFlag(
+      call,
       parsed,
       "ca",
       "<pem file>",
@@ -115,6 +136,7 @@ export async function ticketWorkCommand(
     ),
   };
   const issuer = requiredFlag(
+    call,
     parsed,
     "issuer",
     "<url>",
@@ -123,7 +145,7 @@ export async function ticketWorkCommand(
   const token = await signIn(deps, issuer);
   const service = await deps.openService(target);
   const reply = await service.post(
-    `/api/v1/agent-sandboxes/${encodeURIComponent(sandbox)}/work`,
+    `/api/v1/agent-sandboxes/${encodeURIComponent(sandbox)}/${call.route}`,
     {
       accept: "application/json",
       "content-type": "application/json",
@@ -132,8 +154,22 @@ export async function ticketWorkCommand(
     JSON.stringify({ ticket }),
   );
   if (reply.status !== 200) {
-    throw new Error(refusalFor(reply.status, reply.body));
+    throw new Error(refusalFor(reply.status, reply.body, call.closes));
   }
-  print(readWorkState(reply.body, ticket), json);
+  print(readWorkState(reply.body, ticket, call.closes), json);
   return 0;
+}
+
+export async function ticketWorkCommand(
+  context: CommandContext,
+  deps: TicketWorkDeps = liveTicketWorkDeps(),
+): Promise<number> {
+  return sendTicketCall(giveTicket, context, deps);
+}
+
+export async function ticketWorkCloseCommand(
+  context: CommandContext,
+  deps: TicketWorkDeps = liveTicketWorkDeps(),
+): Promise<number> {
+  return sendTicketCall(closeTicket, context, deps);
 }

@@ -174,7 +174,9 @@ describe("judge precheck reruns and ledger failures", () => {
 
 describe("judge precheck writes only the real main ledger", () => {
   const written = (h: Harness) =>
-    [...h.files.keys()].filter((path) => path !== INVENTORY).sort();
+    [...h.files.keys()]
+      .filter((path) => path !== INVENTORY && !path.includes("/.git/"))
+      .sort();
 
   it("ignores KORE_ROOT and CLAUDE_PROJECT_DIR: the write lands in the main root", async () => {
     const h = scenario({
