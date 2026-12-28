@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  measurementAccepted,
   measuresInLocal,
   measuringRule,
   proofMeasuringRule,
@@ -302,28 +301,5 @@ describe("flag progress text with the switch off", () => {
       "  ingress-agentgateway: on, no live run",
     );
     expect(text).not.toContain("measuring in local");
-  });
-});
-
-describe("measurementAccepted", () => {
-  it("accepts the measurement wiring while its flag is on in the local overlay", async () => {
-    vi.mocked(readOverlay).mockResolvedValue({
-      environment: "local",
-      path: "infra/environments/local/environment.yaml",
-      text: "",
-      features: { "flag-activate-measurement": true },
-    });
-    expect(await measurementAccepted(FS, "/repo")).toBe(true);
-    expect(readOverlay).toHaveBeenCalledWith(FS, "/repo", "local");
-  });
-
-  it("refuses the measurement wiring while its flag is off in the local overlay", async () => {
-    vi.mocked(readOverlay).mockResolvedValue({
-      environment: "local",
-      path: "infra/environments/local/environment.yaml",
-      text: "",
-      features: { "flag-activate-measurement": false },
-    });
-    expect(await measurementAccepted(FS, "/repo")).toBe(false);
   });
 });
