@@ -1,5 +1,6 @@
 variables {
-  kubernetes_ca_cert = "example-ca-certificate"
+  kubernetes_ca_cert    = "example-ca-certificate"
+  expected_cluster_name = "kore-nonprod"
 }
 
 run "refuses_a_target_that_reports_another_name" {

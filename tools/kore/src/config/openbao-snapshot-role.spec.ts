@@ -93,27 +93,19 @@ test("the snapshot role binds only the ServiceAccount of the snapshot job, in it
   );
 });
 
-test("the snapshot policy and role exist only while the flag openbao-snapshots is on, and that variable defaults to false", async () => {
+test("the snapshot policy and role exist in every run, with no flag condition: the flag openbao-snapshots starts the job only", async () => {
   const variables = await read(`${stack}/variables.tf`);
-  const flag =
-    /variable "openbao_snapshots" \{([\s\S]*?)\n\}/.exec(variables)?.[1] ?? "";
-  assert.match(
-    flag,
-    /openbao-snapshots/,
-    "the variable must stand for the flag openbao-snapshots",
-  );
-  assert.match(flag, /type\s*=\s*bool/);
-  assert.match(
-    flag,
-    /default\s*=\s*false/,
-    "openbao_snapshots must default to false",
+  assert.doesNotMatch(
+    variables,
+    /variable "openbao_snapshots"/,
+    "the stack must not read openbao-snapshots: its policy and role are always made",
   );
   const main = await read(`${stack}/main.tf`);
   for (const header of [policyHeader, roleHeader]) {
-    assert.match(
+    assert.doesNotMatch(
       topLevelBlock(main, header),
-      /count\s*=\s*var\.openbao_snapshots \? 1 : 0/,
-      `${header} must exist only while openbao_snapshots is true`,
+      /\bcount\s*=/,
+      `${header} must be made in every run, with no count on a flag`,
     );
   }
 });
@@ -139,7 +131,7 @@ test("the policy and the role are both named kore-openbao-snapshot, the role sit
   assert.match(role, /backend\s*=\s*vault_auth_backend\.kubernetes\.path/);
   assert.match(
     role,
-    /token_policies\s*=\s*\[vault_policy\.openbao_snapshot\[0\]\.name\]/,
+    /token_policies\s*=\s*\[vault_policy\.openbao_snapshot\.name\]/,
     "the role must issue tokens that carry the snapshot policy alone",
   );
   assert.doesNotMatch(

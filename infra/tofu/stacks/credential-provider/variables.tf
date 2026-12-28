@@ -1,6 +1,16 @@
 variable "vault_address" {
-  description = "The address of the OpenBao that this stack applies to. The stack reads the name that OpenBao reports about itself, and it applies only when that name is the name committed in main.tf. The address alone does not decide the target."
+  description = "The address of the OpenBao that this stack applies to. The stack reads the name that OpenBao reports about itself, and it applies only when that name is expected_cluster_name. The address alone does not decide the target."
   type        = string
+}
+
+variable "expected_cluster_name" {
+  description = "The cluster name that the OpenBao at vault_address must report. There is no default, so a run names it. It takes kore-local for the local cluster or kore-nonprod for the nonprod cluster, and no other value. The prod cluster name is refused on purpose."
+  type        = string
+
+  validation {
+    condition     = contains(["kore-local", "kore-nonprod"], var.expected_cluster_name)
+    error_message = "expected_cluster_name must be kore-local or kore-nonprod. An empty name, the prod name and every other name are refused. Set TF_VAR_expected_cluster_name to kore-nonprod for the nonprod cluster, or to kore-local for the local cluster."
+  }
 }
 
 variable "suborgs" {
