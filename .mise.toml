@@ -157,6 +157,10 @@ run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
 
+[tasks.test-integration-base-image-pins]
+description = "Run the config specs that pin the Node base images of the Backstage, kore-backup, canary-prober and uptime-publisher Dockerfiles and the reference app Dockerfile by digest, and the version catalog that records them. Reads files only; no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-dockerfile.spec.ts integration/config/kore-backup-dockerfile.spec.ts integration/config/canary-prober-dockerfile.spec.ts integration/config/kore-uptime-publisher-image.spec.ts integration/config/config-pins.spec.ts integration/config/image-pins.spec.ts integration/config/base-image-node-version.spec.ts"
+
 [tasks.test-integration-app-images-proof]
 description = "Run the specs of the app images proof script: the digest folder that download_digests removes on every exit, and the build-only and run paths. gh, git, crane and docker are stubs on the PATH, so no GitHub, no registry and no cluster are touched"
 run = "npm --prefix tools/kore run test:integration -- integration/delivery/app-images-build-only-digests.spec.ts integration/delivery/app-images-build-only.spec.ts integration/delivery/app-images-proof.spec.ts"
@@ -938,6 +942,10 @@ run = "node tools/harness/src/judge/release-closing-words-main.ts"
 [tasks.test-integration-release-closing-words]
 description = "Run the config spec of the release-please job alone: the closing-words step runs after the release-please step, even after a failed one, reads the job token and adds no permission, and its mise task runs the closing-words module. Reads release.yaml and .mise.toml, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/release-closing-words.spec.ts"
+
+[tasks.secrets-api-proof]
+description = "Run the live proof of the secrets API on kore-local: builds its image, loads it into the cluster, starts a scratch OpenBao and a made-up token issuer in the throwaway namespace secrets-api-proof, installs the chart with the flag on, checks the list, the two refusals and the first-value gate, and removes everything it made. Needs a running kore-local cluster"
+run = "npm --prefix tools/kore run test:live:secrets-api"
 
 [tasks.test-integration-prod-database-export-proof]
 description = "Run the proof of the prod database export under made-up databases on PostgreSQL 17 and 18, in throwaway containers: the schema, the row counts and the schema version of databases with non-ASCII rows match and pass, a table whose name has a space stops when its copy has fewer rows, a missing index stops with the number of different lines, a copy with no encoding stops on PostgreSQL 18, and a prod database that is not UTF8 stops before the export. It reads no cluster and needs Docker"

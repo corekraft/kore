@@ -201,12 +201,15 @@ describe("the image digest check render: each listed namespace, and no more", ()
     );
     const roles = docs.filter((doc) => doc?.kind === "Role");
     const bindings = docs.filter((doc) => doc?.kind === "RoleBinding");
-    expect(roles.map((role) => role.metadata.namespace).sort()).toEqual([
-      listed.namespace,
-      other.namespace,
-    ]);
     expect(
-      bindings.map((binding) => binding.metadata.namespace).sort(),
+      roles
+        .map((role) => role.metadata.namespace)
+        .sort((a, b) => a.localeCompare(b)),
+    ).toEqual([listed.namespace, other.namespace]);
+    expect(
+      bindings
+        .map((binding) => binding.metadata.namespace)
+        .sort((a, b) => a.localeCompare(b)),
     ).toEqual([listed.namespace, other.namespace]);
     for (const role of roles) {
       expect(role.rules).toEqual([

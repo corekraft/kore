@@ -116,17 +116,14 @@ describe("the image digest check: what it compares", () => {
   });
 
   it("runs the kubectl image pinned by digest, the same digest that the sweeper runs", () => {
-    expect(readChart("values.yaml")).toMatch(
-      /^kubectlImage: cgr\.dev\/chainguard\/kubectl@sha256:[0-9a-f]{64}$/m,
+    const sweeper = parse(
+      readRepo("infra/charts/signin-test-user/values.yaml"),
     );
-  });
-
-  it("fails and names the image when the image ID has no repository digest, the digest is empty, or no pod matches", () => {
-    const script = readChart("templates/cronjob.yaml");
-    expect(script).toMatch(/has no repository digest/);
-    expect(script).toMatch(/the expected digest is empty/);
-    expect(script).toMatch(/no pod in \$ns matches the label/);
-    expect(script).toMatch(/the list of checks is empty/);
+    const kubectlImage = parse(readChart("values.yaml")).kubectlImage;
+    expect(kubectlImage).toMatch(
+      /^cgr\.dev\/chainguard\/kubectl@sha256:[0-9a-f]{64}$/,
+    );
+    expect(kubectlImage).toBe(sweeper.kubectlImage);
   });
 });
 

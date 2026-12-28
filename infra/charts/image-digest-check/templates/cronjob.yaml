@@ -44,7 +44,7 @@ data:
           continue
         fi
         if [ -z "$imageID" ]; then
-          echo "$name: pod $pod has no image ID for container $container yet; wait until the container starts"
+          echo "$name: pod $pod has no image ID for container $container yet; if the pod has no container named $container, check the container value of this check in the chart values; otherwise wait until the container starts"
           failed=1
           continue
         fi

@@ -142,6 +142,7 @@ test("the same status run is fully ready once the controller is back", async () 
       "kore-signin-test-user",
       "kore-workload-defaults-templates",
       "kore-workload-defaults",
+      "kore-image-digest-check",
       "external-dns",
       "kore-otlp-route",
       "openbao",

@@ -1,5 +1,5 @@
 
-FROM node:26.13.0-trixie@sha256:438603bbb5cda404b9416f0b5c8026f61501ab911760d861ec28c36b5d675725 AS program
+FROM node:26.15.1-trixie@sha256:92161bd46fb90ae229ff170d73c37f231bb152f52d2264b72b8ac5d00c760f21 AS program
 WORKDIR /src
 COPY package.json package-lock.json tsconfig.json ./
 COPY src ./src
@@ -23,7 +23,7 @@ RUN set -eux; \
       | grep -v '/\(libc\|libm\|libpthread\|libdl\|libresolv\|libgcc_s\|libstdc++\)\.so' \
       | xargs -I{} cp -L {} /stage/usr/lib/x86_64-linux-gnu/
 
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1d736cf8b5716c07a245301f92717143215d248fd55771ee1936ef4b3302e531
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661
 LABEL org.opencontainers.image.source="https://github.com/corekraft/kore"
 COPY --from=libraries /stage/ /
 COPY --from=program /src/package.json /app/package.json
