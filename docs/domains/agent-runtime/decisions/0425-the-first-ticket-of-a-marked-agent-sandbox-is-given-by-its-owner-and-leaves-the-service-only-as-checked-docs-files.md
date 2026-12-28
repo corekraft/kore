@@ -185,6 +185,7 @@ The sentences that change for an agent client are named in [Lanes gives tickets 
 - One sign-in of the owner covers these tickets. The sign-in stays in the sandbox the whole time.
 - Each agent in the sandbox can read that sign-in.
 - A red run of the pull request goes back to the same sandbox, for the same ticket. This is not built yet.
+- The person closes an unstarted, failed, refused or waiting ticket with one call, so the sandbox takes the next ticket.
 - The flag `agent-runtime.ticket-work-repeat` guards the further tickets.
 
 ### What a code ticket may change
