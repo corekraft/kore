@@ -485,6 +485,11 @@
         "applies": ["local", "nonprod"]
       },
       {
+        "name": "environment-records-stage",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "golden-path-external-frontend",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

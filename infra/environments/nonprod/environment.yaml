@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "environment-records-stage": false,
       "agent-runtime-images": false,
       "secret-reference-kind": false,
       "egress-credential-provider": false,

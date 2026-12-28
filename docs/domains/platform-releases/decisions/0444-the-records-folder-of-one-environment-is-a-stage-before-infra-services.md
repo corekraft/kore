@@ -18,7 +18,7 @@ A Service record lives in `infra/services`, which every environment reads. A rec
 ## Decision
 
 1. The records folder of an environment is a stage before `infra/services`. Its records are read after the shared folder. A name that both folders hold is refused, and the error names both files.
-2. Only local and nonprod set the delivery chart value that reads the records folder. No other environment sets it.
+2. Only local and nonprod set the delivery chart value that reads the records folder, and only while the platform flag `environment-records-stage` is on. The flag is off in both environments, so no environment turns the value on yet.
 3. prod never reads a records folder, so its render has no difference from the render before this decision. Kore refuses the value for prod, and the delivery chart refuses it for prod too.
 4. A lookup with no environment reads only `infra/services`. So no caller without an environment reaches a records folder, and a prod path cannot read one.
 
