@@ -45,7 +45,7 @@ A person puts the secret on the host, and only after a go of owner-main. The sec
 ## Consequences
 
 - After 2027-01-31, this secret needs a new decision of the owner.
-- A ticket reminds the identity lead on 2027-01-24.
-- This record changes one limit of [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md): the secret does not go through the Secrets API. Each other limit stays.
+- [chore(identity): the recorded secret exception of the lane client ends on 2027-01-31](https://github.com/corekraft/kore/issues/9350) reminds the identity lead on 2027-01-24.
+- This record changes two limits of [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md). The secret does not go through the Secrets API. No tested rotation route exists for it. The reason: a leak has one answer, revoke, until such a route exists. The exception ends on 2027-01-31 at the latest. Each other limit stays.
 - While this client is on, the platform realm keeps the events of client logins and their errors, for 14 days at most. This holds for every client, and it stays until a person removes it.
 - On kore-local, a test of this client uses a throwaway secret in the Secret agent-nonprod-lane-oidc.
