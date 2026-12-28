@@ -72,6 +72,7 @@ class GitHubTicketSources(
             body = body,
             base = base,
             archive = archive(zip, ticket, if (files) TicketFiles.listedBy(body) else emptyList(), files),
+            labels = issue.path("labels").values().mapNotNull { label -> label.path("name").takeIf { it.isTextual }?.asText() },
         )
     }
 

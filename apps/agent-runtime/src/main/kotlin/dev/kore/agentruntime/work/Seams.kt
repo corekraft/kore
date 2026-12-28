@@ -1,13 +1,18 @@
 package dev.kore.agentruntime.work
 
 import dev.kore.agentruntime.result.FileChange
+import java.security.MessageDigest
+import java.util.HexFormat
 
 class TicketSource(
     val title: String,
     val body: String,
     val base: String,
     val archive: ByteArray,
-)
+    val labels: List<String> = emptyList(),
+) {
+    fun textSha256(): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest("$title\n$body".toByteArray()))
+}
 
 fun interface TicketSources {
     fun read(ticket: Int): TicketSource
@@ -75,12 +80,15 @@ interface TicketWork {
         ticket: Int,
         files: Boolean = false,
         furtherTickets: Boolean = false,
+        admit: (TicketSource) -> Unit = {},
         beforeStart: () -> Unit = {},
     ): WorkStatus
 
     fun resultBytes(sandbox: String): ByteArray
 
     fun state(sandbox: String, ticket: Int): WorkStatus
+
+    fun currentTicket(sandbox: String): Int? = null
 }
 
 class SandboxRefusesWork : RuntimeException()
@@ -100,3 +108,8 @@ enum class WorkRefusal { CLAUDE_NOT_WAITING, SOURCE_REFUSED, RELAY_NOT_STARTED }
 class WorkNoResult : RuntimeException()
 
 class WorkNotStarted : RuntimeException()
+
+class WorkNotHeld(ticket: Int, held: Int) : RuntimeException(
+    "The agent sandbox holds the state of the ticket $held, not the ticket $ticket, so it no longer shows the state of $ticket. " +
+        "Read the state of the ticket $held, or give the ticket $ticket again with a new Idempotency-Key.",
+)

@@ -24,7 +24,10 @@ class ConsentController(
 ) {
     @PostMapping("/{number}/stop")
     fun stop(@PathVariable number: Int, request: HttpServletRequest): ConsentStopAnswer {
-        if (!callers.isPerson(request)) throw ConsentRefused(NOT_THE_CONSENT_PERSON)
+        if (!callers.isPerson(request)) {
+            callers.resolve(request)
+            throw ConsentRefused(NOT_THE_CONSENT_PERSON)
+        }
         val work = consent ?: throw ConsentRefused(NO_CONSENT_TO_STOP)
         work.stop(number)
         return ConsentStopAnswer(number, "stopped")

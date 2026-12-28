@@ -14,6 +14,7 @@ private const val CONSENT_VALUES = """consent:
   person: made-up-person
   sandbox: sbx-1
   clients: [agent-nonprod-lane]
+  queue: made-up-queue
   start: "2027-01-10T09:00:00Z"
   end: "2027-01-11T09:00:00Z"
   maxTickets: 25

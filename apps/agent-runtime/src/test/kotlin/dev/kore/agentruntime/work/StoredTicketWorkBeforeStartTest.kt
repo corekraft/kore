@@ -17,10 +17,11 @@ class StoredTicketWorkBeforeStartTest {
 
     private val events = mutableListOf<String>()
 
+    private fun recordOnDisk(sandbox: String): Boolean = Files.exists(volume.resolve("work").resolve(sandbox).resolve("work.json"))
+
     private val relay = object : WorkRelay {
         override fun start(sandbox: String, ticket: String, archive: ByteArray, run: Int): RelayState {
-            val recorded = Files.exists(volume.resolve("work").resolve(sandbox).resolve("work.json"))
-            events += "relay starts, work record on disk=$recorded"
+            events += "relay starts, work record on disk=${recordOnDisk(sandbox)}"
             return RelayState.Working
         }
 
@@ -44,9 +45,11 @@ class StoredTicketWorkBeforeStartTest {
             relay,
         ) { _, _ -> }
 
-        work.call("sbx-1", 1234, false, false) { events += "hook" }
+        work.call("sbx-1", 1234, false, false) {
+            events += "hook, work record on disk=${recordOnDisk("sbx-1")}"
+        }
         work.call("sbx-1", 1234, false, false) { events += "hook again" }
 
-        assertEquals(listOf("hook", "relay starts, work record on disk=true"), events)
+        assertEquals(listOf("hook, work record on disk=true", "relay starts, work record on disk=true"), events)
     }
 }

@@ -5,9 +5,11 @@ import dev.kore.agentruntime.work.WorkStatus
 import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.BasicFileAttributes
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -27,17 +29,44 @@ class ConsentLedger(
 
     @Synchronized
     fun stop() {
-        if (Files.exists(stopFile)) return
-        durably(stopFile, mapper.writeValueAsBytes(mapOf("number" to consent.number, "stoppedAt" to clock.instant().toString())))
+        if (!stopFileExists()) {
+            durably(stopFile, mapper.writeValueAsBytes(mapOf("number" to consent.number, "stoppedAt" to clock.instant().toString())))
+        }
+        val before = if (Files.exists(file)) read() else Count(0, emptyMap(), emptyList())
+        if (!before.stopped) write(before.copy(stopped = true))
     }
 
     @Synchronized
     fun requireRunning() {
-        if (Files.exists(stopFile)) throw ConsentStopped(consent.number)
+        if (stopFileExists()) throw ConsentStopped(consent.number)
+        if (Files.exists(file) && read().stopped) throw ConsentStopped(consent.number)
+    }
+
+    private fun stopFileExists(): Boolean =
+        try {
+            if (Files.exists(directory) && !Files.isDirectory(directory)) throw ConsentStopUnreadable(consent.number, stopFile)
+            Files.readAttributes(stopFile, BasicFileAttributes::class.java)
+            true
+        } catch (missing: NoSuchFileException) {
+            false
+        } catch (unreadable: IOException) {
+            throw ConsentStopUnreadable(consent.number, stopFile)
+        }
+
+    @Synchronized
+    fun holds(ticket: Int): Boolean {
+        if (!Files.exists(file)) return false
+        return read().requests.values.contains(ticket)
     }
 
     @Synchronized
-    fun give(requestId: String, ticket: Int, work: (beforeStart: () -> Unit) -> WorkStatus): WorkStatus {
+    fun give(
+        requestId: String,
+        client: String,
+        ticket: Int,
+        sha256: String,
+        work: (beforeStart: () -> Unit) -> WorkStatus,
+    ): WorkStatus {
         requireRunning()
         val now = clock.instant()
         if (now.isBefore(consent.start)) throw ConsentNotStarted(consent.number, consent.start)
@@ -45,13 +74,14 @@ class ConsentLedger(
         val before = load(now)
         val known = before.requests[requestId]
         if (known != null && known != ticket) throw RequestIdUsed(requestId, known)
-        val isNew = ticket !in before.requests.values
+        val isNew = known == null
         if (isNew && before.count >= consent.maxTickets) throw TicketLimit(consent.number, consent.maxTickets)
         var charged = false
         try {
             return work {
                 if (isNew && !charged) {
-                    write(Count(before.count + 1, before.requests + (requestId to ticket)))
+                    val give = Give(requestId, ticket, client, sha256, now.toString())
+                    write(Count(before.count + 1, before.requests + (requestId to ticket), before.gives + give))
                     charged = true
                 }
             }
@@ -64,8 +94,12 @@ class ConsentLedger(
     private fun load(now: Instant): Count {
         if (!Files.exists(file)) {
             if (!now.isBefore(consent.start.plus(FIRST_WINDOW))) throw CountMissing(consent.number)
-            return Count(0, emptyMap()).also(::write)
+            return Count(0, emptyMap(), emptyList()).also(::write)
         }
+        return read()
+    }
+
+    private fun read(): Count {
         val text = try {
             Files.readString(file)
         } catch (unreadable: IOException) {
@@ -83,15 +117,42 @@ class ConsentLedger(
         }
         val count = node.path("count")
         val requests = node.path("requests")
+        val gives = node.path("gives")
         val ours = node.path("number").asInt() == consent.number
-        if (!ours || !count.isInt || count.asInt() < 0 || !requests.isObject) {
+        if (!ours || !count.isInt || count.asInt() < 0 || !requests.isObject || !gives.isArray) {
             throw CountUnreadable(consent.number, file, "does not hold the count of this consent")
         }
-        return Count(count.asInt(), requests.properties().associate { (id, ticket) -> id to ticket.asInt() })
+        return Count(
+            count = count.asInt(),
+            stopped = node.path("stopped").asBoolean(false),
+            requests = requests.properties().associate { (id, ticket) -> id to ticket.asInt() },
+            gives = gives.values().map { give ->
+                Give(
+                    requestId = give.path("requestId").asString(),
+                    ticket = give.path("ticket").asInt(),
+                    client = give.path("client").asString(),
+                    sha256 = give.path("sha256").asString(),
+                    at = give.path("at").asString(),
+                )
+            },
+        )
     }
 
     private fun write(count: Count) {
-        durably(file, mapper.writeValueAsBytes(mapOf("number" to consent.number, "count" to count.count, "requests" to count.requests)))
+        durably(
+            file,
+            mapper.writeValueAsBytes(
+                mapOf(
+                    "number" to consent.number,
+                    "count" to count.count,
+                    "stopped" to count.stopped,
+                    "requests" to count.requests,
+                    "gives" to count.gives.map {
+                        mapOf("requestId" to it.requestId, "ticket" to it.ticket, "client" to it.client, "sha256" to it.sha256, "at" to it.at)
+                    },
+                ),
+            ),
+        )
     }
 
     private fun durably(target: Path, bytes: ByteArray) {
@@ -103,5 +164,7 @@ class ConsentLedger(
         FileChannel.open(directory, StandardOpenOption.READ).use { it.force(true) }
     }
 
-    private data class Count(val count: Int, val requests: Map<String, Int>)
+    private data class Count(val count: Int, val requests: Map<String, Int>, val gives: List<Give>, val stopped: Boolean = false)
+
+    private data class Give(val requestId: String, val ticket: Int, val client: String, val sha256: String, val at: String)
 }

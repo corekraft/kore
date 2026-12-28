@@ -111,7 +111,7 @@ The call can only stop. No call makes, widens, extends or restarts a consent. A 
 
 The stop takes effect at the next call. From then on agent-runtime refuses every call of each Lanes client under that number, also with a token that is still valid.
 
-The service keeps the stop in the same file as the count of that number. A stop makes the file when it does not exist. The service writes and syncs the stop before it answers stopped. An unreadable file refuses. A restart keeps the stop.
+The service keeps the stop in its own file, `<number>.stop.json`, and also marks it in the count file of that number as `stopped`. The service writes and syncs the stop file first, then sets the mark, and it makes the count file when that file is missing. The service writes and syncs the stop before it answers stopped. A stop refuses every call of each Lanes client under that number: the give, the state and the result. Each call refuses while either the stop file or the mark stands, so a lost stop file alone does not open the consent again, and a lost mark alone does not either. A file that cannot be checked refuses each call. A restart keeps the stop.
 
 The call needs no merge. It needs a token of the person. With Keycloak down, the person gets no new token. Then only a token that the person still holds works, for at most 5 minutes, and only while the service can check it.
 
@@ -129,7 +129,7 @@ The console step alone does not hold. The provider of the platform checks each c
 
 Keycloak gives no new token while the client is off, and an old token lives 5 minutes at most. The console step is a recorded exception to one owner for each resource. The reason: it works in about a minute and needs no merge.
 
-The flag `agent-runtime.ticket-work-lanes` controls the calls of Lanes. It is off. With this flag off, agent-runtime refuses each call of Lanes. The flag `agent-runtime.ticket-work` stops all ticket work. owner-main lets the flag on in kore-nonprod, on the yes of the owner of 2026-12-27. Each other environment needs a new yes of the owner.
+The flag `agent-runtime.ticket-work-lanes` controls the calls of Lanes. It is off. With this flag off, agent-runtime refuses each call of Lanes. The flag `agent-runtime.ticket-work` stops all ticket work. owner-main lets the flag on in kore-nonprod, on the yes of the owner of 2026-12-27. Each other environment needs a new yes of the owner. Outside kore-local the flag stays off until both later steps, the check of who set the queue label and "end not after the sign-in end", are in the code, each with a test.
 
 ### What the service writes
 
@@ -190,6 +190,8 @@ The flag goes on only when each of these holds:
 - A test gives with two clients under one number, and agent-runtime refuses the 26th give, whichever client calls.
 - A test shows that agent-runtime refuses a client that the consent does not name.
 - A test shows that after the stop agent-runtime refuses both clients.
+- The later step "the check of who set the queue label" is in the code, with a test. Until then, the queue label is not checked for its setter.
+- The later step "end not after the sign-in end" is in the code, with a test. Until then, a consent can end after the sign-in of the person in the agent sandbox that it names.
 - A live run on kore-local shows that agent-runtime refuses the 26th give.
 - A live run on kore-local shows the stop: after it, agent-runtime refuses a give with a token from before the stop.
 - One test turned the Keycloak client of each Lanes client off.

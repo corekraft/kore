@@ -14,6 +14,7 @@ import dev.kore.agentruntime.work.WorkBusy
 import dev.kore.agentruntime.work.WorkFilesRefused
 import dev.kore.agentruntime.work.WorkTicketTaken
 import dev.kore.agentruntime.work.WorkNoResult
+import dev.kore.agentruntime.work.WorkNotHeld
 import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkRecordUnreadable
 import dev.kore.agentruntime.work.WorkRefusal
@@ -195,7 +196,7 @@ class ApiErrors {
 
     @ExceptionHandler
     fun consentRefused(error: ConsentRefused): ResponseEntity<ApiError> =
-        refuse(HttpStatus.FORBIDDEN, "CONSENT_REFUSED", error, emptyMap())
+        refuse(HttpStatus.FORBIDDEN, error.code, error, emptyMap())
 
     @ExceptionHandler
     fun notTheHolder(error: NotTheHolder): ResponseEntity<ApiError> =
@@ -409,6 +410,10 @@ class ApiErrors {
     @ExceptionHandler
     fun workNotStarted(error: WorkNotStarted): ResponseEntity<ApiError> =
         refuse(HttpStatus.NOT_FOUND, "WORK_NOT_STARTED", error, emptyMap(), message = WORK_NOT_STARTED_NEXT)
+
+    @ExceptionHandler
+    fun workNotHeld(error: WorkNotHeld): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_NOT_HELD", error, emptyMap())
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(

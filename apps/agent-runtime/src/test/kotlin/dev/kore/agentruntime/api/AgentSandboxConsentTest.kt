@@ -4,21 +4,26 @@ import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.consent.Consent
 import dev.kore.agentruntime.consent.ConsentLedger
 import dev.kore.agentruntime.consent.ConsentWork
-import dev.kore.agentruntime.flags.CONSENT
 import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.flags.TICKET_WORK_LANES
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.work.TicketSource
 import dev.kore.agentruntime.work.TicketWork
+import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkState
 import dev.kore.agentruntime.work.WorkStatus
+import java.nio.file.Files
 import java.nio.file.Path
+import java.security.MessageDigest
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.HexFormat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -36,10 +41,17 @@ private const val OTHER_CLIENT = "agent-other-lane"
 private const val PERSON_CLIENT = "kore-terminal"
 private const val PERSON = "made-up-person"
 private const val SANDBOX = "sbx-1"
+private const val QUEUE = "made-up-queue"
+private const val TITLE = "Add a note"
+private const val BODY = "Write the note."
 private val opens: Instant = Instant.parse("2027-01-10T09:00:00Z")
 private val person = PersonValues(PERSON_CLIENT, PERSON)
-private val consentOn = FlagSource { flag, _ -> flag in setOf(SANDBOX_API, CREDENTIAL_FILTER, TICKET_WORK, CONSENT) }
+private val consentOn = FlagSource { flag, _ -> flag in setOf(SANDBOX_API, CREDENTIAL_FILTER, TICKET_WORK, TICKET_WORK_LANES) }
 private val consentOff = FlagSource { flag, _ -> flag in setOf(SANDBOX_API, CREDENTIAL_FILTER, TICKET_WORK) }
+
+private fun sha256Of(text: String): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))
+
+private val SUM = sha256Of("$TITLE\n$BODY")
 
 private class ConsentClock(var now: Instant) : Clock() {
     override fun getZone(): ZoneId = ZoneOffset.UTC
@@ -49,24 +61,31 @@ private class ConsentClock(var now: Instant) : Clock() {
     override fun instant(): Instant = now
 }
 
-private class Gives : TicketWork {
+private class Gives(private val labels: List<String> = listOf(QUEUE)) : TicketWork {
     val given = mutableSetOf<Int>()
+    private var current: Int? = null
 
     override fun call(
         sandbox: String,
         ticket: Int,
         files: Boolean,
         furtherTickets: Boolean,
+        admit: (TicketSource) -> Unit,
         beforeStart: () -> Unit,
     ): WorkStatus {
+        admit(TicketSource(TITLE, BODY, "a".repeat(40), ByteArray(0), labels))
         beforeStart()
         given += ticket
+        current = ticket
         return WorkStatus(ticket, WorkState.WORKING, null, null)
     }
 
-    override fun resultBytes(sandbox: String): ByteArray = """{"ticket": 1234}""".toByteArray()
+    override fun resultBytes(sandbox: String): ByteArray =
+        """{"ticket": ${current ?: throw WorkNotStarted()}}""".toByteArray()
 
     override fun state(sandbox: String, ticket: Int): WorkStatus = WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
+
+    override fun currentTicket(sandbox: String): Int? = current
 }
 
 private fun consentFor(
@@ -81,6 +100,7 @@ private fun consentFor(
         person = person,
         sandbox = SANDBOX,
         clients = clients,
+        queue = QUEUE,
         start = opens,
         end = end,
         maxTickets = 25,
@@ -93,9 +113,23 @@ private fun clientToken(client: String = CLIENT) = token { claim("azp", client) 
 private fun Api.personSandbox(): String =
     service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", PERSON, false, signIn = true)).id
 
-private fun Api.give(token: String, id: String, ticket: Int, key: String): ResultActions =
+private fun Api.give(token: String, id: String, ticket: Int, key: String, sum: String = SUM): ResultActions =
     mvc.perform(
         post("$ROUTE/$id/work").header("Authorization", "Bearer $token")
+            .header("Idempotency-Key", key)
+            .contentType(MediaType.APPLICATION_JSON).content("""{"ticket": $ticket, "sha256": "$sum"}"""),
+    )
+
+private fun Api.giveWithoutSum(token: String, id: String, ticket: Int, key: String): ResultActions =
+    mvc.perform(
+        post("$ROUTE/$id/work").header("Authorization", "Bearer $token")
+            .header("Idempotency-Key", key)
+            .contentType(MediaType.APPLICATION_JSON).content("""{"ticket": $ticket}"""),
+    )
+
+private fun Api.givePerson(who: String, id: String, ticket: Int, key: String): ResultActions =
+    mvc.perform(
+        post("$ROUTE/$id/work").header("Authorization", "Bearer ${personToken(who)}")
             .header("Idempotency-Key", key)
             .contentType(MediaType.APPLICATION_JSON).content("""{"ticket": $ticket}"""),
     )
@@ -118,6 +152,9 @@ private fun Api.stop(token: String, number: Int): ResultActions =
 private fun ResultActions.refusedByConsent(): ResultActions =
     andExpect(status().isForbidden).andExpect(jsonPath("$.code").value("CONSENT_REFUSED"))
 
+private fun ResultActions.refusedWith(code: String): ResultActions =
+    andExpect(status().isForbidden).andExpect(jsonPath("$.code").value(code))
+
 class AgentSandboxConsentTest {
     @TempDir
     lateinit var volume: Path
@@ -134,36 +171,78 @@ class AgentSandboxConsentTest {
     }
 
     @Test
-    fun `the service refuses a client that the consent does not name, on each of the three calls`() {
+    fun `the service refuses a client that the consent does not name, on each of the three calls, and gives nothing`() {
         val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
-        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+        val gives = Gives()
+        withRealm(person = person, ticketFlags = consentOn, tickets = gives, consent = consentFor(volume, clock)) {
             val id = personSandbox()
-            give(clientToken(OTHER_CLIENT), id, 1234, "key-1").andExpect(status().is4xxClientError)
-            state(clientToken(OTHER_CLIENT), id, 1234).andExpect(status().is4xxClientError)
-            result(clientToken(OTHER_CLIENT), id).andExpect(status().is4xxClientError)
+            give(clientToken(OTHER_CLIENT), id, 1234, "key-1").refusedByConsent()
+            state(clientToken(OTHER_CLIENT), id, 1234).refusedByConsent()
+            result(clientToken(OTHER_CLIENT), id).refusedByConsent()
+            assertEquals(emptySet<Int>(), gives.given)
         }
     }
 
     @Test
-    fun `the service refuses a sandbox that the consent does not name`() {
+    fun `the service refuses a sandbox that the consent does not name, on each of the three calls`() {
         val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
-        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+        val gives = Gives()
+        withRealm(person = person, ticketFlags = consentOn, tickets = gives, consent = consentFor(volume, clock)) {
             personSandbox()
             give(clientToken(), "sbx-9", 1234, "key-1").refusedByConsent()
+            state(clientToken(), "sbx-9", 1234).refusedByConsent()
+            result(clientToken(), "sbx-9").refusedByConsent()
+            assertEquals(emptySet<Int>(), gives.given)
         }
     }
 
     @Test
-    fun `the service refuses a sandbox of another person`() {
+    fun `the service refuses a sandbox of another person, on each of the three calls, and gives nothing`() {
         val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        val gives = Gives()
         withRealm(
             person = person,
             ticketFlags = consentOn,
-            tickets = Gives(),
+            tickets = gives,
             consent = consentFor(volume, clock, person = "someone-else"),
         ) {
             val id = personSandbox()
             give(clientToken(), id, 1234, "key-1").refusedByConsent()
+            state(clientToken(), id, 1234).refusedByConsent()
+            result(clientToken(), id).refusedByConsent()
+            assertEquals(emptySet<Int>(), gives.given)
+        }
+    }
+
+    @Test
+    fun `the service refuses a state and a result of a ticket that the person gave, with no consent give`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        val gives = Gives()
+        withRealm(person = person, ticketFlags = consentOn, tickets = gives, consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            givePerson(PERSON, id, 999, "key-person").andExpect(status().isOk)
+            state(clientToken(), id, 999).refusedByConsent()
+            result(clientToken(), id).refusedByConsent()
+        }
+    }
+
+    @Test
+    fun `the service refuses a state of a ticket that the consent never gave`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            give(clientToken(), id, 1234, "key-1").andExpect(status().isOk)
+            state(clientToken(), id, 4321).refusedByConsent()
+        }
+    }
+
+    @Test
+    fun `the service refuses the state and the result with the flag off`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        withRealm(person = person, ticketFlags = consentOff, tickets = Gives(), consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            state(clientToken(), id, 1234).refusedByConsent()
+            result(clientToken(), id).refusedByConsent()
         }
     }
 
@@ -202,14 +281,64 @@ class AgentSandboxConsentTest {
     }
 
     @Test
-    fun `the service refuses a give before the start time and after the end time`() {
+    fun `a new request id for a ticket that is already given counts again`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        val gives = Gives()
+        withRealm(person = person, ticketFlags = consentOn, tickets = gives, consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            give(clientToken(), id, 1, "key-1").andExpect(status().isOk)
+            give(clientToken(), id, 1, "key-1-again").andExpect(status().isOk)
+            (2..24).forEach { ticket -> give(clientToken(), id, ticket, "key-$ticket").andExpect(status().isOk) }
+            give(clientToken(), id, 25, "key-25").refusedByConsent()
+        }
+    }
+
+    @Test
+    fun `the service refuses a give before the start time and after the end time, and gives nothing`() {
         val clock = ConsentClock(opens.minusSeconds(1))
-        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+        val gives = Gives()
+        withRealm(person = person, ticketFlags = consentOn, tickets = gives, consent = consentFor(volume, clock)) {
             val id = personSandbox()
             give(clientToken(), id, 1234, "key-1").refusedByConsent()
 
             clock.now = opens.plus(Duration.ofHours(24))
             give(clientToken(), id, 1234, "key-2").refusedByConsent()
+            assertEquals(emptySet<Int>(), gives.given)
+        }
+    }
+
+    @Test
+    fun `a give of a ticket with no label of the queue is refused with TICKET_NOT_IN_QUEUE, and gives nothing`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        val gives = Gives(labels = listOf("made-up-other"))
+        withRealm(person = person, ticketFlags = consentOn, tickets = gives, consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            give(clientToken(), id, 1234, "key-1").refusedWith("TICKET_NOT_IN_QUEUE")
+            assertEquals(emptySet<Int>(), gives.given)
+        }
+    }
+
+    @Test
+    fun `a give whose sum differs from the text of the ticket is refused with TICKET_TEXT_CHANGED, and gives nothing`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        val gives = Gives()
+        withRealm(person = person, ticketFlags = consentOn, tickets = gives, consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            give(clientToken(), id, 1234, "key-1", sum = sha256Of("the text before the pick")).refusedWith("TICKET_TEXT_CHANGED")
+            assertEquals(emptySet<Int>(), gives.given)
+        }
+    }
+
+    @Test
+    fun `a give with no sum is refused with FIELD_INVALID, and gives nothing`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        val gives = Gives()
+        withRealm(person = person, ticketFlags = consentOn, tickets = gives, consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            giveWithoutSum(clientToken(), id, 1234, "key-1")
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.code").value("FIELD_INVALID"))
+            assertEquals(emptySet<Int>(), gives.given)
         }
     }
 
@@ -240,12 +369,24 @@ class AgentSandboxConsentTest {
     }
 
     @Test
-    fun `only the person of the consent can stop it`() {
+    fun `only the person of the consent can stop it, and a refused stop leaves the consent running`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            stop(clientToken(), 1).refusedByConsent()
+            stop(personToken("someone-else"), 1).refusedWith("PERSON_REFUSED")
+            give(clientToken(), id, 1, "key-1").andExpect(status().isOk)
+        }
+    }
+
+    @Test
+    fun `a stop with no token is answered CALLER_UNKNOWN, not CONSENT_REFUSED`() {
         val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
         withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
             personSandbox()
-            stop(clientToken(), 1).refusedByConsent()
-            stop(personToken("someone-else"), 1).andExpect(status().is4xxClientError)
+            mvc.perform(post("$CONSENTS/1/stop"))
+                .andExpect(status().isUnauthorized)
+                .andExpect(jsonPath("$.code").value("CALLER_UNKNOWN"))
         }
     }
 
@@ -260,15 +401,45 @@ class AgentSandboxConsentTest {
     }
 
     @Test
-    fun `with no consent configured, or with the flag off, the service refuses the client`() {
+    fun `a stop with the stop file alone refuses each call of the client, the give, the state and the result`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            give(clientToken(), id, 1234, "key-1").andExpect(status().isOk)
+            stop(personToken(PERSON), 1).andExpect(status().isOk)
+            Files.writeString(
+                volume.resolve("consent/1.count.json"),
+                """{"number":1,"count":1,"stopped":false,"requests":{"key-1":1234},"gives":[]}""",
+            )
+
+            give(clientToken(), id, 2, "key-2").refusedByConsent()
+            state(clientToken(), id, 1234).refusedByConsent()
+            result(clientToken(), id).refusedByConsent()
+        }
+    }
+
+    @Test
+    fun `a stop with the count mark alone refuses each call of the client, the give, the state and the result`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            give(clientToken(), id, 1234, "key-1").andExpect(status().isOk)
+            stop(personToken(PERSON), 1).andExpect(status().isOk)
+            Files.delete(volume.resolve("consent/1.stop.json"))
+
+            give(clientToken(), id, 2, "key-2").refusedByConsent()
+            state(clientToken(), id, 1234).refusedByConsent()
+            result(clientToken(), id).refusedByConsent()
+        }
+    }
+
+    @Test
+    fun `with no consent configured, a client that does not hold the sandbox cannot see it, as before the consent`() {
         withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = null) {
             val id = personSandbox()
-            give(clientToken(), id, 1234, "key-1").andExpect(status().is4xxClientError)
-        }
-        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
-        withRealm(person = person, ticketFlags = consentOff, tickets = Gives(), consent = consentFor(volume, clock)) {
-            val id = personSandbox()
-            give(clientToken(), id, 1234, "key-1").refusedByConsent()
+            give(clientToken(), id, 1234, "key-1")
+                .andExpect(status().isNotFound)
+                .andExpect(jsonPath("$.code").value("SANDBOX_NOT_FOUND"))
         }
     }
 }

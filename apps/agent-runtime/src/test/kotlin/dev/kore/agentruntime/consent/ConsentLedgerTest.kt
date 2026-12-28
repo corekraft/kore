@@ -12,7 +12,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import tools.jackson.databind.json.JsonMapper
@@ -23,10 +25,13 @@ private val consent = Consent(
     person = "made-up-person",
     sandbox = "sbx-1",
     clients = setOf("agent-nonprod-lane"),
+    queue = "made-up-queue",
     start = start,
     end = start.plus(Duration.ofHours(24)),
     maxTickets = 25,
 )
+private const val CLIENT = "agent-nonprod-lane"
+private const val SHA = "0000000000000000000000000000000000000000000000000000000000000000"
 
 private class MovingClock(var now: Instant) : Clock() {
     override fun getZone(): ZoneId = ZoneOffset.UTC
@@ -44,13 +49,14 @@ class ConsentLedgerTest {
 
     private val clock = MovingClock(start.plus(Duration.ofMinutes(10)))
     private val file get() = directory.resolve("1.count.json")
+    private val json = JsonMapper.builder().build()
 
-    private fun ledger() = ConsentLedger(directory, consent, clock)
+    private fun ledger(folder: Path = directory) = ConsentLedger(folder, consent, clock)
 
-    private fun countOnDisk(): Int = JsonMapper.builder().build().readTree(Files.readString(file)).path("count").asInt()
+    private fun countOnDisk(): Int = json.readTree(Files.readString(file)).path("count").asInt()
 
-    private fun give(requestId: String, ticket: Int) =
-        ledger().give(requestId, ticket) { hook -> hook(); answered(ticket) }
+    private fun give(requestId: String, ticket: Int, client: String = CLIENT) =
+        ledger().give(requestId, client, ticket, SHA) { hook -> hook(); answered(ticket) }
 
     @Test
     fun `makes the count file in the first 60 minutes after the start, and counts each give once`() {
@@ -103,6 +109,14 @@ class ConsentLedgerTest {
     }
 
     @Test
+    fun `counts a new request id for a ticket that is already counted, so a new give of the same ticket counts again`() {
+        give("req-1", 1234)
+        give("req-2", 1234)
+
+        assertEquals(2, countOnDisk())
+    }
+
+    @Test
     fun `refuses a request id that is already used for another ticket`() {
         give("req-1", 1234)
 
@@ -112,7 +126,7 @@ class ConsentLedgerTest {
     @Test
     fun `writes the count before the give goes on to the sandbox`() {
         var seenByTheSandbox = -1
-        ledger().give("req-1", 1234) { hook ->
+        ledger().give("req-1", CLIENT, 1234, SHA) { hook ->
             hook()
             seenByTheSandbox = countOnDisk()
             answered(1234)
@@ -124,7 +138,7 @@ class ConsentLedgerTest {
     @Test
     fun `takes the count back when the sandbox refuses the give before it starts`() {
         assertThrows(WorkRefused::class.java) {
-            ledger().give("req-1", 1234) { hook ->
+            ledger().give("req-1", CLIENT, 1234, SHA) { hook ->
                 hook()
                 throw WorkRefused(WorkRefusal.RELAY_NOT_STARTED)
             }
@@ -147,11 +161,72 @@ class ConsentLedgerTest {
     }
 
     @Test
+    fun `records each accepted give with its request id, ticket, client and sum`() {
+        give("req-1", 1234, client = CLIENT)
+
+        val gives = json.readTree(Files.readString(file)).path("gives")
+        assertEquals(1, gives.size())
+        assertEquals("req-1", gives[0].path("requestId").asString())
+        assertEquals(1234, gives[0].path("ticket").asInt())
+        assertEquals(CLIENT, gives[0].path("client").asString())
+        assertEquals(SHA, gives[0].path("sha256").asString())
+    }
+
+    @Test
+    fun `holds a ticket that a give of this consent counted, and no other`() {
+        give("req-1", 1234)
+
+        assertTrue(ledger().holds(1234))
+        assertFalse(ledger().holds(1235))
+    }
+
+    @Test
+    fun `holds no ticket and makes no count file when the consent has not counted a give yet`() {
+        assertFalse(ledger().holds(1234))
+        assertFalse(Files.exists(file), "Reading the holds made a count file.")
+    }
+
+    @Test
     fun `refuses each give after the stop, and a new ledger reads the stop from the volume`() {
         give("req-1", 1234)
         ledger().stop()
 
         assertThrows(ConsentStopped::class.java) { give("req-2", 1235) }
         assertThrows(ConsentStopped::class.java) { ledger().requireRunning() }
+    }
+
+    @Test
+    fun `a lost stop file alone does not open the consent again, because the count file keeps the stop`() {
+        give("req-1", 1234)
+        ledger().stop()
+        Files.delete(directory.resolve("1.stop.json"))
+
+        assertThrows(ConsentStopped::class.java) { give("req-2", 1235) }
+        assertThrows(ConsentStopped::class.java) { ledger().requireRunning() }
+    }
+
+    @Test
+    fun `a stop with no count file works, the stop makes the count file marked as stopped, and each give is refused`() {
+        ledger().stop()
+
+        assertTrue(json.readTree(Files.readString(file)).path("stopped").asBoolean(false), "The count file does not hold the stop.")
+        assertThrows(ConsentStopped::class.java) { give("req-1", 1234) }
+    }
+
+    @Test
+    fun `a stop whose count mark cannot be written still leaves the stop file first, so each call refuses`() {
+        Files.createDirectory(file)
+
+        assertThrows(CountUnreadable::class.java) { ledger().stop() }
+        assertTrue(Files.exists(directory.resolve("1.stop.json")), "The stop file was not written before the count mark.")
+        assertThrows(ConsentStopped::class.java) { ledger().requireRunning() }
+    }
+
+    @Test
+    fun `refuses each give when the stop file cannot be checked, and names the file`() {
+        val blocked = directory.resolve("blocked")
+        Files.writeString(blocked, "made-up text")
+
+        assertThrows(ConsentStopUnreadable::class.java) { ledger(blocked).requireRunning() }
     }
 }

@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.consent
 
+import dev.kore.agentruntime.work.TicketSource
 import dev.kore.agentruntime.work.WorkStatus
 
 class ConsentWork(
@@ -18,15 +19,26 @@ class ConsentWork(
     }
 
     fun requireHolder(id: String, holder: String?) {
+        if (holder == null) {
+            throw ConsentRefused(
+                "The agent sandbox $id is not held by the person of the consent ${consent.number}, because no person holds it now. " +
+                    "Sign in to this agent sandbox as the person of the consent, then send the call again.",
+            )
+        }
         if (holder != consent.person) {
             throw ConsentRefused(
                 "The agent sandbox $id is held by another person, not by the person of the consent ${consent.number}. " +
-                    "Only the person who gave the consent can have the sandbox that it names.",
+                    "Sign in to this agent sandbox as the person of the consent, then send the call again.",
             )
         }
     }
 
     fun requireRunning() = ledger.requireRunning()
+
+    fun requireGiven(ticket: Int) {
+        ledger.requireRunning()
+        if (!ledger.holds(ticket)) throw TicketNotGivenUnderConsent(consent.number, ticket)
+    }
 
     fun stop(number: Int) {
         if (number != consent.number) {
@@ -38,6 +50,18 @@ class ConsentWork(
         ledger.stop()
     }
 
-    fun give(requestId: String, ticket: Int, work: (beforeStart: () -> Unit) -> WorkStatus): WorkStatus =
-        ledger.give(requestId, ticket, work)
+    fun give(
+        requestId: String,
+        client: String,
+        ticket: Int,
+        sha256: String,
+        work: (beforeStart: () -> Unit, admit: (TicketSource) -> Unit) -> WorkStatus,
+    ): WorkStatus = ledger.give(requestId, client, ticket, sha256) { beforeStart ->
+        work(beforeStart) { source -> requireAdmitted(ticket, source, sha256) }
+    }
+
+    private fun requireAdmitted(ticket: Int, source: TicketSource, sha256: String) {
+        if (consent.queue !in source.labels) throw TicketNotInQueue(consent.number, consent.queue, ticket)
+        if (source.textSha256() != sha256) throw TicketTextChanged(consent.number, ticket)
+    }
 }

@@ -6,16 +6,14 @@ import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.consent.ConsentOff
 import dev.kore.agentruntime.consent.ConsentWork
 import dev.kore.agentruntime.consent.NotAClient
-import dev.kore.agentruntime.flags.CONSENT
 import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.flags.TICKET_WORK_LANES
 import dev.kore.agentruntime.flags.TICKET_WORK_PATHS
 import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
-import dev.kore.agentruntime.work.SandboxRefusesWork
-import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.EndedSandbox
@@ -30,6 +28,9 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
+import dev.kore.agentruntime.work.SandboxRefusesWork
+import dev.kore.agentruntime.work.TicketWork
+import dev.kore.agentruntime.work.WorkNotStarted
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import java.time.Instant
@@ -120,6 +121,7 @@ private const val NO_FILTER =
 private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
 private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
+private val SHA256 = Regex("[0-9a-f]{64}")
 
 private fun HttpServletRequest.lists(header: String, token: String) =
     getHeaders(header).asSequence().flatMap { it.split(',') }.any { it.trim().equals(token, ignoreCase = true) }
@@ -289,6 +291,7 @@ class AgentSandboxController(
     ): WorkAnswer {
         namedClient(request)?.let { return giveUnderConsent(it, id, body, requestKey) }
         if (!isThePerson(request)) {
+            if (consent != null) throw NotAClient()
             val sandbox = requireHolder(id, request)
             service.requireUnmarked(sandbox)
             throw NotMarkedForAPerson(id)
@@ -319,6 +322,7 @@ class AgentSandboxController(
             "ticket",
             "The query parameter ticket is missing. Call GET /api/v1/agent-sandboxes/<id>/work?ticket=<number>, such as ?ticket=1234.",
         )
+        named.consent.requireGiven(number)
         val status = source.state(id, number)
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
@@ -331,6 +335,7 @@ class AgentSandboxController(
     ) {
         namedClient(request)?.let { return resultUnderConsent(it, id, response) }
         if (!isThePerson(request)) {
+            if (consent != null) throw NotAClient()
             val sandbox = requireHolder(id, request)
             service.requireUnmarked(sandbox)
             throw NotMarkedForAPerson(id)
@@ -360,7 +365,8 @@ class AgentSandboxController(
         requestKey: String?,
     ): WorkAnswer {
         requireConsentOn(named.client.suborg)
-        val ticket = ticketOf(body)
+        val ticket = ticketOf(body, extra = setOf("sha256"))
+        val sum = sumOf(body)
         val key = requestKey ?: throw FieldInvalid(
             REQUEST_KEY_HEADER,
             "The header $REQUEST_KEY_HEADER is missing. Send a new key for each new ticket, and the same key to repeat a give.",
@@ -369,9 +375,11 @@ class AgentSandboxController(
         if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
         if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
         val source = tickets ?: throw WorkOff()
-        val status = named.consent.give(key, ticket) { hook ->
-            service.countAsWork(id)
-            source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg), hook)
+        val status = named.consent.give(key, named.client.id, ticket, sum) { hook, admit ->
+            source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg), admit) {
+                hook()
+                service.countAsWork(id)
+            }
         }
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
@@ -381,6 +389,7 @@ class AgentSandboxController(
         val sandbox = namedSandbox(named.consent, id)
         if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
         val source = tickets ?: throw WorkOff()
+        named.consent.requireGiven(source.currentTicket(id) ?: throw WorkNotStarted())
         val result = source.resultBytes(id)
         response.contentType = "application/json"
         response.outputStream.write(result)
@@ -397,7 +406,7 @@ class AgentSandboxController(
     }
 
     private fun requireConsentOn(suborg: String) {
-        if (!runCatching { flags.isOn(CONSENT, suborg) }.getOrDefault(false)) throw ConsentOff()
+        if (!runCatching { flags.isOn(TICKET_WORK_LANES, suborg) }.getOrDefault(false)) throw ConsentOff()
     }
 
     private fun ticketWorkOn(suborg: String): Boolean =
@@ -409,11 +418,23 @@ class AgentSandboxController(
     private fun ticketRepeatOn(suborg: String): Boolean =
         runCatching { flags.isOn(TICKET_WORK_REPEAT, suborg) }.getOrDefault(false)
 
-    private fun ticketOf(body: Map<String, Any?>?): Int {
+    private fun sumOf(body: Map<String, Any?>?): String {
+        val sum = body?.get("sha256")
+        if (sum !is String || !SHA256.matches(sum)) {
+            throw FieldInvalid(
+                "sha256",
+                "The field sha256 is missing or not a lower-case hexadecimal SHA-256. Send the SHA-256 of the title, one newline " +
+                    "and the body of the ticket, such as {\"ticket\": 1234, \"sha256\": \"<64 lower-case hex characters>\"}.",
+            )
+        }
+        return sum
+    }
+
+    private fun ticketOf(body: Map<String, Any?>?, extra: Set<String> = emptySet()): Int {
         if (body == null) {
             throw FieldInvalid("body", "The body is missing. Send a JSON object with the field ticket, such as {\"ticket\": 1234}.")
         }
-        body.keys.firstOrNull { it != "ticket" }?.let { field ->
+        body.keys.firstOrNull { it != "ticket" && it !in extra }?.let { field ->
             throw FieldInvalid(
                 field,
                 "The body holds the field $field, which this route does not take. " +
