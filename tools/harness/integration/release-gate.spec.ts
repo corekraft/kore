@@ -58,7 +58,7 @@ it("leaves a green main releasing as before: release-please keeps its main gate,
   );
 });
 
-it("keeps the tag-run signing jobs off the integration job, since no tag run starts the tier", () => {
-  expect(jobKey("release", "needs")).toBeUndefined();
+it("signs a tag only after the secrets API image build, with that one need written as one string, and never waits for the integration job", () => {
+  expect(jobKey("release", "needs")).toBe("build-secrets-api-image");
   expect(jobKey("release", "if")).toBe("github.ref_type == 'tag'");
 });

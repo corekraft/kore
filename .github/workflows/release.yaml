@@ -112,6 +112,7 @@ jobs:
         run: .github/scripts/release-tag-guard.sh
 
   release:
+    needs: build-secrets-api-image
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -122,6 +123,7 @@ jobs:
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       IMAGE: ghcr.io/corekraft/kore/reference
+      IMAGE_NAMESPACE: ghcr.io/corekraft/kore
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${{ github.ref_name }}
       TAG: ${{ github.ref_name }}
@@ -132,7 +134,7 @@ jobs:
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
-          install_args: cosign
+          install_args: cosign crane
           cache: false
       - name: Install Gradle
         run: mise install gradle
@@ -442,6 +444,185 @@ jobs:
           name: kore-uptime-publisher-image.lock.json
           path: kore-uptime-publisher-image.lock.json
           if-no-files-found: error
+      - name: Set the scan folder for every later step
+        run: |
+          echo "SCAN_DIR=${{ runner.temp }}/image-scan" >> "$GITHUB_ENV"
+      - name: Refuse a release that already holds the lock file
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! listing="$(gh release view "$TAG" --json assets --jq '.assets[].name' 2> "$RUNNER_TEMP/release.err")"; then
+            cat "$RUNNER_TEMP/release.err" >&2
+            echo "the release job cannot read the assets of release $TAG, so nothing is pushed. Check that the release exists and that GITHUB_TOKEN can read it, then rerun the failed jobs, not all jobs." >&2
+            exit 1
+          fi
+          if grep -qx secrets-api-image.lock.json <<< "$listing"; then
+            echo "release $TAG already holds secrets-api-image.lock.json, so nothing is pushed: a second run would move the tag of an earlier image. Release a new tag to ship a new image." >&2
+            exit 1
+          fi
+      - name: Download the scanned image files from the build job
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: secrets-api-image-files
+          path: ${{ runner.temp }}/image-scan
+      - name: Refuse a registry tag that names another digest, or gives no clear answer
+        run: |
+          set -euo pipefail
+          : > "$SCAN_DIR/present.txt"
+          while read -r -u 3 entry; do
+            name="$(jq -r .name <<< "$entry")"
+            file="$SCAN_DIR/$name.tar"
+            ref="$IMAGE_NAMESPACE/$name"
+            err="$RUNNER_TEMP/$name.tag.err"
+            if existing="$(mise exec -- crane digest "$ref:$TAG" 2> "$err")"; then
+              saved="$(mise exec -- crane digest --tarball "$file")"
+              if [[ "$existing" != "$saved" ]]; then
+                echo "$name: $ref:$TAG already names $existing, not the digest $saved of the scanned image file, so nothing is pushed: a second run would move the tag of an earlier image. Release a new tag to ship a new image." >&2
+                exit 1
+              fi
+              echo "$name" >> "$SCAN_DIR/present.txt"
+            elif ! grep -qE '(MANIFEST_UNKNOWN|NAME_UNKNOWN):' "$err"; then
+              cat "$err" >&2
+              echo "$name: could not read $ref:$TAG from the registry, so nothing is pushed. Check the registry login for ghcr.io and that this job holds packages: write, then rerun the failed jobs, not all jobs." >&2
+              exit 1
+            fi
+          done 3< "$SCAN_DIR/images.ndjson"
+      - name: Refuse an image file that the scan did not pass
+        run: |
+          set -euo pipefail
+          while read -r -u 3 entry; do
+            name="$(jq -r .name <<< "$entry")"
+            file="$SCAN_DIR/$name.tar"
+            sum="$(sha256sum "$file" | cut -d ' ' -f 1)"
+            if ! grep -qxF "$name $sum" "$SCAN_DIR/scanned"; then
+              echo "$name: the scan did not pass the image file (sha256 $sum), so nothing is pushed, signed or locked. Release a new tag." >&2
+              exit 1
+            fi
+          done 3< "$SCAN_DIR/images.ndjson"
+      - name: Push each scanned image file with crane
+        run: |
+          set -euo pipefail
+          : > "$SCAN_DIR/pushed.ndjson"
+          while read -r -u 3 entry; do
+            name="$(jq -r .name <<< "$entry")"
+            file="$SCAN_DIR/$name.tar"
+            ref="$IMAGE_NAMESPACE/$name"
+            saved="$(mise exec -- crane digest --tarball "$file")"
+            if ! grep -qxF "$name" "$SCAN_DIR/present.txt"; then
+              mise exec -- crane push "$file" "$ref:$TAG"
+            fi
+            pushed="$(mise exec -- crane digest "$ref:$TAG")"
+            if [[ "$pushed" != "$saved" ]]; then
+              echo "$name: the registry holds $pushed, not the digest $saved of the scanned image file, so nothing is signed or locked. Release a new tag to ship a new image." >&2
+              exit 1
+            fi
+            jq -cn --arg name "$name" --arg image "$ref" --arg digest "$pushed" \
+              '{name: $name, image: $image, digest: $digest}' >> "$SCAN_DIR/pushed.ndjson"
+          done 3< "$SCAN_DIR/images.ndjson"
+      - name: Sign each digest
+        run: |
+          set -euo pipefail
+          while read -r -u 3 entry; do
+            image="$(jq -r .image <<< "$entry")"
+            digest="$(jq -r .digest <<< "$entry")"
+            mise exec -- cosign sign --yes "${image}@${digest}"
+          done 3< "$SCAN_DIR/pushed.ndjson"
+      - name: Verify each signature against the exact identity
+        run: |
+          set -euo pipefail
+          while read -r -u 3 entry; do
+            image="$(jq -r .image <<< "$entry")"
+            digest="$(jq -r .digest <<< "$entry")"
+            mise exec -- cosign verify \
+              --certificate-identity "$IDENTITY" \
+              --certificate-oidc-issuer "$ISSUER" \
+              "${image}@${digest}"
+          done 3< "$SCAN_DIR/pushed.ndjson"
+      - name: Write the image lock, with one entry for each image
+        run: |
+          set -euo pipefail
+          jq -s --arg signer "$IDENTITY" \
+            '{version: 1, authorizedSigners: [$signer], entries: (map({key: .name, value: {image: .image, digest: .digest, signer: $signer}}) | from_entries)}' \
+            "$SCAN_DIR/pushed.ndjson" > secrets-api-image.lock.json
+          cat secrets-api-image.lock.json
+      - name: Verify every lock entry
+        run: |
+          set -euo pipefail
+          jq -r '.entries[] | "\(.image)@\(.digest)"' secrets-api-image.lock.json | while IFS= read -r ref; do
+            mise exec -- cosign verify \
+              --certificate-identity "$IDENTITY" \
+              --certificate-oidc-issuer "$ISSUER" \
+              "$ref" > /dev/null
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: secrets-api-image.lock.json
+          path: secrets-api-image.lock.json
+          if-no-files-found: error
+
+  build-secrets-api-image:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      IMAGES: |
+        [
+          {"name": "secrets-api", "context": ".", "dockerfile": "apps/secrets-api/Dockerfile"}
+        ]
+    steps:
+      - name: Set the scan folder for every later step
+        run: |
+          echo "SCAN_DIR=${{ runner.temp }}/image-scan" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: python@3.13.5 trufflehog
+          cache: false
+      - name: Read the image list, one line for each image
+        run: |
+          set -euo pipefail
+          mkdir -p "$SCAN_DIR"
+          jq -c '.[]' <<< "$IMAGES" > "$SCAN_DIR/images.ndjson"
+      - name: Build each image and save it to a file
+        run: |
+          set -euo pipefail
+          docker buildx create --name app-images --driver docker-container \
+            --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
+            --use
+          while read -r -u 3 entry; do
+            name="$(jq -r .name <<< "$entry")"
+            context="$(jq -r .context <<< "$entry")"
+            dockerfile="$(jq -r .dockerfile <<< "$entry")"
+            docker buildx build \
+              --file "$dockerfile" \
+              --provenance=false \
+              --sbom=false \
+              --output "type=docker,dest=$SCAN_DIR/$name.tar" \
+              "$context"
+          done 3< "$SCAN_DIR/images.ndjson"
+      - name: Scan the saved image files for secrets, before any upload
+        run: |
+          set -euo pipefail
+          args=()
+          while read -r -u 3 entry; do
+            name="$(jq -r .name <<< "$entry")"
+            args+=("$name=$SCAN_DIR/$name.tar")
+          done 3< "$SCAN_DIR/images.ndjson"
+          mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/cli.py --scanner "$(mise which trufflehog)" --out "$SCAN_DIR/scanned" --accepted apps/secrets-api/image-secret-scan-accepted.json "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: secrets-api-image-files
+          path: ${{ runner.temp }}/image-scan
+          if-no-files-found: error
+          retention-days: 30
 
   mirror:
     if: github.ref_type == 'tag'
@@ -795,6 +976,35 @@ jobs:
             echo "release $TAG already carries this lock"
           else
             gh release upload "$TAG" canary-prober-image.lock.json
+          fi
+
+  attach-secrets-api-lock:
+    needs: release
+    if: github.ref_type == 'tag' && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: secrets-api-image.lock.json
+      - name: Attach the secrets-api lock to the release
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx secrets-api-image.lock.json; then
+            gh release download "$TAG" --pattern secrets-api-image.lock.json --dir published
+            cmp published/secrets-api-image.lock.json secrets-api-image.lock.json || {
+              echo "release $TAG already has a different secrets-api-image.lock.json; refusing to replace it: keep the published lock, and to ship a new image, release a new tag" >&2
+              exit 1
+            }
+            echo "release $TAG already carries this lock"
+          else
+            gh release upload "$TAG" secrets-api-image.lock.json
           fi
 
   attach-kore-uptime-publisher-lock:

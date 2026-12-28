@@ -952,9 +952,13 @@ run = "semgrep --test --metrics=off --disable-version-check infra/policies/semgr
 description = "Lint GitHub workflows with actionlint and audit them for security issues with zizmor (offline)"
 run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .github/workflows/full.yml .github/workflows/nightly.yml .github/workflows/outside-check.yml .github/workflows/two-source-probe.yml","actionlint -ignore 'unexpected key \"queue\" for \"concurrency\" section' .github/workflows/release.yaml","zizmor --offline --no-progress .github/workflows"]
 
+[tasks.test-integration-secrets-api-image]
+description = "Run the contract specs of the secrets API image: the build job's build and scan steps, the release job's push, sign, lock and attach steps, the image lock that names no secrets-api row, and the Dockerfile. Reads the workflow and the Dockerfile; no cluster, no registry and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/secrets-api-image-build.spec.ts integration/config/secrets-api-image-lock.spec.ts integration/config/secrets-api-image-refusals.spec.ts integration/config/secrets-api-image-release.spec.ts integration/config/secrets-api-image-scan.spec.ts integration/config/secrets-api-dockerfile.spec.ts"
+
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"
-run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/uptime-publisher/Dockerfile images/keycloak/Dockerfile"
+run = "hadolint apps/reference/Dockerfile apps/secrets-api/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/uptime-publisher/Dockerfile images/keycloak/Dockerfile"
 
 [tasks.scan]
 description = "Run every security and quality scan"

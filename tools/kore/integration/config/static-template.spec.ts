@@ -84,7 +84,7 @@ test("the static frontend base is the digest the catalog already records for the
 test("the hadolint scan covers the static frontend template Dockerfile", async () => {
   assert.match(
     await read(".mise.toml"),
-    /hadolint apps\/reference\/Dockerfile templates\/static-frontend\/Dockerfile/,
+    /hadolint apps\/reference\/Dockerfile apps\/secrets-api\/Dockerfile templates\/static-frontend\/Dockerfile/,
   );
 });
 

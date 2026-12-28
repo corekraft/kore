@@ -1587,6 +1587,12 @@ const jobText = (name) => {
   return match[1] ?? "";
 };
 
+const jobNames = () => {
+  const text = release();
+  const body = text.slice(text.indexOf("\njobs:\n") + 1);
+  return [...body.matchAll(/^ {2}([\w-]+):\n/gm)].map((match) => match[1]);
+};
+
 test("the release workflow runs on main pushes, version tags, dispatch, and its schedule, and on no pull request", () => {
   assert.doesNotMatch(release(), /pull_request|workflow_run/);
 });
@@ -1649,10 +1655,32 @@ test("a created release re-runs this workflow at its tag, so the signing identit
   assert.doesNotMatch(job, /\$\{\{[^}]*\}\}[^\n]*gh workflow run/);
 });
 
-test("signing runs only for a tag ref, never for main or a branch dispatch", () => {
+test("signing runs only for a tag ref, and waits for exactly one need, the secrets API image build written as one string", () => {
   const job = jobText("release");
   assert.match(job, /^ {4}if: github\.ref_type == 'tag'$/m);
-  assert.doesNotMatch(job, /needs:/);
+  assert.match(job, /^ {4}needs: build-secrets-api-image$/m);
+});
+
+test("the secrets API image build runs on the tag gate with contents read only, and no token, package or secret", () => {
+  const job = jobText("build-secrets-api-image");
+  assert.match(job, /^ {4}if: github\.ref_type == 'tag'$/m);
+  assert.match(job, /^ {4}permissions:\n {6}contents: read\n {4}env:$/m);
+  assert.doesNotMatch(job, /id-token|packages|secrets\./);
+});
+
+test("mirror has no needs, and no job other than release that holds id-token write has any", () => {
+  assert.doesNotMatch(jobText("mirror"), /needs:/);
+  for (const name of jobNames()) {
+    if (name === "release") continue;
+    const job = jobText(name);
+    if (/^ {6}id-token: write$/m.test(job)) {
+      assert.doesNotMatch(
+        job,
+        /needs:/,
+        `${name} holds id-token write, so it has no needs`,
+      );
+    }
+  }
 });
 
 test("the release workflow grants write scopes to jobs only, never the workflow", () => {
@@ -1691,7 +1719,7 @@ test("the release workflow names the registry once and emits an image lock", () 
   assert.doesNotMatch(text, /secrets\.(?!GITHUB_TOKEN)/);
 });
 
-test("the release workflow checks out without credentials and installs only the signing tools", () => {
+test("the release workflow checks out without credentials, and installs cosign and crane for signing and the integration tools for the tier", () => {
   for (const name of ["release", "mirror", "integration"]) {
     const job = jobText(name);
     assert.match(
@@ -1705,7 +1733,7 @@ test("the release workflow checks out without credentials and installs only the 
       `${name} turns off the mise cache`,
     );
   }
-  assert.match(jobText("release"), /install_args: cosign$/m);
+  assert.match(jobText("release"), /install_args: cosign crane$/m);
   assert.match(jobText("mirror"), /install_args: cosign crane$/m);
   assert.match(
     jobText("integration"),

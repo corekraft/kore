@@ -1687,4 +1687,14 @@
       "home": "platform",
       "why": "Decides the platform services that the cockpit shows and the repository variable that names their commit, across the platform and the cockpit.",
     },
+  "0452":
+    {
+      "home": "images",
+      "why": "Makes the images of the Secrets API, Grants and the credential provider public packages, and decides no other platform image; a public package cannot become private again.",
+    },
+  "0464":
+    {
+      "home": "images",
+      "why": "Decides that the release job of a tag waits for the build and the scan of the secrets API image, which the images domain owns.",
+    },
 }
