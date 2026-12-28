@@ -53,10 +53,19 @@ private fun mockMvcFor(
     signin: SigninSettings = SigninSettings.Disabled,
     prober: ProberCredentialCheck = mockk(),
     probeLimit: ProbeWriteLimit = mockk(),
-    snapshot: TileSnapshot = mockk(),
     signinTest: SigninTestWrites = signinTestAnswering(),
 ): MockMvc {
-    val controller = TileController(store, snapshot, signin, prober, probeLimit, signinTest)
+    val controller = TileController(store, mockk(), signin, prober, probeLimit, signinTest)
+    return MockMvcBuilders.standaloneSetup(controller).build()
+}
+
+private fun mockMvcReading(
+    store: TileStore,
+    snapshot: TileSnapshot,
+    signin: SigninSettings = SigninSettings.Disabled,
+): MockMvc {
+    val controller =
+        TileController(store, snapshot, signin, mockk(), mockk(), signinTestAnswering())
     return MockMvcBuilders.standaloneSetup(controller).build()
 }
 
@@ -77,7 +86,7 @@ private fun MockMvc.writeTile(
 private fun warmUpTheRoutes() {
     val store = storeAnswering(1L)
     val snapshot = snapshotAnswering(TileBoard(0L, emptyList()))
-    val routes = mockMvcFor(store, SIGNIN_ON, snapshot = snapshot)
+    val routes = mockMvcReading(store, snapshot, SIGNIN_ON)
     routes.writeTile(RED_TILE, writer = Principal { "warm-up" }, writeHeader = "1")
     routes.writeTile("{")
     routes.perform(get("/api/tiles"))
@@ -544,7 +553,7 @@ class TileControllerTest :
         describe("the tile read route") {
             it("answers the board that the snapshot reads, with its seq") {
                 val snapshot = snapshotAnswering(TileBoard(3L, listOf(RED)))
-                val routes = mockMvcFor(mockk(), snapshot = snapshot)
+                val routes = mockMvcReading(mockk(), snapshot)
 
                 val response = routes.perform(get("/api/tiles")).andReturn().response
 
