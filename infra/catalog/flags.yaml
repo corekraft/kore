@@ -858,6 +858,11 @@
         "applies": ["local", "nonprod"]
       },
       {
+        "name": "agent-nonprod-lane-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "signin-test-user-proof",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],

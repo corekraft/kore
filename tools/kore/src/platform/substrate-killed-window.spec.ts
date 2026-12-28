@@ -6,6 +6,7 @@ import {
   closeKilledWindow,
   type SubstrateSettings,
 } from "./substrate-start.js";
+import { fakeClock } from "./substrate-start-support.js";
 import { closeKilledWindowOnUp } from "./substrate-up.js";
 
 const kindLocal = fakeRepository({
@@ -102,13 +103,13 @@ describe("closeKilledWindow on kore-local", () => {
     expect(fakes.readClosedProof).toHaveBeenCalledTimes(1);
   });
 
-  test("a window that is already closed is left alone", async () => {
+  test("a window that the values and the cluster both show closed is left alone", async () => {
     const fakes = ports(closed);
 
-    await closeKilledWindow(kindLocal, fakes);
+    await closeKilledWindow(kindLocal, fakes, fakeClock());
 
     expect(fakes.applySettings).not.toHaveBeenCalled();
-    expect(fakes.readClosedProof).not.toHaveBeenCalled();
+    expect(fakes.readClosedProof).toHaveBeenCalledTimes(1);
   });
 });
 

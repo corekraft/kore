@@ -68,8 +68,8 @@ describe("startSubstrate when the work hits a fail-fast stop on kore-local", () 
       }),
     ).rejects.toBe(stop);
     expect(events).toEqual([
-      "close api off",
       "proof passed",
+      "close api off",
       "open api off",
       "work",
       "close api off",
