@@ -1,0 +1,122 @@
+package dev.kore.bff.cockpit
+
+import dev.kore.bff.flags.FlagStates
+import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.shouldBe
+import java.time.Instant
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+
+private val MAPPER = JsonMapper.builder().build()
+private const val FLAGS_WITH_LANE_SUBJECTS =
+    """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-lane-subjects":true}"""
+private const val FLAGS_WITH_LANES_AND_LANE_SUBJECTS =
+    """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-lanes":true,""" +
+        """"undercurrent.cockpit-lane-subjects":true}"""
+private const val FLAGS_WITH_LANES_ONLY =
+    """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-lanes":true}"""
+private const val UNDERCURRENT_TICKET = "https://github.com/corekraft/kore/issues/8708"
+private const val AGENT_RUNTIME_TICKET = "https://github.com/corekraft/kore/issues/9001"
+private const val STORED_AT = "2026-12-28T09:00:00Z"
+private const val PLAN_KEY = "undercurrent:plan:01JZ8Q3K5M7N9P2R4T6V8W0X2B"
+
+private val PLAN_BODY =
+    """{"service":"undercurrent","purpose":"ship","source":{"file":"plan.md","version":"1"},""" +
+        """"stepKeys":[]}"""
+
+private fun registrationBody(product: String, ticket: String): String =
+    """{"schemaVersion":1,"kind":"lane","product":"$product","observedAt":"$STORED_AT",""" +
+        """"stations":{"received":1,"grilling":0,"specced":2,"delivering":1,"live":3},""" +
+        """"requests":[{"key":"lanes-requests-1","title":"Ship the lane row","link":"$ticket",""" +
+        """"station":"specced","spendCents":null,"currency":null,"band":"normal","sign":"ok"}]}"""
+
+private fun registration(id: Long, product: String, ticket: String): LatestRecord =
+    LatestRecord(
+        id,
+        "registration/lane/$product",
+        "lane",
+        MAPPER.readTree(registrationBody(product, ticket)),
+        Instant.parse(STORED_AT),
+    )
+
+private fun handPostedLane(id: Long): LatestRecord =
+    LatestRecord(id, "lane:undercurrent-lead", "lane", MAPPER.readTree("""{"name":"undercurrent-lead","goal":"ship"}"""), Instant.parse(STORED_AT))
+
+private fun planRecord(): LatestRecord =
+    LatestRecord(1, PLAN_KEY, "plan", MAPPER.readTree(PLAN_BODY), Instant.parse(STORED_AT))
+
+private class StoredRecordsView(private val records: List<LatestRecord>) : LatestView {
+    override fun read(): Latest = Latest(records, Instant.parse(STORED_AT))
+}
+
+private fun answer(records: List<LatestRecord>, flags: String): JsonNode {
+    val result =
+        MockMvcBuilders.standaloneSetup(
+                SnapshotController(StoredRecordsView(records), FlagStates { flags }) {
+                    Instant.parse("2026-12-28T09:30:00Z")
+                }
+            )
+            .build()
+            .perform(get(SNAPSHOT_PATH))
+            .andReturn()
+    return MAPPER.readTree(result.response.contentAsString)
+}
+
+class SnapshotLaneSubjectsTest :
+    DescribeSpec({
+        describe("GET /api/cockpit/snapshot with the lane subjects flag") {
+            it("answers laneSubjects with the newest stored report of each product, ordered by product") {
+                val records =
+                    listOf(
+                        registration(8, "undercurrent", UNDERCURRENT_TICKET),
+                        registration(9, "agent-runtime", AGENT_RUNTIME_TICKET),
+                        handPostedLane(7),
+                    )
+
+                val products =
+                    answer(records, FLAGS_WITH_LANE_SUBJECTS).get("laneSubjects").toList().map {
+                        it.path("product").asString()
+                    }
+
+                products shouldBe listOf("agent-runtime", "undercurrent")
+            }
+
+            it("answers each lane subject as its report was stored, with its stations and its ticket link") {
+                val records = listOf(registration(8, "undercurrent", UNDERCURRENT_TICKET))
+
+                val subject = answer(records, FLAGS_WITH_LANE_SUBJECTS).get("laneSubjects").single()
+
+                subject shouldBe MAPPER.readTree(registrationBody("undercurrent", UNDERCURRENT_TICKET))
+            }
+
+            it("leaves laneSubjects out of the answer while the lane subjects flag is off") {
+                val records = listOf(planRecord(), registration(8, "undercurrent", UNDERCURRENT_TICKET))
+
+                answer(records, FLAGS_WITH_LANES_ONLY).has("laneSubjects") shouldBe false
+            }
+
+            it("answers an empty laneSubjects list with the flag on while no lane subject is stored") {
+                val records = listOf(planRecord(), handPostedLane(7))
+
+                answer(records, FLAGS_WITH_LANE_SUBJECTS).get("laneSubjects").size() shouldBe 0
+            }
+
+            it("leaves a stored lane subject out of lanes, and keeps the hand-posted lane in lanes") {
+                val records =
+                    listOf(
+                        planRecord(),
+                        registration(8, "undercurrent", UNDERCURRENT_TICKET),
+                        handPostedLane(7),
+                    )
+
+                val lanes =
+                    answer(records, FLAGS_WITH_LANES_AND_LANE_SUBJECTS).get("lanes").toList().map {
+                        it.get("name").asString()
+                    }
+
+                lanes shouldBe listOf("undercurrent-lead")
+            }
+        }
+    })

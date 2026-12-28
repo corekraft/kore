@@ -52,6 +52,10 @@ private val snapshotLaneFields =
         "asOf",
         "silent",
     )
+private val laneSubjectFields =
+    listOf("schemaVersion", "kind", "product", "observedAt", "stations", "requests")
+private val laneSubjectOptionalFields =
+    listOf("fieldsReadAt", "currentWork", "blockers", "asks", "pullRequests")
 private val laneBlockerFields = listOf("text", "sinceHours")
 private val laneAskFields = listOf("text", "to")
 private val lanePullFields = listOf("title", "url", "checks", "waitingOn")
@@ -199,7 +203,15 @@ private class Layout(
                 json,
                 "snapshot",
                 topLevelFields,
-                optional = listOf("mandates", "products", "lanes", "lanesLeftOut", "factory"),
+                optional =
+                    listOf(
+                        "mandates",
+                        "products",
+                        "lanes",
+                        "lanesLeftOut",
+                        "factory",
+                        "laneSubjects",
+                    ),
             )
         ) {
             return
@@ -211,6 +223,9 @@ private class Layout(
         }
         each(json.get("services"), "snapshot.services") { node, path -> service(node, path) }
         each(json.get("lanes"), "snapshot.lanes") { node, path -> lane(node, path) }
+        each(json.get("laneSubjects"), "snapshot.laneSubjects") { node, path ->
+            fields(node, path, laneSubjectFields, optional = laneSubjectOptionalFields)
+        }
         json.get("factory")?.let { factory(it, "snapshot.factory") }
         json.get("lanesLeftOut")?.let {
             if (!(it.isInt && it.intValue() >= 1)) {

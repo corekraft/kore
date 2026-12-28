@@ -14,13 +14,16 @@ private const val ANSWER_BYTE_CAP = 65_536
 private const val LANES_FIELD = "lanes"
 private const val LEFT_OUT_FIELD = "lanesLeftOut"
 private const val FACTORY_FIELD = "factory"
+private const val LANE_SUBJECTS_FIELD = "laneSubjects"
 
 data class SnapshotExtras(
     val lanes: List<LatestRecord>?,
     val factory: LatestRecord?,
     val heartbeats: Map<String, Instant>,
+    val laneSubjects: List<LatestRecord>? = null,
 ) {
-    val records: List<LatestRecord> = lanes.orEmpty() + listOfNotNull(factory)
+    val records: List<LatestRecord> =
+        lanes.orEmpty() + listOfNotNull(factory) + laneSubjects.orEmpty()
 }
 
 object SnapshotBlocks {
@@ -66,6 +69,14 @@ object SnapshotBlocks {
             set(FACTORY_FIELD, factoryNode(it, asOf(it, extras.heartbeats), now))
         }
         extras.lanes?.let { putLanes(it, extras.heartbeats, now) }
+        extras.laneSubjects?.let { putLaneSubjects(it) }
+    }
+
+    private fun ObjectNode.putLaneSubjects(records: List<LatestRecord>) {
+        val subjects = putArray(LANE_SUBJECTS_FIELD)
+        records
+            .sortedBy { it.body.path("product").asString() }
+            .forEach { subjects.add(it.body) }
     }
 
     private fun ObjectNode.putLanes(
