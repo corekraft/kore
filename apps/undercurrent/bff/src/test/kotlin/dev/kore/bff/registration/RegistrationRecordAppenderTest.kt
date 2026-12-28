@@ -164,12 +164,11 @@ class RegistrationRecordAppenderTest :
             ) {
                 val hikari = HikariConfig().apply { connectionTimeout = 250 }
                 val address = "jdbc:" + "postgresql://127.0.0.1:1/" + "records"
-                registrationPool(hikari, address, "records", "")
-                    .use { pool ->
-                        pool.initializationFailTimeout shouldBe -1L
-                        RegistrationRecordAppender(pool).append(reportAt(NEWER)) shouldBe
-                            AppendResult.Unavailable("The records database is down.")
-                    }
+                registrationPool(hikari, address, "records", "").use { pool ->
+                    pool.initializationFailTimeout shouldBe -1L
+                    RegistrationRecordAppender(pool).append(reportAt(NEWER)) shouldBe
+                        AppendResult.Unavailable("The records database is down.")
+                }
             }
 
             it("lets another database error pass on, with no answer") {
