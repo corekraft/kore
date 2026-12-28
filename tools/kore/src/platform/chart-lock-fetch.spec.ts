@@ -80,7 +80,7 @@ test("the lock for the checkout's HEAD is written to the named path, and the res
   });
   expect(copyFile).toHaveBeenCalledWith(
     "/scratch/kore-chart-lock-x/platform-charts.lock.json",
-    output,
+    `${process.cwd()}/${output}`,
   );
   expect(rm).toHaveBeenCalledWith(scratch, { force: true, recursive: true });
 });
@@ -215,15 +215,23 @@ test("a failed download removes its scratch directory and writes nothing to the 
   expect(copyFile).not.toHaveBeenCalled();
 });
 
-test("the download scratch is made beside the named path, so the lock never goes through the system temp directory", async () => {
+test("the download scratch is made beside the named path, in the process directory, so gh in the checkout and the copy reach the same directory", async () => {
+  const cwd = vi.spyOn(process, "cwd").mockReturnValue("/work/elsewhere");
+  vi.mocked(mkdtemp).mockImplementation(async (prefix) => `${prefix}run`);
   const { runner } = scripted({
     [head]: `${sha}\n`,
     [auth]: "",
     [list]: listing(artifact()),
-    [download]: "",
+    [`gh run download ${runId} --name ${artifactName} --dir /work/elsewhere/charts/.fetch-run`]:
+      "",
   });
   await fetchMainChartLock(runner, { root, output });
-  expect(mkdtemp).toHaveBeenCalledWith("charts/.fetch-");
+  cwd.mockRestore();
+  expect(mkdtemp).toHaveBeenCalledWith("/work/elsewhere/charts/.fetch-");
+  expect(copyFile).toHaveBeenCalledWith(
+    "/work/elsewhere/charts/.fetch-run/platform-charts.lock.json",
+    "/work/elsewhere/charts/platform-charts.lock.json",
+  );
 });
 
 const lockFile = "platform-charts.lock.json";
@@ -268,7 +276,10 @@ test("the newest commit of main with a charts-main artifact is downloaded, thoug
     listOf(older),
     downloadOf(55, older),
   ]);
-  expect(copyFile).toHaveBeenCalledWith(`${scratch}/${lockFile}`, output);
+  expect(copyFile).toHaveBeenCalledWith(
+    `${scratch}/${lockFile}`,
+    `${process.cwd()}/${output}`,
+  );
 });
 
 test("an expired artifact on a newer commit of main is passed over, and the next usable one is downloaded", async () => {
