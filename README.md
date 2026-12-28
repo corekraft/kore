@@ -25,7 +25,7 @@ mise exec -- npm --prefix tools/kore run kore -- local up --environment local
 `local up` creates or reuses the k3d cluster `kore-local`, reconciles the platform and local
 trust, generates/reuses a local API token and syncs local secrets, builds each
 locked application, publishes it to the in-cluster registry, signs and verifies
-the registry digest, then deploys that exact digest. The token is stored at
+the registry digest, then deploys that exact digest. With `agent-substrate`, `agent-runtime-service` and `local-substrate-opening` on in `kore-local`, `local up` fetches both platform locks itself into `.kore/start-locks`, and a `--platform-chart-lock` or `--platform-template-lock` you pass wins. The token is stored at
 `.kore/state/environments/<environment>/reference-api-token` with owner-only permissions and survives
 `local down --prune`; it is never committed. No new encrypted secret enters
 git ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md)).

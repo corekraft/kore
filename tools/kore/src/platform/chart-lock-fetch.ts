@@ -1,6 +1,5 @@
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { CommandError, type Runner } from "../runtime/index.js";
 
 const prefix = "main chart lock:";
@@ -163,14 +162,15 @@ async function downloadLock(
   runId: number,
   output: string,
 ): Promise<void> {
-  const scratch = await mkdtemp(join(tmpdir(), "kore-main-chart-lock-"));
+  const target = resolve(output);
+  const scratch = await mkdtemp(join(dirname(target), ".fetch-"));
   try {
     await runner.run(
       "gh",
       ["run", "download", String(runId), "--name", name, "--dir", scratch],
       { cwd: root, capture: true },
     );
-    await copyFile(join(scratch, lockFile), output);
+    await copyFile(join(scratch, lockFile), target);
   } finally {
     await rm(scratch, { force: true, recursive: true });
   }
