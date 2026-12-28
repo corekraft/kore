@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Each OpenBao stack takes expected_cluster_name, kore-local or kore-nonprod, with no default, and the openbao-vault stack makes the snapshot policy and role in every run, so the openbao-snapshots flag no longer gates them.
+summary: The openbao-vault and credential-provider stacks take expected_cluster_name, kore-local or kore-nonprod, with no default, and the openbao-vault stack makes the snapshot policy and role in every run, so the openbao-snapshots flag no longer gates them.
 date: 2026-12-28
 last-verified: 2026-12-28
 ---
@@ -17,21 +17,23 @@ Refines:
 
 ## Context
 
-Each OpenBao stack applies to one cluster. The records above had each stack hold the name `kore-nonprod` in its own code, and the snapshot role of the vault stack depended on the flag `openbao-snapshots`. The code of the snapshot role spec already states that the flag starts the snapshot job only, and that the stack must not read the flag.
+The openbao-vault and credential-provider stacks each apply to one cluster. The records above had both stacks hold the name `kore-nonprod` in their own code, and the snapshot role of the vault stack depended on the flag `openbao-snapshots`. The code of the snapshot role spec already states that the flag starts the snapshot job only, and that the stack must not read the flag.
 
 ## Decision
 
-- Each OpenBao stack takes the variable `expected_cluster_name`. It has no default, and it takes `kore-local` or `kore-nonprod`, and no other value. A run that leaves it out refuses.
-- Each OpenBao stack reads the cluster name that the OpenBao reports, and it applies only when that name is `expected_cluster_name`. Each stack refuses a target that reports another name, or no name.
+- The openbao-vault and credential-provider stacks each take the variable `expected_cluster_name`. It has no default, and it takes `kore-local` or `kore-nonprod`, and no other value. A run that leaves it out refuses.
+- The openbao-vault and credential-provider stacks each read the cluster name that the OpenBao reports, and each applies only when that name is `expected_cluster_name`. Each refuses a target that reports another name, or no name.
 - Only the openbao-vault stack holds the snapshot policy and role. It makes the snapshot policy `kore-openbao-snapshot` and its role `kore-openbao-snapshot` in every run. The credential-provider stack makes neither. The flag `openbao-snapshots` starts the snapshot job only. It does not gate these two objects.
+- The secrets-api stack applies only to `kore-nonprod`. This record does not change it.
 
 ## Why
 
 - A run names its cluster, so the same stack serves the local cluster and the nonprod cluster, and the name still identifies the target. The address does not.
-- The spec of the snapshot role states that the stack must not read the flag `openbao-snapshots`, because the flag starts the snapshot job only. So the policy and the role are always made.
+- The operator login is to name `kore-openbao-snapshot`. The bootstrap login closes only when each role and policy that it names is there. So the stack makes the snapshot policy and role in every run, and the flag `openbao-snapshots` does not gate them.
 
 ## Consequences
 
-- The refusal messages of both stacks name the fix for the cluster that the run names. The nonprod wiring note appears only when the run names `kore-nonprod`.
+- The refusal messages of both stacks name the fix for the cluster that the run names. The local config note appears only when the run names `kore-local`, and the nonprod wiring note appears only when the run names `kore-nonprod`.
+- This change rewrites the snapshot role spec, `tools/kore/src/config/openbao-snapshot-role.spec.ts`. Its test that the policy and role exist only while the flag `openbao-snapshots` is on becomes a test that they exist in every run.
 - No prod, vps or common values file sets the name. The spec for that rule stays in force.
 - This record gives no consent to apply either stack to a cluster. No flag turns on.
