@@ -227,11 +227,87 @@ describe("ProofCalls: the login account", () => {
   });
 });
 
+describe("ProofCalls: the output of a failed tofu call", () => {
+  const loginToken = ["run", "login", "token"].join("-");
+  const openBaoToken = ["s", "x".repeat(24)].join(".");
+  const webToken = [
+    `eyJ${"a".repeat(20)}`,
+    "b".repeat(20),
+    "c".repeat(20),
+  ].join(".");
+
+  test("names every line of the error output of tofu, with each token redacted", async () => {
+    const { runner } = recording({
+      stdout: "",
+      stderr: [
+        `Error: denied for ${loginToken}`,
+        "  at https://10.0.0.1:8200",
+        `  with ${openBaoToken} and ${webToken}`,
+      ].join("\n"),
+      code: 1,
+    });
+
+    await expect(
+      new ProofCalls(runner).tofu("plan", { VAULT_TOKEN: loginToken }, [
+        "plan",
+      ]),
+    ).rejects.toThrow(
+      "tofu plan failed with exit code 1: Error: denied for <token>\n  at <address>\n  with <token> and <token>",
+    );
+  });
+
+  test("keeps the login token out of the error text of a failed tofu call", async () => {
+    const { runner } = recording({
+      stdout: "",
+      stderr: `Error: denied for ${loginToken}`,
+      code: 1,
+    });
+
+    await expect(
+      new ProofCalls(runner).tofu("apply", { VAULT_TOKEN: loginToken }, [
+        "apply",
+      ]),
+    ).rejects.not.toThrow(loginToken);
+  });
+});
+
 describe("redact", () => {
   test("replaces each address, IP address and token with a plain word", () => {
     expect(
       redact("visit https://example.test/x and 10.1.2.3:8200 with hvs.abc"),
     ).toBe("visit <address> and <address> with <token>");
+  });
+
+  test("replaces the exact login token of the run when one is given", () => {
+    const loginToken = ["run", "login", "token"].join("-");
+
+    expect(redact(`denied for ${loginToken}`, loginToken)).toBe(
+      "denied for <token>",
+    );
+  });
+
+  test("replaces each OpenBao token that starts with s., b. or r. and has 20 or more characters", () => {
+    const service = ["s", "x".repeat(20)].join(".");
+    const batch = ["b", "y".repeat(24)].join(".");
+    const recovery = ["r", "z".repeat(22)].join(".");
+
+    expect(redact(`${service} ${batch} ${recovery}`)).toBe(
+      "<token> <token> <token>",
+    );
+  });
+
+  test("keeps a short word that starts with s. and is under 20 characters", () => {
+    expect(redact("the file s.short is kept")).toBe("the file s.short is kept");
+  });
+
+  test("replaces each JSON web token", () => {
+    const webToken = [
+      `eyJ${"a".repeat(20)}`,
+      "b".repeat(20),
+      "c".repeat(20),
+    ].join(".");
+
+    expect(redact(`bearer ${webToken}`)).toBe("bearer <token>");
   });
 });
 

@@ -2,8 +2,8 @@ import { connect } from "node:net";
 import { join } from "node:path";
 import type { Runner } from "../runtime/index.js";
 import {
-  failure,
   runEnvironment,
+  tofuFailure,
   type ProofCalls,
 } from "./openbao-local-login-calls.js";
 import {
@@ -112,6 +112,7 @@ async function planAndApply(
 ): Promise<StackResult> {
   const env = {
     ...runEnvironment(),
+    TERRAFORM_VAULT_SKIP_CHILD_TOKEN: "true",
     TF_DATA_DIR: join(options.workdir, "data"),
     TF_VAR_vault_address: address,
     TF_VAR_expected_cluster_name: expectedClusterName,
@@ -166,7 +167,7 @@ async function planAndApply(
     { env },
   );
   if (again.code !== 0) {
-    throw failure("the second plan after the apply", again);
+    throw tofuFailure("the second plan after the apply", again, env);
   }
   return {
     applied: true,

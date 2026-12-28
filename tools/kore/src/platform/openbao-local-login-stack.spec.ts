@@ -14,6 +14,7 @@ interface Recorded {
 interface Plan {
   actions: string[][];
   secondPlanCode?: number;
+  planFailure?: string;
 }
 
 const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
@@ -37,6 +38,9 @@ function answer(line: string, plan: Plan): RunResult {
   }
   if (line.includes("-detailed-exitcode")) {
     return { stdout: "", stderr: "", code: plan.secondPlanCode ?? 0 };
+  }
+  if (plan.planFailure !== undefined && line.includes(" plan ")) {
+    return { stdout: "", stderr: plan.planFailure, code: 1 };
   }
   return ok();
 }
@@ -171,6 +175,37 @@ describe("applyVaultStack: the apply", () => {
       expect(env?.VAULT_TOKEN).toBe(token);
       expect(line).not.toContain(token);
     }
+  });
+
+  test("tells every tofu command to skip the child token, because the bootstrap policy may not make one", async () => {
+    const { runner, recorded } = stackWith({ actions: [["create"]] });
+
+    await applyVaultStack(optionsFor(runner, true));
+
+    const tofu = recorded.filter(({ line }) => line.startsWith("tofu "));
+    expect(tofu.length).toBeGreaterThan(0);
+    for (const { env } of tofu) {
+      expect(env?.TERRAFORM_VAULT_SKIP_CHILD_TOKEN).toBe("true");
+    }
+  });
+
+  test("names the whole output of a failed plan, with the login token and the other tokens redacted", async () => {
+    const loginToken = ["run", "login", "token"].join("-");
+    const openBaoToken = ["s", "x".repeat(24)].join(".");
+    const { runner } = stackWith({
+      actions: [["create"]],
+      planFailure: [
+        `Error: denied for ${loginToken}`,
+        "  at https://10.0.0.1:8200",
+        `  with ${openBaoToken}`,
+      ].join("\n"),
+    });
+
+    await expect(
+      applyVaultStack(optionsFor(runner, true, { token: loginToken })),
+    ).rejects.toThrow(
+      "tofu plan failed with exit code 1: Error: denied for <token>\n  at <address>\n  with <token>",
+    );
   });
 
   test("names kore-local as the expected cluster name in every tofu command", async () => {

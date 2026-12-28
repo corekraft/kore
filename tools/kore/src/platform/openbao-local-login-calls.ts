@@ -12,11 +12,15 @@ import {
   serverEnv,
 } from "./openbao-local-login-names.js";
 
-export function redact(text: string): string {
-  return text
+export function redact(text: string, loginToken = ""): string {
+  const withoutLoginToken =
+    loginToken === "" ? text : text.split(loginToken).join("<token>");
+  return withoutLoginToken
     .replace(/https?:\/\/\S+/g, "<address>")
     .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?/g, "<address>")
-    .replace(/\bhv[sbr]\.\S+/g, "<token>");
+    .replace(/\bhv[sbr]\.\S+/g, "<token>")
+    .replace(/\b[sbr]\.[\w-]{20,}/g, "<token>")
+    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, "<token>");
 }
 
 export function reasonOf(error: unknown): string {
@@ -52,6 +56,20 @@ export function failure(label: string, result: RunResult): Error {
   return new Error(
     `${label} failed with exit code ${result.code}: ${redact(firstLine(result.stderr))}`,
   );
+}
+
+export function tofuFailure(
+  label: string,
+  result: RunResult,
+  env: NodeJS.ProcessEnv,
+): Error {
+  return new Error(
+    `${label} failed with exit code ${result.code}: ${redact(wholeOutput(result.stderr), env.VAULT_TOKEN ?? "")}`,
+  );
+}
+
+function wholeOutput(text: string): string {
+  return text.trim() === "" ? "no output" : text.trim();
 }
 
 export class ProofCalls {
@@ -108,21 +126,20 @@ export class ProofCalls {
     return this.call(verb, "helm", args);
   }
 
-  tofu(verb: string, env: NodeJS.ProcessEnv, args: string[]): Promise<string> {
-    return this.call(verb, "tofu", args, env);
+  async tofu(
+    verb: string,
+    env: NodeJS.ProcessEnv,
+    args: string[],
+  ): Promise<string> {
+    const result = await this.raw("tofu", args, { env });
+    if (result.code !== 0) {
+      throw tofuFailure(`tofu ${verb}`, result, env);
+    }
+    return result.stdout;
   }
 
-  async call(
-    verb: string,
-    command: string,
-    args: string[],
-    env?: NodeJS.ProcessEnv,
-  ): Promise<string> {
-    const result = await this.raw(
-      command,
-      args,
-      env === undefined ? {} : { env },
-    );
+  async call(verb: string, command: string, args: string[]): Promise<string> {
+    const result = await this.raw(command, args);
     if (result.code !== 0) {
       throw failure(`${command} ${verb}`, result);
     }
