@@ -634,7 +634,7 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["vps", "managed-example", "prod"],
-        "reason": "The secrets API takes a made-up value while a first-value fact is missing. The owner allowed that only in kore-local and kore-nonprod (2026-12-28). Activation turns it on in kore-local first, then in kore-nonprod after a recorded kore-local run."
+        "reason": "The secrets API takes a made-up value while a first-value fact is missing. The owner allowed that only in kore-local and kore-nonprod (2026-12-28). Activation turns it on in kore-local first, then in kore-nonprod after a recorded kore-local run. The step in kore-local waits until the flag `secrets-api` applies there."
       },
       {
         "name": "database-backups",

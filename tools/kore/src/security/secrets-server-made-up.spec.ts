@@ -60,7 +60,7 @@ describe("secretsServerSettings made-up values", () => {
     expect(settings.options.madeUpValues?.()).toBe(true);
   });
 
-  test("refuses the made-up setting on in prod, names the environment, and says how to turn it off", () => {
+  test("refuses the made-up setting on in prod, names the environment, and names the chart value that turns it off", () => {
     expect(() =>
       secretsServerSettings(
         {
@@ -71,7 +71,7 @@ describe("secretsServerSettings made-up values", () => {
         deps(),
       ),
     ).toThrow(
-      /`prod`.*Set `SECRETS_API_MADE_UP_VALUES` to `off`, then restart the server/,
+      /`prod`.*Set the chart value `madeUpValues`, which sets `SECRETS_API_MADE_UP_VALUES`, to `off`, then restart the server/,
     );
   });
 
@@ -87,16 +87,18 @@ describe("secretsServerSettings made-up values", () => {
     expect(settings.options.madeUpValues?.()).toBe(false);
   });
 
-  test("refuses the made-up setting on when no environment is named, and names the variable to set", () => {
+  test("refuses the made-up setting on when no environment is named, and names the chart value that sets the environment", () => {
     expect(() =>
       secretsServerSettings(
         { ...variables, SECRETS_API_MADE_UP_VALUES: "on" },
         deps(),
       ),
-    ).toThrow(/Set `SECRETS_API_ENVIRONMENT`/);
+    ).toThrow(
+      /Set the chart value `environment`, which sets `SECRETS_API_ENVIRONMENT`, to the environment name/,
+    );
   });
 
-  test("refuses a made-up setting that is neither on nor off", () => {
+  test("refuses a made-up setting that is neither on nor off, and names the chart value that sets it", () => {
     expect(() =>
       secretsServerSettings(
         {
@@ -106,6 +108,8 @@ describe("secretsServerSettings made-up values", () => {
         },
         deps(),
       ),
-    ).toThrow(/SECRETS_API_MADE_UP_VALUES must be `on` or `off`/);
+    ).toThrow(
+      /SECRETS_API_MADE_UP_VALUES must be `on` or `off`.*Set the chart value `madeUpValues`, which sets it, to on or off/,
+    );
   });
 });

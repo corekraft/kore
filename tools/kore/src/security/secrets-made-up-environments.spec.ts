@@ -15,7 +15,7 @@ const madeUpFlagIn = (environment: string): unknown =>
   ).features[madeUpFlag];
 
 test.each(["prod", "vps", "managed-example"])(
-  "the made-up flag has no key in %s. Activation turns it on in kore-local first, then in kore-nonprod after a recorded kore-local run.",
+  "the made-up flag has no key in %s.",
   (environment) => {
     expect(madeUpFlagIn(environment)).toBeUndefined();
   },
