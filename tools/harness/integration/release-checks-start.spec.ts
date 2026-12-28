@@ -131,6 +131,9 @@ describe("the release checks start script", () => {
     expect(run.stderr).toContain("Close the extra ones");
   });
 
+});
+
+describe("the release checks start script with a fork pull request", () => {
   it("ignores a fork pull request of the same branch name, so no run starts on its head", () => {
     const run = start({
       FAKE_PRS: JSON.stringify([
