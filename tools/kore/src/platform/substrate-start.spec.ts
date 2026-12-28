@@ -39,6 +39,7 @@ const closed: SubstrateSettings = {
   bootstrapOwners: ["kore-no-bootstrap-owner"],
   sandboxApi: true,
 };
+const closedOff: SubstrateSettings = { ...closed, sandboxApi: false };
 const opened: SubstrateSettings = {
   storeWrites: true,
   bootstrapOwners: [
@@ -48,6 +49,8 @@ const opened: SubstrateSettings = {
 };
 
 const successOrder = [
+  "close api off",
+  "proof passed",
   "open api off",
   "work",
   "close api off",
@@ -64,12 +67,18 @@ function passingConditions(): SubstrateStartPorts["conditions"] {
   };
 }
 
-function fakePorts(overrides: Partial<SubstrateStartPorts> = {}) {
+function fakePorts(
+  overrides: Partial<SubstrateStartPorts> = {},
+  failOpening = false,
+) {
   const events: string[] = [];
   let live: SubstrateSettings = closed;
   const ports: SubstrateStartPorts = {
     readSettings: vi.fn(async () => live),
     applySettings: vi.fn(async (settings: SubstrateSettings) => {
+      if (failOpening && settings.storeWrites) {
+        throw new Error("writes refused");
+      }
       events.push(
         `${settings.storeWrites ? "open" : "close"} api ${settings.sandboxApi ? "on" : "off"}`,
       );
@@ -119,8 +128,8 @@ describe("startSubstrate on another cluster", () => {
 });
 
 describe("startSubstrate on kore-local", () => {
-  test("an ordinary start opens nothing and does not run the work", async () => {
-    const { ports } = fakePorts();
+  test("an ordinary start with the sandbox API on opens nothing and does not run the work", async () => {
+    const { ports, events } = fakePorts();
 
     await startSubstrate({
       environment: kindLocal,
@@ -129,18 +138,18 @@ describe("startSubstrate on kore-local", () => {
       ports,
     });
 
-    expect(ports.applySettings).not.toHaveBeenCalled();
+    expect(events).toEqual(["proof passed"]);
     expect(ports.work).not.toHaveBeenCalled();
     expect(ports.verify).not.toHaveBeenCalled();
   });
 
-  test("opens with the sandbox API off, records, closes, verifies, and turns the sandbox API on last", async () => {
+  test("turns the sandbox API off, opens, records, closes, verifies, and turns the sandbox API on last", async () => {
     const { ports, events } = fakePorts();
 
     await startSubstrate({ environment: kindLocal, ...inputs, ports });
 
     expect(events).toEqual(successOrder);
-    expect(vi.mocked(ports.applySettings).mock.calls[0]?.[0]).toEqual(opened);
+    expect(vi.mocked(ports.applySettings).mock.calls[1]?.[0]).toEqual(opened);
   });
 
   test("the sandbox API is never on before a passing close proof", async () => {
@@ -180,7 +189,7 @@ describe("startSubstrate on kore-local when a check or the work fails", () => {
     await expect(
       startSubstrate({ environment: kindLocal, ...inputs, ports }),
     ).rejects.toThrow(/no actor has a sign-in.*Nothing was opened/s);
-    expect(events).toEqual([]);
+    expect(events).toEqual(["close api off", "proof passed"]);
     expect(ports.work).not.toHaveBeenCalled();
   });
 
@@ -195,7 +204,8 @@ describe("startSubstrate on kore-local when a check or the work fails", () => {
     ).rejects.toThrow(
       /no local snapshot waits for an upload.*connection refused/s,
     );
-    expect(events).toEqual([]);
+    expect(events).not.toContain("open api off");
+    expect(ports.work).not.toHaveBeenCalled();
   });
 
   test("closes and proves after an error in the middle of the work, and keeps the sandbox API off", async () => {
@@ -210,6 +220,8 @@ describe("startSubstrate on kore-local when a check or the work fails", () => {
       startSubstrate({ environment: kindLocal, ...inputs, ports }),
     ).rejects.toThrow("setup Job failed");
     expect(events).toEqual([
+      "close api off",
+      "proof passed",
       "open api off",
       "work",
       "close api off",
@@ -231,18 +243,22 @@ describe("startSubstrate on kore-local when a check or the work fails", () => {
     expect(events.filter((event) => event.endsWith("api on"))).toEqual([]);
     expect(live().sandboxApi).toBe(false);
   });
+});
 
+describe("startSubstrate when the opening throws on kore-local", () => {
   test("closes and proves after the opening throws, and rethrows the opening error", async () => {
-    const { ports, events } = fakePorts();
-    vi.mocked(ports.applySettings).mockImplementationOnce(async () => {
-      throw new Error("writes refused");
-    });
+    const { ports, events } = fakePorts({}, true);
 
     await expect(
       startSubstrate({ environment: kindLocal, ...inputs, ports }),
     ).rejects.toThrow("writes refused");
     expect(ports.work).not.toHaveBeenCalled();
-    expect(events).toEqual(["close api off", "proof passed"]);
+    expect(events).toEqual([
+      "close api off",
+      "proof passed",
+      "close api off",
+      "proof passed",
+    ]);
   });
 });
 
@@ -260,6 +276,46 @@ describe("startSubstrate recovery and the close proof on kore-local", () => {
 
     expect(events).toEqual(["close api off", "proof passed", "close api on"]);
     expect(ports.conditions["no actor has a sign-in"]).not.toHaveBeenCalled();
+  });
+
+  test("a rerun after a failed verify keeps the sandbox API off, and the rerun never turns it on", async () => {
+    const { ports, events } = fakePorts({
+      verify: vi.fn(async () => {
+        throw new Error("verify result different");
+      }),
+    });
+
+    await expect(
+      startSubstrate({ environment: kindLocal, ...inputs, ports }),
+    ).rejects.toThrow("verify result different");
+    events.splice(0);
+    await expect(
+      startSubstrate({ environment: kindLocal, ...inputs, ports }),
+    ).rejects.toThrow("verify result different");
+
+    expect(events).toEqual([
+      "proof passed",
+      "open api off",
+      "work",
+      "close api off",
+      "proof passed",
+    ]);
+  });
+
+  test("reads the close proof before any condition, even when the live values look closed", async () => {
+    const { ports, events } = fakePorts({
+      readSettings: vi.fn(async () => closedOff),
+      readClosedProof: vi.fn(async () => {
+        throw new Error("proof unreadable");
+      }),
+    });
+
+    await expect(
+      startSubstrate({ environment: kindLocal, ...inputs, ports }),
+    ).rejects.toThrow("proof unreadable");
+    expect(ports.conditions["no actor has a sign-in"]).not.toHaveBeenCalled();
+    expect(ports.work).not.toHaveBeenCalled();
+    expect(events).toEqual(["close api off"]);
   });
 
   test("ends red and leaves the sandbox API off when the close proof is missing", async () => {
