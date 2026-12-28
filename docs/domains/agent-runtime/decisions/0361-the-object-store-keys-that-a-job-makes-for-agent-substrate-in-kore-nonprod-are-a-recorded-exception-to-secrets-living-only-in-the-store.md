@@ -172,9 +172,10 @@ Each `kubectl` step uses `--context kore-nonprod`.
    the new key at its next run.
 6. Confirm that each part is ready and that one actor runs.
 
-A rotation is not free of downtime. The exception to It just works is in
-[Agent Substrate signing keys](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-exception-to-it-just-works).
-It covers these keys.
+A rotation is not free of downtime. The exception to It just works, which covers
+these keys, is in the record below:
+
+[The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-exception-to-it-just-works)
 
 A rotation does not change a copy. An old copy of the datastore still holds the
 old keys.
@@ -214,7 +215,15 @@ for the rehearsal of the rotation steps, with the same limits.
 
 ### kore-local
 
-The object store key pairs may stay on kore-local, the k3d cluster named kore-local. The kore-local section of [Agent Substrate signing keys](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#kore-local) gives the limits. [The record that starts Agent Substrate on kore-local](0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md) gives the scope. The 24-hour limit of the local proof cluster does not apply to these key pairs.
+The object store key pairs may stay on kore-local, the k3d cluster named kore-local. The limits of the kore-local section apply, as the record below states:
+
+[The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#kore-local)
+
+For the scope, read [kore-local starts Agent Substrate and agent-runtime by itself](0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md). The 24-hour limit of the local proof cluster does not apply to these key pairs.
+
+- The end events of [When it ends](#when-it-ends) apply to kore-local too, and so does 2027-03-31.
+- The start of [kore-local starts Agent Substrate and agent-runtime by itself](0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md) replaces the two merged changes of a golden build. No person and no local commit make them on kore-local. The three conditions of [The identities](#the-identities) still apply before the start opens the writes. The start closes the writes when the build ends, also after an error and after a stopped or killed run.
+- The role agent-runtime-lead replaces these key pairs at least every 30 days, with the Rotate steps of this record and `--context k3d-kore-local`. Steps 2 to 6 apply. Step 1 does not apply, because it asks for the approval of owner-main for kore-nonprod work.
 
 ## Consequences
 

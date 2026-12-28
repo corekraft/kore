@@ -140,7 +140,9 @@ old key.
 On 2026-12-25, owner-main approved this exception to
 [It just works](../../../principles/platform/it-just-works.md). It covers a
 rotation of the keys in [the table](#the-keys-and-their-readers) and of the
-store keys of [Agent Substrate object store keys](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md).
+store keys of the record that follows.
+
+[The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 
 - The exception is for kore-nonprod only.
 - A rotation stops the agent sandboxes for some minutes.
@@ -189,7 +191,7 @@ for the rehearsal of the rotation steps, with the same limits.
 
 ### kore-local
 
-On 2026-12-28, the owner said yes to keep the internal keys of this record on kore-local, the k3d cluster named kore-local. Owner-main confirmed the yes with these limits. [The record that starts Agent Substrate on kore-local](0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md) states the scope.
+On 2026-12-28, the owner said yes to keep the internal keys of this record on kore-local, the k3d cluster named kore-local. Owner-main confirmed the yes with these limits. For the scope, read [kore-local starts Agent Substrate and agent-runtime by itself](0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md).
 
 - Only kore-local. No other cluster takes these keys under this section.
 - The 24-hour limit of the local proof cluster does not apply.
@@ -198,7 +200,8 @@ On 2026-12-28, the owner said yes to keep the internal keys of this record on ko
 - No person or program copies a key out of the cluster, prints it or logs it.
 - No real data, no real account, token or sign-in on the cluster.
 - Nothing outside the cluster trusts these keys.
-- A person replaces each key at least every 30 days.
+- The role agent-runtime-lead replaces each key at least every 30 days, with the Rotate steps of this record and `--context k3d-kore-local`. Steps 2 to 7 apply. Step 1 does not apply, because it asks for the approval of owner-main for kore-nonprod work.
+- The end events of [When it ends](#when-it-ends) apply to kore-local too, and so does 2027-03-31.
 
 kore-local has held these keys since 2026-12-25 18:32Z, longer than the 24 hours that this record gives a local proof cluster.
 
