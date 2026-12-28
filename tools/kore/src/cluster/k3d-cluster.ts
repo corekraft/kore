@@ -14,7 +14,11 @@ import {
 import { CommandError, type Runner } from "../runtime/index.js";
 import { ClusterUnavailableError } from "./cluster-unavailable.js";
 import { apiHostAddress } from "./k3d-drift.js";
-import { refuseDrift } from "./k3d-listing.js";
+import {
+  refuseDrift,
+  refuseMissingSubstrateVolumes,
+  substrateVolumeArgs,
+} from "./k3d-listing.js";
 import { activePorts, checkHostPorts, type PortProbe } from "./k3d-ports.js";
 
 export type { PortProbe };
@@ -48,13 +52,6 @@ export function k3dCluster(environment: Environment): K3dCluster {
 }
 
 const k3dWaitArgs = ["--wait", "--timeout", "300s"];
-
-function k3dSubstrateVolumeArgs(clusterName: string): string[] {
-  return ["ate", "atelet"].flatMap((name) => [
-    "--volume",
-    `k3d-${clusterName}-${name}:/var/lib/${name}@all`,
-  ]);
-}
 
 export function k3dContext(clusterName: string): string {
   return `k3d-${clusterName}`;
@@ -103,7 +100,7 @@ export function k3dCreateArgs(
     ...(koreManagesRegistryAuth(repository)
       ? k3dTrustVolumeArgs(trustDirectory)
       : []),
-    ...k3dSubstrateVolumeArgs(cluster.clusterName),
+    ...substrateVolumeArgs(cluster.clusterName),
     "--kubeconfig-update-default=true",
     "--kubeconfig-switch-context=false",
     ...k3dWaitArgs,
@@ -254,6 +251,7 @@ export async function clusterUpK3d(
       entry,
     );
   }
+  await refuseMissingSubstrateVolumes(repository.environment, runner, entry);
   if (state === "absent") {
     await checkHostPorts(
       repository.environment.name,
