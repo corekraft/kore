@@ -35,6 +35,10 @@ export interface SubstrateApply {
   files: SubstrateFiles;
   serviceNamespace: string;
   configured: SubstrateSettings;
+  watch: <T>(
+    component: Component,
+    run: (guarded: Runner) => Promise<T>,
+  ) => Promise<T>;
 }
 
 export function catalogComponent(
@@ -101,5 +105,12 @@ export async function applySubstrateSettings(
     text: flagText,
     current: !settings.sandboxApi || apply.configured.sandboxApi,
   });
-  await waitForServiceRollout(apply.reads, apply.serviceNamespace);
+  await apply.watch(
+    { ...service, namespace: apply.serviceNamespace },
+    (guarded) =>
+      waitForServiceRollout(
+        { ...apply.reads, runner: guarded },
+        apply.serviceNamespace,
+      ),
+  );
 }

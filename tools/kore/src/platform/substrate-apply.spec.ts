@@ -85,6 +85,7 @@ function apply(overrides: Partial<SubstrateApply> = {}) {
     files,
     serviceNamespace: "agent-runtime--nonprod",
     configured: closedOff,
+    watch: (_component, run) => run(runner),
     ...overrides,
   };
   return { ...deps, runner, files };

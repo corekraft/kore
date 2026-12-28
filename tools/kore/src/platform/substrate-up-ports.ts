@@ -1,5 +1,6 @@
 import {
   applySubstrateSettings,
+  catalogComponent,
   type SubstrateApply,
 } from "./substrate-apply.js";
 import { clusterConditions } from "./substrate-cluster.js";
@@ -10,7 +11,7 @@ import {
 } from "./substrate-golden.js";
 import { kubectlGoldenJobs, systemClock } from "./substrate-golden-jobs.js";
 import { readClosedProofFromCluster } from "./substrate-proof.js";
-import { readSettings } from "./substrate-settings.js";
+import { readSettings, substrateRelease } from "./substrate-settings.js";
 import type { SubstrateStartPorts } from "./substrate-start.js";
 import type { RenderedSubstrate } from "./substrate-template.js";
 
@@ -30,9 +31,33 @@ export function goldenPorts(
   rendered: RenderedSubstrate,
   clock: GoldenClock = systemClock,
 ): Pick<SubstrateStartPorts, "work" | "verify"> {
-  const jobs = kubectlGoldenJobs(apply.reads, rendered.namespaces, clock);
+  const cron = {
+    ...catalogComponent(apply.repository, substrateRelease),
+    namespace: rendered.namespaces.cron,
+  };
   return {
-    work: () => recordGolden(jobs, rendered.templateName, clock),
-    verify: () => verifyGolden(jobs, rendered.templateName),
+    work: () =>
+      apply.watch(cron, (guarded) =>
+        recordGolden(
+          kubectlGoldenJobs(
+            { ...apply.reads, runner: guarded },
+            rendered.namespaces,
+            clock,
+          ),
+          rendered.templateName,
+          clock,
+        ),
+      ),
+    verify: () =>
+      apply.watch(cron, (guarded) =>
+        verifyGolden(
+          kubectlGoldenJobs(
+            { ...apply.reads, runner: guarded },
+            rendered.namespaces,
+            clock,
+          ),
+          rendered.templateName,
+        ),
+      ),
   };
 }
