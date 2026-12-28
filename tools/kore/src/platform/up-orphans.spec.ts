@@ -110,6 +110,7 @@ test("up hands the orphan check to itself and runs it after the configuration, b
     orphanCheck: "caller",
     refuseLiveHold: true,
     onHost: false,
+    afterClusterCheck: expect.any(Function),
   });
   expect(order).toEqual([
     "bootstrap",
