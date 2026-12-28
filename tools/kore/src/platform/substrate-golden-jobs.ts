@@ -228,7 +228,7 @@ async function waitForJob(
   while (outcome === undefined) {
     if (clock.now() >= deadline) {
       throw new Error(
-        `The Job ${job} in ${namespace} neither completed nor failed within 30 minutes. Read it with kubectl describe job ${job} --namespace ${namespace}. Start no agent sandbox until it ends, and ask agent-runtime.`,
+        `The Job ${job} in ${namespace} neither completed nor failed within 30 minutes. Read it with kubectl --context ${reads.kubeContext} describe job ${job} --namespace ${namespace}. Start no agent sandbox until it ends, and ask agent-runtime.`,
       );
     }
     await clock.sleep(jobPollMilliseconds);

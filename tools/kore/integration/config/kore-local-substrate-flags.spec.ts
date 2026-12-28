@@ -147,4 +147,10 @@ test("kore-local names its own agent values, and no other overlay names them", a
   expect(environment.componentValues?.["kore-agent-substrate"]).toEqual([
     "infra/environments/local/values/agent-substrate.yaml",
   ]);
+  for (const overlay of ["vps", "managed-example"]) {
+    const other = (await loadRepository(overlay)).environment.componentValues;
+    for (const name of localValues) {
+      expect(other?.[name], `${overlay} ${name}`).toBeUndefined();
+    }
+  }
 });

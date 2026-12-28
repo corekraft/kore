@@ -5,7 +5,11 @@ export interface RecordFacts {
   signIn: boolean;
 }
 
-export function parseRecordFacts(text: string, file: string): RecordFacts {
+export function parseRecordFacts(
+  text: string,
+  file: string,
+  logsCommand: string,
+): RecordFacts {
   let parsed: {
     state?: unknown;
     runState?: unknown;
@@ -15,18 +19,18 @@ export function parseRecordFacts(text: string, file: string): RecordFacts {
     parsed = JSON.parse(text);
   } catch (error) {
     throw new Error(
-      `The record file ${file} is not JSON (${String(error)}). Read the record with the service's own logs, with kubectl logs deployment/agent-runtime, and do not edit it by hand. Then run kore platform up --environment local again.`,
+      `The record file ${file} is not JSON (${String(error)}). Read the record with the service's own logs, with ${logsCommand}, and do not edit it by hand. Then run kore platform up --environment local again.`,
     );
   }
   const signIn = parsed.spec?.signIn ?? false;
   if (typeof signIn !== "boolean") {
     throw new Error(
-      `The record file ${file} has spec.signIn ${JSON.stringify(signIn)}, which is not true or false. Read the record with kubectl logs deployment/agent-runtime, and do not edit it by hand. Then run kore platform up --environment local again.`,
+      `The record file ${file} has spec.signIn ${JSON.stringify(signIn)}, which is not true or false. Read the record with ${logsCommand}, and do not edit it by hand. Then run kore platform up --environment local again.`,
     );
   }
   if (typeof parsed.state !== "string") {
     throw new Error(
-      `The record file ${file} has no state text. Read the record with kubectl logs deployment/agent-runtime, and do not edit it by hand. Then run kore platform up --environment local again.`,
+      `The record file ${file} has no state text. Read the record with ${logsCommand}, and do not edit it by hand. Then run kore platform up --environment local again.`,
     );
   }
   return {

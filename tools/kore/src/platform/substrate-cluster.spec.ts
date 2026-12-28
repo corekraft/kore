@@ -236,7 +236,7 @@ describe("serviceRecords when the volume names no node", () => {
     });
 
     await expect(serviceRecords(reads(runner), namespace)).rejects.toThrow(
-      /volume pvc-1.*kubectl get pv pvc-1.*kore platform up --environment local again/s,
+      /volume pvc-1.*kubectl --context k3d-kore-local get pv pvc-1 -o yaml.*kore platform up --environment local again/s,
     );
   });
 });
@@ -250,7 +250,7 @@ describe("nodeNames", () => {
     });
 
     await expect(nodeNames(reads(runner))).rejects.toThrow(
-      /no name.*kubectl get nodes -o yaml.*kore platform up --environment local again/s,
+      /no name.*kubectl --context k3d-kore-local get nodes -o yaml.*kore platform up --environment local again/s,
     );
   });
 });

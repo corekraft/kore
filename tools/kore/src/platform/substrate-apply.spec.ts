@@ -33,6 +33,7 @@ function repositoryWithComponents(): Repository {
       {
         name: "local",
         kubeContext: "k3d-kore-local",
+        k3d: { clusterName: "kore-local" },
         platform: { domain: "kore.internal", organizationId: "platform" },
       },
       root,
@@ -189,6 +190,42 @@ describe("applySubstrateSettings descriptions", () => {
     expect(serviceDescription).toBe(
       desiredFingerprint(deps.repository, service!, {}),
     );
+  });
+});
+
+describe("applySubstrateSettings when the close fails", () => {
+  test("a failed close of kore-agent-substrate names the error, leaves the closed values written, and changes no sandbox API", async () => {
+    const deps = apply({ configured: closedOff });
+    deps.runner.run.mockRejectedValueOnce(new Error("helm timed out"));
+
+    await expect(applySubstrateSettings(deps, closedOff)).rejects.toThrow(
+      "helm timed out",
+    );
+    expect(
+      JSON.parse(
+        deps.files.written.get("/repo/.kore/tmp/substrate-release.json")!,
+      ),
+    ).toEqual({
+      store: { substrateWrites: false },
+      apiServer: { bootstrapOwners: ["kore-no-bootstrap-owner"] },
+    });
+    expect(
+      deps.files.written.has("/repo/.kore/tmp/substrate-sandbox-api.json"),
+    ).toBe(false);
+  });
+
+  test("no upgrade of the two substrate releases carries --rollback-on-failure, so a failed one cannot return to the opened revision", async () => {
+    const deps = apply();
+
+    await applySubstrateSettings(deps, opened);
+
+    const helmArgs = deps.runner.run.mock.calls
+      .filter(([command]) => command === "helm")
+      .map(([, args]) => args as string[]);
+    expect(helmArgs).toHaveLength(2);
+    for (const args of helmArgs) {
+      expect(args).not.toContain("--rollback-on-failure");
+    }
   });
 });
 

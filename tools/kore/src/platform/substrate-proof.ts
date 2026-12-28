@@ -49,7 +49,7 @@ export async function readClosedProofFromCluster(
   );
   if (rights === undefined) {
     throw new Error(
-      `The store pod ${storePodName} has no rights volume, so the start cannot prove the closed identities file. The sandbox API stays off. Read the pod with kubectl describe pod ${storePodName} --namespace ${substrateNamespace}.`,
+      `The store pod ${storePodName} has no rights volume, so the start cannot prove the closed identities file. The sandbox API stays off. Read the pod with kubectl --context ${reads.kubeContext} describe pod ${storePodName} --namespace ${substrateNamespace}. Then run kore platform up --environment local again.`,
     );
   }
   const keys = (rights.secret?.items ?? []).map((item) => item.key);

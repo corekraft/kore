@@ -94,13 +94,13 @@ export async function recordGolden(
   const job = await jobs.runCronJob(recordCronJob);
   if (!job.succeeded) {
     throw new Error(
-      `The record Job ended with "${lastLine(job)}", so it recorded nothing. Start no agent sandbox. Run the golden build again, then run the record again. If the cause repeats, ask agent-runtime.`,
+      `The record Job ended with "${lastLine(job)}", so it recorded nothing. Start no agent sandbox. Then run kore platform up --environment local again. If the cause repeats, ask agent-runtime.`,
     );
   }
   const after = await jobs.ledgerUris();
   if (!after.some((uri) => !before.includes(uri))) {
     throw new Error(
-      `The record Job holds no snapshot that the ledger did not hold at the first read of this golden build. Start no agent sandbox. Run the golden build again, then run the record again. If the store still holds no new tag, ask agent-runtime.`,
+      `The record Job holds no snapshot that the ledger did not hold at the first read of this golden build. Start no agent sandbox. Then run kore platform up --environment local again. If the store still holds no new tag, ask agent-runtime.`,
     );
   }
 }

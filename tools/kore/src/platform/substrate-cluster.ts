@@ -58,11 +58,12 @@ export function notFound(error: unknown): boolean {
 function volumeLocation(
   volume: VolumeSpec,
   name: string,
+  context: string,
 ): { path: string; node: string } {
   const path = volume.spec?.local?.path ?? volume.spec?.hostPath?.path;
   if (typeof path !== "string") {
     throw new Error(
-      `The volume ${name} names no local or host path, so the start cannot find the records. The start counts the records as not true. Check the volume with kubectl describe pv ${name}.`,
+      `The volume ${name} names no local or host path, so the start cannot find the records. The start counts the records as not true. Check the volume with kubectl --context ${context} describe pv ${name}.`,
     );
   }
   const terms = volume.spec?.nodeAffinity?.required?.nodeSelectorTerms ?? [];
@@ -72,7 +73,7 @@ function volumeLocation(
     ?.values?.[0];
   if (typeof node !== "string") {
     throw new Error(
-      `The volume ${name} names no node with kubernetes.io/hostname in its nodeAffinity, so the start cannot read the records on the node. Run kubectl get pv ${name} -o yaml to see its nodeAffinity, then run kore platform up --environment local again.`,
+      `The volume ${name} names no node with kubernetes.io/hostname in its nodeAffinity, so the start cannot read the records on the node. Run kubectl --context ${context} get pv ${name} -o yaml to see its nodeAffinity, then run kore platform up --environment local again.`,
     );
   }
   return { path, node };
@@ -103,7 +104,7 @@ export async function directoryEntries(
         return [];
       }
       throw new Error(
-        `The directory ${path} does not exist on the node ${node}, so the start cannot read it. The start counts the condition as not true. Check the volume of the records with kubectl describe pv, and the node with kubectl describe node ${node}.`,
+        `The directory ${path} does not exist on the node ${node}, so the start cannot read it. The start counts the condition as not true. List the volumes with kubectl --context ${reads.kubeContext} get pv to find the volume of the records, and describe the node with kubectl --context ${reads.kubeContext} describe node ${node}.`,
       );
     }
     throw error;
@@ -132,7 +133,7 @@ export async function serviceRecords(
   const volumeName = claim.spec?.volumeName;
   if (typeof volumeName !== "string") {
     throw new Error(
-      `The claim ${recordsClaimName} in ${namespace} names no volume yet, so the start counts the records as not true. Check the claim with kubectl describe pvc ${recordsClaimName} --namespace ${namespace}.`,
+      `The claim ${recordsClaimName} in ${namespace} names no volume yet, so the start counts the records as not true. Check the claim with kubectl --context ${reads.kubeContext} describe pvc ${recordsClaimName} --namespace ${namespace}.`,
     );
   }
   const volume = (await kubectlJson(reads, [
@@ -140,10 +141,11 @@ export async function serviceRecords(
     "pv",
     volumeName,
   ])) as VolumeSpec;
-  const { path, node } = volumeLocation(volume, volumeName);
+  const { path, node } = volumeLocation(volume, volumeName, reads.kubeContext);
   const files = (await directoryEntries(reads, node, path, "refuse")).filter(
     (name) => name.endsWith(".json"),
   );
+  const logs = `kubectl --context ${reads.kubeContext} logs deployment/agent-runtime --namespace ${namespace}`;
   const facts: RecordFacts[] = [];
   for (const file of files) {
     const { stdout } = await reads.runner.run(
@@ -151,7 +153,7 @@ export async function serviceRecords(
       ["exec", node, "cat", `${path}/${file}`],
       { capture: true },
     );
-    facts.push(parseRecordFacts(stdout, file));
+    facts.push(parseRecordFacts(stdout, file, logs));
   }
   return facts;
 }
@@ -164,7 +166,7 @@ export async function nodeNames(reads: ClusterReads): Promise<string[]> {
     const name = item.metadata?.name;
     if (typeof name !== "string") {
       throw new Error(
-        "A node of the cluster has no name, so the start cannot read its snapshots. Run kubectl get nodes -o yaml to see the node with no metadata.name, then run kore platform up --environment local again.",
+        `A node of the cluster has no name, so the start cannot read its snapshots. Run kubectl --context ${reads.kubeContext} get nodes -o yaml to see the node with no metadata.name, then run kore platform up --environment local again.`,
       );
     }
     return name;

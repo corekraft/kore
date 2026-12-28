@@ -116,7 +116,7 @@ describe("recordGolden", () => {
     });
 
     await expect(recordGolden(golden, template)).rejects.toThrow(
-      /did not hold/,
+      /did not hold.*kore platform up --environment local again/s,
     );
     expect(golden.runCronJob).toHaveBeenCalledWith("golden-digest-record");
   });
@@ -182,7 +182,7 @@ describe("recordGolden", () => {
     });
 
     await expect(recordGolden(golden, template)).rejects.toThrow(
-      /Cannot reach the store/,
+      /Cannot reach the store.*kore platform up --environment local again/s,
     );
   });
 });

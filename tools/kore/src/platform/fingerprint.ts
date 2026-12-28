@@ -8,6 +8,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";
+import { substrateStartApplies } from "./substrate-start.js";
 
 export interface HelmRuntime {
   secretVersion?: string | undefined;
@@ -35,15 +36,24 @@ export function helmRuntimeArgs(
   ];
 }
 
+const releasesWithoutRollback = new Set([
+  "kore-agent-substrate",
+  "kore-agent-runtime",
+]);
+
 export function helmReleaseArgs(
   repository: Repository,
   component: Component,
   runtime: HelmRuntime = {},
 ): string[] {
-  return [
+  const args = [
     ...helmUpgradeArgs(repository, component),
     ...helmRuntimeArgs(component, runtime),
   ];
+  return releasesWithoutRollback.has(component.name) &&
+    substrateStartApplies(repository.environment)
+    ? args.filter((arg) => arg !== "--rollback-on-failure")
+    : args;
 }
 
 const prefix = "kore desired-state sha256:";

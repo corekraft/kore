@@ -78,12 +78,32 @@ export async function startSubstrate(
     );
   }
   const workFailure = await openForWork(ports);
-  await closeAndProve(ports);
+  await closeAfterWork(ports, workFailure);
+  await ports.verify();
+  await ports.applySettings(closedWith(configuredSettings.sandboxApi));
+}
+
+async function closeAfterWork(
+  ports: ClosePorts,
+  workFailure: unknown,
+): Promise<void> {
+  try {
+    await closeAndProve(ports);
+  } catch (closeError) {
+    if (workFailure === undefined) {
+      throw closeError;
+    }
+    throw new Error(
+      `${errorText(workFailure)} The close of Agent Substrate also failed: ${errorText(closeError)}. The sandbox API stays off. Run kore platform up --environment local again after the cause is fixed.`,
+    );
+  }
   if (workFailure !== undefined) {
     throw workFailure;
   }
-  await ports.verify();
-  await ports.applySettings(closedWith(configuredSettings.sandboxApi));
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 async function recoverOrProve(

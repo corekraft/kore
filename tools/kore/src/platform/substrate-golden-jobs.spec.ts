@@ -223,7 +223,7 @@ describe("kubectlGoldenJobs runs a Job", () => {
     );
 
     await expect(golden.runCronJob("golden-digest-record")).rejects.toThrow(
-      /golden-digest-record-0.*cron-ns.*neither completed nor failed/s,
+      /golden-digest-record-0.*cron-ns.*neither completed nor failed.*kubectl --context k3d-kore-local describe job golden-digest-record-0 --namespace cron-ns/s,
     );
   });
 });

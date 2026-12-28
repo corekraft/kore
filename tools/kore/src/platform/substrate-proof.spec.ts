@@ -108,6 +108,25 @@ describe("readClosedProofFromCluster", () => {
       readClosedProofFromCluster({ runner, kubeContext: context }),
     ).resolves.toMatchObject({ owners: [] });
   });
+});
+
+describe("readClosedProofFromCluster and its store pod", () => {
+  test("a store pod with no rights volume names the describe command with its context and the rerun", async () => {
+    const runner = answering({
+      [apiPods]: {
+        stdout: JSON.stringify({
+          items: [apiPod(["kore-no-bootstrap-owner"])],
+        }),
+      },
+      [storePod]: { stdout: JSON.stringify({ spec: { volumes: [] } }) },
+    });
+
+    await expect(
+      readClosedProofFromCluster({ runner, kubeContext: context }),
+    ).rejects.toThrow(
+      /ate-golden-store-0.*kubectl --context k3d-kore-local describe pod ate-golden-store-0 --namespace ate-system.*kore platform up --environment local again/s,
+    );
+  });
 
   test("a store pod that cannot be read is a failed read, not a proof", async () => {
     const runner = answering({

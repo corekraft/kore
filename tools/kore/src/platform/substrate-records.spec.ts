@@ -7,6 +7,9 @@ import {
   type RecordFacts,
 } from "./substrate-records.js";
 
+const logs =
+  "kubectl --context k3d-kore-local logs deployment/agent-runtime --namespace agent-runtime--nonprod";
+
 const signedIn: RecordFacts = {
   id: "held",
   state: "HELD",
@@ -34,25 +37,25 @@ describe("parseRecordFacts", () => {
       spec: { signIn: true },
     });
 
-    expect(parseRecordFacts(text, "held.json")).toEqual(signedIn);
+    expect(parseRecordFacts(text, "held.json", logs)).toEqual(signedIn);
   });
 
   test("a record with no sign-in field is not signed in", () => {
     const text = JSON.stringify({ state: "WARM", spec: {} });
 
-    expect(parseRecordFacts(text, "warm.json").signIn).toBe(false);
+    expect(parseRecordFacts(text, "warm.json", logs).signIn).toBe(false);
   });
 
   test("refuses a record file that is not JSON, and names the file", () => {
-    expect(() => parseRecordFacts("{", "c.json")).toThrow(
-      /c\.json.*not JSON.*kore platform up --environment local again/s,
+    expect(() => parseRecordFacts("{", "c.json", logs)).toThrow(
+      /c\.json.*not JSON.*kubectl --context k3d-kore-local logs deployment\/agent-runtime --namespace agent-runtime--nonprod.*kore platform up --environment local again/s,
     );
   });
 
   test("refuses a sign-in value that is not true or false, and names the file and the rerun", () => {
     const text = JSON.stringify({ state: "HELD", spec: { signIn: "yes" } });
 
-    expect(() => parseRecordFacts(text, "d.json")).toThrow(
+    expect(() => parseRecordFacts(text, "d.json", logs)).toThrow(
       /d\.json.*signIn.*true or false.*kore platform up --environment local again/s,
     );
   });
@@ -60,7 +63,7 @@ describe("parseRecordFacts", () => {
   test("refuses a record file with no state text, and names the file and the rerun", () => {
     const text = JSON.stringify({ spec: { signIn: false } });
 
-    expect(() => parseRecordFacts(text, "e.json")).toThrow(
+    expect(() => parseRecordFacts(text, "e.json", logs)).toThrow(
       /e\.json.*no state.*kore platform up --environment local again/s,
     );
   });
