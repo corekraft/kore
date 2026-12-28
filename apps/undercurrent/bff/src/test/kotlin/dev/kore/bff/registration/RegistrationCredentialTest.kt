@@ -108,7 +108,7 @@ private fun acceptsThroughSettings(
             RegistrationSettings(
                 issuer = issuer,
                 keySetUrl = keySetUrl,
-                allowedSubjects = allowed,
+                senders = RegistrationSenders.parse(allowed.joinToString(",")),
             )
         registrationCredentialFrom(settings).accepts(bearer(token))
     }
@@ -127,7 +127,7 @@ private fun decideThroughSettings(
             RegistrationSettings(
                 issuer = issuer,
                 keySetUrl = keySetUrl,
-                allowedSubjects = allowed,
+                senders = RegistrationSenders.parse(allowed.joinToString(",")),
             )
         val accepted = registrationCredentialFrom(settings).accepts(bearer(token))
         return SettingsOutcome(accepted, appender.list.toList())
@@ -152,13 +152,15 @@ private fun assertNoTokenPartLogged(
 private fun checkServing(
     keys: JWKSet,
     allowed: Set<String> = ALLOWED,
+    senders: RegistrationSenders = RegistrationSenders.parse(allowed.joinToString(",")),
 ): RegistrationCredentialCheck =
     RegistrationCredentialCheck(
         registrationJwtDecoder(
             CachedKeySet(fetch = { keys }, cooldown = Duration.ZERO),
             ISSUER,
             allowed,
-        )
+        ),
+        senders,
     )
 
 class RegistrationCredentialTest :
@@ -169,6 +171,21 @@ class RegistrationCredentialTest :
         describe("the registration credential") {
             it("accepts a token from an allowed subject with the right audience and issuer") {
                 checkServing(keys).accepts(bearer(signedWith(key, claims()))) shouldBe true
+            }
+
+            it(
+                "gives the sender of the token's subject, with the products that subject may write"
+            ) {
+                val check =
+                    checkServing(
+                        keys,
+                        allowed = setOf(SUBJECT, "other"),
+                        senders = RegistrationSenders.parse("$SUBJECT=undercurrent,other"),
+                    )
+                val sender = check.senderOf(bearer(signedWith(key, claims())))!!
+                sender.subject shouldBe SUBJECT
+                sender.writes("undercurrent") shouldBe true
+                sender.writes("pilot-product") shouldBe false
             }
 
             it("refuses a request with no credential") {
@@ -232,9 +249,12 @@ class RegistrationCredentialTest :
                 checkServing(keys).accepts(bearer(signedWith(forged, claims()))) shouldBe false
             }
 
-            it("refuses an unsigned token with the alg none") {
-                val token = PlainJWT(claims()).serialize()
-                checkServing(keys).accepts(bearer(token)) shouldBe false
+            it(
+                "refuses an unsigned token with the alg none, and accepts a signed token beside it"
+            ) {
+                val check = checkServing(keys)
+                check.accepts(bearer(signedWith(key, claims()))) shouldBe true
+                check.accepts(bearer(PlainJWT(claims()).serialize())) shouldBe false
             }
 
             it("refuses a signed token that names no expiry") {
