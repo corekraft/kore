@@ -1642,4 +1642,9 @@
       "home": "images",
       "why": "Makes the image of apps/lanes a public package, because its sources are public and a public package cannot become private again.",
     },
+  "0451":
+    {
+      "home": "lanes",
+      "why": "Streams the events of one product as server-sent events that resume by Last-Event-ID, and keeps them in memory until the database of Lanes lands.",
+    },
 }
