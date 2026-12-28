@@ -66,7 +66,10 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on kore-local starts an agent sandbox that takes its first command after the start answers"],
+        "criteria": [
+          "a live run on kore-local starts an agent sandbox that takes its first command after the start answers",
+          "a live run on kore-local resumes a suspended agent sandbox that takes its first command after the resume answers"
+        ],
         "soakHours": 24
       }
     },
