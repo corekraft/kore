@@ -251,6 +251,8 @@ const checkNeeds = new RegExp(
     "validate-catalogs",
     "undercurrent",
     "static-checks",
+    "unit-kore-shard-1",
+    "unit-kore-shard-2",
     "unit-kore",
     "knowledge-base",
     "base-image-node-version",
@@ -275,7 +277,12 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
   const runs = [...full().matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
   assert.deepEqual(runs, [
     ...installSteps,
-    "mise run test-kore",
+    "mise run test-kore-shard",
+    ...installSteps,
+    "mise run test-kore-shard",
+    ...installSteps,
+    "mise run test-kore-jobs",
+    "mise run test-kore-merge",
     ...installSteps,
     "mise run harness-test-shard",
     ...installSteps,
@@ -363,6 +370,8 @@ const mergeStepBody = (job) =>
 
 test("each full.yml job that runs tests merges origin/main into the branch after its checkout and before its installs", () => {
   for (const name of [
+    "unit-kore-shard-1",
+    "unit-kore-shard-2",
     "unit-kore",
     "unit-harness-shard-1",
     "unit-harness-shard-2",
@@ -387,6 +396,9 @@ test("each full.yml job that runs tests merges origin/main into the branch after
 });
 
 const pinnedMergeJobs = [
+  "unit-kore-shard-1",
+  "unit-kore-shard-2",
+  "unit-kore",
   "unit-harness-shard-1",
   "unit-harness-shard-2",
   "unit-harness-merge",
@@ -394,6 +406,8 @@ const pinnedMergeJobs = [
 
 test("the merge step is local: it never pushes, and it names the cause and the fix when the branch conflicts with main", () => {
   for (const name of [
+    "unit-kore-shard-1",
+    "unit-kore-shard-2",
     "unit-kore",
     "unit-harness-shard-1",
     "unit-harness-shard-2",
@@ -499,7 +513,11 @@ test("check.yml runs the fast set and the scans only", () => {
     ...installSteps,
     ...staticCheckSteps.map((step) => step.run),
     ...installSteps,
-    "mise run test-kore",
+    "mise run test-kore-shard",
+    ...installSteps,
+    "mise run test-kore-shard",
+    ...installSteps,
+    "mise run test-kore-merge",
     ...installSteps,
   ]);
 });
@@ -755,20 +773,39 @@ test("the kore unit tests run in the PR check, and check waits for them, when a 
     assert.match(path, filter, path);
   }
   assert.doesNotMatch("docs/a.md", filter);
-  const job = checkJob("unit-kore");
-  assert.match(job, /^ {4}needs: changes$/m);
-  assert.match(job, /^ {4}if: needs\.changes\.outputs\.kore_unit == 'true'$/m);
-  assert.match(job, /^ {4}timeout-minutes: 15$/m);
-  assert.match(job, /^ {4}permissions:\n {6}contents: read\n/m);
-  assert.match(job, /^ {6}MISE_TASK_RUN_AUTO_INSTALL: "false"$/m);
-  assert.match(job, /^ {6}KORE_TEST_WORKERS: "4"$/m);
-  assert.match(job, /persist-credentials: false\n {10}fetch-depth: 0\n/);
-  assert.doesNotMatch(job, /Merge origin\/main/);
-  assert.match(job, /^ {10}install_args: node npm age$/m);
-  for (const run of installSteps) {
-    assert.match(job, new RegExp(`^ {8}run: ${run}$`, "m"));
+  for (const name of ["unit-kore-shard-1", "unit-kore-shard-2", "unit-kore"]) {
+    const job = checkJob(name);
+    assert.match(
+      job,
+      /^ {4}if: needs\.changes\.outputs\.kore_unit == 'true'$/m,
+      `${name} has the if condition of the kore unit job it splits`,
+    );
+    assert.match(job, /^ {4}timeout-minutes: 15$/m, name);
+    assert.match(job, /^ {4}permissions:\n {6}contents: read\n/m, name);
+    assert.match(job, /^ {6}MISE_TASK_RUN_AUTO_INSTALL: "false"$/m, name);
+    assert.match(job, /^ {6}KORE_TEST_WORKERS: "4"$/m, name);
+    assert.doesNotMatch(job, /Merge origin\/main/, name);
+    for (const run of installSteps) {
+      assert.match(job, new RegExp(`^ {8}run: ${run}$`, "m"), name);
+    }
   }
-  assert.match(job, /^ {8}run: mise run test-kore$/m);
+  for (const index of [1, 2]) {
+    const job = checkJob(`unit-kore-shard-${index}`);
+    assert.match(job, /^ {4}needs: changes$/m);
+    assert.match(job, /persist-credentials: false\n {10}fetch-depth: 0\n/);
+    assert.match(job, /^ {10}install_args: node npm age$/m);
+    assert.match(job, /^ {8}run: mise run test-kore-shard$/m);
+    assert.match(job, /uses: actions\/upload-artifact@/);
+    assert.match(job, new RegExp(`^ {10}name: unit-kore-shard-${index}$`, "m"));
+  }
+  const merge = checkJob("unit-kore");
+  assert.match(
+    merge,
+    /^ {4}needs: \[changes, unit-kore-shard-1, unit-kore-shard-2\]$/m,
+  );
+  assert.match(merge, /uses: actions\/download-artifact@/);
+  assert.match(merge, /^ {10}pattern: unit-kore-shard-\*$/m);
+  assert.match(merge, /^ {8}run: mise run test-kore-merge$/m);
   assert.match(check(), checkNeeds);
 });
 
@@ -1007,7 +1044,7 @@ test("the knowledge-base job runs kb-check on every pull request with its own re
   assert.match(job, /^ {10}install_args: node npm$/m);
   assert.deepEqual(
     job.match(/^ {6}- uses: .+$/gm),
-    checkJob("unit-kore").match(/^ {6}- uses: .+$/gm),
+    checkJob("barrel-rule").match(/^ {6}- uses: .+$/gm),
   );
   const runs = [...job.matchAll(/^ {8}run: ([^|].*)$/gm)].map((m) => m[1]);
   assert.deepEqual(runs, installSteps);
@@ -1223,8 +1260,8 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 9],
-    [full(), 6],
+    [check(), 11],
+    [full(), 8],
   ]) {
     const jobs = text
       .split(/^ {2}(?=[\w-]+:\n)/m)
@@ -1260,8 +1297,10 @@ const commitFile = (dir, file, text, message) => {
   return gitIn(dir, "rev-parse", "HEAD");
 };
 
-test("the unit-kore, unit-harness-shard-1, unit-harness-shard-2, unit-harness-merge and flag-service jobs of full.yml cut their clone back right after the merge, and static-checks keeps its full history", () => {
+test("the unit-kore shard and merge jobs, the unit-harness jobs and flag-service of full.yml cut their clone back right after the merge, and static-checks keeps its full history", () => {
   for (const name of [
+    "unit-kore-shard-1",
+    "unit-kore-shard-2",
     "unit-kore",
     "unit-harness-shard-1",
     "unit-harness-shard-2",
@@ -1315,6 +1354,49 @@ test("each unit-harness shard job runs its own shard, budget-checks it, and keep
   }
 });
 
+test("each unit-kore shard job runs its own shard, budget-checks it, and keeps its report and blobs for the merge job", () => {
+  for (const index of [1, 2]) {
+    const job = fullJob(`unit-kore-shard-${index}`);
+    assert.match(job, /^ {4}needs: \[pin-main\]$/m);
+    assert.match(job, new RegExp(`^ {6}KORE_UNIT_SHARD: "${index}/2"$`, "m"));
+    assert.match(
+      job,
+      new RegExp(`^ {6}KORE_UNIT_REPORT: test-results/unit-${index}.json$`, "m"),
+    );
+    assert.match(job, /^ {8}run: mise run test-kore-shard$/m);
+    assert.match(job, /uses: actions\/upload-artifact@/);
+    assert.match(job, new RegExp(`^ {10}name: unit-kore-shard-${index}$`, "m"));
+    assert.match(job, new RegExp(`^ {12}tools/kore/test-results/unit-${index}.json$`, "m"));
+    assert.match(job, /^ {12}tools\/kore\/test-results\/blob\/$/m);
+    const upload = job
+      .split(/^      - /m)
+      .find((step) => step.includes("uses: actions/upload-artifact@"));
+    assert.match(
+      upload ?? "",
+      /^ {10}overwrite: true$/m,
+      `unit-kore-shard-${index} sets overwrite: true on its upload step, so a rerun of the failed job can replace the artifact`,
+    );
+  }
+});
+
+test("the unit-kore merge job runs after both kore shards even when one fails, downloads their results, checks them with the main commit it tested, then merges the coverage", () => {
+  const job = fullJob("unit-kore");
+  assert.match(
+    job,
+    /^ {4}needs: \[pin-main, unit-kore-shard-1, unit-kore-shard-2\]$/m,
+  );
+  assert.match(job, /^ {4}if: always\(\)$/m);
+  assert.match(job, /uses: actions\/download-artifact@/);
+  assert.match(job, /^ {10}pattern: unit-kore-shard-\*$/m);
+  assert.match(job, /^ {10}UNIT_SHARD_JOBS: \$\{\{ toJSON\(needs\) \}\}$/m);
+  assert.match(
+    job,
+    /^ {10}UNIT_SHARD_MAIN: \$\{\{ steps\.main\.outputs\.commit \}\}$/m,
+  );
+  assert.match(job, /^ {8}run: mise run test-kore-jobs$/m);
+  assert.match(job, /^ {8}run: mise run test-kore-merge$/m);
+});
+
 test("the merge job runs after both shards even when one fails, downloads their results, and checks them with the main commit it tested", () => {
   const job = fullJob("unit-harness-merge");
   assert.match(
@@ -1332,8 +1414,11 @@ test("the merge job runs after both shards even when one fails, downloads their 
   assert.match(job, /^ {8}run: mise run harness-test-merge$/m);
 });
 
-test("each of the three unit-harness jobs records the main commit it tests before it merges, and each shard passes its commit on", () => {
+test("each unit-kore and unit-harness job records the main commit it tests before it merges, and each shard passes its commit on", () => {
   for (const name of [
+    "unit-kore-shard-1",
+    "unit-kore-shard-2",
+    "unit-kore",
     "unit-harness-shard-1",
     "unit-harness-shard-2",
     "unit-harness-merge",
@@ -1355,15 +1440,21 @@ test("each of the three unit-harness jobs records the main commit it tests befor
       fullJob(`unit-harness-shard-${index}`),
       /^ {6}main-commit: \$\{\{ steps\.main\.outputs\.commit \}\}$/m,
     );
+    assert.match(
+      fullJob(`unit-kore-shard-${index}`),
+      /^ {6}main-commit: \$\{\{ steps\.main\.outputs\.commit \}\}$/m,
+    );
   }
 });
 
-test("full needs the pin-main job, the two unit-harness shard jobs and their merge job, and fails a job that was skipped as well as one that failed", () => {
+test("full needs the pin-main job, the two unit-kore and two unit-harness shard jobs and their merge jobs, and fails a job that was skipped as well as one that failed", () => {
   const needs = fullJob("full").match(/^ {4}needs:\n((?: {6}- [\w-]+\n)+)/m);
   assert.deepEqual(
     [...(needs?.[1] ?? "").matchAll(/- ([\w-]+)/g)].map((match) => match[1]),
     [
       "pin-main",
+      "unit-kore-shard-1",
+      "unit-kore-shard-2",
       "unit-kore",
       "unit-harness-shard-1",
       "unit-harness-shard-2",
@@ -1402,8 +1493,10 @@ const runStepScript = (work, script, env = {}) =>
     encoding: "utf8",
   });
 
-test("in each of the five cutting jobs, after the merge the clone shows one commit and misses the commits before it, as the integration clone does", () => {
+test("in each of the seven cutting jobs, after the merge the clone shows one commit and misses the commits before it, as the integration clone does", () => {
   for (const name of [
+    "unit-kore-shard-1",
+    "unit-kore-shard-2",
     "unit-kore",
     "unit-harness-shard-1",
     "unit-harness-shard-2",

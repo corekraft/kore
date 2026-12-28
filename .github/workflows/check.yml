@@ -531,7 +531,7 @@ jobs:
               ;;
           esac
 
-  unit-kore:
+  unit-kore-shard-1:
     needs: changes
     if: needs.changes.outputs.kore_unit == 'true'
     runs-on: ubuntu-latest
@@ -541,6 +541,8 @@ jobs:
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       KORE_TEST_WORKERS: "4"
+      KORE_UNIT_SHARD: "1/2"
+      KORE_UNIT_REPORT: test-results/unit-1.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -557,8 +559,96 @@ jobs:
         run: npm ci --prefix tools/harness
       - name: Build harness bundle
         run: mise run harness-build
-      - name: Kore and reference app unit tests
-        run: mise run test-kore
+      - name: Kore unit tests, shard 1 of 2
+        run: mise run test-kore-shard
+      - name: Keep the shard's unit report and blobs for the merge job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unit-kore-shard-1
+          overwrite: true
+          path: |
+            tools/kore/test-results/unit-1.json
+            tools/kore/test-results/blob/
+          if-no-files-found: ignore
+          retention-days: 1
+
+  unit-kore-shard-2:
+    needs: changes
+    if: needs.changes.outputs.kore_unit == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: "4"
+      KORE_UNIT_SHARD: "2/2"
+      KORE_UNIT_REPORT: test-results/unit-2.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm age
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Kore unit tests, shard 2 of 2
+        run: mise run test-kore-shard
+      - name: Keep the shard's unit report and blobs for the merge job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unit-kore-shard-2
+          overwrite: true
+          path: |
+            tools/kore/test-results/unit-2.json
+            tools/kore/test-results/blob/
+          if-no-files-found: ignore
+          retention-days: 1
+
+  unit-kore:
+    needs: [changes, unit-kore-shard-1, unit-kore-shard-2]
+    if: needs.changes.outputs.kore_unit == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: "4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Download the kore shards' unit reports and blobs
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: unit-kore-shard-*
+          path: tools/kore/test-results
+          merge-multiple: true
+      - name: Merge the kore unit coverage, and run the reference app tests
+        run: mise run test-kore-merge
 
   knowledge-base:
     runs-on: ubuntu-latest
@@ -640,6 +730,8 @@ jobs:
       - validate-catalogs
       - undercurrent
       - static-checks
+      - unit-kore-shard-1
+      - unit-kore-shard-2
       - unit-kore
       - knowledge-base
       - base-image-node-version

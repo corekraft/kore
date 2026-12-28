@@ -22,6 +22,8 @@ Refines: [Unit tests mock everything outside the unit and integration tests gate
 
 > Refined 2026-12-27 for tools/harness, by [Split unit-harness into two shard jobs and one coverage merge job](https://github.com/corekraft/kore/issues/5873). The limit of each shard is 150000 ms, not 240000 ms. The limit of an unsharded run stays 240000 ms. The reason: [Make the tools/harness unit run fit its package time budget with a margin](https://github.com/corekraft/kore/issues/5060) needs each shard under 150 s. The budget check reads the shard that wrote each report.
 
+> Refined 2026-12-28 for tools/kore, by [The unit time budget of tools/kore fails green commits on a loaded host](https://github.com/corekraft/kore/issues/9579): when the tools/kore unit run is sharded in CI, the budget applies to each shard's own run, and each shard must finish under 75000 ms, not 120000 ms. The limit of an unsharded run stays 120000 ms. The reason: the whole run took 120 to 131 s at a load of 22 to 28, so one commit with green tests failed on the budget.
+
 ## Context
 
 [Unit tests mock everything outside the unit and integration tests gate only a release](0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md) set a package's whole unit run under 20 s. With every unconverted
