@@ -13,7 +13,7 @@ export async function fetchWithin(url: string, init: RequestInit = {}, limitMs =
     return await fetch(url, { ...init, signal: AbortSignal.timeout(limitMs) });
   } catch (error) {
     if (error instanceof Error && error.name === "TimeoutError")
-      throw new Error(`no answer from ${url} within ${limitMs}ms`, { cause: error });
+      throw new Error(`No answer from ${url} within ${limitMs}ms. Check that a server listens at that address, or pass a longer limit to fetchWithin.`, { cause: error });
     throw error;
   }
 }

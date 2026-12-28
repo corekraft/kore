@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { createServer, type AddressInfo } from "node:http";
+import { createServer } from "node:http";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { fetchWithin, stopChild } from "./testing/bounded-wait.ts";
@@ -36,11 +36,13 @@ test("a request that gets no answer fails within its limit and names the address
   const silent = createServer(() => undefined);
   silent.listen(0, "127.0.0.1");
   await once(silent, "listening");
-  const { port } = silent.address() as AddressInfo;
+  const address = silent.address();
+  assert.ok(address && typeof address !== "string");
+  const { port } = address;
   try {
     await assert.rejects(
       resolvesWithin(fetchWithin(`http://127.0.0.1:${port}/`, {}, 500), 5000, "fetchWithin waited with no end"),
-      /no answer from http:\/\/127\.0\.0\.1:\d+\/ within 500ms/,
+      /No answer from http:\/\/127\.0\.0\.1:\d+\/ within 500ms\. Check that a server listens at that address/,
     );
   } finally {
     silent.closeAllConnections();

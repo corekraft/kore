@@ -12,8 +12,8 @@ function runnerEnvironmentOutsideTestFile(): NodeJS.ProcessEnv {
 }
 
 test("the test script gives each test a limit of 60 seconds", async () => {
-  const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as { scripts: { test: string } };
-  assert.match(manifest.scripts.test, /--test-timeout=60000/);
+  const manifest = await readFile(new URL("../package.json", import.meta.url), "utf8");
+  assert.match(manifest, /"test": "[^"]*--test-timeout=60000[^"]*"/);
 });
 
 test("a test that never ends fails by its name when the limit passes", () => {
