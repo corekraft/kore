@@ -17,7 +17,7 @@ import java.time.ZoneOffset
 class LanesPagesControllerTest {
     private val now = Instant.parse("2026-12-23T09:00:00Z")
     private val catalog = FakeProductCatalog()
-    private val requests = FakeRequestSource()
+    private val requests = FakeRequestSource({ now })
     private val signedIn = Principal { "fake-user" }
     private val controller = LanesPagesController(
         catalog,

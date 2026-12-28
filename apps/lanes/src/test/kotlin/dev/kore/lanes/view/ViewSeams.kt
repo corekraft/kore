@@ -11,6 +11,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.context.SecurityContextImpl
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
+import java.time.Instant
 
 class FakeProductCatalog : ProductCatalog {
     private var held: List<String> = listOf("alpha")
@@ -38,7 +39,7 @@ class CountingRequestSource : RequestSource {
 
     override fun read(): RequestRead {
         reads++
-        return RequestRead.Done(emptyList())
+        return RequestRead.Done(emptyList(), Instant.now())
     }
 }
 

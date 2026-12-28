@@ -13,7 +13,7 @@ import java.time.ZoneOffset
 
 class LineDrawingTest {
     private val now = Instant.parse("2026-12-23T09:00:00Z")
-    private val source = FakeRequestSource()
+    private val source = FakeRequestSource({ now })
     private val drawing = LineDrawing(source, Clock.fixed(now, ZoneOffset.UTC))
 
     @Test
