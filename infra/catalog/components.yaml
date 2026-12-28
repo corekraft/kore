@@ -1404,7 +1404,9 @@
             "infra/environments/common/values/openbao-memory-seal.yaml": "openbao",
             "infra/environments/common/values/openbao-auth-delegator.yaml": "openbao",
             "infra/environments/nonprod/values/openbao-server-config.yaml": "openbao",
-            "infra/environments/nonprod/values/openbao-operator-login.yaml": "openbao-operator-login"
+            "infra/environments/nonprod/values/openbao-operator-login.yaml": "openbao-operator-login",
+            "infra/environments/local/values/openbao-server-config.yaml": "openbao",
+            "infra/environments/local/values/openbao-operator-login.yaml": "openbao-operator-login"
           },
         "layersFilteredByValuesFlags": true,
         "readiness": ["statefulset/openbao"]

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { flagEntry, loadRepository } from "../../src/config/index.js";
 
 const flag = "secrets-api";
-const overlays = ["vps", "nonprod", "prod"];
+const overlays = ["local", "vps", "nonprod", "prod"];
 
 test("secrets-api is declared off in every overlay it applies to", async () => {
   for (const environment of overlays) {
@@ -11,7 +11,7 @@ test("secrets-api is declared off in every overlay it applies to", async () => {
   }
 });
 
-test("secrets-api is a feature flag that applies to vps, nonprod and prod, and stays off local and managed-example", async () => {
+test("secrets-api is a feature flag that applies to local, vps, nonprod and prod, and stays off managed-example", async () => {
   const { flags } = await loadRepository("local");
   const entry = flagEntry(flags, flag);
   expect(entry?.kind).toBe("feature");
@@ -22,5 +22,5 @@ test("secrets-api is a feature flag that applies to vps, nonprod and prod, and s
     "nonprod",
     "prod",
   ]);
-  expect(entry?.notApplicable).toEqual(["local", "managed-example"]);
+  expect(entry?.notApplicable).toEqual(["managed-example"]);
 });

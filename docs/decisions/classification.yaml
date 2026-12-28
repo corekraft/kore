@@ -1692,4 +1692,9 @@
       "home": "secrets",
       "why": "The secrets-api stack takes an expected cluster name, kore-local or kore-nonprod, and refuses the prod name in two places.",
     },
+  "0455":
+    {
+      "home": "secrets",
+      "why": "Runs OpenBao on kore-local in the nonprod form behind the openbao flag, with its static seal key made on the node, and refines the local sentences of the application secrets and seal key records.",
+    },
 }

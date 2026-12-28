@@ -124,6 +124,8 @@
       "platform-secrets-namespace-condition": false,
       "external-dns": false,
       "openbao": false,
+      "openbao-operator-login": false,
+      "secrets-api": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
@@ -324,6 +326,12 @@
         ["infra/environments/local/values/policy-controller.yaml"],
       "external-dns": ["infra/environments/local/values/external-dns.yaml"],
       "kore-signin-test-user":
-        ["infra/environments/local/values/signin-test-user.yaml"]
+        ["infra/environments/local/values/signin-test-user.yaml"],
+      "openbao":
+        [
+          "infra/environments/common/values/openbao-memory-seal.yaml",
+          "infra/environments/local/values/openbao-server-config.yaml",
+          "infra/environments/local/values/openbao-operator-login.yaml"
+        ]
     }
 }
