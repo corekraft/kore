@@ -255,6 +255,7 @@
       "agent-substrate": false,
       "local-substrate-opening": false,
       "agent-runtime-operator-client": false,
+      "agent-nonprod-lane-client": false,
       "agent-runtime-owner-client": false,
       "lanes-token-scopes": false,
       "proof-run-gate": true,
