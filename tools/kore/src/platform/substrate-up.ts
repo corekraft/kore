@@ -25,6 +25,7 @@ import { releaseInstalled } from "./substrate-settings.js";
 
 export const agentSubstrateFlag = "agent-substrate";
 export const agentRuntimeServiceFlag = "agent-runtime-service";
+export const localSubstrateOpeningFlag = "local-substrate-opening";
 
 export function substrateUpOn(
   environment: Pick<Environment, "features">,
@@ -35,13 +36,22 @@ export function substrateUpOn(
   );
 }
 
+function substrateOpeningOn(
+  environment: Pick<Environment, "features">,
+): boolean {
+  return (
+    substrateUpOn(environment) &&
+    featureEnabled(environment, localSubstrateOpeningFlag)
+  );
+}
+
 export async function startAgentSubstrateOnUp(
   repository: Repository,
   runner: Runner,
   options: SubstrateUpOptions = {},
 ): Promise<void> {
   const { environment } = repository;
-  if (!substrateUpOn(environment) || !substrateStartApplies(environment)) {
+  if (!substrateOpeningOn(environment) || !substrateStartApplies(environment)) {
     return;
   }
   const files = filesFor(options);

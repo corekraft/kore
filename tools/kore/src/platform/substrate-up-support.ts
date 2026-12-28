@@ -238,6 +238,7 @@ export function upRepository(
   features: Record<string, boolean> = {
     "agent-substrate": true,
     "agent-runtime-service": true,
+    "local-substrate-opening": true,
   },
 ): Repository {
   const local = environment === "local";

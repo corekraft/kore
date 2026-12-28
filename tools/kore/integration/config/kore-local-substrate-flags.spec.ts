@@ -13,6 +13,7 @@ const substrateFlags = [
   "agent-runtime-service",
   "agent-substrate",
   "local-app-admission",
+  "local-substrate-opening",
 ];
 
 const localValues = ["kore-agent-runtime", "kore-agent-substrate"] as const;
@@ -37,11 +38,11 @@ async function kubeLocalWithSubstrate(): Promise<Repository> {
   return withFeatures("local", { ...environment.features, ...on });
 }
 
-test("with the four flags on, kore-local passes validation", async () => {
+test("with the substrate flags on, kore-local passes validation", async () => {
   await validateRepository(await kubeLocalWithSubstrate());
 });
 
-test("with the four flags on, every local chart that kore-local enables renders, except the two that need a release asset, and a chart that does not render is named", async () => {
+test("with the substrate flags on, every local chart that kore-local enables renders, except the two that need a release asset, and a chart that does not render is named", async () => {
   const repository = await kubeLocalWithSubstrate();
   const failures: string[] = [];
   for (const component of enabledComponents(repository)) {
@@ -57,7 +58,7 @@ test("with the four flags on, every local chart that kore-local enables renders,
   expect(failures).toEqual([]);
 }, 180_000);
 
-test("with the four flags off, kore-local renders each local chart the same with or without its own agent values", async () => {
+test("with the substrate flags off, kore-local renders each local chart the same with or without its own agent values", async () => {
   const repository = await loadRepository("local");
   const componentValues = Object.fromEntries(
     Object.entries(repository.environment.componentValues ?? {}).filter(
@@ -85,18 +86,21 @@ test("the agent-runtime and substrate flags keep their values in each overlay: o
       "agent-runtime-service": false,
       "agent-substrate": false,
       "local-app-admission": false,
+      "local-substrate-opening": false,
     },
     nonprod: {
       "agent-runtime-images": false,
       "agent-runtime-service": true,
       "agent-substrate": true,
       "local-app-admission": undefined,
+      "local-substrate-opening": undefined,
     },
     prod: {
       "agent-runtime-images": false,
       "agent-runtime-service": false,
       "agent-substrate": false,
       "local-app-admission": undefined,
+      "local-substrate-opening": undefined,
     },
   };
   for (const [name, flags] of Object.entries(expected)) {
