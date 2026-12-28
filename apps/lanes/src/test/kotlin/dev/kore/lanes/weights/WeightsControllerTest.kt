@@ -55,13 +55,13 @@ class WeightsControllerTest {
     fun `answers 204 with no body, and passes the key and the version to the board, when the gate admits the call`() {
         val controller = WeightsController(board, gate, flagOn)
         admit()
-        given(board.setWeight("key-1", "alpha", 3, "r", 0)).willReturn(SetWeightOutcome.Written)
+        given(board.setWeight("key-1", "alpha", 3, "r", 0, "caller")).willReturn(SetWeightOutcome.Written)
 
         val response = controller.setWeight("alpha", "Bearer t", "key-1", validBody)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.NO_CONTENT)
         assertThat(response.body).isNull()
-        verify(board).setWeight("key-1", "alpha", 3, "r", 0)
+        verify(board).setWeight("key-1", "alpha", 3, "r", 0, "caller")
         verifyNoMoreInteractions(board)
     }
 
@@ -69,12 +69,12 @@ class WeightsControllerTest {
     fun `answers 204 to a repeat of a completed key, and sends the board the same key again`() {
         val controller = WeightsController(board, gate, flagOn)
         admit()
-        given(board.setWeight("key-1", "alpha", 3, "r", 0)).willReturn(SetWeightOutcome.Repeated)
+        given(board.setWeight("key-1", "alpha", 3, "r", 0, "caller")).willReturn(SetWeightOutcome.Repeated)
 
         val response = controller.setWeight("alpha", "Bearer t", "key-1", validBody)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.NO_CONTENT)
-        verify(board).setWeight("key-1", "alpha", 3, "r", 0)
+        verify(board).setWeight("key-1", "alpha", 3, "r", 0, "caller")
     }
 
     @Test
@@ -117,7 +117,7 @@ class WeightsControllerTest {
     fun `answers 409 with the code version-stale and a next step to read GET weights, when the version is not current`() {
         val controller = WeightsController(board, gate, flagOn)
         admit()
-        given(board.setWeight("key-1", "alpha", 3, "r", 0)).willReturn(SetWeightOutcome.StaleVersion(current = 2))
+        given(board.setWeight("key-1", "alpha", 3, "r", 0, "caller")).willReturn(SetWeightOutcome.StaleVersion(current = 2))
 
         val response = controller.setWeight("alpha", "Bearer t", "key-1", validBody)
 
@@ -131,7 +131,7 @@ class WeightsControllerTest {
     fun `refuses a second use of a key with other content as key reused, with the code bad-request`() {
         val controller = WeightsController(board, gate, flagOn)
         admit()
-        given(board.setWeight("key-1", "alpha", 3, "r", 0)).willReturn(SetWeightOutcome.KeyReused)
+        given(board.setWeight("key-1", "alpha", 3, "r", 0, "caller")).willReturn(SetWeightOutcome.KeyReused)
 
         val response = controller.setWeight("alpha", "Bearer t", "key-1", validBody)
 
@@ -157,7 +157,7 @@ class WeightsControllerTest {
     fun `answers 200 with the weights when the gate admits a read`() {
         val controller = WeightsController(board, gate, flagOn)
         val weights = listOf(ProductWeight(product = "alpha", weight = 3, share = 1.0, realShare = 0.0, version = 1))
-        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted)
+        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted("caller"))
         given(board.listWeights()).willReturn(weights)
 
         val response = controller.listWeights("Bearer t")
@@ -167,6 +167,6 @@ class WeightsControllerTest {
     }
 
     private fun admit() {
-        given(gate.check("Bearer t", "set-weight")).willReturn(GateVerdict.Admitted)
+        given(gate.check("Bearer t", "set-weight")).willReturn(GateVerdict.Admitted("caller"))
     }
 }
