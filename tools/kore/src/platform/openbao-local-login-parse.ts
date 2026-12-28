@@ -1,0 +1,59 @@
+export interface Login {
+  accepted: boolean;
+  token?: string;
+  seconds?: number;
+}
+
+export interface PlannedChange {
+  address: string;
+  actions: string[];
+}
+
+export function parseJson(text: string): Record<string, unknown> {
+  const body: unknown = JSON.parse(text);
+  if (typeof body !== "object" || body === null) {
+    throw new Error("an answer of OpenBao is not a JSON object");
+  }
+  return body as Record<string, unknown>;
+}
+
+export function parseLogin(stdout: string): Login {
+  const auth = parseJson(stdout).auth as
+    { client_token?: unknown; lease_duration?: unknown } | undefined;
+  if (typeof auth?.client_token !== "string") {
+    throw new Error("the login answer holds no client token");
+  }
+  return {
+    accepted: true,
+    token: auth.client_token,
+    seconds: Number(auth.lease_duration),
+  };
+}
+
+export function shareCount(stdout: string): number {
+  const body = parseJson(stdout);
+  const shares = body.keys_base64 ?? body.keys;
+  if (!Array.isArray(shares) || shares.length === 0) {
+    throw new Error(
+      "the recovery call returned no share list. Check that the login policy grants sys/rotate/recovery/init",
+    );
+  }
+  return shares.length;
+}
+
+export function plannedChanges(json: string): PlannedChange[] {
+  const body = parseJson(json) as {
+    resource_changes?: { address: string; change: { actions: string[] } }[];
+  };
+  return (body.resource_changes ?? [])
+    .filter(({ change }) => change.actions.some((a) => a !== "no-op"))
+    .map(({ address, change }) => ({ address, actions: change.actions }));
+}
+
+export function isUnsealed(stdout: string): boolean {
+  try {
+    return parseJson(stdout).sealed === false;
+  } catch {
+    return false;
+  }
+}
