@@ -52,3 +52,67 @@ describe("the product lead's flag rule (the owner keeps only money)", () => {
     );
   });
 });
+
+describe("the product lead's built-proven-live rule (rule 8)", () => {
+  it("proves a capability only with a recorded kore-nonprod outcome", () => {
+    expect(definition).toContain(
+      "A capability is proven only with a recorded kore-nonprod outcome.",
+    );
+  });
+
+  it("makes a capability live only when its flag is on for kore-prod", () => {
+    expect(definition).toContain(
+      "It is live only when its flag is on for kore-prod.",
+    );
+  });
+
+  it("requires the go of owner-main for a live run on kore-nonprod", () => {
+    expect(definition).toContain(
+      "A live run on kore-nonprod needs the go of owner-main.",
+    );
+  });
+
+  it("requires the owner for a direct action on kore-prod, including a read-only look", () => {
+    expect(definition).toContain(
+      "A direct action on kore-prod, also a read-only look, needs the owner.",
+    );
+  });
+
+  it("requires the owner for a run that costs money", () => {
+    expect(definition).toContain("A run that costs money needs the owner.");
+  });
+
+  it("keeps sign-in with the owner", () => {
+    expect(definition).toContain("A sign-in stays with the owner.");
+  });
+
+  it("makes a live run on kore-local free only when the newest comment comes from the account that opened the issue", () => {
+    expect(definition).toContain(
+      "A live run on kore-local is free only when the newest comment of [Orders of owner-main that stop a live run on kore-local](https://github.com/corekraft/kore/issues/9634) comes from the account that opened the issue, starts with `sender: owner-main` and says FREE.",
+    );
+  });
+
+  it("requires the newest comment to come from the account that opened the issue and start with sender: owner-main", () => {
+    expect(definition).toContain(
+      "comes from the account that opened the issue, starts with `sender: owner-main` and says FREE.",
+    );
+  });
+
+  it("stops a live run on kore-local when the conditions are not met", () => {
+    expect(definition).toContain("In each other case the run stops.");
+  });
+
+  it("requires owner-main to send orders about kore-local runs as messages that stay in force until ended", () => {
+    expect(definition).toContain(
+      "owner-main also sends each order to each lead as a message, and it stays in force until owner-main ends it.",
+    );
+  });
+
+  it("no longer holds the broad statement that no live run can happen without the owner", () => {
+    expect(definition).not.toContain("No live run without the owner");
+  });
+
+  it("does not use the phrase order list", () => {
+    expect(definition).not.toContain("order list");
+  });
+});
