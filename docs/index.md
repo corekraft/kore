@@ -852,7 +852,6 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0359-run-the-sandbox-isolation-check-on-kore-nonprod-before-the-n.md`](ideas/0359-run-the-sandbox-isolation-check-on-kore-nonprod-before-the-n.md) — Run the sandbox isolation check on kore-nonprod before the next image publish
 - [`docs/ideas/0360-release-gate-clearance-of-agent-runtime-service-from-local-p.md`](ideas/0360-release-gate-clearance-of-agent-runtime-service-from-local-p.md) — Release-gate clearance of agent-runtime-service from local proof lets the flag turn on in kore-nonprod
 - [`docs/ideas/0361-three-agent-runtime-flags-work-together-on-kore-local.md`](ideas/0361-three-agent-runtime-flags-work-together-on-kore-local.md) — One recorded run on kore-local shows that the three agent-runtime flags of the sandbox API work together
-- [`docs/ideas/0362-flag-activate-measurement-turns-a-harness-flag-on-in-local-t.md`](ideas/0362-flag-activate-measurement-turns-a-harness-flag-on-in-local-t.md) — Turn the switch flag-activate-measurement on in local, after a run in a fixture repository
 
 ## Operations and Guides
 

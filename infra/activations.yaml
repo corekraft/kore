@@ -176,12 +176,6 @@
       "environment": "nonprod",
       "activatedAt": "2026-12-26T06:14:24.476Z",
       "proof": "0360"
-    },
-    {
-      "flag": "flag-activate-measurement",
-      "environment": "local",
-      "activatedAt": "2026-12-28T07:29:37.487Z",
-      "proof": "0362"
     }
   ]
 }
