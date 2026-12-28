@@ -1,6 +1,10 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { acmeDns01TokenDocumentErrors } from "./acme-dns01-token-document.js";
+import {
+  admissionDenyErrors,
+  readAdmissionDenyValues,
+} from "./admission-deny-errors.js";
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
 import { backupEndpointErrors } from "./backup-endpoint.js";
 import { backupTargetErrors } from "./backup-target.js";
@@ -199,6 +203,10 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
     ...flagManifestErrors(repository),
     ...koreLocalSubstrateErrors(repository),
     ...backupTargetErrors(repository),
+    ...admissionDenyErrors(
+      environment,
+      await readAdmissionDenyValues(repository.root),
+    ),
     ...(await encryptedSecretFileErrors(repository.root, environment)),
     ...(await backupEndpointErrors(
       environment,
