@@ -107,3 +107,9 @@ test('refuses each forbidden form in an item title, at the path of the title', (
     expect(paths, `${form} in an item title was not refused`).toContain('$.laneSubjects[0].pullRequests.items[0].title');
   }
 });
+
+test('accepts laneSubjectsLeftOut as a whole number of 1 or more, and refuses zero, with the field named', () => {
+  const withLeftOut = (value: unknown) => JSON.stringify({ ...ALL_WELL, laneSubjects: [SUBJECT], laneSubjectsLeftOut: value });
+  expect(checkSnapshot(withLeftOut(2))).toStrictEqual([]);
+  expect(pathsOf(withLeftOut(0))).toStrictEqual(['$.laneSubjectsLeftOut']);
+});

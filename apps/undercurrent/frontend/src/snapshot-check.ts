@@ -440,6 +440,7 @@ const snapshot = record(
     lanes: list(lane),
     lanesLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER),
     laneSubjects: list(laneSubject),
+    laneSubjectsLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER),
     factory,
   },
 );

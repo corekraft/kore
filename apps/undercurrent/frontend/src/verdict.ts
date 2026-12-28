@@ -274,6 +274,7 @@ export interface Snapshot {
   lanes?: Lane[];
   lanesLeftOut?: number;
   laneSubjects?: LaneSubject[];
+  laneSubjectsLeftOut?: number;
   factory?: Factory;
   products?: Product[];
 }

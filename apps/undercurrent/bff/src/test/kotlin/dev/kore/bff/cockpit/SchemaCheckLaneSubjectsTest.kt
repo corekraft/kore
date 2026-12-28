@@ -40,5 +40,13 @@ class SchemaCheckLaneSubjectsTest :
                 errors.single() shouldContain "laneSubjects"
                 errors.single() shouldContain "colour"
             }
+
+            it("accepts a laneSubjectsLeftOut of 1 or more, and refuses zero, with the field named") {
+                SchemaCheck.check(allWellWith(ONE_SUBJECT).apply { put("laneSubjectsLeftOut", 2) }).shouldBeEmpty()
+
+                val errors = SchemaCheck.check(allWellWith(ONE_SUBJECT).apply { put("laneSubjectsLeftOut", 0) })
+
+                errors.single() shouldContain "laneSubjectsLeftOut"
+            }
         }
     })

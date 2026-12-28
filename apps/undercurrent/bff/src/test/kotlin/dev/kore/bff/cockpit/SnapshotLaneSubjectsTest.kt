@@ -2,6 +2,8 @@ package dev.kore.bff.cockpit
 
 import dev.kore.bff.flags.FlagStates
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import java.time.Instant
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -51,18 +53,44 @@ private class StoredRecordsView(private val records: List<LatestRecord>) : Lates
     override fun read(): Latest = Latest(records, Instant.parse(STORED_AT))
 }
 
-private fun answer(records: List<LatestRecord>, flags: String): JsonNode {
-    val result =
-        MockMvcBuilders.standaloneSetup(
-                SnapshotController(StoredRecordsView(records), FlagStates { flags }) {
-                    Instant.parse("2026-12-28T09:30:00Z")
-                }
-            )
-            .build()
-            .perform(get(SNAPSHOT_PATH))
-            .andReturn()
-    return MAPPER.readTree(result.response.contentAsString)
+private fun answerBytes(records: List<LatestRecord>, flags: String): ByteArray =
+    MockMvcBuilders.standaloneSetup(
+            SnapshotController(StoredRecordsView(records), FlagStates { flags }) {
+                Instant.parse("2026-12-28T09:30:00Z")
+            }
+        )
+        .build()
+        .perform(get(SNAPSHOT_PATH))
+        .andReturn()
+        .response
+        .contentAsByteArray
+
+private fun answer(records: List<LatestRecord>, flags: String): JsonNode =
+    MAPPER.readTree(answerBytes(records, flags))
+
+private const val BYTE_CAP = 65_536
+private const val REQUESTS_PER_LARGE_REPORT = 60
+
+private fun largeRegistration(id: Long, product: String): LatestRecord {
+    val request =
+        """{"key":"lanes-requests-1","title":"${"t".repeat(100)}","link":"$UNDERCURRENT_TICKET",""" +
+            """"station":"specced","spendCents":null,"currency":null,"band":"normal","sign":"ok"}"""
+    val requests = List(REQUESTS_PER_LARGE_REPORT) { request }.joinToString(",")
+    val body =
+        """{"schemaVersion":1,"kind":"lane","product":"$product","observedAt":"$STORED_AT",""" +
+            """"stations":{"received":1,"grilling":0,"specced":2,"delivering":1,"live":3},""" +
+            """"requests":[$requests]}"""
+    return LatestRecord(id, "registration/lane/$product", "lane", MAPPER.readTree(body), Instant.parse(STORED_AT))
 }
+
+private fun handLane(id: Long, name: String): LatestRecord =
+    LatestRecord(
+        id,
+        "lane:$name",
+        "lane",
+        MAPPER.readTree("""{"name":"$name","goal":"ship"}"""),
+        Instant.parse(STORED_AT),
+    )
 
 class SnapshotLaneSubjectsTest :
     DescribeSpec({
@@ -117,6 +145,38 @@ class SnapshotLaneSubjectsTest :
                     }
 
                 lanes shouldBe listOf("undercurrent-lead")
+            }
+
+            it("keeps the answer inside 65536 bytes with large lane subjects, and counts the subjects it leaves out") {
+                val records = (1..6).map { largeRegistration(it.toLong(), "product-$it") }
+
+                val bytes = answerBytes(records, FLAGS_WITH_LANE_SUBJECTS)
+                val answer = MAPPER.readTree(bytes)
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                val shown = answer.get("laneSubjects").size()
+                shown shouldBeGreaterThan 0
+                shown + answer.get("laneSubjectsLeftOut").intValue() shouldBe 6
+            }
+
+            it("gives every hand-posted lane its place before the lane subjects, with large lane subjects") {
+                val records =
+                    (1..6).map { largeRegistration(it.toLong(), "product-$it") } +
+                        (1..3).map { handLane(100L + it, "lane-$it") }
+
+                val bytes = answerBytes(records, FLAGS_WITH_LANES_AND_LANE_SUBJECTS)
+                val answer = MAPPER.readTree(bytes)
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                answer.get("lanes").size() shouldBe 3
+                answer.has("lanesLeftOut") shouldBe false
+                answer.get("laneSubjects").size() + answer.get("laneSubjectsLeftOut").intValue() shouldBe 6
+            }
+
+            it("leaves laneSubjectsLeftOut out while every lane subject fits") {
+                val records = listOf(registration(8, "undercurrent", UNDERCURRENT_TICKET))
+
+                answer(records, FLAGS_WITH_LANE_SUBJECTS).has("laneSubjectsLeftOut") shouldBe false
             }
         }
     })

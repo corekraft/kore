@@ -36,6 +36,7 @@
     },
     "factory": { "$ref": "#/$defs/snapshotFactory" },
     "lanesLeftOut": { "type": "integer", "minimum": 1 },
+    "laneSubjectsLeftOut": { "type": "integer", "minimum": 1 },
     "laneSubjects": {
       "type": "array",
       "items": { "$ref": "#/$defs/laneSubject" }
