@@ -1,14 +1,21 @@
 package dev.kore.lanes.claims
 
 import java.time.Instant
+import tools.jackson.annotation.JsonValue
 
-enum class Role(val wire: String) {
+enum class Role(
+    @get:JsonValue
+    val wire: String,
+) {
     WORKER("worker"),
     ENVOY("envoy"),
     LANE_LEAD("lane-lead"),
 }
 
-enum class EndReason(val wire: String) {
+enum class EndReason(
+    @get:JsonValue
+    val wire: String,
+) {
     MERGED("merged"),
     GIVEN_BACK("given-back"),
     SANDBOX_GONE("sandbox-gone"),

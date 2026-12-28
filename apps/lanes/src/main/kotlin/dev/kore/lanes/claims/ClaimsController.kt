@@ -45,8 +45,15 @@ class ClaimsController(
         }
 
         val key = idempotencyKey ?: return ResponseEntity.badRequest().body(missingIdempotencyKey())
+        if (key.isBlank() || key.length > 64) {
+            return ResponseEntity.badRequest().body(invalidIdempotencyKey())
+        }
 
         val existingClaimForKey = store.byRequest(key)
+        if (existingClaimForKey != null && (existingClaimForKey.leaf != request.leaf || existingClaimForKey.sandbox != request.sandbox || existingClaimForKey.role != role)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        }
+
         val existingClaimForLeafSandbox = store.list(ClaimFilter(open = true, leaf = request.leaf))
             .firstOrNull { it.sandbox == request.sandbox && it.role == role }
 
@@ -111,6 +118,18 @@ class ClaimsController(
         next = "Send the Idempotency-Key header with a unique value for each new claim.",
     )
 
+    private fun invalidIdempotencyKey() = ErrorBody(
+        code = "bad-request",
+        message = "Idempotency-Key is blank or longer than 64 characters",
+        next = "Send a non-empty Idempotency-Key with at most 64 characters.",
+    )
+
+    private fun requestIdReused() = ErrorBody(
+        code = "request-id-reused",
+        message = "This Idempotency-Key already opened a different claim",
+        next = "Send a new Idempotency-Key for a different leaf, sandbox, or role.",
+    )
+
     private fun leafAlreadyClaimed() = ErrorBody(
         code = "leaf-already-claimed",
         message = "Another claim holds this leaf",
@@ -119,8 +138,8 @@ class ClaimsController(
 
     private fun noDurableStore() = ErrorBody(
         code = "no-durable-store",
-        message = "The claim store is not available",
-        next = "Try again later, or contact support if this persists.",
+        message = "This Lanes install has no claim database",
+        next = "The database is not configured. The lead of Lanes configures the database. A retry does not help.",
     )
 
     private class ClaimRequestRefused(val error: ErrorBody) : Exception(error.message)
