@@ -6,9 +6,11 @@ import {
   failedCheckNames,
   mintProofKeys,
   proofContext,
+  proofMadeUpReadPath,
   proofNames,
   proofNodeContainer,
   renderSuborgPolicy,
+  reportMadeUp,
   proofSuborg,
   type ProofCheck,
   type ProofNames,
@@ -65,6 +67,7 @@ async function prove(
   const rootToken = madeUp("root");
   const seeded = madeUp("seeded");
   const refused = madeUp("refused");
+  const [first, second] = [madeUp("value"), madeUp("second")];
   const template = await options.files.read(
     join(
       options.root,
@@ -79,10 +82,15 @@ async function prove(
     files: options.files,
     root: options.root,
     runDir,
-    values: [rootToken, seeded, refused],
+    values: [rootToken, seeded, refused, first, second],
   });
-  const answers = await askServer(cluster, names, keys, refused, rootToken);
-  const checks = checkProofAnswers(answers, [seeded, refused]);
+  const answers = await askServer(cluster, names, keys, rootToken, {
+    refused,
+    first,
+    second,
+  });
+  reportMadeUp(options.report, answers, proofMadeUpReadPath);
+  const checks = checkProofAnswers(answers, [seeded, refused, first, second]);
   const ok = failedCheckNames(checks).length === 0;
   for (const check of checks) {
     options.report(`${check.holds ? "holds" : "FAILS"}: ${check.name}`);

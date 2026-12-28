@@ -5,7 +5,17 @@ import {
   type KeyObject,
 } from "node:crypto";
 import { firstValueFacts } from "./secrets-first-value-gate.js";
+import {
+  madeUpCheckNames,
+  madeUpChecks,
+  madeUpEnvironment,
+  openBaoKvPath,
+  proofMadeUpName,
+  type MadeUpAnswers,
+} from "./secrets-api-proof-made-up.js";
 import type { TokenMapping } from "./secrets-token-verifier.js";
+
+export { reportMadeUp } from "./secrets-api-proof-made-up.js";
 
 export type JsonWebKey = JsonWebKeyInput["key"] & {
   kid?: string;
@@ -24,6 +34,10 @@ export const otherSuborg = "other";
 export const proofService = "billing";
 export const proofSecretName = "api-key";
 export const proofSecretPath = `${proofService}/${proofSecretName}`;
+export const proofMadeUpReadPath = openBaoKvPath(
+  proofSuborg,
+  `${proofService}/${proofMadeUpName}`,
+);
 export const proofReservedService = "kore-api-tokens";
 export const proofReservedPath = `${proofReservedService}/proof-token`;
 export const seededVersion = 1;
@@ -138,6 +152,8 @@ export function serverValues(names: ProofNames): Record<string, unknown> {
       pullPolicy: "IfNotPresent",
     },
     flag: "on",
+    madeUpValues: "on",
+    environment: madeUpEnvironment,
     openBao: { address: names.openBaoAddress },
     keycloak: {
       issuer: proofIssuer,
@@ -159,7 +175,7 @@ export interface BrokenBodyAnswers {
   restartsAfter: number;
 }
 
-export interface ProofAnswers {
+export interface ProofAnswers extends MadeUpAnswers {
   list: ServerAnswer;
   noToken: ServerAnswer;
   wrongSuborg: ServerAnswer;
@@ -176,7 +192,7 @@ export interface ProofCheck {
   detail: string;
 }
 
-export const proofCheckNames = {
+const baseCheckNames = {
   serverListens: "the server log says it listens with the flag secrets-api on",
   listNamesSecret:
     "the list call answers 200 with the name and version of billing/api-key",
@@ -191,6 +207,11 @@ export const proofCheckNames = {
   logHoldsNoValue: "no server log line holds a made-up value",
   refusesReservedDelete:
     "a delete of a kore- service with the current version is refused with 400, and the entry keeps its version",
+} as const;
+
+export const proofCheckNames = {
+  ...baseCheckNames,
+  ...madeUpCheckNames,
 } as const;
 
 export const listCheckName = proofCheckNames.listNamesSecret;
@@ -277,6 +298,7 @@ export function checkProofAnswers(
       holds: !holdsValue(answers.logs),
       detail: "a server log line holds a made-up value",
     },
+    ...madeUpChecks(answers, values, proofMadeUpReadPath),
   ];
 }
 

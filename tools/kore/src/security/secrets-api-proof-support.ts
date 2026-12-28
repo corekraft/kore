@@ -1,4 +1,41 @@
 import { seededVersion, type ProofAnswers } from "./secrets-api-proof.js";
+import type { MadeUpAnswers } from "./secrets-api-proof-made-up.js";
+
+const madeUpDefaults: MadeUpAnswers = {
+  writerWrites: {
+    status: 200,
+    body: JSON.stringify({ service: "billing", name: "made-up-proof-value" }),
+  },
+  badValueWrite: {
+    status: 400,
+    body: JSON.stringify({
+      error:
+        "The secret name `made-up-proof-value` starts with `made-up-`, so its value must start with `made-up-` too.",
+    }),
+  },
+  readerRead: { status: 200, equal: true },
+  secondWrite: {
+    status: 200,
+    body: JSON.stringify({ service: "billing", name: "made-up-proof-value" }),
+  },
+  readerReadAfterSecond: { status: 200, equal: true },
+  noRightRead: {
+    status: 403,
+    body: JSON.stringify({ errors: ["permission denied"] }),
+  },
+  otherPathRead: {
+    status: 403,
+    body: JSON.stringify({ errors: ["permission denied"] }),
+  },
+  auditFile: `${JSON.stringify({
+    type: "response",
+    request: {
+      operation: "read",
+      path: "kore-suborgs/data/proof/billing/made-up-proof-value",
+    },
+    auth: { display_name: "token-made-up-reader" },
+  })}\n`,
+};
 
 export function answersWith(
   overrides: Partial<ProofAnswers> = {},
@@ -44,6 +81,7 @@ export function answersWith(
     },
     reservedVersionAfterDelete: seededVersion,
     logs: "GET /v1/suborgs/proof/secrets 200\nThe secrets API listens on port 8080. The flag secrets-api is on.\n",
+    ...madeUpDefaults,
     ...overrides,
   };
 }

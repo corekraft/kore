@@ -12,12 +12,11 @@ import {
   proofWriterGroup,
   serverValues,
   signProofToken,
-  type BrokenBodyAnswers,
   type ProofAnswers,
   type ProofKeys,
   type ProofNames,
-  type ServerAnswer,
 } from "./secrets-api-proof.js";
+import { breakBodyAndList } from "./secrets-api-proof-broken.live.js";
 import {
   namespaceObject,
   openBaoSeedRequest,
@@ -35,6 +34,10 @@ import {
   askReservedDelete,
   type ProofCall,
 } from "./secrets-api-proof-reserved.live.js";
+import {
+  askMadeUp,
+  type MadeUpValues,
+} from "./secrets-api-proof-made-up.live.js";
 
 export interface ProofState {
   namespace: boolean;
@@ -224,8 +227,8 @@ export async function askServer(
   cluster: ProofCluster,
   names: ProofNames,
   keys: ProofKeys,
-  refused: string,
   rootToken: string,
+  values: MadeUpValues,
 ): Promise<ProofAnswers> {
   const expiresAt = Math.floor(Date.now() / 1000) + tokenLifetimeSeconds;
   const tokenOf = (group: string) =>
@@ -243,7 +246,9 @@ export async function askServer(
   const list = await call("GET", secrets, writer);
   const noToken = await call("GET", secrets);
   const wrongSuborg = await call("GET", secrets, other);
-  const writeGate = await call("PUT", secret, writer, { value: refused });
+  const writeGate = await call("PUT", secret, writer, {
+    value: values.refused,
+  });
   const afterBrokenBody = await breakBodyAndList(
     cluster,
     names,
@@ -267,6 +272,11 @@ export async function askServer(
     "read the server log",
     `Read the log with kubectl --context ${proofContext} -n ${names.namespace} logs deployment/secrets-api, then run the proof again.`,
   );
+  const madeUp = await askMadeUp(cluster, names, {
+    ...values,
+    rootToken,
+    writer,
+  });
   return {
     list,
     noToken,
@@ -275,31 +285,6 @@ export async function askServer(
     afterBrokenBody,
     ...reserved,
     logs,
+    ...madeUp,
   };
-}
-
-async function breakBodyAndList(
-  cluster: ProofCluster,
-  names: ProofNames,
-  paths: { writer: string; secret: string; secrets: string },
-  call: (
-    method: string,
-    path: string,
-    bearer?: string,
-  ) => Promise<ServerAnswer>,
-): Promise<BrokenBodyAnswers> {
-  const restartsBefore = await cluster.serverRestarts();
-  await cluster.breakBodyInPod({
-    url: names.serverAddress + paths.secret,
-    method: "PUT",
-    headers: {
-      Authorization: `Bearer ${paths.writer}`,
-      "Content-Type": "application/json",
-    },
-    declaredBytes: 1024,
-    partialBody: '{"value":"',
-  });
-  const list = await call("GET", paths.secrets, paths.writer);
-  const restartsAfter = await cluster.serverRestarts();
-  return { list, restartsBefore, restartsAfter };
 }
