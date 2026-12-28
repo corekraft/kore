@@ -1,5 +1,6 @@
 package dev.kore.lanes.admission
 
+import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.weights.InMemoryWeightStore
 import dev.kore.lanes.weights.WeightEntry
 import org.assertj.core.api.Assertions.assertThat
@@ -9,7 +10,14 @@ class AdmissionsConfigurationTest {
     private val store = InMemoryWeightStore().apply { append(WeightEntry("heavy", 1, "test")) }
 
     private fun startedAfterRelease(flagOn: Boolean): String {
-        val ledger = AdmissionsConfiguration().admissionLedger(1000, 1024, store) { flagOn }
+        val flags: FlagSource = { flag -> if (flagOn) flag == "lanes-weights" else false }
+        val ledger = AdmissionsConfiguration().admissionLedger(
+            1000,
+            1024,
+            store,
+            flags,
+            java.util.Optional.empty(),
+        )
         ledger.admit("running", 1, "light", 1000, 1024)
         ledger.admit("oldest", 1, "light", 1000, 1024)
         ledger.admit("weighted", 1, "heavy", 1000, 1024)

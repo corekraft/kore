@@ -1,5 +1,7 @@
 package dev.kore.lanes.admission
 
+import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.weights.SlotProduct
 import dev.kore.lanes.weights.choose
 import java.math.BigDecimal
@@ -23,6 +25,8 @@ class StaleAttempt(sandboxId: String, attempt: Int, val latest: Int) : RuntimeEx
     "Lanes already saw attempt $latest of sandbox `$sandboxId`, so it refuses attempt $attempt.",
 )
 
+class AdmissionStorageFailure(message: String) : RuntimeException(message)
+
 class AdmissionLedger(
     private val nodeCpuMillis: Int,
     private val nodeMemoryMiB: Int,
@@ -30,6 +34,8 @@ class AdmissionLedger(
     private val maxLargeSandboxes: Int = 4,
     private val largeMemoryMiB: Int = 5320,
     private val weights: () -> Map<String, Long> = { emptyMap() },
+    private val store: AdmissionStore? = null,
+    private val flags: FlagSource? = null,
 ) {
     private data class Shape(
         val product: String,
@@ -45,6 +51,51 @@ class AdmissionLedger(
     private val latestAttempts = HashMap<String, Int>()
     private val refusedAttempts = HashMap<String, Int>()
     private var grants = 0L
+    private var queueCounter = 0
+    private var storeLoadFailed = false
+
+    init {
+        store?.let { storeInstance ->
+            try {
+                restoreFromStore(storeInstance)
+            } catch (e: Exception) {
+                storeLoadFailed = true
+            }
+        }
+    }
+
+    private fun restoreFromStore(storeInstance: AdmissionStore) {
+        val runningEntries = storeInstance.listByState("running")
+        val waitingEntries = storeInstance.listByState("waiting")
+        val releasedEntries = storeInstance.listByState("released")
+
+        runningEntries.forEach { admission ->
+            val shape = Shape(admission.product, admission.cpuMillis, admission.memoryMiB, admission.lane, admission.services)
+            running[admission.sandboxId] = shape
+            latestAttempts[admission.sandboxId] = admission.latestAttempt
+            admission.refusedAttempt?.let { refused ->
+                refusedAttempts[admission.sandboxId] = refused
+            }
+            queueCounter = maxOf(queueCounter, admission.queueOrder)
+        }
+
+        waitingEntries.forEach { admission ->
+            val shape = Shape(admission.product, admission.cpuMillis, admission.memoryMiB, admission.lane, admission.services)
+            waiting[admission.sandboxId] = shape
+            latestAttempts[admission.sandboxId] = admission.latestAttempt
+            admission.refusedAttempt?.let { refused ->
+                refusedAttempts[admission.sandboxId] = refused
+            }
+            queueCounter = maxOf(queueCounter, admission.queueOrder)
+        }
+
+        releasedEntries.forEach { admission ->
+            latestAttempts[admission.sandboxId] = admission.latestAttempt
+            admission.refusedAttempt?.let { refused ->
+                refusedAttempts[admission.sandboxId] = refused
+            }
+        }
+    }
 
     @Synchronized
     fun admit(
@@ -56,6 +107,7 @@ class AdmissionLedger(
         lane: String = "",
         services: List<String> = emptyList(),
     ): Admission {
+        if (storeLoadFailed) throw AdmissionStorageFailure("Cannot load admission history from database")
         val latest = latestAttempts[sandboxId]
         val shape = Shape(product, cpuMillis, memoryMiB, lane, services.sorted())
         val held = running[sandboxId] ?: waiting[sandboxId]
@@ -64,10 +116,17 @@ class AdmissionLedger(
         }
         if (held == null) {
             refuseIfNeverFits(sandboxId, shape)
+            val newQueueOrder = queueCounter + 1
+            persistToStore(sandboxId, attempt, refusedAttempts[sandboxId], shape, "waiting", newQueueOrder)
             waiting[sandboxId] = shape
+            queueCounter = newQueueOrder
+            latestAttempts[sandboxId] = attempt
         } else if (held != shape) {
             val heldAttempt = checkNotNull(latest)
             val highestRefusedAttempt = maxOf(attempt, refusedAttempts[sandboxId] ?: attempt)
+            val heldState = if (sandboxId in running) "running" else "waiting"
+            val heldQueueOrder = if (sandboxId in waiting) waiting.keys.indexOf(sandboxId) else 0
+            persistToStore(sandboxId, heldAttempt, highestRefusedAttempt, held, heldState, heldQueueOrder)
             refusedAttempts[sandboxId] = highestRefusedAttempt
             val latestAttempt = maxOf(heldAttempt, highestRefusedAttempt)
             throw ShapeConflict(
@@ -78,8 +137,9 @@ class AdmissionLedger(
                 heldAttempt,
                 highestRefusedAttempt,
             )
+        } else {
+            latestAttempts[sandboxId] = attempt
         }
-        latestAttempts[sandboxId] = attempt
         return answerFor(sandboxId, startWaiters())
     }
 
@@ -88,7 +148,9 @@ class AdmissionLedger(
         val latest = latestAttempts[sandboxId]
         if (latest != null && attempt < latest) return
         val refused = refusedAttempts.remove(sandboxId) ?: attempt
-        latestAttempts[sandboxId] = maxOf(attempt, refused)
+        val newLatest = maxOf(attempt, refused)
+        persistReleased(sandboxId, newLatest, refused)
+        latestAttempts[sandboxId] = newLatest
         running.remove(sandboxId)
         waiting.remove(sandboxId)
         startWaiters()
@@ -107,6 +169,7 @@ class AdmissionLedger(
             val sandboxId = nextWaiter(currentWeights)
             val shape = waiting.getValue(sandboxId)
             fullLimitFor(shape)?.let { return it }
+            persistToStore(sandboxId, latestAttempts[sandboxId]!!, refusedAttempts[sandboxId], shape, "running", 0)
             running[sandboxId] = shape
             waiting.remove(sandboxId)
             lastGrants[shape.product] = Instant.ofEpochMilli(++grants)
@@ -167,4 +230,40 @@ class AdmissionLedger(
 
     private fun refuseTooLarge(sandboxId: String, cause: String): Nothing =
         throw ShapeTooLarge("Sandbox `$sandboxId` can never start. $cause")
+
+    private fun persistToStore(
+        sandboxId: String,
+        attempt: Int,
+        refusedAttempt: Int?,
+        shape: Shape,
+        state: String,
+        queueOrder: Int,
+    ) {
+        if (store == null || flags == null || !isOn("lanes-weights", flags)) return
+        try {
+            store.upsert(
+                sandboxId,
+                attempt,
+                refusedAttempt,
+                shape.product,
+                shape.cpuMillis,
+                shape.memoryMiB,
+                shape.lane,
+                shape.services,
+                state,
+                queueOrder,
+            )
+        } catch (e: Exception) {
+            throw AdmissionStorageFailure("Cannot store admission for sandbox `$sandboxId`: ${e.message}")
+        }
+    }
+
+    private fun persistReleased(sandboxId: String, latestAttempt: Int, refusedAttempt: Int?) {
+        if (store == null || flags == null || !isOn("lanes-weights", flags)) return
+        try {
+            store.markReleased(sandboxId, latestAttempt, refusedAttempt)
+        } catch (e: Exception) {
+            throw AdmissionStorageFailure("Cannot mark admission released for sandbox `$sandboxId`: ${e.message}")
+        }
+    }
 }

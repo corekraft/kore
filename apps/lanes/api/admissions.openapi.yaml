@@ -63,6 +63,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          description: The admission storage is unavailable. The code is admission-storage-failed. Memory is not changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     get:
       operationId: getAdmission
       summary: Read the answer for one sandbox.
@@ -90,6 +96,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Lanes holds no admission for this id. The code is admission-not-found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The admission storage is unavailable. The code is admission-storage-failed.
           content:
             application/json:
               schema:
@@ -128,6 +140,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: The token lacks the admit scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The admission storage is unavailable. The code is admission-storage-failed.
           content:
             application/json:
               schema:

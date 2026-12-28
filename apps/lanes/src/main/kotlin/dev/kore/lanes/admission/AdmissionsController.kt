@@ -43,15 +43,26 @@ class AdmissionsController(
         @PathVariable sandboxId: String,
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
     ): ResponseEntity<*> = gated(authorization) {
-        ledger.get(sandboxId)?.let { ResponseEntity.ok(answerOf(it)) }
-            ?: refused(
-                HttpStatus.NOT_FOUND,
+        try {
+            ledger.get(sandboxId)?.let { ResponseEntity.ok(answerOf(it)) }
+                ?: refused(
+                    HttpStatus.NOT_FOUND,
+                    ErrorBody(
+                        code = "admission-not-found",
+                        message = "Lanes holds no admission for sandbox `$sandboxId`.",
+                        next = "Send PUT /admissions/$sandboxId with the shape and the attempt of the sandbox.",
+                    ),
+                )
+        } catch (failure: AdmissionStorageFailure) {
+            refused(
+                HttpStatus.SERVICE_UNAVAILABLE,
                 ErrorBody(
-                    code = "admission-not-found",
-                    message = "Lanes holds no admission for sandbox `$sandboxId`.",
-                    next = "Send PUT /admissions/$sandboxId with the shape and the attempt of the sandbox.",
+                    code = "admission-storage-failed",
+                    message = failure.message.orEmpty(),
+                    next = "Wait a moment and retry the call.",
                 ),
             )
+        }
     }
 
     @DeleteMapping(PATH)
@@ -71,8 +82,19 @@ class AdmissionsController(
                 ),
             )
         } else {
-            ledger.release(sandboxId, number)
-            ResponseEntity.noContent().build<Any>()
+            try {
+                ledger.release(sandboxId, number)
+                ResponseEntity.noContent().build<Any>()
+            } catch (failure: AdmissionStorageFailure) {
+                refused(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    ErrorBody(
+                        code = "admission-storage-failed",
+                        message = failure.message.orEmpty(),
+                        next = "Wait a moment and retry the call.",
+                    ),
+                )
+            }
         }
     }
 
@@ -131,6 +153,15 @@ class AdmissionsController(
                     code = "attempt-stale",
                     message = stale.message.orEmpty(),
                     next = "Send the call again with an attempt above ${stale.latest}.",
+                ),
+            )
+        } catch (failure: AdmissionStorageFailure) {
+            refused(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                ErrorBody(
+                    code = "admission-storage-failed",
+                    message = failure.message.orEmpty(),
+                    next = "Wait a moment and retry the call.",
                 ),
             )
         }
