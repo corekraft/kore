@@ -12,11 +12,13 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.PlainJWT
 import com.nimbusds.jwt.SignedJWT
+import com.sun.net.httpserver.HttpServer
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import java.io.ByteArrayInputStream
 import java.io.InputStream
+import java.net.InetSocketAddress
 import java.net.URI
 import java.time.Duration
 import java.time.Instant
@@ -62,6 +64,35 @@ private fun signedWith(
 }
 
 private fun bearer(token: String): String = "Bearer $token"
+
+private const val LOOPBACK_HOST = "127.0.0.1"
+private const val KEY_SET_PATH = "/keys"
+
+private fun acceptsThroughSettings(
+    keys: JWKSet,
+    issuer: String?,
+    allowed: Set<String>,
+    token: String,
+): Boolean {
+    val server = HttpServer.create(InetSocketAddress(LOOPBACK_HOST, 0), 0)
+    server.createContext(KEY_SET_PATH) { exchange ->
+        val body = keys.toString().toByteArray()
+        exchange.sendResponseHeaders(200, body.size.toLong())
+        exchange.responseBody.use { it.write(body) }
+    }
+    server.start()
+    try {
+        val settings =
+            RegistrationSettings(
+                issuer = issuer,
+                keySetUrl = "http://$LOOPBACK_HOST:${server.address.port}$KEY_SET_PATH",
+                allowedSubjects = allowed,
+            )
+        return registrationCredentialFrom(settings).accepts(bearer(token))
+    } finally {
+        server.stop(0)
+    }
+}
 
 private fun checkServing(
     keys: JWKSet,
@@ -169,6 +200,30 @@ class RegistrationCredentialTest :
             it("refuses a valid token while the settings are incomplete") {
                 val token = signedWith(key, claims())
                 RegistrationCredentialCheck(null).accepts(bearer(token)) shouldBe false
+            }
+
+            it(
+                "accepts a token of an allowed subject when the settings are complete and the key set is on loopback"
+            ) {
+                val token = signedWith(key, claims())
+                acceptsThroughSettings(keys, ISSUER, ALLOWED, token) shouldBe true
+            }
+
+            it(
+                "refuses a token of another subject when the settings are complete and the key set is on loopback"
+            ) {
+                val token = signedWith(key, claims(subject = "stranger"))
+                acceptsThroughSettings(keys, ISSUER, ALLOWED, token) shouldBe false
+            }
+
+            it("refuses a valid token when the issuer setting is missing") {
+                val token = signedWith(key, claims())
+                acceptsThroughSettings(keys, null, ALLOWED, token) shouldBe false
+            }
+
+            it("refuses a valid token when the issuer setting is blank") {
+                val token = signedWith(key, claims())
+                acceptsThroughSettings(keys, "   ", ALLOWED, token) shouldBe false
             }
 
             it("logs no part of a refused token") {
