@@ -37,7 +37,6 @@
   "features":
     {
       "agent-runtime-images": false,
-      "egress-credential-provider": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
       "local-up-skip-without-identity": false,
