@@ -138,4 +138,7 @@ test("refuses a delete that names the current version with 409, for the missing 
     optionsWith(transport),
   );
   expect(answer.status).toBe(409);
+  expect(
+    transport.mock.calls.filter(([, init]) => init.method === "DELETE"),
+  ).toEqual([]);
 });
