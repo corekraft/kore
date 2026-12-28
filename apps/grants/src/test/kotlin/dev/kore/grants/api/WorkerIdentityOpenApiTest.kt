@@ -133,6 +133,43 @@ class WorkerIdentityOpenApiTest {
         }
     }
 
+    @Test
+    fun `the file lists the sandbox lookup with its sandboxId parameter, its six answer fields and the answers of a reader`() {
+        val lookup = operation("/api/v1/worker-identities", "get")
+        assertEquals("readWorkerIdentityBySandbox", lookup.text("operationId"))
+        assertEquals(setOf("200", "400", "401", "403", "404", "503"), responseCodes(lookup)) {
+            "The answers of readWorkerIdentityBySandbox must hold 200, 400, 401, 403, 404 and 503. Add them to openapi/grants.openapi.json."
+        }
+        assertEquals("#/components/schemas/WorkerIdentityLookup", schemaRef(lookup, "200"))
+        assertEquals("#/components/schemas/Problem", schemaRef(lookup, "403"))
+        assertTrue(description(lookup, "403").contains("READER_NOT_LISTED")) {
+            "The 403 answer of readWorkerIdentityBySandbox must name READER_NOT_LISTED. Set its description in openapi/grants.openapi.json."
+        }
+        assertTrue(description(lookup, "403").contains("grants.worker-identity.sandbox-reading-clients")) {
+            "The 403 answer of readWorkerIdentityBySandbox must name the reading list. Set its description in openapi/grants.openapi.json."
+        }
+
+        val parameter = lookup.at("/parameters/0")
+        assertEquals("sandboxId", parameter.text("name"))
+        assertEquals("query", parameter.text("in"))
+        assertTrue(parameter.at("/required").asBoolean()) {
+            "The sandboxId parameter of readWorkerIdentityBySandbox must be required."
+        }
+
+        val answer = at("/components/schemas/WorkerIdentityLookup")
+        assertEquals(LOOKUP_FIELDS, answer.at("/required").strings().toSet()) {
+            "The required fields of WorkerIdentityLookup must be the six fields of the answer."
+        }
+        assertEquals(LOOKUP_FIELDS, answer.at("/properties").propertyNames().toSet()) {
+            "The properties of WorkerIdentityLookup must be exactly the six fields of the answer."
+        }
+        assertEquals("array", answer.at("/properties/secrets/type").asString())
+        assertEquals(
+            setOf("active", "revoked", "expired"),
+            answer.at("/properties/state/enum").strings().toSet(),
+        )
+    }
+
     private fun JsonNode.text(field: String): String = at("/$field").asString()
 
     private fun JsonNode.strings(): List<String> = (0 until size()).map { get(it).asString() }
@@ -160,6 +197,7 @@ class WorkerIdentityOpenApiTest {
 
     private companion object {
         const val WORKER_IDENTITY_PATH = "/api/v1/worker-identities/{workerIdentityId}"
+        val LOOKUP_FIELDS = setOf("workerIdentityId", "sandboxId", "suborg", "state", "expiresAt", "secrets")
         const val NAME_PATTERN = "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
         const val TEXT_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\$"
     }

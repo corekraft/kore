@@ -1,4 +1,6 @@
 grants:
+  caller-check:
+    enabled: false
   worker-identity:
     enabled: false
 

@@ -1,5 +1,6 @@
 package dev.kore.grants.worker
 
+import dev.kore.grants.caller.callerTokenValidator
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -75,29 +76,29 @@ class WorkerCallersTest {
 
     @Test
     fun `the validator accepts a token of the realm for the audience grants that has not expired`() {
-        assertFalse(workerTokenValidator(REALM_ISSUER).validate(token()).hasErrors())
+        assertFalse(callerTokenValidator(REALM_ISSUER).validate(token()).hasErrors())
     }
 
     @Test
     fun `the validator refuses a token whose audience is another service`() {
-        assertTrue(workerTokenValidator(REALM_ISSUER).validate(token(audience = listOf("agent-runtime"))).hasErrors())
+        assertTrue(callerTokenValidator(REALM_ISSUER).validate(token(audience = listOf("agent-runtime"))).hasErrors())
     }
 
     @Test
     fun `the validator refuses a token of another issuer`() {
         assertTrue(
-            workerTokenValidator(REALM_ISSUER).validate(token(issuer = "https://elsewhere.example/realms/other")).hasErrors(),
+            callerTokenValidator(REALM_ISSUER).validate(token(issuer = "https://elsewhere.example/realms/other")).hasErrors(),
         )
     }
 
     @Test
     fun `the validator refuses a token that has no expiry`() {
-        assertTrue(workerTokenValidator(REALM_ISSUER).validate(token(expiresAt = null)).hasErrors())
+        assertTrue(callerTokenValidator(REALM_ISSUER).validate(token(expiresAt = null)).hasErrors())
     }
 
     @Test
     fun `the validator refuses an expired token`() {
-        assertTrue(workerTokenValidator(REALM_ISSUER).validate(token(expiresAt = now.minusSeconds(300))).hasErrors())
+        assertTrue(callerTokenValidator(REALM_ISSUER).validate(token(expiresAt = now.minusSeconds(300))).hasErrors())
     }
 
     @Test
@@ -186,5 +187,22 @@ class WorkerCallersTest {
         val caller = callersKnowing(token()).resolve("Bearer token-agent-7")
 
         assertEquals(WorkerCaller(azp = "agent-7", suborg = "acme"), caller)
+    }
+
+    @Test
+    fun `a reader is the azp of a valid token, and needs no kore_suborg claim`() {
+        val reader = callersKnowing(token(claims = mapOf("azp" to "sandbox-reader"))).resolveReader("Bearer token-agent-7")
+
+        assertEquals(WorkerReader(azp = "sandbox-reader"), reader)
+    }
+
+    @Test
+    fun `a reader with no azp claim is refused with 401 that names the claim`() {
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            callersKnowing(token(claims = emptyMap())).resolveReader("Bearer token-agent-7")
+        }
+
+        assertEquals(RefusalCode.NO_VALID_TOKEN, refusal.code)
+        assertTrue(refusal.message.orEmpty().contains("azp"), refusal.message)
     }
 }
