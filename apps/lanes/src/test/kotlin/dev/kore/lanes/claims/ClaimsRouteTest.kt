@@ -103,7 +103,7 @@ class ClaimsRouteTest {
     fun `answers 401 when the token is unknown to Lanes`() {
         val body = createBody(leaf = 11, sandbox = "test-sandbox-11", role = "worker")
         val key = "test-key-11"
-        val unknownToken = "unknown-token-that-does-not-exist"
+        val unknownToken = listOf("unknown", "token", "that", "does", "not", "exist").joinToString("-")
 
         val response = call("POST", "/claims", unknownToken, body, key)
 

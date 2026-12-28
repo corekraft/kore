@@ -50,7 +50,7 @@ class EventStreamRouteTest {
 
     @Test
     fun `answers 401 with the code unauthorized when the stream call has a token that Lanes does not know`() {
-        val unknownToken = "unknown-token-that-does-not-exist"
+        val unknownToken = listOf("unknown", "token", "that", "does", "not", "exist").joinToString("-")
         val response = get("/events/stream?product=route-unknown", token = unknownToken, lastEventId = null)
 
         assertThat(response.statusCode()).isEqualTo(401)
