@@ -54,6 +54,22 @@ class RouterWorkRelayTest {
     }
 
     @Test
+    fun `a close sends a post to the close route of the run`() {
+        val relay = relayAnswering(answer("200 OK", """{"state": "closed"}"""))
+
+        relay.close("7", 2)
+
+        assertTrue(router.sent.toString().startsWith("POST /work/2/close HTTP/1.1\r\n"), router.sent.toString())
+    }
+
+    @Test
+    fun `a close that the relay does not take fails with RelayFailed`() {
+        val relay = relayAnswering(answer("409 Conflict", """{"state": "x"}"""))
+
+        assertThrows(RelayFailed::class.java) { relay.close("7", 2) }
+    }
+
+    @Test
     fun `a start sends the ticket and the base64 of the archive to the work route of the sandbox`() {
         val relay = relayAnswering(answer("200 OK", WORKING))
 

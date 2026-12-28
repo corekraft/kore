@@ -146,7 +146,7 @@ class OpenApiFileTest {
     fun `the file holds the routes with their answers`() {
         val answers = file.path("paths").properties().flatMap { (path, operations) ->
             operations.properties().map { (verb, operation) ->
-                "$verb $path" to operation.path("responses").propertyNames().toList()
+                "$verb $path" to operation.path("responses").propertyNames().toList().sorted()
             }
         }.toMap()
 
@@ -161,6 +161,7 @@ class OpenApiFileTest {
                 "post $one/resume",
                 "post $one/commands",
                 "post $one/work",
+                "post $one/work/close",
                 "get $one/work/result",
                 "get $one/terminal",
                 "get /api/v1/agent-sandboxes/owner-notices",
@@ -171,23 +172,27 @@ class OpenApiFileTest {
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "500", "502", "503"),
             answers["post $one/work"],
         )
-        assertEquals(listOf("200", "401", "403", "502"), answers["get /api/v1/agent-sandboxes/owner-notices"])
-        assertEquals(listOf("200", "400", "401", "403", "502"), answers["get /api/v1/agent-sandboxes"])
-        assertEquals(listOf("200", "401", "403", "404", "410", "502"), answers["get $one"])
-        assertEquals(listOf("200", "401", "403", "404", "409", "410", "502"), answers["delete $one"])
+        assertEquals(
+            listOf("200", "400", "401", "403", "404", "409", "410", "500", "502", "503"),
+            answers["post $one/work/close"],
+        )
+        assertEquals(listOf("200", "401", "403", "502", "503"), answers["get /api/v1/agent-sandboxes/owner-notices"])
+        assertEquals(listOf("200", "400", "401", "403", "502", "503"), answers["get /api/v1/agent-sandboxes"])
+        assertEquals(listOf("200", "401", "403", "404", "410", "502", "503"), answers["get $one"])
+        assertEquals(listOf("200", "401", "403", "404", "409", "410", "502", "503"), answers["delete $one"])
         assertTrue("502" in answers.getValue("post /api/v1/agent-sandboxes"))
         listOf("suspend", "resume").forEach {
             assertEquals(
-                listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
+                listOf("200", "400", "401", "403", "404", "409", "410", "422", "502", "503"),
                 answers["post $one/$it"],
             )
         }
         assertEquals(
-            listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
+            listOf("200", "400", "401", "403", "404", "409", "410", "422", "502", "503"),
             answers["post $one/commands"],
         )
         assertEquals(
-            listOf("200", "401", "403", "404", "409", "410", "500", "502"),
+            listOf("200", "401", "403", "404", "409", "410", "500", "502", "503"),
             answers["get $one/work/result"],
         )
         assertEquals(
@@ -251,10 +256,25 @@ class OpenApiFileTest {
     fun `each route lists the answer 401 CALLER_UNKNOWN`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(11, routes.size)
+        assertEquals(12, routes.size)
         routes.forEach {
             val description = it.path("responses").path("401").path("description").asString("")
             assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")
+        }
+    }
+
+    @Test
+    fun `each route lists the answer 503 KEY_SET_TIMEOUT, which exists only with the key set time limit on`() {
+        val routes = file.path("paths").values().flatMap { it.values() }
+
+        assertEquals(12, routes.size)
+        routes.forEach {
+            val description = it.path("responses").path("503").path("description").asString("")
+            assertTrue("KEY_SET_TIMEOUT" in description, "${it.path("operationId").asString()} lists no 503")
+            assertTrue(
+                "only while the flag agent-runtime.key-set-time-limit is on" in description,
+                "${it.path("operationId").asString()} does not say that its 503 needs the flag",
+            )
         }
     }
 }

@@ -168,24 +168,14 @@ test("the static seal reads a file path on the memory volume, never a literal ke
   assert.equal(JSON.stringify(values).includes("secretKeyRef"), false);
 });
 
-test("exactly one self-initialization request runs, and it enables the file audit device, so OpenBao starts audit-only", async () => {
+test("the server configuration declares the file audit device in an audit stanza and holds no self-initialization block, so the base starts with no request", async () => {
   const { values } = await vpsOpenbaoValues();
   const config: string = values.server.ha.raft.config;
-  assert.equal(config.match(/^initialize "/gm)?.length, 1);
-  assert.equal(config.match(/^\s+request "/gm)?.length, 1);
-  assert.match(config, /initialize "audit" \{\s+request "enable-audit" \{/);
-  assert.match(config, /path = "sys\/audit\/file"/);
-  assert.match(config, /type = "file"/);
-  assert.match(config, /file_path = "\/openbao\/audit\/audit\.log"/);
-  for (const other of [
-    "sys/auth",
-    "sys/policies",
-    "sys/mounts",
-    "auth/",
-    "secret/",
-  ]) {
-    assert.equal(config.includes(other), false, `no request touches ${other}`);
-  }
+  assert.equal(config.match(/^initialize "/gm), null);
+  assert.match(
+    config,
+    /^audit "file" "file" \{\s+options \{\s+file_path = "\/openbao\/audit\/audit\.log"\s+\}\s+\}/m,
+  );
   assert.equal(values.server.auditStorage.enabled, true);
 });
 
