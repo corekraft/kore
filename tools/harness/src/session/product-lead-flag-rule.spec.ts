@@ -86,10 +86,20 @@ describe("the product lead's built-proven-live rule (rule 8)", () => {
     expect(definition).toContain("A sign-in stays with the owner.");
   });
 
-  it("makes a live run on kore-local free when the newest comment of the orders issue says FREE", () => {
+  it("makes a live run on kore-local free only when the newest comment comes from the account that opened the issue", () => {
     expect(definition).toContain(
-      "A live run on kore-local is free when the newest comment of [Orders of owner-main that stop a live run on kore-local](https://github.com/corekraft/kore/issues/9634) says FREE.",
+      "A live run on kore-local is free only when the newest comment of [Orders of owner-main that stop a live run on kore-local](https://github.com/corekraft/kore/issues/9634) comes from the account that opened the issue, starts with `sender: owner-main` and says FREE.",
     );
+  });
+
+  it("requires the newest comment to come from the account that opened the issue and start with sender: owner-main", () => {
+    expect(definition).toContain(
+      "comes from the account that opened the issue, starts with `sender: owner-main` and says FREE.",
+    );
+  });
+
+  it("stops a live run on kore-local when the conditions are not met", () => {
+    expect(definition).toContain("In each other case the run stops.");
   });
 
   it("requires owner-main to send orders about kore-local runs as messages that stay in force until ended", () => {
