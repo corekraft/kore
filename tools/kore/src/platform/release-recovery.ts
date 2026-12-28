@@ -6,6 +6,11 @@ import {
   type Repository,
 } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
+import { substrateStartApplies } from "./substrate-start.js";
+import {
+  isValuesDescription,
+  substrateReleaseNames,
+} from "./substrate-values-description.js";
 
 export interface ReleaseTarget extends Partial<Pick<Component, "owner">> {
   name: string;
@@ -18,10 +23,56 @@ export type Recovery = "none" | "uninstalled" | "rolled-back";
 interface Revision {
   revision?: number;
   status?: string;
+  description?: string;
 }
 
 const neverDeployed = new Set(["uninstalling", "pending-install", "failed"]);
 const canceledChange = new Set(["pending-upgrade", "pending-rollback"]);
+const liveStatuses = new Set(["deployed", "superseded"]);
+
+function guardsOpenedValues(
+  repository: Repository,
+  target: ReleaseTarget,
+): boolean {
+  return (
+    substrateReleaseNames.has(target.name) &&
+    substrateStartApplies(repository.environment)
+  );
+}
+
+function rollbackRevision(
+  repository: Repository,
+  target: ReleaseTarget,
+  revisions: Revision[],
+): number | undefined {
+  if (!guardsOpenedValues(repository, target)) {
+    return (
+      lastRevisionWith(revisions, "deployed") ??
+      lastRevisionWith(revisions, "superseded")
+    );
+  }
+  return revisions.findLast(
+    (entry) =>
+      liveStatuses.has(entry.status ?? "") &&
+      !isValuesDescription(entry.description ?? ""),
+  )?.revision;
+}
+
+function refuseOpenedOnly(
+  repository: Repository,
+  target: ReleaseTarget,
+  revisions: Revision[],
+): void {
+  if (
+    !guardsOpenedValues(repository, target) ||
+    !revisions.some((entry) => liveStatuses.has(entry.status ?? ""))
+  ) {
+    return;
+  }
+  throw new Error(
+    `release ${target.name} in namespace ${target.namespace} holds no revision without opened Agent Substrate values, so kore refuses helm rollback to them. Check the history with helm history ${target.name} --namespace ${target.namespace}, then run kore platform up --environment local again.`,
+  );
+}
 
 function scope(repository: Repository, target: ReleaseTarget): string[] {
   return [
@@ -96,10 +147,9 @@ export async function recoverRelease(
     return "uninstalled";
   }
   if (canceledChange.has(latest)) {
-    const live =
-      lastRevisionWith(revisions, "deployed") ??
-      lastRevisionWith(revisions, "superseded");
+    const live = rollbackRevision(repository, target, revisions);
     if (live === undefined) {
+      refuseOpenedOnly(repository, target, revisions);
       return "none";
     }
     if (

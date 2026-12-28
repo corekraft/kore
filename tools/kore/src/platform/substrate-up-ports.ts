@@ -32,7 +32,7 @@ export function goldenPorts(
 ): Pick<SubstrateStartPorts, "work" | "verify"> {
   const jobs = kubectlGoldenJobs(apply.reads, rendered.namespaces, clock);
   return {
-    work: () => recordGolden(jobs, rendered.templateName),
+    work: () => recordGolden(jobs, rendered.templateName, clock),
     verify: () => verifyGolden(jobs, rendered.templateName),
   };
 }

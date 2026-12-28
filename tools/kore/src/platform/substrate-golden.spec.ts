@@ -4,7 +4,10 @@ import {
   goldenNeedsBuild,
   parseGoldenMarker,
   recordGolden,
+  recordPollMilliseconds,
+  recordWaitMilliseconds,
   verifyGolden,
+  type GoldenClock,
   type GoldenJobs,
   type GoldenMarker,
   type GoldenMarkerPorts,
@@ -31,6 +34,17 @@ function jobs(overrides: Partial<GoldenJobs> = {}): GoldenJobs {
     writeMarker: vi.fn(async () => undefined),
     clearRun: vi.fn(async () => undefined),
     ...overrides,
+  };
+}
+
+function steppingClock(): GoldenClock & { milliseconds(): number } {
+  let now = 0;
+  return {
+    now: () => now,
+    sleep: async (milliseconds) => {
+      now += milliseconds;
+    },
+    milliseconds: () => now,
   };
 }
 
@@ -115,7 +129,9 @@ describe("recordGolden", () => {
       ledgerUris: vi.fn(async () => ["s3://b/atespaces/a/tags/old"]),
     });
 
-    await expect(recordGolden(golden, template)).rejects.toThrow(
+    await expect(
+      recordGolden(golden, template, steppingClock()),
+    ).rejects.toThrow(
       /did not hold.*kore platform up --environment local again/s,
     );
     expect(golden.runCronJob).toHaveBeenCalledWith("golden-digest-record");
@@ -132,7 +148,9 @@ describe("recordGolden", () => {
         ]),
     });
 
-    await expect(recordGolden(golden, template)).resolves.toBeUndefined();
+    await expect(
+      recordGolden(golden, template, steppingClock()),
+    ).resolves.toBeUndefined();
     expect(golden.writeRun).toHaveBeenCalledWith({
       templateName: template,
       before: ["s3://b/atespaces/a/tags/old"],
@@ -151,7 +169,9 @@ describe("recordGolden", () => {
       ]),
     });
 
-    await expect(recordGolden(golden, template)).resolves.toBeUndefined();
+    await expect(
+      recordGolden(golden, template, steppingClock()),
+    ).resolves.toBeUndefined();
     expect(golden.writeRun).not.toHaveBeenCalled();
   });
 
@@ -164,13 +184,50 @@ describe("recordGolden", () => {
       ledgerUris: vi.fn(async () => ["s3://b/atespaces/a/tags/current"]),
     });
 
-    await expect(recordGolden(golden, template)).rejects.toThrow(
-      /did not hold/,
-    );
+    await expect(
+      recordGolden(golden, template, steppingClock()),
+    ).rejects.toThrow(/did not hold/);
     expect(golden.writeRun).toHaveBeenCalledWith({
       templateName: template,
       before: ["s3://b/atespaces/a/tags/current"],
     });
+  });
+});
+
+describe("recordGolden waits for a build that finishes late", () => {
+  test("runs the record again until a snapshot the first read did not hold appears, when the build finishes late", async () => {
+    const old = "s3://b/atespaces/a/tags/old";
+    const late = "s3://b/atespaces/a/tags/late";
+    const golden = jobs({
+      ledgerUris: vi
+        .fn()
+        .mockResolvedValueOnce([old])
+        .mockResolvedValueOnce([old])
+        .mockResolvedValueOnce([old])
+        .mockResolvedValueOnce([old, late]),
+    });
+
+    await expect(
+      recordGolden(golden, template, steppingClock()),
+    ).resolves.toBeUndefined();
+    expect(golden.runCronJob).toHaveBeenCalledTimes(3);
+    expect(golden.writeMarker).not.toHaveBeenCalled();
+  });
+
+  test("after one hour of record runs with no new snapshot, ends red, writes no marker, and names the earlier snapshot as a possible cause", async () => {
+    const golden = jobs({
+      ledgerUris: vi.fn(async () => ["s3://b/atespaces/a/tags/old"]),
+    });
+    const clock = steppingClock();
+
+    await expect(recordGolden(golden, template, clock)).rejects.toThrow(
+      /did not hold.*one hour of record runs.*snapshot of this template.*before the build.*ask agent-runtime.*kore platform up --environment local again/s,
+    );
+    expect(golden.runCronJob).toHaveBeenCalledTimes(
+      recordWaitMilliseconds / recordPollMilliseconds + 1,
+    );
+    expect(clock.milliseconds()).toBe(recordWaitMilliseconds);
+    expect(golden.writeMarker).not.toHaveBeenCalled();
   });
 
   test("a record Job that failed ends red, and the message names its last line", async () => {
@@ -181,7 +238,9 @@ describe("recordGolden", () => {
       })),
     });
 
-    await expect(recordGolden(golden, template)).rejects.toThrow(
+    await expect(
+      recordGolden(golden, template, steppingClock()),
+    ).rejects.toThrow(
       /Cannot reach the store.*kore platform up --environment local again/s,
     );
   });

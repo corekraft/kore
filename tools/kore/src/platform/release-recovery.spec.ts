@@ -3,7 +3,7 @@ import { CommandError, type Runner } from "../runtime/index.js";
 import { recoverRelease } from "./release-recovery.js";
 import { fakeRepository } from "./platform-support.js";
 
-type Revision = { revision: number; status: string };
+type Revision = { revision: number; status: string; description?: string };
 
 function helm(history: Revision[] | undefined, stuckAfterUninstall = false) {
   const calls: string[][] = [];
@@ -221,5 +221,66 @@ test("a rollback that does not leave the release deployed fails naming the revis
   };
   await expect(recoverRelease(repository, runner, target)).rejects.toThrow(
     /not deployed after rolling back to revision 2/,
+  );
+});
+
+const substrateTarget = {
+  name: "kore-agent-substrate",
+  namespace: "agent-substrate",
+  timeout: "10m",
+};
+const kindLocal = fakeRepository({
+  name: "local",
+  provider: "k3d",
+  kubeContext: "k3d-kore-local",
+  k3d: { clusterName: "kore-local" },
+});
+const deployedClosed = "kore desired-state sha256:closed";
+const openedValues = "kore substrate values sha256:opened";
+const killedClose = "kore substrate values sha256:closed-values";
+
+test("on kore-local a close killed after the opened revision rolls back to the last revision with no opened values, never to the opened one", async () => {
+  const { runner, calls } = helm([
+    { revision: 1, status: "superseded", description: deployedClosed },
+    { revision: 2, status: "deployed", description: openedValues },
+    { revision: 3, status: "pending-upgrade", description: killedClose },
+  ]);
+  await expect(
+    recoverRelease(kindLocal, runner, substrateTarget),
+  ).resolves.toBe("rolled-back");
+  expect(calls[1]).toEqual(
+    expect.arrayContaining(["kore-agent-substrate", "1", "--wait"]),
+  );
+  expect(calls[1]).not.toContain("2");
+});
+
+test("on kore-local a killed close with no earlier revision free of opened values is refused, naming the release and no rollback runs", async () => {
+  const { runner, calls } = helm([
+    { revision: 1, status: "deployed", description: openedValues },
+    { revision: 2, status: "pending-upgrade", description: killedClose },
+  ]);
+  await expect(
+    recoverRelease(kindLocal, runner, substrateTarget),
+  ).rejects.toThrow(
+    /release kore-agent-substrate in namespace agent-substrate holds no revision without opened Agent Substrate values.*helm history kore-agent-substrate --namespace agent-substrate/s,
+  );
+  expect(calls.some((call) => call[1] === "rollback")).toBe(false);
+});
+
+test("on kore-nonprod the same killed close still rolls back to the last deployed revision, as before", async () => {
+  const { runner, calls } = helm([
+    { revision: 1, status: "superseded", description: deployedClosed },
+    { revision: 2, status: "deployed", description: openedValues },
+    { revision: 3, status: "pending-upgrade", description: killedClose },
+  ]);
+  await expect(
+    recoverRelease(
+      fakeRepository({ name: "nonprod" }),
+      runner,
+      substrateTarget,
+    ),
+  ).resolves.toBe("rolled-back");
+  expect(calls[1]).toEqual(
+    expect.arrayContaining(["kore-agent-substrate", "2", "--wait"]),
   );
 });

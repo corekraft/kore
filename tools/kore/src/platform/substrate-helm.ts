@@ -1,19 +1,14 @@
-import { createHash } from "node:crypto";
 import type { Component, Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { envOption, helmEnv, withAbsoluteChart } from "./helm.js";
 import { desiredFingerprint, helmReleaseArgs } from "./fingerprint.js";
 import { helmRuntime } from "./reconcile.js";
+import { valuesDescription } from "./substrate-values-description.js";
 
 export interface ReleaseValues {
   path: string;
   text: string;
   current: boolean;
-}
-
-export function valuesDescription(text: string): string {
-  const digest = createHash("sha256").update(text).digest("hex");
-  return `kore substrate values sha256:${digest}`;
 }
 
 export async function upgradeWithValues(

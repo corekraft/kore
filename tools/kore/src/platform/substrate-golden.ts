@@ -86,22 +86,33 @@ export function parseGoldenMarker(
   return { templateName };
 }
 
+export const recordWaitMilliseconds = 60 * 60 * 1000;
+export const recordPollMilliseconds = 30 * 1000;
+
 export async function recordGolden(
   jobs: GoldenJobs,
   templateName: string,
+  clock: GoldenClock,
 ): Promise<void> {
   const before = await firstRead(jobs, templateName);
-  const job = await jobs.runCronJob(recordCronJob);
-  if (!job.succeeded) {
-    throw new Error(
-      `The record Job ended with "${lastLine(job)}", so it recorded nothing. Start no agent sandbox. Then run kore platform up --environment local again. If the cause repeats, ask agent-runtime.`,
-    );
-  }
-  const after = await jobs.ledgerUris();
-  if (!after.some((uri) => !before.includes(uri))) {
-    throw new Error(
-      `The record Job holds no snapshot that the ledger did not hold at the first read of this golden build. Start no agent sandbox. Then run kore platform up --environment local again. If the store still holds no new tag, ask agent-runtime.`,
-    );
+  const deadline = clock.now() + recordWaitMilliseconds;
+  for (;;) {
+    const job = await jobs.runCronJob(recordCronJob);
+    if (!job.succeeded) {
+      throw new Error(
+        `The record Job ended with "${lastLine(job)}", so it recorded nothing. Start no agent sandbox. Then run kore platform up --environment local again. If the cause repeats, ask agent-runtime.`,
+      );
+    }
+    const after = await jobs.ledgerUris();
+    if (after.some((uri) => !before.includes(uri))) {
+      return;
+    }
+    if (clock.now() >= deadline) {
+      throw new Error(
+        `The record Job held no snapshot that the ledger did not hold at the first read of this golden build, in one hour of record runs. No marker is written. Start no agent sandbox. If the store already held a snapshot of this template before the build, the build adds none: ask agent-runtime before a marker is written for it. Then run kore platform up --environment local again.`,
+      );
+    }
+    await clock.sleep(recordPollMilliseconds);
   }
 }
 

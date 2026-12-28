@@ -48,7 +48,11 @@ export async function startAgentSubstrateOnUp(
   try {
     plan = await plannedGoldenBuild(repository, reads);
   } catch (error) {
-    throw await closeAfterPlanError(sharedPorts(apply), error);
+    throw await closeAfterPlanError(
+      sharedPorts(apply),
+      error,
+      `helm get values kore-agent-runtime --namespace ${apply.serviceNamespace} --kube-context ${apply.reads.kubeContext} --all`,
+    );
   }
   await startSubstrate({
     environment,
@@ -64,13 +68,14 @@ export async function startAgentSubstrateOnUp(
 async function closeAfterPlanError(
   ports: ClosePorts,
   planError: unknown,
+  valuesCommand: string,
 ): Promise<unknown> {
   try {
     await closeWithSandboxApiOff(ports);
     return planError;
   } catch (closeError) {
     return new Error(
-      `${errorText(planError)} The close of Agent Substrate also failed: ${errorText(closeError)}. The start cannot prove the sandbox API is off, so check it with kubectl, then run kore platform up --environment local again.`,
+      `${errorText(planError)} The close of Agent Substrate also failed: ${errorText(closeError)}. The start cannot prove the sandbox API is off, so read its value with ${valuesCommand}, then run kore platform up --environment local again.`,
     );
   }
 }

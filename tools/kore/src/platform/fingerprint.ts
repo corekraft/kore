@@ -9,6 +9,7 @@ import {
 } from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";
 import { substrateStartApplies } from "./substrate-start.js";
+import { substrateReleaseNames } from "./substrate-values-description.js";
 
 export interface HelmRuntime {
   secretVersion?: string | undefined;
@@ -36,11 +37,6 @@ export function helmRuntimeArgs(
   ];
 }
 
-const releasesWithoutRollback = new Set([
-  "kore-agent-substrate",
-  "kore-agent-runtime",
-]);
-
 export function helmReleaseArgs(
   repository: Repository,
   component: Component,
@@ -50,7 +46,7 @@ export function helmReleaseArgs(
     ...helmUpgradeArgs(repository, component),
     ...helmRuntimeArgs(component, runtime),
   ];
-  return releasesWithoutRollback.has(component.name) &&
+  return substrateReleaseNames.has(component.name) &&
     substrateStartApplies(repository.environment)
     ? args.filter((arg) => arg !== "--rollback-on-failure")
     : args;

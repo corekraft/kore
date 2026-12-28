@@ -143,7 +143,7 @@ describe("startAgentSubstrateOnUp when the close also fails after a plan error",
         clock: fixedClock,
       }),
     ).rejects.toThrow(
-      /did not render.*close of Agent Substrate also failed: helm refused the close.*kore platform up --environment local again/s,
+      /did not render.*close of Agent Substrate also failed: helm refused the close.*helm get values kore-agent-runtime --namespace \S+ --kube-context k3d-kore-local --all.*kore platform up --environment local again/s,
     );
   });
 });
