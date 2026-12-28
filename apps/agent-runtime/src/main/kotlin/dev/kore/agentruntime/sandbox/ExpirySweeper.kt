@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.undercurrent.SandboxReports
 import java.time.Clock
 import org.slf4j.LoggerFactory
 
@@ -8,6 +9,7 @@ class ExpirySweeper(
     private val service: SandboxService,
     private val settings: AgentRuntimeSettings,
     private val clock: Clock,
+    private val reports: SandboxReports? = null,
 ) {
     private val log = LoggerFactory.getLogger(ExpirySweeper::class.java)
     private val rules = EndRules(settings.expiry)
@@ -15,6 +17,7 @@ class ExpirySweeper(
     fun sweep(): List<ArchiveNotConfirmed> {
         val suborgs = settings.quotas.keys + service.startedSuborgs()
         val defects = mutableListOf<RuntimeException>()
+        step("send the sandbox reports", defects) { reports?.tick() }
         step("close the terminals of the person", defects) { service.closePersonTerminals() }
         step("tell of unreadable records", defects) { service.tellUnreadable(suborgs) }
         step("finish the ends that started", defects) { service.finishEnds() }

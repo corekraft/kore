@@ -477,6 +477,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/agent-
 description = "Run the config spec of the nonprod flag file of agent-runtime: the file names exactly the flags that apps/agent-runtime/flags.yaml declares, and each flag has its nonprod value. Reads files only, no helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-nonprod-flags.spec.ts"
 
+[tasks.test-integration-agent-runtime-sandbox-reports]
+description = "Run the config spec of the sandbox reports of agent-runtime, rendered by helm alone with the feature on and the kore-local values: the route address and the projected token, the egress to the Undercurrent pods on port 8080, nothing rendered with the feature off, and a refusal without the address or the namespace. Needs Helm, no cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-sandbox-reports.spec.ts"
+
 [tasks.test-integration-agent-runtime-chart]
 description = "Run the config spec of the agent-runtime chart, rendered by helm alone: the pod mounts the ConfigMap of the person as optional and read only at the directory that the service reads, and grants no right on pods or Secrets. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-chart.spec.ts"

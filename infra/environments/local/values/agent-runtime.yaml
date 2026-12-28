@@ -1,0 +1,3 @@
+undercurrent:
+  base: "http://undercurrent-bff.undercurrent--local.svc.cluster.local"
+  namespace: "undercurrent--local"

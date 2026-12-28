@@ -27,6 +27,7 @@ import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.undercurrent.SandboxReports
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -80,6 +81,7 @@ fun withApi(
     results: ResultsPort? = null,
     credentialFilter: CredentialFilter = FakeCredentialFilter,
     tickets: TicketWork? = null,
+    reports: SandboxReports? = null,
     check: Api.() -> Unit,
 ) {
     var issued = 0
@@ -105,7 +107,8 @@ fun withApi(
         .withBean(FlagSource::class.java, Supplier { flags })
         .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
     val withTickets = tickets?.let { runner.withBean(TicketWork::class.java, Supplier { it }) } ?: runner
-    withTickets
+    val withReports = reports?.let { withTickets.withBean(SandboxReports::class.java, Supplier { it }) } ?: withTickets
+    withReports
         .run { context ->
             val mvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters<DefaultMockMvcBuilder>(PersonRefusalAudit(callers))

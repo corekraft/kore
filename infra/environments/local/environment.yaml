@@ -254,6 +254,7 @@
       "agent-substrate": false,
       "agent-runtime-operator-client": false,
       "agent-runtime-owner-client": false,
+      "agent-runtime-sandbox-reports": false,
       "proof-run-gate": true,
       "verdict-carry": true,
       "judge-close-tickets": false,
@@ -297,6 +298,7 @@
     { "otlpEndpoint": "http://otel-collector.observability.svc:4318" },
   "componentValues":
     {
+      "kore-agent-runtime": ["infra/environments/local/values/agent-runtime.yaml"],
       "istio-cni": ["infra/environments/local/values/istio-cni.yaml"],
       "kore-platform-keycloak":
         ["infra/environments/local/values/platform-keycloak.yaml"],

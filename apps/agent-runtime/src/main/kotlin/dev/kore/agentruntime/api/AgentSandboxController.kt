@@ -26,6 +26,7 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
+import dev.kore.agentruntime.undercurrent.SandboxReports
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import java.time.Instant
@@ -141,6 +142,7 @@ class AgentSandboxController(
     private val callers: CallerResolver,
     private val flags: FlagSource,
     private val tickets: TicketWork? = null,
+    private val reports: SandboxReports? = null,
 ) {
     @GetMapping
     fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
@@ -292,6 +294,7 @@ class AgentSandboxController(
         val source = tickets ?: throw WorkOff()
         service.countAsWork(id)
         val status = source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg))
+        reports?.workChanged(sandbox.suborg, id, sandbox.product, sandbox.lane, sandbox.idea, status)
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
 
@@ -326,6 +329,7 @@ class AgentSandboxController(
         val sandbox = requireCloser(id, request)
         val ticket = ticketOf(body)
         val status = (tickets ?: throw WorkOff()).close(id, ticket, ticketPathsOn(sandbox.suborg))
+        reports?.workChanged(sandbox.suborg, id, sandbox.product, sandbox.lane, sandbox.idea, status)
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest)
     }
 
