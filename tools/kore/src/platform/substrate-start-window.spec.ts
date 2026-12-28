@@ -75,6 +75,16 @@ describe("closeKilledWindow closes again unless the values and the cluster both 
     ).rejects.toThrow(/not proven/);
     expect(ports.applySettings).toHaveBeenCalledWith(closedOff);
   });
+
+  test("closes again when the values say closed and the proof read throws once", async () => {
+    const readClosedProof = vi.fn(async () => proven);
+    readClosedProof.mockRejectedValueOnce(new Error("the proof read failed"));
+    const ports = fakePorts({ readClosedProof });
+
+    await closeKilledWindow(kindLocal, ports, fakeClock());
+
+    expect(ports.applySettings).toHaveBeenLastCalledWith(closedOff);
+  });
 });
 
 describe("startSubstrate reads the conditions with the sandbox API as it was", () => {
@@ -113,6 +123,29 @@ describe("startSubstrate reads the conditions with the sandbox API as it was", (
       closedOff,
     );
     expect(ports.work).toHaveBeenCalledTimes(1);
+  });
+
+  test("refuses to open when a condition turns false after the sandbox API goes off", async () => {
+    const ports = fakePorts();
+    vi.mocked(ports.conditions["no actor has a sign-in"])
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+
+    await expect(
+      startSubstrate({
+        environment: kindLocal,
+        needed: true,
+        configuredSettings: closed,
+        ports,
+        clock: fakeClock(),
+      }),
+    ).rejects.toThrow(/The sandbox API is off/);
+    expect(ports.work).not.toHaveBeenCalled();
+    expect(
+      vi
+        .mocked(ports.applySettings)
+        .mock.calls.some(([next]) => next.storeWrites),
+    ).toBe(false);
   });
 });
 
