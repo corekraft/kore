@@ -33,7 +33,6 @@ interface Document {
 }
 
 const watcher = "kore-backup-watcher";
-const hookFlag = "backup-request-hook";
 
 async function watcherPod(extra: string[] = []) {
   const docs = documentsOf<Document>(
@@ -87,11 +86,12 @@ test("with both flags on, the container has one port named probe, 8081 by defaul
 
 const backedUpDatabases = JSON.stringify(["leads-db", "shop-db", "canary-db"]);
 
-test("with both flags on, the container sets exactly three variables: KORE_WATCH_PROBE_PORT, 8081 by default, KORE_FLAG_BACKUP_REQUEST_HOOK to on, and KORE_BACKUP_DATABASES", async () => {
+test("with both flags on, the container sets exactly four variables: KORE_WATCH_PROBE_PORT, 8081 by default, KORE_FLAG_BACKUP_REQUEST_HOOK to on, KORE_BACKUP_DATABASES, and KORE_WATCH_REQUESTS to on", async () => {
   expect((await watcherContainer()).env).toEqual([
     { name: "KORE_WATCH_PROBE_PORT", value: "8081" },
     { name: "KORE_FLAG_BACKUP_REQUEST_HOOK", value: "on" },
     { name: "KORE_BACKUP_DATABASES", value: backedUpDatabases },
+    { name: "KORE_WATCH_REQUESTS", value: "on" },
   ]);
 });
 
@@ -133,6 +133,7 @@ test("a set backupJobs.watcherProbePort changes the container port and KORE_WATC
     { name: "KORE_WATCH_PROBE_PORT", value: "9091" },
     { name: "KORE_FLAG_BACKUP_REQUEST_HOOK", value: "on" },
     { name: "KORE_BACKUP_DATABASES", value: backedUpDatabases },
+    { name: "KORE_WATCH_REQUESTS", value: "on" },
   ]);
 });
 
@@ -158,11 +159,22 @@ test("with both flags on, the watcher pod has no volume, no volume mount, no Sec
   expect(pod?.containers?.flatMap((c) => c.ports ?? [])).toHaveLength(1);
 });
 
-test("with backup-request-hook on, the render holds the probe port, and with it off the render holds no probe port", async () => {
-  const on = await withWatcherFlags(true, true);
-  expect(on.environment.features?.[hookFlag]).toBe(true);
-  expect(renderWatcherChart(on)).toContain("KORE_WATCH_PROBE_PORT");
-  const off = await withWatcherFlags(true, false);
-  expect(off.environment.features?.[hookFlag]).toBe(false);
-  expect(renderWatcherChart(off)).not.toContain("KORE_WATCH_PROBE_PORT");
+async function requestSwitchOf(hook: boolean): Promise<string | undefined> {
+  const docs = documentsOf<Document>(
+    renderWatcherChart(await withWatcherFlags(true, hook)),
+  );
+  const deployment = docs.find(
+    (doc) => doc.kind === "Deployment" && doc.metadata.name === watcher,
+  );
+  return deployment?.spec?.template?.spec?.containers?.[0]?.env?.find(
+    (entry) => entry.name === "KORE_WATCH_REQUESTS",
+  )?.value;
+}
+
+test("with backup-request-hook on, KORE_WATCH_REQUESTS is on, and with it off the pod still renders with the probe port and KORE_WATCH_REQUESTS off", async () => {
+  expect(await requestSwitchOf(true)).toBe("on");
+  expect(await requestSwitchOf(false)).toBe("off");
+  expect(renderWatcherChart(await withWatcherFlags(true, false))).toContain(
+    "KORE_WATCH_PROBE_PORT",
+  );
 });

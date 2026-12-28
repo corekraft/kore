@@ -380,3 +380,95 @@ test('serviceKind puts the outage before a blocked idea in the same service', ()
   const both = service({ ideas: [idea({ blocked: { cause: 'no route', sinceHours: 2 } })], uptime: { 'kore-prod': uptime({ state: 'down' }) } });
   expect(serviceKind(both, snapshot(both), NOW)).toBe('outage');
 });
+
+const CARD_NAME = 'Platform as declared at commit d4e9e2cc, read 12-16 09:00Z';
+
+function platformCard(overrides: Partial<Service> = {}): Service {
+  return {
+    name: CARD_NAME,
+    platform: true,
+    ideas: [],
+    features: [feature({ name: 'new-search', cells: { 'kore-nonprod': { cell: 'off', since: null, reason: null } } })],
+    uptime: { 'kore-nonprod': uptime({ state: 'unknown', lastRecord: null }) },
+    ...overrides,
+  };
+}
+
+function withCards(healthy: Service[], cards: Service[]): Snapshot {
+  return { ...snapshot(...healthy), services: [...healthy, ...cards] };
+}
+
+test('a platform card with no plan, no idea and no prod reading gives no missing item, and All well', () => {
+  const reading = readVerdict(withCards([], [platformCard()]), NOW);
+  expect(reading).toEqual({ verdict: 'All well', lookFirst: [], notMeasured: 0 });
+});
+
+test('a platform card with no feature gives no features-missing item', () => {
+  const reading = readVerdict(withCards([], [platformCard({ features: [] })]), NOW);
+  expect(reading).toEqual({ verdict: 'All well', lookFirst: [], notMeasured: 0 });
+});
+
+test('a platform card whose prod is down still gives Needs attention with the outage', () => {
+  const down = platformCard({ features: [], uptime: { 'kore-prod': uptime({ state: 'down' }) } });
+  const reading = readVerdict(withCards([], [down]), NOW);
+  expect(reading.verdict).toBe('Needs attention');
+  expect(reading.lookFirst).toEqual([{ kind: 'outage', service: CARD_NAME, text: `${CARD_NAME}: kore-prod is down now` }]);
+});
+
+test('a platform card with a feature not proven on prod still gives Needs attention with its reason', () => {
+  const unproven = platformCard({
+    features: [feature({ name: 'new-search', cells: { 'kore-prod': { cell: 'not-proven', since: null, reason: 'test failed' } } })],
+  });
+  const reading = readVerdict(withCards([], [unproven]), NOW);
+  expect(reading.verdict).toBe('Needs attention');
+  expect(reading.lookFirst).toEqual([
+    { kind: 'not-proven', service: CARD_NAME, text: `${CARD_NAME}: new-search is not proven on kore-prod (test failed)` },
+  ]);
+});
+
+test('a platform card with a stale down reading on kore-nonprod gives the stale item and never All well', () => {
+  const stalled = platformCard({ features: [], uptime: { 'kore-nonprod': uptime({ state: 'down', asOf: STALE_UPTIME }) } });
+  const reading = readVerdict(withCards([], [stalled]), NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([
+    { kind: 'stale', service: CARD_NAME, text: `${CARD_NAME}: uptime is stale, unknown or not measured on kore-nonprod` },
+  ]);
+});
+
+test('a platform card with a stale down reading on kore-prod gives the stale item and never All well', () => {
+  const stalled = platformCard({ features: [], uptime: { 'kore-prod': uptime({ state: 'down', asOf: STALE_UPTIME }) } });
+  const reading = readVerdict(withCards([], [stalled]), NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([
+    { kind: 'stale', service: CARD_NAME, text: `${CARD_NAME}: uptime is stale, unknown or not measured on kore-prod` },
+  ]);
+});
+
+test('a platform card with a stale unknown reading stays quiet and gives All well', () => {
+  const unknown = platformCard({ features: [], uptime: { 'kore-nonprod': uptime({ state: 'unknown', asOf: STALE_UPTIME }) } });
+  const reading = readVerdict(withCards([], [unknown]), NOW);
+  expect(reading).toEqual({ verdict: 'All well', lookFirst: [], notMeasured: 0 });
+});
+
+test('healthy services and platform cards together give All well', () => {
+  const reading = readVerdict(withCards([service()], [platformCard(), platformCard({ name: 'Flagger' })]), NOW);
+  expect(reading).toEqual({ verdict: 'All well', lookFirst: [], notMeasured: 0 });
+});
+
+test('a platform card does not hide the missing ideas of a service that has a plan', () => {
+  const reading = readVerdict(withCards([service({ ideas: [] })], [platformCard()]), NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([{ kind: 'stale', service: 'undercurrent', text: 'undercurrent: ideas are missing' }]);
+});
+
+test('a service with only features and no platform mark keeps its missing ideas and plan', () => {
+  const featuresOnly = { ...snapshot(), services: [service({ ideas: [], features: [feature()] })], plans: [] };
+
+  const reading = readVerdict(featuresOnly, NOW);
+
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([
+    { kind: 'stale', service: 'undercurrent', text: 'undercurrent: ideas are missing' },
+    { kind: 'stale', service: 'undercurrent', text: 'undercurrent: plan is missing' },
+  ]);
+});

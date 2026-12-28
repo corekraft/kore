@@ -252,3 +252,76 @@ test("with the identity source on, a change of only tests, docs and .github/ pat
     }),
   ).toEqual([]);
 });
+
+test("no-behaviour-change is accepted for a change that only adds or changes a Python test file named test_<name>.py", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["apps/agent-runtime/image/test_relay.py"],
+      newFlags: [],
+    }),
+  ).toEqual([]);
+});
+
+test("no-behaviour-change is refused for a change that adds a Python source file beside a Python test file, and names the source file", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: [
+        "apps/agent-runtime/image/test_relay.py",
+        "apps/agent-runtime/image/relay.py",
+      ],
+      newFlags: [],
+    }),
+  ).toEqual([
+    "no-behaviour-change allows only tests and docs; these changed files are not: apps/agent-runtime/image/relay.py",
+  ]);
+});
+
+test("no-behaviour-change is refused for latest_x.py, since a name that only ends in test_ is not a Python test file", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["apps/agent-runtime/image/latest_x.py"],
+      newFlags: [],
+    }),
+  ).toEqual([
+    "no-behaviour-change allows only tests and docs; these changed files are not: apps/agent-runtime/image/latest_x.py",
+  ]);
+});
+
+test("no-behaviour-change is refused for test_data/x.py, since a folder named test_data is not a test file", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["test_data/x.py"],
+      newFlags: [],
+    }),
+  ).toEqual([
+    "no-behaviour-change allows only tests and docs; these changed files are not: test_data/x.py",
+  ]);
+});
+
+test("with the identity source on, a Python source change passes when the Identity-test trailer names a changed test_<name>.py", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["src/relay.py", "src/test_relay.py"],
+      newFlags: [],
+      identity: { test: "src/test_relay.py" },
+    }),
+  ).toEqual([]);
+});
+
+test("with the identity source on, a Python source change is refused when the Identity-test trailer names a changed non-test .py file", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["src/relay.py", "src/other.py"],
+      newFlags: [],
+      identity: { test: "src/other.py" },
+    }),
+  ).toEqual([
+    "no-behaviour-change changed src/relay.py, src/other.py, which are not a test or a doc, and the Identity-test trailer names src/other.py, which is not a test file; name a spec or test file",
+  ]);
+});
