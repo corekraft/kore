@@ -99,8 +99,9 @@ exception.
     [An owner waiver recorded in an outcome counts as proof for a flag](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md).
 - **Local measurement.** This route applies in local, while
   `flag-activate-measurement` is on in the local overlay. There,
-  `harness flag activate` also activates a declared harness flag under the
-  measurement proof, with no recorded outcome. Decided by
+  `harness flag activate` also activates a declared harness, feature or
+  environment flag under the measurement proof, with no recorded outcome.
+  Decided by
   [Local turns a harness flag on to measure it](decisions/0256-local-turns-a-harness-flag-on-to-measure-it.md).
 - **The loop activates a flag itself.** Inside the owner's charter, the loop
   runs `harness flag activate` after a confirmed outcome. In a production
