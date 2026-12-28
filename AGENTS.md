@@ -13,7 +13,7 @@ Rules for working in this repository. Before a change, read the section index ea
 ## Secrets
 
 - No application secret enters git, not even encrypted. Application secrets enter the platform only through the secrets API of the Secrets product ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md)).
-- A secret value lives only in the secrets store ([Secrets live only in the secrets store](docs/principles/platform/secrets-live-in-the-store.md)). Sixteen recorded exceptions apply. Their records name them:
+- A secret value lives only in the secrets store ([Secrets live only in the secrets store](docs/principles/platform/secrets-live-in-the-store.md)). Seventeen recorded exceptions apply. Their records name them:
   - [The OpenBao static seal key is a recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
   - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
   - [Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md), which names the SeaweedFS identity
@@ -30,6 +30,7 @@ Rules for working in this repository. Before a change, read the section index ea
   - [The agent-runtime operator client is one confidential client of local and nonprod, behind a flag that is off in local](docs/domains/identity/decisions/0391-the-agent-runtime-operator-client-is-one-confidential-client-of-local-and-nonprod-behind-a-flag-that-is-off.md) names its client secret as a recorded exception to secrets living only in the store
   - [The one-time production database copy is a recorded exception to secrets living only in the store, ending when the daily backup and its restore are proven](docs/domains/secrets/decisions/0394-the-one-time-production-database-copy-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-when-the-daily-backup-and-its-restore-are-proven.md)
   - [The backup write key is a recorded exception to secrets living only in the store](docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+  - [The secret of the lane client may sit on the agent runner host until 2027-01-31](docs/domains/identity/decisions/0431-the-secret-of-the-lane-client-may-sit-on-the-agent-runner-host-until-2027-01-31.md) names its client secret as a recorded exception to secrets living only in the store
 
   Any other plaintext secret on disk, and any other identity on the box, is a violation.
 

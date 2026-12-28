@@ -145,6 +145,56 @@ describe("postReview counts only the named Reviewer's verdict as already posted"
   });
 });
 
+const LINE = "review-run: worktree fix-x at HEAD, bundle BUNDLE";
+const OTHER_LINE = "review-run: worktree main-copy at HEAD, bundle BUNDLE";
+
+describe("postReview puts the review-run line after the verdict, so a later run can tell which worktree and bundle made it", () => {
+  it("posts the verdict, then the review-run line the request carries", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    post.mockResolvedValue(URL);
+    await postReview({ ...request(), runLine: LINE }, view(), post);
+    expect(post).toHaveBeenCalledExactlyOnceWith(`${SENT}\n${LINE}`);
+  });
+
+  it("posts again when the same verdict is on the head from another worktree's line", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    post.mockResolvedValue(URL);
+    const done = await postReview(
+      { ...request(), runLine: LINE },
+      view([comment(`${BODY}\n${OTHER_LINE}`)]),
+      post,
+    );
+    expect(post).toHaveBeenCalledOnce();
+    expect(done.posted).toBe(true);
+  });
+
+  it("posts nothing when the same verdict and the same line are already on the head", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    const done = await postReview(
+      { ...request(), runLine: LINE },
+      view([comment(`${BODY}\n${LINE}`)]),
+      post,
+    );
+    expect(post).not.toHaveBeenCalled();
+    expect(done.posted).toBe(false);
+  });
+
+  it("posts nothing when a post with no run line finds the same verdict on the head with its line, so a review post cannot repeat a review run", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    const done = await postReview(
+      request(),
+      view([comment(`${BODY}\n${LINE}`)]),
+      post,
+    );
+    expect(post).not.toHaveBeenCalled();
+    expect(done.posted).toBe(false);
+  });
+});
+
 describe("postReview does not post the same verdict twice on a head", () => {
   it("posts nothing when a comment on this head already carries the same body", async () => {
     formatter("No violations.");

@@ -1632,6 +1632,11 @@
       "home": "images",
       "why": "Decides which flag turn-on commits the publish evaluation accepts and what the image attestation then says.",
     },
+  "0431":
+    {
+      "home": "identity",
+      "why": "Sets the Keycloak client agent-nonprod-lane of kore-nonprod and its recorded secret exception on the agent runner host, which the identity domain owns.",
+    },
   "0432":
     {
       "home": "secrets",

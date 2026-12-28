@@ -32,6 +32,11 @@ const readerFixtures = new Set([
   'bff/src/main/kotlin/dev/kore/bff/cockpit/SnapshotRoute.kt',
   'bff/src/test/kotlin/dev/kore/bff/cockpit/PlanStoreEndToEndTest.kt',
   'bff/src/test/kotlin/dev/kore/bff/cockpit/MandatesSectionTest.kt',
+  'bff/src/test/kotlin/dev/kore/bff/cockpit/SandboxRowsTest.kt',
+  'bff/src/test/kotlin/dev/kore/bff/cockpit/SnapshotSandboxesTest.kt',
+  'frontend/src/SandboxRows.test.tsx',
+  'frontend/src/sandbox-rows.test.ts',
+  'frontend/src/snapshot-check-sandboxes.test.ts',
 ]);
 
 const storedChangeRecordFiles = new Set([
@@ -47,6 +52,8 @@ const laneSubjectProducerFiles = new Set([
   'bff/src/test/kotlin/dev/kore/bff/registration/RegistrationRecordAppenderTest.kt',
   'bff/src/test/kotlin/dev/kore/bff/registration/RegistrationRecordKeysTest.kt',
   'bff/src/test/kotlin/dev/kore/bff/registration/RegistrationRouteTest.kt',
+  'bff/src/test/kotlin/dev/kore/bff/cockpit/SandboxReportCheckTest.kt',
+  'bff/src/test/kotlin/dev/kore/bff/registration/RegistrationSandboxRouteTest.kt',
 ]);
 
 const buildsStoredChangeRecord = /ChangeRecord|LatestLookup|Detect/;

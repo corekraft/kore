@@ -213,12 +213,11 @@ export function runSteps(job: string, names: string[], world: RerunWorld) {
     cwd: world.base,
     encoding: "utf8",
     env: {
-      ...process.env,
       FAKE_REGISTRY: world.registry,
       FAKE_RELEASE: world.release,
       IDENTITY: `https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${TAG}`,
       IMAGE_NAMESPACE: NAMESPACE,
-      PATH: `${world.bin}:${process.env.PATH ?? ""}`,
+      PATH: `${world.bin}:${process.env["PATH"] ?? ""}`,
       RUNNER_TEMP: world.base,
       SCAN_DIR: world.scan,
       TAG,

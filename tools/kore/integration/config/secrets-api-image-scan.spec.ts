@@ -54,6 +54,16 @@ function stepIndex(job: string, pattern: RegExp): number {
   return steps(job).findIndex((step) => pattern.test(step));
 }
 
+function jobEnv(job: string): string {
+  const start = job.indexOf("    env:\n");
+  const end = job.indexOf("    steps:\n");
+  assert.ok(
+    start >= 0 && end > start,
+    "the job has an env block before its steps",
+  );
+  return job.slice(start, end);
+}
+
 function scanViolations({ build, publish }: Jobs): string[] {
   const violations: string[] = [];
   const scan = stepIndex(build, SCAN);
@@ -163,6 +173,22 @@ test("the build job keeps the scanned image files for 30 days, the time in which
   const upload = build.indexOf("name: secrets-api-image-files");
   assert.ok(upload >= 0, "the build job uploads secrets-api-image-files");
   assert.match(build.slice(upload), /^ {10}retention-days: 30$/m);
+});
+
+test("a job env names no runner context, because a job env cannot read it, so each job sets the scan folder in a step", async () => {
+  const { build, publish } = await releaseJobs();
+  assert.doesNotMatch(jobEnv(build), /\$\{\{\s*runner\./);
+  assert.doesNotMatch(jobEnv(publish), /\$\{\{\s*runner\./);
+});
+
+test("each job sets the scan folder once, in its first step, so every later step reads the same value", async () => {
+  const { build, publish } = await releaseJobs();
+  for (const job of [build, publish]) {
+    assert.match(
+      steps(job)[1] ?? "",
+      /SCAN_DIR=\$\{\{ runner\.temp \}\}\/image-scan" >> "\$GITHUB_ENV"/,
+    );
+  }
 });
 
 test("the scan check reports a copy whose push step comes before the scan step", async () => {

@@ -455,8 +455,10 @@ jobs:
         [
           {"name": "secrets-api", "context": ".", "dockerfile": "apps/secrets-api/Dockerfile"}
         ]
-      SCAN_DIR: ${{ runner.temp }}/image-scan
     steps:
+      - name: Set the scan folder for every later step
+        run: |
+          echo "SCAN_DIR=${{ runner.temp }}/image-scan" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -515,13 +517,15 @@ jobs:
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       IMAGE_NAMESPACE: ghcr.io/corekraft/kore
-      SCAN_DIR: ${{ runner.temp }}/image-scan
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${{ github.ref_name }}
       TAG: ${{ github.ref_name }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - name: Set the scan folder for every later step
+        run: |
+          echo "SCAN_DIR=${{ runner.temp }}/image-scan" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
