@@ -207,6 +207,16 @@ describe("quick checks skip the tests of a change with no changed unit spec", ()
     );
   });
 
+  it("runs no test for a changed integration spec, which the unit run does not cover, in either package", async () => {
+    const harness = "tools/harness/integration/example.spec.ts";
+    const kore = "tools/kore/integration/example.spec.ts";
+    const { context, run } = contextWith([harness, kore], {});
+    await runQuickChecks(context, VALID_BODY);
+    expect(run.mock.calls.filter(([command]) => command === "mise")).toEqual(
+      [],
+    );
+  });
+
   it("runs no test for a changed live spec, which needs a cluster", async () => {
     const live = "tools/kore/integration/example.live.spec.ts";
     const { context, run } = contextWith([live], {});

@@ -19,7 +19,7 @@ const HOOK_FORMATTED =
 const COMMANDS_FILE = "tools/kore/src/cli/commands.ts";
 const README_COMMANDS_SPEC = "tools/kore/src/cli/readme-commands.spec.ts";
 const MISSING_COMMAND = "is missing from the README Commands section";
-const SPEC = /\.spec\.ts$/;
+const UNIT_SPEC = /^tools\/(harness\/(src|tests)|kore\/src)\/.*\.spec\.ts$/;
 const LIVE_SPEC = /\.live\.spec\.ts$/;
 const OUTPUT_TAIL = 1500;
 const WORKTREE_PREFIX = "worktree ";
@@ -197,7 +197,7 @@ async function testRefusal(
   files: readonly string[],
 ): Promise<void> {
   const specs = files.filter(
-    (name) => SPEC.test(name) && !LIVE_SPEC.test(name),
+    (name) => UNIT_SPEC.test(name) && !LIVE_SPEC.test(name),
   );
   if (specs.length === 0) {
     return;
