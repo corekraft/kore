@@ -1627,6 +1627,11 @@
       "home": "images",
       "why": "Decides which flag turn-on commits the publish evaluation accepts and what the image attestation then says.",
     },
+  "0432":
+    {
+      "home": "secrets",
+      "why": "Sets how the secrets API verifies a caller's token and logs in to OpenBao for each suborg, which only the secrets domain decides.",
+    },
   "0433":
     {
       "home": "host-node",
