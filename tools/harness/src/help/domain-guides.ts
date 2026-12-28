@@ -7,6 +7,11 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "The harness itself: its version, and the one background wait over pull requests, panes and idea state.",
     flow: "Run the wait command in the background with --pr, --session or --idea; when it settles, act on the state it names and start it again.",
   },
+  bundle: {
+    purpose:
+      "The harness bundle of one worktree: builds skills/bin/harness.mjs for its head, so the Reviewer of that head reads the harness of main.",
+    flow: "The lead of the product runs bundle build --worktree <path> from its own terminal when session spawn refuses a stale bundle; a writer reports blocked to its lead instead. For a head that changes tools/harness, session spawn still refuses this bundle until its Reviewer check is on main.",
+  },
   plan: {
     purpose:
       "Reads and edits the plan files under infra/plans: the active plan, its open items and its single Next: line. It also checks a feature's work graph (ADR 0192) before its issues are filed.",

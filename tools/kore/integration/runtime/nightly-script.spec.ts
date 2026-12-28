@@ -74,6 +74,29 @@ test("each local up installs from the main chart lock of the checked-out commit 
   ]);
 });
 
+test("each live suite gets the chart lock and the template lock that local up installed from, as environment variables", () => {
+  const suiteEnv = join(ctx.dir, "suite-env.sh");
+  writeFileSync(
+    suiteEnv,
+    `#!/usr/bin/env bash
+printf '%s\\n%s\\n' "$KORE_PLATFORM_CHART_LOCK" "$KORE_PLATFORM_TEMPLATE_LOCK" >"${outside("suite-locks")}"
+`,
+    { mode: 0o755 },
+  );
+  const { status, calls } = run(["test:live:a"], [], {
+    KORE_NIGHTLY_SUITE_CMD: suiteEnv,
+  });
+  expect(status).toBe(0);
+  const up = calls.find((call) => call.startsWith("kore local up")) ?? "";
+  const chartLock = /--platform-chart-lock (\S+)/.exec(up)?.[1];
+  const templateLock = /--platform-template-lock (\S+)/.exec(up)?.[1];
+  expect(readFileSync(outside("suite-locks"), "utf8").split("\n")).toEqual([
+    chartLock,
+    templateLock,
+    "",
+  ]);
+});
+
 test("a lock that cannot be fetched fails the night before any local up, naming the lock, and cleanup still runs", () => {
   const { status, stderr, calls } = run(["test:live:a"], [], {
     KORE_NIGHTLY_GH: "false",
@@ -119,6 +142,18 @@ test("the signer suite runs after every other suite but lifecycle, because its k
     "suite test:live:signer",
     "suite test:live:lifecycle",
   ]);
+});
+
+test("the Argo CD registry trust Helm proof is skipped: it needs a throwaway cluster named by KORE_TRUST_PROOF_CONTEXT, which the night never creates", () => {
+  const { status, stderr, calls } = run([
+    "test:live:a",
+    "test:live:argocd-registry-trust",
+  ]);
+  expect(status).toBe(0);
+  expect(calls.filter((call) => call.startsWith("suite"))).toEqual([
+    "suite test:live:a",
+  ]);
+  expect(stderr).toMatch(/^skipped: test:live:argocd-registry-trust$/m);
 });
 
 test("the bare test:live task is not a nightly suite, because it runs the unit suite", () => {

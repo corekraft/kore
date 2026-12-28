@@ -43,13 +43,43 @@ class OpenApiFileTest {
     }
 
     @Test
-    fun `the start route lists the answers 201, 202, 400, 404, 410, 422 and 429`() {
+    fun `the start route lists the answers 201, 202, 400, 404, 409, 410, 422 and 429`() {
         val answers = start().path("responses").propertyNames()
 
         assertTrue(
-            answers.containsAll(listOf("201", "202", "400", "404", "410", "422", "429")),
+            answers.containsAll(listOf("201", "202", "400", "404", "409", "410", "422", "429")),
             "The route lists only $answers.",
         )
+    }
+
+    @Test
+    fun `the route POST work of a marked agent sandbox answers four fields and an optional path, and takes the ticket only`() {
+        val route = file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")
+        val request = route.path("requestBody").path("content").path("application/json").path("schema")
+        val answer = route.path("responses").path("200").path("content").path("application/json").path("schema")
+
+        assertEquals("sendTicketToAgentSandbox", route.path("operationId").asString())
+        assertEquals(listOf("ticket"), names(request.path("required")))
+        assertEquals(listOf("ticket", "state", "code", "digest", "path"), answer.path("properties").propertyNames().toList())
+        assertEquals(listOf("ticket", "state", "code", "digest"), names(answer.path("required")))
+    }
+
+    @Test
+    fun `the answer 422 of the work route names the codes WORK_TICKET, WORK_SOURCE_SIZE and WORK_FILES`() {
+        val description =
+            file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")
+                .path("responses").path("422").path("description").asString()
+
+        assertEquals(emptyList<String>(), listOf("WORK_TICKET", "WORK_SOURCE_SIZE", "WORK_FILES").filterNot { it in description })
+    }
+
+    @Test
+    fun `the answer 409 of the work route names the code WORK_REFUSED`() {
+        val description =
+            file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")
+                .path("responses").path("409").path("description").asString()
+
+        assertTrue("WORK_REFUSED" in description, description)
     }
 
     @Test
@@ -61,8 +91,25 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the view says that signInEnd can be null, as an unmarked agent sandbox has none`() {
+        val signInEnd = schema("AgentSandbox").path("properties").path("signInEnd")
+
+        assertEquals(listOf("string", "null"), names(signInEnd.path("type")))
+    }
+
+    @Test
     fun `the answer 404 of a start names the code STARTS_OFF`() {
-        assertTrue("STARTS_OFF" in start().path("responses").path("404").path("description").asString())
+        val description = start().path("responses").path("404").path("description").asString()
+
+        assertTrue("STARTS_OFF" in description)
+        assertTrue("the service started with starts off" in description, description)
+    }
+
+    @Test
+    fun `the answer 422 of a suspend says that suspend can be off`() {
+        val suspend = file.path("paths").path("/api/v1/agent-sandboxes/{id}/suspend").path("post")
+
+        assertTrue("suspend is off" in suspend.path("responses").path("422").path("description").asString())
     }
 
     @Test
@@ -113,20 +160,84 @@ class OpenApiFileTest {
                 "post $one/suspend",
                 "post $one/resume",
                 "post $one/commands",
+                "post $one/work",
+                "get $one/work/result",
+                "get $one/terminal",
+                "get /api/v1/agent-sandboxes/owner-notices",
             ),
             answers.keys,
         )
-        assertEquals(listOf("200", "400", "401", "502"), answers["get /api/v1/agent-sandboxes"])
-        assertEquals(listOf("200", "401", "404", "410", "502"), answers["get $one"])
-        assertEquals(listOf("200", "401", "404", "409", "410", "502"), answers["delete $one"])
+        assertEquals(
+            listOf("200", "400", "401", "403", "404", "409", "410", "422", "500", "502", "503"),
+            answers["post $one/work"],
+        )
+        assertEquals(listOf("200", "401", "403", "502"), answers["get /api/v1/agent-sandboxes/owner-notices"])
+        assertEquals(listOf("200", "400", "401", "403", "502"), answers["get /api/v1/agent-sandboxes"])
+        assertEquals(listOf("200", "401", "403", "404", "410", "502"), answers["get $one"])
+        assertEquals(listOf("200", "401", "403", "404", "409", "410", "502"), answers["delete $one"])
         assertTrue("502" in answers.getValue("post /api/v1/agent-sandboxes"))
         listOf("suspend", "resume").forEach {
-            assertEquals(listOf("200", "401", "404", "409", "410", "422", "502"), answers["post $one/$it"])
+            assertEquals(
+                listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
+                answers["post $one/$it"],
+            )
         }
         assertEquals(
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
             answers["post $one/commands"],
         )
+        assertEquals(
+            listOf("200", "401", "403", "404", "409", "410", "500", "502"),
+            answers["get $one/work/result"],
+        )
+        assertEquals(
+            listOf("101", "400", "401", "403", "404", "409", "410", "422", "429", "502", "503"),
+            answers["get $one/terminal"],
+        )
+    }
+
+    @Test
+    fun `the suspend and resume calls take a requestId and a runVersion, and answer the run state with its version`() {
+        val call = schema("RunCallRequest")
+        val answer = schema("SandboxRunState")
+
+        assertEquals(listOf("requestId", "runVersion"), names(call.path("required")))
+        assertEquals("integer", call.path("properties").path("runVersion").path("type").asString())
+        assertEquals(listOf("id", "runState", "runVersion"), names(answer.path("required")))
+        assertEquals("integer", answer.path("properties").path("runVersion").path("type").asString())
+    }
+
+    @Test
+    fun `the view lists the run state and its version`() {
+        val properties = schema("AgentSandbox").path("properties")
+
+        assertEquals(listOf("RUNNING", "SUSPENDED"), names(properties.path("runState").path("enum")))
+        assertEquals("integer", properties.path("runVersion").path("type").asString())
+    }
+
+    @Test
+    fun `the owner notices route says that it answers no caller with the caller check off`() {
+        val route = file.path("paths").path("/api/v1/agent-sandboxes/owner-notices").path("get")
+        val text = route.path("responses").path("200").path("description").asString("")
+
+        assertTrue("With the caller check off, the route gives no caller an answer." in text, text)
+    }
+
+    @Test
+    fun `the terminal route names the codes of the person`() {
+        val terminal = file.path("paths").path("/api/v1/agent-sandboxes/{id}/terminal").path("get")
+        val codes = mapOf(
+            "403" to listOf("NOT_THE_HOLDER", "SANDBOX_MARKED", "SANDBOX_NOT_MARKED", "PERSON_REFUSED"),
+            "409" to listOf("SANDBOX_NOT_HELD", "PERSON_TERMINAL_OPEN"),
+            "503" to listOf("AUDIT_NOT_WRITTEN"),
+        )
+
+        val missing = codes.flatMap { (status, names) ->
+            val text = terminal.path("responses").path(status).path("description").asString("")
+            names.filterNot { it in text }.map { "$status $it" }
+        }
+
+        assertEquals(emptyList<String>(), missing)
     }
 
     @Test
@@ -140,7 +251,7 @@ class OpenApiFileTest {
     fun `each route lists the answer 401 CALLER_UNKNOWN`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(7, routes.size)
+        assertEquals(11, routes.size)
         routes.forEach {
             val description = it.path("responses").path("401").path("description").asString("")
             assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")

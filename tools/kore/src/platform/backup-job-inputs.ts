@@ -168,16 +168,7 @@ function refuseUnmatchedTargets(
       `backup.databaseTargets names ${unknown.join(", ")}, which the ${environment.name} backup job does not back up: use one of ${known.join(", ")}, set backup: true on the database, or remove the entry`,
     );
   }
-  for (const { database, credentials } of environment.backup?.databaseTargets ??
-    []) {
-    const copied = databases.find(
-      ({ passwordSecret }) => passwordSecret === credentials.secret,
-    );
-    if (copied !== undefined) {
-      throw new Error(
-        `backup.databaseTargets gives ${database} the Secret ${credentials.secret}, which is the password copy of ${copied.cluster} in the backup namespace: one would overwrite the other, so use another name, for example ${database}-backup-write`,
-      );
-    }
+  for (const { database } of environment.backup?.databaseTargets ?? []) {
     const sharing = databases.filter(({ cluster }) => cluster === database);
     if (sharing.length > 1) {
       throw new Error(

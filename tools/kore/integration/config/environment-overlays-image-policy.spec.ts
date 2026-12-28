@@ -16,6 +16,16 @@ const penultimateAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@17c325a7249ac73e60e6964dd2a2e4fd2eef0147";
 const newestAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@b0cf702dce033b19dff40c4dfa73359fc1606c2c";
+const scanningAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@7004ac19c1838f2f3d9bdfc85202f900b8a6c9c5";
+const legacyFormAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@f74adba696a53b244ebcb99276517051710a8299";
+const formerPinAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@47edb19a16c1ffd4be0596585c826df5bdc8f787";
+const correctedPinAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@94f8283ddb8769ee027a1c56ae20532fae62dd07";
+const turnOnPinAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc";
 
 const appSubjectsByEnvironment = {
   nonprod: [
@@ -26,6 +36,11 @@ const appSubjectsByEnvironment = {
     antepenultimateAppSubject,
     penultimateAppSubject,
     newestAppSubject,
+    scanningAppSubject,
+    legacyFormAppSubject,
+    formerPinAppSubject,
+    correctedPinAppSubject,
+    turnOnPinAppSubject,
   ],
   prod: [
     previousAppSubject,
@@ -34,11 +49,13 @@ const appSubjectsByEnvironment = {
     antepenultimateAppSubject,
     penultimateAppSubject,
     newestAppSubject,
+    scanningAppSubject,
   ],
 };
 
-function withoutAppSubjects(
+function withoutTrustKeys(
   values: Record<string, unknown> | undefined,
+  keys: readonly string[],
 ): Record<string, unknown> | undefined {
   const trust = values?.["trust"];
   if (values === undefined || typeof trust !== "object" || trust === null) {
@@ -47,9 +64,20 @@ function withoutAppSubjects(
   return {
     ...values,
     trust: Object.fromEntries(
-      Object.entries(trust).filter(([key]) => key !== "appSubjects"),
+      Object.entries(trust).filter(([key]) => !keys.includes(key)),
     ),
   };
+}
+
+function mirrorSubjectsOf(
+  values: Record<string, unknown> | undefined,
+): unknown {
+  const trust = values?.["trust"];
+  return typeof trust === "object" &&
+    trust !== null &&
+    "agentRuntimeMirrorSubjects" in trust
+    ? trust.agentRuntimeMirrorSubjects
+    : undefined;
 }
 
 function appSubjectsOf(values: Record<string, unknown> | undefined): unknown {
@@ -68,9 +96,20 @@ test("the nonprod and prod overlays read their own image-policy values, a copy o
     assert.deepEqual(paths, [
       `infra/environments/${name}/values/image-policy.yaml`,
     ]);
+    if (name === "nonprod") {
+      assert.deepEqual(
+        mirrorSubjectsOf(repository.imageTrustValues),
+        [formerPinAppSubject, correctedPinAppSubject, turnOnPinAppSubject],
+        name,
+      );
+    }
+    const mirrorKeys = name === "nonprod" ? ["agentRuntimeMirrorSubjects"] : [];
     assert.deepEqual(
-      withoutAppSubjects(repository.imageTrustValues),
-      withoutAppSubjects(vps.imageTrustValues),
+      withoutTrustKeys(repository.imageTrustValues, [
+        "appSubjects",
+        ...mirrorKeys,
+      ]),
+      withoutTrustKeys(vps.imageTrustValues, ["appSubjects"]),
       name,
     );
     assert.deepEqual(

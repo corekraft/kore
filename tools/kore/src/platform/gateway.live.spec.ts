@@ -27,7 +27,8 @@ import {
   tunnelProcessProblem,
 } from "./gateway-proof.js";
 import type { ProofOptions } from "./gateway-proof.js";
-import { platformStatus, platformUp } from "./index.js";
+import { platformStatus } from "./index.js";
+import { platformUpLive } from "./live-locks.js";
 
 const live = {
   concurrency: false,
@@ -201,7 +202,7 @@ test(
     const repository = await loadRepository(liveEnvironment());
     const cluster = new Cluster(repository, new ProcessRunner());
     const before = await helmRevisions(cluster);
-    await platformUp(repository, cluster.runner);
+    await platformUpLive(repository, cluster.runner);
     assert.deepEqual(
       await helmRevisions(cluster),
       before,

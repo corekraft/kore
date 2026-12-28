@@ -99,9 +99,12 @@ test("each Client takes its object name from the DNS label of its item, never fr
   );
 });
 
-test("each Client orphans on delete and is never pruned by a sync", async () => {
+test("each Client keeps the orphan rule and is never pruned by a sync", async () => {
   for (const document of await twoClientDocuments()) {
-    assert.equal(fieldOf(document, "deletionPolicy"), "Orphan");
+    assert.equal(
+      fieldOf(document, "managementPolicies"),
+      '["Observe", "Create", "Update", "LateInitialize"]',
+    );
     assert.match(document, /argocd\.argoproj\.io\/sync-options: Prune=false/);
   }
 });
@@ -221,6 +224,22 @@ test("gives a client without the audience no mapper", async () => {
   const rendered = await renderWith(twoRoles);
   assert.deepEqual(documentsOf(rendered, "AudienceProtocolMapper"), []);
   assert.deepEqual(documentsOf(rendered, "HardcodedClaimProtocolMapper"), []);
+});
+
+test("each mapper of an agent client with the audience keeps the orphan rule and is never pruned by a sync", async () => {
+  const rendered = await renderWith(withAudience);
+  for (const kind of [
+    "AudienceProtocolMapper",
+    "HardcodedClaimProtocolMapper",
+  ]) {
+    const [mapper] = documentsOf(rendered, kind);
+    assert.equal(
+      fieldOf(mapper!, "managementPolicies"),
+      '["Observe", "Create", "Update", "LateInitialize"]',
+      `the ${kind} keeps the orphan rule`,
+    );
+    assert.match(mapper!, /argocd\.argoproj\.io\/sync-options: Prune=false/);
+  }
 });
 
 test("fails the render for a client with the audience and no suborg, and names the client", async () => {

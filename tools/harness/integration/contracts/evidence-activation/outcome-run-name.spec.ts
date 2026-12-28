@@ -12,7 +12,6 @@ const FLAG = ["--flag", "ingress-agentgateway", "--environment", "local"];
 const RUN = "shared-run-1";
 const WAIVER_URL =
   "https://github.com/corekraft/kore/issues/300#issuecomment-1";
-const SKIPPED_IN_CI = process.env.CI === "true";
 
 const liveProof = (extra: string[] = FLAG): string[] =>
   withFlag(
@@ -24,7 +23,7 @@ const liveProof = (extra: string[] = FLAG): string[] =>
 const outcomeSection = (file: string | undefined): string =>
   (file ?? "").split("## Outcome")[1] ?? "";
 
-describe.skipIf(SKIPPED_IN_CI)(
+describe(
   "the outcome record contract: a flag live run writes its shared run as a Run line",
   () => {
     it("writes the Run line into the outcome section when a flag live run names its run", async () => {
@@ -58,7 +57,7 @@ describe.skipIf(SKIPPED_IN_CI)(
   },
 );
 
-describe.skipIf(SKIPPED_IN_CI)(
+describe(
   "the outcome record contract: --run refuses what the Run line cannot hold",
   () => {
     it.each([

@@ -1,3 +1,5 @@
+export { openBaoSecretStore } from "./secrets-openbao-store.js";
+export { CheckAndSetRefused, TOKEN_SERVICE } from "./secrets-token-request.js";
 export { syncLocalSecrets } from "./secrets.js";
 export {
   ensureGatewayNamespace,
@@ -5,7 +7,6 @@ export {
   removeLocalTrustArtifacts,
   trustIssuer,
 } from "./trust.js";
-export { writeAppSecret } from "./app-secret.js";
 export { applySmtpCredentials, parseSmtpCredentials } from "./smtp-secret.js";
 export {
   activeTokenConsumers,

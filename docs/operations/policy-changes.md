@@ -57,7 +57,7 @@ repository only; they never touch a cluster
    must comply.
 3. **Review and apply.** Commit the two changed files in a pull request;
    `kore validate --environment local` applies the same evidence checks. Then
-   `kore platform up --environment local`.
+   merge it and apply it as in [Where Argo CD owns the constraint](#where-argo-cd-owns-the-constraint).
 4. **Verify.** `kore platform status --environment local` must stay ready;
    then `kore app up <name> --environment local` for each application.
 
@@ -67,8 +67,14 @@ warn` admits with a warning, `enforce` denies
 Local is on `enforce`; a new policy starts on `warn`.
 
 The offline tests prove refusal with violations, with stale or missing
-evidence, and the rollback. The live round trip is opt-in:
-`npm --prefix tools/kore run test:live:policy` promotes
+evidence, and the rollback. The live round trip is opt-in, and it needs the two platform locks that
+`kore local up` takes, each in its own variable. `KORE_PLATFORM_CHART_LOCK`
+names the `platform-charts.lock.json`, fetched with
+`kore local fetch-lock --output <platform-charts.lock.json> --newest-on-main`.
+`KORE_PLATFORM_TEMPLATE_LOCK` names the `template-images.lock.json`, fetched
+with `gh release download --pattern template-images.lock.json --dir <directory>`.
+Run it as `KORE_PLATFORM_CHART_LOCK=<path> KORE_PLATFORM_TEMPLATE_LOCK=<path>
+npm --prefix tools/kore run test:live:policy`. It promotes
 `kore-workload-identity`, proves a default-ServiceAccount workload is rejected,
 rolls back, and proves it is admitted again. It has not run live yet, and no
 committed constraint is promoted.
@@ -76,16 +82,39 @@ committed constraint is promoted.
 **Gap:** no live proof yet that every constraint audits clean; the OPA
 authorizer has no audit mode.
 
+## Where Argo CD owns the constraint
+
+Argo CD owns each constraint where `platform-argocd-delivery` is on. Local, nonprod, prod and vps have that flag on. When Helm shows `kore-config-delivery` as deployed, `kore platform up` does not apply the constraint file. The change reaches the cluster in five steps:
+
+1. Merge the promotion or rollback pull request to `main`.
+2. The chart publish on `main` packages the constraint as a new chart. Its version holds a hash of the files, so each edit makes a new version.
+3. A new platform chart lock names the new chart digest.
+4. `kore platform up --environment <name> --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>` moves the chart digest in the Argo CD Application.
+5. Argo CD syncs the Application and applies the constraint. Prune is off.
+
+As the last check, read the live `enforcementAction` of the constraint. Run `kubectl --context <context> get <kind>.constraints.gatekeeper.sh <name> --output json`, and read `spec.enforcementAction` in the output. The context is `k3d-kore-local` for local, `kore-nonprod` for nonprod, `kore-prod` for prod, and `kore-vps` for vps.
+
+Local takes the chart lock of `main`. Wait until the charts-main job of the merge commit has finished. Then run `kore local fetch-lock --output <platform-charts.lock.json> --commit <merge-sha>`. Check that the printed `commit` is the merge commit or a later one. Local takes the template lock from the latest release: `gh release download --pattern template-images.lock.json --dir <directory>`. Then pass both locks to `kore platform up --environment local`.
+
+Nonprod, prod and vps refuse a chart lock that is not signed at a version tag, `vX.Y.Z`. For these environments, cut a release after the merge. Then download the chart lock and the template lock of that tag: `gh release download <vX.Y.Z> --pattern platform-charts.lock.json --dir <directory>` and `gh release download <vX.Y.Z> --pattern template-images.lock.json --dir <directory>`. Each environment needs both locks while `platform-argocd-delivery` is on.
+
+Without a new lock, `kore platform up` changes nothing for the constraint, because the chart digest does not move. Where `platform-argocd-delivery` is off, `kore platform up` applies the constraint file itself.
+
+No run has shown this path yet. The repository has no promotion record yet.
+
 ## Rollback
+
+For nonprod, prod and vps, an Argo CD constraint rollback needs a merge and a release, so it takes as long as a release takes.
 
 A policy change that blocks legitimate work is reverted, not bypassed:
 
 1. `kore policy rollback <constraint> --environment local` sets one constraint
    back to `dryrun` and keeps its evidence (or `git revert` the promotion pull
    request, or set `trust.mode: warn` for image admission).
-2. `kore platform up --environment local` applies it (the release hash changes,
-   so the release or manifest is reconciled).
+2. For a constraint, merge the revert, then apply it as in [Where Argo CD owns the constraint](#where-argo-cd-owns-the-constraint). For `trust.mode`, `kore platform up --environment local --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>` applies the revert directly, because kore owns that component.
 3. `kore platform status --environment local` confirms readiness.
+
+**Nonprod and prod.** Today a rollback reaches kore-nonprod and kore-prod in two hops. The first hop is `kore platform up`, which carries the digest pin on both environments. The second hop is Argo CD, which syncs the Application after it. Prune is false, so an object that Argo CD already created stays after a revert. No git path removes one constraint object today. Track the gap in [A git path removes one constraint object on kore-nonprod and kore-prod while Argo CD prune stays off](https://github.com/corekraft/kore/issues/6746).
 
 The offline suites above must pass on the reverted tree. The OPA authorizer
 fails closed when unavailable, so a broken bundle denies traffic until the

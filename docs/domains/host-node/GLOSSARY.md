@@ -77,9 +77,9 @@ _Avoid_: k3s channel, k3s tag
 **Maintenance window** _(proposed, [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md))_:
 The shared [Maintenance window](../context-map.md#change-safety), defined in
 the context map. This domain's copy differs: it placed the window in the kore-vps
-inventory entry as repository data, which was removed on 2026-12-22, so no
-inventory holds a window now. It runs a k3s upgrade inside the window as well as
-the kernel reboot the shared term names. The status is proposed; the shared
+inventory entry as repository data, which was removed on 2026-12-22. The window is held
+now in the VM play of `epyc.yaml` for kore-prod and kore-nonprod. It runs a k3s upgrade
+inside the window as well as the kernel reboot the shared term names. The status is proposed; the shared
 definition is the accepted one.
 _Avoid_: Downtime, outage window, activation window (Evidence and activation's)
 

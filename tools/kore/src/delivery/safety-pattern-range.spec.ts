@@ -84,3 +84,22 @@ test("a new flag with no migration in the commit is still refused as expand-cont
     "a new flag (leads.records) needs the safety pattern feature-flagged, not expand-contract",
   ]);
 });
+
+test("a flag turn-on that changes no file of the app is accepted", () => {
+  expect(
+    patternFailures({ pattern: "activation", changedPaths: [], newFlags: [] }),
+  ).toEqual([]);
+});
+
+test("a flag turn-on that changes a source file of the app is refused, naming the file and the way out", () => {
+  expect(
+    patternFailures({
+      pattern: "activation",
+      changedPaths: ["src/app.ts", "src/app.spec.ts"],
+      newFlags: [],
+      owner: "this commit",
+    }),
+  ).toEqual([
+    "activation only turns a flag on, and this commit also changes src/app.ts; put the change in its own pull request with the safety pattern that fits it",
+  ]);
+});

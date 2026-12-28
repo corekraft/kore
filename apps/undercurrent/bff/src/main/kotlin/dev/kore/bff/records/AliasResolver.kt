@@ -4,15 +4,28 @@ import java.math.BigInteger
 import java.nio.ByteBuffer
 import java.security.SecureRandom
 
-enum class SubjectKind(val wire: String) {
-    IDEA("idea"),
-    PLAN("plan"),
+enum class SubjectKind(
+    val wire: String,
+    val onClosedList: Boolean = false,
+) {
+    SERVICE("service", onClosedList = true),
+    AGENT("agent", onClosedList = true),
+    LANE("lane", onClosedList = true),
+    FEATURE("feature", onClosedList = true),
+    IDEA("idea", onClosedList = true),
+    PLAN("plan", onClosedList = true),
+    STEP("step", onClosedList = true),
+    DATABASE("database", onClosedList = true),
+    BACKUP("backup", onClosedList = true),
+    DRILL("drill", onClosedList = true),
+    PRODUCT("product", onClosedList = true),
+    DOMAIN("domain", onClosedList = true),
+    CAPABILITY("capability", onClosedList = true),
     PLANSTEP("planstep"),
     FLAG("flag"),
     UPTIMEDAY("uptimeday"),
     ACTIVATION("activation"),
     MANDATES("mandates"),
-    LANE("lane"),
     FACTORY("factory"),
 }
 

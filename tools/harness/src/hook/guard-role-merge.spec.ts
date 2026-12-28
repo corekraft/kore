@@ -13,8 +13,6 @@ import {
 vi.mock("node:path");
 vi.mock("./guard-shell.js");
 
-const HARNESS = /^(\.\/)?skills\/bin\/harness\.mjs$/;
-
 const splitWords = (command: string) => [command.split(" ")];
 const commandWords = (words: readonly string[]) => ({
   name: words[0] ?? "",
@@ -200,29 +198,25 @@ describe("runsJudgeTool: the judge's merge, approve or send-back", () => {
     ["send-back", ["judge", "send-back", "12"]],
     ["approve", ["judge", "approve", "12"]],
   ])("is true for the judge's %s", (_name, args) => {
-    expect(runsJudgeTool(judge(...args), HARNESS)).toBe(true);
+    expect(runsJudgeTool(judge(...args))).toBe(true);
   });
 
   it("is false for another judge command, such as status", () => {
-    expect(runsJudgeTool(judge("judge", "status", "12"), HARNESS)).toBe(false);
+    expect(runsJudgeTool(judge("judge", "status", "12"))).toBe(false);
   });
 
   it.each([
     ["a root help request for judge merge", ["judge", "merge", "--help"]],
     ["a short help request with --json", ["judge", "approve", "-h", "--json"]],
   ])("is false for %s, which runs nothing (#1802)", (_name, args) => {
-    expect(runsJudgeTool(judge(...args), HARNESS)).toBe(false);
+    expect(runsJudgeTool(judge(...args))).toBe(false);
   });
 
   it("is true for a judge command with an operand before its help flag, which is no help request", () => {
-    expect(
-      runsJudgeTool(judge("judge", "merge", "12", "--help"), HARNESS),
-    ).toBe(true);
+    expect(runsJudgeTool(judge("judge", "merge", "12", "--help"))).toBe(true);
   });
 
-  it("is false when the script is not the harness the caller names", () => {
-    expect(
-      runsJudgeTool(["node", "other.mjs", "judge", "merge"], HARNESS),
-    ).toBe(false);
+  it("is false for a node script that is not named harness.mjs or harness.sh", () => {
+    expect(runsJudgeTool(["node", "other.mjs", "judge", "merge"])).toBe(false);
   });
 });

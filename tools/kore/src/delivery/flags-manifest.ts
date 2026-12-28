@@ -1,9 +1,6 @@
-export const SAFETY_PATTERNS = [
-  "no-behaviour-change",
-  "feature-flagged",
-  "dark-launched",
-  "expand-contract",
-] as const;
+import { SAFETY_PATTERNS } from "./safety-patterns.js";
+
+export { SAFETY_PATTERNS };
 export type SafetyPattern = (typeof SAFETY_PATTERNS)[number];
 
 export const ROLLOUT_KINDS = ["flag", "canary", "dark-launch"] as const;

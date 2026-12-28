@@ -1,16 +1,28 @@
 import assert from "node:assert/strict";
-import { afterEach, test } from "vitest";
+import { afterAll, afterEach, beforeAll, test } from "vitest";
 import {
   FLAG,
   REMOVE,
   host,
+  removeLimited,
   removeScratch,
 } from "./vps-agent-runner-spike-max-pods-support.js";
 
+const SETUP_TIMEOUT_MS = 30_000;
+let limitedNode: string;
+
+beforeAll(async () => {
+  const node = await host();
+  const result = await node.run({ [FLAG]: true });
+  assert.equal(result.code, 0, result.output);
+  limitedNode = await node.keep();
+}, SETUP_TIMEOUT_MS);
+
 afterEach(removeScratch);
+afterAll(removeLimited);
 
 test("a role run with the defaults writes no kubelet argument and does not restart k3s", async () => {
-  const node = await host();
+  const node = await host({ wholeRole: true });
   const result = await node.run();
   assert.equal(result.code, 0, result.output);
   assert.deepEqual(await node.dropIns(), {});
@@ -41,8 +53,7 @@ test("check mode reports the change and writes and restarts nothing", async () =
 });
 
 test("the undo removes the kubelet argument and restarts k3s only when it was there", async () => {
-  const node = await host();
-  await node.run({ [FLAG]: true });
+  const node = await host({ from: limitedNode });
 
   const undo = await node.run({ [REMOVE]: true });
   assert.equal(undo.code, 0, undo.output);
@@ -95,8 +106,7 @@ test("a rerun restarts k3s when the restart of the first run failed", async () =
 });
 
 test("a rerun of the undo restarts k3s when the restart of the first undo failed", async () => {
-  const node = await host();
-  await node.run({ [FLAG]: true });
+  const node = await host({ from: limitedNode });
   await node.breakRestart(true);
   const failed = await node.run({ [REMOVE]: true });
   assert.notEqual(failed.code, 0);

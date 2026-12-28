@@ -2,6 +2,8 @@ export const SCAN_ARGS = [
   "stdin",
   "--results=verified,unknown,unverified",
   "--no-update",
+  "--no-verification",
+  "--no-ignore-tag",
   "--fail",
   "--no-color",
   "--json",

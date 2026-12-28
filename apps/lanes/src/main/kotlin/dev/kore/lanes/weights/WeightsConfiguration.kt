@@ -1,5 +1,6 @@
 package dev.kore.lanes.weights
 
+import dev.kore.lanes.audit.AuditLog
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
@@ -12,5 +13,6 @@ class WeightsConfiguration {
     fun openClaimCounter(): OpenClaimCounter = ZeroOpenClaimCounter()
 
     @Bean
-    fun weightBoard(store: WeightStore, claims: OpenClaimCounter): WeightBoard = WeightBoard(store, claims)
+    fun weightBoard(store: WeightStore, claims: OpenClaimCounter, audit: AuditLog): WeightBoard =
+        WeightBoard(store, claims, audit)
 }

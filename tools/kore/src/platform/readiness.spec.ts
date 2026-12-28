@@ -282,6 +282,16 @@ test("a RuntimeClass is proven by existing, because it has no rollout", async ()
   ]);
 });
 
+test("a sandbox configuration of Agent Substrate is proven by existing, because it has no rollout", async () => {
+  const { run, wait } = waitOn(["sandboxconfig/gvisor-default"]);
+
+  await wait();
+
+  expect(tails(run)).toEqual([
+    ["sandboxconfig/gvisor-default", "--output", "name"],
+  ]);
+});
+
 test("the first failing resource stops the wait, so no later resource is checked", async () => {
   const { run, wait } = waitOn(
     ["statefulset/db", "statefulset/cache"],

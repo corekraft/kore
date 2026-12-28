@@ -1,0 +1,37 @@
+- name: Read the size of the disk
+  ansible.builtin.command:
+    argv: [blockdev, --getsize64, "{{ ate_state_device }}"]
+  register: ate_state_bytes
+  check_mode: false
+  changed_when: false
+
+- name: Refuse a disk that is too small
+  ansible.builtin.assert:
+    that: (ate_state_bytes.stdout | int) >= (ate_state_size_gib | int) * 1024 ** 3
+    fail_msg: >-
+      {{ ate_state_device }} is smaller than {{ ate_state_size_gib }} GiB. Stop the VM, run `incus storage
+      volume set default {{ inventory_hostname }}-atestate size={{ ate_state_size_gib }}GiB` on kore-epyc
+      and start the VM, or set ate_state_device to a larger disk.
+
+- name: Read what the disk holds
+  ansible.builtin.command:
+    argv: [blkid, -p, -o, export, --, "{{ ate_state_device }}"]
+  register: ate_state_probe
+  check_mode: false
+  changed_when: false
+  failed_when: ate_state_probe.rc not in [0, 2]
+
+- name: Refuse a disk with data that the role did not make
+  ansible.builtin.assert:
+    that: >-
+      ate_state_probe.rc == 2 or ('TYPE=ext4' in ate_state_probe.stdout_lines
+      and 'LABEL=' ~ ate_state_label in ate_state_probe.stdout_lines)
+    fail_msg: >-
+      {{ ate_state_device }} holds data that this role did not make. The role formats only an empty disk.
+      Set ate_state_device to an empty disk.
+
+- name: Format the empty disk
+  ansible.builtin.command:
+    argv: [mkfs.ext4, -q, -L, "{{ ate_state_label }}", "{{ ate_state_device }}"]
+  when: ate_state_probe.rc == 2
+  changed_when: true
