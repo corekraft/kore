@@ -1652,14 +1652,19 @@
       "home": "images",
       "why": "Makes the image of apps/lanes a public package, because its sources are public and a public package cannot become private again.",
     },
-  "0451":
-    {
-      "home": "lanes",
-      "why": "Streams the events of one product as server-sent events that resume by Last-Event-ID, and keeps them in memory until the database of Lanes lands.",
-    },
   "0446":
     {
       "home": "agent-runtime",
       "why": "Decides the kore-local settings of Agent Substrate and agent-runtime, which the agent-runtime domain runs.",
+    },
+  "0449":
+    {
+      "home": "platform",
+      "why": "Decides the platform services that the cockpit shows and the repository variable that names their commit, across the platform and the cockpit.",
+    },
+  "0451":
+    {
+      "home": "lanes",
+      "why": "Streams the events of one product as server-sent events that resume by Last-Event-ID, and keeps them in memory until the database of Lanes lands.",
     },
 }
