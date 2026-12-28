@@ -40,6 +40,7 @@ async function waitingFlags(deps: Deps, root: string) {
       undefined,
       production,
     ),
+    measures: () => false,
   });
   const ran = await liveRunFlags(
     new IdeaRepository(deps.fs, deps.clock, root),

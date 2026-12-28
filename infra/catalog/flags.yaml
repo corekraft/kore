@@ -1205,6 +1205,7 @@
         "applies": ["local"]
       },
       { "name": "judge-queue", "kind": "harness", "applies": ["local"] },
+      { "name": "judge-role-check", "kind": "harness", "applies": ["local"] },
       {
         "name": "image-scan-report",
         "kind": "feature",
