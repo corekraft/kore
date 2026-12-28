@@ -157,6 +157,10 @@ run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
 
+[tasks.test-integration-base-image-pins]
+description = "Run the config specs that pin the Node base images of the Backstage, kore-backup, canary-prober and uptime-publisher Dockerfiles and the reference app Dockerfile by digest, and the version catalog that records them. Reads files only; no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-dockerfile.spec.ts integration/config/kore-backup-dockerfile.spec.ts integration/config/canary-prober-dockerfile.spec.ts integration/config/kore-uptime-publisher-image.spec.ts integration/config/config-pins.spec.ts integration/config/image-pins.spec.ts integration/config/base-image-node-version.spec.ts"
+
 [tasks.test-integration-app-images-proof]
 description = "Run the specs of the app images proof script: the digest folder that download_digests removes on every exit, and the build-only and run paths. gh, git, crane and docker are stubs on the PATH, so no GitHub, no registry and no cluster are touched"
 run = "npm --prefix tools/kore run test:integration -- integration/delivery/app-images-build-only-digests.spec.ts integration/delivery/app-images-build-only.spec.ts integration/delivery/app-images-proof.spec.ts"
@@ -175,7 +179,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/platfo
 
 [tasks.test-integration-platform-keycloak-agent-and-cli-clients]
 description = "Run the config specs of the agent clients and of the kore-cli client in the platform Keycloak chart, rendered by helm alone: each Client keeps the orphan rule and is never pruned by a sync, and the mappers of an agent client with an audience keep it too. No cluster"
-run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-agent-clients.spec.ts integration/config/platform-keycloak-cli-client.spec.ts"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-agent-clients.spec.ts integration/config/platform-keycloak-cli-client.spec.ts integration/config/platform-keycloak-lanes-token-scopes.spec.ts"
 
 [tasks.test-integration-identity-lanes-platform-token]
 description = "Run the contract spec of the platform token of the Lanes pod, rendered by helm alone: with no value the pod projects no token for the platform realm audience, and the tests that expect the token with its audience, its 600-second life and a read-only mount are skipped until the Lanes chart delivers them. No cluster"
@@ -346,16 +350,24 @@ description = "Run the integration spec of the BackupRequest CustomResourceDefin
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-request-crd-render.spec.ts"
 
 [tasks.test-integration-backup-watcher-rbac-render]
-description = "Run the integration spec of the backup watcher's rights: with database-backups and backup-request-hook on, the platform-config chart renders the watcher ServiceAccount, the ClusterRole with get, list and watch on backuprequests and update and patch on backuprequests/status, the Role in kore-backup with create, get, list and delete on jobs and get on the daily CronJob by name, and the Role in kore-backup-freshness with get on the one freshness ConfigMap by name; no rule uses a wildcard or names a Secret, no Role in kore-backup grants configmaps, and with either flag off no watcher object renders. Renders with helm, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-rbac-render.spec.ts"
+description = "Run the integration spec of the backup watcher's rights: with database-backups on, the platform-config chart renders the watcher ServiceAccount and the Role in kore-backup-freshness with get on the one freshness ConfigMap by name; with backup-request-hook on too, it also renders the ClusterRole with get, list and watch on backuprequests and update and patch on backuprequests/status, and the Role in kore-backup with create, get, list and delete on jobs and get on the daily CronJob by name; no rule uses a wildcard or names a Secret, no Role in kore-backup grants configmaps, and with database-backups off no watcher object renders. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-rbac-render.spec.ts integration/platform/backup-watcher-rbac-gates.spec.ts"
+
+[tasks.test-integration-backup-alert-rules]
+description = "Run the integration specs of the backup alert rules: with database-backups on, the rules query their own Prometheus data source, alert on no data or a failed query, and the query runs in promtool for an old, an absent and a good backup, and for an unreadable watcher"
+run = "npm --prefix tools/kore run test:integration -- integration/config/backup-alert-rules.spec.ts integration/config/backup-alert-rules-promql.spec.ts"
+
+[tasks.test-integration-backup-watcher-metrics-render]
+description = "Run the integration spec of the metrics of the backup watcher's Deployment: with database-backups and backup-request-hook on, the watcher pod carries the Prometheus scrape annotations for /metrics on its probe port, and the variable KORE_BACKUP_DATABASES names the databases the daily backup dumps; with database-backups off, no watcher pod renders. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-metrics-render.spec.ts"
 
 [tasks.test-integration-backup-watcher-probes-render]
-description = "Run the integration spec of the probes of the backup watcher's Deployment: HTTP readiness on /readyz and liveness on /livez with their periods, timeouts and thresholds, one port named probe and the variable KORE_WATCH_PROBE_PORT from backupJobs.watcherProbePort, a blank port refuses the render naming it, and no volume, no Secret and no second port. Renders with helm, no cluster and no Docker"
+description = "Run the integration spec of the probes of the backup watcher's Deployment: HTTP readiness on /readyz and liveness on /livez with their periods, timeouts and thresholds, one port named probe and the variable KORE_WATCH_PROBE_PORT from backupJobs.watcherProbePort, the variable KORE_WATCH_REQUESTS set to on while backup-request-hook is on and to off while it is off, a blank port refuses the render naming it, and no volume, no Secret and no second port. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-probes-render.spec.ts"
 
 [tasks.test-integration-backup-watcher-deployment-render]
-description = "Run the integration spec of the backup watcher's Deployment: with database-backups and backup-request-hook on, the platform-config chart renders one Deployment kore-backup-watcher in kore-backup with one replica, strategy Recreate, the watcher ServiceAccount, the token mounted, the same image as the daily CronJob, the watcher program as its command, 10m CPU and 96Mi memory requested, and 100m CPU and 96Mi memory limited; a blank watcher value refuses the render naming it; with either flag off no Deployment renders and the render equals the baseline; and no overlay turns both flags on while the approved kore-backup digest is the v0.26.0 one. Renders with helm, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-deployment-render.spec.ts"
+description = "Run the integration spec of the backup watcher's Deployment: with database-backups on, the platform-config chart renders one Deployment kore-backup-watcher in kore-backup with one replica, strategy Recreate, the watcher ServiceAccount, the token mounted, the same image as the daily CronJob, the watcher program as its command, 10m CPU and 96Mi memory requested, and 100m CPU and 96Mi memory limited; a blank watcher value refuses the render naming it; with database-backups off no Deployment renders and the render equals the baseline; and no overlay turns database-backups on while the approved kore-backup digest is one of the released digests that lack the watcher's heartbeat, KORE_WATCH_REQUESTS switch or /metrics (v0.26.0, v0.73.0, v0.80.0 and v0.84.0). Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-deployment-render.spec.ts integration/platform/backup-watcher-deployment-gates.spec.ts"
 
 [tasks.test-integration-platform-config-delivery-watcher-kinds]
 description = "Run the integration spec of the AppProject entries for the backup watcher: the AppProject admits the ClusterRole and ClusterRoleBinding kinds only while database-backups and backup-request-hook are both on, and not with the hook off. Renders with helm, no cluster and no Docker"
@@ -938,6 +950,10 @@ run = "node tools/harness/src/judge/release-closing-words-main.ts"
 [tasks.test-integration-release-closing-words]
 description = "Run the config spec of the release-please job alone: the closing-words step runs after the release-please step, even after a failed one, reads the job token and adds no permission, and its mise task runs the closing-words module. Reads release.yaml and .mise.toml, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/release-closing-words.spec.ts"
+
+[tasks.secrets-api-proof]
+description = "Run the live proof of the secrets API on kore-local: builds its image, loads it into the cluster, starts a scratch OpenBao and a made-up token issuer in the throwaway namespace secrets-api-proof, installs the chart with the flag on, checks the list, the two refusals and the first-value gate, and removes everything it made. Needs a running kore-local cluster"
+run = "npm --prefix tools/kore run test:live:secrets-api"
 
 [tasks.test-integration-prod-database-export-proof]
 description = "Run the proof of the prod database export under made-up databases on PostgreSQL 17 and 18, in throwaway containers: the schema, the row counts and the schema version of databases with non-ASCII rows match and pass, a table whose name has a space stops when its copy has fewer rows, a missing index stops with the number of different lines, a copy with no encoding stops on PostgreSQL 18, and a prod database that is not UTF8 stops before the export. It reads no cluster and needs Docker"

@@ -19,6 +19,9 @@ private const val FLAGS_WITH_LANES_AND_LANE_SUBJECTS =
         """"undercurrent.cockpit-lane-subjects":true}"""
 private const val FLAGS_WITH_LANES_ONLY =
     """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-lanes":true}"""
+private const val FLAGS_WITH_LANES_LANE_SUBJECTS_AND_SANDBOXES =
+    """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-lanes":true,""" +
+        """"undercurrent.cockpit-lane-subjects":true,"undercurrent.cockpit-sandboxes":true}"""
 private const val UNDERCURRENT_TICKET = "https://github.com/corekraft/kore/issues/8708"
 private const val AGENT_RUNTIME_TICKET = "https://github.com/corekraft/kore/issues/9001"
 private const val STORED_AT = "2026-12-28T09:00:00Z"
@@ -64,6 +67,19 @@ private fun handPostedLane(
 
 private fun planRecord(): LatestRecord =
     LatestRecord(1, PLAN_KEY, "plan", MAPPER.readTree(PLAN_BODY), Instant.parse(STORED_AT))
+
+private fun workingSandbox(): LatestRecord =
+    LatestRecord(
+        9,
+        "registration/sandbox/undercurrent/sandbox-rows-1",
+        "sandbox",
+        MAPPER.readTree(
+            """{"schemaVersion":1,"kind":"sandbox","observedAt":"$STORED_AT",""" +
+                """"product":"undercurrent","lane":"sandbox-rows","sandbox":"sandbox-rows-1",""" +
+                """"state":"working","workItem":{"link":"$UNDERCURRENT_TICKET"}}"""
+        ),
+        Instant.parse(STORED_AT),
+    )
 
 private class StoredRecordsView(private val records: List<LatestRecord>) : LatestView {
     override fun read(): Latest = Latest(records, Instant.parse(STORED_AT))
@@ -250,6 +266,27 @@ class SnapshotLaneSubjectsTest :
                 answer.get("lanes").size() + answer.path("lanesLeftOut").asInt() shouldBe 1
                 answer.get("laneSubjects").size() +
                     answer.path("laneSubjectsLeftOut").asInt() shouldBe 1
+            }
+
+            it(
+                "keeps the answer inside 65536 bytes when the lanes fill the cap with the sandboxes flag on, " +
+                    "and still shows the sandboxes block"
+            ) {
+                val withoutGoal = listOf(planRecord(), handPostedLane(7, goal = ""))
+                val fill =
+                    BYTE_CAP - answerBytes(withoutGoal, FLAGS_WITH_LANES_AND_LANE_SUBJECTS).size
+                val records =
+                    listOf(
+                        planRecord(),
+                        handPostedLane(7, goal = "g".repeat(fill)),
+                        workingSandbox(),
+                    )
+
+                val bytes = answerBytes(records, FLAGS_WITH_LANES_LANE_SUBJECTS_AND_SANDBOXES)
+                val answer = MAPPER.readTree(bytes)
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                answer.path("sandboxes").path("total").asInt() shouldBe 1
             }
 
             it("keeps a hand-posted lane that fills the cap while the lane subjects flag is off") {

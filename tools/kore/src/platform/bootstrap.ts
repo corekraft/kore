@@ -65,6 +65,7 @@ export interface BootstrapOptions {
   refuseLiveHold?: boolean | undefined;
   onHost?: boolean | undefined;
   removeAlertDelivery?: boolean | undefined;
+  afterClusterCheck?: ((repository: Repository) => Promise<void>) | undefined;
 }
 
 export async function bootstrapControllers(
@@ -79,6 +80,7 @@ export async function bootstrapControllers(
     refuseGate("recover");
   }
   await ensureCluster(repository, runner);
+  await options.afterClusterCheck?.(repository);
   if (options.refuseLiveHold === true) {
     await refuseWhileHoldLive(repository, runner);
   }

@@ -1632,6 +1632,11 @@
       "home": "images",
       "why": "Decides which flag turn-on commits the publish evaluation accepts and what the image attestation then says.",
     },
+  "0431":
+    {
+      "home": "identity",
+      "why": "Sets the Keycloak client agent-nonprod-lane of kore-nonprod and its recorded secret exception on the agent runner host, which the identity domain owns.",
+    },
   "0432":
     {
       "home": "secrets",
@@ -1641,6 +1646,11 @@
     {
       "home": "host-node",
       "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
+    },
+  "0435":
+    {
+      "home": "identity",
+      "why": "The realm platform gives an agent client with the audience lanes its Lanes scopes as optional scopes, and it names the one product of a client in the claim kore_product; a client for several products gets no claim, and the flag lanes-token-scopes controls only the scopes and is off.",
     },
   "0437":
     {
@@ -1661,6 +1671,11 @@
     {
       "home": "agent-runtime",
       "why": "Decides the kore-local settings of Agent Substrate and agent-runtime, which the agent-runtime domain runs.",
+    },
+  "0447":
+    {
+      "home": "agent-runtime",
+      "why": "Lets a start of an unmarked agent sandbox take a ticket, a brief and a state behind a flag that is off, and leaves the rules of the first ticket of a marked agent sandbox unchanged.",
     },
   "0449":
     {
