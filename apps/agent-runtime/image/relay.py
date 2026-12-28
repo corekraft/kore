@@ -38,6 +38,7 @@ OUTPUT_LIMIT = 512 * 1024
 CONNECTIONS = 16
 DRAIN_SECONDS = 2
 DRAIN_LIMIT = WORK_LIMIT + BODY_LIMIT
+REFUSAL_SEND_SECONDS = 1
 
 
 class WorkFolderError(Exception):
@@ -390,21 +391,36 @@ class Server(ThreadingHTTPServer):
         super().__init__(address, handler)
         self.connections = CONNECTIONS
         self.slots = threading.BoundedSemaphore(CONNECTIONS)
+        self.refusals = threading.BoundedSemaphore(CONNECTIONS)
 
     def process_request(self, request, client_address):
         if self.slots.acquire(blocking=False):
             return super().process_request(request, client_address)
+        request.settimeout(REFUSAL_SEND_SECONDS)
+        if not self.refusals.acquire(blocking=False):
+            return self.refuse_at_once(request)
         threading.Thread(target=self.refuse_above_the_limit, args=(request,), daemon=True).start()
 
+    def refuse_at_once(self, request):
+        with contextlib.suppress(OSError):
+            request.sendall(self.refusal())
+        self.shutdown_request(request)
+
     def refuse_above_the_limit(self, request):
+        try:
+            with contextlib.suppress(OSError):
+                request.sendall(self.refusal())
+                request.shutdown(socket.SHUT_WR)
+                drop(request, DRAIN_SECONDS, DRAIN_LIMIT)
+            self.shutdown_request(request)
+        finally:
+            self.refusals.release()
+
+    def refusal(self):
         error = "The relay serves %d connections at one time. Close one, then try again." % self.connections
         body = json.dumps({"error": error}).encode()
         head = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body)
-        with contextlib.suppress(OSError):
-            request.sendall(head.encode() + body)
-            request.shutdown(socket.SHUT_WR)
-            drop(request, DRAIN_SECONDS, DRAIN_LIMIT)
-        self.shutdown_request(request)
+        return head.encode() + body
 
     def process_request_thread(self, request, client_address):
         try:
