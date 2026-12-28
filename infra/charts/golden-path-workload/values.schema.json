@@ -146,6 +146,16 @@
         "expirationSeconds": { "type": "integer" }
       }
     },
+    "registration": {
+      "description": "Opt-in, absent by default: the BFF gets the settings of the registration route of the Undercurrent server. Its variables are UNDERCURRENT_REGISTRATION_*, which only that server reads, so this value does nothing for another service. Each variable is set only when its key is set, so an unset key leaves its variable out and the server refuses until it is given. With keySetUrl set, the BFF also mounts the cluster CA from kube-root-ca.crt and a projected ServiceAccount token of the account the pod runs as, read-only, which the key set fetch uses: the service's own account with serviceIdentity, otherwise the namespace's default account. With no registration value, every render is unchanged.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issuer": { "type": "string" },
+        "keySetUrl": { "type": "string" },
+        "subjects": { "type": "string" }
+      }
+    },
     "bffSharedSession": {
       "description": "Set by the golden-path ApplicationSet only while golden-path-bff-shared-session is on (ADR 0184). Then the signed-in BFF keeps its session in the claimed PostgreSQL database, renders two replicas or its autoscaler, and drops the single-replica label; off, every render is unchanged.",
       "type": "boolean"
