@@ -51,6 +51,17 @@ class PlatformTokenCallersTest {
     }
 
     @Test
+    fun `with the key set time limit off, a key set read that hits its read limit keeps the answer of an unreadable key set`() {
+        val refusal = assertThrows(CallerUnknown::class.java) {
+            callersReading(JwtException("read", SocketTimeoutException("Read timed out")), keySetLimits = false)
+                .resolve(call())
+        }
+
+        assertTrue(refusal.retry)
+        assertEquals(KEY_SET_CANNOT_BE_READ, refusal.message)
+    }
+
+    @Test
     fun `a key set read that fails without a time limit keeps the answer of an unreadable key set`() {
         val refusal = assertThrows(CallerUnknown::class.java) {
             callersReading(JwtException("read", ConnectException("Connection refused"))).resolve(call())
@@ -69,9 +80,13 @@ class PlatformTokenCallersTest {
         assertFalse(refusal.retry)
     }
 
-    private fun callersReading(failure: JwtException) = PlatformTokenCallers(object : JwtDecoder {
-        override fun decode(token: String): Jwt = throw failure
-    })
+    private fun callersReading(failure: JwtException, keySetLimits: Boolean = true) =
+        PlatformTokenCallers(
+            decoder = object : JwtDecoder {
+                override fun decode(token: String): Jwt = throw failure
+            },
+            keySetLimits = keySetLimits,
+        )
 
     private fun call() = MockHttpServletRequest("GET", "/api/v1/agent-sandboxes").apply {
         addHeader("Authorization", "Bearer call")

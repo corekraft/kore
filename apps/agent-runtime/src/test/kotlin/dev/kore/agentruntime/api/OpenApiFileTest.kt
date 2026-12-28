@@ -259,13 +259,17 @@ class OpenApiFileTest {
     }
 
     @Test
-    fun `each route lists the answer 503 KEY_SET_TIMEOUT`() {
+    fun `each route lists the answer 503 KEY_SET_TIMEOUT, which exists only with the key set time limit on`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
         assertEquals(11, routes.size)
         routes.forEach {
             val description = it.path("responses").path("503").path("description").asString("")
             assertTrue("KEY_SET_TIMEOUT" in description, "${it.path("operationId").asString()} lists no 503")
+            assertTrue(
+                "only while the flag agent-runtime.key-set-time-limit is on" in description,
+                "${it.path("operationId").asString()} does not say that its 503 needs the flag",
+            )
         }
     }
 }

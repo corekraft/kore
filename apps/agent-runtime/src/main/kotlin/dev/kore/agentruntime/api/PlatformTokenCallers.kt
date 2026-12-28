@@ -42,6 +42,7 @@ class PlatformTokenCallers(
     private val decoder: JwtDecoder,
     private val person: PersonValues = PersonValues(),
     private val admitPerson: () -> Unit = {},
+    private val keySetLimits: Boolean = false,
 ) : CallerResolver {
     private val log = LoggerFactory.getLogger(PlatformTokenCallers::class.java)
     private val audit = LoggerFactory.getLogger("dev.kore.agentruntime.audit")
@@ -106,7 +107,7 @@ class PlatformTokenCallers(
                 "agent-runtime.caller-tokens.jwk-set-uri.",
             unreadable,
         )
-        if (unreadable.hitsTimeLimit()) throw KeySetTimeout(NO_KEY_SET_IN_TIME)
+        if (keySetLimits && unreadable.hitsTimeLimit()) throw KeySetTimeout(NO_KEY_SET_IN_TIME)
         throw CallerUnknown(NO_KEY_SET, retry = true)
     }
 
@@ -124,6 +125,7 @@ class PlatformTokenCallers(
             issuer: String,
             jwkSetUri: String,
             person: PersonValues,
+            keySetLimits: Boolean,
             admitPerson: () -> Unit,
         ): PlatformTokenCallers {
             val audienceAndExpiry = OAuth2TokenValidator<Jwt> { jwt ->
@@ -131,17 +133,18 @@ class PlatformTokenCallers(
                 val failure = OAuth2TokenValidatorResult.failure(OAuth2Error("invalid_token"))
                 if (valid) OAuth2TokenValidatorResult.success() else failure
             }
-            val timed = SimpleClientHttpRequestFactory().apply {
-                setConnectTimeout(CONNECT_LIMIT)
-                setReadTimeout(READ_LIMIT)
-            }
-            val decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
-                .restOperations(RestTemplate(timed))
+            val builder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
+            val decoder = (if (keySetLimits) builder.restOperations(RestTemplate(timedRequests())) else builder)
                 .build()
             decoder.setJwtValidator(
                 DelegatingOAuth2TokenValidator(JwtValidators.createDefaultWithIssuer(issuer), audienceAndExpiry),
             )
-            return PlatformTokenCallers(decoder, person, admitPerson)
+            return PlatformTokenCallers(decoder, person, admitPerson, keySetLimits)
+        }
+
+        private fun timedRequests() = SimpleClientHttpRequestFactory().apply {
+            setConnectTimeout(CONNECT_LIMIT)
+            setReadTimeout(READ_LIMIT)
         }
     }
 }
