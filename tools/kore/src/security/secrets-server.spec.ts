@@ -125,7 +125,7 @@ test("answers 404 for the OpenAPI document while the secrets-api flag is off, an
   expect(answer.body).not.toContain(document.openapi);
 });
 
-test("passes the If-Match header of a delete on to the handler, so a delete that names a version is not refused as missing one", async () => {
+test("refuses a delete that names the current version with 409, for the missing restorable backup, and not with 428, 412 or 401", async () => {
   const transport = fakeOpenBao();
   const answer = await answerRequest(
     {
@@ -137,5 +137,5 @@ test("passes the If-Match header of a delete on to the handler, so a delete that
     },
     optionsWith(transport),
   );
-  expect(answer.status).not.toBe(428);
+  expect(answer.status).toBe(409);
 });

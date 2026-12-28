@@ -17,6 +17,7 @@ export const proofNamespace = "secrets-api-proof";
 export const proofPartOfKey = "app.kubernetes.io/part-of";
 export const proofPartOfValue = "secrets-api-proof";
 export const proofLabelSelector = `${proofPartOfKey}=${proofPartOfValue}`;
+export const proofNodeContainer = "k3d-kore-local-server-0";
 export const proofContext = "k3d-kore-local";
 export const proofSuborg = "proof";
 export const otherSuborg = "other";

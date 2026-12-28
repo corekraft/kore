@@ -29,11 +29,15 @@ const defaultServiceTokenFile = "/var/run/secrets/openbao/token";
 const maxBodyBytes = 65536;
 const keyCacheMilliseconds = 5 * 60 * 1000;
 
-function requiredSetting(variables: Variables, name: string): string {
+function requiredSetting(
+  variables: Variables,
+  name: string,
+  chartValue: string,
+): string {
   const value = variables[name];
   if (value === undefined || value === "") {
     throw new Error(
-      `The setting \`${name}\` is not set. Set \`${name}\` in the chart values, then restart the server.`,
+      `The setting \`${name}\` is not set. Set the chart value \`${chartValue}\`, which sets it, then restart the server.`,
     );
   }
   return value;
@@ -47,7 +51,7 @@ function portSetting(variables: Variables): number {
   const port = Number(raw);
   if (!/^\d+$/.test(raw) || port < 1 || port > 65535) {
     throw new Error(
-      "SECRETS_API_PORT must be a whole number from 1 to 65535. Set it to such a number, then restart the server.",
+      "SECRETS_API_PORT must be a whole number from 1 to 65535. The chart sets it in its pod template and has no chart value for it, so change it in the template, then restart the server.",
     );
   }
   return port;
@@ -57,7 +61,7 @@ function flagSetting(variables: Variables): () => boolean {
   const value = variables.SECRETS_API_FLAG ?? "off";
   if (value !== "on" && value !== "off") {
     throw new Error(
-      `SECRETS_API_FLAG must be \`on\` or \`off\`, not "${value}". Set it to on or off, then restart the server.`,
+      `SECRETS_API_FLAG must be \`on\` or \`off\`, not "${value}". Set the chart value \`flag\`, which sets it, to on or off, then restart the server.`,
     );
   }
   return () => value === "on";
@@ -179,7 +183,7 @@ export function signingKeysFor(
       body = await response.json();
     } catch {
       throw new SecretsServerFailure(
-        `The key set at ${url} is not JSON. Check that SECRETS_API_KEYCLOAK_JWKS_URL names the realm's certs endpoint, then retry.`,
+        `The key set at ${url} is not JSON. Check that the chart value \`keycloak.jwksUrl\` names the realm's certs endpoint, then retry.`,
       );
     }
     const keys =
@@ -188,7 +192,7 @@ export function signingKeysFor(
         : undefined;
     if (!Array.isArray(keys)) {
       throw new SecretsServerFailure(
-        `The key set at ${url} holds no key list. Check that SECRETS_API_KEYCLOAK_JWKS_URL names the realm's certs endpoint, then retry.`,
+        `The key set at ${url} holds no key list. Check that the chart value \`keycloak.jwksUrl\` names the realm's certs endpoint, then retry.`,
       );
     }
     cached = { keys: keys as SigningKey[], loadedAt: deps.now() };
@@ -200,14 +204,30 @@ export function secretsServerSettings(
   variables: Variables,
   deps: SecretsServerDeps,
 ): SecretsServerSettings {
-  const jwksUrl = requiredSetting(variables, "SECRETS_API_KEYCLOAK_JWKS_URL");
-  const mappingPath = requiredSetting(variables, "SECRETS_API_MAPPING_FILE");
+  const jwksUrl = requiredSetting(
+    variables,
+    "SECRETS_API_KEYCLOAK_JWKS_URL",
+    "keycloak.jwksUrl",
+  );
+  const mappingPath = requiredSetting(
+    variables,
+    "SECRETS_API_MAPPING_FILE",
+    "mapping",
+  );
   const mapping = mappingSetting(mappingText(deps, mappingPath), mappingPath);
   const tokenFile =
     variables.SECRETS_API_SERVICE_ACCOUNT_TOKEN_FILE ?? defaultServiceTokenFile;
   const verifier = keycloakTokenVerifier({
-    issuer: requiredSetting(variables, "SECRETS_API_KEYCLOAK_ISSUER"),
-    audience: requiredSetting(variables, "SECRETS_API_KEYCLOAK_AUDIENCE"),
+    issuer: requiredSetting(
+      variables,
+      "SECRETS_API_KEYCLOAK_ISSUER",
+      "keycloak.issuer",
+    ),
+    audience: requiredSetting(
+      variables,
+      "SECRETS_API_KEYCLOAK_AUDIENCE",
+      "keycloak.audience",
+    ),
     keys: signingKeysFor(jwksUrl, deps),
     now: () => Math.floor(deps.now() / 1000),
     mapping,
@@ -217,7 +237,11 @@ export function secretsServerSettings(
     port: portSetting(variables),
     options: {
       verifier,
-      openBaoAddress: requiredSetting(variables, "SECRETS_API_OPENBAO_ADDRESS"),
+      openBaoAddress: requiredSetting(
+        variables,
+        "SECRETS_API_OPENBAO_ADDRESS",
+        "openBao.address",
+      ),
       readServiceAccountToken: async () => deps.readFile(tokenFile).trim(),
       openApiDocument: openApiDocumentOf(deps),
       flagOn: flagSetting(variables),

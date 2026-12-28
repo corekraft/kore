@@ -64,13 +64,38 @@ describe("secretsServerSettings", () => {
     expect(settings.options.maxBodyBytes).toBe(65536);
   });
 
-  test("names the missing variable and the way to set it", () => {
+  test("names the missing variable and the chart value that sets it", () => {
     expect(() =>
       secretsServerSettings(
         { ...variables, SECRETS_API_KEYCLOAK_ISSUER: undefined },
         depsWith(),
       ),
-    ).toThrow(/Set `SECRETS_API_KEYCLOAK_ISSUER`/);
+    ).toThrow(
+      /`SECRETS_API_KEYCLOAK_ISSUER` is not set. Set the chart value `keycloak\.issuer`/,
+    );
+  });
+
+  test.each([
+    ["SECRETS_API_OPENBAO_ADDRESS", "openBao.address"],
+    ["SECRETS_API_KEYCLOAK_AUDIENCE", "keycloak.audience"],
+    ["SECRETS_API_KEYCLOAK_JWKS_URL", "keycloak.jwksUrl"],
+    ["SECRETS_API_MAPPING_FILE", "mapping"],
+  ])(
+    "names the chart value that sets %s when the variable is missing",
+    (name, chartValue) => {
+      expect(() =>
+        secretsServerSettings({ ...variables, [name]: undefined }, depsWith()),
+      ).toThrow(`Set the chart value \`${chartValue}\``);
+    },
+  );
+
+  test("names the flag's chart value when the flag holds neither on nor off", () => {
+    expect(() =>
+      secretsServerSettings(
+        { ...variables, SECRETS_API_FLAG: "maybe" },
+        depsWith(),
+      ),
+    ).toThrow("Set the chart value `flag`");
   });
 
   test("reads no first-value facts yet, so the gate refuses every write", async () => {
@@ -232,7 +257,7 @@ describe("signingKeysFor", () => {
       fetch: vi.fn(async () => new Response(JSON.stringify({}))),
     });
     await expect(signingKeysFor(jwksUrl, deps)()).rejects.toThrow(
-      /holds no key list.*SECRETS_API_KEYCLOAK_JWKS_URL/,
+      /holds no key list.*chart value `keycloak\.jwksUrl`/,
     );
     await expect(signingKeysFor(jwksUrl, deps)()).rejects.toBeInstanceOf(
       SecretsServerFailure,

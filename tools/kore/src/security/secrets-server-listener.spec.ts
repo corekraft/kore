@@ -67,13 +67,13 @@ test("the listener reads the body, answers the write, and holds no value in its 
   expect(String(res.end.mock.calls[0]![0])).not.toContain(value);
 });
 
-test("the listener passes the If-Match header of a delete on to the handler", async () => {
+test("the listener refuses a delete that names the current version with 409, for the missing restorable backup", async () => {
   const res = listenerResponse();
   await secretsListener(optionsWith(fakeOpenBao()))(
     listenerRequest("DELETE", path, [], writerToken, "3"),
     res as unknown as ServerResponse,
   );
-  expect(res.statusCode).not.toBe(428);
+  expect(res.statusCode).toBe(409);
 });
 
 test("the listener answers 413 for a body over the size limit, before any login to OpenBao", async () => {
@@ -178,7 +178,7 @@ test("a login answer that is no JSON puts no part of the answer in the log", asy
     res as unknown as ServerResponse,
   );
   const lines = log.mock.calls.map(([line]) => String(line));
-  expect(lines).toContain("the login failed with SyntaxError");
+  expect(lines.join("\n")).toContain("with an answer that is not JSON");
   for (const line of lines) {
     expect(line).not.toContain(answer);
   }

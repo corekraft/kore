@@ -34,6 +34,13 @@ export function fakeOpenBao() {
     if (token !== clientToken) {
       return json(403, { errors: ["permission denied"] });
     }
+    const readsVersion =
+      init.method === "GET" &&
+      url.pathname.includes("/metadata/") &&
+      url.searchParams.get("list") === null;
+    if (readsVersion) {
+      return json(200, { data: { current_version: 3 } });
+    }
     return json(200, { data: { version: 1 } });
   });
   return transport;

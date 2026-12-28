@@ -57,6 +57,20 @@ async function postLogin(
   }
 }
 
+async function loginAnswerOf(
+  response: Response,
+  role: string,
+): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    throw new SecretsServerFailure(
+      `OpenBao answered the login as ${role} with an answer that is not JSON. Check that the chart value \`openBao.address\` reaches OpenBao itself, not a proxy or an error page, then try again.`,
+      "unreadable-answer",
+    );
+  }
+}
+
 export function kubernetesLoginFor(
   options: LoginOptions,
 ): (suborg: string) => Promise<string> {
@@ -73,10 +87,9 @@ export function kubernetesLoginFor(
         "refused",
       );
     }
-    const { auth } = (await response.json()) as {
-      auth?: { client_token?: string };
-    };
-    const clientToken = auth?.client_token;
+    const answer = await loginAnswerOf(response, role);
+    const clientToken = (answer as { auth?: { client_token?: string } } | null)
+      ?.auth?.client_token;
     if (clientToken === undefined || clientToken === "") {
       throw new SecretsServerFailure(
         `OpenBao answered the login as ${role} with no client token. Check the role and its bound ServiceAccount, then try again.`,

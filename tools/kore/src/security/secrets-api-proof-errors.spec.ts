@@ -7,6 +7,7 @@ import {
   redactValues,
 } from "./secrets-api-proof-cluster.live.js";
 import { preflight } from "./secrets-api-proof-preflight.live.js";
+import type { ProofFiles } from "./secrets-api-proof-cluster.live.js";
 import {
   configureOpenBao,
   installServer,
@@ -14,6 +15,20 @@ import {
 import { proofNames } from "./secrets-api-proof.js";
 
 const names = proofNames("0123456789ab");
+
+const noFiles: ProofFiles = {
+  async write() {},
+  async read() {
+    return "";
+  },
+  async entries() {
+    return [];
+  },
+  async removeFile() {},
+  async removeDir() {},
+};
+
+const clean = { root: "/work/kore", files: noFiles };
 
 function clusterAnswering(result: RunResult): ProofCluster {
   const runner: Runner = {
@@ -50,14 +65,14 @@ afterEach(() => {
 describe("the errors of the secrets API proof name the next command", () => {
   test("names the context and the namespace in the command that reads the objects of a namespace that the proof did not make", async () => {
     const cluster = clusterAnswering(namespaceWith({}));
-    await expect(preflight(cluster, names)).rejects.toThrow(
+    await expect(preflight(cluster, names, clean)).rejects.toThrow(
       "kubectl --context k3d-kore-local get all -n secrets-api-proof",
     );
   });
 
   test("names the label that a stopped run's objects carry, in the refusal of a namespace without it", async () => {
     const cluster = clusterAnswering(namespaceWith({}));
-    await expect(preflight(cluster, names)).rejects.toThrow(
+    await expect(preflight(cluster, names, clean)).rejects.toThrow(
       "app.kubernetes.io/part-of=secrets-api-proof",
     );
   });
@@ -67,7 +82,7 @@ describe("the errors of the secrets API proof name the next command", () => {
     const cluster = clusterAnswering(
       namespaceWith({ "app.kubernetes.io/part-of": "secrets-api-proof" }),
     );
-    await expect(preflight(cluster, names)).rejects.toThrow(
+    await expect(preflight(cluster, names, clean)).rejects.toThrow(
       "mise run secrets-api-proof",
     );
   });
@@ -130,15 +145,8 @@ describe("the server install failure prints no value", () => {
         return answered(`server stopped at its start ${leaked}`);
       },
     };
-    const files = {
-      async write() {},
-      async read() {
-        return "";
-      },
-      async removeDir() {},
-    };
     const install = installServer(new ProofCluster(runner), names, {
-      files,
+      files: noFiles,
       root: "/work/kore",
       runDir: "/work/kore/.kore/report/run",
       values: [leaked],

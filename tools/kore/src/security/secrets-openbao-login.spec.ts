@@ -82,13 +82,18 @@ test("a refused login raises a SecretsServerFailure, so its fix text can reach t
   expect(error).toBeInstanceOf(SecretsServerFailure);
 });
 
-test("a login answer that is no JSON raises a SyntaxError, which is not a SecretsServerFailure", async () => {
+test("a login answer that is no JSON raises a failure with the cause unreadable-answer, and names the chart value to check", async () => {
+  const answer = "made-up-unreadable-answer-7f3a";
   const transport = vi.fn<Transport>(
-    async () => new Response("not json", { status: 200 }),
+    async () => new Response(answer, { status: 200 }),
   );
   const error = await errorOf(loginWith(transport)("acme"));
-  expect(error).toBeInstanceOf(SyntaxError);
-  expect(error).not.toBeInstanceOf(SecretsServerFailure);
+  expect(error).toBeInstanceOf(SecretsServerFailure);
+  const failure = error as SecretsServerFailure;
+  expect(failure.failureCause).toBe("unreadable-answer");
+  expect(failure.message).toContain("openBao.address");
+  expect(failure.message).toContain("acme");
+  expect(failure.message).not.toContain(answer);
 });
 
 test("refuses an OpenBao answer with no client token, and names the step to take", async () => {

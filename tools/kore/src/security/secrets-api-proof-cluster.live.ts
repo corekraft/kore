@@ -6,9 +6,16 @@ import {
 } from "./secrets-api-proof.js";
 import { brokenBodyScript, clientScript } from "./secrets-api-proof-objects.js";
 
+export interface ProofEntry {
+  name: string;
+  directory: boolean;
+}
+
 export interface ProofFiles {
   write(path: string, text: string): Promise<void>;
   read(path: string): Promise<string>;
+  entries(path: string): Promise<ProofEntry[]>;
+  removeFile(path: string): Promise<void>;
   removeDir(path: string): Promise<void>;
 }
 

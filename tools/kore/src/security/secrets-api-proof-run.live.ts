@@ -7,6 +7,7 @@ import {
   mintProofKeys,
   proofContext,
   proofNames,
+  proofNodeContainer,
   renderSuborgPolicy,
   proofSuborg,
   type ProofCheck,
@@ -43,8 +44,6 @@ export interface ProofRunResult {
   checks: ProofCheck[];
 }
 
-const nodeContainer = "k3d-kore-local-server-0";
-
 function madeUp(label: string): string {
   return `made-up-${label}-${randomBytes(8).toString("hex")}`;
 }
@@ -56,7 +55,7 @@ async function prove(
   cluster: ProofCluster,
   state: ProofState,
 ): Promise<ProofRunResult> {
-  await preflight(cluster, names);
+  await preflight(cluster, names, { root: options.root, files: options.files });
   await buildImage(cluster, options.root, names, state);
   const keys = mintProofKeys(`proof-${names.runId}`);
   const rootToken = madeUp("root");
@@ -181,7 +180,7 @@ async function removeImages(
       expectOk(
         await cluster.run("docker", [
           "exec",
-          nodeContainer,
+          proofNodeContainer,
           "ctr",
           "--namespace",
           "k8s.io",
@@ -190,7 +189,7 @@ async function removeImages(
           `docker.io/${names.image}`,
         ]),
         `remove the node image ${names.image}`,
-        `Remove it by hand from the containerd of ${nodeContainer}, then run the proof again.`,
+        `Remove it by hand from the containerd of ${proofNodeContainer}, then run the proof again.`,
       );
     });
   }

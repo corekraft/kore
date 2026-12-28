@@ -32,6 +32,12 @@ function ok(stdout = ""): RunResult {
   return { stdout, stderr: "", code: 0 };
 }
 
+function unlabelledNamespace(): RunResult {
+  return ok(
+    JSON.stringify({ metadata: { name: "secrets-api-proof", labels: {} } }),
+  );
+}
+
 function notFound(what: string): RunResult {
   return {
     stdout: "",
@@ -122,6 +128,10 @@ function filesDouble(
     async read() {
       return 'path "kore-suborgs/data/proof/*" {}';
     },
+    async entries() {
+      return [];
+    },
+    async removeFile() {},
     async removeDir(path) {
       removedDirs.push(path);
     },
@@ -155,7 +165,7 @@ function clusterDouble(scenario: Scenario = {}) {
   function namespaceAnswer(verb: string): RunResult {
     if (verb === "get") {
       return state.namespace
-        ? ok("namespace/secrets-api-proof")
+        ? unlabelledNamespace()
         : notFound(`namespaces "secrets-api-proof"`);
     }
     state.namespace = verb === "create";

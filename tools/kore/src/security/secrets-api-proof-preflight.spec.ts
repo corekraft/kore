@@ -9,6 +9,27 @@ import { fakeCluster } from "./secrets-api-proof-run-support.js";
 import { proofNames } from "./secrets-api-proof.js";
 
 const names = proofNames("0123456789ab");
+const oldRun = "aaaa0001";
+const oldFolder = `secrets-api-proof-${oldRun}`;
+const privateKey = ["-----BEGIN", "PRIVATE", "KEY-----"].join(" ");
+const token = ["hvs", "made", "up"].join(".");
+
+const oldRunLeftovers = {
+  hostImages: [`kore-proof/secrets-api:${oldRun}`, "kore/other:1"],
+  nodeImages: [
+    `docker.io/kore-proof/secrets-api:${oldRun}`,
+    "docker.io/kore/other:1",
+  ],
+  runFolders: {
+    [oldFolder]: {
+      "build.tmp": privateKey,
+      "keys.txt": token,
+      "result.png": "a picture",
+      [`${oldFolder}.json`]: "{}",
+      "values.json": '{"flag":"on"}',
+    },
+  },
+};
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -22,7 +43,7 @@ describe("a second run clears what a stopped run left, under the live lock", () 
   test("removes the labelled namespace and cluster role bindings of a stopped run, so the second run starts clean", async () => {
     vi.stubEnv("KORE_RUN_LIVE", "1");
     const fake = fakeCluster({ namespace: "labelled", bindings: 1 });
-    await preflight(new ProofCluster(fake.runner), names);
+    await preflight(new ProofCluster(fake.runner), names, fake.clean);
     expect(fake.namespace()).toBe("absent");
     expect(fake.bindings()).toBe(0);
     expect(deletesOf(fake.calls)).toEqual([
@@ -34,7 +55,7 @@ describe("a second run clears what a stopped run left, under the live lock", () 
   test("passes straight through when a stopped run left nothing, and deletes nothing", async () => {
     const fake = fakeCluster({});
     await expect(
-      preflight(new ProofCluster(fake.runner), names),
+      preflight(new ProofCluster(fake.runner), names, fake.clean),
     ).resolves.toBeUndefined();
     expect(deletesOf(fake.calls)).toEqual([]);
   });
@@ -42,10 +63,25 @@ describe("a second run clears what a stopped run left, under the live lock", () 
   test("removes a labelled cluster role binding that a stopped run left without its namespace", async () => {
     vi.stubEnv("KORE_RUN_LIVE", "1");
     const fake = fakeCluster({ bindings: 1 });
-    await preflight(new ProofCluster(fake.runner), names);
+    await preflight(new ProofCluster(fake.runner), names, fake.clean);
     expect(fake.bindings()).toBe(0);
     expect(deletesOf(fake.calls)).toHaveLength(1);
     expect(deletesOf(fake.calls)[0]).toContain("delete clusterrolebinding -l");
+  });
+
+  test("removes the old host and node images of the proof's repository, and the run files that hold a key or a token, and keeps the rest", async () => {
+    vi.stubEnv("KORE_RUN_LIVE", "1");
+    const fake = fakeCluster(oldRunLeftovers);
+    await preflight(new ProofCluster(fake.runner), names, fake.clean);
+    expect(fake.hostImages()).toEqual(["kore/other:1"]);
+    expect(fake.nodeImages()).toEqual(["docker.io/kore/other:1"]);
+    expect(fake.filePaths().sort()).toEqual(
+      [
+        `${oldFolder}/${oldFolder}.json`,
+        `${oldFolder}/result.png`,
+        `${oldFolder}/values.json`,
+      ].sort(),
+    );
   });
 });
 
@@ -54,10 +90,22 @@ describe("a second run deletes nothing it may not", () => {
     vi.stubEnv("KORE_RUN_LIVE", "");
     const fake = fakeCluster({ namespace: "labelled", bindings: 1 });
     await expect(
-      preflight(new ProofCluster(fake.runner), names),
+      preflight(new ProofCluster(fake.runner), names, fake.clean),
     ).rejects.toThrow(liveLockRefusal());
     expect(fake.namespace()).toBe("labelled");
     expect(fake.bindings()).toBe(1);
+    expect(deletesOf(fake.calls)).toEqual([]);
+  });
+
+  test("refuses old images and run files without the live lock, and removes none of them", async () => {
+    vi.stubEnv("KORE_RUN_LIVE", "");
+    const fake = fakeCluster(oldRunLeftovers);
+    await expect(
+      preflight(new ProofCluster(fake.runner), names, fake.clean),
+    ).rejects.toThrow(liveLockRefusal());
+    expect(fake.hostImages()).toHaveLength(2);
+    expect(fake.nodeImages()).toHaveLength(2);
+    expect(fake.filePaths()).toHaveLength(5);
     expect(deletesOf(fake.calls)).toEqual([]);
   });
 
@@ -65,7 +113,7 @@ describe("a second run deletes nothing it may not", () => {
     vi.stubEnv("KORE_RUN_LIVE", "1");
     const fake = fakeCluster({ namespace: "unlabelled" });
     await expect(
-      preflight(new ProofCluster(fake.runner), names),
+      preflight(new ProofCluster(fake.runner), names, fake.clean),
     ).rejects.toThrow(unlabelledNamespaceRefusal(names));
     expect(fake.namespace()).toBe("unlabelled");
     expect(deletesOf(fake.calls)).toEqual([]);

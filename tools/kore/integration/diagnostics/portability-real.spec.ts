@@ -23,7 +23,13 @@ test("portability validation accepts the reference application and managed envir
 
   const result = await validatePortability(repository, fakeRunner().runner);
 
-  assert.deepEqual(result.applications, ["agent-runtime", "flagger", "grants", "reference", "secrets-api"]);
+  assert.deepEqual(result.applications, [
+    "agent-runtime",
+    "flagger",
+    "grants",
+    "reference",
+    "secrets-api",
+  ]);
   assert.equal(result.environment, "managed-example");
 });
 

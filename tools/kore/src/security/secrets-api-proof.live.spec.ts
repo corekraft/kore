@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -22,6 +22,23 @@ const files: ProofFiles = {
     await writeFile(path, text);
   },
   read: (path) => readFile(path, "utf8"),
+  async entries(path) {
+    const found = await readdir(path, { withFileTypes: true }).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") {
+          return [];
+        }
+        throw error;
+      },
+    );
+    return found.map((entry) => ({
+      name: entry.name,
+      directory: entry.isDirectory(),
+    }));
+  },
+  async removeFile(path) {
+    await rm(path, { force: true });
+  },
   async removeDir(path) {
     await rm(path, { recursive: true, force: true });
   },

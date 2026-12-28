@@ -8,7 +8,18 @@ import {
 import {
   expectOk,
   type ProofCluster,
+  type ProofFiles,
 } from "./secrets-api-proof-cluster.live.js";
+import {
+  noLeftovers,
+  planLeftovers,
+  removeLeftovers,
+} from "./secrets-api-proof-leftovers.live.js";
+
+export interface PreflightClean {
+  root: string;
+  files: ProofFiles;
+}
 
 export function namespaceIsProofs(namespaceJson: string): boolean {
   const parsed = JSON.parse(namespaceJson) as {
@@ -22,12 +33,13 @@ export function unlabelledNamespaceRefusal(names: ProofNames): string {
 }
 
 export function liveLockRefusal(): string {
-  return `The objects of a stopped run carry the label ${proofLabelSelector}, and the proof removes them only under the live lock. This run does not hold that lock. Run \`mise run secrets-api-proof\`, which holds it, and it removes them first.`;
+  return `A stopped run left objects, images or run files that the proof removes only under the live lock, and this run does not hold that lock. Run \`mise run secrets-api-proof\`, which holds the lock and removes them first.`;
 }
 
 export async function preflight(
   cluster: ProofCluster,
   names: ProofNames,
+  clean: PreflightClean,
 ): Promise<void> {
   const probe = await cluster.kubectl([
     "get",
@@ -36,29 +48,48 @@ export async function preflight(
     "-o",
     "json",
   ]);
+  let namespaceLeft = false;
   if (probe.code === 0) {
     if (!namespaceIsProofs(probe.stdout)) {
       throw new Error(unlabelledNamespaceRefusal(names));
     }
-    await clearStoppedRun(cluster, names, true);
-    return;
-  }
-  if (!/NotFound/.test(probe.stderr)) {
+    namespaceLeft = true;
+  } else if (!/NotFound/.test(probe.stderr)) {
     expectOk(
       probe,
       `read the namespace ${names.namespace}`,
       `Read the namespace by hand with kubectl --context ${proofContext} get namespace ${names.namespace}, then run the proof again.`,
     );
   }
-  await clearStoppedRun(cluster, names, false);
+  const bindings = await listedBindings(cluster);
+  const leftovers = await planLeftovers(
+    cluster,
+    names,
+    clean.root,
+    clean.files,
+  );
+  if (!namespaceLeft && bindings === "" && noLeftovers(leftovers)) {
+    return;
+  }
+  if (process.env.KORE_RUN_LIVE !== "1") {
+    throw new Error(liveLockRefusal());
+  }
+  if (namespaceLeft) {
+    await deleteLabelled(cluster, ["delete", "namespace", names.namespace]);
+  }
+  if (bindings !== "") {
+    await deleteLabelled(cluster, [
+      "delete",
+      "clusterrolebinding",
+      "-l",
+      proofLabelSelector,
+    ]);
+  }
+  await removeLeftovers(cluster, clean.files, leftovers);
 }
 
-async function clearStoppedRun(
-  cluster: ProofCluster,
-  names: ProofNames,
-  namespaceLeft: boolean,
-): Promise<void> {
-  const listed = expectOk(
+async function listedBindings(cluster: ProofCluster): Promise<string> {
+  return expectOk(
     await cluster.kubectl([
       "get",
       "clusterrolebinding",
@@ -70,23 +101,6 @@ async function clearStoppedRun(
     "list the cluster role bindings that a stopped run left",
     `List them with kubectl --context ${proofContext} get clusterrolebinding -l ${proofLabelSelector}, then run the proof again.`,
   ).trim();
-  if (!namespaceLeft && listed === "") {
-    return;
-  }
-  if (process.env.KORE_RUN_LIVE !== "1") {
-    throw new Error(liveLockRefusal());
-  }
-  if (namespaceLeft) {
-    await deleteLabelled(cluster, ["delete", "namespace", names.namespace]);
-  }
-  if (listed !== "") {
-    await deleteLabelled(cluster, [
-      "delete",
-      "clusterrolebinding",
-      "-l",
-      proofLabelSelector,
-    ]);
-  }
 }
 
 async function deleteLabelled(
