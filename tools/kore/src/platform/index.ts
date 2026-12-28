@@ -102,3 +102,9 @@ export type {
 export type { ReleaseFiles } from "./rollout-backup-gate-pins.js";
 export { platformUpGated } from "./rollout-backup-gate-up.js";
 export type { PlatformUpGatedInput } from "./rollout-backup-gate-up.js";
+export {
+  denyCoverageErrors,
+  denyRuleCoverage,
+  denyRules,
+} from "./admission-deny-rules.js";
+export type { DenyRule } from "./admission-deny-rules.js";
