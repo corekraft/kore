@@ -56,6 +56,18 @@ function requireLogin(states: States): "ok" | "login-denied" {
   throw notAProof("The bootstrap login", states.get("login_message"));
 }
 
+function requireSanitizedReadBeforeDisable(states: States): void {
+  const what =
+    "The old token read of sys/config/state/sanitized before the disable";
+  const before = stateOf(states, "before_code");
+  if (before === undefined) {
+    throw noAnswer(what);
+  }
+  if (before !== "0") {
+    throw notAProof(what, states.get("before_message"));
+  }
+}
+
 function requireMountDisabled(states: States): void {
   const mount = stateOf(states, "mount_code");
   if (mount === undefined) {
@@ -119,6 +131,7 @@ function readRemoval(states: States): "removed" | "login-denied" {
   if (requireLogin(states) === "login-denied") {
     return "login-denied";
   }
+  requireSanitizedReadBeforeDisable(states);
   requireMountDisabled(states);
   requireSealReads(states);
   requireOldTokenRefused(states);

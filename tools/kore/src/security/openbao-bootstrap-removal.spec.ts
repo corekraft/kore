@@ -7,18 +7,20 @@ import {
 } from "./openbao-bootstrap-removal-fixtures.js";
 
 describe("removeOpenBaoBootstrapLogin", () => {
-  test("logs in, disables the mount, reads the seal, then sends the same login again, which gets 403", async () => {
+  test("logs in, reads the sanitized state, disables the mount, reads the seal, then sends the same login again, which gets 403", async () => {
     const { runner, run } = runnerWith();
 
     await removeOpenBaoBootstrapLogin(repository("k3d-kore-local"), runner);
 
     const script = execScript(run);
     const loginAt = script.indexOf("login_code");
+    const beforeAt = script.indexOf("before_code");
     const disableAt = script.indexOf("auth disable bootstrap");
     const sealAt = script.indexOf("seal_code");
     const secondAt = script.indexOf("second_code");
     expect(loginAt).toBeGreaterThan(-1);
-    expect(disableAt).toBeGreaterThan(loginAt);
+    expect(beforeAt).toBeGreaterThan(loginAt);
+    expect(disableAt).toBeGreaterThan(beforeAt);
     expect(sealAt).toBeGreaterThan(disableAt);
     expect(secondAt).toBeGreaterThan(sealAt);
   });

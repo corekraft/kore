@@ -18,6 +18,8 @@ export const serverErrorMessage =
 
 const defaults: Record<string, string> = {
   login_code: "0",
+  before_code: "0",
+  before_message: "",
   mount_code: "0",
   seal_code: "0",
   old_code: "2",

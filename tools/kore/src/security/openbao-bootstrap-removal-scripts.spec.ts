@@ -20,6 +20,26 @@ describe("the bootstrap login scripts", () => {
     );
   });
 
+  test("prove the removal by reading the sanitized state with the old token, before the disable and after it", () => {
+    const reads = removalScript
+      .split("\n")
+      .filter((line) => line.includes("sys/config/state/sanitized"));
+    expect(reads).toHaveLength(2);
+    for (const line of reads) {
+      expect(line).toContain("BAO_TOKEN=$old_token");
+    }
+    expect(removalScript.indexOf(reads[0] ?? "")).toBeLessThan(
+      removalScript.indexOf("auth disable bootstrap"),
+    );
+    expect(removalScript.indexOf(reads[1] ?? "")).toBeGreaterThan(
+      removalScript.indexOf("auth disable bootstrap"),
+    );
+  });
+
+  test("never proves the removal with token lookup, which a live token of this role cannot pass", () => {
+    expect(removalScript).not.toContain("token lookup");
+  });
+
   test("keep the warnings of each login out of the token, which is read from stdout alone", () => {
     const lines = loginLines(removalScript);
     expect(lines).toHaveLength(2);
