@@ -31,8 +31,10 @@ class AgeGaugesTest {
     private val clock = Clock.fixed(NOW, ZoneOffset.UTC)
     private val registry = SimpleMeterRegistry()
 
+    private var boundGauges: AgeGauges? = null
+
     private fun bind(clock: Clock = this.clock) {
-        AgeGauges(source, clock).bindTo(registry)
+        boundGauges = AgeGauges(source, clock).also { it.bindTo(registry) }
     }
 
     private fun gaugeValue(name: String): Double = registry.get(name).gauge().value()
@@ -104,6 +106,7 @@ class AgeGaugesTest {
         given(source.openNotices()).willReturn(emptyList())
         given(source.standingHolds()).willReturn(listOf(standingHoldSince(NOW.minusSeconds(120))))
         bind(movingClock)
+        System.gc()
         assertEquals(120.0, gaugeValue(HOLD_AGE_METRIC))
 
         movingClock.advance(Duration.ofHours(1))
