@@ -30,7 +30,7 @@ object ConsentConfigReader {
                 System.err.println("Failed to parse consent config file at $filePath: ${e.message}. Fix: ensure the JSON file is valid JSON syntax")
                 return emptyMap()
             } catch (e: JsonMappingException) {
-                System.err.println("Failed to map consent config file at $filePath: ${e.message}. Fix: ensure each field in the consent entry can be mapped to the expected type")
+                System.err.println("Failed to map consent config file at $filePath: ${e.message}. Fix: make the root of the file a JSON object that maps each consent number to its consent entry")
                 return emptyMap()
             }
 
