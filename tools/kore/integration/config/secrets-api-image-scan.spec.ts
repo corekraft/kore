@@ -256,3 +256,39 @@ test("the image job refuses a scanned file whose sum the scan did not list, and 
     assert.equal(await linesIn(join(world.scan, "pushed.ndjson")), 0);
   });
 });
+
+interface AcceptedEntry {
+  path: string;
+  reason: string;
+}
+
+test("each accepted image entry names the base image digest that the last FROM line of the Dockerfile pins", async () => {
+  const root = await findRoot();
+  const dockerfile = await readFile(
+    join(root, "apps/secrets-api/Dockerfile"),
+    "utf8",
+  );
+  const froms = dockerfile
+    .split("\n")
+    .filter((line) => line.startsWith("FROM "));
+  const lastFrom = froms[froms.length - 1] ?? "";
+  const digest = /@(sha256:[0-9a-f]{64})\b/.exec(lastFrom)?.[1];
+  assert.ok(
+    digest !== undefined,
+    `the last FROM line of apps/secrets-api/Dockerfile pins the base image by sha256 digest, but it reads: ${lastFrom}`,
+  );
+  const accepted: AcceptedEntry[] = JSON.parse(
+    await readFile(
+      join(root, "apps/secrets-api/image-secret-scan-accepted.json"),
+      "utf8",
+    ),
+  );
+  const stale = accepted
+    .filter((entry) => !entry.reason.includes(digest))
+    .map((entry) => entry.path);
+  assert.deepEqual(
+    stale,
+    [],
+    `scan the new image, then renew or remove the entries whose reason does not name ${digest}: ${stale.join(", ")}`,
+  );
+});
