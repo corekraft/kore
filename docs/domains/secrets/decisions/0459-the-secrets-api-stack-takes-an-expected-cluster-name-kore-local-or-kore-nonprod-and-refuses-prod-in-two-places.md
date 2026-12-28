@@ -9,7 +9,7 @@ last-verified: 2026-12-28
 
 Source: [`infra/plans/18-product-lanes.md` § Step 2](../../../../infra/plans/18-product-lanes.md#step-2-decision-pipeline)
 
-Refines: [The OpenBao stacks take an expected cluster name, kore-local or kore-nonprod, and make the snapshot policy and role in every run](0458-the-openbao-stacks-take-an-expected-cluster-name-kore-local-or-kore-nonprod-and-make-the-snapshot-policy-and-role-in-every-run.md). That record held the secrets-api stack to `kore-nonprod` in its code, and its bullet on that stack now says what this record decides. No other record holds the secrets-api stack to `kore-nonprod`. The stack's README held it there too, and the same change updates the README.
+Refines: [The OpenBao stacks take an expected cluster name, kore-local or kore-nonprod, and make the snapshot policy and role in every run](0458-the-openbao-stacks-take-an-expected-cluster-name-kore-local-or-kore-nonprod-and-make-the-snapshot-policy-and-role-in-every-run.md). That record names the secrets-api stack in its rule, and this record adds the detail: the stack refuses prod in two places. No other record holds the secrets-api stack to `kore-nonprod`. The stack's README held it there too, and the same change updates the README.
 
 ## Context
 

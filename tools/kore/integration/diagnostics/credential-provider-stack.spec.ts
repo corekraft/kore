@@ -96,7 +96,7 @@ test("recognises the kore-nonprod and kore-local cluster name settings in a YAML
   assert.match(`cluster_name = "kore-local"`, koreClusterNameSetting);
 });
 
-test("no prod, vps or common file names the cluster kore-nonprod or kore-local, because only the nonprod server config may name one", async () => {
+test("no prod, vps or common file names the cluster kore-nonprod or kore-local, because only the nonprod server config may name kore-nonprod, and only the local server config may name kore-local", async () => {
   for (const directory of [
     "infra/environments/common",
     "infra/environments/prod",
@@ -110,7 +110,7 @@ test("no prod, vps or common file names the cluster kore-nonprod or kore-local, 
       assert.doesNotMatch(
         await readFile(path, "utf8"),
         koreClusterNameSetting,
-        `${directory}/${name} names the cluster kore-nonprod or kore-local. Only the nonprod server config sets a cluster name, and it must be merged before the first start of the nonprod OpenBao. Remove the setting from this file.`,
+        `${directory}/${name} names the cluster kore-nonprod or kore-local. Only the nonprod server config may name kore-nonprod, and only the local server config may name kore-local. The nonprod server config must be merged before the first start of the nonprod OpenBao. Remove the setting from this file.`,
       );
     }
   }
