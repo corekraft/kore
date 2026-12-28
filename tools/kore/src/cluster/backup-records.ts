@@ -8,6 +8,8 @@ export const dailyBackupCronJob = "kore-backup-daily";
 
 export const openbaoSnapshotCronJob = "kore-backup-openbao-snapshot";
 
+export const openbaoSnapshotRole = "kore-openbao-snapshot";
+
 export const weeklyRestoreDrillCronJob = "kore-backup-weekly-restore-drill";
 
 export const freshnessNamespace = "kore-backup-freshness";

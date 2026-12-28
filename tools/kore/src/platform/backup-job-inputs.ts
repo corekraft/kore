@@ -11,6 +11,7 @@ import {
   PLACEHOLDER_RECIPIENT,
   platformOwnedClaims,
   type Repository,
+  sealKeyRefusals,
   serviceNamespace,
 } from "../config/index.js";
 
@@ -44,11 +45,17 @@ export interface BackupJobInputs {
   image: string;
   target: BackupJobTarget;
   databases: BackedUpDatabase[];
+  openbaoSealKeyId?: string;
 }
 
 export type BackupJobSources = Pick<
   Repository,
-  "catalog" | "environment" | "sopsRecipients" | "approved" | "backupFacts"
+  | "catalog"
+  | "environment"
+  | "sopsRecipients"
+  | "approved"
+  | "backupFacts"
+  | "openbaoSealKeyId"
 >;
 
 const jobImageName = "kore-backup";
@@ -59,6 +66,8 @@ const dumpUser = "app_backup";
 
 export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
   const { environment, sopsRecipients, approved, backupFacts } = sources;
+  const openbaoSnapshotOn =
+    environment.features?.["openbao-snapshots"] === true;
   const schedule = environment.backup?.schedule;
   const target = environment.backup?.target;
   const credentialSecret = target?.credentials?.secret;
@@ -72,6 +81,7 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
     ...imageRefusals(image),
     ...databaseRefusals(environment, backupFacts),
     ...databaseTargetErrors(environment.backup),
+    ...sealKeyRefusals(environment, sources.openbaoSealKeyId),
   ];
   if (
     refusals.length > 0 ||
@@ -99,6 +109,9 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
       kind: target.kind,
     },
     databases,
+    ...(openbaoSnapshotOn && sources.openbaoSealKeyId !== undefined
+      ? { openbaoSealKeyId: sources.openbaoSealKeyId }
+      : {}),
   };
 }
 

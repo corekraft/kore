@@ -5,13 +5,17 @@ import { beforeEach, expect, test, vi } from "vitest";
 import {
   inClusterApiRequest,
   inClusterFreshnessStore,
+  openbaoSnapshotRecorderOf,
 } from "./backup-freshness-api.js";
+import { openbaoSnapshotRecordOf } from "./backup-freshness.js";
 import { freshnessStore } from "./backup-freshness-store.js";
 import { freshnessConfigMap, freshnessNamespace } from "./backup-records.js";
+import type { OpenBaoSnapshotManifest } from "./backup-openbao-manifest.js";
 
 vi.mock("node:fs/promises");
 vi.mock("node:https");
 vi.mock("./backup-freshness-store.js");
+vi.mock("./backup-freshness.js");
 
 const ENV = { KUBERNETES_SERVICE_HOST: "10.43.0.1" };
 const PATH =
@@ -96,4 +100,41 @@ test("a request outside a cluster names the variable Kubernetes sets for the API
     "KUBERNETES_SERVICE_HOST is not set, so the freshness record cannot reach the API server; Kubernetes sets it in every pod, so run the backup job in its cluster",
   );
   expect(request).not.toHaveBeenCalled();
+});
+
+const MANIFEST = {
+  contents: { cluster: "openbao" },
+} as unknown as OpenBaoSnapshotManifest;
+const BODY = Buffer.from("armored snapshot");
+const RECORD = {
+  database: "openbao",
+  manifestDigest: "manifest-digest",
+  sizeBytes: 12,
+  time: "2026-11-23T04:05:06.000Z",
+  uploadDigest: "upload-digest",
+  uploadSizeBytes: 16,
+};
+
+test("the snapshot recorder stores the record under the cluster key, as the record names it", async () => {
+  const put = vi.fn(async () => undefined);
+  vi.mocked(freshnessStore).mockReturnValue({ put });
+  vi.mocked(openbaoSnapshotRecordOf).mockReturnValue(RECORD);
+
+  await openbaoSnapshotRecorderOf(ENV)(MANIFEST, BODY);
+
+  expect(openbaoSnapshotRecordOf).toHaveBeenCalledWith(MANIFEST, BODY);
+  expect(put).toHaveBeenCalledWith("openbao", JSON.stringify(RECORD));
+});
+
+test("a refused write of the snapshot record rejects, so the run does not report a record that was not stored", async () => {
+  vi.mocked(freshnessStore).mockReturnValue({
+    put: vi.fn(async () => {
+      throw new Error("the freshness store refused the write");
+    }),
+  });
+  vi.mocked(openbaoSnapshotRecordOf).mockReturnValue(RECORD);
+
+  await expect(openbaoSnapshotRecorderOf(ENV)(MANIFEST, BODY)).rejects.toThrow(
+    "the freshness store refused the write",
+  );
 });

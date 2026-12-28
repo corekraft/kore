@@ -272,3 +272,8 @@ export {
   kubectlList,
   tlsSecret,
 } from "./certificate-capture.fixtures.js";
+export {
+  completeEntries,
+  snapshotOf,
+  tarOf,
+} from "./backup-openbao-snapshot.fixtures.js";

@@ -1,6 +1,7 @@
-import type {
-  ApprovedImageManifest,
-  Repository,
+import {
+  openbaoSnapshotsFlag,
+  type ApprovedImageManifest,
+  type Repository,
 } from "../../src/config/index.js";
 
 const backupDeclaration: NonNullable<Repository["environment"]["backup"]> = {
@@ -41,7 +42,7 @@ export function allFlagsOn(repository: Repository): Repository {
   const features = Object.fromEntries(
     Object.keys(repository.environment.features ?? {}).map((flag) => [
       flag,
-      true,
+      flag !== openbaoSnapshotsFlag,
     ]),
   );
   return {

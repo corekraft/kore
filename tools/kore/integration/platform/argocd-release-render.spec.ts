@@ -8,6 +8,7 @@ import { test } from "vitest";
 import {
   enabledComponents,
   loadRepository,
+  openbaoSnapshotsFlag,
   platformArgocdDeliveryFlag,
   releaseOwner,
   type ApprovedImageManifest,
@@ -65,8 +66,9 @@ interface Application {
 const issuerNotYetDeliveredFlag = "external-gateway-static-listener";
 
 const profiles: Record<string, (flag: string) => boolean> = {
-  [`all flags on except ${issuerNotYetDeliveredFlag}, whose issuer the chart delivery path does not carry yet`]:
-    (flag) => flag !== issuerNotYetDeliveredFlag,
+  [`all flags on except ${issuerNotYetDeliveredFlag}, whose issuer the chart delivery path does not carry yet, and openbao-snapshots, which needs an egress list that no overlay declares yet`]:
+    (flag) =>
+      flag !== issuerNotYetDeliveredFlag && flag !== openbaoSnapshotsFlag,
   "all flags off except platform-argocd-delivery": (flag) =>
     flag === platformArgocdDeliveryFlag,
 };
