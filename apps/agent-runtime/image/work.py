@@ -14,7 +14,8 @@ import zlib
 import claude_input
 
 SENTENCE = (
-    "Read the file {ticket} and do the work that it describes in the folder {source}. Do not push. "
+    "Read the file {ticket} and do the work that it describes in the folder {source}. "
+    "Do not push, make no branch and make no commit. "
     "When the work is complete, create the empty file {marker}."
 )
 GIT_SECONDS = 120

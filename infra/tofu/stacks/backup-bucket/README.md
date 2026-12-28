@@ -4,9 +4,9 @@ This stack declares the off-host backup target's buckets, on Cloudflare R2.
 The decision is
 [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../../../../docs/domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md).
 
-The stack holds three buckets:
+The decision names four buckets. The stack declares three of them today:
 
-- `kore-backups` holds the database backups.
+- `kore-backups` holds the prod database backups, including the prod Flagger backups.
 - `kore-stage-ledger` holds the copy of the stage ledger. Its key scope is this
   bucket only.
 - `kore-flagger-backups` stays unused. The Flagger database's backups go into
@@ -14,23 +14,33 @@ The stack holds three buckets:
   `<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`,
   because no database may have its own backup target, bucket, path or key.
 
+The fourth bucket, `kore-backups-nonprod`, will hold the nonprod database backups
+and the nonprod Flagger backups. A required later change adds it, with a 2-day
+lock and a 3-day expiry. The stack does not declare it yet.
+
 OpenTofu owns each bucket, its lock rule and its lifecycle rule. OpenTofu owns
 no key. A person makes each key by hand, after the bucket exists.
 
-- **Lock.** The lock rule locks every object for 13 days from its upload. No key
-  can delete or overwrite a locked object. The newest 13 daily copies stay safe,
-  also when a box key leaks.
-- **Lifecycle.** R2 deletes an object 14 days after its upload. That is one day
-  after its lock ends. R2 also aborts a multipart upload that is older than one
-  day. So each bucket keeps the newest 14 daily copies, and needs no prune key.
-  If the backup job stops, the lifecycle still empties each bucket 14 days
-  later, so the missed-job alert catches the stop first.
+- **Lock.** The lock rule of each of `kore-backups`, `kore-stage-ledger` and
+  `kore-flagger-backups` locks every object for 13 days from its upload. The lock
+  rule of `kore-backups-nonprod`, once declared, locks every object for 2 days. No
+  key can delete or overwrite a locked object. The newest 13 daily copies of prod
+  stay safe, also when a box key leaks.
+- **Lifecycle.** Each of `kore-backups`, `kore-stage-ledger` and
+  `kore-flagger-backups` deletes an object 14 days after its upload. That is one
+  day after its lock ends. Each of them also aborts a multipart upload that is
+  older than one day. So `kore-backups` keeps the newest 14 daily copies, and needs
+  no prune key. Once a later change declares `kore-backups-nonprod`, its objects
+  expire at 3 days, and it keeps the newest 3 daily copies. If the backup job
+  stops, the lifecycle still empties each declared bucket later, so the
+  missed-job alert catches the stop first.
 - **Location.** No bucket sets a jurisdiction. R2 chooses the location of each
   bucket when it creates the bucket, and R2 never moves it.
 - **Size watch.** The account gets 10 GB of free R2 storage. The estimate for
-  the first two buckets is about 7 GB. The Flagger database has no estimate yet. The owner's ceiling is 1 US dollar each month.
-  Check the storage of all buckets in the dashboard each month. The owner
-  decides the next step if a bill goes above 1 US dollar.
+  the first two buckets is about 7 GB. The Flagger database has no estimate yet.
+  The nonprod bucket has no estimate yet. The owner's ceiling is
+  1 US dollar each month. Check the storage of all buckets in the dashboard
+  each month. The owner decides the next step if a bill goes above 1 US dollar.
 
 ## What a person does
 
@@ -66,16 +76,26 @@ only** to the one bucket that the key serves, and set a 12-month TTL. The
 dashboard shows the Secret Access Key once. A token scope is per bucket, so each
 bucket needs its own key.
 
-| Key               | Bucket               | Permission                    | Where it is kept                                                   |
-| ----------------- | -------------------- | ----------------------------- | ------------------------------------------------------------------ |
-| Box               | kore-backups         | Object Read & Write           | sops, applied through stdin                                        |
-| Controller read   | kore-backups         | Object Read only              | the controller's keychain, and the recovery kit                    |
-| Stage-ledger copy | kore-stage-ledger    | Object Read & Write           | the stage-ledger copy's own change sets it                         |
-| Flagger backup    | kore-flagger-backups | none, the bucket stays unused | the Flagger backups go into kore-backups under the shared key form |
+The write keys of kore-nonprod and kore-prod take the 12-month TTL. A person
+still replaces and revokes each of them every 90 days. A person makes neither write key until its Order of entry is complete. The entries are in [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
+
+| Key                 | Bucket                              | Permission                    | Where it is kept                                                   |
+| ------------------- | ----------------------------------- | ----------------------------- | ------------------------------------------------------------------ |
+| Box                 | kore-backups                        | Object Read & Write           | sops, applied through stdin                                        |
+| Controller read     | kore-backups                        | Object Read only              | the controller's keychain, and the recovery kit                    |
+| Stage-ledger copy   | kore-stage-ledger                   | Object Read & Write           | the stage-ledger copy's own change sets it                         |
+| Write, kore-prod    | kore-backups                        | Object Read & Write           | Secret `backup-write`, rotated every 90 days                       |
+| Write, kore-nonprod | kore-backups-nonprod (later change) | Object Read & Write           | Secret `backup-write`, rotated every 90 days                       |
+| Flagger backup      | kore-flagger-backups                | none, the bucket stays unused | the Flagger backups go into kore-backups under the shared key form |
+
+The Box key is the vps key. Before a person makes the kore-prod key, a person withdraws the Box key and makes no new one.
 
 R2 has no write-only permission. So the box key can also read and list. The
 objects are age-encrypted to public recipients only. A read gives no plaintext.
-The lock refuses a delete or an overwrite of a backup younger than 13 days.
+The lock of each of `kore-backups`, `kore-stage-ledger` and `kore-flagger-backups`
+refuses a delete or an overwrite of an object younger than 13 days. Once
+`kore-backups-nonprod` is declared, its lock refuses that for an object younger
+than 2 days.
 
 ## Import list: recovering from lost state
 
