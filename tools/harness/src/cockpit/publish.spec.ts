@@ -109,15 +109,35 @@ describe("dryRunOf prints the snapshot the builder returns", () => {
 });
 
 describe("dryRunOf turns each refusal of the builder into the lines the user reads", () => {
-  it("prints a refused line that names the path when the builder refuses a secret", async () => {
+  it("prints a refused line that names the broken rule and its fix for each refused path", async () => {
+    const path = "$.plans[0].steps[0].title";
     vi.mocked(buildSnapshot).mockImplementation(() => {
-      throw new SnapshotRefusal(["$.plans[0].steps[0].title"], []);
+      throw new SnapshotRefusal([path], [], new Map([[path, ["ipv4"]]]));
     });
 
     expect(await dryRunOf(demoFileSystem(), "/repo", NOW)).toEqual({
       ok: false,
       stderr: [
-        "refused: $.plans[0].steps[0].title holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. No snapshot is printed; reword that text in the plan, then run the command again.\n",
+        "refused: $.plans[0].steps[0].title breaks the rule ipv4. Remove the IPv4 network address. No snapshot is printed; reword that text in the plan, then run the command again.\n",
+      ],
+    });
+  });
+
+  it("prints one refused line for each rule that a refused path breaks", async () => {
+    const path = "$.plans[0].steps[0].title";
+    vi.mocked(buildSnapshot).mockImplementation(() => {
+      throw new SnapshotRefusal(
+        [path],
+        [],
+        new Map([[path, ["home-path", "path-start"]]]),
+      );
+    });
+
+    expect(await dryRunOf(demoFileSystem(), "/repo", NOW)).toEqual({
+      ok: false,
+      stderr: [
+        "refused: $.plans[0].steps[0].title breaks the rule home-path. Remove the file path that starts at a home folder. No snapshot is printed; reword that text in the plan, then run the command again.\n",
+        "refused: $.plans[0].steps[0].title breaks the rule path-start. Reword a word that starts with /. No snapshot is printed; reword that text in the plan, then run the command again.\n",
       ],
     });
   });
@@ -129,6 +149,7 @@ describe("dryRunOf turns each refusal of the builder into the lines the user rea
         [
           "$.plans[0].steps[0].title is 81 characters, over the 80-character limit. Shorten it.",
         ],
+        new Map(),
       );
     });
 

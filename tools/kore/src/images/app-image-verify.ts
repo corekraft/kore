@@ -13,15 +13,21 @@ const sourcePattern = /^github\.com\/([A-Za-z0-9-]+\/[A-Za-z0-9._-]+)$/;
 const subjectPattern =
   /^https:\/\/github\.com\/corekraft\/kore\/\.github\/workflows\/app-images\.yml@[0-9a-f]{40}$/;
 
-function lockCommand(service: string): string {
-  return `kore images lock --environment <name> --service ${service} --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>`;
+function lockCommand(service: string, entry: AppImageService): string {
+  const frontend =
+    entry.components.frontend === undefined ? "" : " --frontend sha256:<hex>";
+  return `kore images lock --environment <name> --service ${service} --commit <40 hex>${frontend} --bff sha256:<hex> --source <folder>`;
 }
 
-interface ComponentCheck {
+interface PresentComponent {
+  name: Component;
+  component: AppImageComponent;
+}
+
+interface ComponentCheck extends PresentComponent {
   runner: Runner;
   service: string;
   entry: AppImageService;
-  name: Component;
   repositoryName: string;
   subjects: readonly string[];
 }
@@ -33,29 +39,30 @@ export async function verifyAppImageService(
   source: string,
   subjects: readonly string[],
 ): Promise<AppImageVerdict> {
-  const present = await componentPresence(runner, service, entry);
-  const missing = componentNames.filter((name) => !present[name]);
-  if (missing.length === componentNames.length) {
+  const components = presentComponents(entry);
+  const missing = await missingComponents(runner, service, components);
+  if (missing.length === components.length) {
     return "absent";
   }
   if (missing.length > 0) {
     const listed = missing
-      .map((name) => `${name} at ${referenceOf(entry.components[name])}`)
+      .map(({ name, component }) => `${name} at ${referenceOf(component)}`)
       .join(", ");
     throw new Error(
-      `app image service ${service} has ${listed} missing from its registry while the other component is present, so the service is half published and not ready. To fix: publish the service again from a new commit (the version tag may already be applied to ${entry.commit}), then run ${lockCommand(service)} with the new commit and digests`,
+      `app image service ${service} has ${listed} missing from its registry while the other component is present, so the service is half published and not ready. To fix: publish the service again from a new commit (the version tag may already be applied to ${entry.commit}), then run ${lockCommand(service, entry)} with the new commit and digests`,
     );
   }
   const repositoryName = sourceRepository(service, source);
   refuseSubjects(service, subjects);
   const failures: string[] = [];
-  for (const name of componentNames) {
+  for (const { name, component } of components) {
     failures.push(
       ...(await verifyComponent({
         runner,
         service,
         entry,
         name,
+        component,
         repositoryName,
         subjects,
       })),
@@ -73,21 +80,25 @@ function referenceOf(component: AppImageComponent): string {
   return `${component.repository}@${component.digest}`;
 }
 
-async function componentPresence(
+function presentComponents(entry: AppImageService): PresentComponent[] {
+  return componentNames.flatMap((name) => {
+    const component = entry.components[name];
+    return component === undefined ? [] : [{ name, component }];
+  });
+}
+
+async function missingComponents(
   runner: Runner,
   service: string,
-  entry: AppImageService,
-): Promise<Record<Component, boolean>> {
-  const presence = {} as Record<Component, boolean>;
-  for (const name of componentNames) {
-    presence[name] = await digestPresent(
-      runner,
-      service,
-      name,
-      entry.components[name],
-    );
+  components: readonly PresentComponent[],
+): Promise<PresentComponent[]> {
+  const missing: PresentComponent[] = [];
+  for (const item of components) {
+    if (!(await digestPresent(runner, service, item.name, item.component))) {
+      missing.push(item);
+    }
   }
-  return presence;
+  return missing;
 }
 
 async function digestPresent(
@@ -155,8 +166,8 @@ async function verifyAgainst(
   check: ComponentCheck,
   subject: string,
 ): Promise<string[]> {
-  const { runner, service, entry, name, repositoryName } = check;
-  const reference = referenceOf(entry.components[name]);
+  const { runner, service, entry, name, component, repositoryName } = check;
+  const reference = referenceOf(component);
   const flags = [
     "--certificate-identity",
     subject,
@@ -170,12 +181,12 @@ async function verifyAgainst(
   const signature = {
     label: "signature",
     args: ["verify", ...flags, reference],
-    fix: `if the cosign output above is a network or registry-auth error, correct it and run ${lockCommand(service)} again with the same commit and digests; otherwise publish the service again from a new commit so the platform workflow signs its new digests, then run ${lockCommand(service)} with the new commit and digests`,
+    fix: `if the cosign output above is a network or registry-auth error, correct it and run ${lockCommand(service, entry)} again with the same commit and digests; otherwise publish the service again from a new commit so the platform workflow signs its new digests, then run ${lockCommand(service, entry)} with the new commit and digests`,
   };
   const attestations = attestationTypes.map((type) => ({
     label: `attestation ${type}`,
     args: ["verify-attestation", "--type", type, ...flags, reference],
-    fix: `if the cosign output above is a network or registry-auth error, correct it and run ${lockCommand(service)} again with the same commit and digests; otherwise publish the service again from a new commit so the platform workflow records ${type} for its new digests, then run ${lockCommand(service)} with the new commit and digests`,
+    fix: `if the cosign output above is a network or registry-auth error, correct it and run ${lockCommand(service, entry)} again with the same commit and digests; otherwise publish the service again from a new commit so the platform workflow records ${type} for its new digests, then run ${lockCommand(service, entry)} with the new commit and digests`,
   }));
   const failures: string[] = [];
   for (const { label, args, fix } of [signature, ...attestations]) {
