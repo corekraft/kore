@@ -101,6 +101,28 @@ class RegistrationRecordAppenderTest :
                 ) shouldBe listOf(listOf("t"))
             }
 
+            it("stores a changed report with the observation time of the newest, and links it") {
+                val database = PostgresForTests.migratedDatabase()
+                val changed =
+                    MAPPER.readTree(
+                        """{"schemaVersion":1,"kind":"lane","product":"undercurrent",""" +
+                            """"observedAt":"$NEWER",""" +
+                            """"stations":{"received":1,"grilling":0,"specced":0,"delivering":0,"live":0},""" +
+                            """"requests":[]}"""
+                    )
+
+                withPool(database) { pool ->
+                    val appender = RegistrationRecordAppender(pool)
+                    appender.append(reportAt(NEWER)) shouldBe AppendResult.Appended
+                    appender.append(changed) shouldBe AppendResult.Appended
+                }
+
+                database.registrationRecordCount() shouldBe 2
+                database.select(
+                    "SELECT COUNT(*) FROM record WHERE supersedesid IS NOT NULL"
+                ) shouldBe listOf(listOf("1"))
+            }
+
             it("keeps the newest report when a new appender on the same database gets a late one") {
                 val database = PostgresForTests.migratedDatabase()
 

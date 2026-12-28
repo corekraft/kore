@@ -19,9 +19,9 @@ The registration route writes the records that a registering subject sends. The 
 
 ## Decision
 
-A registration report is stored under the subject key `registration/<kind>/<product>`. The key names the kind and the product that the report describes. The lanes that are posted by hand keep their own key prefix, and the lanes list takes only the hand-posted lanes. The record schema version is the schema version of the report and a digest of its body, so the same body sent twice gives the same version.
+A registration report is stored under the subject key `registration/<kind>/<product>`. The key names the kind and the product that the report describes. It is derived, not minted, because the sender names both the kind and the product, so every report for one product and kind lands on the same subject with no lookup. The lanes that are posted by hand keep their own key prefix, and the lanes list takes only the hand-posted lanes. The schema version of a stored record is the schema version of the report. The source version is the schema version of the report and a digest of its body, so the same body sent twice gives the same source version.
 
-The store runs in one transaction. It locks the subject row, then it reads the newest report of the subject. A report whose observation time is not later than the newest report is answered with 202 and is not stored. Any other report is stored with a link to the newest report that it supersedes. A replay of a stored report adds no row.
+The store runs in one transaction. It locks the subject row, then it reads the newest report of the subject. A report whose observation time is earlier than the newest report is answered with 202 and is not stored. Any other report is stored with a link to the newest report that it supersedes, so a changed report with the same observation time is stored. A replay of a stored report adds no row.
 
 ## Consequences
 
