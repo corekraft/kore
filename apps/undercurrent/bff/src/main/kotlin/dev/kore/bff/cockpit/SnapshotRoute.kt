@@ -63,6 +63,11 @@ data class Latest(
     val blockHeartbeats: Map<String, Instant> = emptyMap(),
 )
 
+internal fun asOf(
+    record: LatestRecord,
+    heartbeats: Map<String, Instant>,
+): Instant = heartbeats[record.subjectKey] ?: record.observedAt
+
 interface LatestView {
     fun read(): Latest
 }

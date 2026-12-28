@@ -17,7 +17,7 @@ private const val AS_OF = "asOf"
 private const val LINE_TIME_FIELD = "lineTime"
 private const val PLATFORM_FIELD = "platform"
 private const val READ_PREFIX = ", read "
-private val COMMIT_LINE = Regex("(.*), read \\d{2}-\\d{2} \\d{2}:\\d{2}Z")
+private val COMMIT_LINE = Regex("""(.*), read \d{2}-\d{2} \d{2}:\d{2}Z""")
 private val READ_AT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("MM-dd HH:mm'Z'").withZone(ZoneOffset.UTC)
 

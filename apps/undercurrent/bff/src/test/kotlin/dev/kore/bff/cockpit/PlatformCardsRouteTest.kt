@@ -9,6 +9,7 @@ import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import java.io.File
 import java.time.Instant
+import java.util.Locale
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.JsonNode
@@ -45,7 +46,9 @@ private val PLAN_RECORD =
         "undercurrent:plan:infra/plans/24-undercurrent-cockpit.md",
         "plan",
         MAPPER.readTree(
-            """{"service":"undercurrent","purpose":"ship","source":{"file":"infra/plans/24-undercurrent-cockpit.md","version":"1"},"stepKeys":[]}"""
+            """{"service":"undercurrent","purpose":"ship",""" +
+                """"source":{"file":"infra/plans/24-undercurrent-cockpit.md","version":"1"},""" +
+                """"stepKeys":[]}"""
         ),
         Instant.parse(OBSERVED),
     )
@@ -137,6 +140,11 @@ private fun ObjectNode.withCard(card: String): ObjectNode = also {
 }
 
 private fun ObjectNode.observedAt(at: String): ObjectNode = put("observedAt", at)
+
+private fun label(
+    pattern: String,
+    number: Int,
+): String = pattern.format(Locale.ROOT, number)
 
 class PlatformCardsRouteTest :
     DescribeSpec({
@@ -278,8 +286,8 @@ class PlatformCardsRouteTest :
                 "leaves out the cards before any lane, and counts them in cardsLeftOut, at the cap"
             ) {
                 val cards =
-                    (1..40).map { storedCard("Card %02d ".format(it) + "word ".repeat(300)) }
-                val lanes = (0 until 6).map { laneRecord(it + 20L, "lane-%02d".format(it), 2_500) }
+                    (1..40).map { storedCard(label("Card %02d ", it) + "word ".repeat(300)) }
+                val lanes = (0 until 6).map { laneRecord(it + 20L, label("lane-%02d", it), 2_500) }
 
                 val bytes =
                     bytesOf(
@@ -308,8 +316,8 @@ class PlatformCardsRouteTest :
             it(
                 "keeps 40 cards and six lanes of realistic size under the cap, with 8192 bytes free"
             ) {
-                val cards = (1..40).map { storedCard("Platform service %02d".format(it)) }
-                val lanes = (0 until 6).map { laneRecord(it + 20L, "lane-%02d".format(it), 2_500) }
+                val cards = (1..40).map { storedCard(label("Platform service %02d", it)) }
+                val lanes = (0 until 6).map { laneRecord(it + 20L, label("lane-%02d", it), 2_500) }
 
                 val bytes =
                     bytesOf(

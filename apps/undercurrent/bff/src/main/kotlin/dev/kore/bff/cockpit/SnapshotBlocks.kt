@@ -57,11 +57,6 @@ object SnapshotBlocks {
             putBlocks(extras, now)
         }
 
-    private fun asOf(
-        record: LatestRecord,
-        heartbeats: Map<String, Instant>,
-    ): Instant = heartbeats[record.subjectKey] ?: record.observedAt
-
     private fun ObjectNode.putBlocks(
         extras: SnapshotExtras,
         now: Instant,
