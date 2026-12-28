@@ -199,6 +199,17 @@ class TileControllerTest :
                 }
             }
 
+            it("answers 400 and makes no store call to a signed-in write whose body is {}") {
+                val store = mockk<TileStore>()
+
+                val response =
+                    mockMvcFor(store, SIGNIN_ON)
+                        .writeTile("{}", writer = Principal { "probe-subject" }, writeHeader = "1")
+
+                response.status shouldBe 400
+                verify(exactly = 0) { store.append(any()) }
+            }
+
             it("answers 400 naming the x field when x is not a whole number") {
                 val store = mockk<TileStore>()
 
