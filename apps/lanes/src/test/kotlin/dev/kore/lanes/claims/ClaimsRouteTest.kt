@@ -198,6 +198,9 @@ class ClaimsRouteTest {
 
         assertThat(giveBackResponse.statusCode()).isEqualTo(400)
         assertThat(giveBackResponse.body()).contains("\"code\":\"bad-request\"")
+
+        val claimAfter = store.byKey(claimKey)
+        assertThat(claimAfter?.endedAt).isNull()
     }
 
     @Test
@@ -214,6 +217,49 @@ class ClaimsRouteTest {
 
         assertThat(giveBackResponse.statusCode()).isEqualTo(400)
         assertThat(giveBackResponse.body()).contains("\"code\":\"bad-request\"")
+
+        val claimAfter = store.byKey(claimKey)
+        assertThat(claimAfter?.endedAt).isNull()
+    }
+
+    @Test
+    fun `give-back with a reason containing a token-like hash returns 400 with redaction refusal`() {
+        val makeClaimBody = createBody(leaf = 18, sandbox = "test-sandbox-18", role = "worker")
+        val createResponse = call("POST", "/claims", makeClaimToken, makeClaimBody, "test-key-18")
+        assertThat(createResponse.statusCode()).isEqualTo(201)
+
+        val claimKey = extractClaimKey(createResponse.body())
+        val tokenHash = listOf("a1b2c3d4", "e5f6a7b8", "a1b2c3d4", "e5f6a7b8").joinToString("")
+        val giveBackBody = """{"reason":"Worker failed with hash $tokenHash"}"""
+
+        val giveBackResponse = call("POST", "/claims/$claimKey/give-back", makeClaimToken, giveBackBody, "")
+
+        assertThat(giveBackResponse.statusCode()).isEqualTo(400)
+        assertThat(giveBackResponse.body()).contains("\"code\":\"bad-request\"")
+        assertThat(giveBackResponse.body()).contains("Remove each token-like text, such as a hash of 32 or more hex characters, and each private path")
+
+        val claimAfter = store.byKey(claimKey)
+        assertThat(claimAfter?.endedAt).isNull()
+    }
+
+    @Test
+    fun `give-back with a reason containing a private path returns 400 with redaction refusal`() {
+        val makeClaimBody = createBody(leaf = 19, sandbox = "test-sandbox-19", role = "worker")
+        val createResponse = call("POST", "/claims", makeClaimToken, makeClaimBody, "test-key-19")
+        assertThat(createResponse.statusCode()).isEqualTo(201)
+
+        val claimKey = extractClaimKey(createResponse.body())
+        val privatePath = listOf("/home/", "user", "/secrets").joinToString("")
+        val giveBackBody = """{"reason":"Error at $privatePath in config"}"""
+
+        val giveBackResponse = call("POST", "/claims/$claimKey/give-back", makeClaimToken, giveBackBody, "")
+
+        assertThat(giveBackResponse.statusCode()).isEqualTo(400)
+        assertThat(giveBackResponse.body()).contains("\"code\":\"bad-request\"")
+        assertThat(giveBackResponse.body()).contains("Remove each token-like text, such as a hash of 32 or more hex characters, and each private path")
+
+        val claimAfter = store.byKey(claimKey)
+        assertThat(claimAfter?.endedAt).isNull()
     }
 
     @Test

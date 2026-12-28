@@ -185,7 +185,7 @@ class ClaimsController(
     private fun claimAlreadyEnded() = ErrorBody(
         code = "claim-already-ended",
         message = "This claim already ended",
-        next = "Make a new claim with a different leaf or sandbox.",
+        next = "There is nothing to give back. Do not send this call again.",
     )
 
     private fun parseGiveBackRequest(body: String?): String {
@@ -209,7 +209,7 @@ class ClaimsController(
 
         val refusalCode = refusal(reason)
         if (refusalCode != null) {
-            throw GiveBackRequestRefused(badGiveBackBody("Reason contains a $refusalCode"))
+            throw GiveBackRequestRefused(redactionRefusal())
         }
 
         return reason
@@ -219,6 +219,12 @@ class ClaimsController(
         code = "bad-request",
         message = message,
         next = "Send a JSON body with reason (string, 1 to 200 characters).",
+    )
+
+    private fun redactionRefusal() = ErrorBody(
+        code = "bad-request",
+        message = "Reason contains a token-like text or private path",
+        next = "Remove each token-like text, such as a hash of 32 or more hex characters, and each private path (/home/, /Users/, ~/) from the reason. Then send it again.",
     )
 
     private class ClaimRequestRefused(val error: ErrorBody) : Exception(error.message)
