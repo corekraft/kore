@@ -81,9 +81,10 @@ export { renderProgress } from "./progress-text.js";
 export type { ActivationProof, Proof, ProofSource } from "./proof.js";
 export {
   MEASUREMENT_PROOF,
-  measurementAccepted,
   measuringRule,
+  proofMeasuringRule,
 } from "./measurement.js";
+export { measurementAccepted } from "./measurement-flag.js";
 export { parseCharts, renderCharts } from "./recorded-lock.js";
 export type { RecordedChart } from "./recorded-lock.js";
 export { parseReleaseLock } from "./release-lock.js";

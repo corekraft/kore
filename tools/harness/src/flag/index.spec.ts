@@ -81,6 +81,7 @@ const BARREL_NAMES = [
   "nonprodProof",
   "openStageClockTicket",
   "proofEnvironments",
+  "proofMeasuringRule",
   "recordedProofs",
   "remainingReferences",
   "renderCharts",
