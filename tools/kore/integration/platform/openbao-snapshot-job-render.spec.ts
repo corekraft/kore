@@ -108,7 +108,7 @@ function scheduleOf(cronJobs: Document[], name: string): unknown {
     ?.schedule;
 }
 
-test("the snapshot job starts the whole daily deadline after the daily job, so the two never run together", async () => {
+test("the snapshot job is scheduled at the daily job's start time plus its whole deadline", async () => {
   const cronJobs = documentsOf(
     renderTemplate(await flagOn(), undefined, [
       ...egress,
