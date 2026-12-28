@@ -323,7 +323,7 @@ class AgentSandboxController(
             "ticket",
             "The query parameter ticket is missing. Call GET /api/v1/agent-sandboxes/<id>/work?ticket=<number>, such as ?ticket=1234.",
         )
-        named.consent.requireGiven(number)
+        named.consent.requireGiven(number, heldBySandbox = source.currentTicket(id) == number)
         val status = source.state(id, number)
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
@@ -390,7 +390,7 @@ class AgentSandboxController(
         val sandbox = namedSandbox(named.consent, id)
         if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
         val source = tickets ?: throw WorkOff()
-        named.consent.requireGiven(source.currentTicket(id) ?: throw WorkNotStarted())
+        named.consent.requireGiven(source.currentTicket(id) ?: throw WorkNotStarted(), heldBySandbox = true)
         val result = source.resultBytes(id)
         response.contentType = "application/json"
         response.outputStream.write(result)

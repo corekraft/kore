@@ -475,7 +475,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "CONSENT_REFUSED: the consent does not name the sandbox or its holder, the consent is stopped, the flag agent-runtime.ticket-work-lanes is off, the caller is not a client that a consent names, the count file or the stop file of the consent cannot be read, or the ticket was not given under this consent.",
+            "description": "CONSENT_REFUSED: the consent does not name the sandbox or its holder, the consent is stopped, the flag agent-runtime.ticket-work-lanes is off, the caller is not a client that a consent names, the count file or the stop file of the consent cannot be read, or the ticket was not given under this consent, or the sandbox holds the ticket from outside the consent.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {

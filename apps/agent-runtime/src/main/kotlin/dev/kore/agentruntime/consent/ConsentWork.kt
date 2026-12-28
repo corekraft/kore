@@ -35,9 +35,11 @@ class ConsentWork(
 
     fun requireRunning() = ledger.requireRunning()
 
-    fun requireGiven(ticket: Int) {
+    fun requireGiven(ticket: Int, heldBySandbox: Boolean = false) {
         ledger.requireRunning()
-        if (!ledger.holds(ticket)) throw TicketNotGivenUnderConsent(consent.number, ticket)
+        if (ledger.holds(ticket)) return
+        if (heldBySandbox) throw TicketHeldOutsideConsent(consent.number, ticket)
+        throw TicketNotGivenUnderConsent(consent.number, ticket)
     }
 
     fun stop(number: Int) {

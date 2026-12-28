@@ -25,6 +25,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.HexFormat
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.http.MediaType
@@ -64,6 +66,10 @@ private class ConsentClock(var now: Instant) : Clock() {
 private class Gives(private val labels: List<String> = listOf(QUEUE)) : TicketWork {
     val given = mutableSetOf<Int>()
     private var current: Int? = null
+
+    fun holdOutsideConsent(ticket: Int) {
+        current = ticket
+    }
 
     override fun call(
         sandbox: String,
@@ -287,6 +293,21 @@ class AgentSandboxConsentTest {
                             "Send only the fields ticket and sha256, such as {\"ticket\": 1234, \"sha256\": \"<64 lower-case hex characters>\"}.",
                     ),
                 )
+        }
+    }
+
+    @Test
+    fun `the client reads the state of a ticket that the sandbox holds from outside the consent, and the refusal names a step that can work`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        val gives = Gives()
+        gives.holdOutsideConsent(1234)
+        withRealm(person = person, ticketFlags = consentOn, tickets = gives, consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+
+            val body = state(clientToken(), id, 1234).refusedByConsent().andReturn().response.contentAsString
+
+            assertTrue(body.contains("take its result or close it"), "The refusal names no step that can work: $body")
+            assertFalse(body.contains("Give the ticket under the consent first"), "The refusal repeats the give that is refused: $body")
         }
     }
 

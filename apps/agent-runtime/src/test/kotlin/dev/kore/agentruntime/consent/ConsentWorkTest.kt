@@ -231,4 +231,15 @@ class ConsentWorkTest {
         consent.requireGiven(1234)
         assertThrows(TicketNotGivenUnderConsent::class.java) { consent.requireGiven(1235) }
     }
+
+    @Test
+    fun `refuses a read of a ticket that the sandbox holds from outside the consent, with a step that can work`() {
+        val consent = work(directory)
+
+        val failure = assertThrows(TicketHeldOutsideConsent::class.java) { consent.requireGiven(1235, heldBySandbox = true) }
+
+        val message = checkNotNull(failure.message)
+        assertTrue(message.contains("take its result or close it"), "The message names no step that can work: $message")
+        assertFalse(message.contains("Give the ticket under the consent first"), "The message repeats the give that is refused: $message")
+    }
 }
