@@ -226,6 +226,7 @@ test("the frontend gets no registration variable and no registration volume", as
   const frontendText = JSON.stringify(frontendDeployment(docs));
   expect(frontendText).not.toContain("UNDERCURRENT_REGISTRATION_");
   expect(frontendText).not.toContain("registration-token");
+  expect(frontendText).not.toContain("registration-ca");
 });
 
 test("without serviceIdentity, the registration token belongs to the namespace's default ServiceAccount, since the pod names no account", async () => {
