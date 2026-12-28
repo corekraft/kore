@@ -237,7 +237,7 @@ class ConsentCountTest {
             "6" to ConsentConfig(
                 consentNumber = "6",
                 clientIds = listOf("client-a"),
-                highest = 25,
+                highest = 2,
                 endTime = Instant.parse("2026-12-28T00:00:00Z"),
                 startTime = Instant.parse("2026-12-27T00:00:00Z")
             )
@@ -263,6 +263,24 @@ class ConsentCountTest {
             time = time
         )
         assertThat(result2).isInstanceOf(ConsentCheckResult.AlreadyCounted::class.java)
+
+        val result3 = count.checkAllowed(
+            consentNumber = "6",
+            clientId = "client-a",
+            requestId = "req-2",
+            ticketNumber = 124,
+            time = time
+        )
+        assertThat(result3).isInstanceOf(ConsentCheckResult.Allowed::class.java)
+
+        val result4 = count.checkAllowed(
+            consentNumber = "6",
+            clientId = "client-a",
+            requestId = "req-3",
+            ticketNumber = 125,
+            time = time
+        )
+        assertThat(result4).isInstanceOf(ConsentCheckResult.CountExceeded::class.java)
     }
 
     @Test
@@ -272,7 +290,7 @@ class ConsentCountTest {
             "7" to ConsentConfig(
                 consentNumber = "7",
                 clientIds = listOf("client-a"),
-                highest = 25,
+                highest = 2,
                 endTime = Instant.parse("2026-12-28T00:00:00Z"),
                 startTime = Instant.parse("2026-12-27T00:00:00Z")
             )
@@ -298,6 +316,24 @@ class ConsentCountTest {
             time = time
         )
         assertThat(result2).isInstanceOf(ConsentCheckResult.RequestIdReused::class.java)
+
+        val result3 = count.checkAllowed(
+            consentNumber = "7",
+            clientId = "client-a",
+            requestId = "req-2",
+            ticketNumber = 124,
+            time = time
+        )
+        assertThat(result3).isInstanceOf(ConsentCheckResult.Allowed::class.java)
+
+        val result4 = count.checkAllowed(
+            consentNumber = "7",
+            clientId = "client-a",
+            requestId = "req-3",
+            ticketNumber = 125,
+            time = time
+        )
+        assertThat(result4).isInstanceOf(ConsentCheckResult.CountExceeded::class.java)
     }
 
     @Test
@@ -433,6 +469,85 @@ class ConsentCountTest {
     }
 
     @Test
+    fun `refuses when consent has not started and counts nothing`() {
+        val store = ConsentCountMemoryStore()
+        val config = mapOf(
+            "13" to ConsentConfig(
+                consentNumber = "13",
+                clientIds = listOf("client-a"),
+                highest = 10,
+                endTime = Instant.parse("2026-12-28T00:00:00Z"),
+                startTime = Instant.parse("2026-12-27T00:00:00Z")
+            )
+        )
+        val count = ConsentCount(store, config)
+
+        val time = Instant.parse("2026-12-26T12:00:00Z")
+
+        val result = count.checkAllowed(
+            consentNumber = "13",
+            clientId = "client-a",
+            requestId = "req-1",
+            ticketNumber = 1,
+            time = time
+        )
+        assertThat(result).isInstanceOf(ConsentCheckResult.NotStarted::class.java)
+
+        val stored = store.checkAndIncrement("13", "client-a", "req-2", 2, 10)
+        assertThat(stored).isEqualTo(StoreCheckResult.Allowed)
+    }
+
+    @Test
+    fun `refuses when consent end time has passed and counts nothing`() {
+        val store = ConsentCountMemoryStore()
+        val config = mapOf(
+            "14" to ConsentConfig(
+                consentNumber = "14",
+                clientIds = listOf("client-a"),
+                highest = 10,
+                endTime = Instant.parse("2026-12-28T00:00:00Z"),
+                startTime = Instant.parse("2026-12-27T00:00:00Z")
+            )
+        )
+        val count = ConsentCount(store, config)
+
+        val time = Instant.parse("2026-12-28T00:00:00Z")
+
+        val result = count.checkAllowed(
+            consentNumber = "14",
+            clientId = "client-a",
+            requestId = "req-1",
+            ticketNumber = 1,
+            time = time
+        )
+        assertThat(result).isInstanceOf(ConsentCheckResult.EndTimePassed::class.java)
+
+        val stored = store.checkAndIncrement("14", "client-a", "req-2", 2, 10)
+        assertThat(stored).isEqualTo(StoreCheckResult.Allowed)
+    }
+
+    @Test
+    fun `refuses when consent does not exist and counts nothing`() {
+        val store = ConsentCountMemoryStore()
+        val config = emptyMap<String, ConsentConfig>()
+        val count = ConsentCount(store, config)
+
+        val time = Instant.parse("2026-12-27T12:00:00Z")
+
+        val result = count.checkAllowed(
+            consentNumber = "99",
+            clientId = "client-a",
+            requestId = "req-1",
+            ticketNumber = 1,
+            time = time
+        )
+        assertThat(result).isInstanceOf(ConsentCheckResult.NoConsent::class.java)
+
+        val stored = store.checkAndIncrement("99", "client-a", "req-2", 2, 10)
+        assertThat(stored).isEqualTo(StoreCheckResult.Allowed)
+    }
+
+    @Test
     fun `config reader rejects consent over 7 days`() {
         val file = File.createTempFile("test", ".json")
         file.deleteOnExit()
@@ -560,7 +675,8 @@ class ConsentCountTest {
             store.stop("1")
             assertThat(false).withFailMessage("Expected IllegalStateException to be thrown").isTrue()
         } catch (e: IllegalStateException) {
-            assertThat(e.message).contains("Lanes did not record the stop")
+            assertThat(e.message).contains("Lanes has no durable store yet")
+            assertThat(e.message).contains("agent-runtime")
         }
     }
 }

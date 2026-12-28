@@ -1,8 +1,12 @@
 package dev.kore.lanes.consent
 
+import com.fasterxml.jackson.core.JsonParseException
+import com.fasterxml.jackson.databind.JsonMappingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.io.File
+import java.io.FileNotFoundException
 import java.time.Instant
+import java.time.format.DateTimeParseException
 
 object ConsentConfigReader {
     private val objectMapper = ObjectMapper()
@@ -14,8 +18,16 @@ object ConsentConfigReader {
                 return emptyMap()
             }
 
-            val jsonMap = objectMapper.readValue(file, Map::class.java) as? Map<String, Any>
-                ?: return emptyMap()
+            val jsonMap = try {
+                objectMapper.readValue(file, Map::class.java) as? Map<String, Any>
+                    ?: return emptyMap()
+            } catch (e: JsonParseException) {
+                System.err.println("Failed to parse consent config file at $filePath: ${e.message}")
+                return emptyMap()
+            } catch (e: JsonMappingException) {
+                System.err.println("Failed to map consent config file at $filePath: ${e.message}")
+                return emptyMap()
+            }
 
             val result = mutableMapOf<String, ConsentConfig>()
             for ((number, value) in jsonMap) {
@@ -27,6 +39,7 @@ object ConsentConfigReader {
                 val endTimeStr = configData["endTime"] as? String ?: continue
 
                 if (highest > 25 || highest < 1) {
+                    System.err.println("Consent $number has invalid highest value: $highest (must be between 1 and 25)")
                     continue
                 }
 
@@ -35,6 +48,7 @@ object ConsentConfigReader {
                     val endTime = Instant.parse(endTimeStr)
 
                     if (!isConsentValid(startTime, endTime)) {
+                        System.err.println("Consent $number has invalid time range: start=$startTimeStr, end=$endTimeStr (exceeds 7 days)")
                         continue
                     }
 
@@ -45,13 +59,18 @@ object ConsentConfigReader {
                         startTime = startTime,
                         endTime = endTime
                     )
-                } catch (e: Exception) {
+                } catch (e: DateTimeParseException) {
+                    System.err.println("Consent $number has invalid time format: ${e.message}")
                     continue
                 }
             }
 
             result
+        } catch (e: FileNotFoundException) {
+            System.err.println("Consent config file not found at $filePath: ${e.message}")
+            emptyMap()
         } catch (e: Exception) {
+            System.err.println("Error reading consent config file at $filePath: ${e.message}")
             emptyMap()
         }
     }
