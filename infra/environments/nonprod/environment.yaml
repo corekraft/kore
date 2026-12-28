@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "environment-records-stage": false,
       "agent-runtime-images": false,
       "secret-reference-kind": false,
       "egress-credential-provider": false,
@@ -75,6 +76,7 @@
       "canary-prober": false,
       "agent-runtime-service": true,
       "agent-sandbox-runtime-classes": false,
+      "image-digest-check": false,
       "agent-substrate": true,
       "agent-runtime-operator-client": true,
       "agent-runtime-owner-client": true,

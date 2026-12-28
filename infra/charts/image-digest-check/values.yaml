@@ -1,0 +1,12 @@
+enabled: false
+namespace: kore-image-check
+schedule: "*/15 * * * *"
+kubectlImage: cgr.dev/chainguard/kubectl@sha256:3562a8854a81a77e39eb34cd87106345d1122432f88d74ea2dd4c9595883c033
+checks:
+  - name: opa-envoy
+    namespace: opa-system
+    selector: app.kubernetes.io/name=opa-authorizer
+    container: opa
+    digest: sha256:16218464017553a5152c619cf8605b6b8bb1c01612918fa6dba44b571c8de4c7
+    source: infra/catalog/approved-images.yaml
+    entry: opa-envoy

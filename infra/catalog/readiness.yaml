@@ -241,6 +241,12 @@
         "components": ["kore-signin-test-user"]
       },
       {
+        "name": "image-digest-check",
+        "step": 11,
+        "capability": "shared-configuration",
+        "components": ["kore-image-digest-check"]
+      },
+      {
         "name": "agent-runtime-service",
         "step": 11,
         "capability": "controller",
