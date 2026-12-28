@@ -255,6 +255,7 @@ class ClaimsContractTest {
         val ERROR_CODES = listOf(
             "unauthorized", "forbidden", "bad-request", "claim-not-found",
             "leaf-already-claimed", "claim-already-ended", "leaf-not-eligible",
+            "request-id-reused", "no-durable-store",
             "not-enabled", "credential-absent", "github-unavailable",
         )
         val ELIGIBILITY_REASONS = listOf(
