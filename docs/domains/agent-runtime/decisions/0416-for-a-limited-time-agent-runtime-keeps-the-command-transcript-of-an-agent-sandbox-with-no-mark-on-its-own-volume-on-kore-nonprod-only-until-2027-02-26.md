@@ -86,3 +86,9 @@ The flag is off at the merge. Each stage needs the stage before it.
 2. Stage 2, kore-local proof. Turn the flag on in kore-local. Record one run that shows an agent sandbox with no mark answers a command. The run also shows that the operator client reads its transcript.
 3. Stage 3, kore-nonprod. Turn the flag on in kore-nonprod only after the record holds the stage 2 run.
 4. Stage 4, kore-nonprod proof. Record a run on kore-nonprod that shows the same as stage 2.
+
+## Dated change: 2026-12-28
+
+From 2026-12-28 the exception also covers the standing kore-local environment, not only the proof run there. On kore-local it uses made-up data only, and a stand-in replaces Claude only. The end date stays 2027-02-26. All other rules of this record stay as written.
+
+The change that adds the volume names the claim and the release that owns it. The claim is `agent-runtime-transcripts`, and the release is `kore-agent-runtime`. The claim stays when the pod or the release goes.
