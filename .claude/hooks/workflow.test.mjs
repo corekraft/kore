@@ -473,15 +473,18 @@ test("check.yml runs the fast set and the scans only", () => {
   );
   const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
   assert.deepEqual(runs, [
+    "bash .github/scripts/resolve-check-range.sh",
     ...installSteps,
     'mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"',
     "mise run lint:comments",
     "mise run lint:yaml-flow",
     "mise run lint:yaml-scalars",
+    "bash .github/scripts/resolve-check-range.sh",
     "mise run scan",
     "npm ci --prefix tools/kore",
     "mise run test-integration-scanner-options",
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
+    "bash .github/scripts/resolve-check-range.sh",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "npm exec -- playwright-core install chromium-headless-shell",
     "npm run test:layout",
@@ -533,8 +536,8 @@ test("check.yml runs the type-aware lint of each changed package only when the t
     [
       "      - name: Type-aware lint of each changed package",
       "        env:",
-      "          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}",
-      "          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
+      "          BASE_SHA: ${{ steps.range.outputs.base }}",
+      "          HEAD_SHA: ${{ steps.range.outputs.head }}",
       "        run: |",
       '          on="$(node --input-type=module -e \'import { readTypeAwareLintInCi } from "./tools/kore/.husky/type-aware-lint-flag.mjs"; process.stdout.write(String(readTypeAwareLintInCi(process.cwd())))\')"',
       '          if [ "$on" != "true" ]; then',
@@ -578,9 +581,13 @@ test("full.yml is dispatch-only, so a pull request or a push never runs the full
   assert.doesNotMatch(full(), /^ {2}(?:push|pull_request|schedule):/m);
 });
 
-test("check needs fast and scan, and check.yml has no dispatch trigger, so a dispatch never posts a check", () => {
+test("a dispatch never posts a passing check on an ordinary branch", () => {
   assert.match(check(), checkNeeds);
-  assert.doesNotMatch(check(), /workflow_dispatch/);
+  assert.match(check(), /^on:\n[\s\S]*?\n {2}workflow_dispatch:\n/m);
+  assert.match(
+    check(),
+    /^ {6}- name: Refuse a dispatch on a branch that check does not run on\n {8}env:\n {10}EVENT_NAME: \$\{\{ github\.event_name \}\}\n {10}REF_NAME: \$\{\{ github\.ref_name \}\}\n {10}DEFAULT_BRANCH: main\n {10}RELEASE_BRANCH: release-please--branches--main\n {8}run: \|\n/m,
+  );
 });
 
 test("the barrel-rule test runs in the PR check, and check waits for it, when a PR changes a directory under src", () => {
@@ -842,6 +849,7 @@ function changeOutputs(file, job, paths) {
         env: {
           ...gitEnvironment,
           EVENT_NAME: "pull_request",
+          RANGE: "true",
           BASE_SHA: base,
           HEAD_SHA: head,
           GITHUB_OUTPUT: output,
@@ -3206,6 +3214,7 @@ test("each release job that all commits share a group for keeps the pending requ
   for (const [name, group] of [
     ["release-please", "release-please"],
     ["guard", "release-tag-guard"],
+    ["release-checks", "release-checks"],
   ]) {
     const block = jobText(name).match(/^ {4}concurrency:\n((?: {6}.*\n)+)/m)[1];
     assert.equal(
