@@ -297,3 +297,32 @@ describe("signingKeysFor", () => {
     await expect(failure).rejects.not.toThrow("answer-body-marker");
   });
 });
+
+describe("signingKeysFor, when a second read fails", () => {
+  test("logs a failed second read once, with the address, and keeps serving the last good keys", async () => {
+    let clock = 0;
+    const deps = depsWith({
+      now: () => clock,
+      fetch: vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ keys: [{ kid: "kid-first", kty: "RSA" }] }),
+          ),
+        )
+        .mockResolvedValueOnce(new Response("unavailable", { status: 503 })),
+    });
+    const keys = signingKeysFor(jwksUrl, deps);
+    await keys();
+    clock = 31 * 1000;
+    const served = await keys("kid-unknown-to-cache");
+    expect(served).toEqual([{ kid: "kid-first", kty: "RSA" }]);
+    expect(deps.log).toHaveBeenCalledTimes(1);
+    const line = String(vi.mocked(deps.log).mock.calls[0]?.[0]);
+    expect(line).toMatch(/The second read of the Keycloak keys failed\./);
+    expect(line).toContain(jwksUrl);
+    expect(line).toMatch(/The keys of the last good read stay in use\./);
+    expect(line).not.toContain("kid-unknown-to-cache");
+    expect(line).not.toContain(serviceToken);
+  });
+});
