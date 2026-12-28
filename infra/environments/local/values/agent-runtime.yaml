@@ -1,7 +1,7 @@
 {
   "service":
     {
-      "image": "ghcr.io/corekraft/agent-runtime/service@sha256:ca1a40d853635f3e8cf24561c0e66b199971f9ecb977fd84bb6e1ef21d37e9b4"
+      "image": "ghcr.io/corekraft/agent-runtime/service@sha256:0e539ed037fe6a4cedaa5d70506a0d3e1a2b8092336a4d9fbfaa115dd45d8816"
     },
   "tls": { "issuer": "kore-local-ca" }
 }
