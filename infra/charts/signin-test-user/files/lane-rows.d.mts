@@ -9,4 +9,6 @@ export interface LaneCheckInput {
   readonly now: Date;
 }
 
+export class LaneCheckError extends Error {}
+
 export function checkLanes(input: LaneCheckInput): LaneCheckResult;

@@ -112,9 +112,27 @@ describe("the lane check: the rows it needs", () => {
       now: NOW,
     });
     expect(result.passed).toBe(false);
-    expect(result.lines).toContain("identity state=missing age=unknown FAIL");
+    expect(result.lines).toContainEqual(
+      expect.stringMatching(/^identity state=missing age=unknown FAIL\b/),
+    );
     expect(result.lines.filter((line) => line.endsWith(" PASS"))).toHaveLength(
       5,
+    );
+  });
+});
+
+describe("the lane check: the fix for a missing row", () => {
+  it("tells the operator the fix for a missing row, on the same line as its FAIL", () => {
+    const rows = rowsAgo(5).filter(
+      (row) => (row as { name: string }).name !== "identity",
+    );
+    const result = checkLanes({
+      snapshotText: snapshotOf(rows),
+      names: NAMES,
+      now: NOW,
+    });
+    expect(result.lines).toContain(
+      "identity state=missing age=unknown FAIL. To fix: the cockpit answer holds no row for identity; make that lane post to the cockpit, then run the check again.",
     );
   });
 
@@ -195,6 +213,21 @@ describe("the lane check: an answer it cannot read", () => {
       "The lane identity has no readable asOf. Every lane in the cockpit answer must hold asOf, a UTC time.",
     );
   });
+});
+
+describe("the lane check: a row it cannot read", () => {
+  it("tells the operator to have the cockpit write asOf, for a row that has no readable asOf", () => {
+    const rows = [{ name: "identity", blockers: [] }];
+    expect(() =>
+      checkLanes({
+        snapshotText: snapshotOf(rows),
+        names: ["identity"],
+        now: NOW,
+      }),
+    ).toThrow(
+      "To fix: have the cockpit write asOf for identity, then run the check again.",
+    );
+  });
 
   it("refuses a row whose asOf is later than the clock of the check", () => {
     const rows = [
@@ -220,6 +253,19 @@ describe("the lane check: an answer it cannot read", () => {
       checkLanes({ snapshotText: snapshotOf([]), names: [], now: NOW }),
     ).toThrow(
       "No lane names were given. Set lanes in the chart values to the six lane names.",
+    );
+  });
+
+  it("tells the operator to have the cockpit write blockers, for a row that has no readable blockers list", () => {
+    const rows = [{ name: "identity", asOf: postedMinutesAgo(5) }];
+    expect(() =>
+      checkLanes({
+        snapshotText: snapshotOf(rows),
+        names: ["identity"],
+        now: NOW,
+      }),
+    ).toThrow(
+      "To fix: have the cockpit write blockers for identity, an empty list when it has none, then run the check again.",
     );
   });
 
