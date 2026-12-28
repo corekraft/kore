@@ -96,6 +96,18 @@
         "criteria": ["a live run on kore-nonprod shows the lanes page of a product"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "lanes-lane-records",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod stores and reads the brief and state of a lane"],
+        "soakHours": 24
+      }
     }
   ]
 }

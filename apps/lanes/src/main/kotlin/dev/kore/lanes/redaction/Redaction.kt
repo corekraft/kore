@@ -8,13 +8,15 @@ private val tokenShapes =
         Regex("github_pat_\\S{20,}"),
         Regex("Bearer \\S{20,}"),
         Regex("[0-9a-fA-F]{32,}"),
+        Regex("-----BEGIN [A-Z ]+ PRIVATE KEY-----"),
     )
 
 private val privatePathPrefixes = listOf("/home/", "/Users/", "~/")
 
 fun refusal(text: String): String? =
     when {
-        tokenShapes.any { it.containsMatchIn(text) } -> "token-shape"
+        Regex("-----BEGIN [A-Z ]+ PRIVATE KEY-----").containsMatchIn(text) -> "private-key"
+        tokenShapes.dropLast(1).any { it.containsMatchIn(text) } -> "token-shape"
         privatePathPrefixes.any { text.contains(it) } -> "private-path"
         else -> null
     }
