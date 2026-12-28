@@ -53,11 +53,13 @@ class RegistrationKeys(host: String = "127.0.0.1", port: Int = 0) : AutoCloseabl
         return token.serialize()
     }
 
+    fun subjectEntry(): String = "$SUBJECT=${RegistrationFixture.product()}"
+
     fun settingsForOperator(): String =
         "Set these variables in Undercurrent for the registration token:\n" +
             "  UNDERCURRENT_REGISTRATION_ISSUER=$issuer\n" +
             "  UNDERCURRENT_REGISTRATION_JWKS=$keySetAddress\n" +
-            "  UNDERCURRENT_REGISTRATION_SUBJECTS=$SUBJECT\n" +
+            "  UNDERCURRENT_REGISTRATION_SUBJECTS=${subjectEntry()}\n" +
             "  The subject is the sub of the token.\n" +
             "  audience: $AUDIENCE\n" +
             "The key set is served only while this run lasts, and its key changes on every run."

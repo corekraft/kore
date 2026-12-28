@@ -1,4 +1,4 @@
-{{- if index (.Values.features | default dict) "agent-runtime-service" }}
+{{- if and (index (.Values.features | default dict) "agent-runtime-service") (not (index (.Values.features | default dict) "local-app-admission")) }}
 {{- $signers := .Values.trust.agentRuntimeMirrorSubjects }}
 {{- if not $signers }}
 {{- fail "trust.agentRuntimeMirrorSubjects must name the app image workflow that signed the agent-runtime service image while the flag agent-runtime-service is on. Set it in the values overlay of kore-image-policy, or turn the flag off." }}

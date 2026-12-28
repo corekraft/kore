@@ -218,7 +218,7 @@ class RegistrationKeySetTransportTest :
                                     RegistrationSettings(
                                         issuer = "https://issuer.example.test",
                                         keySetUrl = "http://127.0.0.1:9443/keys",
-                                        allowedSubjects = setOf("lanes"),
+                                        senders = RegistrationSenders.parse("lanes"),
                                         tokenFile = tokenFileWith(tokenValue).toString(),
                                     )
                                 )
@@ -239,7 +239,7 @@ class RegistrationKeySetTransportTest :
                                     RegistrationSettings(
                                         issuer = "https://issuer.example.test",
                                         keySetUrl = keySetAddress.toString(),
-                                        allowedSubjects = setOf("lanes"),
+                                        senders = RegistrationSenders.parse("lanes"),
                                         caFile =
                                             fileWith("not-a-ca", "not a certificate".toByteArray())
                                                 .toString(),
@@ -249,6 +249,27 @@ class RegistrationKeySetTransportTest :
                     }
                 accepted.shouldBeFalse()
                 logged shouldContain "UNDERCURRENT_REGISTRATION_CA_FILE"
+            }
+
+            it(
+                "refuses every request when a subjects entry is malformed, even with a CA file set"
+            ) {
+                var accepted = true
+                val logged =
+                    loggedBy("dev.kore.bff.registration.Settings") {
+                        accepted =
+                            registrationCredentialFrom(
+                                    RegistrationSettings(
+                                        issuer = "https://issuer.example.test",
+                                        keySetUrl = keySetAddress.toString(),
+                                        senders = RegistrationSenders.parse("lanes,lanes="),
+                                        caFile = clusterCaFixture().toString(),
+                                    )
+                                )
+                                .accepts("Bearer anything")
+                    }
+                accepted.shouldBeFalse()
+                logged shouldContain "UNDERCURRENT_REGISTRATION_SUBJECTS"
             }
         }
     })

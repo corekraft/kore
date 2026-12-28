@@ -44,7 +44,7 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
     private fun sameOpenClaim(leaf: Int, sandbox: String, role: Role): Claim? =
         list(ClaimFilter(open = true, leaf = leaf)).singleOrNull { it.sandbox == sandbox && it.role == role }
 
-    private fun byRequest(requestId: String): Claim? = select(" AND o.request_id = ?", requestId).singleOrNull()
+    fun byRequest(requestId: String): Claim? = select(" AND o.request_id = ?", requestId).singleOrNull()
 
     fun end(key: String, reason: EndReason): ClaimOutcome {
         requireFlagOn()
