@@ -232,6 +232,9 @@ export function runLinePorts(
       return reviewRunLine(branch.trim(), head.trim(), bundleCommit());
     },
     bundleSound: async (bundle, head): Promise<BundleCheck> => {
+      if (bundle === "none") {
+        return { sound: false };
+      }
       const base = await git(["merge-base", head, "origin/main"]);
       if (base.code !== 0) {
         return {

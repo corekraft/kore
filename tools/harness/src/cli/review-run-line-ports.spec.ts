@@ -81,6 +81,13 @@ describe("bundleSound says whether the bundle equals tools/harness at the merge 
     });
   });
 
+  it("answers no, with no git error and no git call, when the review ran from a bundle with no stamp", async () => {
+    await expect(ports().bundleSound("none", HEAD)).resolves.toEqual({
+      sound: false,
+    });
+    expect(runner.run).not.toHaveBeenCalled();
+  });
+
   it("names git's error, and diffs nothing, when git finds no merge base with main, such as a head not fetched", async () => {
     git.set(`merge-base ${HEAD} origin/main`, fail);
 
