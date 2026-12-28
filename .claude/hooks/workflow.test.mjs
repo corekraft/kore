@@ -581,13 +581,29 @@ test("full.yml is dispatch-only, so a pull request or a push never runs the full
   assert.doesNotMatch(full(), /^ {2}(?:push|pull_request|schedule):/m);
 });
 
+const REFUSES_DISPATCH_FIRST =
+  /^ {4}steps:\n {6}- name: Refuse a dispatch on a branch that check does not run on\n {8}env:\n {10}EVENT_NAME: \$\{\{ github\.event_name \}\}\n {10}REF_NAME: \$\{\{ github\.ref_name \}\}\n {10}DEFAULT_BRANCH: main\n {10}RELEASE_BRANCH: release-please--branches--main\n {8}run: \|\n {10}if \[ "\$EVENT_NAME" = workflow_dispatch \]/m;
+
+function jobBlocks(text) {
+  return text
+    .slice(text.indexOf("\njobs:\n"))
+    .split(/^(?= {2}[\w-]+:\n)/m)
+    .slice(1);
+}
+
 test("a dispatch never posts a passing check on an ordinary branch", () => {
   assert.match(check(), checkNeeds);
   assert.match(check(), /^on:\n[\s\S]*?\n {2}workflow_dispatch:\n/m);
-  assert.match(
-    check(),
-    /^ {6}- name: Refuse a dispatch on a branch that check does not run on\n {8}env:\n {10}EVENT_NAME: \$\{\{ github\.event_name \}\}\n {10}REF_NAME: \$\{\{ github\.ref_name \}\}\n {10}DEFAULT_BRANCH: main\n {10}RELEASE_BRANCH: release-please--branches--main\n {8}run: \|\n/m,
-  );
+  const blocks = jobBlocks(check());
+  assert.ok(blocks.length > 0, "check.yml has jobs");
+  for (const block of blocks) {
+    const job = block.match(/^ {2}([\w-]+):/)[1];
+    assert.match(
+      block,
+      REFUSES_DISPATCH_FIRST,
+      `check.yml job ${job} refuses a dispatch on an ordinary branch as its first step`,
+    );
+  }
 });
 
 test("the barrel-rule test runs in the PR check, and check waits for it, when a PR changes a directory under src", () => {

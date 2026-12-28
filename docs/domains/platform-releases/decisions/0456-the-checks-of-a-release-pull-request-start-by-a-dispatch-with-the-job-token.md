@@ -31,7 +31,7 @@ After release-please writes the open release pull request on `main`, the job `re
 
 Two limits apply to a dispatch on any other branch:
 
-1. `check.yml` runs on a dispatch only on `main` and on the release branch. On any other branch, the first step of its job `check` ends the job red and names the branch. The job is not skipped, because a skipped job counts as passing.
+1. `check.yml` runs on a dispatch only on `main` and on the release branch. On any other branch, the first step of each job of `check.yml` ends that job red and names the branch. No job is skipped, because a skipped job counts as passing.
 2. `integration.yml` on any other branch gives no range. It runs every job, as it did before this decision.
 
 The job holds `actions: write` and reads the job token. It uses no secret and no key. A GitHub App token or a personal token would add a secret, so neither is used.
@@ -44,6 +44,7 @@ Why a dispatch now posts a check: a dispatched run reports its check on the comm
 - A run that stopped early or failed on the same head does not start again. A person or owner-relay starts it again.
 - The full run and the merge gate stay as they are.
 - The job `release-checks` has its own concurrency group, so its runs queue and none is cancelled by a later job.
+- The command `harness queue release-checks` stays as the fallback for the job `release-checks`. Use it only when that job did not start the checks of the open release pull request, and no check, scan or integration check exists on its head yet. Otherwise the command refuses.
 
 ## Ways back
 

@@ -28,12 +28,14 @@ function workflow(file: string): Workflow {
   );
 }
 
-function guard(): Step {
-  const step = workflow("check.yml").jobs.check?.steps?.find(
+function guard(job: string): Step {
+  const step = workflow("check.yml").jobs[job]?.steps?.find(
     (s) => s.name === GUARD_NAME,
   );
   if (step === undefined) {
-    throw new Error(`check.yml has no step named "${GUARD_NAME}". Restore it.`);
+    throw new Error(
+      `check.yml job ${job} has no step named "${GUARD_NAME}". Restore it.`,
+    );
   }
   return step;
 }
@@ -51,20 +53,21 @@ function runInEmptyFolder(run: string, env: Record<string, string>) {
   }
 }
 
-function runGuard(event: string, branch: string) {
+function runGuard(job: string, event: string, branch: string) {
+  const step = guard(job);
   const literal = Object.fromEntries(
-    Object.entries(guard().env ?? {}).filter(([, value]) => !value.includes("${{")),
+    Object.entries(step.env ?? {}).filter(([, value]) => !value.includes("${{")),
   );
-  return runInEmptyFolder(guard().run ?? "", {
+  return runInEmptyFolder(step.run ?? "", {
     ...literal,
     EVENT_NAME: event,
     REF_NAME: branch,
   });
 }
 
-describe("the dispatch guard of the check job", () => {
+describe("the dispatch guard of check", () => {
   it("a dispatch on another branch ends red, and names the branch and the two branches check runs on", () => {
-    const run = runGuard("workflow_dispatch", "batch/x");
+    const run = runGuard("check", "workflow_dispatch", "batch/x");
     expect(run.status).toBe(1);
     expect(run.stderr).toContain("this dispatch is on batch/x");
     expect(run.stderr).toContain("main and on release-please--branches--main");
@@ -72,13 +75,13 @@ describe("the dispatch guard of the check job", () => {
 
   it("a dispatch on main and on the release branch passes, in a folder with no repository file", () => {
     for (const branch of ["main", "release-please--branches--main"]) {
-      expect(runGuard("workflow_dispatch", branch).status, branch).toBe(0);
+      expect(runGuard("check", "workflow_dispatch", branch).status, branch).toBe(0);
     }
   });
 
   it("a pull request or a push passes the guard on any branch", () => {
     for (const event of ["pull_request", "push"]) {
-      expect(runGuard(event, "batch/x").status, event).toBe(0);
+      expect(runGuard("check", event, "batch/x").status, event).toBe(0);
     }
   });
 
@@ -86,12 +89,41 @@ describe("the dispatch guard of the check job", () => {
     const job = workflow("check.yml").jobs.check;
     expect(job?.if).toBe("always()");
     expect(job?.steps?.[0]?.name).toBe(GUARD_NAME);
-    expect(guard().if).toBeUndefined();
+    expect(guard("check").if).toBeUndefined();
+  });
+
+  it("every job of check runs the guard as its first step, with no condition, and each refuses a dispatch on another branch", () => {
+    for (const [job, body] of Object.entries(workflow("check.yml").jobs)) {
+      expect(body.steps?.[0]?.name, `check job ${job}`).toBe(GUARD_NAME);
+      expect(guard(job).if, `check job ${job}`).toBeUndefined();
+      const run = runGuard(job, "workflow_dispatch", "batch/x");
+      expect(run.status, `check job ${job}`).toBe(1);
+      expect(run.stderr, `check job ${job}`).toContain(
+        "check runs on a dispatch only on main",
+      );
+    }
+  });
+
+  it("every job of check passes a dispatch on main and on the release branch, and a pull request on any branch", () => {
+    for (const job of Object.keys(workflow("check.yml").jobs)) {
+      for (const branch of ["main", "release-please--branches--main"]) {
+        expect(
+          runGuard(job, "workflow_dispatch", branch).status,
+          `check job ${job} on ${branch}`,
+        ).toBe(0);
+      }
+      expect(
+        runGuard(job, "pull_request", "batch/x").status,
+        `check job ${job} on a pull request`,
+      ).toBe(0);
+    }
   });
 
   it("the guard text reads no file of the repository", () => {
-    expect(guard().run).not.toMatch(/\.github\//);
-    expect(guard().run).not.toMatch(/^\s*bash /m);
+    for (const job of Object.keys(workflow("check.yml").jobs)) {
+      expect(guard(job).run, `check job ${job}`).not.toMatch(/\.github\//);
+      expect(guard(job).run, `check job ${job}`).not.toMatch(/^\s*bash /m);
+    }
   });
 
   it("a run text that reads a repository file fails in an empty folder", () => {

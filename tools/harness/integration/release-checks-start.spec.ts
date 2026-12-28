@@ -19,6 +19,8 @@ const BRANCH = "release-please--branches--main";
 const HEAD = "1".repeat(40);
 const OLD = "0".repeat(40);
 const FORK = "2".repeat(40);
+const OWN_REPO = { full_name: "corekraft/kore" };
+const FORK_REPO = { full_name: "someone/kore" };
 
 const FAKE_GH = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$FAKE_LOG"
@@ -80,8 +82,8 @@ describe("the release checks start script", () => {
     const run = start({
       FAKE_OLD_RUNS: JSON.stringify({
         workflow_runs: [
-          { id: 11, head_sha: OLD },
-          { id: 12, head_sha: HEAD },
+          { id: 11, head_sha: OLD, head_repository: OWN_REPO },
+          { id: 12, head_sha: HEAD, head_repository: OWN_REPO },
         ],
       }),
     });
@@ -94,7 +96,7 @@ describe("the release checks start script", () => {
     const run = start({
       FAKE_CANCEL_FAILS: "1",
       FAKE_OLD_RUNS: JSON.stringify({
-        workflow_runs: [{ id: 11, head_sha: OLD }],
+        workflow_runs: [{ id: 11, head_sha: OLD, head_repository: OWN_REPO }],
       }),
     });
     expect(run.status, run.stderr).toBe(0);
@@ -119,33 +121,65 @@ describe("the release checks start script", () => {
     expect(run.calls.some((c) => c.startsWith("workflow run"))).toBe(false);
   });
 
-  it("refuses two open release pull requests and names the one to close", () => {
+  it("refuses two open release pull requests, prints the number of each, and starts and cancels nothing", () => {
     const run = start({
       FAKE_PRS: JSON.stringify([
-        { headRefOid: HEAD, isCrossRepository: false },
-        { headRefOid: OLD, isCrossRepository: false },
+        {
+          number: 3801,
+          title: "chore(main): release 1.2.0",
+          url: "https://github.com/corekraft/kore/pull/3801",
+          headRefOid: HEAD,
+          isCrossRepository: false,
+        },
+        {
+          number: 3802,
+          title: "chore(main): release 1.2.1",
+          url: "https://github.com/corekraft/kore/pull/3802",
+          headRefOid: OLD,
+          isCrossRepository: false,
+        },
       ]),
+      FAKE_OLD_RUNS: JSON.stringify({
+        workflow_runs: [{ id: 11, head_sha: OLD, head_repository: OWN_REPO }],
+      }),
     });
     expect(run.status).toBe(1);
+    expect(run.stderr).toContain("#3801");
+    expect(run.stderr).toContain("#3802");
     expect(run.stderr).toContain("release-please keeps one");
     expect(run.stderr).toContain("Close the extra ones");
+    expect(run.calls.some((c) => c.startsWith("workflow run"))).toBe(false);
+    expect(run.calls.some((c) => c.startsWith("run cancel"))).toBe(false);
   });
-
 });
 
 describe("the release checks start script cancels each older run", () => {
-  it("a cancel reads nothing from the list of older runs, so every older run is cancelled", () => {
+  it("a cancel reads nothing from the list of older runs, so every older run of this repository is cancelled", () => {
     const run = start({
       FAKE_OLD_RUNS: JSON.stringify({
         workflow_runs: [
-          { id: 11, head_sha: OLD },
-          { id: 12, head_sha: OLD },
+          { id: 11, head_sha: OLD, head_repository: OWN_REPO },
+          { id: 12, head_sha: OLD, head_repository: OWN_REPO },
         ],
       }),
     });
     expect(run.status, run.stderr).toBe(0);
     expect(run.calls).toContain("run cancel 11");
     expect(run.calls).toContain("run cancel 12");
+  });
+
+  it("keeps a fork run of the same branch name, and cancels only the older runs of this repository", () => {
+    const run = start({
+      FAKE_OLD_RUNS: JSON.stringify({
+        workflow_runs: [
+          { id: 11, head_sha: OLD, head_repository: OWN_REPO },
+          { id: 13, head_sha: OLD, head_repository: FORK_REPO },
+        ],
+      }),
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.calls).toContain("run cancel 11");
+    expect(run.calls).not.toContain("run cancel 13");
   });
 });
 
