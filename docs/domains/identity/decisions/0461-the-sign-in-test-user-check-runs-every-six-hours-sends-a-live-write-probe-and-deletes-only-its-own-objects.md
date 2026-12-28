@@ -26,7 +26,7 @@ The chart makes four choices.
 
 ## Reasons
 
-Choice 1. The decision on issue 9229 of 2026-12-27 sets the schedule at six hours. A check older than 24 hours counts as not checked, so six hours stays inside that limit.
+Choice 1. The decision on [A temporary sign-in user checks the signed-in pages and changes nothing](https://github.com/corekraft/kore/issues/9229) of 2026-12-27 sets the schedule at six hours. A check older than 24 hours counts as not checked, so six hours stays inside that limit.
 
 Each run makes a user. Fewer runs make fewer collisions with the Sync hook, which uses the same user name. Fewer runs do not remove that risk. The policy Forbid stops a scheduled run from starting while another runs, because two runs would make and delete the same User.
 
@@ -34,9 +34,9 @@ Choice 2. A rollout proves what it brings. The sign-in works, and the service re
 
 Whether the six lanes posted is a different question. Only lane sessions post those rows. So the Sync hook checks the sign-in and the refusal. The scheduled run reads the lane rows.
 
-Choice 3. The run passes when the service refuses the write. Issue 9229 requires that a write from the session of this user gets a refusal in that run.
+Choice 3. The run passes when the service refuses the write. The requirement comes from [A temporary sign-in user checks the signed-in pages and changes nothing](https://github.com/corekraft/kore/issues/9229). It states that a write from the session of this user gets a refusal in that run.
 
-Choice 4. Issue 9229 requires that one run makes the user, signs in, reads, and removes the user. It also requires that the cluster holds no User after the run. The check stops when another sign-in check still holds the test User or its password Secret. Then this run deletes nothing.
+Choice 4. [A temporary sign-in user checks the signed-in pages and changes nothing](https://github.com/corekraft/kore/issues/9229) requires that one run makes the user, signs in, reads, and removes the user. It also requires that the cluster holds no User after the run. The check stops when another sign-in check still holds the test User or its password Secret. Then this run deletes nothing.
 
 ## Consequences
 
