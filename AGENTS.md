@@ -33,6 +33,7 @@ Rules for working in this repository. Before a change, read the section index ea
   - [The backup write key is a recorded exception to secrets living only in the store](docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
   - [The secret of the lane client may sit on the agent runner host until 2027-01-31](docs/domains/identity/decisions/0431-the-secret-of-the-lane-client-may-sit-on-the-agent-runner-host-until-2027-01-31.md) names its client secret as a recorded exception to secrets living only in the store
   - [The T3 Code home on kore-agent-runner is a recorded exception to secrets living only in the store](docs/domains/agent-runtime/decisions/0464-the-t3-code-home-on-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+  - [The model gateway key of pi may sit on the agent runner host until 2027-01-31](docs/domains/secrets/decisions/0465-the-model-gateway-key-of-pi-may-sit-on-the-agent-runner-host-until-2027-01-31.md) names its key as a recorded exception to secrets living only in the store
 
   Any other plaintext secret on disk, and any other identity on the box, is a violation.
 

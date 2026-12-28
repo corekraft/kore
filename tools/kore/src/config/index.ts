@@ -74,11 +74,9 @@ export {
   auditEvidence,
   evaluateAudit,
   policyPromotionErrors,
-} from "./policy-promotion.js";
-export type {
-  AuditEvidence,
-  AuditReport,
-  PromotionRecord,
+  type AuditEvidence,
+  type AuditReport,
+  type PromotionRecord,
 } from "./policy-promotion.js";
 export { internalDomain, internalGateway } from "./gateways.js";
 export { externalGatewaySuborgRoutesErrors } from "./gateways-suborg-routes.js";
@@ -151,6 +149,7 @@ export {
   appDeliveryFlag,
   appImageGhcrPullFlag,
   appImageTrustFlag,
+  applicationAdmissionDenyFlag,
   autoscalingFlag,
   backupRequestHookFlag,
   databaseBackupsFlag,

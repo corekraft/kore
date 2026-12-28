@@ -56,6 +56,7 @@ are:
 - [The backup write key is a recorded exception to secrets living only in the store](../../domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 - [The secret of the lane client may sit on the agent runner host until 2027-01-31](../../domains/identity/decisions/0431-the-secret-of-the-lane-client-may-sit-on-the-agent-runner-host-until-2027-01-31.md) names its client secret as a recorded exception to secrets living only in the store
 - [The T3 Code home on kore-agent-runner is a recorded exception to secrets living only in the store](../../domains/agent-runtime/decisions/0464-the-t3-code-home-on-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+- [The model gateway key of pi may sit on the agent runner host until 2027-01-31](../../domains/secrets/decisions/0465-the-model-gateway-key-of-pi-may-sit-on-the-agent-runner-host-until-2027-01-31.md) names its key as a recorded exception to secrets living only in the store
 
 _Enforced: `secret-path`, `sops-plaintext`._
 
