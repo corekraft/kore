@@ -32,6 +32,7 @@ data class ProviderSettings(
         const val OPENBAO_TIMEOUT_SECONDS = "KORE_CREDENTIAL_PROVIDER_OPENBAO_TIMEOUT_SECONDS"
 
         private const val OPENBAO_EXAMPLE = "https://openbao.kore-credential-provider.svc:8200"
+        private const val MAX_OPENBAO_TIMEOUT_SECONDS = 3L
         private const val DEFAULT_PORT = 8443
         private const val DEFAULT_CLIENT_SPIFFE_ID = "spiffe://cluster.local/ns/ate-system/sa/atenet-egress"
 
@@ -80,8 +81,9 @@ data class ProviderSettings(
 
         private fun timeoutSecondsOf(text: String): Long {
             val seconds = text.toLongOrNull()
-            require(seconds != null && seconds > 0) {
-                "$OPENBAO_TIMEOUT_SECONDS is \"$text\". Set it to a whole number of seconds above 0."
+            require(seconds != null && seconds in 1L..MAX_OPENBAO_TIMEOUT_SECONDS) {
+                "$OPENBAO_TIMEOUT_SECONDS is \"$text\". Set it to a whole number of seconds from 1 to $MAX_OPENBAO_TIMEOUT_SECONDS, " +
+                    "which is below the 3.5-second limit of one fetch."
             }
             return seconds
         }
@@ -90,13 +92,16 @@ data class ProviderSettings(
             val address = try {
                 URI.create(text)
             } catch (malformed: IllegalArgumentException) {
-                throw IllegalArgumentException("$OPENBAO_ADDRESS is \"$text\", which is not an address. Set it to the address of OpenBao, such as $OPENBAO_EXAMPLE.")
+                throw IllegalArgumentException("$OPENBAO_ADDRESS is not an address that parses. Set it to the address of OpenBao, such as $OPENBAO_EXAMPLE.")
             }
             require(address.scheme in setOf("http", "https") && address.host != null) {
-                "$OPENBAO_ADDRESS is \"$text\", which has no http or https scheme and host. Set it to the address of OpenBao, such as $OPENBAO_EXAMPLE."
+                "$OPENBAO_ADDRESS has no http or https scheme and host. Set it to the address of OpenBao, such as $OPENBAO_EXAMPLE."
+            }
+            require(address.rawUserInfo == null) {
+                "$OPENBAO_ADDRESS holds user information before the host. Set it to the address of OpenBao with no user part, such as $OPENBAO_EXAMPLE."
             }
             require(address.scheme == "https" || allowHttp) {
-                "$OPENBAO_ADDRESS is \"$text\", which is plain http, so the token would cross the network unencrypted. " +
+                "$OPENBAO_ADDRESS is plain http, so the token would cross the network unencrypted. " +
                     "Set it to an https address, or set $OPENBAO_ALLOW_HTTP to true to choose plain http on purpose."
             }
             return address

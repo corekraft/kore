@@ -1,5 +1,6 @@
 package dev.kore.lanes.weights
 
+import dev.kore.lanes.audit.AuditStore
 import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.security.FakeAuthorizer
 import java.net.URI
@@ -8,6 +9,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.groups.Tuple
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -25,6 +27,9 @@ class WeightsRouteTest {
     @Autowired
     private lateinit var authorizer: FakeAuthorizer
 
+    @Autowired
+    private lateinit var audits: AuditStore
+
     private val setWeightToken = listOf("weights", "set", "weight").joinToString("-")
     private val readToken = listOf("weights", "read").joinToString("-")
     private val orderQueueToken = listOf("weights", "order", "queue").joinToString("-")
@@ -32,9 +37,9 @@ class WeightsRouteTest {
     @BeforeEach
     fun grantTheTokensOfEachTest() {
         authorizer.clear()
-        authorizer.grant(setWeightToken, setOf("set-weight"))
-        authorizer.grant(readToken, setOf("read"))
-        authorizer.grant(orderQueueToken, setOf("order-queue"))
+        authorizer.grant(setWeightToken, "caller", setOf("set-weight"))
+        authorizer.grant(readToken, "caller", setOf("read"))
+        authorizer.grant(orderQueueToken, "caller", setOf("order-queue"))
     }
 
     @Test
@@ -107,6 +112,47 @@ class WeightsRouteTest {
 
         assertThat(response.statusCode()).isEqualTo(401)
         assertThat(response.body()).contains("\"code\":\"unauthorized\"")
+    }
+
+    @Test
+    fun `writes one audit entry with the value before, the value after and the reason for a change of weight`() {
+        put("/weights/audit-alpha", setWeightToken, """{"weight":3,"reason":"audit-change-alpha","version":0}""")
+
+        val entries = audits.entries().filter { it.reason == "audit-change-alpha" }
+        assertThat(entries).extracting("caller", "subject", "before", "after")
+            .containsExactly(Tuple("caller", "weight/audit-alpha", "0", "3"))
+    }
+
+    @Test
+    fun `writes no second audit entry when the same call is sent twice with the same key`() {
+        val key = UUID.randomUUID().toString()
+        val body = """{"weight":2,"reason":"audit-repeat-beta","version":0}"""
+        put("/weights/audit-beta", setWeightToken, body, key)
+        put("/weights/audit-beta", setWeightToken, body, key)
+
+        assertThat(audits.entries().filter { it.reason == "audit-repeat-beta" }).hasSize(1)
+    }
+
+    @Test
+    fun `writes no audit entry for a stale call that is refused with 409`() {
+        put("/weights/audit-late", setWeightToken, """{"weight":3,"reason":"audit-late-first","version":0}""")
+        put("/weights/audit-late", setWeightToken, """{"weight":5,"reason":"audit-late-second","version":1}""")
+
+        val late = put("/weights/audit-late", setWeightToken, """{"weight":7,"reason":"audit-late-stale","version":0}""")
+
+        assertThat(late.statusCode()).isEqualTo(409)
+        assertThat(audits.entries().filter { it.subject == "weight/audit-late" }).hasSize(2)
+        assertThat(audits.entries().none { it.reason == "audit-late-stale" }).isTrue()
+    }
+
+    @Test
+    fun `answers 400 and writes no audit entry for a reason with a joined token`() {
+        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
+        val response = put("/weights/audit-gamma", setWeightToken, """{"weight":3,"reason":"$token","version":0}""")
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"reason-refused\"")
+        assertThat(audits.entries().none { it.reason.contains(token) }).isTrue()
     }
 
     private fun put(
