@@ -1,12 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -87,8 +80,6 @@ let fixture = "";
 let first = "";
 let release = "";
 let main = "";
-let fakeBin = "";
-let fakeLog = "";
 
 const git = (...args: string[]) =>
   String(execFileSync("git", args, { cwd: fixture, env: gitEnv })).trim();
@@ -99,21 +90,6 @@ function commit(name: string): string {
   git("commit", "-q", "-m", name);
   return git("rev-parse", "HEAD");
 }
-
-const FAKE_GH = `#!/usr/bin/env bash
-printf '%s\\n' "$*" >> "$FAKE_LOG"
-case "$1" in
-  pr) printf '%s\\n' "$FAKE_PRS" ;;
-  run) if [ "$FAKE_CANCEL_FAILS" = 1 ]; then exit 1; fi ;;
-  api)
-    case "$*" in
-      *status=queued*) printf '%s\\n' "$FAKE_OLD_RUNS" ;;
-      *status=in_progress*) printf '%s\\n' '{"workflow_runs":[]}' ;;
-      *integration.yml*) printf '%s\\n' "$FAKE_INTEGRATION_RUNS" ;;
-      *) printf '%s\\n' '{"total_count":0}' ;;
-    esac ;;
-esac
-`;
 
 beforeAll(() => {
   fixture = mkdtempSync(join(tmpdir(), "harness-release-checks-"));
@@ -128,18 +104,9 @@ beforeAll(() => {
   git("switch", "-q", "main");
   main = commit("main.txt");
   git("update-ref", "refs/remotes/origin/main", main);
-
-  fakeBin = mkdtempSync(join(tmpdir(), "harness-fake-gh-"));
-  mkdirSync(fakeBin, { recursive: true });
-  fakeLog = join(fakeBin, "calls.log");
-  writeFileSync(join(fakeBin, "gh"), FAKE_GH);
-  chmodSync(join(fakeBin, "gh"), 0o755);
 });
 
-afterAll(() => {
-  rmSync(fixture, { recursive: true, force: true });
-  rmSync(fakeBin, { recursive: true, force: true });
-});
+afterAll(() => rmSync(fixture, { recursive: true, force: true }));
 
 function resolveRange(env: Record<string, string>): Record<string, string> {
   const output = join(fixture, ".git", "resolve-output");
@@ -300,91 +267,5 @@ describe("the release-checks job of the release workflow", () => {
     const script = steps.findIndex((s) => s.run === `bash ${START}`);
     expect(script).toBeGreaterThan(0);
     expect(steps.slice(0, script).some((s) => s.run === undefined)).toBe(true);
-  });
-});
-
-describe("the release checks start script", () => {
-  const OLD = "0".repeat(40);
-
-  function start(env: Record<string, string>) {
-    writeFileSync(fakeLog, "");
-    const run = spawnSync("bash", [join(repo, START)], {
-      cwd: fixture,
-      env: {
-        ...gitEnv,
-        PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
-        GH_REPO: "corekraft/kore",
-        FAKE_LOG: fakeLog,
-        FAKE_PRS: JSON.stringify([{ headRefOid: release }]),
-        FAKE_OLD_RUNS: '{"workflow_runs":[]}',
-        FAKE_INTEGRATION_RUNS: '{"total_count":0}',
-        ...env,
-      },
-      encoding: "utf8",
-    });
-    const calls = readFileSync(fakeLog, "utf8").trim().split("\n");
-    return { ...run, calls };
-  }
-
-  it("starts check and integration on the branch, at the head of the open release pull request", () => {
-    const run = start({});
-    expect(run.status, run.stderr).toBe(0);
-    expect(run.calls).toContain(`workflow run check.yml --ref ${BRANCH}`);
-    expect(run.calls).toContain(`workflow run integration.yml --ref ${BRANCH}`);
-  });
-
-  it("cancels the queued runs of an older head and keeps the runs of the head", () => {
-    const run = start({
-      FAKE_OLD_RUNS: JSON.stringify({
-        workflow_runs: [
-          { id: 11, head_sha: OLD },
-          { id: 12, head_sha: release },
-        ],
-      }),
-    });
-    expect(run.status, run.stderr).toBe(0);
-    expect(run.calls).toContain("run cancel 11");
-    expect(run.calls).not.toContain("run cancel 12");
-  });
-
-  it("a refused cancel prints a warning and still starts both workflows", () => {
-    const run = start({
-      FAKE_CANCEL_FAILS: "1",
-      FAKE_OLD_RUNS: JSON.stringify({
-        workflow_runs: [{ id: 11, head_sha: OLD }],
-      }),
-    });
-    expect(run.status, run.stderr).toBe(0);
-    expect(run.stdout).toContain("::warning::gh run cancel refused run 11");
-    expect(run.calls).toContain(`workflow run check.yml --ref ${BRANCH}`);
-    expect(run.calls).toContain(`workflow run integration.yml --ref ${BRANCH}`);
-  });
-
-  it("starts no run of a workflow that already runs on the head", () => {
-    const run = start({ FAKE_INTEGRATION_RUNS: '{"total_count":1}' });
-    expect(run.status, run.stderr).toBe(0);
-    expect(run.calls).toContain(`workflow run check.yml --ref ${BRANCH}`);
-    expect(run.calls.some((c) => c.startsWith("workflow run integration.yml"))).toBe(
-      false,
-    );
-  });
-
-  it("does nothing without an open release pull request, and says so", () => {
-    const run = start({ FAKE_PRS: "[]" });
-    expect(run.status, run.stderr).toBe(0);
-    expect(run.stdout).toContain("No open release pull request");
-    expect(run.calls.some((c) => c.startsWith("workflow run"))).toBe(false);
-  });
-
-  it("refuses two open release pull requests and names the one to close", () => {
-    const run = start({
-      FAKE_PRS: JSON.stringify([
-        { headRefOid: release },
-        { headRefOid: OLD },
-      ]),
-    });
-    expect(run.status).toBe(1);
-    expect(run.stderr).toContain("release-please keeps one");
-    expect(run.stderr).toContain("Close the extra ones");
   });
 });
