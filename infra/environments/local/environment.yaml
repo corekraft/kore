@@ -38,6 +38,8 @@
   "features":
     {
       "agent-runtime-images": false,
+      "secret-reference-kind": false,
+      "egress-credential-provider": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
@@ -45,6 +47,7 @@
       "platform-up-version-fence": false,
       "mirror-legacy-signature": false,
       "judge-queue": false,
+      "judge-role-check": false,
       "loop-scorecard": true,
       "lane-factory-budget": true,
       "lane-critical-path-order": true,
@@ -54,7 +57,7 @@
       "image-scan-report": false,
       "sealed-secrets": false,
       "proof-provenance": true,
-      "flag-activate-measurement": false,
+      "flag-activate-measurement": true,
       "agentgateway-mesh-enrollment": true,
       "autoscaling-defaults": true,
       "gateway-class-change-release": true,
@@ -203,8 +206,10 @@
       "golden-path-ingress-limit": false,
       "golden-path-app-images": false,
       "golden-path-digest-pr": false,
+      "environment-records-stage": false,
       "app-delivery": false,
       "app-image-trust": false,
+      "local-app-admission": false,
       "shadow-migration": false,
       "flag-service": false,
       "grants-service": false,
@@ -224,6 +229,7 @@
       "decision-charter-matcher": true,
       "decision-unreadable-verdict": false,
       "marker-known-authors": false,
+      "pr-from-result": false,
       "decision-brief-dedupe": true,
       "session-stuck-start-frees": false,
       "decision-inbox-recheck": true,
@@ -244,6 +250,7 @@
       "gh-reader-wrapper": true,
       "github-read-cache": false,
       "canary-prober": false,
+      "signin-test-user-proof": false,
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
@@ -316,6 +323,8 @@
         ["infra/environments/local/values/image-policy.yaml"],
       "policy-controller":
         ["infra/environments/local/values/policy-controller.yaml"],
-      "external-dns": ["infra/environments/local/values/external-dns.yaml"]
+      "external-dns": ["infra/environments/local/values/external-dns.yaml"],
+      "kore-signin-test-user":
+        ["infra/environments/local/values/signin-test-user.yaml"]
     }
 }

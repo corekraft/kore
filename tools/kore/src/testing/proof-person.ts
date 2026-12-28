@@ -40,7 +40,7 @@ function serviceNamespaceOf(repository: Repository): string {
   );
   if (component === undefined) {
     throw new Error(
-      `No component named ${serviceName}. Add it to infra/catalog/components.yaml, then run the make step again.`,
+      `No component named ${serviceName}. Add it to infra/catalog/components.yaml. Then run ${proofPersonMakeCommand}`,
     );
   }
   return component.namespace;
@@ -95,7 +95,7 @@ async function refuseForeignConfigMap(
 async function makeProofPerson(
   repository: Repository,
   runner: Runner,
-  users: Pick<KeycloakTestUsers, "create">,
+  users: Users,
   state: string,
   version: string | undefined,
 ): Promise<MadePerson> {
@@ -104,30 +104,53 @@ async function makeProofPerson(
   const kubeContext = repository.environment.kubeContext;
   await saveState(state, { kubeContext, username });
   const subject = await users.create(username, password);
-  await saveState(state, { kubeContext, username, subject });
-  const kubectl = (args: string[], input?: string) =>
-    runKubectl(repository, runner, args, input);
-  await kubectl(
-    [version === undefined ? "create" : "replace", "--filename=-"],
-    JSON.stringify({
-      apiVersion: "v1",
-      kind: "ConfigMap",
-      metadata: {
-        name: configMapName,
-        namespace: serviceNamespaceOf(repository),
-        ...(version === undefined ? {} : { resourceVersion: version }),
-      },
-      data: { "person-subject": subject, "owner-login": login },
-    }),
-  );
-  await kubectl(["rollout", "restart", "deployment/agent-runtime"]);
-  await kubectl([
-    "rollout",
-    "status",
-    "deployment/agent-runtime",
-    "--timeout=300s",
-  ]);
+  try {
+    await saveState(state, { kubeContext, username, subject });
+    const kubectl = (args: string[], input?: string) =>
+      runKubectl(repository, runner, args, input);
+    await kubectl(
+      [version === undefined ? "create" : "replace", "--filename=-"],
+      JSON.stringify({
+        apiVersion: "v1",
+        kind: "ConfigMap",
+        metadata: {
+          name: configMapName,
+          namespace: serviceNamespaceOf(repository),
+          ...(version === undefined ? {} : { resourceVersion: version }),
+        },
+        data: { "person-subject": subject, "owner-login": login },
+      }),
+    );
+    await kubectl(["rollout", "restart", "deployment/agent-runtime"]);
+    await kubectl([
+      "rollout",
+      "status",
+      "deployment/agent-runtime",
+      "--timeout=300s",
+    ]);
+  } catch (error) {
+    try {
+      await users.remove(subject);
+    } catch (removeError) {
+      throw new Error(
+        `${messageOf(error)}. Removing the person ${username} also failed: ${messageOf(removeError)}. The saved state keeps ${username}, so the next run removes it.`,
+        { cause: error },
+      );
+    }
+    await forgetPersonState(state, subject);
+    throw error;
+  }
   return { username, password, subject };
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function forgetPersonState(state: string, subject: string) {
+  if ((await loadState(state))?.subject === subject) {
+    await forgetState(state);
+  }
 }
 
 export async function runProofPerson(
@@ -154,9 +177,7 @@ export async function runProofPerson(
     }
   } finally {
     await users.remove(person.subject);
-    if ((await loadState(state))?.subject === person.subject) {
-      await forgetState(state);
-    }
+    await forgetPersonState(state, person.subject);
   }
 }
 

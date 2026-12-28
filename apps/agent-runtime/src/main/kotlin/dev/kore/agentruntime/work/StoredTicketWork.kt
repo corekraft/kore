@@ -37,27 +37,77 @@ class StoredTicketWork(
         if (record.state != WorkState.CHECKED) throw WorkNoResult()
         val resultFile = dir.resolve(RESULT)
         if (!Files.exists(resultFile)) throw WorkNoResult()
-        return Files.readAllBytes(resultFile)
+        val bytes = Files.readAllBytes(resultFile)
+        if (record.ticket !in record.takenTickets) save(dir, record.copy(takenTickets = record.takenTickets + record.ticket), bytes)
+        return bytes
     }
 
     @Synchronized
     override fun call(
         sandbox: String,
         ticket: Int,
+        files: Boolean,
+        furtherTickets: Boolean,
     ): WorkStatus {
         val dir = dirOf(sandbox)
-        val record = readWork(dir) ?: return startWork(sandbox, dir, ticket, null)
+        val record = readWork(dir) ?: return startWork(sandbox, dir, ticket, null, FIRST_RUN, files)
         if (record.code == SECRET && record.ticket != ticket) throw SecretInResult()
-        if (record.ticket != ticket) throw WorkBusy()
+        if (record.closed.any { it.ticket == ticket }) throw WorkTicketTaken()
+        if (record.ticket != ticket) {
+            if (ticket in record.takenTickets) throw WorkTicketTaken()
+            if (!furtherTickets || !record.released) throw WorkBusy(furtherTicket = furtherTickets)
+            return startWork(sandbox, dir, ticket, record, record.run + 1, files)
+        }
         if (record.settled) return record.status()
         if (record.code == NOT_STARTED) {
-            val notStarted = relay.read(sandbox)
-            if (notStarted == null || notStarted == RelayState.NotStarted) return startWork(sandbox, dir, ticket, record)
-            return settle(sandbox, dir, record, notStarted).status()
+            val notStarted = relay.read(sandbox, record.run)
+            if (notStarted == null || notStarted == RelayState.NotStarted) return startWork(sandbox, dir, ticket, record, record.run, files)
+            return settle(sandbox, dir, record, notStarted, files).status()
         }
-        val state = relay.read(sandbox)
-        if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record)
-        return settle(sandbox, dir, record, state).status()
+        val state = relay.read(sandbox, record.run)
+        if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record, record.run, files)
+        return settle(sandbox, dir, record, state, files).status()
+    }
+
+    @Synchronized
+    override fun close(
+        sandbox: String,
+        ticket: Int,
+        files: Boolean,
+    ): WorkStatus {
+        val dir = dirOf(sandbox)
+        val record = readWork(dir) ?: throw WorkNotStarted()
+        if (record.code == SECRET) throw SecretInResult()
+        record.closed.firstOrNull { it.ticket == ticket }?.let { return WorkStatus(ticket, it.state, it.code, null) }
+        if (ticket in record.takenTickets) throw WorkResultTaken()
+        if (record.ticket != ticket) throw WorkOtherTicket()
+        val current = refreshed(sandbox, dir, record, files)
+        if (current.code == SECRET) throw SecretInResult()
+        when (current.state) {
+            WorkState.WORKING -> throw WorkRuns()
+            WorkState.CHECKED -> throw WorkResultUntaken()
+            WorkState.WAITING -> relay.close(sandbox, current.run)
+            else -> Unit
+        }
+        val closed =
+            current.copy(
+                takenTickets = current.takenTickets + ticket,
+                closed = current.closed + ClosedWork(ticket, current.state, current.code),
+            )
+        save(dir, closed, null)
+        return closed.status()
+    }
+
+    private fun refreshed(
+        sandbox: String,
+        dir: Path,
+        record: Record,
+        files: Boolean,
+    ): Record {
+        if (record.settled) return record
+        val state = relay.read(sandbox, record.run)
+        if (record.code == NOT_STARTED && (state == null || state == RelayState.NotStarted)) return record
+        return settle(sandbox, dir, record, state, files)
     }
 
     private fun startWork(
@@ -65,22 +115,26 @@ class StoredTicketWork(
         dir: Path,
         ticket: Int,
         previous: Record?,
+        run: Int,
+        files: Boolean,
     ): WorkStatus {
-        val source = sources.read(ticket)
+        val source = if (files) sources.readFromTicketFiles(ticket) else sources.read(ticket)
         if (!COMMIT.matches(source.base)) {
             log.warn("The source base commit does not match the commit ID pattern, so the ticket is not usable: base {}", sanitize(source.base))
             throw TicketNotUsable()
         }
+        val named = if (files) TicketFiles.checkedBy(source.body).ifEmpty { null } else null
         val paths = pathsOf(source.archive)
         val ticketText = "${source.title}\n${source.body}"
-        val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null, confirmed = false)
+        val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null, false, run, previous?.takenTickets ?: emptySet(), named, closed = previous?.closed ?: emptyList())
         Files.createDirectories(dir)
         val pathsBefore = if (Files.exists(dir.resolve(PATHS))) Files.readAllBytes(dir.resolve(PATHS)) else null
+        val resultBefore = if (Files.exists(dir.resolve(RESULT))) Files.readAllBytes(dir.resolve(RESULT)) else null
         writeAtomic(dir.resolve(PATHS), paths.joinToString("\n").toByteArray())
         save(dir, record, null)
         val state =
             try {
-                relay.start(sandbox, "${source.title}\n\n${source.body}", source.archive)
+                relay.start(sandbox, "${source.title}\n\n${source.body}", source.archive, run)
             } catch (refused: RelayRefused) {
                 val reason =
                     when (refused.status) {
@@ -88,21 +142,22 @@ class StoredTicketWork(
                         BAD_SOURCE, TOO_LARGE_SOURCE -> WorkRefusal.SOURCE_REFUSED
                         else -> WorkRefusal.RELAY_NOT_STARTED
                     }
-                refuse(dir, previous, pathsBefore, reason)
+                refuse(dir, previous, pathsBefore, resultBefore, reason)
             } catch (errored: RelayErrored) {
-                relay.read(sandbox) ?: refuse(dir, previous, pathsBefore, WorkRefusal.RELAY_NOT_STARTED)
+                relay.read(sandbox, run) ?: refuse(dir, previous, pathsBefore, resultBefore, WorkRefusal.RELAY_NOT_STARTED)
             }
-        return settle(sandbox, dir, record, state).status()
+        return settle(sandbox, dir, record, state, files).status()
     }
 
     private fun refuse(
         dir: Path,
         previous: Record?,
         pathsBefore: ByteArray?,
+        resultBefore: ByteArray?,
         reason: WorkRefusal,
     ): Nothing {
-        if (previous != null && previous.confirmed && pathsBefore != null) {
-            save(dir, previous, null)
+        if (previous != null && (previous.confirmed || previous.takenTickets.isNotEmpty()) && pathsBefore != null) {
+            save(dir, previous, resultBefore)
             writeAtomic(dir.resolve(PATHS), pathsBefore)
         } else {
             Files.deleteIfExists(dir.resolve(WORK))
@@ -116,6 +171,7 @@ class StoredTicketWork(
         dir: Path,
         record: Record,
         state: RelayState?,
+        files: Boolean,
     ): Record {
         if (state == null) return finish(sandbox, dir, record.become(WorkState.FAILED, "WORK_LOST"), null)
         val known = record.copy(confirmed = true)
@@ -125,7 +181,7 @@ class StoredTicketWork(
             RelayState.NotStarted -> finish(sandbox, dir, known.become(WorkState.FAILED, NOT_STARTED), null)
             RelayState.Unreadable -> finish(sandbox, dir, known.become(WorkState.REFUSED, "RESULT_UNREADABLE"), null)
             RelayState.TooLarge -> finish(sandbox, dir, known.become(WorkState.REFUSED, "RESULT_TOO_LARGE"), null)
-            is RelayState.Ended -> ended(sandbox, dir, known, state.changes)
+            is RelayState.Ended -> ended(sandbox, dir, known, state.changes, files)
         }
     }
 
@@ -134,9 +190,12 @@ class StoredTicketWork(
         dir: Path,
         record: Record,
         changes: List<FileChange>,
+        files: Boolean,
     ): Record {
         if (changes.isEmpty()) return finish(sandbox, dir, record.become(WorkState.FAILED, "WORK_EMPTY"), null)
-        refusalOf(record.ticket, changes, sourcePathsOf(dir))?.let { return finish(sandbox, dir, record.become(WorkState.REFUSED, it), null) }
+        refusalOf(if (files) record else record.copy(files = null), changes, sourcePathsOf(dir))?.let {
+            return finish(sandbox, dir, record.become(WorkState.REFUSED, it.code, nextPath = it.path), null)
+        }
         return when (val verdict = check.check(changes)) {
             is ResultVerdict.Refused ->
                 finish(sandbox, dir, record.become(WorkState.REFUSED, verdict.refusal.name), null)
@@ -149,20 +208,29 @@ class StoredTicketWork(
     }
 
     private fun refusalOf(
-        ticket: Int,
+        record: Record,
         changes: List<FileChange>,
         sourcePaths: Set<String>,
-    ): String? {
+    ): Refusal? {
         val written = changes.filterIsInstance<WrittenFile>()
+        val outside =
+            changes.firstOrNull { change ->
+                !allowedBy(record, change.path) ||
+                    (change is DeletedFile && (CodeWay.holds(record.ticket) || change.path !in sourcePaths))
+            }
         return when {
-            changes.any(SecretForms::foundIn) -> SECRET
-            changes.any { !pathAllowed(ticket, it.path) } ||
-                changes.any { it is DeletedFile && (CodeWay.holds(ticket) || it.path !in sourcePaths) } -> "RESULT_PATH"
-            written.any { !textAllowed(it.content) } -> "RESULT_TEXT"
-            written.any { it.mode != "100644" } -> "RESULT_MODE"
+            changes.any(SecretForms::foundIn) -> Refusal(SECRET)
+            outside != null -> Refusal("RESULT_PATH", outside.path.takeIf { record.files != null && TicketFiles.nameable(outside.path) })
+            written.any { !textAllowed(it.content) } -> Refusal("RESULT_TEXT")
+            written.any { it.mode != "100644" } -> Refusal("RESULT_MODE")
             else -> null
         }
     }
+
+    private fun allowedBy(
+        record: Record,
+        path: String,
+    ): Boolean = record.files?.let { TicketFiles.permits(it, path) } ?: pathAllowed(record.ticket, path)
 
     private fun pathAllowed(
         ticket: Int,
@@ -284,6 +352,18 @@ class StoredTicketWork(
             code = node.get("code").takeUnless { it.isNull() }?.asText(),
             digest = node.get("digest").takeUnless { it.isNull() }?.asText(),
             confirmed = node.get("confirmed")?.asBoolean() ?: false,
+            files = node.get("files")?.takeUnless { it.isNull }?.let { array -> (0 until array.size()).map { array.get(it).asText() } },
+            path = node.get("path")?.takeUnless { it.isNull }?.asText(),
+            run = node.get("run")?.asInt() ?: FIRST_RUN,
+            takenTickets = node.get("takenTickets")?.values()?.map { it.asInt() }?.toSet() ?: emptySet(),
+            closed = node.get("closed")?.values()?.map { parseClosed(it) } ?: emptyList(),
+        )
+
+    private fun parseClosed(node: JsonNode): ClosedWork =
+        ClosedWork(
+            ticket = node.get("ticket").asInt(),
+            state = WorkState.valueOf(node.get("state").asText().uppercase()),
+            code = node.get("code").takeUnless { it.isNull() }?.asText(),
         )
 
     private fun dirOf(sandbox: String): Path {
@@ -334,6 +414,11 @@ class StoredTicketWork(
         return limited.map { if (it.isISOControl()) '?' else it }.joinToString("")
     }
 
+    private data class Refusal(
+        val code: String,
+        val path: String? = null,
+    )
+
     private data class Record(
         val ticket: Int,
         val base: String,
@@ -342,6 +427,11 @@ class StoredTicketWork(
         val code: String?,
         val digest: String?,
         val confirmed: Boolean,
+        val run: Int = FIRST_RUN,
+        val takenTickets: Set<Int> = emptySet(),
+        val files: List<String>? = null,
+        val path: String? = null,
+        val closed: List<ClosedWork> = emptyList(),
     ) {
         val settled: Boolean
             get() =
@@ -349,13 +439,20 @@ class StoredTicketWork(
                     state == WorkState.REFUSED ||
                     (state == WorkState.FAILED && code != NOT_STARTED)
 
+        val takenResult: Boolean
+            get() = state == WorkState.CHECKED && ticket in takenTickets
+
+        val released: Boolean
+            get() = takenResult || closed.any { it.ticket == ticket }
+
         fun become(
             next: WorkState,
             nextCode: String?,
             nextDigest: String? = null,
-        ): Record = copy(state = next, code = nextCode, digest = nextDigest)
+            nextPath: String? = null,
+        ): Record = copy(state = next, code = nextCode, digest = nextDigest, path = nextPath)
 
-        fun status(): WorkStatus = WorkStatus(ticket, state, code, digest)
+        fun status(): WorkStatus = WorkStatus(ticket, state, code, digest, path)
 
         fun toMap(): Map<String, Any?> =
             mapOf(
@@ -366,12 +463,18 @@ class StoredTicketWork(
                 "code" to code,
                 "digest" to digest,
                 "confirmed" to confirmed,
+                "files" to files,
+                "path" to path,
+                "run" to run,
+                "takenTickets" to takenTickets.sorted(),
+                "closed" to closed.map { mapOf("ticket" to it.ticket, "state" to it.state.name.lowercase(), "code" to it.code) },
             )
     }
 
     private companion object {
         const val SECRET = "RESULT_SECRET"
         const val NOT_STARTED = "WORK_NOT_STARTED"
+        const val FIRST_RUN = 1
         const val BUSY = 409
         const val BAD_SOURCE = 400
         const val TOO_LARGE_SOURCE = 413

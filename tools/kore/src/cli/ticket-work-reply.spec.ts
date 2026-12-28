@@ -24,6 +24,37 @@ describe("readWorkState", () => {
     });
   });
 
+  test("reads the path of a refused result into the state, with the next step of its code", () => {
+    expect(
+      readWorkState(
+        {
+          ticket: 1234,
+          state: "refused",
+          code: "RESULT_PATH",
+          digest: null,
+          path: "apps/web/src/x.kt",
+        },
+        1234,
+      ),
+    ).toEqual({
+      ticket: 1234,
+      state: "refused",
+      code: "RESULT_PATH",
+      digest: null,
+      path: "apps/web/src/x.kt",
+      next: nextStepFor("RESULT_PATH"),
+    });
+  });
+
+  test("leaves the path out of the state when the reply names none", () => {
+    expect(
+      readWorkState(
+        { ticket: 1234, state: "refused", code: "RESULT_PATH", digest: null },
+        1234,
+      ),
+    ).not.toHaveProperty("path");
+  });
+
   test("refuses a reply that names no state, and names the field", () => {
     expect(() => readWorkState({ ticket: 1234 }, 1234)).toThrow(
       /names no state.*state/,
@@ -45,9 +76,11 @@ describe("refusalFor", () => {
     ["WORK_OFF", "turn its flag on"],
     ["WORK_SANDBOX", "Check its id"],
     ["WORK_TICKET", "Check the number"],
-    ["WORK_BUSY", "already has another ticket"],
+    ["WORK_BUSY", "does not take this ticket"],
+    ["WORK_TAKEN", "new ticket number"],
     ["WORK_SOURCE", "could not read the source"],
-    ["WORK_SOURCE_SIZE", "too large"],
+    ["WORK_SOURCE_SIZE", "Do what the message of the service says"],
+    ["WORK_FILES", "Remove that path from the section Files"],
     ["WORK_RELAY", "relay into the agent sandbox failed"],
     ["WORK_OWNER", "owner-login"],
     ["WORK_SECRET", "end the session in the account settings"],
@@ -55,19 +88,22 @@ describe("refusalFor", () => {
     expect(refusalFor(409, { code })).toContain(step);
   });
 
-  test("says that docs of main is over a limit, and that a smaller ticket does not fix it", () => {
-    const text = refusalFor(409, { code: "WORK_SOURCE_SIZE" });
-    expect(text).toContain("docs/ of main is over a limit");
-    expect(text).toContain("1200 files, 2 MiB in one file or 12 MiB in total");
-    expect(text).toContain("A smaller ticket does not fix it");
-    expect(text).toContain(
-      "The owner of agent-runtime raises the limit or docs/ gets smaller",
+  test("gives a size refusal the next step to do what the service says, and the owner when that cannot be done", () => {
+    expect(nextStepFor("WORK_SOURCE_SIZE")).toBe(
+      "Do what the message of the service says. If you cannot, the owner of agent-runtime raises the limit or docs/ gets smaller.",
     );
   });
 
-  test("says that a busy sandbox takes one ticket, and never tells the person to wait", () => {
+  test("gives a refused section Files the next step of removing the path that a fixed rule refuses", () => {
+    expect(nextStepFor("WORK_FILES")).toBe(
+      "The section Files of the ticket names a path that a fixed rule refuses, so no work started. Remove that path from the section Files, then send the ticket again.",
+    );
+  });
+
+  test("says that a busy sandbox does not take this ticket, and never tells the person to run the command again", () => {
     const text = refusalFor(409, { code: "WORK_BUSY" });
-    expect(text).toContain("a new ticket needs a new sandbox");
+    expect(text).toContain("Do what the message of the service says");
+    expect(text).not.toContain("run the command again");
     expect(text).not.toContain("Wait");
     expect(text).not.toContain("until it is free");
   });

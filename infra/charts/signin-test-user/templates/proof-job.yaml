@@ -28,6 +28,9 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
+            - name: local-ca
+              mountPath: /local-ca
+              readOnly: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -40,4 +43,7 @@ spec:
         - name: tmp
           emptyDir:
             medium: Memory
+        - name: local-ca
+          configMap:
+            name: {{ required "localCa.configMap must be set to the ConfigMap that holds the local CA bundle, kore-local-ca in a local environment" .Values.localCa.configMap | quote }}
 {{- end }}

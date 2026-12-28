@@ -27,6 +27,7 @@
     "kore-dns",
     "kore-external-dns",
     "kore-registry",
+    "kore-signin-test",
     "kore-system",
     "mail",
     "metrics-server",

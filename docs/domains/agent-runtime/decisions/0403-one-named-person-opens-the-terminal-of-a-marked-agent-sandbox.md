@@ -85,3 +85,7 @@ of them still reaches each agent sandbox. See
   The flag is off in local. In kore-nonprod the flag is on: [Turn the two agent runtime Keycloak clients on in kore-nonprod](https://github.com/corekraft/kore/issues/9170) turned it on, by [the answer of owner-main there](https://github.com/corekraft/kore/issues/9170#issuecomment-8068801271).
   The client is declared in [The kore-terminal client is a separate public client that gives a person a token for agent-runtime](../../identity/decisions/0386-the-kore-terminal-client-is-a-separate-public-client-that-gives-a-person-a-token-for-agent-runtime.md).
   To turn it on in another environment is a separate request to owner-main.
+
+## Refinement 2026-12-27
+
+[Lanes gives tickets under a consent of the signed-in person](../../identity/decisions/0437-lanes-gives-tickets-under-a-consent-of-the-signed-in-person.md) gives the named person one more right: a call that only stops a consent.

@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.sandbox.ActorNotListening
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
@@ -59,11 +60,13 @@ class SubstrateStartWaitTest {
         open: () -> Socket,
         settings: AgentRuntimeSettings.Substrate = this.settings,
         waits: Boolean = true,
+        resumes: Boolean = true,
     ) = SubstrateSandboxCluster(
         ate,
         settings,
         SandboxRecordFiles(directory),
         RouterChannel(open, "router.invalid", settings) { waits },
+        resumeWaits = { resumes },
     )
 
     private fun startAndRun(cluster: SubstrateSandboxCluster): CommandResult {
@@ -154,5 +157,76 @@ class SubstrateStartWaitTest {
         startAndRun(cluster(sandbox::open))
 
         assertEquals(listOf("GET /") + List(2) { "POST /commands" }, sandbox.received)
+    }
+
+    @Test
+    fun `a command after a resume waits until the sandbox takes a connection`() {
+        val sandbox = LateSandbox(refusals = 0)
+        val cluster = cluster(sandbox::open, waits = false)
+        cluster.create(spec, "session-1", Instant.parse("2026-12-22T22:00:00Z"))
+        sandbox.received.clear()
+        sandbox.refusals = 3
+
+        cluster.resume("7")
+
+        assertEquals(CommandResult("out", "", 0), cluster.run("7", "true"))
+        assertEquals(List(4) { "GET /" } + "POST /commands", sandbox.received)
+    }
+
+    @Test
+    fun `the start flag alone does not make a resume wait, and the old answer stays`() {
+        val sandbox = LateSandbox(refusals = 0)
+        val cluster = cluster(sandbox::open, resumes = false)
+        cluster.create(spec, "session-1", Instant.parse("2026-12-22T22:00:00Z"))
+        sandbox.received.clear()
+        sandbox.refusals = 1
+
+        cluster.resume("7")
+        assertEquals(emptyList<String>(), sandbox.received)
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.run("7", "true") }
+
+        assertTrue("atenet-router answered 503" in failed.message.orEmpty(), failed.message)
+        assertEquals(listOf("POST /commands"), sandbox.received)
+    }
+
+    @Test
+    fun `with the resume flag off, a resume asks the channel for no wait`() {
+        val asked = mutableListOf<String>()
+        val channel = object : ActorChannel {
+            override fun run(actor: String, command: String) = CommandResult("", "", 0)
+
+            override fun awaitResumed(actor: String) {
+                asked += actor
+            }
+        }
+        val cluster = SubstrateSandboxCluster(
+            ate,
+            settings,
+            SandboxRecordFiles(directory),
+            channel,
+            resumeWaits = { false },
+        )
+        cluster.create(spec, "session-1", Instant.parse("2026-12-22T22:00:00Z"))
+        asked.clear()
+
+        cluster.resume("7")
+
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test
+    fun `a resume whose sandbox never listens fails at the limit and sends no command`() {
+        val sandbox = LateSandbox(refusals = 0)
+        val cluster = cluster(sandbox::open, settings.copy(startWaitSeconds = 1))
+        cluster.create(spec, "session-1", Instant.parse("2026-12-22T22:00:00Z"))
+        sandbox.received.clear()
+        sandbox.refusals = Int.MAX_VALUE
+
+        val failed = assertThrows(ActorNotListening::class.java) { cluster.resume("7") }
+
+        val message = failed.message.orEmpty()
+        assertTrue("did not take a connection after its resume" in message, message)
+        assertTrue(failed.retry && !failed.mayHaveRun, message)
+        assertTrue(sandbox.received.size > 1 && sandbox.received.all { it == "GET /" }, sandbox.received.toString())
     }
 }

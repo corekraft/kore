@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-test("the agent-runtime service and sandbox entries name the next digests of publishes f45ba4277f87 and da171cff116f, and keep their approved digests", async () => {
+test("the agent-runtime service and sandbox entries name the next digests of publish a3b17d2519a3, and keep their approved digests", async () => {
   const root = await findRoot();
   const approved: {
     images: {
@@ -35,18 +35,18 @@ test("the agent-runtime service and sandbox entries name the next digests of pub
       {
         name: "agent-runtime-service",
         image:
-          "ghcr.io/corekraft/agent-runtime/service:0.1.0_99c171b463a9@sha256:5f476ebec9beba3eed44d433bb923351ef993e9e9a038a556ecbb0c23c3b4647",
-        nextImage:
           "ghcr.io/corekraft/agent-runtime/service:0.1.0_f45ba4277f87@sha256:ca1a40d853635f3e8cf24561c0e66b199971f9ecb977fd84bb6e1ef21d37e9b4",
+        nextImage:
+          "ghcr.io/corekraft/agent-runtime/service:0.1.0_a3b17d2519a3@sha256:0e539ed037fe6a4cedaa5d70506a0d3e1a2b8092336a4d9fbfaa115dd45d8816",
         nextMethod: "cosign-keyless",
         nextSigned: true,
       },
       {
         name: "agent-runtime-agent-sandbox",
         image:
-          "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_99c171b463a9@sha256:49c25ddfa9bbc3a6c679a197b87a7b02f42fb3ecd36874226b0e8d30bdd28f3d",
-        nextImage:
           "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_da171cff116f@sha256:53469a1f406000a9547d56328e35fffddd00db4af524923b16de831a7b061252",
+        nextImage:
+          "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_a3b17d2519a3@sha256:95bf0d3bf6e7620b99b0b77668109c65b18cea4d4b76825215582c2e6301cee8",
         nextMethod: "cosign-keyless",
         nextSigned: true,
       },

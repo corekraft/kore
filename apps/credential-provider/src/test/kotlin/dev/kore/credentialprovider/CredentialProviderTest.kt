@@ -161,6 +161,33 @@ class CredentialProviderTest {
     }
 
     @Test
+    fun `writes no value line when the deadline expires during the store read`() {
+        val expiringStore = object : SecretStore {
+            override fun read(suborg: String, grantName: String, deadline: Deadline): ByteArray {
+                deadline.expire()
+                return freshSecret().toByteArray()
+            }
+        }
+        val lines = mutableListOf<String>()
+        val provider = providerOver(FakeGrants("alpha" to identity("alpha")), expiringStore, lines)
+
+        val result = provider.fetch(URI, actorOf("alpha"), deadline = Deadline.afterMillis(60_000))
+
+        assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertFalse(lines.any { it.contains("result=value") }, lines.toString())
+    }
+
+    @Test
+    fun `tells the caller that a decision line reached its ticket before the caller closed it`() {
+        val lines = mutableListOf<String>()
+        val ticket = FetchTicket()
+        providerOver(FakeGrants("alpha" to identity("alpha")), storeHolding(freshSecret()), lines)
+            .fetch(URI, actorOf("alpha"), ticket = ticket)
+
+        assertTrue(ticket.close(), "a decision line reached the ticket, so the caller must answer with that decision")
+    }
+
+    @Test
     fun `refuses a URI that names another suborg`() {
         val store = storeHolding(freshSecret())
         val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, mutableListOf())
@@ -263,6 +290,33 @@ class CredentialProviderTest {
         val line = lines.single()
         assertFalse(line.contains("\n"))
         assertTrue(line.contains("bad\\\"one\\nline"))
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [0x00, 0x09, 0x1b, 0x7f, 0x85])
+    fun `escapes each control character of a caller value, so the log line holds none`(code: Int) {
+        val lines = mutableListOf<String>()
+        val provider = providerOver(FakeGrants(), FakeStore(), lines)
+        val actor = "spiffe://substrate-actor.local/actor/bad${Char(code)}one/sandbox-alpha"
+
+        provider.fetch(URI, actor)
+
+        val line = lines.single()
+        assertTrue(line.none { it.isISOControl() }, line)
+        assertTrue(line.contains("bad\\u" + "%04x".format(code) + "one"), line)
+    }
+
+    @Test
+    fun `escapes a control character in the worker identity ID of a decision line`() {
+        val lines = mutableListOf<String>()
+        val identityWithTab = identity("alpha").copy(workerIdentityId = "worker-\talpha")
+        val provider = providerOver(FakeGrants("alpha" to identityWithTab), storeHolding(freshSecret()), lines)
+
+        provider.fetch(URI, actorOf("alpha"))
+
+        val line = lines.single()
+        assertTrue(line.none { it.isISOControl() }, line)
+        assertTrue(line.contains("workerIdentityId=worker-\\u0009alpha"), line)
     }
 
     @Test

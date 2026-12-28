@@ -83,6 +83,12 @@ class RouterChannel(
 
     override fun awaitListening(actor: String) {
         if (!startWaits()) return
+        untilListening(actor)
+    }
+
+    override fun awaitResumed(actor: String) = untilListening(actor)
+
+    private fun untilListening(actor: String) {
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(settings.startWaitSeconds)
         while (true) {
             val refusal = knock(actor, end) ?: return

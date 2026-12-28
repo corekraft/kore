@@ -33,6 +33,7 @@ owns:
     "tools/kore/src/platform/rollout-feasibility*",
     "tools/kore/src/platform/container-smoke*",
     "tools/kore/integration/cli/**",
+    "tools/kore/src/cli/readme-commands.spec.ts",
     "tools/kore/integration/cli-dispatch-*",
     "tools/kore/integration/journal.spec.ts",
     "tools/kore/integration/mutation.spec.ts",

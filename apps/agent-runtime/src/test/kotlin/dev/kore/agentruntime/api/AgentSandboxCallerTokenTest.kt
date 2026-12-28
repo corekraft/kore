@@ -14,6 +14,7 @@ import dev.kore.agentruntime.config.AgentRuntimeConfiguration
 import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.KEY_SET_TIME_LIMIT
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.work.TicketWork
@@ -21,7 +22,10 @@ import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.time.Duration
 import java.time.Instant
 import java.util.Date
 import java.util.UUID
@@ -98,6 +102,34 @@ internal fun withRealm(
             tickets = tickets,
             check = check,
         )
+    } finally {
+        keys.stop(0)
+    }
+}
+
+internal fun withSilentRealm(check: Api.() -> Unit) {
+    ServerSocket(0, 50, InetAddress.getLoopbackAddress()).use { silent ->
+        val url = "http://127.0.0.1:${silent.localPort}/certs"
+        val flags = FlagSource { flag, _ -> flag == CALLER_TOKENS || flag == KEY_SET_TIME_LIMIT }
+        val callers = AgentRuntimeConfiguration().callerResolver(flags, ISSUER, url, PersonValues())
+        withApi(callers = callers, check = check)
+    }
+}
+
+internal fun withSlowRealm(keySetTimeLimit: Boolean, check: Api.() -> Unit) {
+    val keys = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    keys.createContext("/certs") { exchange ->
+        Thread.sleep(Duration.ofSeconds(4).toMillis())
+        val body = JWKSet(realmKey.toPublicJWK()).toString().toByteArray()
+        exchange.sendResponseHeaders(200, body.size.toLong())
+        exchange.responseBody.use { it.write(body) }
+    }
+    keys.start()
+    try {
+        val flags = FlagSource { flag, _ -> flag == CALLER_TOKENS || (keySetTimeLimit && flag == KEY_SET_TIME_LIMIT) }
+        val url = "http://127.0.0.1:${keys.address.port}/certs"
+        val callers = AgentRuntimeConfiguration().callerResolver(flags, ISSUER, url, PersonValues())
+        withApi(callers = callers, check = check)
     } finally {
         keys.stop(0)
     }
@@ -255,6 +287,29 @@ class AgentSandboxCallerTokenTest {
                     "Send the call again. If it fails again, ask the owner of agent-runtime.",
                 retry = true,
             )
+        }
+
+    @Test
+    fun `a key server that never answers refuses the call with 503 within ten seconds`(output: CapturedOutput) =
+        withSilentRealm {
+            val started = System.nanoTime()
+
+            send(token(), list()).refuses(
+                503,
+                "KEY_SET_TIMEOUT",
+                "The service could not read the key set of the realm in time, so it cannot check the token. " +
+                    "Send the call again. If it fails again, ask the owner of agent-runtime.",
+                retry = true,
+            )
+
+            assertTrue(System.nanoTime() - started < Duration.ofSeconds(10).toNanos())
+            assertTrue("java.net.SocketTimeoutException" in output.all)
+        }
+
+    @Test
+    fun `with the key set time limit off, a key server that answers after the read limit still checks the token`() =
+        withSlowRealm(keySetTimeLimit = false) {
+            send(token(), list()).andExpect(status().isOk)
         }
 
     @ParameterizedTest(name = "with one realm setting and no {0}, the service does not start")

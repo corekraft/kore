@@ -1,5 +1,7 @@
 package dev.kore.lanes.weights
 
+import dev.kore.lanes.audit.AuditLog
+
 data class ProductWeight(
     val product: String,
     val weight: Long,
@@ -23,9 +25,10 @@ sealed class SetWeightOutcome {
 class WeightBoard(
     private val store: WeightStore,
     private val claims: OpenClaimCounter,
+    private val audit: AuditLog,
 ) {
     @Synchronized
-    fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long): SetWeightOutcome {
+    fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String): SetWeightOutcome {
         val entries = store.entries()
         val stored = entries.firstOrNull { it.key == key }
         if (stored != null) {
@@ -40,6 +43,14 @@ class WeightBoard(
             store.append(WeightEntry(product, weight, reason, key, version, changed = false))
             return SetWeightOutcome.Unchanged
         }
+        audit.audit(
+            caller = caller,
+            subject = "weight/$product",
+            before = (last?.weight ?: 0L).toString(),
+            after = weight.toString(),
+            reason = reason,
+            key = key,
+        )
         store.append(WeightEntry(product, weight, reason, key, version))
         return SetWeightOutcome.Written
     }
@@ -66,4 +77,8 @@ class WeightBoard(
     }
 
     private fun ratio(part: Long, total: Long): Double = if (total == 0L) 0.0 else part.toDouble() / total
+
+    companion object {
+        const val CALLER = "set-weight"
+    }
 }

@@ -30,8 +30,8 @@ class LinkedIssuesRouteTest {
     @BeforeEach
     fun grantTheTokensOfEachTest() {
         authorizer.clear()
-        authorizer.grant(readToken, setOf("read"))
-        authorizer.grant(claimToken, setOf("make-claim"))
+        authorizer.grant(readToken, "caller", setOf("read"))
+        authorizer.grant(claimToken, "caller", setOf("make-claim"))
     }
 
     @Test

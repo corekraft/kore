@@ -168,6 +168,61 @@ export interface Lane {
   silent: boolean;
 }
 
+export interface SubjectRequest {
+  key: string;
+  title: string;
+  link: string;
+  station: 'received' | 'grilling' | 'specced' | 'delivering' | 'live';
+  spendCents: number | null;
+  currency: string | null;
+  band: 'normal' | 'late' | 'old' | 'unknown';
+  sign: 'ok' | 'late' | 'old' | '?';
+}
+
+export interface SubjectItem {
+  title: string;
+  link: string;
+}
+
+export interface SubjectBlocker extends SubjectItem {
+  blockerLink: string;
+  blockerProduct: string;
+}
+
+export interface SubjectList<Item> {
+  total: number;
+  items: Item[];
+}
+
+export interface LaneSubject {
+  schemaVersion: number;
+  kind: 'lane';
+  product: string;
+  observedAt: string;
+  stations: { received: number; grilling: number; specced: number; delivering: number; live: number };
+  requests: SubjectRequest[];
+  fieldsReadAt?: string;
+  currentWork?: SubjectList<SubjectItem>;
+  blockers?: SubjectList<SubjectBlocker>;
+  asks?: SubjectList<SubjectItem>;
+  pullRequests?: SubjectList<SubjectItem>;
+}
+
+export interface SandboxItem {
+  product: string;
+  lane: string;
+  sandbox: string;
+  state: string;
+  link: string;
+  observedAt: string;
+  stale: boolean;
+}
+
+export interface SandboxBlock {
+  total: number;
+  items: SandboxItem[];
+}
+
 export type FactoryMainState = 'green' | 'red' | 'unknown';
 export type FactoryEnvironmentState = 'up' | 'down' | 'unknown';
 
@@ -233,6 +288,9 @@ export interface Snapshot {
   mandates?: Mandate[];
   lanes?: Lane[];
   lanesLeftOut?: number;
+  laneSubjects?: LaneSubject[];
+  laneSubjectsLeftOut?: number;
+  sandboxes?: SandboxBlock;
   factory?: Factory;
   products?: Product[];
 }

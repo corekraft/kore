@@ -244,6 +244,49 @@ test.each(refusals)("$name", async (refusal) => {
   });
 }, 300_000);
 
+test("ignores the operator token in the environment, and refuses an empty stdin", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), "");
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /No operator token/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("refuses an operator token with a character that the variable file cannot carry, and sends nothing to OpenBao", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), `made"up\n`);
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /cannot carry/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("reads a valid operator token from stdin, prints no token, and applies nothing", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), `${operatorToken}\n`);
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /reads the operator token and applies nothing/);
+    assert.doesNotMatch(run.output, new RegExp(operatorToken));
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("keeps the operator token out of the shell trace when the caller turns tracing on", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(
+      stack,
+      applyArguments(openBao, "kore-nonprod.tfvars"),
+      `${operatorToken}\n`,
+      { SHELLOPTS: "xtrace" },
+    );
+    assert.match(run.output, /reads the operator token and applies nothing/);
+    assert.doesNotMatch(run.output, new RegExp(operatorToken));
+    assert.doesNotMatch(run.output, /read -rs token/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
 test("clears the TF_, GIT_ and VAULT_ variables before any program starts, so a git wrapper records none", async () => {
   await withApplyFixtures(async ({ stack, openBao }) => {
     const parent = join(stack, "../../../../..");
@@ -257,7 +300,7 @@ test("clears the TF_, GIT_ and VAULT_ variables before any program starts, so a 
       GIT_AUTHOR_NAME: "Made Up",
       VAULT_ADDR: "http://127.0.0.1:1",
     });
-    assert.match(run.output, /applies nothing/);
+    assert.match(run.output, /No operator token/);
     assert.doesNotMatch(await readFile(record, "utf8"), /^(TF_|GIT_|VAULT_)/m);
     assert.deepEqual(openBao.requests, []);
   });

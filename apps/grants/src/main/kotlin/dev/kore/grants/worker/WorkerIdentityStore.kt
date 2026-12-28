@@ -10,11 +10,19 @@ interface WorkerIdentityStore {
     fun findById(workerIdentityId: String): WorkerIdentity?
 
     fun revoke(workerIdentityId: String, at: Instant)
+
+    fun nextGeneration(): Long
 }
 
 class InMemoryWorkerIdentityStore : WorkerIdentityStore {
     private val identitiesById = mutableMapOf<String, WorkerIdentity>()
     private val idsBySandbox = mutableMapOf<String, String>()
+    private var generations = 0L
+
+    override fun nextGeneration(): Long {
+        generations += 1
+        return generations
+    }
 
     override fun insertIfNoSandbox(identity: WorkerIdentity): Boolean {
         val sandboxId = identity.request.sandboxId

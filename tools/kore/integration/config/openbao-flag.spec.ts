@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
@@ -230,3 +230,32 @@ test("with openbao off the platform charts render byte-identical to a catalog th
   }
   assert.ok(rendered.length >= 5, `rendered ${rendered.length} charts`);
 }, 60_000);
+
+test("with the openbao flag set to false in each loaded environment, the openbao chart is not an enabled component, so no system:auth-delegator binding is handed to a cluster", async () => {
+  const repository = await loadRepository("vps");
+  const names = (
+    await readdir(join(repository.root, "infra/environments"), {
+      withFileTypes: true,
+    })
+  )
+    .filter((entry) => entry.isDirectory() && entry.name !== "common")
+    .map((entry) => entry.name)
+    .sort();
+  assert.ok(
+    names.includes("vps") && names.includes("local"),
+    "infra/environments must hold the overlays",
+  );
+  for (const name of names) {
+    const loaded = await loadRepository(name);
+    const features = { ...loaded.environment.features, [flag]: false };
+    const flagOff: Repository = {
+      ...loaded,
+      environment: { ...loaded.environment, features },
+    };
+    assert.equal(
+      enabledComponents(flagOff).some((c) => c.name === "openbao"),
+      false,
+      `${name} must not enable the openbao component with the flag set to false, or its chart and the system:auth-delegator binding reach the cluster`,
+    );
+  }
+});

@@ -3,6 +3,7 @@ import type { Repository } from "../../src/config/index.js";
 
 export const vpsAppliedFlags = [
   "agent-runtime-images",
+  "secret-reference-kind",
   "agentgateway-mesh-enrollment",
   "autoscaling-defaults",
   "gateway-class-change-release",

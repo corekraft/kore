@@ -161,7 +161,7 @@ describe("harness cockpit publish refuses to post what it cannot send", () => {
     }).toEqual({
       code: 1,
       out: "",
-      err: "refused: $.plans[0].steps[0].title holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. Nothing is posted; reword that text in the plan, then run the command again.\n",
+      err: "refused: $.plans[0].steps[0].title breaks the rule token-fragment. Remove the token prefix or the key header. Nothing is posted; reword that text in the plan, then run the command again.\n",
       fetchCalls: 0,
     });
     vi.unstubAllGlobals();

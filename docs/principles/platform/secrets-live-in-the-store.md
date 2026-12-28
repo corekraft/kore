@@ -53,6 +53,8 @@ are:
 - [The GitHub App private key of agent-runtime is a recorded exception to secrets living only in the store](../../domains/agent-runtime/decisions/0362-the-github-app-private-key-of-agent-runtime-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 - [The agent-runtime operator client is one confidential client of local and nonprod, behind a flag that is off in local](../../domains/identity/decisions/0391-the-agent-runtime-operator-client-is-one-confidential-client-of-local-and-nonprod-behind-a-flag-that-is-off.md) names its client secret as a recorded exception to secrets living only in the store
 - [The one-time production database copy is a recorded exception to secrets living only in the store, ending when the daily backup and its restore are proven](../../domains/secrets/decisions/0394-the-one-time-production-database-copy-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-when-the-daily-backup-and-its-restore-are-proven.md)
+- [The backup write key is a recorded exception to secrets living only in the store](../../domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+- [The secret of the lane client may sit on the agent runner host until 2027-01-31](../../domains/identity/decisions/0431-the-secret-of-the-lane-client-may-sit-on-the-agent-runner-host-until-2027-01-31.md) names its client secret as a recorded exception to secrets living only in the store
 
 _Enforced: `secret-path`, `sops-plaintext`._
 

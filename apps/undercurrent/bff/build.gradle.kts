@@ -64,6 +64,7 @@ tasks.named("check") { dependsOn("detektMain", "detektTest") }
 tasks.processResources {
     from("../migrations") { into("db/migration") }
     from("..") { include("flags.yaml") }
+    from("../schema") { include("text-rules.json") }
 }
 
 tasks.register<JavaExec>("migrate") {

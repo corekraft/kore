@@ -46,7 +46,7 @@ is that ticket. It changes two files of the image folder and nothing else.
   leave. No new file, no deletion and no `docs/` file can leave with that ticket
   either.
 - Every other ticket keeps the rule of [`The first ticket of a marked agent sandbox is given by its owner and leaves the service only as checked docs files`](0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md): only Markdown files below `docs/`
-  may leave.
+  may leave. Changed by [the amendment of 2026-12-27](0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md#amendment-2026-12-27-many-tickets-in-one-sandbox-and-the-files-of-a-code-ticket).
 - The checks of a result stay for these two files: the secret forms, the UTF-8
   text, the characters, the file mode and the size limits.
 
@@ -72,7 +72,7 @@ The service and the reader treat each ticket as trusted input. Give only a ticke
   named operator makes, as [`The first ticket of a marked agent sandbox is given by its owner and leaves the service only as checked docs files`](0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md) says. It reaches `main` only after a reader
   has read its diff.
 - The list in code is the only way for code to leave. Adding a file to it, or a
-  ticket to it, is a change of this record.
+  ticket to it, is a change of this record. Changed by [the amendment of 2026-12-27](0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md#amendment-2026-12-27-many-tickets-in-one-sandbox-and-the-files-of-a-code-ticket).
 
 ## What this form leaves out
 

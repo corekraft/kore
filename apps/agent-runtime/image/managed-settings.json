@@ -13,8 +13,7 @@
   },
   "model": "sonnet",
   "permissions": {
-    "defaultMode": "default",
-    "disableAutoMode": "disable",
+    "defaultMode": "auto",
     "disableBypassPermissionsMode": "disable",
     "deny": ["Read(~/.claude/**)"]
   },

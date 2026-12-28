@@ -1,4 +1,5 @@
 import { statSync } from "node:fs";
+import { readFile, readlink } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { domains, run } from "./cli/index.js";
 import {
@@ -14,6 +15,7 @@ import {
   ProcessRunner,
   nodeFileSystem,
   nodeLinks,
+  processTable,
   readStdin,
   resolveRoot,
   systemClock,
@@ -87,9 +89,8 @@ async function withEnvironment<T>(
 }
 
 async function coldRun(argv: string[]): Promise<void> {
-  process.exitCode = await run(
-    argv,
-    depsFor({
+  process.exitCode = await run(argv, {
+    ...depsFor({
       env: process.env,
       cwd: process.cwd(),
       stdin: () => readStdin(process.stdin),
@@ -97,7 +98,13 @@ async function coldRun(argv: string[]): Promise<void> {
       stderr,
       cpuMs: () => cpuMsSince(),
     }),
-  );
+    processes: processTable({
+      platform: process.platform,
+      pid: process.pid,
+      readFile: (path) => readFile(path, "utf8"),
+      readlink: (path) => readlink(path),
+    }),
+  });
 }
 
 function fingerprint(): string {

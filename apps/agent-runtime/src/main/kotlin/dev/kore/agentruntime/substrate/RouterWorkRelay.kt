@@ -15,7 +15,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
 private const val ANSWER_LIMIT = 9 * 1024 * 1024
-private const val WORK_ROUTE = "/work/1"
+private const val WORK_ROUTE = "/work/"
 private const val OK = 200
 private const val NOT_FOUND = 404
 private const val SERVER_ERROR = 500
@@ -28,12 +28,12 @@ class RouterWorkRelay(
     private val json = JsonMapper.builder().build()
     private val log = LoggerFactory.getLogger(RouterWorkRelay::class.java)
 
-    override fun start(sandbox: String, ticket: String, archive: ByteArray): RelayState {
+    override fun start(sandbox: String, ticket: String, archive: ByteArray, run: Int): RelayState {
         val body = json.writeValueAsBytes(
             mapOf("ticket" to ticket, "source" to Base64.getEncoder().encodeToString(archive)),
         )
         val headers = listOf("Content-Type: application/json", "Content-Length: ${body.size}", "Connection: close")
-        return route(sandbox, "PUT $WORK_ROUTE", headers, body) { answer ->
+        return route(sandbox, "PUT $WORK_ROUTE$run", headers, body) { answer ->
             when (answer.status) {
                 OK -> {
                     val node = bodyOf(answer)
@@ -55,8 +55,8 @@ class RouterWorkRelay(
         }
     }
 
-    override fun read(sandbox: String): RelayState? =
-        route(sandbox, "GET $WORK_ROUTE", emptyList(), ByteArray(0)) { answer ->
+    override fun read(sandbox: String, run: Int): RelayState? =
+        route(sandbox, "GET $WORK_ROUTE$run", emptyList(), ByteArray(0)) { answer ->
             when (answer.status) {
                 OK -> state(bodyOf(answer))
                 NOT_FOUND -> null
@@ -66,6 +66,15 @@ class RouterWorkRelay(
                 }
             }
         }
+
+    override fun close(sandbox: String, run: Int) {
+        route(sandbox, "POST $WORK_ROUTE$run/close", listOf("Content-Length: 0", "Connection: close"), ByteArray(0)) { answer ->
+            if (answer.status != OK) {
+                log.warn("The relay answered status {} to the close, so the close failed", answer.status)
+                throw RelayFailed()
+            }
+        }
+    }
 
     private fun <T> route(sandbox: String, line: String, headers: List<String>, body: ByteArray, read: (Answer) -> T): T {
         requirePolicy(sandbox)

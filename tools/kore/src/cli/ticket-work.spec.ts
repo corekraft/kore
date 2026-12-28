@@ -2,7 +2,11 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { CommandContext } from "./context.js";
 import { parseArgs } from "./flags.js";
 import type { JsonReply } from "./login-device-grant.js";
-import { ticketWorkCommand, type TicketWorkDeps } from "./ticket-work.js";
+import {
+  ticketWorkCloseCommand,
+  ticketWorkCommand,
+  type TicketWorkDeps,
+} from "./ticket-work.js";
 import type {
   ServiceHttp,
   ServiceReply,
@@ -196,7 +200,93 @@ describe("kore ticket-work call", () => {
   test("refuses an answer that is not 200, and names the next step of its code", async () => {
     const { deps } = fakeDeps({ status: 409, body: { code: "WORK_BUSY" } });
     await expect(ticketWorkCommand(context(baseArgs), deps)).rejects.toThrow(
-      "The service answered 409 WORK_BUSY. The agent sandbox already has another ticket.",
+      "The service answered 409 WORK_BUSY. The agent sandbox does not take this ticket. Do what the message of the service says.",
     );
+  });
+});
+
+describe("kore ticket-work path of a refused result", () => {
+  test("prints the path that a refused result changed, so the person sees which file the rule refused", async () => {
+    const { deps } = fakeDeps({
+      status: 200,
+      body: {
+        ticket: 1234,
+        state: "refused",
+        code: "RESULT_PATH",
+        digest: null,
+        path: "apps/web/src/x.kt",
+      },
+    });
+    const printed: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: unknown) => {
+      printed.push(String(line));
+    });
+    await ticketWorkCommand(context(baseArgs), deps);
+    expect(printed).toContain("path: apps/web/src/x.kt");
+  });
+});
+
+describe("kore ticket-work-close call", () => {
+  test("posts the close of the ticket to the route work/close of the agent sandbox, with the token of the sign-in", async () => {
+    const { deps, posted } = fakeDeps({
+      status: 200,
+      body: { ticket: 1234, state: "failed", code: "WORK_EMPTY", digest: null },
+    });
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await ticketWorkCloseCommand(context(baseArgs), deps)).toBe(0);
+    expect(posted).toEqual([
+      {
+        route: "/api/v1/agent-sandboxes/sbx-1/work/close",
+        headers: expect.objectContaining({ authorization: `Bearer ${token}` }),
+      },
+    ]);
+  });
+
+  test("prints that the closed ticket leaves the sandbox free for a new ticket number, and no new sandbox", async () => {
+    const { deps } = fakeDeps({
+      status: 200,
+      body: { ticket: 1234, state: "failed", code: "WORK_EMPTY", digest: null },
+    });
+    const printed: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: unknown) => {
+      printed.push(String(line));
+    });
+    await ticketWorkCloseCommand(context(baseArgs), deps);
+    expect(printed).toEqual([
+      "ticket: 1234",
+      "state: failed",
+      "code: WORK_EMPTY",
+      "digest: null",
+      "next: The ticket is closed, so the same agent sandbox takes a new ticket number. Run kore ticket-work <sandbox id> <new ticket number> to send the next ticket.",
+    ]);
+  });
+
+  test("refuses a close that the service answers WORK_TAKEN, and says that no close is needed and the next ticket goes on", async () => {
+    const { deps } = fakeDeps({ status: 409, body: { code: "WORK_TAKEN" } });
+    await expect(
+      ticketWorkCloseCommand(context(baseArgs), deps),
+    ).rejects.toThrow(
+      "The service answered 409 WORK_TAKEN. The result of this ticket was already taken, so the ticket needs no close. Run kore ticket-work <sandbox id> <new ticket number> to send the next ticket.",
+    );
+  });
+
+  test("refuses a give that the service answers WORK_TAKEN, with the step for a new ticket number", async () => {
+    const { deps } = fakeDeps({ status: 409, body: { code: "WORK_TAKEN" } });
+    await expect(ticketWorkCommand(context(baseArgs), deps)).rejects.toThrow(
+      "The service answered 409 WORK_TAKEN. The result of this ticket was already taken in the agent sandbox. Run the command with a new ticket number.",
+    );
+  });
+
+  test("refuses a close that the service answers WORK_RUNS, and names the next step", async () => {
+    const { deps } = fakeDeps({ status: 409, body: { code: "WORK_RUNS" } });
+    await expect(
+      ticketWorkCloseCommand(context(baseArgs), deps),
+    ).rejects.toThrow("The ticket still runs, so the service closes nothing.");
+  });
+
+  test("names kore ticket-work-close in its usage when the sandbox id is missing", async () => {
+    await expect(
+      ticketWorkCloseCommand(context(["--service", service]), fakeDeps().deps),
+    ).rejects.toThrow("kore ticket-work-close <sandbox id> <ticket number>");
   });
 });

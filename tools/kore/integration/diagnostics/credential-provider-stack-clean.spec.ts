@@ -101,16 +101,16 @@ test.each(cleanRefusals)("$name", async (refusal) => {
   });
 }, 300_000);
 
-test("accepts the state and the .terraform folder that git ignores, and reaches the end of the checks", async () => {
+test("accepts the state and the .terraform folder that git ignores, and reaches the token check", async () => {
   await withApplyFixtures(async ({ stack, openBao }) => {
     const checkoutRoot = join(stack, "../../../..");
     await appendFile(join(checkoutRoot, ".git/info/exclude"), ".terraform/\n*.tfstate\n*.tfstate.*\n");
-    await writeFile(join(stack, "terraform.tfstate"), "{}\n");
     await mkdir(join(stack, ".terraform"));
     await writeFile(join(stack, ".terraform", "marker"), "made up\n");
+    await writeFile(join(stack, "terraform.tfstate"), "{}\n");
     const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), "");
-    assert.match(run.output, /applies nothing/);
-    assert.doesNotMatch(run.output, /OpenTofu would load|Operator token/);
+    assert.match(run.output, /No operator token/);
+    assert.doesNotMatch(run.output, /OpenTofu would load/);
     assert.deepEqual(openBao.requests, []);
   });
 }, 300_000);

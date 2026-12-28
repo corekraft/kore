@@ -28,7 +28,7 @@ workload there.
 Permit one client secret on kore-agent-runner.
 
 Keycloak makes the client secret. The cluster keeps it in the Secret
-`agent-nonprod-lane-oidc`, as record 0431 states. The host holds
+`agent-nonprod-lane-oidc`, as [The secret of the lane client may sit on the agent runner host until 2027-01-31](../../identity/decisions/0431-the-secret-of-the-lane-client-may-sit-on-the-agent-runner-host-until-2027-01-31.md) states. The host holds
 one copy. The declaration of the client names no secret, so it puts no old value back.
 
 ### Scope
@@ -36,7 +36,7 @@ one copy. The declaration of the client names no secret, so it puts no old value
 - kore-nonprod only.
 - One agent client for one role. Its name is `agent-nonprod-<role>`. The access
   request to owner-main names the role. The role is `lane`, so the client is
-  `agent-nonprod-lane`. Record 0431 declares it.
+  `agent-nonprod-lane`. [The secret of the lane client may sit on the agent runner host until 2027-01-31](../../identity/decisions/0431-the-secret-of-the-lane-client-may-sit-on-the-agent-runner-host-until-2027-01-31.md) declares it.
 - Only the audience `agent-runtime`. The client has no other realm role and no
   admin right.
 - The role can act only on its own agent sandboxes.
@@ -71,14 +71,12 @@ root on the host, and each process that can get root, can read it.
 
 So can the administrator of the computer that runs the host.
 
-The administrators of the realm in Keycloak and the administrators of the cluster can also
-read it.
+The administrators of the realm in Keycloak can also read it. In the cluster, each identity that Kubernetes lets read Secrets in the namespace `keycloak` can read the Secret, on kore-nonprod and on kore-local.
 
 ### Who can ask for a token
 
 Each session on the host that can open the socket can ask for a token. All of them act as the
-one client. The client can use three calls only: give a ticket, read the state and read
-the result. So each of them can use these three calls for the sandbox of that client.
+one client. The client is to use three calls only: give a ticket, read the state and read the result. So each of them can use these three calls for the sandbox of that client.
 
 The API must
 limit this client to these calls before a person enters the value. This record does not separate the lanes of the host. The review before the second lane
@@ -115,6 +113,7 @@ A removal from git does not end the client. The step that ends it is
 
 1. Set `disabled: true` on the client declaration.
 2. Stop the unit and delete the encrypted credential.
+3. Delete the Secret `agent-nonprod-lane-oidc` in the cluster. Before this, take the declaration of the client out of git and delete the Client object by hand. Then check that the Secret does not come back.
 
 One revoke test uses this step before the exception comes into use. It gets a
 token, sets `disabled: true` and shows that a new token request fails. A token
@@ -125,11 +124,11 @@ proof. No test ran yet, because no client exists.
 
 It ends at the review before the second lane moves to an agent sandbox, or on
 2027-01-31, whichever comes first. Then revoke the client. After that date, a
-new decision is necessary.
+new decision is necessary. The identity lead ends the exception, as [The secret of the lane client may sit on the agent runner host until 2027-01-31](../../identity/decisions/0431-the-secret-of-the-lane-client-may-sit-on-the-agent-runner-host-until-2027-01-31.md) states. [The secret of the lane client may sit on the agent runner host until 2027-01-31](../../identity/decisions/0431-the-secret-of-the-lane-client-may-sit-on-the-agent-runner-host-until-2027-01-31.md) states who permitted the copy and who decides after that date.
 
 At the end, the declaration and the Secret in the cluster go too.
 
-A person puts the secret on the host only when the limits of record 0431 work, and only after a go of owner-main. Record 0431 also states the first date for a change on kore-nonprod.
+A person puts the secret on the host only when the limits of [The secret of the lane client may sit on the agent runner host until 2027-01-31](../../identity/decisions/0431-the-secret-of-the-lane-client-may-sit-on-the-agent-runner-host-until-2027-01-31.md) work and the rotation test and the revoke test passed, and only after a go of owner-main.
 
 ## Consequences
 
@@ -139,4 +138,4 @@ A person puts the secret on the host only when the limits of record 0431 work, a
   to owner-main. This record makes none of them.
 - Git holds no copy of the secret, not even encrypted. No log, argument list or
   environment variable holds it.
-- A reader or a use that neither this record nor record 0431 names is a violation.
+- A reader or a use that neither this record nor [The secret of the lane client may sit on the agent runner host until 2027-01-31](../../identity/decisions/0431-the-secret-of-the-lane-client-may-sit-on-the-agent-runner-host-until-2027-01-31.md) names is a violation.

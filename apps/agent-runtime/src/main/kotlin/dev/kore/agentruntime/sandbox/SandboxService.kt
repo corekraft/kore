@@ -379,7 +379,13 @@ class SandboxService(
         repeatedAnswer(record, call, RunState.RUNNING)?.let { return@locked it }
         refuseStale(record, call, "resume")
         refuseFaulted(id)
-        held(record).resume(id)
+        val actions = held(record)
+        try {
+            actions.resume(id)
+        } catch (unlistened: ActorNotListening) {
+            val status = moveRun(record, call, RunState.RUNNING, answered = false)
+            throw ResumeNotListening(status, unlistened.retry, unlistened.withoutOutput)
+        }
         moveRun(record, call, RunState.RUNNING)
     }
 
@@ -393,8 +399,9 @@ class SandboxService(
         if (call.runVersion != record.runVersion) throw RunStateStale(runStatusOf(record), action)
     }
 
-    private fun moveRun(record: SandboxRecord, call: RunCall, target: RunState): RunStatus {
-        val moved = record.copy(runState = target, runVersion = record.runVersion + 1, runRequestId = call.requestId)
+    private fun moveRun(record: SandboxRecord, call: RunCall, target: RunState, answered: Boolean = true): RunStatus {
+        val requestId = if (answered) call.requestId else record.runRequestId
+        val moved = record.copy(runState = target, runVersion = record.runVersion + 1, runRequestId = requestId)
         cluster.remember(moved)
         kept.compute(record.spec.id) { _, own ->
             (own ?: moved).copy(runState = moved.runState, runVersion = moved.runVersion, runRequestId = moved.runRequestId)

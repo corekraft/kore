@@ -29,8 +29,10 @@ private val ticketOn = FlagSource { flag, _ -> flag == TICKET_WORK }
 private class StandWithResult(
     private val results: MutableMap<String, ByteArray> = mutableMapOf(),
 ) : TicketWork {
-    override fun call(sandbox: String, ticket: Int): WorkStatus =
+    override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus =
         WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
+
+    override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
     override fun resultBytes(sandbox: String): ByteArray =
         results[sandbox] ?: throw WorkNotStarted()
@@ -155,8 +157,10 @@ class AgentSandboxWorkResultTest {
     @Test
     fun `when no work exists, the route answers WORK_NOT_STARTED`() {
         val stand = object : TicketWork {
-            override fun call(sandbox: String, ticket: Int): WorkStatus =
+            override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus =
                 WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
+
+            override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
             override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
         }
@@ -173,8 +177,10 @@ class AgentSandboxWorkResultTest {
     @Test
     fun `maps WorkNoResult exception to 409 WORK_NO_RESULT`() {
         val stand = object : TicketWork {
-            override fun call(sandbox: String, ticket: Int): WorkStatus =
+            override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus =
                 WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
+
+            override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
             override fun resultBytes(sandbox: String): ByteArray = throw WorkNoResult()
         }

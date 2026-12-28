@@ -30,7 +30,7 @@ class LinkedIssuesRouteFlagOffTest {
     @Test
     fun `answers 404 and does not call the port while the flag is off`() {
         val token = listOf("linked", "off").joinToString("-")
-        authorizer.grant(token, setOf("read"))
+        authorizer.grant(token, "caller", setOf("read"))
 
         val request =
             HttpRequest.newBuilder(URI.create("http://localhost:$port/pull-requests/linked-issues?product=alpha"))

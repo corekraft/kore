@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Clock, FileSystem } from "../runtime/index.js";
 import { measuringLine, proofAudit } from "./audit.js";
-import { measuringRule } from "./measurement.js";
+import { proofMeasuringRule } from "./measurement.js";
 import type { Overlay } from "./overlay.js";
 import { findProof } from "./proof.js";
 import { proofEnvironments } from "./proof-names-switch.js";
@@ -40,7 +40,7 @@ function measuringRuleAnswers(answer: boolean) {
     (_flag: string, _overlay: { environment: string; production?: boolean }) =>
       answer,
   );
-  vi.mocked(measuringRule).mockResolvedValue(rule);
+  vi.mocked(proofMeasuringRule).mockResolvedValue(rule);
   return rule;
 }
 

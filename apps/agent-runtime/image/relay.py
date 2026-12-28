@@ -34,8 +34,12 @@ BODY_LIMIT = 65536
 FULL_DISK = (errno.ENOSPC, errno.EDQUOT, errno.EROFS)
 WORK_LIMIT = 32 * 1024 * 1024
 WORK_PATH = re.compile(r"/work/([1-9][0-9]{0,9})")
+WORK_CLOSE_PATH = re.compile(r"/work/([1-9][0-9]{0,9})/close")
 OUTPUT_LIMIT = 512 * 1024
 CONNECTIONS = 16
+DRAIN_SECONDS = 2
+DRAIN_LIMIT = WORK_LIMIT + BODY_LIMIT
+REFUSAL_SEND_SECONDS = 1
 
 
 class WorkFolderError(Exception):
@@ -93,6 +97,9 @@ class Relay(BaseHTTPRequestHandler):
         self.close_connection = True
 
     def do_POST(self):
+        close = WORK_CLOSE_PATH.fullmatch(self.path)
+        if close is not None:
+            return self.close_work(int(close[1]))
         size = length(self.headers.get("Content-Length") or "0", BODY_LIMIT)
         if size is None:
             return self.refuse(413, "Send a Content-Length from 0 to %d bytes." % BODY_LIMIT)
@@ -171,6 +178,17 @@ class Relay(BaseHTTPRequestHandler):
         if found is None:
             return self.refuse(404, "The relay holds no work of run number %d. Start it with PUT /work/%d." % (number, number))
         self.answer(200, found)
+
+    def close_work(self, number):
+        try:
+            said = self.work.close(number)
+        except work.Replaced as refused:
+            return self.refuse(404, str(refused))
+        except work.Damaged as damaged:
+            return self.refuse(500, str(damaged))
+        except Exception as defect:
+            return self.refuse_for_a_defect(defect)
+        self.answer(200, said)
 
     def refuse_for_a_defect(self, defect):
         traceback.print_exc()
@@ -388,22 +406,49 @@ class Server(ThreadingHTTPServer):
         super().__init__(address, handler)
         self.connections = CONNECTIONS
         self.slots = threading.BoundedSemaphore(CONNECTIONS)
+        self.refusals = threading.BoundedSemaphore(CONNECTIONS)
 
     def process_request(self, request, client_address):
         if self.slots.acquire(blocking=False):
             return super().process_request(request, client_address)
+        request.settimeout(REFUSAL_SEND_SECONDS)
+        if not self.refusals.acquire(blocking=False):
+            return self.refuse_at_once(request)
+        threading.Thread(target=self.refuse_above_the_limit, args=(request,), daemon=True).start()
+
+    def refuse_at_once(self, request):
+        with contextlib.suppress(OSError):
+            request.sendall(self.refusal())
+        self.shutdown_request(request)
+
+    def refuse_above_the_limit(self, request):
+        try:
+            with contextlib.suppress(OSError):
+                request.sendall(self.refusal())
+                request.shutdown(socket.SHUT_WR)
+                drop(request, DRAIN_SECONDS, DRAIN_LIMIT)
+            self.shutdown_request(request)
+        finally:
+            self.refusals.release()
+
+    def refusal(self):
         error = "The relay serves %d connections at one time. Close one, then try again." % self.connections
         body = json.dumps({"error": error}).encode()
         head = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body)
-        with contextlib.suppress(OSError):
-            request.sendall(head.encode() + body)
-        self.shutdown_request(request)
+        return head.encode() + body
 
     def process_request_thread(self, request, client_address):
         try:
             super().process_request_thread(request, client_address)
         finally:
             self.slots.release()
+
+
+def drop(stream, seconds, limit):
+    reader = Reader(stream, seconds)
+    room = memoryview(bytearray(65536))
+    while limit > 0 and (count := reader.readinto(room[:limit])):
+        limit -= count
 
 
 def server(address, hc, ticket_work=None):

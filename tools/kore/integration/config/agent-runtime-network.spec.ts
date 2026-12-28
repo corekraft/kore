@@ -111,17 +111,17 @@ async function nonprodValues(...extra: string[]): Promise<string[]> {
 }
 
 test("with the ticket-work flag off, the service sends traffic to the default rules only, though the nonprod values hold a GitHub range", async () => {
-  const { spec } = await policy(...(await nonprodValues()));
-  expect(spec.egress).toEqual(serviceRules);
-});
-
-test("with the ticket-work flag on, the service sends traffic on port 443 to the one GitHub range that holds both hosts", async () => {
   const { spec } = await policy(
     ...(await nonprodValues(
       "--set-json",
-      'flags={"agent-runtime.ticket-work":true}',
+      'flags={"agent-runtime.ticket-work":false}',
     )),
   );
+  expect(spec.egress).toEqual(serviceRules);
+});
+
+test("with the ticket-work flag on in the nonprod flag file, the service sends traffic on port 443 to the one GitHub range that holds both hosts", async () => {
+  const { spec } = await policy(...(await nonprodValues()));
   expect(spec.egress).toEqual([
     ...serviceRules,
     { to: [{ ipBlock: { cidr: "140.82.112.0/20" } }], ports: https },
