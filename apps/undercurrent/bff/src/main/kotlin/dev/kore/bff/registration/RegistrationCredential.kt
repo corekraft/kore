@@ -235,19 +235,27 @@ internal fun sendKeySetRequest(
         KeySetAnswer(it.statusCode(), it.body())
     }
 
-class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
-    fun accepts(authorization: String?): Boolean {
+class RegistrationCredentialCheck(
+    private val decoder: JwtDecoder?,
+    private val senders: RegistrationSenders = RegistrationSenders.parse(""),
+) {
+    fun accepts(authorization: String?): Boolean = subjectOf(authorization) != null
+
+    fun senderOf(authorization: String?): RegistrationSender? =
+        subjectOf(authorization)?.let(senders::senderOf)
+
+    private fun subjectOf(authorization: String?): String? {
         val checked = decoder ?: return refuseUnconfigured()
-        return bearerToken(authorization)?.let { decodes(checked, it) } ?: false
+        return bearerToken(authorization)?.let { decodes(checked, it) }
     }
 
-    private fun refuseUnconfigured(): Boolean {
+    private fun refuseUnconfigured(): String? {
         refusalLog.warn(
             "Every registration request is refused until the settings are complete. " +
                 "Set UNDERCURRENT_REGISTRATION_ISSUER, UNDERCURRENT_REGISTRATION_JWKS and " +
                 "UNDERCURRENT_REGISTRATION_SUBJECTS."
         )
-        return false
+        return null
     }
 
     private fun bearerToken(authorization: String?): String? =
@@ -256,10 +264,9 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
     private fun decodes(
         jwt: JwtDecoder,
         token: String,
-    ): Boolean =
+    ): String? =
         try {
-            jwt.decode(token)
-            true
+            jwt.decode(token).subject
         } catch (refused: JwtException) {
             val reason = refused.message.orEmpty().takeUnless { leaksSegment(it, token) }.orEmpty()
             refusalLog.info(
@@ -269,7 +276,7 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
                 refused.javaClass.simpleName,
                 reason,
             )
-            false
+            null
         }
 
     private fun leaksSegment(

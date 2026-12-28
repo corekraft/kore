@@ -64,6 +64,7 @@ class UndercurrentLaneSubjectAdapter(
     private fun fixFor(status: Int): String =
         when (status) {
             401 -> "A 401 means Undercurrent refused the token. Check the token in the file of $TOKEN_SETTING."
+            403 -> "A 403 means the subject of the token may not write this product. Add subject=product to UNDERCURRENT_REGISTRATION_SUBJECTS."
             404 -> "A 404 means the address of $BASE_SETTING serves no $PATH route. Check $BASE_SETTING, and that the deployed Undercurrent has the route."
             422 -> "A 422 means Undercurrent refused the body. Read the Undercurrent log for the field it names."
             else -> "Read the Undercurrent log for status $status."

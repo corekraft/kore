@@ -33,10 +33,13 @@ test("isReservedName reserves each name that starts with the kore- prefix", () =
   expect(isReservedName("my-kore-tool")).toBe(false);
 });
 
-test("the reserved-name refusal names the prefix and the other service name to write under", () => {
+test("the reserved-name refusal names the prefix and another service name for the secret, for a write and a delete alike", () => {
   expect(reservedServiceRefusal).toContain("kore-");
   expect(reservedServiceRefusal).toContain("billing");
   expect(reservedServiceRefusal).toContain("then retry");
+  expect(reservedServiceRefusal).toContain(
+    "another service name for the secret",
+  );
 });
 
 test("isRequestId accepts a lower-case UUID", () => {

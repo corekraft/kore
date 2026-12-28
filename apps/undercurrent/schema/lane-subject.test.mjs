@@ -7,6 +7,7 @@ const subjectSchema = JSON.parse(readFileSync(new URL('./lane-subject.schema.jso
 const snapshotSchema = JSON.parse(readFileSync(new URL('./snapshot.schema.json', import.meta.url), 'utf8'));
 const fixturesDir = new URL('./fixtures/lane-subject/', import.meta.url);
 const SUBJECT_FIELDS = ['schemaVersion', 'kind', 'product', 'observedAt', 'stations', 'requests'];
+const OPTIONAL_FIELDS = ['fieldsReadAt', 'currentWork', 'blockers', 'asks', 'pullRequests'];
 
 function fixtureText(name) {
   return readFileSync(new URL(name, fixturesDir), 'utf8');
@@ -114,8 +115,76 @@ test('refuses stations that lack one of the five stations, and names the object'
 });
 
 test('states each field of the subject layout, and no other field', () => {
-  assert.deepEqual(Object.keys(subjectSchema.properties).sort(), [...SUBJECT_FIELDS].sort());
+  assert.deepEqual(Object.keys(subjectSchema.properties).sort(), [...SUBJECT_FIELDS, ...OPTIONAL_FIELDS].sort());
   assert.deepEqual([...subjectSchema.required].sort(), [...SUBJECT_FIELDS].sort());
+});
+
+const withLists = JSON.parse(fixtureText('subject-with-lists.json'));
+const LIST_LIMITS = { currentWork: 10, blockers: 5, asks: 5, pullRequests: 10 };
+
+function listsWith(mutate) {
+  const copy = structuredClone(withLists);
+  mutate(copy);
+  return JSON.stringify(copy, null, 2);
+}
+
+function listPathsWith(mutate) {
+  return checkSnapshot(subjectSchema, listsWith(mutate)).map((error) => error.path);
+}
+
+test('accepts the subject with the four lists and fieldsReadAt, and a list with a total of 0 and no items', () => {
+  assert.deepEqual(checkSnapshot(subjectSchema, fixtureText('subject-with-lists.json')), []);
+  assert.equal(withLists.asks.total, 0);
+  assert.deepEqual(withLists.asks.items, []);
+});
+
+const ITEM = withLists.currentWork.items[0];
+const BLOCKER = withLists.blockers.items[0];
+
+test('accepts a list with as many items as its limit, and refuses one more', () => {
+  for (const [list, limit] of Object.entries(LIST_LIMITS)) {
+    const template = structuredClone(list === 'blockers' ? BLOCKER : ITEM);
+    const fill = (count) => Array.from({ length: count }, () => structuredClone(template));
+    assert.deepEqual(listPathsWith((copy) => { copy[list].items = fill(limit); }), [], `${list} at its limit was refused`);
+    assert.deepEqual(listPathsWith((copy) => { copy[list].items = fill(limit + 1); }), [`$.${list}.items`], `${list} over its limit was accepted`);
+  }
+});
+
+test('refuses a list that is not an object with a total and items, and names the list', () => {
+  assert.deepEqual(listPathsWith((copy) => { copy.asks = []; }), ['$.asks']);
+  assert.deepEqual(listPathsWith((copy) => { delete copy.asks.total; }), ['$.asks']);
+});
+
+test('refuses a total below zero, and names the total', () => {
+  assert.deepEqual(listPathsWith((copy) => { copy.currentWork.total = -1; }), ['$.currentWork.total']);
+});
+
+test('refuses an item with no link, and names the item', () => {
+  assert.deepEqual(listPathsWith((copy) => { delete copy.currentWork.items[0].link; }), ['$.currentWork.items[0]']);
+});
+
+test('refuses a blocker with no blockerLink or blockerProduct, and names the blocker', () => {
+  assert.deepEqual(listPathsWith((copy) => { delete copy.blockers.items[0].blockerLink; }), ['$.blockers.items[0]']);
+  assert.deepEqual(listPathsWith((copy) => { copy.blockers.items[0].blockerProduct = 'Under Current'; }), ['$.blockers.items[0].blockerProduct']);
+});
+
+test('refuses each forbidden form in an item title, at the path of the title', () => {
+  for (const form of FORBIDDEN_FORMS) {
+    assert.deepEqual(listPathsWith((copy) => { copy.pullRequests.items[0].title = `note ${form} here`; }), ['$.pullRequests.items[0].title'], `${form} in an item title was not refused`);
+  }
+});
+
+test('refuses an item title of 81 characters and accepts one of 80', () => {
+  assert.deepEqual(listPathsWith((copy) => { copy.asks.items = [{ title: 'x'.repeat(81), link: withLists.pullRequests.items[0].link }]; copy.asks.total = 1; }), ['$.asks.items[0].title']);
+  assert.deepEqual(listPathsWith((copy) => { copy.asks.items = [{ title: 'x'.repeat(80), link: withLists.pullRequests.items[0].link }]; copy.asks.total = 1; }), []);
+});
+
+test('refuses an item link to a repository that is not allowed, and names the link', () => {
+  assert.deepEqual(listPathsWith((copy) => { copy.pullRequests.items[0].link = 'https://github.com/other/kore/pull/9001'; }), ['$.pullRequests.items[0].link']);
+});
+
+test('refuses a fieldsReadAt that is not a UTC time, and names fieldsReadAt', () => {
+  assert.deepEqual(listPathsWith((copy) => { copy.fieldsReadAt = '2026-12-23T05:58:00+01:00'; }), ['$.fieldsReadAt']);
 });
 
 test('uses only the keywords that the checker reads, in the subject schema and in the snapshot schema', () => {

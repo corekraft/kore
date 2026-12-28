@@ -5,6 +5,7 @@ last-verified: 2026-12-17
 owns:
   [
     "docs/domains/secrets/**",
+    "apps/secrets-api/**",
     "infra/environments/*/values/external-secrets.yaml",
     "infra/environments/*/values/openbao.yaml",
     "infra/environments/*/values/mirror/external-secrets.yaml",
@@ -12,6 +13,7 @@ owns:
     "infra/environments/vps/secrets/README.md",
     "infra/tofu/stacks/credential-provider/**",
     "infra/tofu/stacks/openbao-vault/**",
+    "infra/tofu/stacks/secrets-api/**",
     "infra/policies/gatekeeper/templates/koresecrets.yaml",
     "infra/policies/gatekeeper/constraints/koresecrets.yaml",
     "infra/policies/gatekeeper/tests/secrets.yaml",

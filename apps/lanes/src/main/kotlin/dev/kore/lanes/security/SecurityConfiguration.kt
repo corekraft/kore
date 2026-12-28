@@ -39,6 +39,7 @@ class SecurityConfiguration {
                     "/requests/*",
                     "/admissions/*",
                     "/events/stream",
+                    "/claims",
                 )
             }
             .exceptionHandling {
@@ -60,6 +61,7 @@ class SecurityConfiguration {
                     "/requests/*",
                     "/admissions/*",
                     "/events/stream",
+                    "/claims",
                     LinkedIssuesController.PATH,
                     "/actuator/health",
                     "/actuator/health/readiness",

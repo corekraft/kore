@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "vitest";
-import { COMMANDS } from "../../src/testing/index.js";
+import { COMMANDS } from "../testing/index.js";
 
 const readme = readFileSync(
   new URL("../../../../README.md", import.meta.url),

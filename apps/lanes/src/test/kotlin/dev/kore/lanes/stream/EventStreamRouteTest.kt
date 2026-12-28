@@ -49,6 +49,15 @@ class EventStreamRouteTest {
     }
 
     @Test
+    fun `answers 401 with the code unauthorized when the stream call has a token that Lanes does not know`() {
+        val unknownToken = "unknown-token-that-does-not-exist"
+        val response = get("/events/stream?product=route-unknown", token = unknownToken, lastEventId = null)
+
+        assertThat(response.statusCode()).isEqualTo(401)
+        assertThat(response.body()).contains("\"code\":\"unauthorized\"")
+    }
+
+    @Test
     fun `answers 401 as JSON to a client that accepts only an event stream`() {
         val response = get("/events/stream?product=route-accept", token = null, lastEventId = null, accept = "text/event-stream")
 

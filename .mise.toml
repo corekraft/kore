@@ -221,14 +221,6 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the config spec of the nonprod release of Undercurrent: the release contract helper lists the release fields that change between two records, a release that changes only the commit, digest and attestation is inside the contract, a release that changes the image repository is outside it, the release file carries a digest and an attestation for each component, and the nonprod release files pass the ServiceRelease schema. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-release-nonprod.spec.ts"
 
-[tasks.test-integration-undercurrent-keycloak-version]
-description = "Run the config spec that holds the sign-in specs of Undercurrent to the Keycloak version that each platform environment runs: the image in the test support must carry the same tag and digest as the keycloak-operator values of every environment. Reads the files, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-keycloak-version.spec.ts"
-
-[tasks.test-integration-undercurrent-sign-out-text]
-description = "Run the config spec that holds the sign-out text of Undercurrent to the longest sign-in that the platform realm allows: the screen must say the realm's ssoSessionMaxLifespan in whole hours. Reads the files, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-sign-out-text.spec.ts"
-
 [tasks.test-integration-undercurrent-database-claim]
 description = "Run the config specs of the Undercurrent database claim: the committed Service record declares undercurrent-db with backup true, keeps its data, passes the Service schema against an overlay that declares a backup target, and a database entry without size names size. The registry copy of the record declares the same backup value. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-database-claim.spec.ts integration/config/service-registrations.spec.ts"
@@ -445,6 +437,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/portab
 description = "Run the integration spec of the kore-cockpit-mandates feature flag alone: its catalog entry, and its on value in the nonprod overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/kore-cockpit-mandates-flag.spec.ts"
 
+[tasks.test-integration-local-app-admission]
+description = "Run the integration specs of local-app-admission: its manifest entry and off value in the local overlay, its refusal outside kore-local, and the admission policy that the image-policy chart renders with it on and off. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/local-app-admission-flag.spec.ts integration/platform/local-app-admission-render.spec.ts"
+
 [tasks.test-integration-flag-lists]
 description = "Run the integration specs that compare whole flag lists: the flags that apply to vps, the feature set of each overlay, the nonprod and prod flags on, and the vps overlay's own list. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-manifest.spec.ts integration/config/environment-overlays.spec.ts integration/config/environment-overlays-flag-lists.spec.ts integration/config/vps-environment.spec.ts"
@@ -625,6 +621,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/gate
 [tasks.test-flag-service-gateway-route]
 description = "Render the platform-config chart with real helm and check the flag service route on the external Gateway's https-platform listener, with flag-service-gateway-route off and on, in nonprod and prod: no object while off, no backend, and a refusal without the listener. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/flag-service-gateway-route.spec.ts"
+
+[tasks.test-golden-path-frontend-declaration-chart]
+description = "Render the golden-path workload chart and the delivery chart with real helm and check that a service whose record declares no frontend sends every path to its bff, renders the one-image golden fixtures with sign-in, and is refused with a frontend image, a missing frontend image or externalFrontend. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "npm --prefix tools/kore run test:integration -- integration/config/golden-path-frontend-declaration-chart.spec.ts"
+
+[tasks.test-golden-path-delivery-component-declarations-chart]
+description = "Render the golden-path delivery chart with real helm and check that its ApplicationSet gives a bff-only record hasFrontend false and its locked bff image, and gives a two-image record the frontend.image and bff.image it had before. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "npm --prefix tools/kore run test:integration -- integration/config/golden-path-delivery-component-declarations-chart.spec.ts"
 
 [tasks.test-golden-path-bff-no-tokens-chart]
 description = "Render the golden-path charts with real helm and check that the no-tokens setting reaches the BFF only while sign-in is on. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"

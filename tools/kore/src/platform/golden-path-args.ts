@@ -65,6 +65,7 @@ export function goldenPathArgs(
     ...(golden.goldenPathIngressLimit
       ? ["--set", "goldenPathIngressLimit=true"]
       : []),
+    ...componentDeclarationsArgs(golden),
     ...sessionClaimPruneGuardArgs(repository, golden),
     ...serviceEnvSecretsArgs(repository, golden),
     ...databaseOperatorArgs(golden),
@@ -181,6 +182,12 @@ function registryAddressArgs(golden: GoldenPathDeliveryValues): string[] {
   return golden.registryAddress === undefined
     ? []
     : ["--set-string", `registryAddress=${golden.registryAddress}`];
+}
+
+function componentDeclarationsArgs(golden: GoldenPathDeliveryValues): string[] {
+  return golden.componentDeclarations === true
+    ? ["--set", "componentDeclarations=true"]
+    : [];
 }
 
 function appImagesArgs(golden: GoldenPathDeliveryValues): string[] {
