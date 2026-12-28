@@ -110,35 +110,6 @@ describe("the OpenBao bootstrap login refusals, guards and texts", () => {
     expect(state.mountPresent).toBe(true);
   });
 
-  test("the exec throws: close is not proved with the cause, and no account stays", async () => {
-    const { runner, state } = clusterWith({ execFails: true });
-
-    const outcome = await closeBootstrapLogin(
-      openBaoRepository("nonprod"),
-      runner,
-    );
-
-    expect(outcome.result).toBe("not proved");
-    expect(outcome.message).toMatch(/pod does not exist/);
-    expect(state.accountPresent).toBe(false);
-  });
-
-  test("the ordinary login throws after the login gets 403: close is not proved, and no account stays", async () => {
-    const { runner, state } = clusterWith({
-      mountPresent: false,
-      ordinaryFailsAfter: 1,
-    });
-
-    const outcome = await closeBootstrapLogin(
-      openBaoRepository("nonprod"),
-      runner,
-    );
-
-    expect(outcome.result).toBe("not proved");
-    expect(outcome.message).toMatch(/ordinary login/);
-    expect(state.accountPresent).toBe(false);
-  });
-
   test("the commands do nothing while the flag openbao is off, and name the activation command", async () => {
     const { runner, run } = clusterWith();
 

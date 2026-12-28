@@ -149,36 +149,38 @@ async function closeWithProof(
   context: string,
   runner: Runner,
 ): Promise<LoginOutcome> {
-  const failure = await ordinaryFailure(context, runner);
-  if (failure !== undefined) {
-    const paused = await pauseBootstrapLogin(repository, runner);
-    return {
-      happened: "pause",
-      result: "paused",
-      message: `close removed nothing. ${failure} The mount is removed only when the ordinary login works. Make the role ${ordinaryRole} work, then run kore openbao-bootstrap close again. ${paused.message}`,
-    };
-  }
-  if (!(await accountExists(context, runner))) {
-    await createAccount(context, runner);
-  }
-  let removal: BootstrapRemovalOutcome;
   try {
-    removal = await removeOpenBaoBootstrapLogin(repository, runner);
+    const failure = await ordinaryFailure(context, runner);
+    if (failure !== undefined) {
+      const paused = await pauseBootstrapLogin(repository, runner);
+      return {
+        happened: "pause",
+        result: "paused",
+        message: `close removed nothing. ${failure} The mount is removed only when the ordinary login works. Make the role ${ordinaryRole} work, then run kore openbao-bootstrap close again. ${paused.message}`,
+      };
+    }
+    if (!(await accountExists(context, runner))) {
+      await createAccount(context, runner);
+    }
+    const removal: BootstrapRemovalOutcome = await removeOpenBaoBootstrapLogin(
+      repository,
+      runner,
+    );
+    if (removal.status === "paused") {
+      return {
+        happened: "pause",
+        result: "paused",
+        message: `close removed nothing. ${removal.message}`,
+      };
+    }
+    return {
+      happened: "close",
+      result: removal.status === "removed" ? "removed" : "not proved",
+      message: removal.message,
+    };
   } finally {
     await removeAccount(context, runner);
   }
-  if (removal.status === "paused") {
-    return {
-      happened: "pause",
-      result: "paused",
-      message: `close removed nothing. ${removal.message}`,
-    };
-  }
-  return {
-    happened: "close",
-    result: removal.status === "removed" ? "removed" : "not proved",
-    message: removal.message,
-  };
 }
 
 export async function openBootstrapNotice(
