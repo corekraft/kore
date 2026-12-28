@@ -21,7 +21,14 @@ export async function readTicketPattern(
       `gh issue view failed for the --issue ticket in ${repo}: ${done.stderr.trim()}. Check \`gh auth status\` and that --issue names a ticket in ${repo}, then rerun \`harness pr open\`.`,
     );
   }
-  const name = patternLineOf(bodyOf(done.stdout, repo));
+  return patternOfBody(bodyOf(done.stdout, repo), activation);
+}
+
+export function patternOfBody(
+  body: string,
+  activation = false,
+): string | undefined {
+  const name = patternLineOf(body);
   const known = activation ? [...KNOWN, ACTIVATION] : KNOWN;
   if (name !== undefined && !known.includes(name)) {
     throw new JudgeError(

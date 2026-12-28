@@ -1,12 +1,5 @@
-type TicketFacts = { title: string; url: string; body: string };
-type ResultFacts = {
-  file: string;
-  ticket: number;
-  base: string;
-  digest: string;
-  paths: string[];
-  written: string[];
-};
+import type { TicketFacts } from "./pr-from-result-git.js";
+import type { ResultFacts } from "./pr-from-result-result.js";
 
 export function said(message: string): string {
   return `"${message.trim().replace(/\s+/gu, " ")}"`;
