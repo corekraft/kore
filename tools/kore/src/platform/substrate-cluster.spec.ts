@@ -1,6 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
 import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
-import { clusterConditions, serviceRecords } from "./substrate-cluster.js";
+import {
+  clusterConditions,
+  nodeNames,
+  serviceRecords,
+} from "./substrate-cluster.js";
 
 const context = "k3d-kore-local";
 const namespace = "agent-runtime--nonprod";
@@ -218,6 +222,35 @@ describe("serviceRecords when the records directory is missing", () => {
 
     await expect(serviceRecords(reads(runner), namespace)).rejects.toThrow(
       /\/data\/records.*does not exist/s,
+    );
+  });
+});
+
+describe("serviceRecords when the volume names no node", () => {
+  test("refuses a volume with no node under nodeAffinity, and names the volume, the command and the rerun", async () => {
+    const runner = answering({
+      [claimCommand]: { stdout: JSON.stringify(claim) },
+      [volumeCommand]: {
+        stdout: JSON.stringify({ spec: { local: { path: "/data" } } }),
+      },
+    });
+
+    await expect(serviceRecords(reads(runner), namespace)).rejects.toThrow(
+      /volume pvc-1.*kubectl get pv pvc-1.*kore platform up --environment local again/s,
+    );
+  });
+});
+
+describe("nodeNames", () => {
+  test("refuses a node with no name, and names the command to see it and the rerun", async () => {
+    const runner = answering({
+      [nodesCommand]: {
+        stdout: JSON.stringify({ items: [{ metadata: {} }] }),
+      },
+    });
+
+    await expect(nodeNames(reads(runner))).rejects.toThrow(
+      /no name.*kubectl get nodes -o yaml.*kore platform up --environment local again/s,
     );
   });
 });

@@ -77,7 +77,7 @@ function actorTemplateName(setup: Manifest): string {
   const name = typeof text === "string" ? templateNameOf(text) : undefined;
   if (name === undefined || !templatePattern.test(name)) {
     throw new Error(
-      `The ConfigMap ${setupConfigMapName} holds ${actorTemplateKey} with metadata.name ${JSON.stringify(name)}, and it must be sandbox-<12 hexadecimal characters>. The start cannot name the sandbox template from it.`,
+      `The ConfigMap ${setupConfigMapName} holds ${actorTemplateKey} with metadata.name ${JSON.stringify(name)}, and it must be sandbox- followed by 12 hexadecimal characters. Set that name in infra/charts/platform-substrate/templates/agent-runtime-sandboxes.yaml, then run kore platform up --environment local again.`,
     );
   }
   return name;

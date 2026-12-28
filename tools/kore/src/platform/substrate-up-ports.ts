@@ -36,12 +36,3 @@ export function goldenPorts(
     verify: () => verifyGolden(jobs, rendered.templateName),
   };
 }
-
-export function noGoldenPorts(): Pick<SubstrateStartPorts, "work" | "verify"> {
-  const unplanned = async (): Promise<void> => {
-    throw new Error(
-      "No golden build is planned, so no golden Job runs. Nothing was opened. Read the error above, then run kore platform up --environment local again.",
-    );
-  };
-  return { work: unplanned, verify: unplanned };
-}

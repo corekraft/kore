@@ -69,11 +69,15 @@ describe("configuredSandboxApi", () => {
   test("refuses a sandbox API value that is not true or false, and names the key", () => {
     expect(() =>
       configuredSandboxApi('{"flags":{"agent-runtime.sandbox-api":"yes"}}'),
-    ).toThrow(/agent-runtime\.sandbox-api.*true or false/s);
+    ).toThrow(
+      /agent-runtime\.sandbox-api.*true or false.*infra\/environments\/local\/flags\/agent-runtime\.json.*kore platform up --environment local again/s,
+    );
   });
 
-  test("refuses a flag file that is not JSON", () => {
-    expect(() => configuredSandboxApi("{")).toThrow(/not JSON/);
+  test("refuses a flag file that is not JSON, and names the file and the rerun", () => {
+    expect(() => configuredSandboxApi("{")).toThrow(
+      /not JSON.*infra\/environments\/local\/flags\/agent-runtime\.json.*kore platform up --environment local again/s,
+    );
   });
 });
 
@@ -109,7 +113,24 @@ describe("readSettings", () => {
 
     await expect(
       readSettings({ runner, kubeContext: context }, serviceNamespace),
-    ).rejects.toThrow(/kore-agent-substrate.*ate-system.*not JSON/s);
+    ).rejects.toThrow(
+      /kore-agent-substrate.*ate-system.*not JSON.*helm get values kore-agent-substrate --namespace ate-system --kube-context k3d-kore-local --all.*kore platform up --environment local again/s,
+    );
+  });
+
+  test("refuses bootstrap owners that are not a list of names, and names the release, the command and the rerun", async () => {
+    const runner = answering({
+      [substrateValues]: {
+        stdout: JSON.stringify({ apiServer: { bootstrapOwners: "owner" } }),
+      },
+      [serviceValues]: { stdout: "{}" },
+    });
+
+    await expect(
+      readSettings({ runner, kubeContext: context }, serviceNamespace),
+    ).rejects.toThrow(
+      /kore-agent-substrate.*bootstrapOwners.*helm get values kore-agent-substrate.*kore platform up --environment local again/s,
+    );
   });
 });
 

@@ -3,12 +3,7 @@ import { dirname, join } from "node:path";
 import type { Component, Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import type { ClusterReads } from "./substrate-cluster.js";
-import {
-  envOption,
-  helmEnv,
-  helmUpgradeArgs,
-  withAbsoluteChart,
-} from "./helm.js";
+import { upgradeWithValues } from "./substrate-helm.js";
 import {
   sandboxApiValuesFile,
   serviceRelease,
@@ -87,7 +82,12 @@ export async function applySubstrateSettings(
     releaseFile,
     substrateReleaseValuesFile(settings, apply.setupImage),
   );
-  await helmUpgrade(apply, substrate, releaseFile);
+  await upgradeWithValues(
+    apply.repository,
+    apply.runner,
+    substrate,
+    releaseFile,
+  );
   const flagFile = join(
     apply.repository.root,
     ".kore",
@@ -95,27 +95,6 @@ export async function applySubstrateSettings(
     "substrate-sandbox-api.json",
   );
   apply.files.write(flagFile, sandboxApiValuesFile(settings.sandboxApi));
-  await helmUpgrade(apply, service, flagFile);
+  await upgradeWithValues(apply.repository, apply.runner, service, flagFile);
   await waitForServiceRollout(apply.reads, apply.serviceNamespace);
-}
-
-async function helmUpgrade(
-  apply: SubstrateApply,
-  component: Component,
-  valuesFile: string,
-): Promise<void> {
-  const { repository } = apply;
-  await apply.runner.run(
-    "helm",
-    withAbsoluteChart(repository, component, [
-      ...helmUpgradeArgs(repository, component),
-      "--values",
-      valuesFile,
-    ]),
-    {
-      capture: true,
-      cwd: repository.root,
-      ...envOption(helmEnv(repository, component)),
-    },
-  );
 }

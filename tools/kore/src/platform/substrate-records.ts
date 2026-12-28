@@ -15,18 +15,18 @@ export function parseRecordFacts(text: string, file: string): RecordFacts {
     parsed = JSON.parse(text);
   } catch (error) {
     throw new Error(
-      `The record file ${file} is not JSON (${String(error)}). The start counts it as not true. Read the record with the service's own logs, and do not edit it by hand.`,
+      `The record file ${file} is not JSON (${String(error)}). Read the record with the service's own logs, with kubectl logs deployment/agent-runtime, and do not edit it by hand. Then run kore platform up --environment local again.`,
     );
   }
   const signIn = parsed.spec?.signIn ?? false;
   if (typeof signIn !== "boolean") {
     throw new Error(
-      `The record file ${file} has spec.signIn ${JSON.stringify(signIn)}, which is not true or false. The start counts it as not true.`,
+      `The record file ${file} has spec.signIn ${JSON.stringify(signIn)}, which is not true or false. Read the record with kubectl logs deployment/agent-runtime, and do not edit it by hand. Then run kore platform up --environment local again.`,
     );
   }
   if (typeof parsed.state !== "string") {
     throw new Error(
-      `The record file ${file} has no state text. The start counts it as not true.`,
+      `The record file ${file} has no state text. Read the record with kubectl logs deployment/agent-runtime, and do not edit it by hand. Then run kore platform up --environment local again.`,
     );
   }
   return {

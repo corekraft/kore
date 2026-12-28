@@ -72,7 +72,7 @@ function volumeLocation(
     ?.values?.[0];
   if (typeof node !== "string") {
     throw new Error(
-      `The volume ${name} names no node with kubernetes.io/hostname, so the start cannot read the records on the node. The start counts the records as not true.`,
+      `The volume ${name} names no node with kubernetes.io/hostname in its nodeAffinity, so the start cannot read the records on the node. Run kubectl get pv ${name} -o yaml to see its nodeAffinity, then run kore platform up --environment local again.`,
     );
   }
   return { path, node };
@@ -164,7 +164,7 @@ export async function nodeNames(reads: ClusterReads): Promise<string[]> {
     const name = item.metadata?.name;
     if (typeof name !== "string") {
       throw new Error(
-        "A node of the cluster has no name, so the start cannot read its snapshots. The start counts the upload as not true.",
+        "A node of the cluster has no name, so the start cannot read its snapshots. Run kubectl get nodes -o yaml to see the node with no metadata.name, then run kore platform up --environment local again.",
       );
     }
     return name;

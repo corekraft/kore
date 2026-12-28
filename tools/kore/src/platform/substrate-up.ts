@@ -11,12 +11,12 @@ import {
   filesFor,
   type SubstrateUpOptions,
 } from "./substrate-up-config.js";
+import { goldenPorts, sharedPorts } from "./substrate-up-ports.js";
 import {
-  goldenPorts,
-  noGoldenPorts,
-  sharedPorts,
-} from "./substrate-up-ports.js";
-import { startSubstrate, substrateStartApplies } from "./substrate-start.js";
+  closeWithSandboxApiOff,
+  startSubstrate,
+  substrateStartApplies,
+} from "./substrate-start.js";
 
 export const agentSubstrateFlag = "agent-substrate";
 export const agentRuntimeServiceFlag = "agent-runtime-service";
@@ -47,12 +47,7 @@ export async function startAgentSubstrateOnUp(
   try {
     plan = await plannedGoldenBuild(repository, reads);
   } catch (error) {
-    await startSubstrate({
-      environment,
-      needed: false,
-      configuredSettings: configured,
-      ports: { ...sharedPorts(apply), ...noGoldenPorts() },
-    });
+    await closeWithSandboxApiOff(sharedPorts(apply));
     throw error;
   }
   await startSubstrate({

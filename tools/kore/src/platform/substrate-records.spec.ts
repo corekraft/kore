@@ -44,14 +44,24 @@ describe("parseRecordFacts", () => {
   });
 
   test("refuses a record file that is not JSON, and names the file", () => {
-    expect(() => parseRecordFacts("{", "c.json")).toThrow(/c\.json.*not JSON/s);
+    expect(() => parseRecordFacts("{", "c.json")).toThrow(
+      /c\.json.*not JSON.*kore platform up --environment local again/s,
+    );
   });
 
-  test("refuses a sign-in value that is not true or false, and names the file", () => {
+  test("refuses a sign-in value that is not true or false, and names the file and the rerun", () => {
     const text = JSON.stringify({ state: "HELD", spec: { signIn: "yes" } });
 
     expect(() => parseRecordFacts(text, "d.json")).toThrow(
-      /d\.json.*signIn.*true or false/s,
+      /d\.json.*signIn.*true or false.*kore platform up --environment local again/s,
+    );
+  });
+
+  test("refuses a record file with no state text, and names the file and the rerun", () => {
+    const text = JSON.stringify({ spec: { signIn: false } });
+
+    expect(() => parseRecordFacts(text, "e.json")).toThrow(
+      /e\.json.*no state.*kore platform up --environment local again/s,
     );
   });
 });

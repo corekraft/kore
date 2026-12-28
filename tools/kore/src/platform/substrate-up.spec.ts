@@ -101,6 +101,30 @@ describe("startAgentSubstrateOnUp after a killed run", () => {
   });
 });
 
+describe("startAgentSubstrateOnUp when the plan cannot be read", () => {
+  test("closes the open window with the sandbox API off, even when the flag file turns it on, and rethrows the read error", async () => {
+    const cluster = fakeCluster({
+      ...opened,
+      rendered: "key: [unclosed",
+      flagFile: '{"flags":{"agent-runtime.sandbox-api":true}}',
+    });
+
+    await expect(
+      startAgentSubstrateOnUp(upRepository(), cluster.runner, {
+        files: cluster.files,
+        clock: fixedClock,
+      }),
+    ).rejects.toThrow(/did not render/);
+    const sandboxWrites = cluster.writes
+      .filter(([path]) => path.endsWith("substrate-sandbox-api.json"))
+      .map(([, text]) => text);
+    expect(sandboxWrites.at(-1)).toContain('"agent-runtime.sandbox-api":false');
+    expect(cluster.state.sandboxApi).toBe(false);
+    expect(cluster.state.storeWrites).toBe(false);
+    expect(cluster.state.owners).toEqual(closedOwners);
+  });
+});
+
 describe("startAgentSubstrateOnUp with a golden build needed", () => {
   test("opens only kore-agent-substrate with the digest-pinned setup image, records and verifies while open, and writes the marker last", async () => {
     const cluster = fakeCluster({

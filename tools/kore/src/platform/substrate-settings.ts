@@ -20,7 +20,7 @@ export function configuredSandboxApi(text: string | undefined): boolean {
     parsed = JSON.parse(text);
   } catch (error) {
     throw new Error(
-      `The flag file of the environment is not JSON (${String(error)}). Fix it, so the start reads the value of ${sandboxApiFlag}.`,
+      `The flag file of the environment is not JSON (${String(error)}). Fix the JSON in infra/environments/local/flags/agent-runtime.json, then run kore platform up --environment local again.`,
     );
   }
   const value = parsed.flags?.[sandboxApiFlag];
@@ -29,7 +29,7 @@ export function configuredSandboxApi(text: string | undefined): boolean {
   }
   if (typeof value !== "boolean") {
     throw new Error(
-      `The flag file of the environment sets ${sandboxApiFlag} to ${JSON.stringify(value)}, which is not true or false.`,
+      `The flag file of the environment sets ${sandboxApiFlag} to ${JSON.stringify(value)}, which is not true or false. Set it to true or false in infra/environments/local/flags/agent-runtime.json, then run kore platform up --environment local again.`,
     );
   }
   return value;
@@ -60,7 +60,7 @@ async function helmValues(
     return JSON.parse(stdout) as Record<string, unknown>;
   } catch (error) {
     throw new Error(
-      `The values of the release ${release} in ${namespace} are not JSON (${String(error)}). The start cannot read its settings, so it ends red and opens nothing.`,
+      `The values of the release ${release} in ${namespace} are not JSON (${String(error)}). Run helm get values ${release} --namespace ${namespace} --kube-context ${reads.kubeContext} --all to see them, fix the release, then run kore platform up --environment local again.`,
     );
   }
 }
@@ -90,7 +90,7 @@ export async function readSettings(
     !owners.every((owner) => typeof owner === "string")
   ) {
     throw new Error(
-      `The release ${substrateRelease} has apiServer.bootstrapOwners that is not a list of names. The start cannot read its settings, so it ends red and opens nothing.`,
+      `The release ${substrateRelease} has apiServer.bootstrapOwners that is not a list of names. Run helm get values ${substrateRelease} --namespace ${substrateNamespace} --kube-context ${reads.kubeContext} --all to see them, fix the release, then run kore platform up --environment local again.`,
     );
   }
   return {

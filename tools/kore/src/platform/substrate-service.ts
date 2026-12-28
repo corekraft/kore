@@ -38,8 +38,9 @@ export function serviceImage(approved: ApprovedImages): string {
   }
   if (!/@sha256:[0-9a-f]{64}$/.test(entry.image)) {
     throw new Error(
-      `The ${serviceImageName} image in infra/catalog/approved-images.yaml is ${entry.image}, which has no sha256 digest. Pin it with its digest, so the start sets the setup image by digest.`,
+      `The ${serviceImageName} image in infra/catalog/approved-images.yaml is ${entry.image}, which has no sha256 digest. Pin it with its digest, so the start sets the setup image by digest. Then run kore platform up --environment local again.`,
     );
   }
-  return entry.image;
+  const at = entry.image.lastIndexOf("@");
+  return `${entry.image.slice(0, at).replace(/:[^/:]+$/, "")}${entry.image.slice(at)}`;
 }

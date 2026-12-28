@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
 import type { RunResult } from "../runtime/index.js";
+import { desiredFingerprint } from "./fingerprint.js";
 import {
   applySubstrateSettings,
   substrateReleaseValuesFile,
@@ -120,15 +121,36 @@ describe("applySubstrateSettings", () => {
     const commands = deps.runner.run.mock.calls.map(([command, args]) =>
       [command, ...(args as string[])].join(" "),
     );
-    expect(commands[0]).toMatch(
-      /^helm upgrade --install kore-agent-substrate .*--values \/repo\/\.kore\/tmp\/substrate-release\.json$/,
+    const helmCommands = commands.filter((command) =>
+      command.startsWith("helm "),
     );
-    expect(commands[1]).toMatch(
-      /^helm upgrade --install kore-agent-runtime .*--values \/repo\/\.kore\/tmp\/substrate-sandbox-api\.json$/,
+    expect(helmCommands[0]).toMatch(
+      /^helm upgrade --install kore-agent-substrate .*--values \/repo\/\.kore\/tmp\/substrate-release\.json --description kore desired-state sha256:/,
+    );
+    expect(helmCommands[1]).toMatch(
+      /^helm upgrade --install kore-agent-runtime .*--values \/repo\/\.kore\/tmp\/substrate-sandbox-api\.json --description kore desired-state sha256:/,
     );
     expect(commands.at(-1)).toBe(
       "kubectl --context k3d-kore-local rollout status deployment/agent-runtime -n agent-runtime--nonprod --timeout=600s",
     );
+  });
+
+  test("gives each upgrade the description reconcile computes for its release, so the next platform up sees no drift", async () => {
+    const deps = apply();
+
+    await applySubstrateSettings(deps, opened);
+
+    const [substrate, service] = deps.repository.catalog.components;
+    const descriptions = deps.runner.run.mock.calls
+      .filter(([command]) => command === "helm")
+      .map(([, args]) => {
+        const list = args as string[];
+        return list[list.indexOf("--description") + 1];
+      });
+    expect(descriptions).toEqual([
+      desiredFingerprint(deps.repository, substrate!, {}),
+      desiredFingerprint(deps.repository, service!, {}),
+    ]);
   });
 
   test("writes the sandbox API off in its own values file while the store is opened", async () => {

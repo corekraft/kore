@@ -29,6 +29,11 @@ export interface SubstrateStartPorts {
   verify(): Promise<void>;
 }
 
+export type ClosePorts = Pick<
+  SubstrateStartPorts,
+  "applySettings" | "readClosedProof"
+>;
+
 export interface SubstrateStartInput {
   environment: Environment;
   needed: boolean;
@@ -116,9 +121,13 @@ async function openForWork(ports: SubstrateStartPorts): Promise<unknown> {
   }
 }
 
-async function closeAndProve(ports: SubstrateStartPorts): Promise<void> {
+async function closeAndProve(ports: ClosePorts): Promise<void> {
   await ports.applySettings(closedWith(false));
   await requireClosedProof(ports);
+}
+
+export async function closeWithSandboxApiOff(ports: ClosePorts): Promise<void> {
+  await closeAndProve(ports);
 }
 
 async function unmetConditions(ports: SubstrateStartPorts): Promise<string[]> {
@@ -137,7 +146,7 @@ async function unmetConditions(ports: SubstrateStartPorts): Promise<string[]> {
   return failures;
 }
 
-async function requireClosedProof(ports: SubstrateStartPorts): Promise<void> {
+async function requireClosedProof(ports: ClosePorts): Promise<void> {
   const proof = await readProof(ports);
   const ownersClosed =
     proof.owners.length === 1 && proof.owners[0] === substrateClosedOwner;
@@ -150,7 +159,7 @@ async function requireClosedProof(ports: SubstrateStartPorts): Promise<void> {
   );
 }
 
-async function readProof(ports: SubstrateStartPorts): Promise<ClosedProof> {
+async function readProof(ports: ClosePorts): Promise<ClosedProof> {
   try {
     return await ports.readClosedProof();
   } catch (error) {

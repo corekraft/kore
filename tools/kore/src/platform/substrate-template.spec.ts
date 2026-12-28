@@ -57,7 +57,7 @@ data:
     ].join("---\n");
 
     expect(() => renderedSubstrate(manifests)).toThrow(
-      /actor-template\.json.*metadata\.name/s,
+      /actor-template\.json.*metadata\.name.*agent-runtime-sandboxes\.yaml.*kore platform up --environment local again/s,
     );
   });
 

@@ -6,9 +6,11 @@ import type { SubstrateFiles } from "./substrate-apply.js";
 import type { GoldenClock } from "./substrate-golden.js";
 
 export const root = "/repo";
-export const digestImage =
-  "ghcr.io/corekraft/agent-runtime/agent-runtime-service@sha256:" +
+export const approvedImage =
+  "ghcr.io/corekraft/agent-runtime/service:0.1.0_f45ba4277f87@sha256:" +
   "b".repeat(64);
+export const digestImage =
+  "ghcr.io/corekraft/agent-runtime/service@sha256:" + "b".repeat(64);
 export const renderedChart = [
   `apiVersion: v1
 kind: ConfigMap
@@ -170,6 +172,9 @@ function kubectl(
       data: { "digests.json": JSON.stringify({ version: 1, snapshots }) },
     });
   }
+  if (line.includes("get endpointslice/kubernetes")) {
+    return "10.0.0.1 TCP/6443 ";
+  }
   return kubectlOther(state, command, args, line);
 }
 
@@ -269,7 +274,7 @@ export function upRepository(
       ],
     },
     approved: {
-      images: [{ name: "agent-runtime-service", image: digestImage }],
+      images: [{ name: "agent-runtime-service", image: approvedImage }],
     },
   } as unknown as Repository;
 }
