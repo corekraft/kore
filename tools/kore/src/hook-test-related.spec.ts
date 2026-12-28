@@ -6,7 +6,7 @@ interface Step {
   cwd: string;
   args: string[];
 }
-const modulePath = "../../.husky/test-related.mjs";
+const modulePath = "../.husky/test-related.mjs";
 const { commands, run, specsOnlyFor } = (await import(modulePath)) as {
   commands: (
     files: string[],
@@ -264,7 +264,7 @@ describe("test-related's CI check keeps each source file's own specs", () => {
 
   test("the check.yml related-tests step sets KORE_CI_CHECK, so the flag never cuts CI's specs", () => {
     const check = readFileSync(
-      new URL("../../../../.github/workflows/check.yml", import.meta.url),
+      new URL("../../../.github/workflows/check.yml", import.meta.url),
       "utf8",
     );
     const start = check.indexOf(
