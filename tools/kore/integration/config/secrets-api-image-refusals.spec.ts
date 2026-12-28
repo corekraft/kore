@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import { readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "vitest";
+import {
+  JOB,
+  LOCK_WRITE,
+  MISMATCH_FIX,
+  PUSH,
+  READ_FIX,
+  RELEASE_CHECK,
+  REGISTRY_CHECK,
+  SCAN_CHECK,
+  jobText,
+  pushCount,
+  releaseWorkflow,
+  rerunWorld,
+  runSteps,
+  stepOf,
+  stepPosition,
+  tagKey,
+} from "./secrets-api-image-support.js";
+
+test("the image job refuses a release that already holds the lock file, before it pushes", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const check = stepPosition(job, RELEASE_CHECK);
+  assert.ok(check >= 0, `the image job has the step ${RELEASE_CHECK}`);
+  assert.ok(check < stepPosition(job, PUSH), "the check comes before the push");
+  assert.match(
+    stepOf(job, RELEASE_CHECK),
+    /gh release view "\$TAG" --json assets[\s\S]*grep -qx secrets-api-image\.lock\.json[\s\S]*already holds secrets-api-image\.lock\.json/,
+  );
+});
+
+test("the image job refuses an unclear answer from the release, before it pushes", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  assert.ok(
+    stepPosition(job, RELEASE_CHECK) < stepPosition(job, PUSH),
+    "the check comes before the push",
+  );
+  assert.match(
+    stepOf(job, RELEASE_CHECK),
+    /if ! listing="\$\(gh release view[\s\S]*cannot read the assets of release \$TAG/,
+  );
+});
+
+test("the image job refuses a registry tag that names another digest than the scanned file, before it pushes", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const check = stepPosition(job, REGISTRY_CHECK);
+  assert.ok(check >= 0, `the image job has the step ${REGISTRY_CHECK}`);
+  assert.ok(check < stepPosition(job, PUSH), "the check comes before the push");
+  assert.match(
+    stepOf(job, REGISTRY_CHECK),
+    /crane digest "\$ref:\$TAG"[\s\S]*crane digest --tarball "\$file"[\s\S]*Release a new tag to ship a new image/,
+  );
+});
+
+test("the image job refuses an unclear answer from the registry, before it pushes", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  assert.ok(
+    stepPosition(job, REGISTRY_CHECK) < stepPosition(job, PUSH),
+    "the check comes before the push",
+  );
+  assert.match(
+    stepOf(job, REGISTRY_CHECK),
+    /grep -qiE 'not found[\s\S]*could not read \$ref:\$TAG/,
+  );
+});
+
+test("each refusal before the push names its fix", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  for (const name of [RELEASE_CHECK, REGISTRY_CHECK]) {
+    assert.match(
+      stepOf(job, name),
+      new RegExp(READ_FIX),
+      `the step ${name} names the fix of each refusal`,
+    );
+  }
+});
+
+test("the image job has two messages that ask for a rerun, both failed reads; a scan mismatch asks for no rerun and says to release a new tag", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const messages = job.split("\n").filter((line) => /rerun/i.test(line));
+  assert.equal(messages.length, 2, `the image job asks for a rerun in: ${messages.join("\n")}`);
+  const mismatch = stepOf(job, SCAN_CHECK);
+  assert.ok(
+    mismatch.includes(`${MISMATCH_FIX}" >&2`),
+    "the scan mismatch says to release a new tag, and asks for no rerun",
+  );
+  for (const name of [RELEASE_CHECK, REGISTRY_CHECK]) {
+    assert.ok(
+      stepOf(job, name).includes(`${READ_FIX}." >&2`),
+      `the failed read of the step ${name} reruns the failed jobs`,
+    );
+  }
+});
+
+test("the image job never tells a reader to rerun the workflow", async () => {
+  assert.doesNotMatch(jobText(await releaseWorkflow(), JOB), /rerun the workflow/i);
+});
+
+test("a second run after a stop that came after the push finishes the release, and pushes nothing again", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const world = await rerunWorld();
+  try {
+    const first = runSteps(
+      job,
+      [RELEASE_CHECK, REGISTRY_CHECK, SCAN_CHECK, PUSH],
+      world,
+    );
+    assert.equal(first.status, 0, first.stderr);
+    const second = runSteps(
+      job,
+      [RELEASE_CHECK, REGISTRY_CHECK, SCAN_CHECK, PUSH, LOCK_WRITE],
+      world,
+    );
+    assert.equal(second.status, 0, second.stderr);
+    assert.equal(await pushCount(world), 1);
+    const lock = JSON.parse(
+      await readFile(join(world.base, "secrets-api-image.lock.json"), "utf8"),
+    );
+    assert.equal(lock.entries["secrets-api"].digest, world.digest);
+  } finally {
+    await rm(world.base, { recursive: true, force: true });
+  }
+});
+
+test("a registry tag that names another digest refuses before any push, and names a new tag as the fix", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const world = await rerunWorld();
+  try {
+    await writeFile(
+      join(world.registry, tagKey()),
+      `sha256:${"0".repeat(64)}\n`,
+    );
+    const run = runSteps(job, [REGISTRY_CHECK], world);
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /Release a new tag to ship a new image/);
+    assert.equal(await pushCount(world), 0);
+  } finally {
+    await rm(world.base, { recursive: true, force: true });
+  }
+});
+
+test("a registry that gives no clear answer refuses before any push, and names the fix", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  const world = await rerunWorld();
+  try {
+    await writeFile(join(world.registry, "unreadable"), "");
+    const run = runSteps(job, [REGISTRY_CHECK], world);
+    assert.notEqual(run.status, 0);
+    assert.match(
+      run.stderr,
+      /could not read .+ from the registry, so nothing is pushed/,
+    );
+    assert.match(run.stderr, new RegExp(`then ${READ_FIX}`));
+    assert.equal(await pushCount(world), 0);
+  } finally {
+    await rm(world.base, { recursive: true, force: true });
+  }
+});
+
+test("the push refuses a digest that differs from the scanned file, and names a new tag as the fix", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  assert.match(stepOf(job, PUSH), /Release a new tag to ship a new image/);
+  assert.doesNotMatch(stepOf(job, PUSH), /rerun the workflow/);
+});

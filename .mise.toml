@@ -909,7 +909,7 @@ run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .g
 
 [tasks.test-integration-secrets-api-image]
 description = "Run the contract specs of the secrets API image: the secrets-api-image job's build, scan, push, sign, lock and attach steps, the image lock that names no secrets-api row, and the Dockerfile. Reads the workflow and the Dockerfile; no cluster, no registry and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/secrets-api-image-lock.spec.ts integration/config/secrets-api-image-scan.spec.ts integration/config/secrets-api-dockerfile.spec.ts"
+run = "npm --prefix tools/kore run test:integration -- integration/config/secrets-api-image-build.spec.ts integration/config/secrets-api-image-lock.spec.ts integration/config/secrets-api-image-refusals.spec.ts integration/config/secrets-api-image-scan.spec.ts integration/config/secrets-api-dockerfile.spec.ts"
 
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"
