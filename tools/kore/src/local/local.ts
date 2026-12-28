@@ -115,7 +115,7 @@ function skipLine(
   flag: string,
 ): string {
   const { name } = repository.environment;
-  return `local up skips ${application}: its feature flag ${flag} gates apps/${application}/** and is off in the ${name} environment. Turn ${flag} on in infra/environments/${name}/environment.yaml to build and deploy ${application}.\n`;
+  return `local up skips ${application}: its feature flag ${flag} gates apps/${application}/** and is off in the ${name} environment. The flag goes on only through its activation with harness flag activate, never through a hand edit of the environment file, so ${application} builds and deploys after that activation.\n`;
 }
 
 export async function localUp(
