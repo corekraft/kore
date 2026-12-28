@@ -84,7 +84,7 @@ test("the snapshot job runs under its own ServiceAccount, created in kore-backup
   );
 });
 
-test("the snapshot job has the daily job's deadline, and two runs never overlap: the CronJob forbids a concurrent run and a failed run is not retried", async () => {
+test("the snapshot job has the daily job's deadline, forbids its own concurrent run, and retries no failed run", async () => {
   const cronJobs = documentsOf(
     renderTemplate(await flagOn(), undefined, egress),
   ).filter((document) => document.kind === "CronJob");
@@ -260,7 +260,7 @@ test("the job reads OpenBao at the address its values name over http, and logs i
   });
 });
 
-test("the snapshot ServiceAccount may write the freshness record, through the daily job's Role and no other", async () => {
+test("the snapshot ServiceAccount is bound to the daily job's freshness Role, in the freshness namespace", async () => {
   const documents = documentsOf(
     renderTemplate(await flagOn(), snapshotTemplate, egress),
   );

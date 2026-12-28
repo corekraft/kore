@@ -52,7 +52,7 @@ test("a refused write of the snapshot record rejects, so the run does not report
   );
 });
 
-test("the snapshot recorder writes over a stored record only when that record is older than its run", async () => {
+test("a stored record newer than the run stays, and an older one is written over", async () => {
   const put = vi.fn<FreshnessStore["put"]>(async () => undefined);
   vi.mocked(freshnessStore).mockReturnValue({ put });
   vi.mocked(openbaoSnapshotRecordOf).mockReturnValue(RECORD);

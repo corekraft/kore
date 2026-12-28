@@ -114,7 +114,7 @@ test("a write the check allows hands the check the stored record, and writes ove
   });
 });
 
-test("a write with no check, or over no stored record, writes as before", async () => {
+test("a write over no stored record does not call the check, and writes as before", async () => {
   const request = vi
     .fn<ApiRequest>()
     .mockResolvedValueOnce({ status: 200, body: JSON.stringify({ data: {} }) })

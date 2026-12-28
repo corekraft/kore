@@ -41,7 +41,7 @@ test("it selects by timestamp, never by the order the listing returns them", () 
   ]);
 });
 
-test("a stage ledger copy is never selected, however many the prefix holds, because the copies are append-only", () => {
+test("a stage ledger copy is never selected, however many the prefix holds", () => {
   const ledgers = Array.from(
     { length: 20 },
     (_, index) =>

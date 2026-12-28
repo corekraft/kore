@@ -115,7 +115,7 @@ test("an OpenBao snapshot lives under the raft database of its cluster and ends 
   );
 });
 
-test("a database restore refuses a key that names an OpenBao snapshot, and says what the snapshot is", () => {
+test("a database restore refuses a key that names an OpenBao snapshot, and says what to do instead", () => {
   expect(() => parseBackupObject(snapshotKey, "vps")).toThrow(
     `"${snapshotKey}" is an OpenBao snapshot, not a database backup: no database is restored from it, and nothing was read or decrypted. The restore of an OpenBao snapshot is not built yet, so pass --from a database backup key that ends in .sql.age. Its build is tracked by [Restore an OpenBao snapshot from the controller into a fresh instance](https://github.com/corekraft/kore/issues/1660)`,
   );
