@@ -23,6 +23,7 @@ const SPEC = /\.spec\.ts$/;
 const LIVE_SPEC = /\.live\.spec\.ts$/;
 const OUTPUT_TAIL = 1500;
 const WORKTREE_PREFIX = "worktree ";
+const PRUNABLE_PREFIX = "prunable";
 
 function baseOf({ options }: ChecksContext): string {
   const base = options["base"];
@@ -53,7 +54,12 @@ function worktreeHolding(
   for (const block of porcelain.split("\n\n")) {
     const lines = block.split("\n");
     const line = lines.find((text) => text.startsWith(WORKTREE_PREFIX));
-    if (line !== undefined && lines.includes(`branch refs/heads/${branch}`)) {
+    const prunable = lines.some((text) => text.startsWith(PRUNABLE_PREFIX));
+    if (
+      line !== undefined &&
+      !prunable &&
+      lines.includes(`branch refs/heads/${branch}`)
+    ) {
       return line.slice(WORKTREE_PREFIX.length);
     }
   }
@@ -80,7 +86,7 @@ async function checkoutOf({ deps, options }: ChecksContext): Promise<Checkout> {
   const holder = worktreeHolding(done.stdout, head);
   if (holder === undefined) {
     throw new JudgeError(
-      `No checkout holds branch ${quoted(head)}, so the quick checks cannot read it. Check it out with ${quoted(`git worktree add <dir> ${head}`)}, then rerun ${rerunOf(head)}.`,
+      `No checkout holds branch ${quoted(head)}, so the quick checks cannot read it. Run ${quoted("git worktree prune")}, then check it out with ${quoted(`git worktree add <dir> ${head}`)}, then rerun ${rerunOf(head)}.`,
     );
   }
   return { root: holder, head };

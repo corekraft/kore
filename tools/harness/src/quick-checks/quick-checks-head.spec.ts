@@ -56,6 +56,34 @@ describe("quick checks read the checkout that holds a named --head branch", () =
   });
 });
 
+describe("quick checks skip a prunable worktree, which no longer has a checkout", () => {
+  const PRUNED =
+    "worktree /repo\nHEAD 1111\nbranch refs/heads/main\n\nworktree /wt/gone\nHEAD 2222\nbranch refs/heads/gone-branch\nprunable gitdir file points to non-existent location\n";
+
+  it("refuses a --head that only a prunable worktree lists, and names git worktree prune before git worktree add", async () => {
+    const { context, run } = contextWith(
+      [],
+      {
+        "git worktree list --porcelain": {
+          code: 0,
+          stdout: PRUNED,
+          stderr: "",
+        },
+      },
+      [],
+      { head: "gone-branch" },
+    );
+    const refusal = await runQuickChecks(context, VALID_BODY).then(
+      () => "",
+      (error: unknown) => (error as Error).message,
+    );
+    expect(refusal).toContain(
+      "Run `git worktree prune`, then check it out with `git worktree add <dir> gone-branch`",
+    );
+    expect(run.mock.calls.some(([, args]) => args[0] === "diff")).toBe(false);
+  });
+});
+
 describe("quick checks name the checkout and the --head rerun in each repair of a named --head", () => {
   it("names the holder checkout and the --head rerun in a format refusal, so the repair runs in that checkout", async () => {
     const file = "tools/harness/src/cli/example.ts";
