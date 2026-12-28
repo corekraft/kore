@@ -9,7 +9,7 @@ last-verified: 2026-12-28
 
 Source: [`infra/plans/2-implementation.md` § Platform Bootstrap Completion Gate](../../../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate)
 
-Refines: [Application admission fails closed during a Gatekeeper outage](0300-application-admission-fails-closed-during-a-gatekeeper-outage.md)
+Refines: [Application admission fails closed during a Gatekeeper outage](0300-application-admission-fails-closed-during-a-gatekeeper-outage.md). It also takes the live check before enforce from [a rule that Admission policy writes to a cluster needs owner-main's approval, a live revert round trip and three checks](0311-a-rule-that-admission-policy-writes-to-a-cluster-needs-owner-main-s-approval-a-live-revert-round-trip-and-three-checks.md), because that record says the live revert round trip on local comes before an app rule moves to enforce on kore-nonprod or kore-prod. That record has the status proposed.
 
 ## Context
 
@@ -19,7 +19,7 @@ Owner-main decided that route one holds after the local proof. Route one is a te
 
 On 2026-12-18 a local proof ran on an old local cluster, context `k3d-kore-local`, with Gatekeeper v3.23.1. That cluster is not main. The run patched the failurePolicy of each Gatekeeper webhook entry to Fail for the run, then restored the recorded values. Gatekeeper ran at zero replicas, and the webhook refused every create in both test namespaces. The refusal named the webhook and no rule, and the namespace with an observe rule got the same refusal as the namespace without one.
 
-In the two dry-run cases that ran after Gatekeeper returned, the cluster admitted each create, as the message field of the proof report shows. The run did not reach the timeout case, so the timeout case stays unproven. The recorded failurePolicy of the webhook `validation.gatekeeper.sh` on that cluster is Ignore, so the closed behaviour exists there only after the patch. The proof is local only, and it proves nothing on kore-nonprod.
+In the two dry-run cases that ran after Gatekeeper returned, the cluster admitted each create. The run did not reach the timeout case, so the timeout case stays unproven. The recorded failurePolicy of the webhook `validation.gatekeeper.sh` on that cluster is Ignore, so the closed behaviour exists there only after the patch. The proof is local only, and it proves nothing on kore-nonprod.
 
 ## Decision
 
