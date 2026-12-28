@@ -114,17 +114,29 @@ describe("the sign-in test user proof Job: the sign-in and the Secret", () => {
   );
 
   it(
-    "sends the Secret and the User answers to /dev/null, and mounts an in-memory volume in the Job",
+    "sends the Secret and the User answers to /dev/null",
     async () => {
-      const rendered = await renderSignin();
-      const script = checkScriptOf(rendered);
+      const script = checkScriptOf(await renderSignin());
       expect(script).toMatch(/kquiet -X POST "\$SECRETS"/);
       expect(script).toMatch(/kquiet -X POST "\$USERS"/);
-      expect(
-        jobPod(rendered).volumes.some(
-          (volume: Record<string, any>) => volume.emptyDir?.medium === "Memory",
-        ),
-      ).toBe(true);
+    },
+    timeout,
+  );
+
+  it(
+    "keeps the tmp volume in memory, and mounts it at /tmp in the sign-in container",
+    async () => {
+      const pod = jobPod(await renderSignin());
+      const tmp = pod.volumes.find(
+        (volume: Record<string, any>) => volume.name === "tmp",
+      );
+      expect(tmp?.emptyDir?.medium).toBe("Memory");
+      const signIn = pod.containers.find(
+        (container: Record<string, any>) => container.name === "sign-in",
+      );
+      expect(signIn.volumeMounts).toContainEqual(
+        expect.objectContaining({ name: "tmp", mountPath: "/tmp" }),
+      );
     },
     timeout,
   );
