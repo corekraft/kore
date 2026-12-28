@@ -69,7 +69,7 @@ test("logs in once as the role of the request's suborg, and writes with the clie
     ([input]) => new URL(input).pathname === "/v1/auth/kubernetes/login",
   );
   expect(logins).toHaveLength(1);
-  expect(JSON.parse(String(logins[0]![1].body))).toEqual({
+  expect(JSON.parse(logins[0]![1].body as string)).toEqual({
     role: "secrets-api-acme",
     jwt: serviceToken,
   });

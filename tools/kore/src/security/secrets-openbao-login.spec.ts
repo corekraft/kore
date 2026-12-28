@@ -50,7 +50,7 @@ test("logs in with the role of the suborg and the server's own ServiceAccount to
   const [input, init] = transport.mock.calls[0]!;
   expect(input).toBe(`${address}/v1/auth/kubernetes/login`);
   expect(init.method).toBe("POST");
-  expect(JSON.parse(String(init.body))).toEqual({
+  expect(JSON.parse(init.body as string)).toEqual({
     role: "secrets-api-acme",
     jwt: serviceAccountToken,
   });
