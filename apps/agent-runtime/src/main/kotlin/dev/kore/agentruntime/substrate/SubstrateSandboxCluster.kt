@@ -12,6 +12,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxFiles
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxRecord
@@ -162,7 +163,10 @@ class SubstrateSandboxCluster(
     fun workRelay(): WorkRelay? =
         (channel as? RouterChannel)?.let { RouterWorkRelay(it) { id -> requirePolicy(actorOf(id)) } }
 
-    override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
+    override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =
+        create(spec, holder, startedAt, null)
+
+    override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant, files: SandboxFiles?): SandboxRecord {
         requireSupported(spec)
         val name = actorOf(spec.id)
         val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
@@ -190,6 +194,7 @@ class SubstrateSandboxCluster(
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
             install(spec.id, kept = !ours)
+            files?.let { SandboxFileWriter(spec.id, ended = ours) { command -> run(spec.id, command) }.write(it) }
             records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey), unfinished = false) }
                 ?: records.put(started)
         } catch (failure: RuntimeException) {
