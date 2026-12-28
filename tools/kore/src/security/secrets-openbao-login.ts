@@ -1,4 +1,5 @@
 import type { Transport } from "./secrets-openbao-store.js";
+import { limitedFetch } from "./secrets-outside-call.js";
 import { SecretsServerFailure } from "./secrets-server-failure.js";
 
 export interface LoginOptions {
@@ -75,7 +76,7 @@ export function kubernetesLoginFor(
   options: LoginOptions,
 ): (suborg: string) => Promise<string> {
   const transport: Transport =
-    options.transport ?? ((input, init) => fetch(input, init));
+    options.transport ?? ((input, init) => limitedFetch(input, init));
   return async (suborg) => {
     checkSuborg(suborg);
     const role = roleFor(suborg);

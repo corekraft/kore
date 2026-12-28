@@ -5,6 +5,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { limitedFetch } from "./secrets-outside-call.js";
 import {
   secretsServerSettings,
   type SecretsServerDeps,
@@ -40,7 +41,7 @@ export function runEntryPoint(variables: Variables, deps: EntryDeps): number {
 
 const productionDeps: EntryDeps = {
   readFile: (path) => readFileSync(path, "utf8"),
-  fetch: (url) => fetch(url),
+  fetch: (url) => limitedFetch(url),
   now: () => Date.now(),
   log: (line) => console.log(line),
   openApiPath: fileURLToPath(

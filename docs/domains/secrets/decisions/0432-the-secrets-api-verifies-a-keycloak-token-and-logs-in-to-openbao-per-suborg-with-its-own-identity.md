@@ -8,7 +8,7 @@ last-verified: 2026-12-23
 
 # ADR 0432: The secrets API verifies a Keycloak token and logs in to OpenBao per suborg with its own identity
 
-Source: [the service-design decision on the secrets API ticket](https://github.com/corekraft/kore/issues/6369#issuecomment-7984485172), and [the naming decision on the agent-client secret ticket](https://github.com/corekraft/kore/issues/8512#issuecomment-7984486752).
+Source: [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369#issuecomment-7984485172), and [request(secrets): the secret of an agent client reaches the namespace keycloak from the Secrets API](https://github.com/corekraft/kore/issues/8512#issuecomment-7984486752).
 
 Refines:
 
@@ -49,7 +49,7 @@ The secrets API takes an application value in a request body. It writes the valu
 
   [A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role](0351-a-worker-credential-lives-below-kore-workers-and-the-credential-provider-reads-it-with-its-own-policy-and-role-beside-the-kore-suborgs-role.md)
 
-- **A late delete is narrowed, not closed.** The `If-Match` check refuses a delete that names an older version. It does not close the late delete, for two reasons. The metadata delete takes no check-and-set, so a write between the read of the version and the delete is still removed. Version numbers start at 1 again after a full delete, so an old `If-Match` can match a secret that was created again under the same name. The procedure of [the agent client secret pull request](https://github.com/corekraft/kore/pull/8517) names DELETE, so its caller must now send `If-Match`.
+- **A late delete is narrowed, not closed.** The `If-Match` check refuses a delete that names an older version. It does not close the late delete, for two reasons. The metadata delete takes no check-and-set, so a write between the read of the version and the delete is still removed. Version numbers start at 1 again after a full delete, so an old `If-Match` can match a secret that was created again under the same name. The procedure of [feat(identity): an agent client reads its secret from the keycloak-secrets store of the Secrets API](https://github.com/corekraft/kore/pull/8517) names DELETE, so its caller must now send `If-Match`.
 - **PUT takes no starting version yet, so a late PUT is open.** A second try of an older write can become the current value, because the write names no version it replaces. This record does not close that risk.
 - **Before the flag `secrets-api` goes on, PUT requires a starting value.** The same write checks it. A first write states that no version exists. The flag stays off until that check is built.
 - **A version number alone does not close the late PUT.** Version numbers start at 1 again after a full delete, so an old number can match a secret that was created again under the same name. Use a value that never comes back, as DELETE does with `If-Match`, or name what stays open.
