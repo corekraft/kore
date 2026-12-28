@@ -69,4 +69,15 @@ class GitHubAdapterOpenLeavesTest : GitHubPortOpenLeavesContract() {
         assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
         assertThat(result.message).contains("absent total")
     }
+
+    @Test
+    fun `refuses with github-unavailable when total is not integral`() {
+        stub.close()
+        stub = GitHubStubForOpenLeavesWithNonIntegralTotal()
+
+        val result = portForListingOpenLeaves().openLeaves("alpha")
+
+        assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        assertThat(result.message).contains("total not integral")
+    }
 }

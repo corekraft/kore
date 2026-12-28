@@ -7,6 +7,7 @@ class FakeGitHubPortOpenLeavesTest : GitHubPortOpenLeavesContract() {
         port.hold(22, state = IssueState.OPEN, labels = listOf("product-alpha"), subIssueCount = 0)
         port.hold(23, state = IssueState.OPEN, labels = listOf("product-alpha"), subIssueCount = 2)
         port.hold(24, state = IssueState.CLOSED, labels = listOf("product-alpha"), subIssueCount = 0)
+        port.hold(25, state = IssueState.OPEN, labels = listOf("product-beta"), subIssueCount = 0)
         return port
     }
 }

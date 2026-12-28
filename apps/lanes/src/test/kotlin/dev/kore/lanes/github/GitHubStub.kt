@@ -629,12 +629,11 @@ class GitHubStubForOpenLeaves : GitHubTestServer {
                 page == 1 -> {
                     if (isAlpha) {
                         val closedIssue = if (state != "open") """{"number":20,"state":"closed","sub_issues_summary":{"total":0}},""" else ""
-                        val wrongProductIssue = if (!labels.startsWith("product-")) """{"number":24,"state":"open","labels":[{"name":"product-beta"}],"sub_issues_summary":{"total":0}},""" else ""
-                        200 to """[${closedIssue}{"number":21,"state":"open","sub_issues_summary":{"total":0}},{"number":22,"state":"open","sub_issues_summary":{"total":0}},{"number":23,"state":"open","sub_issues_summary":{"total":2}}${if (wrongProductIssue.isNotEmpty()) ",$wrongProductIssue" else ""}]"""
+                        200 to """[${closedIssue}{"number":21,"state":"open","sub_issues_summary":{"total":0}},{"number":22,"state":"open","sub_issues_summary":{"total":0}},{"number":23,"state":"open","sub_issues_summary":{"total":2}}]"""
                     } else if (isBeta) {
                         200 to """[{"number":27,"state":"open","sub_issues_summary":{"total":0}},{"number":28,"state":"open","sub_issues_summary":{"total":1}}]"""
                     } else {
-                        200 to """[]"""
+                        200 to """[{"number":21,"state":"open","sub_issues_summary":{"total":0}},{"number":22,"state":"open","sub_issues_summary":{"total":0}},{"number":23,"state":"open","sub_issues_summary":{"total":2}},{"number":24,"state":"open","labels":[{"name":"product-beta"}],"sub_issues_summary":{"total":0}}]"""
                     }
                 }
                 page == 2 -> {
@@ -830,6 +829,66 @@ class GitHubStubForOpenLeavesWithMissingTotal : GitHubTestServer {
                 !isAlpha -> 404 to """{"message":"Not Found"}"""
                 page == 1 -> {
                     200 to """[{"number":21,"state":"open","sub_issues_summary":{}}]"""
+                }
+                else -> 200 to """[]"""
+            }
+        } catch (e: Exception) {
+            400 to """{"errors":[{"message":"Bad Request"}]}"""
+        }
+    }
+
+    override fun close() = server.stop(0)
+}
+
+class GitHubStubForOpenLeavesWithNonIntegralTotal : GitHubTestServer {
+    private val received = mutableListOf<TestRequest>()
+    private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
+
+    override val requests: List<GitHubStub.Request>
+        get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
+
+    fun testRequests(): List<TestRequest> = synchronized(received) { received.toList() }
+
+    init {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val query = exchange.requestURI.rawQuery ?: ""
+            val body = exchange.requestBody.bufferedReader().readText()
+            synchronized(received) {
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+            }
+            val (status, responseBody) = answer(path, query)
+            val bytes = responseBody.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+    }
+
+    private fun answer(path: String, query: String): Pair<Int, String> {
+        return when {
+            path.startsWith("/repos/corekraft/kore/issues") -> handleIssuesRest(query)
+            else -> 404 to """{"message":"Not Found"}"""
+        }
+    }
+
+    private fun handleIssuesRest(query: String): Pair<Int, String> {
+        return try {
+            val params = query.split("&").associate { param ->
+                val parts = param.split("=", limit = 2)
+                if (parts.size == 2) parts[0] to parts[1] else parts[0] to ""
+            }
+            val labels = params["labels"] ?: ""
+            val page = params["page"]?.toIntOrNull() ?: 1
+
+            val isAlpha = labels.startsWith("product-alpha")
+
+            return when {
+                !isAlpha -> 404 to """{"message":"Not Found"}"""
+                page == 1 -> {
+                    200 to """[{"number":21,"state":"open","sub_issues_summary":{"total":"x"}}]"""
                 }
                 else -> 200 to """[]"""
             }

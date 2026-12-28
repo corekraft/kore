@@ -175,11 +175,14 @@ class GitHubAdapter(
                         }
                         val subIssuesSummary = issueNode.path("sub_issues_summary")
                         if (subIssuesSummary.isNull || subIssuesSummary.isMissingNode) {
-                            return unavailable(GitHubRequestFailed(path, null, reason = "absent sub_issues_summary. The GitHub API requires sub_issues_summary in the response. Update the request to include it, then read again.", method = "GET"))
+                            return unavailable(GitHubRequestFailed(path, null, reason = "absent sub_issues_summary. Lanes cannot tell which issues are leaves. Check the base address and the GitHub API version, then read again.", method = "GET"))
                         }
                         val totalField = subIssuesSummary.path("total")
                         if (totalField.isNull || totalField.isMissingNode) {
-                            return unavailable(GitHubRequestFailed(path, null, reason = "absent total in sub_issues_summary. The GitHub API requires total in the sub_issues_summary response. Update the request to include it, then read again.", method = "GET"))
+                            return unavailable(GitHubRequestFailed(path, null, reason = "absent total. Lanes cannot tell which issues are leaves. Check the base address and the GitHub API version, then read again.", method = "GET"))
+                        }
+                        if (!totalField.isIntegralNumber || !totalField.canConvertToInt()) {
+                            return unavailable(GitHubRequestFailed(path, null, reason = "total not integral. Lanes cannot tell which issues are leaves. Check the base address and the GitHub API version, then read again.", method = "GET"))
                         }
                         val totalCount = totalField.asInt()
                         if (totalCount == 0) {
