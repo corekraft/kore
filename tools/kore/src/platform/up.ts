@@ -19,7 +19,7 @@ import {
   reconcileStagedConfigurations,
 } from "./handover.js";
 import { checkOrphansOrRemove } from "./rollout-removal.js";
-import { finishPlatformUp } from "./up-finish.js";
+import { closeLeftOpenWindow, finishPlatformUp } from "./up-finish.js";
 
 export async function platformUp(
   initial: Repository,
@@ -40,6 +40,7 @@ export async function platformUp(
     onHost,
     removeAlertDelivery: options.removeAlertDelivery,
   });
+  await closeLeftOpenWindow(repository, runner);
   if (isLocalProvider(repository.environment)) {
     await installLocalTrust(repository, runner);
   } else if (

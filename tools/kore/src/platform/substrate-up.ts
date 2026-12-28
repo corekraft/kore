@@ -13,11 +13,17 @@ import {
 } from "./substrate-up-config.js";
 import { goldenPorts, sharedPorts } from "./substrate-up-ports.js";
 import {
+  closeKilledWindow,
   closeWithSandboxApiOff,
   startSubstrate,
   substrateStartApplies,
   type ClosePorts,
 } from "./substrate-start.js";
+import {
+  releaseInstalled,
+  substrateNamespace,
+  substrateRelease,
+} from "./substrate-settings.js";
 
 export const agentSubstrateFlag = "agent-substrate";
 export const agentRuntimeServiceFlag = "agent-runtime-service";
@@ -63,6 +69,27 @@ export async function startAgentSubstrateOnUp(
       ...goldenPorts(apply, plan.rendered, options.clock),
     },
   });
+}
+
+export async function closeKilledWindowOnUp(
+  repository: Repository,
+  runner: Runner,
+  options: SubstrateUpOptions = {},
+): Promise<void> {
+  const { environment } = repository;
+  if (!substrateUpOn(environment) || !substrateStartApplies(environment)) {
+    return;
+  }
+  const files = filesFor(options);
+  const reads = { runner, kubeContext: environment.kubeContext };
+  if (!(await releaseInstalled(reads, substrateRelease, substrateNamespace))) {
+    return;
+  }
+  const configured = configuredSettingsFor(repository, files);
+  await closeKilledWindow(
+    environment,
+    sharedPorts(applyFor(repository, reads, files, configured)),
+  );
 }
 
 async function closeAfterPlanError(

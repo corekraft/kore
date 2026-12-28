@@ -1,3 +1,4 @@
+import { CommandError } from "../runtime/index.js";
 import { kubectl, type ClusterReads } from "./substrate-cluster.js";
 import type { SubstrateSettings } from "./substrate-start.js";
 
@@ -98,6 +99,25 @@ export async function readSettings(
     bootstrapOwners: owners as string[],
     sandboxApi: service.flags?.[sandboxApiFlag] === true,
   };
+}
+
+export async function releaseInstalled(
+  reads: ClusterReads,
+  release: string,
+  namespace: string,
+): Promise<boolean> {
+  try {
+    await helmValues(reads, release, namespace);
+    return true;
+  } catch (error) {
+    if (
+      error instanceof CommandError &&
+      /release: not found/.test(error.result.stderr)
+    ) {
+      return false;
+    }
+    throw error;
+  }
 }
 
 export async function waitForServiceRollout(

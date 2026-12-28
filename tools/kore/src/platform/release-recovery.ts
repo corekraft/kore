@@ -63,14 +63,15 @@ function refuseOpenedOnly(
   target: ReleaseTarget,
   revisions: Revision[],
 ): void {
-  if (
-    !guardsOpenedValues(repository, target) ||
-    !revisions.some((entry) => liveStatuses.has(entry.status ?? ""))
-  ) {
+  const opened = revisions.findLast((entry) =>
+    liveStatuses.has(entry.status ?? ""),
+  )?.revision;
+  if (!guardsOpenedValues(repository, target) || opened === undefined) {
     return;
   }
+  const { kubeContext } = repository.environment;
   throw new Error(
-    `release ${target.name} in namespace ${target.namespace} holds no revision without opened Agent Substrate values, so kore refuses helm rollback to them. Check the history with helm history ${target.name} --namespace ${target.namespace}, then run kore platform up --environment local again.`,
+    `release ${target.name} in namespace ${target.namespace} holds no revision without opened Agent Substrate values, so kore refuses helm rollback to them. Roll it back by hand to revision ${opened}: helm rollback ${target.name} ${opened} --namespace ${target.namespace} --kube-context ${kubeContext} --wait. Then run kore platform up --environment local again; its first step closes the window that the opened revision holds open.`,
   );
 }
 

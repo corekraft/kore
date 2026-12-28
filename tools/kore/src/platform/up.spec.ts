@@ -15,6 +15,7 @@ import {
 } from "./handover.js";
 import { enrollPlatformNamespaces } from "./enrollment.js";
 import type { ReadinessEvidence } from "./readiness-manifest.js";
+import { closeKilledWindowOnUp } from "./substrate-up.js";
 import { platformUp } from "./up.js";
 import { writePlatformState } from "./platform-state.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
@@ -44,6 +45,10 @@ vi.mock("./enrollment.js", () => ({ enrollPlatformNamespaces: vi.fn() }));
 vi.mock("./gated-release.js", () => ({ assertNoOrphanedReleases: vi.fn() }));
 vi.mock("./rollout-removal.js", () => ({ checkOrphansOrRemove: vi.fn() }));
 vi.mock("./platform-state.js", () => ({ writePlatformState: vi.fn() }));
+vi.mock("./substrate-up.js", () => ({
+  closeKilledWindowOnUp: vi.fn(),
+  startAgentSubstrateOnUp: vi.fn(),
+}));
 vi.mock("./golden-path-pull-secrets.js", () => ({
   applyGoldenPathPullSecrets: vi.fn(),
 }));
@@ -148,6 +153,18 @@ test("platform up with recover unset hands the controller bootstrap no recover, 
     onHost: false,
   });
   expect(order[0]).toBe("bootstrap");
+});
+
+test("a window a killed run left open is closed after bootstrap and before the configuration is reconciled", async () => {
+  await platformUp(local, fakeRunner().runner);
+  const bootstrapped =
+    vi.mocked(bootstrapControllers).mock.invocationCallOrder.at(-1) ?? 0;
+  const closed =
+    vi.mocked(closeKilledWindowOnUp).mock.invocationCallOrder.at(-1) ?? 0;
+  const configured =
+    vi.mocked(reconcileConfigurations).mock.invocationCallOrder.at(-1) ?? 0;
+  expect(closed).toBeGreaterThan(bootstrapped);
+  expect(closed).toBeLessThan(configured);
 });
 
 test("a local environment installs local trust once its controllers are bootstrapped", async () => {

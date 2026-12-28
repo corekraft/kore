@@ -262,7 +262,7 @@ test("on kore-local a killed close with no earlier revision free of opened value
   await expect(
     recoverRelease(kindLocal, runner, substrateTarget),
   ).rejects.toThrow(
-    /release kore-agent-substrate in namespace agent-substrate holds no revision without opened Agent Substrate values.*helm history kore-agent-substrate --namespace agent-substrate/s,
+    /release kore-agent-substrate in namespace agent-substrate holds no revision without opened Agent Substrate values.*helm rollback kore-agent-substrate 1 --namespace agent-substrate --kube-context k3d-kore-local --wait.*kore platform up --environment local again/s,
   );
   expect(calls.some((call) => call[1] === "rollback")).toBe(false);
 });

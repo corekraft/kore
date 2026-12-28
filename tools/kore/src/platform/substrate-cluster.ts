@@ -63,7 +63,7 @@ function volumeLocation(
   const path = volume.spec?.local?.path ?? volume.spec?.hostPath?.path;
   if (typeof path !== "string") {
     throw new Error(
-      `The volume ${name} names no local or host path, so the start cannot find the records. The start counts the records as not true. Check the volume with kubectl --context ${context} describe pv ${name}.`,
+      `The volume ${name} names no local or host path, so the start cannot find the records. The start counts the records as not true. Repair it by giving the volume a local or hostPath path. Check the volume with kubectl --context ${context} describe pv ${name}, then run kore platform up --environment local again.`,
     );
   }
   const terms = volume.spec?.nodeAffinity?.required?.nodeSelectorTerms ?? [];
@@ -104,7 +104,7 @@ export async function directoryEntries(
         return [];
       }
       throw new Error(
-        `The directory ${path} does not exist on the node ${node}, so the start cannot read it. The start counts the condition as not true. List the volumes with kubectl --context ${reads.kubeContext} get pv to find the volume of the records, and describe the node with kubectl --context ${reads.kubeContext} describe node ${node}.`,
+        `The directory ${path} does not exist on the node ${node}, so the start cannot read it. The start counts the condition as not true. Repair the mount so that the volume of the records names a folder that exists on the node. List the volumes with kubectl --context ${reads.kubeContext} get pv to find the volume of the records, and describe the node with kubectl --context ${reads.kubeContext} describe node ${node}. Then run kore platform up --environment local again.`,
       );
     }
     throw error;
@@ -133,7 +133,7 @@ export async function serviceRecords(
   const volumeName = claim.spec?.volumeName;
   if (typeof volumeName !== "string") {
     throw new Error(
-      `The claim ${recordsClaimName} in ${namespace} names no volume yet, so the start counts the records as not true. Check the claim with kubectl --context ${reads.kubeContext} describe pvc ${recordsClaimName} --namespace ${namespace}.`,
+      `The claim ${recordsClaimName} in ${namespace} names no volume yet, so the start counts the records as not true. Repair it by letting the claim bind to a volume. Check the claim with kubectl --context ${reads.kubeContext} describe pvc ${recordsClaimName} --namespace ${namespace}, then run kore platform up --environment local again.`,
     );
   }
   const volume = (await kubectlJson(reads, [

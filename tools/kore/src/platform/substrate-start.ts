@@ -150,6 +150,19 @@ export async function closeWithSandboxApiOff(ports: ClosePorts): Promise<void> {
   await closeAndProve(ports);
 }
 
+export async function closeKilledWindow(
+  environment: Environment,
+  ports: ClosePorts & Pick<SubstrateStartPorts, "readSettings">,
+): Promise<void> {
+  if (!substrateStartApplies(environment)) {
+    return;
+  }
+  if (!(await ports.readSettings()).storeWrites) {
+    return;
+  }
+  await closeAndProve(ports);
+}
+
 async function unmetConditions(ports: SubstrateStartPorts): Promise<string[]> {
   const failures: string[] = [];
   for (const condition of conditionOrder) {
