@@ -164,7 +164,7 @@ test("states the reserved kore- service refusal as a 400 of the delete on the wr
   expect(remove.responses["400"]?.description).toContain("starts with kore-");
 });
 
-test("states the reserved kore- suborg refusal as a 400 of the write route and of the list route", async () => {
+test("states the reserved suborg names in the suborg parameter and in the 400 text of the write route and of the list route", async () => {
   const document = await loadDocument();
   const put = operationOf(document, writePath, "put");
   const list = operationOf(document, listPath, "get");
@@ -172,18 +172,21 @@ test("states the reserved kore- suborg refusal as a 400 of the write route and o
     (operation.parameters ?? []).find(
       (parameter) => parameter.name === "suborg",
     );
-  expect(suborg(put)?.description).toContain(
-    "A suborg that starts with kore- is refused",
-  );
-  expect(suborg(list)?.description).toContain(
-    "A suborg that starts with kore- is refused",
-  );
-  expect(put.responses["400"]?.description).toContain(
-    "A suborg that starts with kore- is refused",
-  );
-  expect(list.responses["400"]?.description).toContain(
-    "A suborg that starts with kore- is refused",
-  );
+  const reservedPrefix = "A suborg that starts with kore- is refused";
+  const roleWords =
+    "A suborg that starts with removal-, credentials- or workers- is refused, because each of those words is part of a role name of this stack";
+  const anySuborg =
+    "The name any-suborg is refused too, because this stack keeps it for one of its roles";
+  for (const text of [
+    suborg(put)?.description,
+    suborg(list)?.description,
+    put.responses["400"]?.description,
+    list.responses["400"]?.description,
+  ]) {
+    expect(text).toContain(reservedPrefix);
+    expect(text).toContain(roleWords);
+    expect(text).toContain(anySuborg);
+  }
 });
 
 test("gives each operation an operationId and states the bearer security", async () => {

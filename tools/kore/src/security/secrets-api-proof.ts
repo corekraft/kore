@@ -5,6 +5,7 @@ import {
   type KeyObject,
 } from "node:crypto";
 import { firstValueFacts } from "./secrets-first-value-gate.js";
+import { suborgNameRefusal } from "./secrets-token-request.js";
 import type { TokenMapping } from "./secrets-token-verifier.js";
 
 export type JsonWebKey = JsonWebKeyInput["key"] & {
@@ -70,10 +71,14 @@ export function proofNames(runId: string): ProofNames {
 }
 
 export function renderSuborgPolicy(template: string, suborg: string): string {
-  if (!suborgPattern.test(suborg) || suborg.startsWith("kore-")) {
+  if (!suborgPattern.test(suborg)) {
     throw new Error(
-      `The suborg "${suborg}" is not a suborg name. Use lowercase letters, digits and hyphens, without the prefix kore-, then render the policy again.`,
+      `The suborg "${suborg}" is not a suborg name. Use lowercase letters, digits and hyphens, then render the policy again.`,
     );
+  }
+  const suborgRefusal = suborgNameRefusal(suborg);
+  if (suborgRefusal !== undefined) {
+    throw new Error(suborgRefusal);
   }
   return template.replaceAll("${suborg}", suborg);
 }

@@ -18,6 +18,11 @@ variable "suborgs" {
   }
 
   validation {
+    condition     = alltrue([for suborg in var.suborgs : !startswith(suborg, "removal-") && !startswith(suborg, "credentials-") && !startswith(suborg, "workers-") && suborg != "any-suborg"])
+    error_message = "A suborg name must not begin with removal-, credentials- or workers-, and it must not be any-suborg. Each of removal-, credentials- and workers- is part of a role name of this stack, such as secrets-api-workers-<suborg>. This stack keeps any-suborg for one of its roles. Rename the entry in the suborgs list that uses the reserved name."
+  }
+
+  validation {
     condition     = alltrue([for suborg in var.suborgs : length(suborg) <= 51])
     error_message = "A suborg name must be at most 51 characters, the cap on suborg names. Shorten the entry in the suborgs list that is longer."
   }

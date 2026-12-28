@@ -76,6 +76,18 @@ describe("the OpenBao policy of the proof", () => {
     );
     expect(() => renderSuborgPolicy(policyTemplate, "Proof")).toThrow(/suborg/);
   });
+
+  test("refuses a suborg name that begins with a reserved word of the role names", () => {
+    expect(() => renderSuborgPolicy(policyTemplate, "workers-proof")).toThrow(
+      /must not begin with/,
+    );
+    expect(() => renderSuborgPolicy(policyTemplate, "removal-proof")).toThrow(
+      /must not begin with/,
+    );
+    expect(() => renderSuborgPolicy(policyTemplate, "any-suborg")).toThrow(
+      /must not begin with/,
+    );
+  });
 });
 
 describe("the signed tokens of the proof", () => {

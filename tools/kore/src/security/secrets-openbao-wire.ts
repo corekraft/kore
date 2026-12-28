@@ -7,10 +7,7 @@ import {
   SecretsServerFailure,
   type FailureCause,
 } from "./secrets-server-failure.js";
-import {
-  isReservedName,
-  reservedSuborgRefusal,
-} from "./secrets-token-request.js";
+import { suborgNameRefusal } from "./secrets-token-request.js";
 
 export type Send = (
   method: string,
@@ -152,8 +149,9 @@ export function checkSuborg(suborg: string): void {
       "other",
     );
   }
-  if (isReservedName(suborg)) {
-    throw new Error(reservedSuborgRefusal(suborg));
+  const suborgRefusal = suborgNameRefusal(suborg);
+  if (suborgRefusal !== undefined) {
+    throw new Error(suborgRefusal);
   }
 }
 
