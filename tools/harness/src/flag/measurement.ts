@@ -1,13 +1,14 @@
 import { LOCAL_ENVIRONMENT } from "./clearance.js";
 import {
   ACTIVATION_RECORDS,
+  MEASUREMENT_PROOF,
   parseActivationRecords,
 } from "./activation-records.js";
 import { readManifest, type FlagKind, type ManifestEntry } from "./manifest.js";
 import { FlagError, readOverlay } from "./overlay.js";
 import type { FileSystem } from "../runtime/index.js";
 
-export const MEASUREMENT_PROOF = "measurement";
+export { MEASUREMENT_PROOF };
 export const MEASUREMENT_FLAG = "flag-activate-measurement";
 
 const MEASURED_KINDS: readonly FlagKind[] = [
@@ -80,22 +81,17 @@ async function measuredInLocal(
 ): Promise<Set<string>> {
   const path = `${base}/${ACTIVATION_RECORDS}`;
   const text = (await fs.exists(path)) ? await fs.readFile(path) : null;
-  try {
-    return new Set(
-      parseActivationRecords(text)
-        .filter(
-          (record) =>
-            record.environment === LOCAL_ENVIRONMENT &&
-            record.proof === MEASUREMENT_PROOF,
-        )
-        .map((record) => record.flag),
-    );
-  } catch (cause) {
-    if (cause instanceof FlagError) {
-      return new Set();
+  const lastProof = new Map<string, string>();
+  for (const record of parseActivationRecords(text)) {
+    if (record.environment === LOCAL_ENVIRONMENT) {
+      lastProof.set(record.flag, record.proof);
     }
-    throw cause;
   }
+  return new Set(
+    [...lastProof]
+      .filter(([, proof]) => proof === MEASUREMENT_PROOF)
+      .map(([flag]) => flag),
+  );
 }
 
 export async function proofMeasuringRule(
@@ -104,7 +100,9 @@ export async function proofMeasuringRule(
 ): Promise<(flag: string, overlay: MeasuredOverlay) => boolean> {
   const entries = await manifestEntries(fs, base);
   const switched = await switchOn(fs, base);
-  const recorded = await measuredInLocal(fs, base);
+  const recorded = switched
+    ? await measuredInLocal(fs, base)
+    : new Set<string>();
   return (flag, overlay) => {
     const entry = entries.find((candidate) => candidate.name === flag);
     if (entry?.kind === "harness") {

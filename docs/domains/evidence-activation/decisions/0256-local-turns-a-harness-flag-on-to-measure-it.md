@@ -17,7 +17,7 @@ Before this record, `harness flag activate` refused a local activation until a c
 
 The owner decided on 2026-12-01 that a local activation needs no outcome. The outcome gates what comes after local. The owner wrote "a flag", not "a harness flag". The advisor therefore decided that the rule covers every flag kind.
 
-A feature or environment flag changes what runs in a cluster. `kore local up` must converge on its first run, so an unproven flag can break it. The widening to those kinds therefore needs the failure pointer. The rule first reached harness flags alone. The wiring into `harness flag activate`, the widening and the failure pointer now land in one change. The change sits behind the switch `flag-activate-measurement`, which is off in local.
+A feature or environment flag changes what runs in a cluster. `kore local up` must converge on its first run, so an unproven flag can break it. The widening to those kinds therefore needs the failure pointer. The rule first reached harness flags alone. Its wiring into `harness flag activate` landed earlier, in [wire the measurement proof into flag activate in local](https://github.com/corekraft/kore/commit/bb305ffd3). This change adds the wider kinds and the failure pointer. The change sits behind the switch `flag-activate-measurement`, which is off in local.
 
 ## Decision
 

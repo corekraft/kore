@@ -46,19 +46,20 @@ function measuredInLocal(
   activations: readonly unknown[],
   features: Readonly<Record<string, boolean>>,
 ): string[] {
-  const names = activations.flatMap((entry) => {
+  const lastProof = new Map<string, unknown>();
+  for (const entry of activations) {
     const fields = (
       typeof entry === "object" && entry !== null ? entry : {}
     ) as Record<string, unknown>;
     const { flag, environment, proof } = fields;
-    return environment === LOCAL &&
-      proof === MEASUREMENT &&
-      typeof flag === "string" &&
-      features[flag] === true
-      ? [flag]
-      : [];
-  });
-  return [...new Set(names)].sort();
+    if (environment === LOCAL && typeof flag === "string") {
+      lastProof.set(flag, proof);
+    }
+  }
+  return [...lastProof]
+    .filter(([flag, proof]) => proof === MEASUREMENT && features[flag] === true)
+    .map(([flag]) => flag)
+    .sort();
 }
 
 export async function measuredFlagsNote(

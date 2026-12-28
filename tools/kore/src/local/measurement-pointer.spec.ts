@@ -89,6 +89,32 @@ describe("measuredFlagsNote", () => {
   });
 });
 
+describe("measuredFlagsNote names a flag by its last record in local", () => {
+  it("names nothing when a later live proof is the last record of a flag that an earlier measurement recorded", async () => {
+    vi.mocked(readFile).mockResolvedValue(
+      records(
+        activation("review-delta", "measurement"),
+        activation("review-delta", "0195"),
+      ),
+    );
+    expect(
+      await measuredFlagsNote(ROOT, { "review-delta": true }),
+    ).toBeUndefined();
+  });
+
+  it("names a flag whose last record is the measurement proof, after an earlier live proof", async () => {
+    vi.mocked(readFile).mockResolvedValue(
+      records(
+        activation("review-delta", "0195"),
+        activation("review-delta", "measurement"),
+      ),
+    );
+    expect(await measuredFlagsNote(ROOT, { "review-delta": true })).toBe(
+      "Flags on in local under the measurement proof: review-delta. Their proofs are in infra/activations.yaml. Run `harness flag progress --environment local` to see each flag and its proof.\n",
+    );
+  });
+});
+
 describe("measuredFlagsNote on a record file it cannot read", () => {
   it("says the record file is not JSON-compatible, and does not throw, when it is broken", async () => {
     vi.mocked(readFile).mockResolvedValue("{ activations: [");
