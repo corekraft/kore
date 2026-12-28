@@ -44,6 +44,7 @@ async function ensureCluster(
       throw error;
     }
     await clusterUp(repository, runner);
+    await refuseNonLoopbackPorts(repository.environment, runner);
   }
 }
 
