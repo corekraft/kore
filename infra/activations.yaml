@@ -182,6 +182,12 @@
       "environment": "local",
       "activatedAt": "2026-12-28T07:37:32.681Z",
       "proof": "0362"
+    },
+    {
+      "flag": "local-up-skip-without-identity",
+      "environment": "local",
+      "activatedAt": "2026-12-28T18:46:36.672Z",
+      "proof": "measurement"
     }
   ]
 }
