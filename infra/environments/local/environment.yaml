@@ -206,6 +206,7 @@
       "golden-path-digest-pr": false,
       "app-delivery": false,
       "app-image-trust": false,
+      "local-app-admission": false,
       "shadow-migration": false,
       "flag-service": false,
       "grants-service": false,

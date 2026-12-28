@@ -441,6 +441,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/portab
 description = "Run the integration spec of the kore-cockpit-mandates feature flag alone: its catalog entry, and its on value in the nonprod overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/kore-cockpit-mandates-flag.spec.ts"
 
+[tasks.test-integration-local-app-admission]
+description = "Run the integration specs of local-app-admission: its manifest entry and off value in the local overlay, its refusal outside kore-local, and the admission policy that the image-policy chart renders with it on and off. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/local-app-admission-flag.spec.ts integration/platform/local-app-admission-render.spec.ts"
+
 [tasks.test-integration-flag-lists]
 description = "Run the integration specs that compare whole flag lists: the flags that apply to vps, the feature set of each overlay, the nonprod and prod flags on, and the vps overlay's own list. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-manifest.spec.ts integration/config/environment-overlays.spec.ts integration/config/environment-overlays-flag-lists.spec.ts integration/config/vps-environment.spec.ts"
