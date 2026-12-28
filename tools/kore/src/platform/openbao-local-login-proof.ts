@@ -211,8 +211,8 @@ export class LocalLoginProof {
       ])
     ).trim();
     const result = await this.calls.podRun(
-      `read -r JWT && BAO_ADDR=http://127.0.0.1:8200 bao write -format=json auth/${loginMount}/login role=${loginRole} "jwt=$JWT"`,
-      `${jwt}\n`,
+      `BAO_ADDR=http://127.0.0.1:8200 bao write -format=json auth/${loginMount}/login role=${loginRole} jwt=-`,
+      jwt,
     );
     return loginOf(result);
   }

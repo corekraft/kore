@@ -1,6 +1,30 @@
 import { describe, expect, test } from "vitest";
 import { LocalLoginProof } from "./openbao-local-login-proof.js";
-import { cluster, depsFor } from "./openbao-local-login-proof.fixtures.js";
+import {
+  cluster,
+  depsFor,
+  jwt,
+  text,
+} from "./openbao-local-login-proof.fixtures.js";
+
+describe("LocalLoginProof: the login token", () => {
+  test("gives the login token to bao on standard input, with no newline, and no argument of bao holds it", async () => {
+    const { runner, calls } = cluster();
+    const { deps } = depsFor(runner);
+
+    await new LocalLoginProof(deps).run();
+
+    const logins = calls.filter((call) =>
+      text(call).includes("auth/bootstrap/login"),
+    );
+    expect(logins.length).toBeGreaterThan(0);
+    for (const login of logins) {
+      expect(login.input).toBe(jwt);
+      expect(login.args.some((arg) => arg.includes(jwt))).toBe(false);
+      expect(text(login)).toContain("jwt=-");
+    }
+  });
+});
 
 describe("LocalLoginProof: the login answer", () => {
   test("states a refusal only when OpenBao answers permission denied, and keeps that answer", async () => {
