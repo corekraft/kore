@@ -74,3 +74,5 @@ If a worker credential sat below the suborg's own path, a reader of that suborg 
 - The guard of decision 7 and the revoke of decision 8 are proven on a scratch OpenBao. The stack refused a target that reported another name, and it wrote no policy. A token that read a suborg got permission denied after a person removed that suborg from the list.
 - This record gives no consent to apply the stack to a cluster, and no flag turns on.
 - A new suborg needs two applies before its first worker credential. The stack of the secrets API gets one for the write. The `credential-provider` stack gets one for the read. Until the first one, the API refuses the write and names both applies.
+
+Refined by: [The OpenBao stacks take an expected cluster name, kore-local or kore-nonprod, and make the snapshot policy and role in every run](0458-the-openbao-stacks-take-an-expected-cluster-name-kore-local-or-kore-nonprod-and-make-the-snapshot-policy-and-role-in-every-run.md). That record replaces the part of decision 7 that holds the name kore-nonprod in the code: each run now gives the name.

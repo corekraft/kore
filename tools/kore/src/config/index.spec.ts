@@ -57,6 +57,7 @@ const entryPoints = [
   "driftListingMappingsFlag",
   "enabledComponents",
   "environmentRecipients",
+  "environmentRecordsFolder",
   "evaluateAudit",
   "exemptionCheckMode",
   "exists",

@@ -281,6 +281,10 @@
         }
       }
     },
+    "hasFrontend": {
+      "description": "Set by the golden-path ApplicationSet from the Service record's spec.components, and only while the delivery has componentDeclarations on. true: the record declares a frontend, so frontend.image is required. false: the record declares a bff and no frontend, so frontend.image must be absent, every path routes to the bff, and externalFrontend must be absent. Absent: the render is as before.",
+      "type": "boolean"
+    },
     "externalFrontend": {
       "description": "Declared by a service whose frontend is hosted outside the cluster, the escape hatch of static frontends served in the cluster as signed images. Read only while golden-path-external-frontend is on; off, the key is ignored and every render is unchanged. The declaration needs bff. With it the chart renders the BFF alone, with no frontend workload, even when the delivery sets frontend.image, and carries reason on the BFF as an annotation; reason must be a non-blank string saying why the frontend is outside the cluster. Absent, the frontend renders in the cluster as before.",
       "type": "object",

@@ -485,6 +485,11 @@
         "applies": ["local", "nonprod"]
       },
       {
+        "name": "environment-records-stage",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "golden-path-external-frontend",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -504,6 +509,11 @@
         "name": "app-image-trust",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "local-app-admission",
+        "kind": "feature",
+        "applies": ["local"]
       },
       {
         "name": "shadow-migration",
@@ -991,6 +1001,11 @@
       },
       {
         "name": "marker-known-authors",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "pr-from-result",
         "kind": "harness",
         "applies": ["local"]
       },

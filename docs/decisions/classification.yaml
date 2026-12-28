@@ -1632,6 +1632,16 @@
       "home": "images",
       "why": "Decides which flag turn-on commits the publish evaluation accepts and what the image attestation then says.",
     },
+  "0431":
+    {
+      "home": "identity",
+      "why": "Sets the Keycloak client agent-nonprod-lane of kore-nonprod and its recorded secret exception on the agent runner host, which the identity domain owns.",
+    },
+  "0432":
+    {
+      "home": "secrets",
+      "why": "Sets how the secrets API verifies a caller's token and logs in to OpenBao for each suborg, which only the secrets domain decides.",
+    },
   "0433":
     {
       "home": "host-node",
@@ -1671,5 +1681,15 @@
     {
       "home": "secrets",
       "why": "Declares the file audit device of the vps OpenBao in an audit block of its server configuration, because OpenBao 2.7.3 refuses the audit request in self-initialization.",
+    },
+  "0458":
+    {
+      "home": "secrets",
+      "why": "The openbao-vault and credential-provider stacks take an expected cluster name, and the openbao-vault stack makes the snapshot policy and role in every run, so the flag openbao-snapshots no longer gates them.",
+    },
+  "0459":
+    {
+      "home": "secrets",
+      "why": "The secrets-api stack takes an expected cluster name, kore-local or kore-nonprod, and refuses the prod name in two places.",
     },
 }

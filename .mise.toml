@@ -129,6 +129,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/certif
 description = "Run the nightly script spec with fake kore, gh, sops and sudo commands: the locks it fetches reach each local up and each live suite, and the stages run in order. No cluster, no network"
 run = "npm --prefix tools/kore run test:integration -- integration/runtime/nightly-script.spec.ts"
 
+[tasks.test-integration-nightly-scratch-env]
+description = "Run the nightly scratch overlay spec with fake kore, sops and sudo commands: the scratch overlay is made from the committed local overlay, it passes the config check of kore, and each setup failure names its file. No cluster, no network"
+run = "npm --prefix tools/kore run test:integration -- integration/runtime/nightly-scratch-env.spec.ts integration/runtime/nightly-scratch-config.spec.ts"
+
 [tasks.test-integration-agent-substrate]
 description = "Run the config specs of Agent Substrate: the pool Job, a memory limit and a pinned approved image for each part, the copied upstream files, and no environment turns it on. Needs Helm"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate"
@@ -152,6 +156,10 @@ run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
+
+[tasks.test-integration-base-image-pins]
+description = "Run the config specs that pin the Node base images of the Backstage, kore-backup, canary-prober and uptime-publisher Dockerfiles and the reference app Dockerfile by digest, and the version catalog that records them. Reads files only; no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-dockerfile.spec.ts integration/config/kore-backup-dockerfile.spec.ts integration/config/canary-prober-dockerfile.spec.ts integration/config/kore-uptime-publisher-image.spec.ts integration/config/config-pins.spec.ts integration/config/image-pins.spec.ts integration/config/base-image-node-version.spec.ts"
 
 [tasks.test-integration-app-images-proof]
 description = "Run the specs of the app images proof script: the digest folder that download_digests removes on every exit, and the build-only and run paths. gh, git, crane and docker are stubs on the PATH, so no GitHub, no registry and no cluster are touched"
@@ -221,14 +229,6 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the config spec of the nonprod release of Undercurrent: the release contract helper lists the release fields that change between two records, a release that changes only the commit, digest and attestation is inside the contract, a release that changes the image repository is outside it, the release file carries a digest and an attestation for each component, and the nonprod release files pass the ServiceRelease schema. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-release-nonprod.spec.ts"
 
-[tasks.test-integration-undercurrent-keycloak-version]
-description = "Run the config spec that holds the sign-in specs of Undercurrent to the Keycloak version that each platform environment runs: the image in the test support must carry the same tag and digest as the keycloak-operator values of every environment. Reads the files, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-keycloak-version.spec.ts"
-
-[tasks.test-integration-undercurrent-sign-out-text]
-description = "Run the config spec that holds the sign-out text of Undercurrent to the longest sign-in that the platform realm allows: the screen must say the realm's ssoSessionMaxLifespan in whole hours. Reads the files, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-sign-out-text.spec.ts"
-
 [tasks.test-integration-undercurrent-database-claim]
 description = "Run the config specs of the Undercurrent database claim: the committed Service record declares undercurrent-db with backup true, keeps its data, passes the Service schema against an overlay that declares a backup target, and a database entry without size names size. The registry copy of the record declares the same backup value. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-database-claim.spec.ts integration/config/service-registrations.spec.ts"
@@ -267,7 +267,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/keyclo
 
 [tasks.test-integration-mirror-images]
 description = "Run the integration specs that check the approved image list against each platform mirror: managed-example, nonprod, prod and vps, the agent substrate mirror, and the managed lock. Each image needs a mirror rewrite or an exemption in every mirror environment. Reads the catalog and renders charts with helm; no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/config-mirror.spec.ts integration/config/config-nonprod-prod-mirror.spec.ts integration/config/agent-substrate-nonprod-mirror.spec.ts integration/config/vps-gated-layers-load.spec.ts integration/images/managed-lock.spec.ts"
+run = "npm --prefix tools/kore run test:integration -- integration/config/config-mirror.spec.ts integration/config/config-nonprod-prod-mirror.spec.ts integration/config/agent-substrate-nonprod-mirror.spec.ts integration/config/vps-gated-layers-load.spec.ts integration/images/managed-lock.spec.ts integration/config/agent-runtime-next-digest.spec.ts"
 
 [tasks.test-kotlin-bff-app-flags]
 description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
@@ -397,6 +397,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/backup
 description = "Run the contract spec of the backup request hook of the golden-path workload chart: with backup-request-hook on, a Role and a RoleBinding that let the hook create, get, watch and delete a BackupRequest, and one hook Job that runs the image kore-backup with an active deadline above 5400 seconds, and no Job that runs the backup command directly; with the flag off, the render is byte-identical to the golden fixture the repository holds for main. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/platform-releases/golden-path-backup-request-hook.spec.ts"
 
+[tasks.test-integration-golden-path-environment-records-chart]
+description = "Run the chart spec of the records folder of one environment in the golden-path delivery chart: local and nonprod render the second folder, the ApplicationSet and the records Application read it, prod and an absent value render no folder, and the chart refuses the value for prod, for suborgTenancy and without serviceRecords. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/golden-path-environment-records-chart.spec.ts"
+
 [tasks.test-contract-backup-watcher-heartbeat]
 description = "Run the contract spec of the backup request watcher's heartbeat: the watcher program, started as a child process against a fake Kubernetes API, answers 200 on /readyz and /livez after a beat, 503 on /readyz after 120 seconds without one, 503 on /livez after 300 seconds, serves /readyz on KORE_WATCH_PROBE_PORT, answers 200 on /metrics with the line for leads and its newest success time when the freshness record is read, and answers 500 on /metrics with no numbers when that read fails. Starts a child process on 127.0.0.1 and contacts no cluster; the spec runs only with KORE_CONTRACT_RUN set to 1"
 run = "KORE_CONTRACT_RUN=1 npm --prefix tools/kore run test:integration -- integration/contracts/platform-releases/backup-watcher-heartbeat.spec.ts"
@@ -448,6 +452,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/portab
 [tasks.test-integration-kore-cockpit-mandates-flag]
 description = "Run the integration spec of the kore-cockpit-mandates feature flag alone: its catalog entry, and its on value in the nonprod overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/kore-cockpit-mandates-flag.spec.ts"
+
+[tasks.test-integration-local-app-admission]
+description = "Run the integration specs of local-app-admission: its manifest entry and off value in the local overlay, its refusal outside kore-local, and the admission policy that the image-policy chart renders with it on and off. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/local-app-admission-flag.spec.ts integration/platform/local-app-admission-render.spec.ts"
 
 [tasks.test-integration-flag-lists]
 description = "Run the integration specs that compare whole flag lists: the flags that apply to vps, the feature set of each overlay, the nonprod and prod flags on, and the vps overlay's own list. No cluster and no Docker"
@@ -629,6 +637,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/gate
 [tasks.test-flag-service-gateway-route]
 description = "Render the platform-config chart with real helm and check the flag service route on the external Gateway's https-platform listener, with flag-service-gateway-route off and on, in nonprod and prod: no object while off, no backend, and a refusal without the listener. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/flag-service-gateway-route.spec.ts"
+
+[tasks.test-golden-path-frontend-declaration-chart]
+description = "Render the golden-path workload chart and the delivery chart with real helm and check that a service whose record declares no frontend sends every path to its bff, renders the one-image golden fixtures with sign-in, and is refused with a frontend image, a missing frontend image or externalFrontend. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "npm --prefix tools/kore run test:integration -- integration/config/golden-path-frontend-declaration-chart.spec.ts"
+
+[tasks.test-golden-path-delivery-component-declarations-chart]
+description = "Render the golden-path delivery chart with real helm and check that its ApplicationSet gives a bff-only record hasFrontend false and its locked bff image, and gives a two-image record the frontend.image and bff.image it had before. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "npm --prefix tools/kore run test:integration -- integration/config/golden-path-delivery-component-declarations-chart.spec.ts"
 
 [tasks.test-golden-path-bff-no-tokens-chart]
 description = "Render the golden-path charts with real helm and check that the no-tokens setting reaches the BFF only while sign-in is on. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
@@ -930,6 +946,10 @@ run = "node tools/harness/src/judge/release-closing-words-main.ts"
 [tasks.test-integration-release-closing-words]
 description = "Run the config spec of the release-please job alone: the closing-words step runs after the release-please step, even after a failed one, reads the job token and adds no permission, and its mise task runs the closing-words module. Reads release.yaml and .mise.toml, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/release-closing-words.spec.ts"
+
+[tasks.secrets-api-proof]
+description = "Run the live proof of the secrets API on kore-local: builds its image, loads it into the cluster, starts a scratch OpenBao and a made-up token issuer in the throwaway namespace secrets-api-proof, installs the chart with the flag on, checks the list, the two refusals and the first-value gate, and removes everything it made. Needs a running kore-local cluster"
+run = "npm --prefix tools/kore run test:live:secrets-api"
 
 [tasks.test-integration-prod-database-export-proof]
 description = "Run the proof of the prod database export under made-up databases on PostgreSQL 17 and 18, in throwaway containers: the schema, the row counts and the schema version of databases with non-ASCII rows match and pass, a table whose name has a space stops when its copy has fewer rows, a missing index stops with the number of different lines, a copy with no encoding stops on PostgreSQL 18, and a prod database that is not UTF8 stops before the export. It reads no cluster and needs Docker"

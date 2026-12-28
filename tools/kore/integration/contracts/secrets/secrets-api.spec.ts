@@ -22,10 +22,7 @@ const secretPath = (suborg: string) =>
 const listPath = (suborg: string) => `/v1/suborgs/${suborg}/secrets`;
 const bearer = (token: string | undefined) =>
   token === undefined ? undefined : `Bearer ${token}`;
-const put = (
-  token: string | undefined,
-  suborg = "acme",
-): SecretsRequest => ({
+const put = (token: string | undefined, suborg = "acme"): SecretsRequest => ({
   method: "PUT",
   path: secretPath(suborg),
   authorization: bearer(token),
@@ -77,11 +74,12 @@ test("a write with only the read role is refused, and the error names the write 
 
 test("a request with no token is refused, and the error tells the caller to send a bearer token", async () => {
   const stub = createSecretsStub(callers);
-  const response = await handleSecretsRequest(put(undefined), stub.dependencies);
-  expect(response.status).toBe(401);
-  expect(response.body.error).toContain(
-    "Send `Authorization: Bearer <token>`",
+  const response = await handleSecretsRequest(
+    put(undefined),
+    stub.dependencies,
   );
+  expect(response.status).toBe(401);
+  expect(response.body.error).toContain("Send `Authorization: Bearer <token>`");
   expect(await stub.store.list("acme")).toEqual([]);
 });
 
@@ -115,7 +113,10 @@ test("no log line holds the value, on a success, on a refusal and on a store fai
     ...stub.dependencies,
     store: failingStore,
   });
-  expect(stub.lines).toHaveLength(3);
+  expect(stub.lines).toHaveLength(4);
+  expect(stub.lines[2]).toBe(
+    `the write of ${secretPath("acme")} stopped with other`,
+  );
   for (const line of stub.lines) {
     expect(() => assertNoValueInLogLine(line, value)).not.toThrow();
   }
@@ -132,4 +133,64 @@ test("an unknown route is refused with an error that names the write route and t
     "PUT /v1/suborgs/<suborg>/secrets/<service>/<name>",
   );
   expect(response.body.error).toContain("GET /v1/suborgs/<suborg>/secrets");
+});
+
+const remove = (token: string, ifMatch?: string): SecretsRequest => ({
+  method: "DELETE",
+  path: secretPath("acme"),
+  authorization: bearer(token),
+  ifMatch,
+});
+
+test("a delete that names the current version removes every version of the secret", async () => {
+  const stub = createSecretsStub(callers);
+  await handleSecretsRequest(put(writerToken), stub.dependencies);
+  await handleSecretsRequest(put(writerToken), stub.dependencies);
+  const response = await handleSecretsRequest(
+    remove(writerToken, "2"),
+    stub.dependencies,
+  );
+  expect(response.status).toBe(200);
+  expect(response.body).toEqual({
+    suborg: "acme",
+    service: "billing",
+    name: "api-key",
+    deleted: true,
+  });
+  const listed = await handleSecretsRequest(
+    list(readerToken),
+    stub.dependencies,
+  );
+  expect(JSON.stringify(listed.body)).not.toContain("billing/api-key");
+});
+
+test("a delete with no If-Match header is refused with 428, and the secret stays", async () => {
+  const stub = createSecretsStub(callers);
+  await handleSecretsRequest(put(writerToken), stub.dependencies);
+  const response = await handleSecretsRequest(
+    remove(writerToken),
+    stub.dependencies,
+  );
+  expect(response.status).toBe(428);
+  const listed = await handleSecretsRequest(
+    list(readerToken),
+    stub.dependencies,
+  );
+  expect(JSON.stringify(listed.body)).toContain("billing/api-key");
+});
+
+test("a delete whose If-Match names an older version is refused with 412, and the newer version stays", async () => {
+  const stub = createSecretsStub(callers);
+  await handleSecretsRequest(put(writerToken), stub.dependencies);
+  await handleSecretsRequest(put(writerToken), stub.dependencies);
+  const response = await handleSecretsRequest(
+    remove(writerToken, "1"),
+    stub.dependencies,
+  );
+  expect(response.status).toBe(412);
+  const listed = await handleSecretsRequest(
+    list(readerToken),
+    stub.dependencies,
+  );
+  expect(JSON.stringify(listed.body)).toContain("billing/api-key");
 });

@@ -39,9 +39,19 @@ export {
   assertNoValueInLogLine,
   handleSecretsRequest,
   type Caller,
+  type SecretDeleteStore,
   type SecretStore,
   type SecretSummary,
   type SecretsDependencies,
   type SecretsRequest,
   type TokenVerifier,
 } from "./secrets-api.js";
+export {
+  keycloakTokenVerifier,
+  type TokenMapping,
+} from "./secrets-token-verifier.js";
+export {
+  secretsServerSettings,
+  type SecretsServerDeps,
+  type Variables,
+} from "./secrets-server-config.js";

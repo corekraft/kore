@@ -27,7 +27,7 @@ async function leftOutOf(environment: string) {
     loaded,
     [],
     reference,
-    await readServiceRecords(loaded.root),
+    await readServiceRecords(loaded.root, loaded.environment.name),
     values.excludedServices ?? [],
   );
   return { values, leftOut: result.leftOut };
@@ -78,7 +78,7 @@ test("the local provider delivers both golden path records, whatever the record 
     loaded,
     [],
     reference,
-    await readServiceRecords(loaded.root),
+    await readServiceRecords(loaded.root, loaded.environment.name),
     values.excludedServices ?? [],
   );
 

@@ -26,7 +26,7 @@ beforeAll(async () => {
 });
 
 test("the real records of infra/services are read by their metadata names", async () => {
-  const records = await readServiceRecords(real.root);
+  const records = await readServiceRecords(real.root, real.environment.name);
 
   expect(records.map(({ name }) => name)).toEqual([
     "delivery-probe",
@@ -40,7 +40,7 @@ test("the real local environment declares the reference and undercurrent namespa
     real,
     await readApplications(real.root),
     reference,
-    await readServiceRecords(real.root),
+    await readServiceRecords(real.root, real.environment.name),
   );
 
   expect(result.declared.map(({ namespace }) => namespace)).toEqual([
@@ -53,12 +53,13 @@ test("the real local environment declares the reference and undercurrent namespa
     "flagger",
     "grants",
     "lanes",
+    "secrets-api",
   ]);
   expect(result.failures).toEqual([]);
 });
 
 test("every real record is checked or in the list of records not checked yet, in each environment folder that has an environment.yaml", async () => {
-  const records = await readServiceRecords(real.root);
+  const records = await readServiceRecords(real.root, real.environment.name);
   const applications = await readApplications(real.root);
 
   for (const name of await readEnvironmentFolders(real.root)) {

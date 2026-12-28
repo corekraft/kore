@@ -5,12 +5,13 @@ import { prTable } from "./pr-table.js";
 vi.mock("./pr-body-command.js", () => ({ prBodyCommand: {} }));
 
 describe("the pr domain table holds every pull request command", () => {
-  it("lists body, open, check, checks and evidence, with evidence as the evidence command", () => {
+  it("lists body, open, check, checks, evidence and from-result, with evidence as the evidence command", () => {
     expect(Object.keys(prTable).sort()).toEqual([
       "body",
       "check",
       "checks",
       "evidence",
+      "from-result",
       "open",
     ]);
     expect(prTable["evidence"]).toBe(prEvidenceCommand);

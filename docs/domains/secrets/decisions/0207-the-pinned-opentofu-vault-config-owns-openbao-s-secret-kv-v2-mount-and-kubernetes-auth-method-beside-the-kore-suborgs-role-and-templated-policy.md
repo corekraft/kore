@@ -47,6 +47,8 @@ No `vault` provider stack exists yet: `infra/tofu/stacks` holds `cloudflare`, `m
 
 Refined by: [Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>/proof in it](0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it.md). That record adds the mount `kore-suborgs`, so the stack owns six objects, not five.
 
+Refined by: [The OpenBao stacks take an expected cluster name, kore-local or kore-nonprod, and make the snapshot policy and role in every run](0458-the-openbao-stacks-take-an-expected-cluster-name-kore-local-or-kore-nonprod-and-make-the-snapshot-policy-and-role-in-every-run.md). That record replaces the rule of the 2026-12-27 refinement below, that the stack holds the snapshot role only while the flag `openbao-snapshots` is on. The snapshot policy and role are made in every run.
+
 ## Refinement, 2026-12-27: OpenBao reviews each login token with its own service account
 
 This refinement decides the token reviewer only. The switch of platform-secrets stays open in ticket [Switch platform-secrets to OpenBao on vps through a provider value behind a dark flag](https://github.com/corekraft/kore/issues/1595).

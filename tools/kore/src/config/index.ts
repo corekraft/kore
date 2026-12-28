@@ -23,6 +23,7 @@ export {
   type ServiceRecord,
 } from "./service-registrations.js";
 export {
+  environmentRecordsFolder,
   readServiceRecord,
   recordFolderFiles,
   serviceRecordFiles,

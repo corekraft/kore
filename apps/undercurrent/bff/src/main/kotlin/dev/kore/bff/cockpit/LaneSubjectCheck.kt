@@ -17,9 +17,31 @@ data class SubjectRefusal(
 ) {
     val fix: String
         get() =
-            fieldFixes[pointer.substringAfterLast('/')]?.get(rule)
+            itemLimitFix()
+                ?: itemTitleFix()
+                ?: fieldFixes[lastName]?.get(rule)
                 ?: fixes[rule]
                 ?: "Change the field so that it meets the layout."
+
+    private val lastName: String
+        get() = pointer.substringAfterLast('/')
+
+    private fun itemLimitFix(): String? {
+        val list = pointer.substringBeforeLast('/').substringAfterLast('/')
+        val limit = itemLimits[list]
+        return if (rule == "maxItems" && lastName == "items" && limit != null) {
+            "Send at most $limit items in the $list list."
+        } else {
+            null
+        }
+    }
+
+    private fun itemTitleFix(): String? =
+        if (rule == "maxLength" && lastName == "title" && pointer.contains("/items/")) {
+            "Shorten the title to $ITEM_TITLE_MAX characters or fewer."
+        } else {
+            null
+        }
 }
 
 private const val LIST_HINT =
@@ -52,6 +74,7 @@ private val fixes =
 private const val REQUESTS_MAX = 50
 private const val KEY_MAX = 60
 private const val TITLE_MAX = 120
+private const val ITEM_TITLE_MAX = 80
 private const val PRODUCT_MAX = 40
 
 private val stationNames = listOf("received", "grilling", "specced", "delivering", "live")
@@ -59,8 +82,14 @@ private val bandWords = setOf("normal", "late", "old", "unknown")
 private val signWords = setOf("ok", "late", "old", "?")
 private val bodyFields =
     listOf("schemaVersion", "kind", "product", "observedAt", "stations", "requests")
+private val listNames = listOf("currentWork", "blockers", "asks", "pullRequests")
+private val optionalBodyFields = listOf("fieldsReadAt") + listNames
 private val requestFields =
     listOf("key", "title", "link", "station", "spendCents", "currency", "band", "sign")
+private val itemFields = listOf("title", "link")
+private val blockerItemFields = itemFields + listOf("blockerLink", "blockerProduct")
+private val itemLimits =
+    mapOf("currentWork" to 10, "blockers" to 5, "asks" to 5, "pullRequests" to 10)
 
 private val currencyShape = Regex("[A-Z]{3}")
 
@@ -76,19 +105,47 @@ private val signFix = "Send one of ${signWords.joinToString(", ")}."
 private const val STRING_FIX = "Send the value as a JSON string."
 private const val CURRENCY_FIX = "Send a JSON string of three capital letters, or null."
 private const val REQUESTS_FIX = "Send requests as a JSON array of request objects."
+private const val FIELDS_READ_AT_FIX =
+    "Send fieldsReadAt, the UTC time that Lanes read the lists, such as 2026-12-23T05:58:00Z. A list needs it."
+private const val TOTAL_FIX =
+    "Send total, the whole number of 0 or more that the source holds. Send 0 when it holds none."
+private const val ITEMS_REQUIRED_FIX =
+    "Send items, a JSON array of the entries. Send an empty array when total is 0."
+private const val ITEMS_TYPE_FIX = "Send items as a JSON array."
+
+private val productFixes =
+    mapOf(
+        "pattern" to
+            "Send a product of 1 to $PRODUCT_MAX characters: lower-case letters, " +
+                "digits and hyphens, with no run of 20 or more hex characters, " +
+                "such as undercurrent.",
+        "type" to STRING_FIX,
+    )
+
+private val linkFixes =
+    mapOf(
+        "minLength" to LINK_FIX,
+        "maxLength" to "Shorten the link to $TEXT_MAX characters or fewer.",
+        "pattern" to LINK_FIX,
+        "type" to STRING_FIX,
+    )
 
 private val fieldFixes: Map<String, Map<String, String>> =
     mapOf(
         "schemaVersion" to mapOf("enum" to "Send schemaVersion as the whole number 1."),
         "kind" to mapOf("enum" to "Send kind as the word lane."),
-        "product" to
+        "product" to productFixes,
+        "blockerProduct" to productFixes,
+        "fieldsReadAt" to
             mapOf(
-                "pattern" to
-                    "Send a product of 1 to $PRODUCT_MAX characters: lower-case letters, " +
-                        "digits and hyphens, with no run of 20 or more hex characters, " +
-                        "such as undercurrent.",
+                "required" to FIELDS_READ_AT_FIX,
+                "pattern" to TIME_FIX,
+                "minLength" to TIME_FIX,
+                "maxLength" to TIME_FIX,
                 "type" to STRING_FIX,
             ),
+        "total" to mapOf("required" to TOTAL_FIX, "type" to COUNT_FIX, "minimum" to COUNT_FIX),
+        "items" to mapOf("required" to ITEMS_REQUIRED_FIX, "type" to ITEMS_TYPE_FIX),
         "observedAt" to
             mapOf(
                 "minLength" to TIME_FIX,
@@ -110,13 +167,8 @@ private val fieldFixes: Map<String, Map<String, String>> =
                 "maxLength" to "Shorten the key to $KEY_MAX characters or fewer.",
                 "type" to STRING_FIX,
             ),
-        "link" to
-            mapOf(
-                "minLength" to LINK_FIX,
-                "maxLength" to "Shorten the link to $TEXT_MAX characters or fewer.",
-                "pattern" to LINK_FIX,
-                "type" to STRING_FIX,
-            ),
+        "link" to linkFixes,
+        "blockerLink" to linkFixes,
         "currency" to
             mapOf(
                 "pattern" to "Send three capital letters, such as USD, or null.",
@@ -134,11 +186,9 @@ private fun hidesText(text: String): Boolean =
         leaksOwnerOrNamedToken(text) ||
         TextRules.brokenRulesOf(text, "lane-subject").isNotEmpty()
 
-private class SubjectWalk {
-    val refusals = mutableListOf<SubjectRefusal>()
-
+private class SubjectWalk : ValueChecks() {
     fun body(node: JsonNode) {
-        if (!fields(node, "", bodyFields)) return
+        if (!fields(node, "", bodyFields, optionalBodyFields)) return
         field(node, "", "schemaVersion") { value, pointer ->
             if (!(value.isInt && value.intValue() == 1)) refuse(pointer, "enum")
         }
@@ -157,6 +207,60 @@ private class SubjectWalk {
             }
         }
         field(node, "", "requests") { value, pointer -> requests(value, pointer) }
+        field(node, "", "fieldsReadAt") { value, pointer ->
+            text(value, pointer, 1, TEXT_MAX) { UtcDateTime.isValid(it) }
+        }
+        if (listNames.any { node.has(it) } && !node.has("fieldsReadAt")) {
+            refuse("/fieldsReadAt", "required")
+        }
+        field(node, "", "currentWork") { value, pointer -> list(value, pointer, "currentWork") }
+        field(node, "", "blockers") { value, pointer -> list(value, pointer, "blockers") }
+        field(node, "", "asks") { value, pointer -> list(value, pointer, "asks") }
+        field(node, "", "pullRequests") { value, pointer -> list(value, pointer, "pullRequests") }
+    }
+
+    private fun list(
+        node: JsonNode,
+        pointer: String,
+        name: String,
+    ) {
+        if (!fields(node, pointer, listOf("total", "items"))) return
+        field(node, pointer, "total") { value, path -> count(value, path) }
+        field(node, pointer, "items") { value, path ->
+            if (!value.isArray) {
+                refuse(path, "type")
+                return@field
+            }
+            val limit = itemLimits.getValue(name)
+            if (value.size() > limit) refuse(path, "maxItems")
+            value.forEachIndexed { index, item ->
+                listItem(item, "$path/$index", name == "blockers")
+            }
+        }
+    }
+
+    private fun listItem(
+        node: JsonNode,
+        pointer: String,
+        blocker: Boolean,
+    ) {
+        if (!fields(node, pointer, if (blocker) blockerItemFields else itemFields)) return
+        field(node, pointer, "title") { value, path ->
+            text(value, path, 1, ITEM_TITLE_MAX)
+            redacted(value, path)
+        }
+        field(node, pointer, "link") { value, path ->
+            text(value, path, 1, TEXT_MAX) { TextRules.isTicketLink(it) }
+            redacted(value, path)
+        }
+        if (!blocker) return
+        field(node, pointer, "blockerLink") { value, path ->
+            text(value, path, 1, TEXT_MAX) { TextRules.isTicketLink(it) }
+            redacted(value, path)
+        }
+        field(node, pointer, "blockerProduct") { value, path ->
+            shape(value, path) { TextRules.isSlug(it) }
+        }
     }
 
     private fun requests(
@@ -208,13 +312,14 @@ private class SubjectWalk {
         node: JsonNode,
         pointer: String,
         known: List<String>,
+        optional: List<String> = emptyList(),
     ): Boolean {
         if (!node.isObject) {
             refuse(pointer, "object")
             return false
         }
         known.filterNot { node.has(it) }.forEach { refuse("$pointer/$it", "required") }
-        if (node.properties().any { it.key !in known }) {
+        if (node.properties().any { it.key !in known && it.key !in optional }) {
             refuse("$pointer/<unknown-field>", "unknown-field")
         }
         return true
@@ -228,8 +333,12 @@ private class SubjectWalk {
     ) {
         if (node.has(name)) check(node.get(name), "$pointer/$name")
     }
+}
 
-    private fun text(
+private open class ValueChecks {
+    val refusals = mutableListOf<SubjectRefusal>()
+
+    protected fun text(
         value: JsonNode,
         pointer: String,
         min: Int,
@@ -251,7 +360,7 @@ private class SubjectWalk {
         }
     }
 
-    private fun shape(
+    protected fun shape(
         value: JsonNode,
         pointer: String,
         valid: (String) -> Boolean,
@@ -263,14 +372,14 @@ private class SubjectWalk {
         }
     }
 
-    private fun redacted(
+    protected fun redacted(
         value: JsonNode,
         pointer: String,
     ) {
         if (value.isString && hidesText(value.stringValue())) refuse(pointer, "redaction")
     }
 
-    private fun word(
+    protected fun word(
         value: JsonNode,
         pointer: String,
         words: Set<String>,
@@ -278,7 +387,7 @@ private class SubjectWalk {
         if (!value.isString || value.stringValue() !in words) refuse(pointer, "enum")
     }
 
-    private fun count(
+    protected fun count(
         value: JsonNode,
         pointer: String,
     ) {
@@ -289,7 +398,7 @@ private class SubjectWalk {
         }
     }
 
-    private fun refuse(
+    protected fun refuse(
         pointer: String,
         rule: String,
     ) {
