@@ -20,7 +20,8 @@ data:
     WHOAMI={{ required "whoamiUrl must be set to a call that answers signed in or not" .Values.whoamiUrl | quote }}
     MARK={{ .Values.signedInMarker | quote }}
     EXPECT_WRITE_REFUSAL={{ .Values.expectWriteRefusal | quote }}
-    CA="/local-ca/bundle.crt"
+    cat /etc/ssl/certs/ca-certificates.crt /local-ca/bundle.crt > /tmp/ca.crt || { echo "the CA bundles are not readable; no check runs. Check that the ConfigMap named in localCa.configMap holds bundle.crt and that the image has /etc/ssl/certs/ca-certificates.crt, then sync again."; exit 1; }
+    CA=/tmp/ca.crt
     USERS=$API/apis/user.keycloak.m.crossplane.io/v1alpha1/namespaces/$NS/users
     SECRETS=$API/api/v1/namespaces/$NS/secrets
     printf 'header = "Authorization: Bearer %s"\n' "$(cat $SA/token)" > /tmp/kauth.conf
