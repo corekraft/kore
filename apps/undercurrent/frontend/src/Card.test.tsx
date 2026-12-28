@@ -472,3 +472,15 @@ test('a card with an empty activation answer shows no flags section, as it does 
   cleanup();
   expect(renderCard(allWellService()).querySelector('.activation')).toBeNull();
 });
+
+test('a platform card shows no missing sentence for its plan or ideas', () => {
+  const article = renderCard({ ...ALL_WELL.services[0], name: 'Flagger', ideas: [], platform: true });
+
+  expect(article.textContent).not.toContain('No plan or ideas reported.');
+});
+
+test('a service with only features and no platform mark still shows that its plan and ideas are missing', () => {
+  const article = renderCard({ ...ALL_WELL.services[0], name: 'Flagger', ideas: [] });
+
+  expect(article.textContent).toContain('No plan or ideas reported.');
+});

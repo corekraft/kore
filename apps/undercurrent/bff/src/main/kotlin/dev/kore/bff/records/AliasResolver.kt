@@ -26,6 +26,7 @@ enum class SubjectKind(
     UPTIMEDAY("uptimeday"),
     ACTIVATION("activation"),
     MANDATES("mandates"),
+    PLATFORM_CARDS("platformcards"),
     FACTORY("factory"),
 }
 

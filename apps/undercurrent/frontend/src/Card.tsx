@@ -290,9 +290,10 @@ export function Card({
   const environments = [...new Set(service.features.flatMap((feature) => Object.keys(feature.cells)))].sort((left, right) =>
     left.localeCompare(right),
   );
+  const platform = service.platform === true;
   const missing = [
-    ...(plan === undefined ? ['plan'] : []),
-    ...(service.ideas.length === 0 ? ['ideas'] : []),
+    ...(plan === undefined && !platform ? ['plan'] : []),
+    ...(service.ideas.length === 0 && !platform ? ['ideas'] : []),
     ...(service.features.length === 0 ? ['features'] : []),
     ...(readings.length === 0 ? ['uptime'] : []),
   ];

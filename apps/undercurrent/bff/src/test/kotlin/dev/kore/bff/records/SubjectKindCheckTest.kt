@@ -86,6 +86,7 @@ class SubjectKindCheckTest :
                         SubjectKind.MANDATES to "mandates",
                         SubjectKind.LANE to "lane",
                         SubjectKind.FACTORY to "factory",
+                        SubjectKind.PLATFORM_CARDS to "platformcards",
                     )
                     .forEach { (kind, wire) -> kind.wire shouldBe wire }
             }

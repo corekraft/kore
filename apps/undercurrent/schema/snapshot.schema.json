@@ -36,6 +36,7 @@
     },
     "factory": { "$ref": "#/$defs/snapshotFactory" },
     "lanesLeftOut": { "type": "integer", "minimum": 1 },
+    "cardsLeftOut": { "type": "integer", "minimum": 1 },
     "laneSubjects": {
       "type": "array",
       "items": { "$ref": "#/$defs/laneSubject" }
@@ -541,6 +542,7 @@
       "properties": {
         "name": { "$ref": "#/$defs/text" },
         "domain": { "$ref": "#/$defs/nullableSlug" },
+        "platform": { "type": "boolean" },
         "ideas": {
           "type": "array",
           "items": { "$ref": "#/$defs/idea" }

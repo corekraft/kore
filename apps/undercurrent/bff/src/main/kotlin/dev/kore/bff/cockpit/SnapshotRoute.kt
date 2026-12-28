@@ -360,6 +360,15 @@ class SnapshotController(
             latest.records.filterNot {
                 it.kind == SubjectKind.LANE.wire || it.kind == SubjectKind.FACTORY.wire
             }
+        val postedAt = latest.lastPostAt
+        val cards =
+            if (postedAt != null && PLATFORM_CARDS_FLAG in onFlags) {
+                byKind[SubjectKind.PLATFORM_CARDS.wire].orEmpty().flatMap {
+                    PlatformCards.servedOf(it, postedAt)
+                }
+            } else {
+                emptyList()
+            }
         val extras =
             SnapshotExtras(
                 lanes = byKind[SubjectKind.LANE.wire].orEmpty().takeIf { LANE_FLAG in onFlags },
@@ -368,8 +377,8 @@ class SnapshotController(
                         FACTORY_FLAG in onFlags
                     },
                 heartbeats = latest.blockHeartbeats,
+                cards = cards,
             )
-        val postedAt = latest.lastPostAt
         val hasPlan = records.any { it.kind == SubjectKind.PLAN.wire }
         return when {
             postedAt != null && hasPlan -> {

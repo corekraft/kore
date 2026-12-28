@@ -219,7 +219,7 @@ const service = record(
     features: list(feature),
     uptime: mapOf(environment, uptime),
   },
-  { domain: nullable(slug) },
+  { domain: nullable(slug), platform: boolean },
 );
 
 const planStep = record({
@@ -376,7 +376,14 @@ const snapshot = record(
     plans: list(plan),
     changes: list(change),
   },
-  { mandates: list(mandate), products: list(product), lanes: list(lane), lanesLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER), factory },
+  {
+    mandates: list(mandate),
+    products: list(product),
+    lanes: list(lane),
+    lanesLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER),
+    cardsLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER),
+    factory,
+  },
 );
 
 function secretRefusals(value: unknown): Refusal[] {

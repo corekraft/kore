@@ -3,6 +3,7 @@ package dev.kore.bff.cockpit
 import java.time.Duration
 import java.time.Instant
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 
 internal const val LANE_SOURCE_PREFIX = "lane:"
@@ -13,12 +14,15 @@ private val MAPPER = JsonMapper.builder().build()
 private const val ANSWER_BYTE_CAP = 65_536
 private const val LANES_FIELD = "lanes"
 private const val LEFT_OUT_FIELD = "lanesLeftOut"
+private const val CARDS_LEFT_OUT_FIELD = "cardsLeftOut"
+private const val SERVICES_FIELD = "services"
 private const val FACTORY_FIELD = "factory"
 
 data class SnapshotExtras(
     val lanes: List<LatestRecord>?,
     val factory: LatestRecord?,
     val heartbeats: Map<String, Instant>,
+    val cards: List<ObjectNode> = emptyList(),
 ) {
     val records: List<LatestRecord> = lanes.orEmpty() + listOfNotNull(factory)
 }
@@ -66,6 +70,7 @@ object SnapshotBlocks {
             set(FACTORY_FIELD, factoryNode(it, asOf(it, extras.heartbeats), now))
         }
         extras.lanes?.let { putLanes(it, extras.heartbeats, now) }
+        putCards(extras.cards)
     }
 
     private fun ObjectNode.putLanes(
@@ -76,7 +81,7 @@ object SnapshotBlocks {
         val newestFirst = records.sortedByDescending { asOf(it, heartbeats) }
         val nodes = newestFirst.map { laneNode(it, asOf(it, heartbeats), now) }
         val lanes = putArray(LANES_FIELD)
-        val fitting = countThatFits(bytesOf(this), nodes.map { bytesOf(it) })
+        val fitting = countThatFits(bytesOf(this), nodes.map { bytesOf(it) }, LEFT_OUT_FIELD)
         newestFirst
             .zip(nodes)
             .take(fitting)
@@ -85,25 +90,41 @@ object SnapshotBlocks {
         if (fitting < records.size) put(LEFT_OUT_FIELD, records.size - fitting)
     }
 
+    private fun ObjectNode.putCards(cards: List<ObjectNode>) {
+        if (cards.isEmpty()) return
+        val services = get(SERVICES_FIELD) as ArrayNode
+        val built = services.map { it.get("name").asString() }.toSet()
+        val shown = cards.filterNot { it.get("name").asString() in built }
+        val fitting =
+            countThatFits(bytesOf(this), shown.map { bytesOf(it) }, CARDS_LEFT_OUT_FIELD)
+        shown.take(fitting).forEach { services.add(it) }
+        if (fitting < shown.size) put(CARDS_LEFT_OUT_FIELD, shown.size - fitting)
+    }
+
     private fun countThatFits(
         emptyBytes: Int,
-        laneBytes: List<Int>,
+        itemBytes: List<Int>,
+        leftOutField: String,
     ): Int {
-        val withCommas = laneBytes.runningReduce { total, bytes -> total + 1 + bytes }
+        val withCommas = itemBytes.runningReduce { total, bytes -> total + 1 + bytes }
         val allFit = emptyBytes + (withCommas.lastOrNull() ?: 0) <= ANSWER_BYTE_CAP
         return if (allFit) {
-            laneBytes.size
+            itemBytes.size
         } else {
             withCommas
                 .withIndex()
                 .takeWhile { (index, bytes) ->
-                    emptyBytes + bytes + leftOutBytes(laneBytes.size - index - 1) <= ANSWER_BYTE_CAP
+                    emptyBytes + bytes + leftOutBytes(itemBytes.size - index - 1, leftOutField) <=
+                        ANSWER_BYTE_CAP
                 }
                 .size
         }
     }
 
-    private fun leftOutBytes(count: Int): Int = ",\"$LEFT_OUT_FIELD\":$count".length
+    private fun leftOutBytes(
+        count: Int,
+        field: String,
+    ): Int = ",\"$field\":$count".length
 
     private fun bytesOf(node: ObjectNode): Int = MAPPER.writeValueAsBytes(node).size
 
