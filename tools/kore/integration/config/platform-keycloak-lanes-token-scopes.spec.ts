@@ -109,11 +109,12 @@ test("with the flag on the render holds one ClientScope in the platform realm fo
   }
 });
 
-test("a lanes client renders the lanes audience and a five-minute token that holds no full scope", async () => {
+test("a lanes client renders the lanes audience, a five-minute token that holds no full scope, and cannot act for a person", async () => {
   const rendered = await withClients([laneClient]);
   const [client] = objectsOf(rendered, "Client");
   assert.equal(client!.spec.forProvider.fullScopeAllowed, false);
   assert.equal(client!.spec.forProvider.accessTokenLifespan, "300");
+  assert.equal(client!.spec.forProvider.standardTokenExchangeEnabled, false);
   const [audience] = objectsOf(rendered, "AudienceProtocolMapper");
   assert.equal(audience!.spec.forProvider.includedCustomAudience, "lanes");
 });
