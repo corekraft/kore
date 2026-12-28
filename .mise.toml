@@ -39,8 +39,45 @@ description = "Run tests that do not require a cluster"
 run = "npm --prefix tools/kore test && npm --prefix apps/reference test && npm --prefix tools/harness test"
 
 [tasks.test-kore]
-description = "Run the tools/kore unit tests with their coverage threshold, then the reference app tests: the half of `test` that full.yml's unit-kore job runs (harness-test is the other half)"
+description = "Run the tools/kore unit tests with their coverage threshold, then the reference app tests, as one unsharded run: the half of `test` that the unit-kore jobs of full.yml and check.yml run as two shards (harness-test is the other half)"
 run = "npm --prefix tools/kore test && npm --prefix apps/reference test"
+
+[tasks.test-kore-sharded]
+description = "Run the tools/kore unit tests as two shards, each with its own budget check, then check that the shards ran each spec file once, then merge the shards' coverage and check the same thresholds as test-kore, then run the unit-specs check and the reference app tests. The merged coverage equals one unsharded test-kore run on the same commit. Four workers, as the CI shard jobs set"
+env = { KORE_TEST_WORKERS = "4" }
+run = [
+  "npm --prefix tools/kore run build",
+  "rm -rf tools/kore/test-results/blob",
+  "KORE_UNIT_SHARD=1/2 npm --prefix tools/kore run test:unit:shard",
+  "KORE_UNIT_REPORT=test-results/unit-1.json npm --prefix tools/kore run test:budget",
+  "KORE_UNIT_SHARD=2/2 npm --prefix tools/kore run test:unit:shard",
+  "KORE_UNIT_REPORT=test-results/unit-2.json npm --prefix tools/kore run test:budget",
+  "npm --prefix tools/kore run test:unit:shards",
+  "npm --prefix tools/kore run test:unit:merge",
+  "npm --prefix tools/kore run test:specs",
+  "npm --prefix apps/reference test",
+]
+
+[tasks.test-kore-shard]
+description = "Run one shard of the tools/kore unit tests and its budget check, as one CI shard job of full.yml and check.yml sets it: KORE_UNIT_SHARD names the shard, such as 1/2, and KORE_UNIT_REPORT its report"
+run = [
+  "npm --prefix tools/kore run build",
+  "npm --prefix tools/kore run test:unit:shard",
+  "npm --prefix tools/kore run test:budget",
+]
+
+[tasks.test-kore-jobs]
+description = "Check the two kore shard jobs of full.yml: each passed on one main commit, and together they ran each spec file once. The merge job of full.yml runs it, with UNIT_SHARD_JOBS and UNIT_SHARD_MAIN set"
+run = "npm --prefix tools/kore run test:unit:shards:jobs"
+
+[tasks.test-kore-merge]
+description = "Check that the two kore shards ran each spec file once, then merge their coverage and check the thresholds as test-kore does, run the unit-specs check, and run the reference app tests. The merge job of full.yml and of check.yml runs it, after its shard jobs"
+run = [
+  "npm --prefix tools/kore run test:unit:shards",
+  "npm --prefix tools/kore run test:unit:merge",
+  "npm --prefix tools/kore run test:specs",
+  "npm --prefix apps/reference test",
+]
 
 [tasks.test-related]
 description = "Typecheck, lint and run only the unit tests of the files given, through the commit hook's related-tests script: mise run test-related <files>. Each source file runs its own specs (same name, or the name and a hyphen), and only a file with no own spec runs the specs that import it. With the related-tests-in-ci flag on, it runs only the spec files named, except in CI check, which sets KORE_CI_CHECK=true and keeps each source file's own specs. Starts no cluster or integration run. The full suites and kb-check run only in full.yml, once per landing"

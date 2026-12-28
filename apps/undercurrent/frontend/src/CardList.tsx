@@ -79,6 +79,9 @@ export function CardList({
               </div>
             ))}
       </div>
+      {snapshot.cardsLeftOut === undefined ? null : (
+        <p className="card-missing">{snapshot.cardsLeftOut} services not shown</p>
+      )}
     </section>
   );
 }
