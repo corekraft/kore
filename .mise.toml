@@ -622,6 +622,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/gate
 description = "Render the platform-config chart with real helm and check the flag service route on the external Gateway's https-platform listener, with flag-service-gateway-route off and on, in nonprod and prod: no object while off, no backend, and a refusal without the listener. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/flag-service-gateway-route.spec.ts"
 
+[tasks.test-golden-path-frontend-declaration-chart]
+description = "Render the golden-path workload chart and the delivery chart with real helm and check that a service whose record declares no frontend sends every path to its bff, renders the one-image golden fixtures with sign-in, and is refused with a frontend image, a missing frontend image or externalFrontend. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "npm --prefix tools/kore run test:integration -- integration/config/golden-path-frontend-declaration-chart.spec.ts"
+
+[tasks.test-golden-path-delivery-component-declarations-chart]
+description = "Render the golden-path delivery chart with real helm and check that its ApplicationSet gives a bff-only record hasFrontend false and its locked bff image, and gives a two-image record the frontend.image and bff.image it had before. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "npm --prefix tools/kore run test:integration -- integration/config/golden-path-delivery-component-declarations-chart.spec.ts"
+
 [tasks.test-golden-path-bff-no-tokens-chart]
 description = "Render the golden-path charts with real helm and check that the no-tokens setting reaches the BFF only while sign-in is on. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-bff-no-tokens-chart.spec.ts"
