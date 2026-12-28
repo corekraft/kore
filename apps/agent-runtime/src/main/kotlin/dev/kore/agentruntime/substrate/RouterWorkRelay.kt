@@ -67,6 +67,15 @@ class RouterWorkRelay(
             }
         }
 
+    override fun close(sandbox: String, run: Int) {
+        route(sandbox, "POST $WORK_ROUTE$run/close", listOf("Content-Length: 0", "Connection: close"), ByteArray(0)) { answer ->
+            if (answer.status != OK) {
+                log.warn("The relay answered status {} to the close, so the close failed", answer.status)
+                throw RelayFailed()
+            }
+        }
+    }
+
     private fun <T> route(sandbox: String, line: String, headers: List<String>, body: ByteArray, read: (Answer) -> T): T {
         requirePolicy(sandbox)
         return try {

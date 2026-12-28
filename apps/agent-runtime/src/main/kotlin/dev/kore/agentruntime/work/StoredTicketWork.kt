@@ -52,9 +52,10 @@ class StoredTicketWork(
         val dir = dirOf(sandbox)
         val record = readWork(dir) ?: return startWork(sandbox, dir, ticket, null, FIRST_RUN, files)
         if (record.code == SECRET && record.ticket != ticket) throw SecretInResult()
+        if (record.closed.any { it.ticket == ticket }) throw WorkTicketTaken()
         if (record.ticket != ticket) {
             if (ticket in record.takenTickets) throw WorkTicketTaken()
-            if (!furtherTickets || !record.takenResult) throw WorkBusy(furtherTicket = furtherTickets)
+            if (!furtherTickets || !record.released) throw WorkBusy(furtherTicket = furtherTickets)
             return startWork(sandbox, dir, ticket, record, record.run + 1, files)
         }
         if (record.settled) return record.status()
@@ -66,6 +67,47 @@ class StoredTicketWork(
         val state = relay.read(sandbox, record.run)
         if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record, record.run, files)
         return settle(sandbox, dir, record, state, files).status()
+    }
+
+    @Synchronized
+    override fun close(
+        sandbox: String,
+        ticket: Int,
+        files: Boolean,
+    ): WorkStatus {
+        val dir = dirOf(sandbox)
+        val record = readWork(dir) ?: throw WorkNotStarted()
+        if (record.code == SECRET) throw SecretInResult()
+        record.closed.firstOrNull { it.ticket == ticket }?.let { return WorkStatus(ticket, it.state, it.code, null) }
+        if (ticket in record.takenTickets) throw WorkResultTaken()
+        if (record.ticket != ticket) throw WorkOtherTicket()
+        val current = refreshed(sandbox, dir, record, files)
+        if (current.code == SECRET) throw SecretInResult()
+        when (current.state) {
+            WorkState.WORKING -> throw WorkRuns()
+            WorkState.CHECKED -> throw WorkResultUntaken()
+            WorkState.WAITING -> relay.close(sandbox, current.run)
+            else -> Unit
+        }
+        val closed =
+            current.copy(
+                takenTickets = current.takenTickets + ticket,
+                closed = current.closed + ClosedWork(ticket, current.state, current.code),
+            )
+        save(dir, closed, null)
+        return closed.status()
+    }
+
+    private fun refreshed(
+        sandbox: String,
+        dir: Path,
+        record: Record,
+        files: Boolean,
+    ): Record {
+        if (record.settled) return record
+        val state = relay.read(sandbox, record.run)
+        if (record.code == NOT_STARTED && (state == null || state == RelayState.NotStarted)) return record
+        return settle(sandbox, dir, record, state, files)
     }
 
     private fun startWork(
@@ -84,7 +126,7 @@ class StoredTicketWork(
         val named = if (files) TicketFiles.checkedBy(source.body).ifEmpty { null } else null
         val paths = pathsOf(source.archive)
         val ticketText = "${source.title}\n${source.body}"
-        val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null, false, run, previous?.takenTickets ?: emptySet(), named)
+        val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null, false, run, previous?.takenTickets ?: emptySet(), named, closed = previous?.closed ?: emptyList())
         Files.createDirectories(dir)
         val pathsBefore = if (Files.exists(dir.resolve(PATHS))) Files.readAllBytes(dir.resolve(PATHS)) else null
         val resultBefore = if (Files.exists(dir.resolve(RESULT))) Files.readAllBytes(dir.resolve(RESULT)) else null
@@ -314,6 +356,14 @@ class StoredTicketWork(
             path = node.get("path")?.takeUnless { it.isNull }?.asText(),
             run = node.get("run")?.asInt() ?: FIRST_RUN,
             takenTickets = node.get("takenTickets")?.values()?.map { it.asInt() }?.toSet() ?: emptySet(),
+            closed = node.get("closed")?.values()?.map { parseClosed(it) } ?: emptyList(),
+        )
+
+    private fun parseClosed(node: JsonNode): ClosedWork =
+        ClosedWork(
+            ticket = node.get("ticket").asInt(),
+            state = WorkState.valueOf(node.get("state").asText().uppercase()),
+            code = node.get("code").takeUnless { it.isNull() }?.asText(),
         )
 
     private fun dirOf(sandbox: String): Path {
@@ -381,6 +431,7 @@ class StoredTicketWork(
         val takenTickets: Set<Int> = emptySet(),
         val files: List<String>? = null,
         val path: String? = null,
+        val closed: List<ClosedWork> = emptyList(),
     ) {
         val settled: Boolean
             get() =
@@ -390,6 +441,9 @@ class StoredTicketWork(
 
         val takenResult: Boolean
             get() = state == WorkState.CHECKED && ticket in takenTickets
+
+        val released: Boolean
+            get() = takenResult || closed.any { it.ticket == ticket }
 
         fun become(
             next: WorkState,
@@ -413,6 +467,7 @@ class StoredTicketWork(
                 "path" to path,
                 "run" to run,
                 "takenTickets" to takenTickets.sorted(),
+                "closed" to closed.map { mapOf("ticket" to it.ticket, "state" to it.state.name.lowercase(), "code" to it.code) },
             )
     }
 
