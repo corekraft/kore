@@ -87,6 +87,22 @@
       }
     },
     {
+      "name": "agent-runtime.ticket-work-paths",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod sends one ticket whose section Files names one file, and the change of that file reads checked",
+          "a live run on kore-nonprod sends one ticket whose section Files names a guard, and the answer refuses it with WORK_FILES",
+          "a live run on kore-nonprod changes a file that the section Files does not name, and the answer refuses the result and names the path"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.ticket-work-repeat",
       "default": false,
       "owner": "agent-runtime-lead",
