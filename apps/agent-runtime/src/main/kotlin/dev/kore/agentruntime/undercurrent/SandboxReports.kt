@@ -1,0 +1,187 @@
+package dev.kore.agentruntime.undercurrent
+
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_REPORTS
+import dev.kore.agentruntime.sandbox.SandboxRecord
+import dev.kore.agentruntime.work.WorkState
+import dev.kore.agentruntime.work.WorkStatus
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.concurrent.Executor
+
+class SandboxReports(
+    private val port: ReportPort,
+    private val flags: FlagSource,
+    private val clock: Clock,
+    private val runs: Executor,
+    private val log: (String) -> Unit,
+) {
+    private val works = HashMap<String, WorkState>()
+    private val tickets = HashMap<String, Int>()
+    private val tracks = HashMap<String, Track>()
+    private val ended = HashSet<String>()
+
+    fun sandboxChanged(record: SandboxRecord) {
+        if (!flags.isOn(SANDBOX_REPORTS, record.spec.suborg)) return
+        val work = synchronized(this) { works[record.spec.id] }
+        val state = reportStateOf(record.state, record.runState, work) ?: return
+        observe(
+            SandboxObservation(
+                suborg = record.spec.suborg,
+                sandbox = record.spec.id,
+                product = record.spec.product,
+                lane = record.spec.lane,
+                idea = record.spec.idea,
+                state = state,
+                ticket = null,
+            ),
+        )
+    }
+
+    fun workChanged(
+        suborg: String,
+        sandbox: String,
+        product: String,
+        lane: String,
+        idea: String,
+        status: WorkStatus,
+    ) {
+        if (!flags.isOn(SANDBOX_REPORTS, suborg)) return
+        synchronized(this) { works[sandbox] = status.state }
+        observe(
+            SandboxObservation(
+                suborg = suborg,
+                sandbox = sandbox,
+                product = product,
+                lane = lane,
+                idea = idea,
+                state = reportStateOfWork(status.state),
+                ticket = status.ticket,
+            ),
+        )
+    }
+
+    fun observe(observation: SandboxObservation) {
+        if (!flags.isOn(SANDBOX_REPORTS, observation.suborg)) return
+        val sandbox = observation.sandbox
+        val link = synchronized(this) {
+            observation.ticket?.let { tickets[sandbox] = it }
+            linkOf(tickets[sandbox], observation.idea)
+        }
+        val report = checked(observation, link) ?: return
+        val fresh = synchronized(this) { remember(observation.suborg, report) }
+        if (fresh) runs.execute { deliver(sandbox) }
+    }
+
+    fun tick() {
+        val now = clock.instant()
+        val candidates = synchronized(this) { tracks.map { (sandbox, track) -> sandbox to track.suborg } }
+        val enabled = candidates.filter { (_, suborg) -> flags.isOn(SANDBOX_REPORTS, suborg) }.map { it.first }
+        val due = synchronized(this) { enabled.filter { dueAt(it, now) } }
+        due.forEach { sandbox -> runs.execute { deliver(sandbox) } }
+    }
+
+    private fun remember(suborg: String, report: SandboxReport): Boolean {
+        val track = tracks[report.sandbox]
+        return when {
+            report.sandbox in ended -> false
+
+            track == null -> {
+                tracks[report.sandbox] = Track(suborg, report)
+                true
+            }
+
+            track.wanted.state == ReportState.ENDED -> false
+
+            track.wanted.state == report.state && track.wanted.workLink == report.workLink -> false
+
+            else -> {
+                track.wanted = report
+                track.accepted = false
+                true
+            }
+        }
+    }
+
+    private fun dueAt(sandbox: String, now: Instant): Boolean {
+        val track = tracks[sandbox] ?: return false
+        if (!track.accepted) return true
+        if (Duration.between(track.acceptedAt, now) < PERIOD) return false
+        track.wanted = track.wanted.copy(observedAt = now)
+        track.accepted = false
+        return true
+    }
+
+    private fun deliver(sandbox: String) {
+        val report = synchronized(this) { tracks[sandbox]?.takeUnless { it.accepted }?.wanted } ?: return
+        val answer =
+            try {
+                port.send(report)
+            } catch (failure: RuntimeException) {
+                ReportAnswer.Failed(failure.message ?: "The report failed without a message.")
+            }
+        when (answer) {
+            ReportAnswer.Accepted -> synchronized(this) { accepted(sandbox, report) }
+            is ReportAnswer.Failed ->
+                log(
+                    "The Undercurrent report of the state ${report.state.word} is not sent. ${answer.cause} " +
+                        "It is sent again at the next round.",
+                )
+        }
+    }
+
+    private fun accepted(sandbox: String, report: SandboxReport) {
+        val track = tracks[sandbox] ?: return
+        if (track.wanted != report) return
+        track.accepted = true
+        track.acceptedAt = report.observedAt
+        if (report.state == ReportState.ENDED) {
+            tracks.remove(sandbox)
+            works.remove(sandbox)
+            tickets.remove(sandbox)
+            ended += sandbox
+        }
+    }
+
+    private fun linkOf(remembered: Int?, idea: String): String? =
+        (remembered ?: idea.toIntOrNull())?.takeIf { it >= 1 }?.let { ISSUE_LINK_PREFIX + it }
+
+    private fun checked(observation: SandboxObservation, link: String?): SandboxReport? {
+        val named = listOf("product" to observation.product, "lane" to observation.lane, "sandbox" to observation.sandbox)
+        named.firstOrNull { (_, value) -> !isName(value) }?.let { (field, _) ->
+            refuse("The field $field must be a name of 1 to $NAME_LIMIT characters, with lower-case letters, digits " +
+                "and hyphens, and no run of 20 hex characters. Rename it there. The name is not shortened.")
+            return null
+        }
+        if (link == null) {
+            refuse(
+                "The field workItem.link has no issue number. Start the work with a ticket, " +
+                    "or give the idea a number, then the next report sends.",
+            )
+            return null
+        }
+        return SandboxReport(
+            observedAt = clock.instant().truncatedTo(ChronoUnit.SECONDS),
+            product = observation.product,
+            lane = observation.lane,
+            sandbox = observation.sandbox,
+            state = observation.state,
+            workLink = link,
+        )
+    }
+
+    private fun refuse(reason: String) {
+        log("An Undercurrent report is not sent. $reason")
+    }
+
+    private class Track(val suborg: String, var wanted: SandboxReport) {
+        var accepted: Boolean = false
+        var acceptedAt: Instant = Instant.EPOCH
+    }
+
+    private companion object {
+        val PERIOD: Duration = Duration.ofMinutes(30)
+    }
+}

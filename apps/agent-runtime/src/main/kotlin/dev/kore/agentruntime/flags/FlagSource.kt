@@ -12,6 +12,7 @@ const val TICKET_WORK = "agent-runtime.ticket-work"
 const val TICKET_WORK_PATHS = "agent-runtime.ticket-work-paths"
 const val TICKET_WORK_REPEAT = "agent-runtime.ticket-work-repeat"
 const val KEY_SET_TIME_LIMIT = "agent-runtime.key-set-time-limit"
+const val SANDBOX_REPORTS = "agent-runtime.sandbox-reports"
 
 fun interface FlagSource {
     fun isOn(flag: String, subject: String): Boolean

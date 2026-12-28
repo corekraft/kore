@@ -852,6 +852,11 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "agent-runtime-sandbox-reports",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "egress-credential-provider",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
