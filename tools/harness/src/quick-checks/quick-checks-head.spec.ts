@@ -161,20 +161,41 @@ describe("quick checks run the related tests of the changed specs", () => {
     );
   });
 
-  it("says that mise could not start, when the tests cannot run at all", async () => {
+  it("says that mise could not start, when the runner cannot spawn mise at all", async () => {
     const spec = "tools/harness/src/cli/example.spec.ts";
     const { context } = contextWith([spec], {
       [`mise run test-related ${spec}`]: {
         code: 127,
         stdout: "",
-        stderr: "mise: command not found",
+        stderr: "spawn mise ENOENT",
       },
     });
     await expect(runQuickChecks(context, VALID_BODY)).rejects.toThrow(
-      "Install mise",
+      "mise could not start",
     );
   });
 
+  it("says a command was not found and names npm ci in the checkout, when mise starts but a command it runs is missing", async () => {
+    const spec = "tools/harness/src/cli/example.spec.ts";
+    const { context } = contextWith([spec], {
+      [`mise run test-related ${spec}`]: {
+        code: 127,
+        stdout: "",
+        stderr: "sh: 1: tsc: not found",
+      },
+    });
+    const refusal = await runQuickChecks(context, VALID_BODY).then(
+      () => "",
+      (error: unknown) => (error as Error).message,
+    );
+    expect(refusal).toContain("a command it runs was not found");
+    expect(refusal).toContain("`npm ci --prefix tools/harness`");
+    expect(refusal).toContain("`npm ci --prefix tools/kore`");
+    expect(refusal).not.toContain("mise could not start");
+  });
+});
+
+describe("quick checks skip the tests of a change with no changed unit spec", () => {
   it("runs no test when the change names no spec file", async () => {
     const { context, run } = contextWith(
       ["tools/harness/src/cli/example.ts"],

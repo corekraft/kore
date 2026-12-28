@@ -24,6 +24,7 @@ const LIVE_SPEC = /\.live\.spec\.ts$/;
 const OUTPUT_TAIL = 1500;
 const WORKTREE_PREFIX = "worktree ";
 const PRUNABLE_PREFIX = "prunable";
+const MISE_SPAWN_FAILURE = "spawn mise";
 
 function baseOf({ options }: ChecksContext): string {
   const base = options["base"];
@@ -215,9 +216,14 @@ async function testRefusal(
   }
   const output =
     `${done.stdout}${done.stderr}`.trim().slice(-OUTPUT_TAIL) || "no output";
-  if (done.code === 127) {
+  if (done.code === 127 && done.stderr.includes(MISE_SPAWN_FAILURE)) {
     throw new JudgeError(
       `mise could not start, so ${quoted(command)} did not run: ${output}. ${inCheckout(at, `install mise, then rerun ${rerunOf(at.head)}.`)}`,
+    );
+  }
+  if (done.code === 127) {
+    throw new JudgeError(
+      `${quoted(command)} exited 127, because a command it runs was not found: ${output}. ${inCheckout(at, `run ${quoted("npm ci --prefix tools/harness")} for a harness spec, or ${quoted("npm ci --prefix tools/kore")} for a kore spec, then rerun ${rerunOf(at.head)}.`)}`,
     );
   }
   throw new JudgeError(
