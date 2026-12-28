@@ -170,7 +170,10 @@ data:
     write=$(curl -s --cacert "$CA" -b "$J1" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Undercurrent-Write: 1' --data-binary '{}' "${APP%/}/api/tiles")
     if [ "$EXPECT_WRITE_REFUSAL" = "true" ]; then
       if [ "$write" != "403" ]; then
-        echo "FAIL write refusal: HTTP $write, not 403. To fix: turn on undercurrent.signin-test-read-only in this environment, since a sign-in test user must get 403 on a write."
+        case "$write" in
+          2??|400) echo "FAIL write refusal: HTTP $write, not 403. To fix: turn on undercurrent.signin-test-read-only in this environment, since a sign-in test user must get 403 on a write." ;;
+          *) echo "FAIL write refusal: HTTP $write, so the probe proved nothing. To fix: check the Undercurrent BFF route for the tile write and its log, then sync again." ;;
+        esac
         exit 1
       fi
       echo "write refusal: HTTP 403"

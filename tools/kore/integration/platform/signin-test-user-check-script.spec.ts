@@ -64,6 +64,35 @@ describe("the sign-in test user check: the write probe, run with a stub curl", (
   );
 
   it(
+    "names the read-only flag as the fix when the write probe gets 400, because that answer comes after the read-only check",
+    async () => {
+      const script = checkScriptOf(await renderSignin(refusalExpected));
+      const result = runCheck(script, { writeCode: 400 });
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(
+        "FAIL write refusal: HTTP 400, not 403. To fix: turn on undercurrent.signin-test-read-only in this environment, since a sign-in test user must get 403 on a write.",
+      );
+    },
+    timeout,
+  );
+
+  it.each([401, 500])(
+    "names no flag, and says the probe proved nothing, when the write probe gets HTTP %i",
+    async (code) => {
+      const script = checkScriptOf(await renderSignin(refusalExpected));
+      const result = runCheck(script, { writeCode: code });
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(
+        `FAIL write refusal: HTTP ${code}, so the probe proved nothing. To fix: check the Undercurrent BFF route for the tile write and its log, then sync again.`,
+      );
+      expect(result.output).not.toContain(
+        "turn on undercurrent.signin-test-read-only",
+      );
+    },
+    timeout,
+  );
+
+  it(
     "fails with its fix when the write probe is not refused with 403, and deletes its User and Secret on the way out",
     async () => {
       const script = checkScriptOf(await renderSignin(refusalExpected));
