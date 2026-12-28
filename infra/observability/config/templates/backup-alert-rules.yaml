@@ -1,0 +1,39 @@
+{{- if index (.Values.features | default dict) "database-backups" }}
+{{- $ownDataSource := not (index (.Values.features | default dict) "observability-query-data") }}
+{{- $dataSourceUid := ternary "kore-backup-prometheus" "prometheus" $ownDataSource }}
+{{- $rules := list
+  (dict "uid" "kore-backup-database-stale" "title" "KoreDatabaseBackupStale" "expr" "(time() - kore:backup_last_success_timestamp_seconds) or (kore_backup_expected * 0 + 1e9) or on() vector(0)" "type" "gt" "threshold" 129600 "summary" "The newest backup of {{ $labels.database }} is older than 1.5 days, or the watcher has no backup number for {{ $labels.database }}. Read the last run of the backup job for {{ $labels.database }}.")
+  (dict "uid" "kore-backup-numbers-unreadable" "title" "KoreBackupNumbersUnreadable" "expr" "1 - (count(up{job=\"kubernetes-pods\", pod=~\"kore-backup-watcher-.*\"} == 1) or vector(0))" "type" "gt" "threshold" 0 "summary" "No backup is judged: the watcher cannot read the backup numbers, because its /metrics does not answer 200 or its pod is not running. Read the watcher's logs and fix the cause.")
+}}
+{{- $grafanaRules := list }}
+{{- range $rules }}
+{{- $labels := dict "severity" "critical" "enforcement" "notify-only" }}
+{{- $query := dict "refId" "A" "relativeTimeRange" (dict "from" 600 "to" 0) "datasourceUid" $dataSourceUid "model" (dict "refId" "A" "expr" .expr "instant" true "intervalMs" 1000 "maxDataPoints" 43200) }}
+{{- $threshold := dict "refId" "C" "relativeTimeRange" (dict "from" 0 "to" 0) "datasourceUid" "__expr__" "model" (dict "refId" "C" "type" "threshold" "expression" "A" "conditions" (list (dict "evaluator" (dict "type" .type "params" (list .threshold))))) }}
+{{- $grafanaRules = append $grafanaRules (dict "uid" .uid "title" .title "condition" "C" "data" (list $query $threshold) "noDataState" "Alerting" "execErrState" "Alerting" "for" "5m" "labels" $labels "annotations" (dict "summary" .summary)) }}
+{{- end }}
+{{- $groups := list (dict "orgId" 1 "name" "kore.backup" "folder" "Kore" "interval" "1m" "rules" $grafanaRules) }}
+{{- if $ownDataSource }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kore-backup-datasource
+  namespace: {{ .Release.Namespace }}
+  labels:
+    grafana_datasource: "1"
+data:
+  backup-datasource.yaml: |
+{{ dict "apiVersion" 1 "datasources" (list (dict "name" "Prometheus for backup alerts" "type" "prometheus" "uid" $dataSourceUid "url" "http://prometheus-server" "access" "proxy" "isDefault" false)) | toPrettyJson | indent 4 }}
+---
+{{ end -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kore-backup-alert-rules
+  namespace: {{ .Release.Namespace }}
+  labels:
+    grafana_alert: "1"
+data:
+  backup-alerts.yaml: |
+{{ dict "apiVersion" 1 "groups" $groups | toPrettyJson | indent 4 }}
+{{- end }}

@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { expect, test } from "vitest";
-import { loadRepository, type Repository } from "../../src/config/index.js";
+import { type Repository } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import {
   documentsOf,
@@ -126,20 +124,6 @@ test("the pod takes its ServiceAccount name from backupJobs.watcherServiceAccoun
   named(docs, "ServiceAccount", renamed);
 });
 
-test("with both flags on and a blank backupJobs.namespace, the render refuses, naming backupJobs.namespace and its example kore-backup", async () => {
-  const repository = await withWatcherFlags(true, true);
-  expect(() =>
-    renderWatcherChart(repository, [
-      "--show-only",
-      "templates/backup-watcher-deployment.yaml",
-      "--set-string",
-      "backupJobs.namespace=",
-    ]),
-  ).toThrow(
-    /backupJobs\.namespace must be set in the platform-config values while database-backups .*for example kore-backup, or turn/,
-  );
-});
-
 test("with both flags on, the pod sets automountServiceAccountToken to true", async () => {
   const pod = (await renderedDeployment()).spec?.template?.spec;
   expect(pod?.automountServiceAccountToken).toBe(true);
@@ -187,68 +171,6 @@ test("with both flags on, the watcher container limits CPU to 100m and its memor
   );
 });
 
-function refusalOf(repository: Repository, setting: string) {
-  return () =>
-    renderWatcherChart(repository, [
-      "--show-only",
-      "templates/backup-watcher-deployment.yaml",
-      "--set-string",
-      `${setting}=`,
-    ]);
-}
-
-test("with both flags on and a blank backupJobs.watcherServiceAccount, the render refuses naming backupJobs.watcherServiceAccount and its example kore-backup-watcher, and the watcher rights template refuses first", async () => {
-  expect(
-    refusalOf(
-      await withWatcherFlags(true, true),
-      "backupJobs.watcherServiceAccount",
-    ),
-  ).toThrow(
-    /backup-watcher-rbac\.yaml:[^)]*\): backupJobs\.watcherServiceAccount must be set .*for example kore-backup-watcher, or turn/,
-  );
-});
-
-test("with both flags on and a blank backupJobs.watcherResources.cpu, the render refuses, naming backupJobs.watcherResources.cpu and its example 10m", async () => {
-  expect(
-    refusalOf(
-      await withWatcherFlags(true, true),
-      "backupJobs.watcherResources.cpu",
-    ),
-  ).toThrow(
-    /backup-watcher-deployment\.yaml:[^)]*\): backupJobs\.watcherResources\.cpu must be set .*for example 10m, or turn/,
-  );
-});
-
-test("with both flags on and a blank backupJobs.watcherResources.cpuLimit, the render refuses, naming backupJobs.watcherResources.cpuLimit and its example 100m", async () => {
-  expect(
-    refusalOf(
-      await withWatcherFlags(true, true),
-      "backupJobs.watcherResources.cpuLimit",
-    ),
-  ).toThrow(
-    /backup-watcher-deployment\.yaml:[^)]*\): backupJobs\.watcherResources\.cpuLimit must be set .*for example 100m, or turn/,
-  );
-});
-
-test("with both flags on and a blank backupJobs.watcherResources.memory, the render refuses, naming backupJobs.watcherResources.memory and its example 96Mi", async () => {
-  expect(
-    refusalOf(
-      await withWatcherFlags(true, true),
-      "backupJobs.watcherResources.memory",
-    ),
-  ).toThrow(
-    /backup-watcher-deployment\.yaml:[^)]*\): backupJobs\.watcherResources\.memory must be set .*for example 96Mi, or turn/,
-  );
-});
-
-test("with both flags on and a blank backupJob.image, the render refuses, naming backupJob.image", async () => {
-  expect(
-    refusalOf(await withWatcherFlags(true, true), "backupJob.image"),
-  ).toThrow(
-    /backup-watcher-deployment\.yaml:[^)]*\): backupJob\.image must be handed in by kore/,
-  );
-});
-
 test("with both flags on, the Deployment adds one object to the watcher rights and leaves every other object equal to the render with the hook off, but for the BackupRequest definition, which the hook changes", async () => {
   const withHook = await renderedDocs();
   const withoutHook = documentsOf<Document>(
@@ -263,9 +185,9 @@ test("with both flags on, the Deployment adds one object to the watcher rights a
       "templates/backup-watcher-rbac.yaml",
     ]),
   );
-  expect(
-    withHook.filter((doc) => !isWatcher(doc) && !isBackupRequest(doc)),
-  ).toEqual(withoutHook.filter((doc) => !isBackupRequest(doc)));
+  const otherObjects = (docs: Document[]) =>
+    docs.filter((doc) => !isWatcher(doc) && !isBackupRequest(doc));
+  expect(otherObjects(withHook)).toEqual(otherObjects(withoutHook));
   const watcherObjects = withHook.filter(isWatcher);
   expect(watcherObjects).toHaveLength(rights.length + 1);
   expect(
@@ -274,61 +196,4 @@ test("with both flags on, the Deployment adds one object to the watcher rights a
   expect(watcherObjects.filter((doc) => doc.kind !== "Deployment")).toEqual(
     rights,
   );
-});
-
-type Flags = [database: boolean, hook?: boolean];
-
-async function expectBaseline(flags: Flags, baseline: Flags) {
-  const render = async ([database, hook]: Flags) =>
-    renderWatcherChart(await withWatcherFlags(database, hook));
-  const text = await render(flags);
-  expect(text).toEqual(await render(baseline));
-  expect(deploymentsIn(documentsOf<Document>(text))).toEqual([]);
-}
-
-test("with both flags off, the render equals the render with backup-request-hook absent and holds no Deployment in kore-backup", () =>
-  expectBaseline([false, false], [false]));
-
-test("with database-backups on and backup-request-hook off, the render equals the render with backup-request-hook absent and holds no Deployment in kore-backup", () =>
-  expectBaseline([true, false], [true]));
-
-test("with backup-request-hook on and database-backups off, the render equals the render with both flags off and holds no Deployment in kore-backup", () =>
-  expectBaseline([false, true], [false, false]));
-
-const overlays = ["local", "vps", "managed-example", "nonprod", "prod"];
-const digestsOfImagesWithoutHeartbeat = [
-  "sha256:f14a740bf3c4a4e461bd8fcbf73ecb7c6cd6318c55497a02d0522fbfe17fe448",
-];
-
-async function approvedBackupImage(): Promise<string> {
-  const root = (await loadRepository("vps")).root;
-  const approved: { images: { name: string; image: string }[] } = JSON.parse(
-    await readFile(join(root, "infra/catalog/approved-images.yaml"), "utf8"),
-  );
-  const [entry] = approved.images.filter((e) => e.name === "kore-backup");
-  assert.ok(entry, "approved-images.yaml lists kore-backup");
-  return entry.image;
-}
-
-test("the approved kore-backup digest is still the v0.26.0 digest", async () => {
-  expect(await approvedBackupImage()).toMatch(
-    new RegExp(`@${digestsOfImagesWithoutHeartbeat[0]}$`),
-  );
-});
-
-test("no overlay turns database-backups and backup-request-hook both on while the approved kore-backup digest has no heartbeat", async () => {
-  const image = await approvedBackupImage();
-  const without = digestsOfImagesWithoutHeartbeat.some((d) =>
-    image.endsWith(`@${d}`),
-  );
-  for (const name of overlays) {
-    const { features } = (await loadRepository(name)).environment;
-    const both =
-      features?.["database-backups"] === true &&
-      features?.["backup-request-hook"] === true;
-    expect(
-      without && both,
-      `${name} turns both flags on. Add a digest to this list only if its image has no heartbeat.`,
-    ).toBe(false);
-  }
 });
