@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.consent.ConsentRefused
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.work.OwnerLoginNotSet
@@ -188,6 +189,10 @@ class ApiErrors {
         val detail = if (left == null) emptyMap() else mapOf("id" to left)
         return refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", SandboxActionFailed(next), detail, retry = error.retry)
     }
+
+    @ExceptionHandler
+    fun consentRefused(error: ConsentRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "CONSENT_REFUSED", error, emptyMap())
 
     @ExceptionHandler
     fun notTheHolder(error: NotTheHolder): ResponseEntity<ApiError> =

@@ -43,6 +43,15 @@ class StoredTicketWork(
     }
 
     @Synchronized
+    override fun state(sandbox: String, ticket: Int): WorkStatus {
+        val dir = dirOf(sandbox)
+        val record = readWork(dir)?.takeIf { it.ticket == ticket } ?: throw WorkNotStarted()
+        if (record.settled || record.code == NOT_STARTED) return record.status()
+        val state = relay.read(sandbox, record.run) ?: return record.status()
+        return settle(sandbox, dir, record, state, record.files != null).status()
+    }
+
+    @Synchronized
     override fun call(
         sandbox: String,
         ticket: Int,

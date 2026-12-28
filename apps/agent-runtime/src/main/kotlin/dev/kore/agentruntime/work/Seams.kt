@@ -79,6 +79,8 @@ interface TicketWork {
     ): WorkStatus
 
     fun resultBytes(sandbox: String): ByteArray
+
+    fun state(sandbox: String, ticket: Int): WorkStatus
 }
 
 class SandboxRefusesWork : RuntimeException()

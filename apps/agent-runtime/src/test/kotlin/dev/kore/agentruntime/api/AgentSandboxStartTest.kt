@@ -4,6 +4,7 @@ import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RecordingKubernetesApi
+import dev.kore.agentruntime.consent.ConsentWork
 import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
@@ -80,6 +81,7 @@ fun withApi(
     results: ResultsPort? = null,
     credentialFilter: CredentialFilter = FakeCredentialFilter,
     tickets: TicketWork? = null,
+    consent: ConsentWork? = null,
     check: Api.() -> Unit,
 ) {
     var issued = 0
@@ -105,7 +107,8 @@ fun withApi(
         .withBean(FlagSource::class.java, Supplier { flags })
         .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
     val withTickets = tickets?.let { runner.withBean(TicketWork::class.java, Supplier { it }) } ?: runner
-    withTickets
+    val withConsent = consent?.let { withTickets.withBean(ConsentWork::class.java, Supplier { it }) } ?: withTickets
+    withConsent
         .run { context ->
             val mvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters<DefaultMockMvcBuilder>(PersonRefusalAudit(callers))

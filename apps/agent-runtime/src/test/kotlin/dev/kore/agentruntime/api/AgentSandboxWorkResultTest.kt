@@ -35,6 +35,8 @@ private class StandWithResult(
     override fun resultBytes(sandbox: String): ByteArray =
         results[sandbox] ?: throw WorkNotStarted()
 
+    override fun state(sandbox: String, ticket: Int): WorkStatus = throw WorkNotStarted()
+
     fun storeResult(sandbox: String, result: ByteArray) {
         results[sandbox] = result
     }
@@ -159,6 +161,8 @@ class AgentSandboxWorkResultTest {
                 WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
 
             override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
+
+            override fun state(sandbox: String, ticket: Int): WorkStatus = throw WorkNotStarted()
         }
         withRealm(person = person, tickets = stand) {
             val id = sandboxOf()
@@ -177,6 +181,8 @@ class AgentSandboxWorkResultTest {
                 WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
 
             override fun resultBytes(sandbox: String): ByteArray = throw WorkNoResult()
+
+            override fun state(sandbox: String, ticket: Int): WorkStatus = throw WorkNotStarted()
         }
         withRealm(person = person, tickets = stand) {
             val id = sandboxOf()

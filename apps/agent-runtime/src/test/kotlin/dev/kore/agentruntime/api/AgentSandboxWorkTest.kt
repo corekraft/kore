@@ -67,6 +67,8 @@ private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
     }
 
     override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
+
+    override fun state(sandbox: String, ticket: Int): WorkStatus = throw WorkNotStarted()
 }
 
 private class SizedBy : TicketWork {
@@ -74,6 +76,8 @@ private class SizedBy : TicketWork {
         throw SourceTooLarge(files)
 
     override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
+
+    override fun state(sandbox: String, ticket: Int): WorkStatus = throw WorkNotStarted()
 }
 
 private class MovingClock(var now: Instant) : Clock() {
