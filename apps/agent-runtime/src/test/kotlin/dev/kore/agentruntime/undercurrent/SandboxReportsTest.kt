@@ -7,7 +7,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.Executor
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -182,14 +181,19 @@ class SandboxReportsTest {
     }
 
     @Test
-    fun `refuses a lane of more than forty characters, names the field and sends nothing`() {
+    fun `refuses a lane of more than forty characters, names the sandbox and the field to change, and sends nothing`() {
         val lane = "a".repeat(41)
         reports().observe(observed(ReportState.WORKING, lane = lane))
 
         assertTrue(route.sent.isEmpty())
-        assertEquals(1, logs.warnings.size)
-        assertTrue(logs.warnings.single().contains("lane"))
-        assertFalse(logs.warnings.single().contains(lane))
+        assertEquals(
+            listOf(
+                "An Undercurrent report is not sent. The field lane of the agent sandbox sbx-7f3a must be a name of 1 to " +
+                    "40 characters, with lower-case letters, digits and hyphens, and no run of 20 hex characters. " +
+                    "Send the start with another lane. The name is not shortened.",
+            ),
+            logs.warnings,
+        )
     }
 
     @Test

@@ -391,6 +391,7 @@ class AgentSandboxController(
                 service.countAsWork(id)
             }
         }
+        reports?.workChanged(sandbox.suborg, id, sandbox.product, sandbox.lane, sandbox.idea, status)
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
 

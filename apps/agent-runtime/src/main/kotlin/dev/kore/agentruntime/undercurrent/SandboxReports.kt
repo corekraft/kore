@@ -158,8 +158,14 @@ class SandboxReports(
     private fun checked(observation: SandboxObservation, link: String?): SandboxReport? {
         val named = listOf("product" to observation.product, "lane" to observation.lane, "sandbox" to observation.sandbox)
         named.firstOrNull { (_, value) -> !isName(value) }?.let { (field, _) ->
-            refuse("The field $field must be a name of 1 to $NAME_LIMIT characters, with lower-case letters, digits " +
-                "and hyphens, and no run of 20 hex characters. Rename it there. The name is not shortened.")
+            val change = if (field == "sandbox") {
+                "The start request has no field sandbox; the service makes its id."
+            } else {
+                "Send the start with another $field."
+            }
+            refuse("The field $field of the agent sandbox ${observation.sandbox} must be a name of 1 to $NAME_LIMIT characters, " +
+                "with lower-case letters, digits and hyphens, and no run of 20 hex characters. $change " +
+                "The name is not shortened.")
             return null
         }
         if (link == null) {

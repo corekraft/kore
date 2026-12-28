@@ -34,6 +34,30 @@ class ReportsSweepTest {
     )
 
     @Test
+    fun `a new reporter over stored records sends the state of a held sandbox at the next sweep`() {
+        val cluster = FakeSandboxCluster()
+        val first = SandboxService(
+            cluster,
+            settings,
+            clock,
+            object : SandboxIds {
+                override fun next(): String = "sbx-1"
+            },
+            reports = SandboxReports(FakeReportRoute(), FlagSource { _, _ -> true }, clock, Executor { it.run() }, RecordingReportLog()),
+        )
+        first.start(SandboxRequest("factory", "a6", "agent-runtime", "9381", "session-1", false))
+        val route = FakeReportRoute()
+        val restarted = SandboxReports(route, FlagSource { _, _ -> true }, clock, Executor { it.run() }, RecordingReportLog())
+
+        ExpirySweeper(first, settings, clock, restarted).sweep()
+
+        val report = route.sent.single()
+        assertEquals("sbx-1", report.sandbox)
+        assertEquals(ReportState.WAITING, report.state)
+        assertEquals("https://github.com/corekraft/kore/issues/9381", report.workLink)
+    }
+
+    @Test
     fun `the sweep sends a failed report again once, and then sends nothing until the next round`() {
         val route = FakeReportRoute()
         route.answer = ReportAnswer.Failed("Undercurrent did not answer.")

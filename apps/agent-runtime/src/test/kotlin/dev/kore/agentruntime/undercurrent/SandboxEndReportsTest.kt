@@ -159,12 +159,15 @@ class SandboxEndReportsTest {
     }
 
     @Test
-    fun `a lost agent sandbox whose delete fails reports ended once, when the end finishes later`() {
+    fun `a lost agent sandbox whose delete fails reports ended at once, also when the delete fails, and only once`() {
         start()
         cluster.lostNow = true
         cluster.deletesToFail = 1
 
         service.endLost("factory")
+
+        assertEquals(listOf(ReportState.WAITING, ReportState.ENDED), route.sent.map { it.state })
+
         service.finishEnds()
 
         assertEquals(listOf(ReportState.WAITING, ReportState.ENDED), route.sent.map { it.state })

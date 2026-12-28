@@ -303,7 +303,6 @@
     { "otlpEndpoint": "http://otel-collector.observability.svc:4318" },
   "componentValues":
     {
-      "kore-agent-runtime": ["infra/environments/local/values/agent-runtime.yaml"],
       "istio-cni": ["infra/environments/local/values/istio-cni.yaml"],
       "kore-platform-keycloak":
         ["infra/environments/local/values/platform-keycloak.yaml"],
