@@ -59,6 +59,6 @@ object ConsentConfigReader {
     private fun isConsentValid(startTime: Instant, endTime: Instant): Boolean {
         val durationSeconds = endTime.epochSecond - startTime.epochSecond
         val sevenDaysInSeconds = 7L * 24 * 60 * 60
-        return durationSeconds <= sevenDaysInSeconds
+        return durationSeconds <= sevenDaysInSeconds && durationSeconds > 0
     }
 }

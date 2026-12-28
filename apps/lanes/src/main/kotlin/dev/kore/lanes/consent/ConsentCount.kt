@@ -10,14 +10,14 @@ class ConsentCount(
         consentNumber: String,
         clientId: String,
         requestId: String,
-        time: Instant,
-        ticketNumber: String = ""
+        ticketNumber: Int,
+        time: Instant
     ): ConsentCheckResult {
         val consentConfig = config[consentNumber]
             ?: return ConsentCheckResult.NoConsent
 
         if (!isConsentValid(consentConfig)) {
-            return ConsentCheckResult.NoConsent
+            return ConsentCheckResult.ConsentNotValid
         }
 
         if (consentConfig.highest > 25) {
@@ -29,7 +29,7 @@ class ConsentCount(
         }
 
         if (requestId.isEmpty() || requestId.isBlank()) {
-            return ConsentCheckResult.ClientNotNamed
+            return ConsentCheckResult.EmptyRequestId
         }
 
         if (time < consentConfig.startTime) {
@@ -45,6 +45,7 @@ class ConsentCount(
             StoreCheckResult.Allowed -> ConsentCheckResult.Allowed
             StoreCheckResult.AlreadyCounted -> ConsentCheckResult.AlreadyCounted
             StoreCheckResult.Full -> ConsentCheckResult.CountExceeded
+            StoreCheckResult.RequestIdReused -> ConsentCheckResult.RequestIdReused
             StoreCheckResult.Stopped -> ConsentCheckResult.Stopped
             StoreCheckResult.NoDurableStore -> ConsentCheckResult.NoDurableStore
         }
