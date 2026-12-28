@@ -6,11 +6,18 @@ import {
   liveTicketWorkDeps,
   requiredFlag,
   signIn,
+  type TicketCall,
   type TicketWorkDeps,
 } from "./ticket-work.js";
 import type { ServiceTarget } from "./ticket-work-transport.js";
 
 const defaultAddress = "127.0.0.1:8443";
+
+const stopCall: TicketCall = {
+  command: "kore consent-stop",
+  route: "consents/stop",
+  closes: false,
+};
 
 function consentNumber(text: string | undefined): number {
   if (text === undefined || !/^[1-9]\d*$/.test(text)) {
@@ -29,6 +36,7 @@ export async function consentStopCommand(
   const number = consentNumber(parsed.positional[0]);
   const target: ServiceTarget = {
     service: requiredFlag(
+      stopCall,
       parsed,
       "service",
       "<url>",
@@ -36,6 +44,7 @@ export async function consentStopCommand(
     ),
     address: stringFlag(parsed, "address") ?? defaultAddress,
     ca: requiredFlag(
+      stopCall,
       parsed,
       "ca",
       "<pem file>",
@@ -43,6 +52,7 @@ export async function consentStopCommand(
     ),
   };
   const issuer = requiredFlag(
+    stopCall,
     parsed,
     "issuer",
     "<url>",

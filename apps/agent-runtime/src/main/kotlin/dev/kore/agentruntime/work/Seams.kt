@@ -56,6 +56,11 @@ interface WorkRelay {
         sandbox: String,
         run: Int = 1,
     ): RelayState?
+
+    fun close(
+        sandbox: String,
+        run: Int,
+    )
 }
 
 class RelayFailed : RuntimeException()
@@ -74,6 +79,12 @@ data class WorkStatus(
     val path: String? = null,
 )
 
+data class ClosedWork(
+    val ticket: Int,
+    val state: WorkState,
+    val code: String?,
+)
+
 interface TicketWork {
     fun call(
         sandbox: String,
@@ -82,6 +93,12 @@ interface TicketWork {
         furtherTickets: Boolean = false,
         admit: (TicketSource) -> Unit = {},
         beforeStart: () -> Unit = {},
+    ): WorkStatus
+
+    fun close(
+        sandbox: String,
+        ticket: Int,
+        files: Boolean = false,
     ): WorkStatus
 
     fun resultBytes(sandbox: String): ByteArray
@@ -113,3 +130,11 @@ class WorkNotHeld(ticket: Int, held: Int) : RuntimeException(
     "The agent sandbox holds the state of the ticket $held, not the ticket $ticket, so it no longer shows the state of $ticket. " +
         "Read the state of the ticket $held, or give the ticket $ticket again with a new Idempotency-Key.",
 )
+
+class WorkRuns : RuntimeException()
+
+class WorkResultUntaken : RuntimeException()
+
+class WorkResultTaken : RuntimeException()
+
+class WorkOtherTicket : RuntimeException()

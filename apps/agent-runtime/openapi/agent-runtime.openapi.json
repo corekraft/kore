@@ -535,6 +535,82 @@
         }
       }
     },
+    "/api/v1/agent-sandboxes/{id}/work/close": {
+      "post": {
+        "operationId": "closeTicketOfAgentSandbox",
+        "summary": "Close a ticket of a held marked agent sandbox that does not run, so that the sandbox takes the next ticket. Only the person to whom the agent sandbox belongs may. Needs the flag agent-runtime.ticket-work-repeat.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["ticket"],
+                "additionalProperties": false,
+                "properties": { "ticket": { "type": "integer", "minimum": 1 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The state of the closed ticket, with its code and digest: failed, refused or waiting. A repeat of the close answers the same state and code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ticket", "state", "code", "digest"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "ticket": { "type": "integer" },
+                    "state": { "type": "string", "enum": ["working", "waiting", "checked", "refused", "failed"] },
+                    "code": { "type": ["string", "null"] },
+                    "digest": { "type": ["string", "null"] }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "FIELD_INVALID: the body holds another field, or ticket is not a positive whole number.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the agent sandbox has no mark. NOT_THE_HOLDER: the caller does not hold the agent sandbox.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "404": {
+            "description": "WORK_OFF: the flag agent-runtime.ticket-work is off or cannot be read. WORK_CLOSE_OFF: the flag agent-runtime.ticket-work-repeat is off, so nothing is closed. WORK_OTHER_TICKET: the ticket is not the one that the work of the agent sandbox holds. WORK_NOT_STARTED: no ticket was started in the agent sandbox. SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "WORK_RUNS: the ticket still runs, so nothing is closed. WORK_RESULT_UNTAKEN: the checked result of the ticket is not taken yet. WORK_TAKEN: the result of the ticket was already taken. WORK_SECRET: a secret is in the result, so no ticket is closed or given. WORK_SANDBOX: the agent sandbox takes no ticket work now.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox ended because it expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "500": {
+            "description": "WORK_RECORD: the work record is corrupted, and retry is false. The owner of agent-runtime must repair or remove it.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "WORK_RELAY: the relay did not close the run, so nothing is closed. Send the same call again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
     "/api/v1/agent-sandboxes/{id}/work/result": {
       "get": {
         "operationId": "getTicketResultFromAgentSandbox",

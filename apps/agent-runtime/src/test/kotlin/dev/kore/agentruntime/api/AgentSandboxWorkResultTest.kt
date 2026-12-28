@@ -39,6 +39,8 @@ private class StandWithResult(
     ): WorkStatus =
         WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
 
+    override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
+
     override fun resultBytes(sandbox: String): ByteArray =
         results[sandbox] ?: throw WorkNotStarted()
 
@@ -173,6 +175,8 @@ class AgentSandboxWorkResultTest {
                 beforeStart: () -> Unit,
             ): WorkStatus = WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
 
+            override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
+
             override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
 
             override fun state(sandbox: String, ticket: Int): WorkStatus = throw WorkNotStarted()
@@ -198,6 +202,8 @@ class AgentSandboxWorkResultTest {
                 admit: (dev.kore.agentruntime.work.TicketSource) -> Unit,
                 beforeStart: () -> Unit,
             ): WorkStatus = WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
+
+            override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
             override fun resultBytes(sandbox: String): ByteArray = throw WorkNoResult()
 

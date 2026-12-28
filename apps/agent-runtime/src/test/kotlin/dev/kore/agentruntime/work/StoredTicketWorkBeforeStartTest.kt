@@ -26,6 +26,8 @@ class StoredTicketWorkBeforeStartTest {
         }
 
         override fun read(sandbox: String, run: Int): RelayState? = RelayState.Working
+
+        override fun close(sandbox: String, run: Int) {}
     }
 
     private fun archive(): ByteArray {

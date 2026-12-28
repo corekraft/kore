@@ -162,6 +162,7 @@ class OpenApiFileTest {
                 "post $one/commands",
                 "post $one/work",
                 "get $one/work",
+                "post $one/work/close",
                 "get $one/work/result",
                 "get $one/terminal",
                 "get /api/v1/agent-sandboxes/owner-notices",
@@ -173,6 +174,10 @@ class OpenApiFileTest {
         assertEquals(
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "500", "502", "503"),
             answers["post $one/work"],
+        )
+        assertEquals(
+            listOf("200", "400", "401", "403", "404", "409", "410", "500", "502", "503"),
+            answers["post $one/work/close"],
         )
         assertEquals(listOf("200", "401", "403", "502", "503"), answers["get /api/v1/agent-sandboxes/owner-notices"])
         assertEquals(listOf("200", "400", "401", "403", "502", "503"), answers["get /api/v1/agent-sandboxes"])
@@ -254,7 +259,7 @@ class OpenApiFileTest {
     fun `each route lists the answer 401 CALLER_UNKNOWN`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(13, routes.size)
+        assertEquals(14, routes.size)
         routes.forEach {
             val description = it.path("responses").path("401").path("description").asString("")
             assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")
@@ -265,7 +270,7 @@ class OpenApiFileTest {
     fun `each route lists the answer 503 KEY_SET_TIMEOUT, which exists only with the key set time limit on`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(13, routes.size)
+        assertEquals(14, routes.size)
         routes.forEach {
             val description = it.path("responses").path("503").path("description").asString("")
             assertTrue("KEY_SET_TIMEOUT" in description, "${it.path("operationId").asString()} lists no 503")

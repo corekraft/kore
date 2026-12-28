@@ -83,6 +83,8 @@ private class Gives(private val labels: List<String> = listOf(QUEUE)) : TicketWo
     override fun resultBytes(sandbox: String): ByteArray =
         """{"ticket": ${current ?: throw WorkNotStarted()}}""".toByteArray()
 
+    override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
+
     override fun state(sandbox: String, ticket: Int): WorkStatus = WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
 
     override fun currentTicket(sandbox: String): Int? = current
