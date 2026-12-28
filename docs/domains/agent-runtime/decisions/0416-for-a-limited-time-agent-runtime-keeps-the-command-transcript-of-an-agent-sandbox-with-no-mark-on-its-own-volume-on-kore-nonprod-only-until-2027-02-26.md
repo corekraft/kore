@@ -23,7 +23,7 @@ The charter names SeaweedFS as the destination of a transcript. The full route t
 
 ## Decision
 
-For a limited time, on kore-nonprod only, and for the proof run on a throwaway kore-local cluster with made-up data only:
+For a limited time, on kore-nonprod only, and for kore-local (the standing environment and a throwaway proof run) with made-up data only:
 
 1. The service keeps the command transcript of each agent sandbox with no mark on its own retained volume. The transcript does not go to SeaweedFS.
 2. The volume is one disk with no copy.
@@ -49,7 +49,7 @@ For a marked agent sandbox the service still counts as having no adapter. Each e
 
 Its sentence "Transcripts go to SeaweedFS" does not apply on kore-nonprod. Its sentence "The database never holds a transcript" stays. The retained volume is not the database.
 
-The exceptions to the rules below apply on kore-nonprod only, and to the proof run on a throwaway kore-local cluster with made-up data. They end on 2027-02-26:
+The exceptions to the rules below apply on kore-nonprod only, and to kore-local (the standing environment and a throwaway proof run) with made-up data. They end on 2027-02-26:
 
 - [The charter line "An archive at the end. The transcript goes to SeaweedFS"](../CHARTER.md#what-it-offers): the transcript of an agent sandbox with no mark goes to the service's own retained volume instead.
 - [The charter line "Data protection keeps the transcripts in SeaweedFS."](../CHARTER.md#next-to-other-domains): data protection keeps no transcript of an agent sandbox with no mark.
@@ -91,4 +91,4 @@ The flag is off at the merge. Each stage needs the stage before it.
 
 From 2026-12-28 the exception also covers the standing kore-local environment, not only the proof run there. On kore-local it uses made-up data only, and a stand-in replaces Claude only. The end date stays 2027-02-26. All other rules of this record stay as written.
 
-The change that adds the volume names the claim and the release that owns it. The claim is `agent-runtime-transcripts`, and the release is `kore-agent-runtime`. The claim stays when the pod or the release goes.
+The change that adds the volume names the claim and the release that owns it. The claim is `agent-runtime-transcripts`, and it is in the resources release of agent-runtime, `kore-agent-runtime-resources` (chart `apps/agent-runtime/charts/resources`), which is ready before the workload release `kore-agent-runtime`. The change that adds the volume adds that release. The claim stays when the pod or a release goes.
