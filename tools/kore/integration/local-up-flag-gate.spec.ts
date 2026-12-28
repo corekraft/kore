@@ -39,6 +39,7 @@ async function writeLock(root: string): Promise<void> {
 
 async function runLocalUpWithGrantsFlag(grantsService: boolean) {
   const base = await loadRepository("local");
+  await mkdir(join(base.root, ".kore/tmp"), { recursive: true });
   const root = await mkdtemp(join(base.root, ".kore/tmp/local-up-flag-gate-"));
   try {
     await writeLock(root);
@@ -107,7 +108,7 @@ test("local up skips grants when the loaded grants-service flag is off: it build
   expect(deployed).toEqual(["reference"]);
   expect(stderr).toEqual([
     [
-      "local up skips grants: its feature flag grants-service gates apps/grants/** and is off in the local environment. Turn grants-service on in infra/environments/local/environment.yaml to build and deploy grants.\n",
+      "local up skips grants: its feature flag grants-service gates apps/grants/** and is off in the local environment. The flag goes on only through its activation with harness flag activate, never through a hand edit of the environment file, so grants builds and deploys after that activation.\n",
     ],
   ]);
 });

@@ -93,7 +93,7 @@ test("local up skips an application whose gating flag is off: it builds and depl
   expect(Object.keys(written.entries)).toEqual(["reference"]);
   expect(stderr.mock.calls).toEqual([
     [
-      "local up skips grants: its feature flag grants-service gates apps/grants/** and is off in the local environment. Turn grants-service on in infra/environments/local/environment.yaml to build and deploy grants.\n",
+      "local up skips grants: its feature flag grants-service gates apps/grants/** and is off in the local environment. The flag goes on only through its activation with harness flag activate, never through a hand edit of the environment file, so grants builds and deploys after that activation.\n",
     ],
   ]);
 });
