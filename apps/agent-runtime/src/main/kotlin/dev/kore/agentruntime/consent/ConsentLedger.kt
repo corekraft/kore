@@ -77,18 +77,21 @@ class ConsentLedger(
         val isNew = known == null
         if (isNew && before.count >= consent.maxTickets) throw TicketLimit(consent.number, consent.maxTickets)
         var charged = false
-        try {
-            return work {
-                if (isNew && !charged) {
-                    val give = Give(requestId, ticket, client, sha256, now.toString())
-                    write(Count(before.count + 1, before.requests + (requestId to ticket), before.gives + give))
-                    charged = true
+        val status =
+            try {
+                work {
+                    if (isNew && !charged) {
+                        val give = Give(requestId, ticket, client, sha256, now.toString())
+                        write(Count(before.count + 1, before.requests + (requestId to ticket), before.gives + give))
+                        charged = true
+                    }
                 }
+            } catch (refused: WorkRefused) {
+                if (charged) write(before)
+                throw refused
             }
-        } catch (refused: WorkRefused) {
-            if (charged) write(before)
-            throw refused
-        }
+        if (!charged && !before.requests.values.contains(ticket)) throw TicketNotGivenUnderConsent(consent.number, ticket)
+        return status
     }
 
     private fun load(now: Instant): Count {

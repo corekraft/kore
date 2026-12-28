@@ -1,8 +1,13 @@
 package dev.kore.agentruntime.consent
 
+import dev.kore.agentruntime.work.RelayState
+import dev.kore.agentruntime.work.StoredTicketWork
 import dev.kore.agentruntime.work.TicketSource
+import dev.kore.agentruntime.work.TicketSources
+import dev.kore.agentruntime.work.WorkRelay
 import dev.kore.agentruntime.work.WorkState
 import dev.kore.agentruntime.work.WorkStatus
+import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -11,6 +16,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.HexFormat
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -44,6 +51,15 @@ private fun work(directory: Path): ConsentWork {
 
 private fun ticketOf(labels: List<String> = listOf(QUEUE)) = TicketSource(TITLE, BODY, BASE, ByteArray(0), labels)
 
+private fun archive(): ByteArray {
+    val bytes = ByteArrayOutputStream()
+    ZipOutputStream(bytes).use { zip ->
+        zip.putNextEntry(ZipEntry("top/docs/note.md"))
+        zip.closeEntry()
+    }
+    return bytes.toByteArray()
+}
+
 private fun countOn(directory: Path): Int =
     JsonMapper.builder().build().readTree(Files.readString(directory.resolve("1.count.json"))).path("count").asInt()
 
@@ -54,9 +70,48 @@ private fun ConsentWork.giveWith(source: TicketSource, sum: String): WorkStatus 
         WorkStatus(1234, WorkState.WORKING, null, null)
     }
 
+private object RunningRelay : WorkRelay {
+    override fun start(sandbox: String, ticket: String, archive: ByteArray, run: Int): RelayState = RelayState.Working
+
+    override fun read(sandbox: String, run: Int): RelayState? = RelayState.Working
+
+    override fun close(sandbox: String, run: Int) {}
+}
+
 class ConsentWorkTest {
     @TempDir
     lateinit var directory: Path
+
+    @Test
+    fun `refuses a give of a ticket that the sandbox holds and the consent did not give, with any key and sum, and counts nothing`() {
+        val consent = work(directory)
+        val sandbox = StoredTicketWork(directory, TicketSources { TicketSource(TITLE, BODY, BASE, archive(), listOf(QUEUE)) }, RunningRelay) { _, _ -> }
+        sandbox.call("sbx-1", 1234)
+
+        listOf(sha256Of("$TITLE\n$BODY"), "f".repeat(64)).forEachIndexed { index, sum ->
+            assertThrows(TicketNotGivenUnderConsent::class.java) {
+                consent.give("req-${index + 1}", "agent-nonprod-lane", 1234, sum) { beforeStart, admit ->
+                    sandbox.call("sbx-1", 1234, admit = admit, beforeStart = beforeStart)
+                }
+            }
+        }
+
+        assertEquals(0, countOn(directory), "A refused give made a count.")
+        assertThrows(TicketNotGivenUnderConsent::class.java) { consent.requireGiven(1234) }
+    }
+
+    @Test
+    fun `answers a give of a ticket that the consent already gave, with no second count`() {
+        val consent = work(directory)
+        consent.giveWith(ticketOf(), sha256Of("$TITLE\n$BODY"))
+
+        val again = consent.give("req-2", "agent-nonprod-lane", 1234, "f".repeat(64)) { _, _ ->
+            WorkStatus(1234, WorkState.CHECKED, null, "made-up-digest")
+        }
+
+        assertEquals(WorkState.CHECKED, again.state)
+        assertEquals(1, countOn(directory), "A ticket the consent already gave was counted again.")
+    }
 
     @Test
     fun `names only the clients that the consent names`() {

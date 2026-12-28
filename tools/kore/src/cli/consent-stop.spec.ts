@@ -95,4 +95,25 @@ describe("kore consent-stop", () => {
     ).rejects.toThrow("kore consent-stop <number>");
     expect(posted).toEqual([]);
   });
+
+  test("a refused stop throws with its code and the service's words, and prints no stopped state", async () => {
+    const { deps } = fakeDeps({
+      status: 403,
+      body: {
+        code: "CONSENT_REFUSED",
+        message: "The consent 1 was stopped by its person already.",
+      },
+    });
+    const written = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+    try {
+      await expect(
+        consentStopCommand(contextOf(["1", ...baseArgs]), deps),
+      ).rejects.toThrow("CONSENT_REFUSED");
+      expect(written).not.toHaveBeenCalled();
+    } finally {
+      written.mockRestore();
+    }
+  });
 });

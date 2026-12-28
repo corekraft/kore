@@ -103,6 +103,19 @@ class StoredTicketWorkTest {
     }
 
     @Test
+    fun `answers a call for a ticket the sandbox already holds, and runs neither the admit nor the before-start`() {
+        val stored = work()
+        stored.call("sb", 1234)
+        var hooks = 0
+
+        val status = stored.call("sb", 1234, admit = { hooks += 1 }, beforeStart = { hooks += 1 })
+
+        assertEquals(WorkState.WORKING, status.state)
+        assertEquals(0, hooks, "A ticket the sandbox already holds ran a hook that counts or checks the give.")
+        assertEquals(1, relay.starts.size, "The relay started the ticket twice.")
+    }
+
+    @Test
     fun `starts the relay once with the title, the body and the archive`() {
         assertEquals(WorkStatus(1234, WorkState.WORKING, null, null), work().call("sb", 1234))
         val start = relay.starts.single()

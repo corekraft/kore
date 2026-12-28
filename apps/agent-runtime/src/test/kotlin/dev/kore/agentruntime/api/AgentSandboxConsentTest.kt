@@ -239,12 +239,54 @@ class AgentSandboxConsentTest {
     }
 
     @Test
-    fun `the service refuses the state and the result with the flag off`() {
+    fun `the service refuses the give, the state and the result with the flag off, and gives nothing`() {
         val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
-        withRealm(person = person, ticketFlags = consentOff, tickets = Gives(), consent = consentFor(volume, clock)) {
+        val gives = Gives()
+        withRealm(person = person, ticketFlags = consentOff, tickets = gives, consent = consentFor(volume, clock)) {
             val id = personSandbox()
+            give(clientToken(), id, 1234, "key-1").refusedByConsent()
             state(clientToken(), id, 1234).refusedByConsent()
             result(clientToken(), id).refusedByConsent()
+            assertEquals(emptySet<Int>(), gives.given)
+        }
+    }
+
+    @Test
+    fun `the person reads a ticket state by sending the ticket again, and the state route names that way to the person`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            state(personToken(PERSON), id, 1234)
+                .refusedByConsent()
+                .andExpect(
+                    jsonPath("$.message").value(
+                        "Only the client that a consent names reads the state of a ticket on this route. " +
+                            "The person reads the state by sending the ticket again with POST /api/v1/agent-sandboxes/$id/work, " +
+                            "such as {\"ticket\": 1234}.",
+                    ),
+                )
+        }
+    }
+
+    @Test
+    fun `a named client's give with an unknown field names the two fields it may send, the ticket and the sha256`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            mvc.perform(
+                post("$ROUTE/$id/work").header("Authorization", "Bearer ${clientToken()}")
+                    .header("Idempotency-Key", "key-1")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"ticket": 1234, "sha256": "$SUM", "note": "made-up"}"""),
+            )
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.code").value("FIELD_INVALID"))
+                .andExpect(
+                    jsonPath("$.message").value(
+                        "The body holds the field note, which this route does not take. " +
+                            "Send only the fields ticket and sha256, such as {\"ticket\": 1234, \"sha256\": \"<64 lower-case hex characters>\"}.",
+                    ),
+                )
         }
     }
 

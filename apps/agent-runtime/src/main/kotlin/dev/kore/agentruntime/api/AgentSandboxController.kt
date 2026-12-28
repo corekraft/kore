@@ -6,6 +6,7 @@ import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.consent.ConsentOff
 import dev.kore.agentruntime.consent.ConsentWork
 import dev.kore.agentruntime.consent.NotAClient
+import dev.kore.agentruntime.consent.StateReadsOnlyByClient
 import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
@@ -313,7 +314,7 @@ class AgentSandboxController(
         @RequestParam(required = false) ticket: Int?,
         request: HttpServletRequest,
     ): WorkAnswer {
-        val named = namedClient(request) ?: throw NotAClient()
+        val named = namedClient(request) ?: throw StateReadsOnlyByClient(id)
         requireConsentOn(named.client.suborg)
         val sandbox = namedSandbox(named.consent, id)
         if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
@@ -460,11 +461,15 @@ class AgentSandboxController(
         if (body == null) {
             throw FieldInvalid("body", "The body is missing. Send a JSON object with the field ticket, such as {\"ticket\": 1234}.")
         }
-        body.keys.firstOrNull { it != "ticket" && it !in extra }?.let { field ->
+        val allowed = listOf("ticket") + extra
+        body.keys.firstOrNull { it !in allowed }?.let { field ->
+            val examples = mapOf("ticket" to "1234", "sha256" to "\"<64 lower-case hex characters>\"")
+            val fields = if (allowed.size == 1) "field" else "fields"
+            val example = allowed.joinToString(", ") { "\"$it\": ${examples.getValue(it)}" }
             throw FieldInvalid(
                 field,
                 "The body holds the field $field, which this route does not take. " +
-                    "Send only the field ticket, such as {\"ticket\": 1234}.",
+                    "Send only the $fields ${allowed.joinToString(" and ")}, such as {$example}.",
             )
         }
         val ticket = body["ticket"]

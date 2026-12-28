@@ -236,7 +236,7 @@ class AgentRuntimeConfiguration {
     fun consentWork(settings: AgentRuntimeSettings, clock: Clock, person: PersonValues): ConsentWork? {
         val consent = Consent.read(settings.consentFile) ?: return null
         check(consent.person == person.subject) {
-            "The consent ${consent.number} names the person ${consent.person}, and the service admits the person ${person.subject}. " +
+            "The consent ${consent.number} names a person other than the person of agent-runtime.person. " +
                 "Name the person of agent-runtime.person in the consent, so that only that person can stop it."
         }
         check(settings.substrate.records.isNotBlank()) {

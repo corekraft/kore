@@ -190,8 +190,8 @@ The flag goes on only when each of these holds:
 - A test gives with two clients under one number, and agent-runtime refuses the 26th give, whichever client calls.
 - A test shows that agent-runtime refuses a client that the consent does not name.
 - A test shows that after the stop agent-runtime refuses both clients.
-- The later step "the check of who set the queue label" is in the code, with a test. Until then, the queue label is not checked for its setter.
-- The later step "end not after the sign-in end" is in the code, with a test. Until then, a consent can end after the sign-in of the person in the agent sandbox that it names.
+- Outside kore-local, the later step "the check of who set the queue label" is in the code, with a test. Until then, the queue label is not checked for its setter.
+- Outside kore-local, the later step "end not after the sign-in end" is in the code, with a test. Until then, a consent can end after the sign-in of the person in the agent sandbox that it names.
 - A live run on kore-local shows that agent-runtime refuses the 26th give.
 - A live run on kore-local shows the stop: after it, agent-runtime refuses a give with a token from before the stop.
 - One test turned the Keycloak client of each Lanes client off.

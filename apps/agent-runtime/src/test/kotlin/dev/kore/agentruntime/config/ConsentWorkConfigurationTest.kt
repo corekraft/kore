@@ -8,6 +8,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -47,7 +48,7 @@ class ConsentWorkConfigurationTest {
     }
 
     @Test
-    fun `refuses a consent that names a person other than the configured person, and names both`() {
+    fun `refuses a consent that names a person other than the configured person, and names neither person in the message`() {
         val failure = assertThrows(IllegalStateException::class.java) {
             AgentRuntimeConfiguration().consentWork(
                 settings(consentFile(), directory.toString()),
@@ -57,7 +58,8 @@ class ConsentWorkConfigurationTest {
         }
 
         val message = checkNotNull(failure.message)
-        assertTrue(message.contains("made-up-person") && message.contains("someone-else"), "The message does not name both persons: $message")
+        assertFalse(message.contains("made-up-person") || message.contains("someone-else"), "The startup message names a person: $message")
+        assertTrue(message.contains("agent-runtime.person"), "The message does not name the setting to fix: $message")
     }
 
     @Test
