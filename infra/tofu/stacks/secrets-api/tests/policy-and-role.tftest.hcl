@@ -13,17 +13,26 @@ variables {
   service_account_namespace = "kore-secrets-api"
 }
 
-run "each_suborg_gets_one_policy_with_write_list_read_and_delete" {
+run "each_suborg_gets_one_policy_with_write_list_read_and_soft_delete_but_no_metadata_delete" {
   command = plan
 
   assert {
-    condition     = vault_policy.secrets_api["acme"].policy == "path \"kore-suborgs/data/acme/*\" {\n  capabilities = [\"create\", \"update\"]\n}\npath \"kore-suborgs/metadata/acme/\" {\n  capabilities = [\"list\"]\n}\npath \"kore-suborgs/metadata/acme/*\" {\n  capabilities = [\"read\", \"list\", \"delete\"]\n}\n"
-    error_message = "The policy of suborg acme must allow create and update below kore-suborgs/data/acme/, list on the folder kore-suborgs/metadata/acme/, and read, list and delete below kore-suborgs/metadata/acme/. Nothing else."
+    condition     = vault_policy.secrets_api["acme"].policy == "path \"kore-suborgs/data/acme/*\" {\n  capabilities = [\"create\", \"update\"]\n}\npath \"kore-suborgs/metadata/acme/\" {\n  capabilities = [\"list\"]\n}\npath \"kore-suborgs/metadata/acme/*\" {\n  capabilities = [\"read\", \"list\"]\n}\npath \"kore-suborgs/delete/acme/*\" {\n  capabilities = [\"update\"]\n}\npath \"kore-suborgs/undelete/acme/*\" {\n  capabilities = [\"update\"]\n}\n"
+    error_message = "The policy of suborg acme must allow create and update below kore-suborgs/data/acme/, list on the folder kore-suborgs/metadata/acme/, read and list below kore-suborgs/metadata/acme/, and update on the soft-delete paths. It must not hold delete on any metadata path."
   }
 
   assert {
-    condition     = vault_policy.secrets_api["beta-2"].policy == "path \"kore-suborgs/data/beta-2/*\" {\n  capabilities = [\"create\", \"update\"]\n}\npath \"kore-suborgs/metadata/beta-2/\" {\n  capabilities = [\"list\"]\n}\npath \"kore-suborgs/metadata/beta-2/*\" {\n  capabilities = [\"read\", \"list\", \"delete\"]\n}\n"
+    condition     = vault_policy.secrets_api["beta-2"].policy == "path \"kore-suborgs/data/beta-2/*\" {\n  capabilities = [\"create\", \"update\"]\n}\npath \"kore-suborgs/metadata/beta-2/\" {\n  capabilities = [\"list\"]\n}\npath \"kore-suborgs/metadata/beta-2/*\" {\n  capabilities = [\"read\", \"list\"]\n}\npath \"kore-suborgs/delete/beta-2/*\" {\n  capabilities = [\"update\"]\n}\npath \"kore-suborgs/undelete/beta-2/*\" {\n  capabilities = [\"update\"]\n}\n"
     error_message = "The policy of suborg beta-2 must hold only the paths of beta-2, with the same capabilities as acme."
+  }
+}
+
+run "the_service_policy_holds_no_delete_capability" {
+  command = plan
+
+  assert {
+    condition     = !strcontains(vault_policy.secrets_api["acme"].policy, "\"delete\"") && !strcontains(vault_policy.secrets_api["beta-2"].policy, "\"delete\"")
+    error_message = "The service policy must hold no delete capability. Removing a secret's versions needs the removal role, which has its own audience."
   }
 }
 

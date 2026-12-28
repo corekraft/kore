@@ -27,9 +27,10 @@ async function tofu(args: readonly string[]): Promise<string> {
   }
 }
 
-test("passes both of its offline test files, the policy and role file and the target guard file", async () => {
+test("passes each of its offline test files, the policy and role file, the worker file and the target guard file", async () => {
   await tofu(["init", "-backend=false", "-input=false"]);
   const output = await tofu(["test"]);
   expect(output).toContain("policy-and-role.tftest.hcl");
+  expect(output).toContain("worker-policy-and-role.tftest.hcl");
   expect(output).toContain("target-guard.tftest.hcl");
 }, 300_000);
