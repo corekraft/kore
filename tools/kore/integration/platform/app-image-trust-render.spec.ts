@@ -220,6 +220,13 @@ test("only the local overlay names an app signer, the one exact commit in appSig
     );
     assert.doesNotMatch(values, /appSubjects|appSigners|app-images\.yml/, name);
   }
+  for (const name of ["nonprod", "prod"]) {
+    const values = await readFile(
+      join(root, `infra/environments/${name}/values/image-policy.yaml`),
+      "utf8",
+    );
+    assert.doesNotMatch(values, /appSigners/, name);
+  }
 });
 
 const renderLocal = (file: string, on: boolean): string =>
