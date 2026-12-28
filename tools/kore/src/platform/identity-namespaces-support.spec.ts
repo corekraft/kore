@@ -202,6 +202,36 @@ test("undercurrent is left out while undercurrent-delivery is off, and its app i
   ]);
 });
 
+test("the flag service record is left out while flag-service is off, and needs no folder under apps", () => {
+  const result = declaredApplicationNamespaces(
+    repository([], { features: { "flag-service": false } }),
+    [],
+    {},
+    [{ name: "flag-service", environments: ["fixture"] }],
+  );
+
+  expect(result.leftOut).toEqual([
+    { name: "flag-service", reason: "flag-service is off" },
+  ]);
+  expect(result.failures).not.toContainEqual(
+    expect.stringContaining("flag-service is delivered"),
+  );
+});
+
+test("the flag service record that is delivered with no folder under apps fails and names the folder to add", () => {
+  const result = declaredApplicationNamespaces(
+    repository([], { features: { "flag-service": true } }),
+    [],
+    {},
+    [{ name: "flag-service", environments: ["fixture"] }],
+  );
+
+  expect(result.leftOut).toEqual([]);
+  expect(result.failures).toContainEqual(
+    expect.stringContaining("flag-service is delivered to fixture"),
+  );
+});
+
 test("an app with a catalog component and a golden path record declares both namespaces", () => {
   const result = declaredApplicationNamespaces(
     repository([undercurrentBff], {
