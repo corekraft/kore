@@ -94,7 +94,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
-            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again.",
+            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again. FILES_NOT_WRITTEN: a file of the start with work is not written, and the message names the file. detail.id names the agent sandbox. If retry is true, the agent sandbox is ended, and the start may be sent again with a new Idempotency-Key. If retry is false, the agent sandbox is kept: stop it with DELETE /api/v1/agent-sandboxes/{id}, then send the start again with a new Idempotency-Key.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }

@@ -7,15 +7,15 @@ const val START_FILE_LIMIT = 32 * 1024
 
 class StartFileRefused(val field: String, message: String) : RuntimeException(message)
 
-class SandboxFilesNotWritten(val path: String, val exitCode: Int, val ended: Boolean) : RuntimeException(
+class SandboxFilesNotWritten(val id: String, val path: String, val exitCode: Int, val ended: Boolean) : RuntimeException(
     if (ended) {
         "The file $path of the new agent sandbox was not written: the command ended with exit code $exitCode. " +
             "This start made the agent sandbox, so the agent sandbox is ended. " +
             "Send the start again with a new Idempotency-Key."
     } else {
-        "The file $path of the agent sandbox was not written: the command ended with exit code $exitCode. " +
+        "The file $path of the agent sandbox $id was not written: the command ended with exit code $exitCode. " +
             "This start did not make the agent sandbox, so the agent sandbox is kept and may hold some of its files. " +
-            "Stop it with DELETE /api/v1/agent-sandboxes/{id}, then send the start again with a new Idempotency-Key."
+            "Stop it with DELETE /api/v1/agent-sandboxes/$id, then send the start again with a new Idempotency-Key."
     },
 )
 

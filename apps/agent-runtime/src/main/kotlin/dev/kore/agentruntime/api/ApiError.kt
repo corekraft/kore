@@ -378,7 +378,7 @@ class ApiErrors {
 
     @ExceptionHandler
     fun filesNotWritten(error: SandboxFilesNotWritten): ResponseEntity<ApiError> =
-        refuse(HttpStatus.BAD_GATEWAY, "FILES_NOT_WRITTEN", error, emptyMap(), retry = error.ended)
+        refuse(HttpStatus.BAD_GATEWAY, "FILES_NOT_WRITTEN", error, mapOf("id" to error.id), retry = error.ended)
 
     @ExceptionHandler
     fun workCloseOff(error: WorkCloseOff): ResponseEntity<ApiError> =

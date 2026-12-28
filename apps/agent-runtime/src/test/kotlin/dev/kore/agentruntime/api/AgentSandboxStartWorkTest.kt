@@ -26,13 +26,13 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 class RecordingFilesCluster(
     private val inner: FakeSandboxCluster = FakeSandboxCluster(),
-    private val refusal: SandboxFilesNotWritten? = null,
+    private val refusal: ((String) -> SandboxFilesNotWritten)? = null,
 ) : SandboxCluster by inner {
     val written = mutableListOf<SandboxFiles>()
 
     override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant, files: SandboxFiles?): SandboxRecord {
         files?.let { written += it }
-        refusal?.let { throw it }
+        refusal?.let { throw it(spec.id) }
         return inner.create(spec, holder, startedAt)
     }
 }
@@ -164,26 +164,31 @@ class AgentSandboxStartWorkTest {
 
     @Test
     fun `a file that is not written answers 502 FILES_NOT_WRITTEN, names the file, and says the agent sandbox is ended`() {
-        val cluster = RecordingFilesCluster(refusal = SandboxFilesNotWritten("~/start/brief.md", 1, ended = true))
+        val cluster = RecordingFilesCluster(refusal = { SandboxFilesNotWritten(it, "~/start/brief.md", 1, ended = true) })
 
         withApi(flags = flagsWithWork, cluster = cluster, sources = sourceOf("Fix the page", "The page is blank.", mutableListOf())) {
             start(startWithWork())
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("FILES_NOT_WRITTEN"))
+                .andExpect(jsonPath("$.detail.id").value("sbx-1"))
                 .andExpect(content().string(containsString("~/start/brief.md")))
                 .andExpect(content().string(containsString("the agent sandbox is ended")))
         }
     }
 
     @Test
-    fun `a file that is not written on an agent sandbox that the start did not make says it is kept, not ended`() {
-        val cluster = RecordingFilesCluster(refusal = SandboxFilesNotWritten("~/start/brief.md", 1, ended = false))
+    fun `a file that is not written on an agent sandbox that the start did not make says it is kept and names its real id`() {
+        val cluster = RecordingFilesCluster(refusal = { SandboxFilesNotWritten(it, "~/start/brief.md", 1, ended = false) })
 
         withApi(flags = flagsWithWork, cluster = cluster, sources = sourceOf("Fix the page", "The page is blank.", mutableListOf())) {
             start(startWithWork())
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("FILES_NOT_WRITTEN"))
+                .andExpect(jsonPath("$.retry").value(false))
+                .andExpect(jsonPath("$.detail.id").value("sbx-1"))
                 .andExpect(content().string(containsString("the agent sandbox is kept")))
+                .andExpect(content().string(containsString("DELETE /api/v1/agent-sandboxes/sbx-1,")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("{id}"))))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("is ended"))))
         }
     }

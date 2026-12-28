@@ -1128,6 +1128,7 @@ class SubstrateSandboxClusterTest {
         }
 
         assertTrue("the agent sandbox is ended" in refused.message.orEmpty(), refused.message)
+        assertEquals("7", refused.id)
         assertTrue(ate.actors.isEmpty())
         assertNull(records.get("7"))
     }
@@ -1142,6 +1143,9 @@ class SubstrateSandboxClusterTest {
         }
 
         assertTrue("the agent sandbox is kept" in refused.message.orEmpty(), refused.message)
+        assertTrue("DELETE /api/v1/agent-sandboxes/7," in refused.message.orEmpty(), refused.message)
+        assertFalse("{id}" in refused.message.orEmpty(), refused.message)
+        assertEquals("7", refused.id)
         assertTrue(ate.actors.containsKey("sandbox-7"))
         assertTrue(records.get("7") != null)
     }

@@ -13,9 +13,10 @@ import org.junit.jupiter.api.Test
 
 class SandboxFileWriterTest {
     private val sent = mutableListOf<String>()
+    private val sandboxId = "sandbox-42"
 
     private fun writerAnswering(exitCode: Int = 0, failingFolder: String? = null): SandboxFileWriter =
-        SandboxFileWriter(ended = true) { command ->
+        SandboxFileWriter(sandboxId, ended = true) { command ->
             sent += command
             val failing = failingFolder != null && command.contains(failingFolder)
             CommandResult("", "", if (failing) exitCode else 0)
@@ -57,20 +58,23 @@ class SandboxFileWriterTest {
 
         assertTrue(refused.message.orEmpty().contains("~/start/brief.md"))
         assertTrue(refused.message.orEmpty().contains("Send the start again"))
+        assertEquals(sandboxId, refused.id)
         assertEquals(2, sent.size, "the writer stops at the failed file and does not write the state")
     }
 
     @Test
-    fun `a failed file of an agent sandbox that the start did not make says the sandbox is kept, not ended`() {
+    fun `a failed file of an agent sandbox that the start did not make says the sandbox is kept and names its id`() {
         val refused = assertThrows(SandboxFilesNotWritten::class.java) {
-            SandboxFileWriter(ended = false) { command ->
+            SandboxFileWriter(sandboxId, ended = false) { command ->
                 CommandResult("", "", if (command.contains("brief.md")) 1 else 0)
             }.write(SandboxFiles("Ticket title\n\nTicket body.", "Do the brief.", "Half done."))
         }
 
         assertTrue(refused.message.orEmpty().contains("the agent sandbox is kept"), refused.message)
         assertFalse(refused.message.orEmpty().contains("is ended"), refused.message)
-        assertTrue(refused.message.orEmpty().contains("DELETE /api/v1/agent-sandboxes/{id}"), refused.message)
+        assertTrue(refused.message.orEmpty().contains("DELETE /api/v1/agent-sandboxes/$sandboxId,"), refused.message)
+        assertFalse(refused.message.orEmpty().contains("{id}"), refused.message)
+        assertEquals(sandboxId, refused.id)
     }
 
     private fun assertDecodes(command: String, path: String, text: String) {
