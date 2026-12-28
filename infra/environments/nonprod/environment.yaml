@@ -54,7 +54,7 @@
     },
   "features":
     {
-      "agent-runtime-images": true,
+      "agent-runtime-images": false,
       "secret-reference-kind": false,
       "egress-credential-provider": false,
       "render-skips-flag-off": false,
