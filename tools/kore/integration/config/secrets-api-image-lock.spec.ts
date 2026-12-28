@@ -89,6 +89,19 @@ test("the build job that builds and scans holds contents read only, and no regis
   assert.equal(stepOf(build, "Log in to the registry"), "");
 });
 
+test("the build job creates a docker-container builder pinned by digest before its build loop, as the app images job does", async () => {
+  const build = jobText(await releaseWorkflow(), BUILD);
+  const loop = build.indexOf("while read -r -u 3 entry; do");
+  assert.match(
+    build,
+    /docker buildx create --name app-images --driver docker-container \\\n\s+--driver-opt image=moby\/buildkit:v0\.35\.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \\\n\s+--use\n/,
+  );
+  assert.ok(
+    build.indexOf("docker buildx create") < loop,
+    "the builder is created before the build loop",
+  );
+});
+
 test("the image job pushes each scanned file with crane, never the copy in the Docker daemon", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   assert.match(job, /mise exec -- crane push "\$file" "\$ref:\$TAG"/);
@@ -191,10 +204,28 @@ test("each refusal before the push names its fix", async () => {
   for (const name of [RELEASE_CHECK, REGISTRY_CHECK]) {
     assert.match(
       stepOf(job, name),
-      /Release a new tag to ship a new image[\s\S]*rerun the workflow|rerun the workflow[\s\S]*Release a new tag to ship a new image/,
+      /Release a new tag to ship a new image[\s\S]*rerun the failed jobs, not all jobs|rerun the failed jobs, not all jobs[\s\S]*Release a new tag to ship a new image/,
       `the step ${name} names the fix of each refusal`,
     );
   }
+});
+
+test("every message of the image job that asks for a rerun says to rerun the failed jobs, not all jobs", async () => {
+  const messages = jobText(await releaseWorkflow(), JOB)
+    .split("\n")
+    .filter((line) => /rerun/i.test(line));
+  assert.ok(messages.length > 0, "the image job has a message that asks for a rerun");
+  for (const message of messages) {
+    assert.match(
+      message,
+      /rerun the failed jobs, not all jobs/i,
+      `the message names the failed jobs: ${message.trim()}`,
+    );
+  }
+});
+
+test("the image job never tells a reader to rerun the workflow", async () => {
+  assert.doesNotMatch(jobText(await releaseWorkflow(), JOB), /rerun the workflow/i);
 });
 
 test("the release job holds no secrets API step, and no job waits for the image job except its attach job", async () => {
@@ -421,7 +452,7 @@ test("a registry that gives no clear answer refuses before any push, and names t
       run.stderr,
       /could not read .+ from the registry, so nothing is pushed/,
     );
-    assert.match(run.stderr, /then rerun the workflow/);
+    assert.match(run.stderr, /then rerun the failed jobs, not all jobs/);
     assert.equal(await pushCount(world), 0);
   } finally {
     await rm(world.base, { recursive: true, force: true });

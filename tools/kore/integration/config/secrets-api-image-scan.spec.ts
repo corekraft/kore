@@ -145,6 +145,13 @@ test("the image files are scanned before upload, and each one is checked before 
   assert.deepEqual(scanViolations(await releaseJobs()), []);
 });
 
+test("the build job keeps the scanned image files for 30 days, the time in which GitHub permits a rerun", async () => {
+  const { build } = await releaseJobs();
+  const upload = build.indexOf("name: secrets-api-image-files");
+  assert.ok(upload >= 0, "the build job uploads secrets-api-image-files");
+  assert.match(build.slice(upload), /^ {10}retention-days: 30$/m);
+});
+
 test("the scan check reports a copy whose push step comes before the scan step", async () => {
   const violations = scanViolations(withPushBeforeScan(await releaseJobs()));
   assert.ok(
