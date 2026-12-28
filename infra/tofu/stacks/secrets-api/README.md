@@ -6,15 +6,16 @@ The stack reads the mount `kore-suborgs/`. The stack [openbao-vault](../openbao-
 
 ## What each suborg gets
 
-Every role binds the ServiceAccount named by `service_account_name` in the namespace named by `service_account_namespace`. Its tokens live 60 seconds and carry no default policy. Its token gets its own policy alone. The service and worker roles accept the audience `openbao`. The credentials role accepts the audience `openbao-real-values`, which the API does not use, so no token of the API can log in to it. No policy of this stack gives a read of a value.
+Every role binds the ServiceAccount named by `service_account_name` in the namespace named by `service_account_namespace`. Its tokens live 60 seconds and carry no default policy. Its token gets its own policy alone. The service and worker roles accept the audience `openbao`. The credentials role and the removal role accept the audience `openbao-real-values`, which the API does not use, so no token of the API can log in to them. No policy of this stack gives a read of a value.
 
 | Role | Audience | Policy text, in short |
 |---|---|---|
 | `secrets-api-<suborg>` | `openbao` | create and update below `kore-suborgs/data/<suborg>/*`; list the folder `kore-suborgs/metadata/<suborg>/`; read and list below `kore-suborgs/metadata/<suborg>/*`; update on `kore-suborgs/delete/<suborg>/*` and `kore-suborgs/undelete/<suborg>/*`. No delete. |
+| `secrets-api-removal-<suborg>` | `openbao-real-values` | delete below `kore-suborgs/metadata/<suborg>/*`. No read. |
 | `secrets-api-credentials-<suborg>` | `openbao-real-values` | create and update below `secret/data/kore-workers/<suborg>/*`; list the folder `secret/metadata/kore-workers/<suborg>/`; delete below `secret/metadata/kore-workers/<suborg>/*`; update on `secret/delete/kore-workers/<suborg>/*` and `secret/undelete/kore-workers/<suborg>/*`. No read. |
 | `secrets-api-workers-<suborg>` | `openbao` | create and update on `secret/data/kore-workers/<suborg>/made-up-*`, and nothing else. |
 
-The service role gives no delete on any metadata path, so a permanent delete needs a role of its own. The credentials role removes worker credentials of its own suborg and never reads them. The worker role writes only; its grant names begin with `made-up-`. Its policy grants no right on the service paths, and the service policy gives no right below `kore-workers`.
+The service role gives no delete on any metadata path. The removal role deletes the metadata of its own suborg, so a permanent delete needs it. The credentials role removes worker credentials of its own suborg and never reads them. The worker role writes only; its grant names begin with `made-up-`. Its policy grants no right on the service paths, and the service policy gives no right below `kore-workers`.
 
 ## Inputs
 
@@ -29,7 +30,7 @@ The stack applies only to kore-nonprod. It reads `sys/config/state/sanitized` th
 
 ## Tests
 
-`tofu test` runs with mock providers. The tests in `tests/` check the rendered policy text of each role, the role settings, the removal of a suborg, the name rules, and the target guard. The credentials tests check that the credentials policy grants no read, and that its role accepts only the audience `openbao-real-values`. The worker tests check that a grant path without the prefix `made-up-` gets no policy path, and that no worker policy names another suborg. The text tests do not run OpenBao, so a live refusal of such a path is not tested here. The guard tests check that a target reporting `kore-nonprod` applies, and that every other target is refused.
+`tofu test` runs with mock providers. The tests in `tests/` check the rendered policy text of each role, the role settings, the removal of a suborg, the name rules, and the target guard. The removal tests check that the removal policy deletes only the metadata of its suborg and grants no read, and that its role accepts only the audience `openbao-real-values`. The credentials tests check that the credentials policy grants no read, and that its role accepts only the audience `openbao-real-values`. The worker tests check that a grant path without the prefix `made-up-` gets no policy path, and that no worker policy names another suborg. The text tests do not run OpenBao, so a live refusal of such a path is not tested here. The guard tests check that a target reporting `kore-nonprod` applies, and that every other target is refused.
 
 Nothing applies this stack. No flag turns it on, and no command runs against a cluster. Before any apply, these items stay open:
 
