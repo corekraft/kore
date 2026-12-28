@@ -14,7 +14,7 @@ const FORMATTED = /\.(ts|tsx|js|mjs|cjs|json|md|ya?ml)$/;
 const COMMANDS_FILE = "tools/kore/src/cli/commands.ts";
 const README_COMMANDS_SPEC = "tools/kore/src/cli/readme-commands.spec.ts";
 const MISSING_COMMAND = "is missing from the README Commands section";
-const HELM_TEMPLATE = /^infra\/charts\/.*\/templates\//;
+const HELM_TEMPLATE = /(^|\/)templates\//;
 
 async function changedFiles(context: CommandContext): Promise<string[]> {
   const { deps } = context;

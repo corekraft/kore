@@ -151,5 +151,24 @@ describe("pr open quick checks skip files the format check cannot read, and name
       },
     });
     await expect(quickChecksOf(context, VALID_BODY)).rejects.toThrow("TS2304");
+    const failure = await quickChecksOf(context, VALID_BODY).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect((failure as Error).message).not.toContain(
+      "does not name every kore command",
+    );
+  });
+
+  it("does not check a Helm template under apps, which is not plain YAML either", async () => {
+    const template = "apps/reference/charts/workload/templates/workloads.yaml";
+    const { context } = contextWith([template], {
+      [`tools/kore/node_modules/.bin/prettier --check ${template}`]: {
+        code: 2,
+        stdout: "",
+        stderr: "[error] SyntaxError: unexpected token in template",
+      },
+    });
+    await expect(quickChecksOf(context, VALID_BODY)).resolves.toBeUndefined();
   });
 });
