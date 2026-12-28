@@ -16,7 +16,7 @@ import java.time.Instant
 
 private const val BODY_PATTERN = """{%s"sandboxId":"%s","suborg":"%s","product":"kore","lane":"lane-a","idea":"idea-1","requestedBy":"launcher","egress":%s,"secrets":["github-token"],"expiresAt":"%s"}"""
 
-private val WORKER_IDENTITY_FIELDS = listOf("workerIdentityId", "sandboxId", "suborg", "product", "lane", "idea", "requestedBy", "egress", "secrets", "expiresAt", "state")
+private val LOOKUP_FIELDS = setOf("workerIdentityId", "sandboxId", "suborg", "state", "expiresAt", "secrets")
 
 class WorkerIdentityLauncherTest {
     private val approvals = mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token")))
@@ -45,7 +45,7 @@ class WorkerIdentityLauncherTest {
 
         assertEquals(201, issued.statusCode())
         assertEquals(200, found.statusCode())
-        WORKER_IDENTITY_FIELDS.forEach { field -> assertTrue(identity.has(field), "The answer lacks the field `$field`: ${found.body()}") }
+        assertEquals(LOOKUP_FIELDS, json.readTree(found.body()).propertyNames().toSet(), found.body())
         assertEquals("active", identity.text("state"), found.body())
         assertEquals(json.readTree(issued.body()).text("workerIdentityId"), identity.text("workerIdentityId"), found.body())
         assertEquals(404, get("$base?sandboxId=sandbox-unknown").statusCode())

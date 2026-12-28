@@ -51,6 +51,7 @@ class WorkerIdentityDatabaseTest {
             log = {},
             generation = store().nextGeneration(),
             store = store(),
+            sandboxReadingClients = setOf("sandbox-reader"),
         )
 
     private fun request(
@@ -79,7 +80,7 @@ class WorkerIdentityDatabaseTest {
         val refused = assertThrows(WorkerIdentityRefused::class.java) { process().issue(agent7, request()) }
 
         assertEquals(RefusalCode.SANDBOX_ENDED, refused.code)
-        assertEquals(WorkerIdentityState.REVOKED, process().readBySandbox("sandbox-1")?.state)
+        assertEquals(WorkerIdentityState.REVOKED, process().readBySandbox(WorkerReader(azp = "sandbox-reader"), "sandbox-1")?.state)
     }
 
     @Test
@@ -92,7 +93,7 @@ class WorkerIdentityDatabaseTest {
         }
 
         assertEquals(RefusalCode.SANDBOX_CONFLICT, refusal.code)
-        assertEquals(first, service.readBySandbox("sandbox-1")!!.identity)
+        assertEquals(first, service.readBySandbox(WorkerReader(azp = "sandbox-reader"), "sandbox-1")!!.identity)
     }
 
     @Test
@@ -100,7 +101,7 @@ class WorkerIdentityDatabaseTest {
         val identity = process().issue(agent7, request()).identity.workerIdentityId
 
         assertEquals(WorkerIdentityState.REVOKED, process(current = emptyMap()).read(agent7, identity)?.state)
-        assertEquals(WorkerIdentityState.REVOKED, process().readBySandbox("sandbox-1")?.state)
+        assertEquals(WorkerIdentityState.REVOKED, process().readBySandbox(WorkerReader(azp = "sandbox-reader"), "sandbox-1")?.state)
     }
 
     @Test
