@@ -17,7 +17,7 @@ Refines:
 
 ## Context
 
-The openbao-vault and credential-provider stacks each apply to one cluster. The records above had both stacks hold the name `kore-nonprod` in their own code, and the snapshot role of the vault stack depended on the flag `openbao-snapshots`. The code of the snapshot role spec already states that the flag starts the snapshot job only, and that the stack must not read the flag.
+The openbao-vault and credential-provider stacks each apply to one cluster. The records above had both stacks hold the name `kore-nonprod` in their own code, and the snapshot role of the vault stack depended on the flag `openbao-snapshots`. Until this change, the snapshot role spec required that flag for the policy and role.
 
 ## Decision
 
