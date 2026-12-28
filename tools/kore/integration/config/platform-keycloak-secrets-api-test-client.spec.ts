@@ -58,7 +58,7 @@ test("the default render holds no secrets API test client, so with the flag off 
   assert.deepEqual(testClientObjects(await render()), []);
 });
 
-test("with the flag on the render holds one Client and one AudienceProtocolMapper for each test client, and nothing else of their names, so no groups mapper is rendered", async () => {
+test("with the flag on the render holds one Client, one ExternalSecret and one AudienceProtocolMapper for each test client, and nothing else of their names, so no groups mapper is rendered", async () => {
   const objects = testClientObjects(await render(enabled));
   assert.deepEqual(
     objects
@@ -69,6 +69,8 @@ test("with the flag on the render holds one Client and one AudienceProtocolMappe
     "AudienceProtocolMapper",
     "Client",
     "Client",
+    "ExternalSecret",
+    "ExternalSecret",
   ]);
 });
 
@@ -110,6 +112,7 @@ test("each test Client takes the service account grant with a five-minute token 
         `clientSecretSecretRef:\\n\\s+name: ${clientId}-oidc\\n\\s+key: client-secret`,
       ),
     );
+    assert.doesNotMatch(client, /writeConnectionSecretToRef/);
   }
 });
 
@@ -131,4 +134,77 @@ test("each test AudienceProtocolMapper adds only the custom audience secrets-api
       },
     );
   }
+});
+
+const disabled = ["--set", "secretsApiTestClient.disabled=true"];
+
+test("with disabled on and the flag off the render holds both test Clients with enabled false, their mappers, and the Prune=false annotation", async () => {
+  const objects = testClientObjects(await render(disabled));
+  assert.deepEqual(
+    objects
+      .map(kindOf)
+      .sort((a, b) => String(a).localeCompare(String(b))),
+    [
+      "AudienceProtocolMapper",
+      "AudienceProtocolMapper",
+      "Client",
+      "Client",
+      "ExternalSecret",
+      "ExternalSecret",
+    ],
+  );
+  for (const clientId of testClientNames) {
+    const client = clientOf(objects, clientId) ?? "";
+    assert.equal(fieldOf(client, "enabled"), "false");
+    assert.match(client, /argocd\.argoproj\.io\/sync-options: Prune=false/);
+  }
+});
+
+test("with disabled on and the flag on the test Clients stay rendered with enabled false", async () => {
+  const objects = testClientObjects(
+    await render([...enabled, ...disabled]),
+  );
+  for (const clientId of testClientNames) {
+    assert.equal(fieldOf(clientOf(objects, clientId) ?? "", "enabled"), "false");
+  }
+});
+
+const documentsOf = (rendered: string, kind: string): string[] =>
+  rendered
+    .split(/^---$/m)
+    .filter((part) => new RegExp(`^kind: ${kind}$`, "m").test(part));
+
+const nameOf = (document: string): string | undefined =>
+  /^  name: (.+)$/m.exec(document)?.[1]?.trim();
+
+test("with the flag off the render holds no ExternalSecret, so nothing reads a store path", async () => {
+  assert.deepEqual(documentsOf(await render(), "ExternalSecret"), []);
+});
+
+test("with the flag on the render holds one ExternalSecret for each test client, which writes its secret from the keycloak-secrets store at the path of its own client", async () => {
+  const externalSecrets = documentsOf(await render(enabled), "ExternalSecret");
+  assert.deepEqual(
+    externalSecrets.map(nameOf).sort((a, b) => String(a).localeCompare(String(b))),
+    ["secrets-api-test-client-2-oidc", "secrets-api-test-client-oidc"],
+  );
+  for (const clientId of testClientNames) {
+    const secret = externalSecrets.find(
+      (document) => nameOf(document) === `${clientId}-oidc`,
+    );
+    assert.ok(secret, `the render holds the ExternalSecret of ${clientId}`);
+    assert.match(secret, /apiVersion: external-secrets\.io\/v1\n/);
+    assert.match(secret, /kind: SecretStore\n\s+name: keycloak-secrets\n/);
+    assert.match(secret, new RegExp(`target:\\n\\s+name: ${clientId}-oidc\\n`));
+    assert.match(secret, /creationPolicy: Owner/);
+    assert.match(secret, /deletionPolicy: Delete/);
+    assert.match(secret, /refreshInterval: 1m/);
+    assert.match(secret, /secretKey: client-secret/);
+    assert.match(
+      secret,
+      new RegExp(
+        `key: "keycloak/agent-clients/${clientId}"\\n\\s+property: value`,
+      ),
+    );
+  }
+  assert.doesNotMatch(await render(enabled), /^\s+client-secret: /m);
 });

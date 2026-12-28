@@ -22,6 +22,7 @@ flagServiceClients:
       displayName: Flags CLI
 secretsApiTestClient:
   enabled: false
+  disabled: false
   clients:
     - name: secrets-api-test-client
     - name: secrets-api-test-client-2
