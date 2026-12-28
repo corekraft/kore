@@ -55,6 +55,7 @@ class FlagManifestTest :
                         "undercurrent.session-end",
                         "undercurrent.outside-check",
                         "undercurrent.signin-test-read-only",
+                        "undercurrent.registration",
                     )
             }
 
