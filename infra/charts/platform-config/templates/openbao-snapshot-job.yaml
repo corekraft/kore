@@ -11,6 +11,9 @@
 {{- $sealKeyId := required "backupJob.openbaoSealKeyId must be handed in by kore while openbao-snapshots is on: set current_key_id in the static seal block of the OpenBao config in the environment's values, or turn openbao-snapshots off" $job.openbaoSealKeyId }}
 {{- $schedule := regexSplit ":" (required "backupJob.schedule must be handed in by kore while openbao-snapshots is on: set backup.schedule in the environment overlay, for example 03:30, or turn openbao-snapshots off" $job.schedule) -1 }}
 {{- $deadline := required "backupJobs.deadlineSeconds must be set in the platform-config values while openbao-snapshots is on, for example 3600, or turn openbao-snapshots off" .Values.backupJobs.deadlineSeconds }}
+{{- $dailyStartMinutes := add (mul (atoi (index $schedule 0)) 60) (atoi (index $schedule 1)) }}
+{{- $deadlineMinutes := div (add $deadline 59) 60 }}
+{{- $snapshotMinutes := mod (add $dailyStartMinutes $deadlineMinutes) 1440 }}
 {{- $cpu := required "backupJobs.resources.cpu must be set in the platform-config values while openbao-snapshots is on, for example 250m, or turn openbao-snapshots off" .Values.backupJobs.resources.cpu }}
 {{- $memory := required "backupJobs.resources.memory must be set in the platform-config values while openbao-snapshots is on, for example 384Mi, or turn openbao-snapshots off" .Values.backupJobs.resources.memory }}
 {{- $namespace := .Values.backupJobs.namespace }}
@@ -61,8 +64,10 @@ spec:
             matchLabels: {kubernetes.io/metadata.name: {{ $openbaoNamespace | quote }}}
       ports: [{protocol: TCP, port: 8200}]
     {{- range $rule := $egress }}
-    - to: [{ipBlock: {cidr: {{ $rule.cidr | quote }}}}]
-      ports: [{protocol: TCP, port: {{ $rule.port }}}]
+    {{- $cidr := required "backupJobs.openbaoSnapshotEgress entry needs a cidr: set cidr in each entry, for example 192.0.2.0/24, or turn openbao-snapshots off" $rule.cidr }}
+    {{- $port := required "backupJobs.openbaoSnapshotEgress entry needs a port: set port in each entry, for example 443, or turn openbao-snapshots off" $rule.port }}
+    - to: [{ipBlock: {cidr: {{ $cidr | quote }}}}]
+      ports: [{protocol: TCP, port: {{ $port }}}]
     {{- end }}
 ---
 apiVersion: batch/v1
@@ -72,7 +77,7 @@ metadata:
   namespace: {{ $namespace }}
   labels: {app.kubernetes.io/managed-by: Helm}
 spec:
-  schedule: "{{ index $schedule 1 }} {{ index $schedule 0 }} * * *"
+  schedule: "{{ mod $snapshotMinutes 60 }} {{ div $snapshotMinutes 60 }} * * *"
   concurrencyPolicy: Forbid
   jobTemplate:
     spec:

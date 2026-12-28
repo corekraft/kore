@@ -6,6 +6,7 @@ import { findRoot } from "../../src/config/index.js";
 import {
   argOf,
   dailyTemplate,
+  type Document,
   documentsOf,
   egress,
   flagOn,
@@ -102,6 +103,35 @@ test("the snapshot job has the daily job's deadline, and two runs never overlap:
   );
 });
 
+function scheduleOf(cronJobs: Document[], name: string): unknown {
+  return cronJobs.find((document) => document.metadata.name === name)?.spec
+    ?.schedule;
+}
+
+test("the snapshot job starts the whole daily deadline after the daily job, so the two never run together", async () => {
+  const cronJobs = documentsOf(
+    renderTemplate(await flagOn(), undefined, [
+      ...egress,
+      "--set-string",
+      "backupJob.schedule=03:30",
+    ]),
+  ).filter((document) => document.kind === "CronJob");
+  expect(scheduleOf(cronJobs, "kore-backup-daily")).toBe("30 03 * * *");
+  expect(scheduleOf(cronJobs, jobName)).toBe("30 4 * * *");
+});
+
+test("the snapshot job wraps past midnight when the daily job starts at 23:30, so it starts at 00:30", async () => {
+  const cronJobs = documentsOf(
+    renderTemplate(await flagOn(), undefined, [
+      ...egress,
+      "--set-string",
+      "backupJob.schedule=23:30",
+    ]),
+  ).filter((document) => document.kind === "CronJob");
+  expect(scheduleOf(cronJobs, "kore-backup-daily")).toBe("30 23 * * *");
+  expect(scheduleOf(cronJobs, jobName)).toBe("30 0 * * *");
+});
+
 test("the job's network rule reaches only kube-dns on 53, OpenBao on 8200 and the listed address on its port, and nothing else", async () => {
   const [policy] = documentsOf(
     renderTemplate(await flagOn(), snapshotTemplate, egress),
@@ -149,6 +179,30 @@ test("with openbao-snapshots on and no egress address handed in, the render refu
   const repository = await flagOn();
   expect(() => renderTemplate(repository, snapshotTemplate)).toThrow(
     /backupJobs\.openbaoSnapshotEgress must list/,
+  );
+});
+
+test("an egress entry with no port refuses the render and names the port to set", async () => {
+  const repository = await flagOn();
+  expect(() =>
+    renderTemplate(repository, snapshotTemplate, [
+      "--set-json",
+      'backupJobs.openbaoSnapshotEgress=[{"cidr":"192.0.2.0/24"}]',
+    ]),
+  ).toThrow(
+    /backupJobs\.openbaoSnapshotEgress entry needs a port: set port in each entry, for example 443/,
+  );
+});
+
+test("an egress entry with no cidr refuses the render and names the cidr to set", async () => {
+  const repository = await flagOn();
+  expect(() =>
+    renderTemplate(repository, snapshotTemplate, [
+      "--set-json",
+      'backupJobs.openbaoSnapshotEgress=[{"port":443}]',
+    ]),
+  ).toThrow(
+    /backupJobs\.openbaoSnapshotEgress entry needs a cidr: set cidr in each entry, for example 192\.0\.2\.0\/24/,
   );
 });
 
