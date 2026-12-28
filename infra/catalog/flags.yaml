@@ -8,6 +8,11 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "secret-reference-kind",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-mesh-enrollment",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -480,6 +485,11 @@
         "applies": ["local", "nonprod"]
       },
       {
+        "name": "environment-records-stage",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "golden-path-external-frontend",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -501,6 +511,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "local-app-admission",
+        "kind": "feature",
+        "applies": ["local"]
+      },
+      {
         "name": "shadow-migration",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -517,12 +532,13 @@
         "name": "flag-service-gateway-route",
         "kind": "feature",
         "applies": ["nonprod", "prod"],
-        "requires": [
-          "flag-service",
-          "external-gateway",
-          "external-gateway-static-listener",
-          "platform-shared-gateway"
-        ]
+        "requires":
+          [
+            "flag-service",
+            "external-gateway",
+            "external-gateway-static-listener",
+            "platform-shared-gateway"
+          ]
       },
       {
         "name": "grants-service",
@@ -813,15 +829,23 @@
         "name": "agent-runtime-service",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "notApplicable": ["local", "vps", "managed-example", "prod"],
-        "reason": "only kore-nonprod runs the agent-runtime service, as a platform component for a limited time (agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time); each other environment keeps the key false."
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "only kore-nonprod and the kore-local cluster run the agent-runtime service, as a platform component for a limited time (agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time); each other environment keeps the key false."
       },
       {
         "name": "agent-substrate",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "notApplicable": ["local", "vps", "managed-example", "prod"],
-        "reason": "this mark stays for each environment but kore-nonprod, because the two records that permit their keys as secrets-store exceptions, The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md) and The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md), cover only kore-nonprod and one local proof cluster"
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "this mark stays for each environment but kore-nonprod and the kore-local cluster, because the two records that permit their keys as secrets-store exceptions, The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md) and The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md), cover only kore-nonprod and the kore-local cluster. Each record has a kore-local section. The start is in kore-local starts Agent Substrate and agent-runtime by itself (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md)"
+      },
+      {
+        "name": "local-substrate-opening",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "nonprod", "prod"],
+        "requires": ["agent-substrate"],
+        "reason": "only the kore-local cluster opens the Agent Substrate store for its golden build, as kore-local starts Agent Substrate and agent-runtime by itself (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md); each other environment leaves the key unset"
       },
       {
         "name": "agent-runtime-operator-client",
@@ -831,14 +855,27 @@
       {
         "name": "signin-test-user-proof",
         "kind": "feature",
-        "applies": ["nonprod"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
         "pending": true,
-        "reason": "The temporary sign-in test user chart is not delivered until its nonprod proof has run."
+        "reason": "The sign-in test user chart stays off in vps, managed-example and prod, which never deliver it. In local and nonprod the flag stays pending until the chart's nonprod proof has run."
       },
       {
         "name": "agent-runtime-owner-client",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "lanes-token-scopes",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
+        "name": "egress-credential-provider",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "the egress gateway is part of Agent Substrate, which those environments do not run."
       },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
@@ -972,6 +1009,11 @@
       },
       {
         "name": "marker-known-authors",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "pr-from-result",
         "kind": "harness",
         "applies": ["local"]
       },
@@ -1197,6 +1239,7 @@
         "applies": ["local"]
       },
       { "name": "judge-queue", "kind": "harness", "applies": ["local"] },
+      { "name": "judge-role-check", "kind": "harness", "applies": ["local"] },
       {
         "name": "image-scan-report",
         "kind": "feature",

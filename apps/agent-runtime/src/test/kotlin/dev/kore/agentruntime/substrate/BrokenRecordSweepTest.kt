@@ -45,9 +45,9 @@ class BrokenRecordSweepTest {
     fun `a sweep over a store with one broken record ends the other due sandboxes and leaves its actor alone`() {
         val ate = FakeAte()
         val substrate = AgentRuntimeSettings.Substrate(atespace = "trial-space", template = "shell-template", vcpu = 2, memoryGiB = 1)
-        val cluster = SubstrateSandboxCluster(ate, substrate, SandboxRecordFiles(directory)) { _, _ ->
+        val cluster = SubstrateSandboxCluster(ate, substrate, SandboxRecordFiles(directory), ActorChannel { _, _ ->
             CommandResult("Claude Code is installed.\n", "", 0)
-        }
+        })
         listOf("7", "8", "9").forEach { id ->
             val spec = SandboxSpec(id, "factory", "agent-runtime", "agent-runtime", "trial", SandboxSize("standard", 4, 4))
             cluster.create(spec, "session-1", now - Duration.ofHours(3))

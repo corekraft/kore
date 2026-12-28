@@ -3,6 +3,7 @@ import { applicationImageErrors } from "./application-images.js";
 import { enrollmentExemptionErrors } from "./enrollment.js";
 import {
   imageTrustErrors,
+  localSigner,
   trustedAppSubjects,
   trustedSigners,
 } from "./image-trust.js";
@@ -35,22 +36,47 @@ const release =
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v1.2.3";
 const appSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@0123456789abcdef0123456789abcdef01234567";
+const localAppSigner =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc";
+const localAppSignerBlock = {
+  trust: {
+    type: "keyless",
+    issuer: "https://token.actions.githubusercontent.com",
+    subjects: [localAppSigner],
+  },
+};
 const keylessTrust = {
   type: "keyless",
   mode: "warn",
   issuer: "https://token.actions.githubusercontent.com",
   subjects: [release],
 };
+const localKeyTrust = {
+  type: "key",
+  mode: "enforce",
+  keyRef: { name: "kore-local-signing-pub", namespace: "cosign-system" },
+};
 
-function repositoryWith(trust: Record<string, unknown>): Repository {
+function repositoryWith(
+  trust: Record<string, unknown>,
+  options: { environment?: string; appSigners?: unknown } = {},
+): Repository {
   return fakeRepository({
-    environment: fakeEnvironment({ name: "local", provider: "k3d" }),
+    environment: fakeEnvironment({
+      name: options.environment ?? "local",
+      provider: "k3d",
+    }),
     catalog: fakeCatalog([
       fakeComponent({ name: "kore-image-policy" }),
       fakeComponent({ name: "policy-controller", namespace: "cosign-system" }),
     ]),
     seeds: fakeSeeds([]),
-    imageTrustValues: { trust },
+    imageTrustValues: {
+      trust,
+      ...(options.appSigners === undefined
+        ? {}
+        : { appSigners: options.appSigners }),
+    },
   });
 }
 
@@ -84,14 +110,44 @@ test("with app-image-trust off, a well-formed app subject passes validation and 
 
 test("with app-image-trust on, the app subject reader lists the app subjects and the platform signers never do", () => {
   flagsOn("app-image-trust");
-  const repository = repositoryWith({
-    ...keylessTrust,
-    appSubjects: [appSubject],
-  });
+  const repository = repositoryWith(
+    {
+      ...keylessTrust,
+      appSubjects: [appSubject],
+    },
+    { environment: "nonprod" },
+  );
   expect(imageTrustErrors(repository)).toEqual([]);
   expect(trustedAppSubjects(repository)).toEqual([appSubject]);
   expect(trustedSigners(repository)).toEqual([release]);
+  const local = repositoryWith(localKeyTrust, {
+    appSigners: localAppSignerBlock,
+  });
+  expect(imageTrustErrors(local)).toEqual([]);
+  expect(trustedAppSubjects(local)).toEqual([localAppSigner]);
+  expect(trustedSigners(local)).toEqual([localSigner]);
+  expect(trustedSigners(local)).not.toContain(localAppSigner);
 });
+
+test("with app-image-trust off, the local app signer block lists nothing", () => {
+  flagsOn();
+  const local = repositoryWith(localKeyTrust, {
+    appSigners: localAppSignerBlock,
+  });
+  expect(trustedAppSubjects(local)).toEqual([]);
+});
+
+test.each(["nonprod", "prod", "vps"])(
+  "with app-image-trust on, %s reads only its own trust.appSubjects, never the local app signer block",
+  (name) => {
+    flagsOn("app-image-trust");
+    const repository = repositoryWith(
+      { ...keylessTrust, appSubjects: [appSubject] },
+      { environment: name, appSigners: localAppSignerBlock },
+    );
+    expect(trustedAppSubjects(repository)).toEqual([appSubject]);
+  },
+);
 
 test("app-delivery does not gate app subjects: on alone, nothing trusts them", () => {
   flagsOn("app-delivery");

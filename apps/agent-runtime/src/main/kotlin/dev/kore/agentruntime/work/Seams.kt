@@ -51,6 +51,11 @@ interface WorkRelay {
         sandbox: String,
         run: Int = 1,
     ): RelayState?
+
+    fun close(
+        sandbox: String,
+        run: Int,
+    )
 }
 
 class RelayFailed : RuntimeException()
@@ -69,12 +74,24 @@ data class WorkStatus(
     val path: String? = null,
 )
 
+data class ClosedWork(
+    val ticket: Int,
+    val state: WorkState,
+    val code: String?,
+)
+
 interface TicketWork {
     fun call(
         sandbox: String,
         ticket: Int,
         files: Boolean = false,
         furtherTickets: Boolean = false,
+    ): WorkStatus
+
+    fun close(
+        sandbox: String,
+        ticket: Int,
+        files: Boolean = false,
     ): WorkStatus
 
     fun resultBytes(sandbox: String): ByteArray
@@ -97,3 +114,11 @@ enum class WorkRefusal { CLAUDE_NOT_WAITING, SOURCE_REFUSED, RELAY_NOT_STARTED }
 class WorkNoResult : RuntimeException()
 
 class WorkNotStarted : RuntimeException()
+
+class WorkRuns : RuntimeException()
+
+class WorkResultUntaken : RuntimeException()
+
+class WorkResultTaken : RuntimeException()
+
+class WorkOtherTicket : RuntimeException()

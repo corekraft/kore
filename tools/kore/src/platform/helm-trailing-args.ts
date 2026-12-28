@@ -71,6 +71,7 @@ function alertAndServiceArgs(
 const heldServiceFlags = new Map([
   ["undercurrent", "undercurrent-delivery"],
   ["flag-service", "flag-service"],
+  ["lanes", "lanes-delivery"],
 ]);
 
 function isDelivered(

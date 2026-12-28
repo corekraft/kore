@@ -118,6 +118,17 @@ test("refuses a secret that the scan finds, and removes the worktree it added", 
   expect(git.calls.at(-1)).toEqual(worktreeRemove());
 });
 
+test("refuses a written file that holds an ignore mark before the scan, in one sentence, and removes the worktree it added", async () => {
+  const git = new FakeGit();
+  await expect(
+    unpackFiles([{ path: "docs/x.md", text: "note trufflehog:ignore\n" }], git),
+  ).rejects.toThrow(
+    /^Written file number 1 of the result holds an ignore mark, and the scan reads every line of each written file, so the result was not unpacked; .*\.$/u,
+  );
+  expect(git.calls.at(-1)).toEqual(worktreeRemove());
+  expect(git.calls.some((call) => call.includes("trufflehog"))).toBe(false);
+});
+
 test("refuses when the secret scan cannot run, says how to install it, and removes the worktree", async () => {
   const git = new FakeGit();
   git.scanFails = true;

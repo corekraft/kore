@@ -8,7 +8,6 @@ interface FlagServiceRecord {
     organization?: unknown;
     environments?: unknown;
     components?: Record<string, unknown>;
-    databases?: Record<string, unknown>[];
   };
 }
 
@@ -41,32 +40,7 @@ test("the flag service record names no frontend component", async () => {
   expect(Object.keys(spec.components ?? {})).not.toContain("frontend");
 });
 
-test("the flag service record holds one database claim", async () => {
+test("the flag service record holds no database claim", async () => {
   const { spec } = await flagServiceRecord();
-  expect(spec.databases).toHaveLength(1);
-});
-
-test("the flag service record names its database claim flag-service-db", async () => {
-  const { spec } = await flagServiceRecord();
-  expect(spec.databases?.[0]?.["name"]).toBe("flag-service-db");
-});
-
-test("the flag service record gives its database claim version 18", async () => {
-  const { spec } = await flagServiceRecord();
-  expect(spec.databases?.[0]?.["version"]).toBe(18);
-});
-
-test("the flag service record gives its database claim a 1Gi size", async () => {
-  const { spec } = await flagServiceRecord();
-  expect(spec.databases?.[0]?.["size"]).toBe("1Gi");
-});
-
-test("the flag service record keeps the data of its database claim when the workload goes", async () => {
-  const { spec } = await flagServiceRecord();
-  expect(spec.databases?.[0]?.["retentionPolicy"]).toBe("Retain");
-});
-
-test("the flag service record turns backup off on its database claim", async () => {
-  const { spec } = await flagServiceRecord();
-  expect(spec.databases?.[0]?.["backup"]).toBe(false);
+  expect(spec).not.toHaveProperty("databases");
 });

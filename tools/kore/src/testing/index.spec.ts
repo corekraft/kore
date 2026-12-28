@@ -21,6 +21,7 @@ const FORWARDS: Record<string, readonly string[]> = {
     "repositoryTrustingRelease",
     "writeReleaseLock",
   ],
+  "./app-image-signer.fixtures.js": ["fakeSigner", "identitiesChecked"],
   "./k3d-cluster.fixtures.js": [
     "fakeRunner",
     "fast",

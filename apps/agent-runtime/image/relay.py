@@ -34,6 +34,7 @@ BODY_LIMIT = 65536
 FULL_DISK = (errno.ENOSPC, errno.EDQUOT, errno.EROFS)
 WORK_LIMIT = 32 * 1024 * 1024
 WORK_PATH = re.compile(r"/work/([1-9][0-9]{0,9})")
+WORK_CLOSE_PATH = re.compile(r"/work/([1-9][0-9]{0,9})/close")
 OUTPUT_LIMIT = 512 * 1024
 CONNECTIONS = 16
 DRAIN_SECONDS = 2
@@ -96,6 +97,9 @@ class Relay(BaseHTTPRequestHandler):
         self.close_connection = True
 
     def do_POST(self):
+        close = WORK_CLOSE_PATH.fullmatch(self.path)
+        if close is not None:
+            return self.close_work(int(close[1]))
         size = length(self.headers.get("Content-Length") or "0", BODY_LIMIT)
         if size is None:
             return self.refuse(413, "Send a Content-Length from 0 to %d bytes." % BODY_LIMIT)
@@ -174,6 +178,17 @@ class Relay(BaseHTTPRequestHandler):
         if found is None:
             return self.refuse(404, "The relay holds no work of run number %d. Start it with PUT /work/%d." % (number, number))
         self.answer(200, found)
+
+    def close_work(self, number):
+        try:
+            said = self.work.close(number)
+        except work.Replaced as refused:
+            return self.refuse(404, str(refused))
+        except work.Damaged as damaged:
+            return self.refuse(500, str(damaged))
+        except Exception as defect:
+            return self.refuse_for_a_defect(defect)
+        self.answer(200, said)
 
     def refuse_for_a_defect(self, defect):
         traceback.print_exc()

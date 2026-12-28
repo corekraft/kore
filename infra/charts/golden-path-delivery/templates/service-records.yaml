@@ -14,27 +14,30 @@ spec:
     directory:
       recurse: false
       include: "*.json"
-{{- if and (not .Values.undercurrentDelivery) (not .Values.flagServiceDelivery) }}
-      exclude: "{*.release.json,undercurrent.json,flag-service.json}"
-{{- else if not .Values.undercurrentDelivery }}
-      exclude: "{*.release.json,undercurrent.json}"
-{{- else if not .Values.flagServiceDelivery }}
-      exclude: "{*.release.json,flag-service.json}"
-{{- else }}
-      exclude: "*.release.json"
-{{- end }}
 {{- else }}
     path: {{ .Values.recordsPath | quote }}
     directory:
       recurse: false
       include: "*.yaml"
-{{- if and (not .Values.undercurrentDelivery) (not .Values.flagServiceDelivery) }}
-      exclude: "{undercurrent.yaml,flag-service.yaml}"
-{{- else if not .Values.undercurrentDelivery }}
-      exclude: "undercurrent.yaml"
-{{- else if not .Values.flagServiceDelivery }}
-      exclude: "flag-service.yaml"
 {{- end }}
+{{- $held := .Values.heldServices | default list }}
+{{- if not .Values.undercurrentDelivery }}
+{{- $held = append $held "undercurrent" }}
+{{- end }}
+{{- if not .Values.flagServiceDelivery }}
+{{- $held = append $held "flag-service" }}
+{{- end }}
+{{- $suffix := ".yaml" }}
+{{- $patterns := list }}
+{{- if .Values.suborgTenancy }}
+{{- $suffix = ".json" }}
+{{- $patterns = list "*.release.json" }}
+{{- end }}
+{{- range $held }}
+{{- $patterns = append $patterns (printf "%s%s" . $suffix) }}
+{{- end }}
+{{- if $patterns }}
+      exclude: {{ if eq (len $patterns) 1 }}{{ index $patterns 0 | quote }}{{ else }}{{ printf "{%s}" (join "," $patterns) | quote }}{{ end }}
 {{- end }}
   destination:
     server: https://kubernetes.default.svc
@@ -42,4 +45,41 @@ spec:
     automated:
       prune: false
       selfHeal: true
+{{- if .Values.environmentRecordsPath }}
+{{- $stageHeld := .Values.heldServices | default list }}
+{{- if not .Values.undercurrentDelivery }}
+{{- $stageHeld = append $stageHeld "undercurrent" }}
+{{- end }}
+{{- if not .Values.flagServiceDelivery }}
+{{- $stageHeld = append $stageHeld "flag-service" }}
+{{- end }}
+{{- $stageExclude := list }}
+{{- range $stageHeld }}
+{{- $stageExclude = append $stageExclude (printf "%s.yaml" .) }}
+{{- end }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: environment-service-records
+  namespace: {{ .Values.namespace }}
+spec:
+  project: {{ .Values.project | quote }}
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.revision | quote }}
+    path: {{ .Values.environmentRecordsPath | quote }}
+    directory:
+      recurse: false
+      include: "*.yaml"
+{{- if $stageExclude }}
+      exclude: {{ if eq (len $stageExclude) 1 }}{{ index $stageExclude 0 | quote }}{{ else }}{{ printf "{%s}" (join "," $stageExclude) | quote }}{{ end }}
+{{- end }}
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+{{- end }}
 {{- end }}

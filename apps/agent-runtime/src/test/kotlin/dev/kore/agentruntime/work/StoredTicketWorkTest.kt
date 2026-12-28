@@ -97,6 +97,8 @@ class StoredTicketWorkTest {
             readFailure?.let { throw it }
             return readState
         }
+
+        override fun close(sandbox: String, run: Int) {}
     }
 
     @Test
@@ -627,6 +629,16 @@ class StoredTicketWorkTest {
     }
 
     @Test
+    fun `a close with the flag on refuses an ended path outside the section Files with RESULT_PATH and closes the ticket`() {
+        namedWork(namedBody).call("sb", 1, files = true)
+        relay.readState = RelayState.Ended(listOf(WrittenFile("apps/web/src/y.kt", "100644", "text".toByteArray())))
+        assertEquals(
+            WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/web/src/y.kt"),
+            namedWork(namedBody).close("sb", 1, files = true),
+        )
+    }
+
+    @Test
     fun `a further ticket is refused with WorkBusy while the ticket before runs`() {
         work().call("sb", 1234)
         assertThrows<WorkBusy> { work().call("sb", 5678, furtherTickets = true) }
@@ -699,5 +711,91 @@ class StoredTicketWorkTest {
         assertThrows<WorkTicketTaken> { furtherWork().call("sb", 1234, furtherTickets = true) }
         assertEquals(WorkState.CHECKED, furtherWork().call("sb", 5678).state)
         assertEquals(listOf(1, 2), runs.starts.map { it.first })
+    }
+
+    @Test
+    fun `closes a failed ticket, and a repeat of the close answers the same state and code, even after a restart`() {
+        runs.changes = emptyList()
+        assertEquals(WorkStatus(1234, WorkState.FAILED, "WORK_EMPTY", null), furtherWork().call("sb", 1234))
+        assertEquals(WorkStatus(1234, WorkState.FAILED, "WORK_EMPTY", null), furtherWork().close("sb", 1234))
+        assertEquals(WorkStatus(1234, WorkState.FAILED, "WORK_EMPTY", null), furtherWork().close("sb", 1234))
+        assertEquals(emptyList<Int>(), runs.closes)
+    }
+
+    @Test
+    fun `a further ticket starts run two after a close, and a late give of the closed ticket is refused with WorkTicketTaken`() {
+        runs.changes = emptyList()
+        furtherWork().call("sb", 1234)
+        furtherWork().close("sb", 1234)
+        runs.changes = listOf(doc("docs/next.md", "second"))
+        assertEquals(WorkState.CHECKED, furtherWork().call("sb", 5678, furtherTickets = true).state)
+        assertThrows<WorkTicketTaken> { furtherWork().call("sb", 1234, furtherTickets = true) }
+        assertEquals(listOf(1, 2), runs.starts.map { it.first })
+    }
+
+    @Test
+    fun `refuses to close a running ticket with WorkRuns and closes nothing`() {
+        runs.holds = RelayState.Working
+        furtherWork().call("sb", 1234)
+        assertThrows<WorkRuns> { furtherWork().close("sb", 1234) }
+        assertEquals(emptyList<Int>(), runs.closes)
+    }
+
+    @Test
+    fun `refuses to close a checked result that nobody took with WorkResultUntaken`() {
+        runs.changes = listOf(doc())
+        furtherWork().call("sb", 1234)
+        assertThrows<WorkResultUntaken> { furtherWork().close("sb", 1234) }
+    }
+
+    @Test
+    fun `closes a waiting ticket after the relay closes its run, and keeps its state`() {
+        runs.holds = RelayState.Waiting
+        furtherWork().call("sb", 1234)
+        assertEquals(WorkStatus(1234, WorkState.WAITING, null, null), furtherWork().close("sb", 1234))
+        assertEquals(listOf(1), runs.closes)
+    }
+
+    @Test
+    fun `refuses to close a ticket whose result holds a secret with SecretInResult`() {
+        val token = "gh" + "p_" + "A1b2".repeat(9)
+        runs.changes = listOf(doc("docs/note.md", "token $token"))
+        furtherWork().call("sb", 1234)
+        assertThrows<SecretInResult> { furtherWork().close("sb", 1234) }
+        assertEquals(emptyList<Int>(), runs.closes)
+    }
+
+    @Test
+    fun `a close that reads a secret in the result refuses it with SecretInResult, closes nothing, and answers the same on a second send`() {
+        val token = "gh" + "p_" + "A1b2".repeat(9)
+        runs.holds = RelayState.Working
+        furtherWork().call("sb", 1234)
+        runs.holds = RelayState.Ended(listOf(doc("docs/note.md", "token $token")))
+        assertThrows<SecretInResult> { furtherWork().close("sb", 1234) }
+        assertThrows<SecretInResult> { furtherWork().close("sb", 1234) }
+        assertEquals(emptyList<Int>(), runs.closes)
+    }
+
+    @Test
+    fun `refuses to close a ticket whose checked result was taken with WorkResultTaken, and closes nothing`() {
+        runs.changes = listOf(doc())
+        furtherWork().call("sb", 1234)
+        furtherWork().resultBytes("sb")
+        assertThrows<WorkResultTaken> { furtherWork().close("sb", 1234) }
+        assertEquals(emptyList<Int>(), runs.closes)
+    }
+
+    @Test
+    fun `refuses to close with WorkRecordUnreadable when the work record cannot be read`() {
+        Files.createDirectories(volume.resolve("work/sb"))
+        Files.writeString(file("work.json"), "{not json")
+        assertThrows<WorkRecordUnreadable> { work().close("sb", 1234) }
+    }
+
+    @Test
+    fun `refuses to close a ticket that is not the ticket of the work with WorkOtherTicket`() {
+        runs.changes = emptyList()
+        furtherWork().call("sb", 1234)
+        assertThrows<WorkOtherTicket> { furtherWork().close("sb", 9999) }
     }
 }

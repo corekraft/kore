@@ -54,7 +54,10 @@
     },
   "features":
     {
+      "environment-records-stage": false,
       "agent-runtime-images": false,
+      "secret-reference-kind": false,
+      "egress-credential-provider": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
@@ -76,6 +79,7 @@
       "agent-substrate": true,
       "agent-runtime-operator-client": true,
       "agent-runtime-owner-client": true,
+      "lanes-token-scopes": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,

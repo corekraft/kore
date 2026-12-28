@@ -177,33 +177,25 @@ test.each([
   expect(appliedTo()).toEqual([namespace]);
 });
 
-test("keeps the undercurrent record only while undercurrent delivery is on, because its namespace is never created otherwise", async () => {
-  serves(record("undercurrent", "kore"));
-  await applyGoldenPathPullSecrets(
-    delivering({ "app-delivery": true }, { undercurrentDelivery: false }),
-    fakeRunner().runner,
-  );
-  expect(appliedTo()).toEqual([]);
-  await applyGoldenPathPullSecrets(
-    delivering({ "app-delivery": true }, { undercurrentDelivery: true }),
-    fakeRunner().runner,
-  );
-  expect(appliedTo()).toEqual(["undercurrent--local"]);
-});
-
-test("keeps the flag-service record only while flagServiceDelivery is on, because its namespace is never created otherwise", async () => {
-  serves(record("flag-service", "kore"));
-  await applyGoldenPathPullSecrets(
-    delivering({ "app-delivery": true }, { flagServiceDelivery: false }),
-    fakeRunner().runner,
-  );
-  expect(appliedTo()).toEqual([]);
-  await applyGoldenPathPullSecrets(
-    delivering({ "app-delivery": true }, { flagServiceDelivery: true }),
-    fakeRunner().runner,
-  );
-  expect(appliedTo()).toEqual(["flag-service--local"]);
-});
+test.each([
+  ["undercurrent", "undercurrentDelivery"],
+  ["flag-service", "flagServiceDelivery"],
+])(
+  "keeps the %s record only while %s is on, because its namespace is never created otherwise",
+  async (service, flag) => {
+    serves(record(service, "kore"));
+    await applyGoldenPathPullSecrets(
+      delivering({ "app-delivery": true }, { [flag]: false }),
+      fakeRunner().runner,
+    );
+    expect(appliedTo()).toEqual([]);
+    await applyGoldenPathPullSecrets(
+      delivering({ "app-delivery": true }, { [flag]: true }),
+      fakeRunner().runner,
+    );
+    expect(appliedTo()).toEqual([`${service}--local`]);
+  },
+);
 
 test("drops the undercurrent record when undercurrentDelivery is unset on the golden values", async () => {
   serves(record("undercurrent", "kore"));
@@ -212,6 +204,24 @@ test("drops the undercurrent record when undercurrentDelivery is unset on the go
     fakeRunner().runner,
   );
   expect(appliedTo()).toEqual([]);
+});
+
+test("keeps a held lanes record out of the namespace wait, because its namespace is never created while lanes-delivery is off", async () => {
+  serves(record("lanes", "platform"));
+  await applyGoldenPathPullSecrets(
+    delivering({ "app-delivery": true }, { heldServices: ["lanes"] }),
+    fakeRunner().runner,
+  );
+  expect(appliedTo()).toEqual([]);
+});
+
+test("waits for the lanes record namespace when lanes is not held, so a delivered record still gets its pull secret", async () => {
+  serves(record("lanes", "platform"));
+  await applyGoldenPathPullSecrets(
+    delivering({ "app-delivery": true }, {}),
+    fakeRunner().runner,
+  );
+  expect(appliedTo()).not.toEqual([]);
 });
 
 test("does nothing when the Argo CD delivery is off, even with app-delivery on, so it calls no kubectl", async () => {

@@ -231,6 +231,7 @@
       },
       {
         "name": "argocd",
+        "displayName": "Delivery (Argo CD)",
         "phase": "core",
         "namespace": "argocd",
         "kind": "helm",
@@ -622,6 +623,25 @@
         "readiness": ["deployment/canary-log-reader"]
       },
       {
+        "name": "kore-signin-test-user",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "kore-signin-test",
+        "kind": "local-chart",
+        "chart": "infra/charts/signin-test-user",
+        "version": "local",
+        "featureFlag": "signin-test-user-proof",
+        "values": ["infra/environments/common/values/signin-test-user.yaml"],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/signin-test-user.yaml": "signin-test-user-proof"
+          },
+        "ownsCRDs": [],
+        "dependencies": ["gatekeeper", "crossplane", "keycloak-provider"],
+        "timeout": "5m",
+        "readiness": ["configmap/signin-check-user"]
+      },
+      {
         "name": "kore-agent-sandbox-runtime-classes",
         "phase": "configuration",
         "owner": "argocd",
@@ -706,6 +726,7 @@
       },
       {
         "name": "grafana",
+        "displayName": "Dashboards (Grafana)",
         "phase": "observability",
         "namespace": "observability",
         "kind": "helm",
@@ -933,6 +954,7 @@
       },
       {
         "name": "kore-platform-keycloak",
+        "displayName": "Identity (Keycloak)",
         "phase": "configuration",
         "namespace": "keycloak",
         "kind": "local-chart",
@@ -997,6 +1019,7 @@
       },
       {
         "name": "kore-platform-backstage",
+        "displayName": "Backstage",
         "phase": "configuration",
         "namespace": "backstage",
         "kind": "local-chart",
@@ -1360,6 +1383,7 @@
       },
       {
         "name": "openbao",
+        "displayName": "Secrets store (OpenBao)",
         "phase": "configuration",
         "namespace": "openbao",
         "kind": "helm",
@@ -1451,6 +1475,10 @@
             "clusterimagepolicy.policy.sigstore.dev/kore-template-images": "golden-path-template-admission",
             "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime": "agent-runtime-service",
             "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime-mirror": "agent-runtime-service"
+          },
+        "readinessOffFlags":
+          {
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime-mirror": "local-app-admission"
           }
       },
       {
@@ -1468,6 +1496,7 @@
       },
       {
         "name": "kore-agent-runtime",
+        "displayName": "Agent runtime",
         "phase": "configuration",
         "namespace": "agent-runtime--nonprod",
         "kind": "local-chart",

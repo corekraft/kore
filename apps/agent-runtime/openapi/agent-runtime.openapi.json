@@ -94,7 +94,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
-            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again.",
+            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again. FILES_NOT_WRITTEN: a file of the start with work is not written, and the message names the file. detail.id names the agent sandbox. If retry is true, the agent sandbox is ended, and the start may be sent again with a new Idempotency-Key. If retry is false, the agent sandbox is kept: stop it with DELETE /api/v1/agent-sandboxes/{id}, then send the start again with a new Idempotency-Key.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -287,7 +287,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
-            "description": "ACTION_FAILED: the sandbox cluster did not do the call. The service log names the cause. The field retry of the answer tells if the call may be sent again.",
+            "description": "ACTION_FAILED: the sandbox cluster did not do the call. The service log names the cause. The field retry of the answer tells if the call may be sent again. SANDBOX_NOT_LISTENING: the agent sandbox is RUNNING at the runVersion of the answer, but it takes no connection yet. If retry is true, read runVersion with get, then send a resume with a new requestId and that runVersion. If retry is false, do not send the resume again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -424,6 +424,82 @@
           },
           "503": {
             "description": "WORK_OWNER: the service has no owner login, so it refuses the ticket of a person. The file owner-login of the ConfigMap agent-runtime-person names the owner; set it, then restart the service. KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/agent-sandboxes/{id}/work/close": {
+      "post": {
+        "operationId": "closeTicketOfAgentSandbox",
+        "summary": "Close a ticket of a held marked agent sandbox that does not run, so that the sandbox takes the next ticket. Only the person to whom the agent sandbox belongs may. Needs the flag agent-runtime.ticket-work-repeat.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["ticket"],
+                "additionalProperties": false,
+                "properties": { "ticket": { "type": "integer", "minimum": 1 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The state of the closed ticket, with its code and digest: failed, refused or waiting. A repeat of the close answers the same state and code.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ticket", "state", "code", "digest"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "ticket": { "type": "integer" },
+                    "state": { "type": "string", "enum": ["working", "waiting", "checked", "refused", "failed"] },
+                    "code": { "type": ["string", "null"] },
+                    "digest": { "type": ["string", "null"] }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "FIELD_INVALID: the body holds another field, or ticket is not a positive whole number.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the agent sandbox has no mark. NOT_THE_HOLDER: the caller does not hold the agent sandbox.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "404": {
+            "description": "WORK_OFF: the flag agent-runtime.ticket-work is off or cannot be read. WORK_CLOSE_OFF: the flag agent-runtime.ticket-work-repeat is off, so nothing is closed. WORK_OTHER_TICKET: the ticket is not the one that the work of the agent sandbox holds. WORK_NOT_STARTED: no ticket was started in the agent sandbox. SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "WORK_RUNS: the ticket still runs, so nothing is closed. WORK_RESULT_UNTAKEN: the checked result of the ticket is not taken yet. WORK_TAKEN: the result of the ticket was already taken. WORK_SECRET: a secret is in the result, so no ticket is closed or given. WORK_SANDBOX: the agent sandbox takes no ticket work now.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox ended because it expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "500": {
+            "description": "WORK_RECORD: the work record is corrupted, and retry is false. The owner of agent-runtime must repair or remove it.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "WORK_RELAY: the relay did not close the run, so nothing is closed. Send the same call again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -587,6 +663,17 @@
             "type": "boolean",
             "default": false,
             "description": "Marks the agent sandbox for sign-in. No call removes the mark, and the service does not suspend a marked agent sandbox."
+          },
+          "work": {
+            "type": "object",
+            "description": "Needs the flag agent-runtime.start-with-work on, and signIn false. The service reads the ticket, then writes three files into the new agent sandbox: ~/start/ticket.md (the title and the body of the ticket), ~/start/brief.md and ~/start/state.md. A caller reads them with POST .../commands. A repeat of the start with the same Idempotency-Key gives the same agent sandbox and writes no file again. The text of the brief and the state is not logged, and no secret may be in it.",
+            "required": ["ticket", "brief"],
+            "additionalProperties": false,
+            "properties": {
+              "ticket": { "type": "integer", "minimum": 1, "maximum": 2147483647, "description": "The number of the ticket. Its title and body are written to ~/start/ticket.md." },
+              "brief": { "type": "string", "description": "The text of the brief, at most 32768 bytes in UTF-8, written to ~/start/brief.md." },
+              "state": { "type": "string", "description": "The state of an earlier work, at most 32768 bytes in UTF-8, written to ~/start/state.md. Leave it out to write an empty file." }
+            }
           },
           "preset": { "type": "string", "description": "The name of a tested shape: writer-4gi. Send preset or shape, not both." },
           "shape": { "$ref": "#/components/schemas/WorkloadShape", "description": "Send preset or shape, not both." },

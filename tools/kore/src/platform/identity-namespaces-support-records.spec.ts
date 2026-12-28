@@ -6,6 +6,7 @@ import {
   notCheckedYet,
   readApplications,
   readServiceRecords,
+  type GoldenPathRecord,
 } from "./identity-namespaces-support.js";
 import {
   readEnvironmentFolders,
@@ -20,14 +21,26 @@ const reference = {
 };
 
 let real: Repository;
+let records: GoldenPathRecord[];
+let applications: string[];
+const sharedRepositories = new Map<string, Promise<Repository>>();
+
+function loadEnvironmentOnce(name: string): Promise<Repository> {
+  let repository = sharedRepositories.get(name);
+  if (repository === undefined) {
+    repository = loadRepository(name);
+    sharedRepositories.set(name, repository);
+  }
+  return repository;
+}
 
 beforeAll(async () => {
-  real = await loadRepository("local");
+  real = await loadEnvironmentOnce("local");
+  records = await readServiceRecords(real.root, real.environment.name);
+  applications = await readApplications(real.root);
 });
 
 test("the real records of infra/services are read by their metadata names", async () => {
-  const records = await readServiceRecords(real.root);
-
   expect(records.map(({ name }) => name)).toEqual([
     "delivery-probe",
     "flag-service",
@@ -36,12 +49,53 @@ test("the real records of infra/services are read by their metadata names", asyn
   ]);
 });
 
-test("the flag service record is left out of each environment folder while flag-service is off, so it needs no folder under apps/", async () => {
-  const records = await readServiceRecords(real.root);
-  const applications = await readApplications(real.root);
+test("the real local environment declares the reference and undercurrent namespaces, and names the apps with none", async () => {
+  const result = declaredApplicationNamespaces(
+    real,
+    applications,
+    reference,
+    records,
+  );
 
+  expect(result.declared.map(({ namespace }) => namespace)).toEqual([
+    "reference",
+    "undercurrent--local",
+  ]);
+  expect(result.undeclared).toEqual([
+    "agent-runtime",
+    "credential-provider",
+    "flagger",
+    "grants",
+    "lanes",
+    "secrets-api",
+  ]);
+  expect(result.failures).toEqual([]);
+});
+
+test("every real record is checked or in the list of records not checked yet, in each environment folder that has an environment.yaml", async () => {
+  for (const name of await readEnvironmentFolders(real.root)) {
+    const loaded = await loadEnvironmentOnce(name);
+    const { excludedServices = [] } = await excludedServiceValues(
+      loaded,
+      workingTreeGit(real.root),
+      "HEAD",
+    );
+    expect(
+      declaredApplicationNamespaces(
+        loaded,
+        applications,
+        reference,
+        records,
+        excludedServices,
+      ).failures,
+      `environment ${name}`,
+    ).toEqual([]);
+  }
+});
+
+test("the flag service record is left out of each environment folder while flag-service is off, so it needs no folder under apps/", async () => {
   for (const environment of await readEnvironmentFolders(real.root)) {
-    const loaded = await loadRepository(environment);
+    const loaded = await loadEnvironmentOnce(environment);
     const { excludedServices = [] } = await excludedServiceValues(
       loaded,
       workingTreeGit(real.root),
@@ -58,52 +112,6 @@ test("the flag service record is left out of each environment folder while flag-
       leftOut.map(({ name }) => name),
       `environment ${environment}`,
     ).toContain("flag-service");
-  }
-});
-
-test("the real local environment declares the reference and undercurrent namespaces, and names the apps with none", async () => {
-  const result = declaredApplicationNamespaces(
-    real,
-    await readApplications(real.root),
-    reference,
-    await readServiceRecords(real.root),
-  );
-
-  expect(result.declared.map(({ namespace }) => namespace)).toEqual([
-    "reference",
-    "undercurrent--local",
-  ]);
-  expect(result.undeclared).toEqual([
-    "agent-runtime",
-    "credential-provider",
-    "flagger",
-    "grants",
-    "lanes",
-  ]);
-  expect(result.failures).toEqual([]);
-});
-
-test("every real record is checked or in the list of records not checked yet, in each environment folder that has an environment.yaml", async () => {
-  const records = await readServiceRecords(real.root);
-  const applications = await readApplications(real.root);
-
-  for (const name of await readEnvironmentFolders(real.root)) {
-    const loaded = await loadRepository(name);
-    const { excludedServices = [] } = await excludedServiceValues(
-      loaded,
-      workingTreeGit(real.root),
-      "HEAD",
-    );
-    expect(
-      declaredApplicationNamespaces(
-        loaded,
-        applications,
-        reference,
-        records,
-        excludedServices,
-      ).failures,
-      `environment ${name}`,
-    ).toEqual([]);
   }
 });
 

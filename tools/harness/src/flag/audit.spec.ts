@@ -20,7 +20,7 @@ vi.mock("./proof-names-switch.js");
 vi.mock("./read-overlays.js");
 vi.mock("./proof.js");
 vi.mock("./clearance.js");
-vi.mock("./measurement.js", () => ({ measuringRule: async () => () => false }));
+vi.mock("./measurement.js", () => ({ proofMeasuringRule: () => () => false }));
 
 const BASE = "/repo";
 const fs: FileSystem = fakeFileSystem();

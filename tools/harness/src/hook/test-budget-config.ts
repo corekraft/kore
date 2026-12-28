@@ -51,12 +51,14 @@ export function budgetReporters(
   outputFile: string,
   defaults: readonly ReporterEntry[],
   workers: number,
+  shard?: UnitShard,
 ) {
   return [
     ...defaults,
     new BudgetReporter({
       outputFile,
       workers,
+      ...(shard === undefined ? {} : { shard }),
       write: (path, text) => {
         mkdirSync(dirname(path), { recursive: true });
         writeFileSync(path, text);

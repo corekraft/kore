@@ -9,6 +9,12 @@ import {
 } from "../judge/index.js";
 import { signedBody } from "../sender/index.js";
 import { judgeConflictRefusal } from "./spawn-judge-conflict.js";
+import {
+  type Done,
+  deps,
+  postsOf,
+  viewOf,
+} from "./spawn-judge-conflict-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
@@ -24,41 +30,6 @@ vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   signedBody: vi.fn(),
 }));
-
-const HEAD = "abc1234def5678";
-
-interface Done {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-function deps(view: string) {
-  return {
-    env: {} as Record<string, string | undefined>,
-    root: vi.fn(() => Promise.resolve("/main")),
-    runner: {
-      run: vi.fn(
-        (_command: string, _args: string[], _options: { cwd: string }) =>
-          Promise.resolve<Done>({ code: 0, stdout: view, stderr: "gh broke" }),
-      ),
-    },
-    stderr: vi.fn<(text: string) => void>(),
-    fs: {} as never,
-    clock: { now: () => new Date(0), sleep: () => Promise.resolve() },
-    ids: {} as never,
-  };
-}
-
-function viewOf(mergeable: string): string {
-  return JSON.stringify({ headRefOid: HEAD, mergeable, comments: [] });
-}
-
-function postsOf(d: ReturnType<typeof deps>): unknown[][] {
-  return d.runner.run.mock.calls.filter(
-    ([, args]) => args[0] === "pr" && args[1] === "comment",
-  );
-}
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -12,6 +12,10 @@ import {
 import { checkSnapshot } from "./snapshot-check.js";
 import { fixOfRule } from "./text-rules.js";
 import type { MandateRow } from "./mandates.js";
+import {
+  PLATFORM_ENVIRONMENT,
+  type PlatformService,
+} from "./platform-services.js";
 import { UNDERCURRENT_SERVICE, type UptimeField } from "./uptime-publish.js";
 
 export interface SnapshotInput {
@@ -19,13 +23,25 @@ export interface SnapshotInput {
   plans: PlanBlockInput[];
   uptime?: { environment: string; field: UptimeField } | undefined;
   mandates?: MandateRow[] | undefined;
+  platformServices?: readonly PlatformService[] | undefined;
+  platformLine?: string | undefined;
   onLeftOut?: ((notice: string) => void) | undefined;
+}
+
+export interface FeatureSnapshot {
+  name: string;
+  group: null;
+  cells: Record<string, { cell: "off"; since: null; reason: null }>;
+  asOf: string;
+  subjectKey: string;
+  lastChange: null;
+  aliases: never[];
 }
 
 export interface ServiceSnapshot {
   name: string;
   ideas: never[];
-  features: never[];
+  features: FeatureSnapshot[];
   uptime: Record<string, UptimeField>;
 }
 
@@ -40,8 +56,11 @@ export interface CockpitSnapshot {
 }
 
 export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
-  const services = input.plans.map(({ service }) => service);
-  if (input.uptime !== undefined && !services.includes(UNDERCURRENT_SERVICE)) {
+  const planServices = input.plans.map(({ service }) => service);
+  if (
+    input.uptime !== undefined &&
+    !planServices.includes(UNDERCURRENT_SERVICE)
+  ) {
     throw new SnapshotRefusal(
       [],
       [
@@ -57,15 +76,23 @@ export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
     plans: input.plans.map((plan) =>
       withOwnLinks(withStepAliases(planBlockOf(plan)), input.onLeftOut),
     ),
-    services: services.map((name) => ({
-      name,
-      ideas: [],
-      features: [],
-      uptime:
-        name === UNDERCURRENT_SERVICE && input.uptime !== undefined
-          ? { [input.uptime.environment]: input.uptime.field }
-          : {},
-    })),
+    services: [
+      ...planServices.map((name) => ({
+        name,
+        ideas: [],
+        features: [],
+        uptime:
+          name === UNDERCURRENT_SERVICE && input.uptime !== undefined
+            ? { [input.uptime.environment]: input.uptime.field }
+            : {},
+      })),
+      ...(input.platformLine === undefined
+        ? []
+        : [{ name: input.platformLine, ideas: [], features: [], uptime: {} }]),
+      ...inCardOrder(
+        notPlanned(input.platformServices ?? [], planServices),
+      ).map((service) => platformEntryOf(service, input.observedAt)),
+    ],
     changes: [],
     ...(input.mandates === undefined ? {} : { mandates: input.mandates }),
   };
@@ -78,6 +105,68 @@ export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
     throw new SnapshotRefusal([], problems, new Map());
   }
   return snapshot;
+}
+
+function notPlanned(
+  platform: readonly PlatformService[],
+  planned: readonly string[],
+): PlatformService[] {
+  const seen = new Set(planned);
+  return platform.filter(({ name }) => {
+    if (seen.has(name)) {
+      return false;
+    }
+    seen.add(name);
+    return true;
+  });
+}
+
+function inCardOrder(services: PlatformService[]): PlatformService[] {
+  return [
+    ...services.filter(({ label, name }) => label !== name),
+    ...services.filter(({ label, name }) => label === name),
+  ];
+}
+
+function platformEntryOf(
+  { name, label, offFlag }: PlatformService,
+  asOf: string,
+): ServiceSnapshot {
+  return {
+    name: label,
+    ideas: [],
+    features: offFlag === undefined ? [] : [offFeatureOf(name, offFlag, asOf)],
+    uptime: { [PLATFORM_ENVIRONMENT]: unknownUptimeOf(asOf) },
+  };
+}
+
+function offFeatureOf(
+  component: string,
+  flag: string,
+  asOf: string,
+): FeatureSnapshot {
+  return {
+    name: flag,
+    group: null,
+    cells: {
+      [PLATFORM_ENVIRONMENT]: { cell: "off", since: null, reason: null },
+    },
+    asOf,
+    subjectKey: `${component}:flag:${flag}`,
+    lastChange: null,
+    aliases: [],
+  };
+}
+
+function unknownUptimeOf(asOf: string): UptimeField {
+  return {
+    state: "unknown",
+    lastRecord: null,
+    strip: [],
+    worstDay: null,
+    deploys: null,
+    asOf,
+  };
 }
 
 export function brokenRuleLinesOf(

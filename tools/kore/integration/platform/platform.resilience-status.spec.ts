@@ -139,6 +139,7 @@ test("the same status run is fully ready once the controller is back", async () 
       "kore-pvc-ownership-templates",
       "kore-pvc-ownership",
       "kore-service-observability",
+      "kore-signin-test-user",
       "kore-workload-defaults-templates",
       "kore-workload-defaults",
       "external-dns",

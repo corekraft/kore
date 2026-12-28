@@ -3,6 +3,7 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.Refusal
 import dev.kore.agentruntime.grpcCodeOf
 import dev.kore.agentruntime.sandbox.ActorFault
+import dev.kore.agentruntime.sandbox.ActorNotListening
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.CommandResult
@@ -11,6 +12,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxFiles
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxRecord
@@ -40,6 +42,8 @@ fun interface ActorChannel {
     fun install(actor: String, command: String): CommandResult = run(actor, command)
 
     fun awaitListening(actor: String) {}
+
+    fun awaitResumed(actor: String) {}
 
     fun terminal(
         actor: String,
@@ -90,6 +94,7 @@ class SubstrateSandboxCluster(
     private val settings: AgentRuntimeSettings.Substrate,
     private val records: SandboxRecordFiles,
     private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
+    private val resumeWaits: () -> Boolean = { false },
 ) : SandboxCluster, SandboxActions {
     private val log = LoggerFactory.getLogger(SubstrateSandboxCluster::class.java)
 
@@ -110,6 +115,21 @@ class SubstrateSandboxCluster(
     override fun resume(id: String) {
         confine(actorOf(id))
         change("resume", "start the actor", id)
+        if (resumeWaits()) awaitAfterResume(id)
+    }
+
+    private fun awaitAfterResume(id: String) {
+        try {
+            channel.awaitResumed(actorOf(id))
+        } catch (lost: SubstrateFailed) {
+            val said = "The agent sandbox did not take a connection after its resume."
+            throw ActorNotListening(
+                "$said ${lost.message}",
+                retry = lost.retry,
+                mayHaveRun = lost.mayHaveRun,
+                withoutOutput = "$said ${lost.withoutOutput}",
+            ).apply { addSuppressed(lost) }
+        }
     }
 
     override fun run(id: String, command: String): CommandResult {
@@ -143,7 +163,10 @@ class SubstrateSandboxCluster(
     fun workRelay(): WorkRelay? =
         (channel as? RouterChannel)?.let { RouterWorkRelay(it) { id -> requirePolicy(actorOf(id)) } }
 
-    override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
+    override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =
+        create(spec, holder, startedAt, null)
+
+    override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant, files: SandboxFiles?): SandboxRecord {
         requireSupported(spec)
         val name = actorOf(spec.id)
         val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
@@ -171,6 +194,7 @@ class SubstrateSandboxCluster(
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
             install(spec.id, kept = !ours)
+            files?.let { SandboxFileWriter(spec.id, ended = ours) { command -> run(spec.id, command) }.write(it) }
             records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey), unfinished = false) }
                 ?: records.put(started)
         } catch (failure: RuntimeException) {

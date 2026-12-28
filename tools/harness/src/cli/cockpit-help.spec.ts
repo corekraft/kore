@@ -30,6 +30,17 @@ describe("publishHelp tells the truth about the network and the credential", () 
   });
 });
 
+describe("publishHelp names the platform commit and what an empty value does", () => {
+  it("says an empty value leaves the platform services out, and that the commit is read from this clone", () => {
+    expect(publishHelp.flags["platform-commit"]).toContain(
+      "An empty value leaves the platform services out.",
+    );
+    expect(publishHelp.flags["platform-commit"]).toContain(
+      "git fetch --depth=1 origin <commit>",
+    );
+  });
+});
+
 describe("the cockpit post help names no default target", () => {
   it("says a post with neither variable set is refused, and names no default target", () => {
     expect({

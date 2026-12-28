@@ -22,6 +22,13 @@ export {
   serviceRegistrationsDirectory,
   type ServiceRecord,
 } from "./service-registrations.js";
+export {
+  environmentRecordsFolder,
+  readServiceRecord,
+  recordFolderFiles,
+  serviceRecordFiles,
+  serviceRecordPaths,
+} from "./service-record-reader.js";
 export { parseRecord } from "./yaml-record.js";
 export { loadYaml } from "./yaml-package.js";
 export { probeTargetHelmArgs } from "./probe-targets.js";

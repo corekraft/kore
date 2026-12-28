@@ -4,6 +4,9 @@ import {
   enabledComponents,
   featureEnabled,
   parseRecord,
+  recordFolderFiles,
+  serviceRecordFiles,
+  serviceRegistrationsDirectory,
   suborgTenancyFlag,
   type Repository,
 } from "../config/index.js";
@@ -60,16 +63,32 @@ const flagServiceFlag = "flag-service";
 const goldenSource = (application: string): string =>
   `the golden path delivery of ${application}, from its record in infra/services`;
 
+async function serviceRecordFolderFiles(
+  root: string,
+  folder: string,
+): Promise<string[]> {
+  try {
+    return await recordFolderFiles(root, folder);
+  } catch (error) {
+    if (
+      folder !== serviceRegistrationsDirectory &&
+      (error as NodeJS.ErrnoException).code === "ENOENT"
+    ) {
+      return [];
+    }
+    throw error;
+  }
+}
+
 export async function readServiceRecords(
   root: string,
+  environment: string,
 ): Promise<GoldenPathRecord[]> {
-  const directory = join(root, "infra", "services");
-  const files = (await readdir(directory)).filter((file) =>
-    file.endsWith(".yaml"),
-  );
   const records: GoldenPathRecord[] = [];
-  for (const file of files.sort()) {
-    const relative = `infra/services/${file}`;
+  for (const relative of await serviceRecordFiles(
+    (folder) => serviceRecordFolderFiles(root, folder),
+    environment,
+  )) {
     const manifest = (await parseRecord(
       relative,
       await readFile(join(root, relative), "utf8"),

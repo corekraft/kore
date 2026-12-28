@@ -110,6 +110,19 @@ test("a lock while golden-path-app-images is off names the flag and writes nothi
   expect(checkAppMigrations).not.toHaveBeenCalled();
 });
 
+test("a lock while app-image-trust is off names the flag and writes nothing, before any subject, record or migration is read", async () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag !== "app-image-trust",
+  );
+
+  await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
+    "app-image-trust",
+  );
+  expect(trustedAppSubjects).not.toHaveBeenCalled();
+  nothingRead();
+  expect(checkAppMigrations).not.toHaveBeenCalled();
+});
+
 test("a commit that is not 40 lowercase hex, such as a tag, is refused before any record is read", async () => {
   await expect(
     lockAppImage(runner, repository, { ...request, commit: "v1.2.3" }),

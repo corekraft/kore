@@ -90,6 +90,34 @@ async function pruneStaleTags(
   }
 }
 
+function gatingFlags(repository: Repository, application: string): string[] {
+  const gate = `apps/${application}/**`;
+  return repository.flags.flags
+    .filter((entry) => entry.gates?.includes(gate) === true)
+    .map((entry) => entry.name);
+}
+
+function deploymentOrder(
+  repository: Repository,
+  applications: string[],
+): string[] {
+  const gated = (application: string) =>
+    gatingFlags(repository, application).length > 0;
+  return [
+    ...applications.filter((application) => !gated(application)),
+    ...applications.filter(gated),
+  ];
+}
+
+function skipLine(
+  repository: Repository,
+  application: string,
+  flag: string,
+): string {
+  const { name } = repository.environment;
+  return `local up skips ${application}: its feature flag ${flag} gates apps/${application}/** and is off in the ${name} environment. The flag goes on only through its activation with harness flag activate, never through a hand edit of the environment file, so ${application} builds and deploys after that activation.\n`;
+}
+
 export async function localUp(
   repository: Repository,
   runner: Runner,
@@ -111,7 +139,15 @@ export async function localUp(
   );
   await mkdir(dirname(localLockPath), { recursive: true });
   await rm(localLockPath, { force: true });
-  for (const application of Object.keys(lock.entries).sort()) {
+  const applications = Object.keys(lock.entries).sort();
+  for (const application of deploymentOrder(repository, applications)) {
+    const offFlag = gatingFlags(repository, application).find(
+      (flag) => repository.environment.features?.[flag] !== true,
+    );
+    if (offFlag !== undefined) {
+      process.stderr.write(skipLine(repository, application, offFlag));
+      continue;
+    }
     const built = await (dependencies.buildImage ?? buildAndSignLocalImage)(
       repository,
       runner,

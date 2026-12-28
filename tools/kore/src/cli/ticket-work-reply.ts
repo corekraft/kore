@@ -15,6 +15,10 @@ const resultStep =
   "The service refused the result of the ticket. Read the code, then ask the owner of agent-runtime.";
 const retryStep =
   "Run the command again. If it fails again, ask the owner of agent-runtime; the service log names the cause.";
+const closedStep =
+  "The ticket is closed, so the same agent sandbox takes a new ticket number. Run kore ticket-work <sandbox id> <new ticket number> to send the next ticket.";
+const closedTakenStep =
+  "The result of this ticket was already taken, so the ticket needs no close. Run kore ticket-work <sandbox id> <new ticket number> to send the next ticket.";
 
 const nextSteps: Record<string, string> = {
   WORK_OFF:
@@ -27,6 +31,14 @@ const nextSteps: Record<string, string> = {
     "The agent sandbox does not take this ticket. Do what the message of the service says.",
   WORK_TAKEN:
     "The result of this ticket was already taken in the agent sandbox. Run the command with a new ticket number.",
+  WORK_CLOSE_OFF:
+    "The close of a ticket is off in agent-runtime, so nothing was closed. Ask the owner of agent-runtime to turn its flag on.",
+  WORK_RUNS:
+    "The ticket still runs, so the service closes nothing. Read its state with the same ticket number, then close it once it is no longer working.",
+  WORK_RESULT_UNTAKEN:
+    "The checked result of this ticket is not taken yet, so the service closes nothing. Fetch it with GET .../work/result, then close the ticket.",
+  WORK_OTHER_TICKET:
+    "The ticket number is not the one that the work of the agent sandbox holds. Send the ticket number that the last work answer named.",
   WORK_SOURCE: `The service could not read the source of the ticket. ${retryStep}`,
   WORK_SOURCE_SIZE:
     "Do what the message of the service says. If you cannot, the owner of agent-runtime raises the limit or docs/ gets smaller.",
@@ -63,7 +75,11 @@ function textOf(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
-export function readWorkState(body: unknown, ticket: number): WorkState {
+export function readWorkState(
+  body: unknown,
+  ticket: number,
+  closed = false,
+): WorkState {
   const state = textOf(fieldOf(body, "state"));
   if (state === null) {
     throw new Error(
@@ -80,22 +96,31 @@ export function readWorkState(body: unknown, ticket: number): WorkState {
   const digest = textOf(fieldOf(body, "digest"));
   const path = textOf(fieldOf(body, "path"));
   const named = path === null ? {} : { path };
-  return code === null
-    ? { ticket, state, code, digest, ...named }
-    : { ticket, state, code, digest, ...named, next: nextStepFor(code) };
+  if (code === null) {
+    return { ticket, state, code, digest, ...named };
+  }
+  const next = closed ? closedStep : nextStepFor(code);
+  return { ticket, state, code, digest, ...named, next };
 }
 
-function stepOf(status: number, code: string | null): string {
+function stepOf(status: number, code: string | null, closed: boolean): string {
   if (status === 401) {
     return signInStep;
   }
-  return code === null ? unknownStep : nextStepFor(code);
+  if (code === null) {
+    return unknownStep;
+  }
+  return closed && code === "WORK_TAKEN" ? closedTakenStep : nextStepFor(code);
 }
 
-export function refusalFor(status: number, body: unknown): string {
+export function refusalFor(
+  status: number,
+  body: unknown,
+  closed = false,
+): string {
   const code = textOf(fieldOf(body, "code"));
   const message = textOf(fieldOf(body, "message"));
   const named = code === null ? "" : ` ${code}`;
   const said = message === null ? "" : ` The service said: ${message}`;
-  return `The service answered ${status}${named}. ${stepOf(status, code)}${said}`;
+  return `The service answered ${status}${named}. ${stepOf(status, code, closed)}${said}`;
 }

@@ -102,14 +102,16 @@ class SandboxService(
         compareFields: () -> Boolean = { false },
         canSee: (SandboxView) -> Boolean = { true },
         requireStartsOn: () -> Unit = {},
+        readFiles: () -> SandboxFiles? = { null },
     ): StartResult =
-        locked(suborgLocks, request.suborg) { startLocked(request, compareFields, canSee, requireStartsOn) }
+        locked(suborgLocks, request.suborg) { startLocked(request, compareFields, canSee, requireStartsOn, readFiles) }
 
     private fun startLocked(
         request: SandboxRequest,
         compareFields: () -> Boolean,
         canSee: (SandboxView) -> Boolean,
         requireStartsOn: () -> Unit,
+        readFiles: () -> SandboxFiles?,
     ): StartResult {
         request.requestKey?.let { refuseEnding(request.suborg, it) }
         val existing = cluster.list(request.suborg)
@@ -160,8 +162,9 @@ class SandboxService(
             services,
             signIn = request.signIn,
         )
+        val files = readFiles()
         val created = try {
-            createAdmitted(spec, request.holder)
+            createAdmitted(spec, request.holder, files)
         } catch (waiting: SandboxWaiting) {
             asked?.let { waitingMarks[it] = request.signIn }
             throw waiting
@@ -202,23 +205,24 @@ class SandboxService(
         if (ended || cluster.lost(suborg).any { it.spec.requestKey == key }) throw StartEnded()
     }
 
-    private fun createAdmitted(spec: SandboxSpec, holder: String, attempt: Int = 1): SandboxRecord {
+    private fun createAdmitted(spec: SandboxSpec, holder: String, files: SandboxFiles?, attempt: Int = 1): SandboxRecord {
         admit(spec)
         return try {
-            admission.releasingOnFailure(spec.id, cluster) { createIdentified(spec, holder) }.also { issueEnds.remove(spec.id) }
+            admission.releasingOnFailure(spec.id, cluster) { createIdentified(spec, holder, files) }.also { issueEnds.remove(spec.id) }
         } catch (refused: IdentityRefused) {
             val key = spec.requestKey
             if (admission == null || key == null || refused.code != SANDBOX_ENDED) throw refused
             val free = freeIds(spec.suborg, key)
             if (attempt >= free.size) throw IdentityRefused(refused.code, IDENTITIES_USED_UP)
-            createAdmitted(spec.copy(id = free[attempt]), holder, attempt + 1)
+            createAdmitted(spec.copy(id = free[attempt]), holder, files, attempt + 1)
         }
     }
 
-    private fun createIdentified(spec: SandboxSpec, holder: String): SandboxRecord {
+    private fun createIdentified(spec: SandboxSpec, holder: String, files: SandboxFiles?): SandboxRecord {
         val identified = identify(spec, holder)
         return try {
-            cluster.create(identified, holder, clock.instant())
+            if (files == null) cluster.create(identified, holder, clock.instant())
+            else cluster.create(identified, holder, clock.instant(), files)
         } catch (failed: RuntimeException) {
             if (cluster.confirmsNone(identified.id, failed)) {
                 runCatching { revoke(identified) }.onFailure { failed.addSuppressed(it) }
@@ -379,7 +383,13 @@ class SandboxService(
         repeatedAnswer(record, call, RunState.RUNNING)?.let { return@locked it }
         refuseStale(record, call, "resume")
         refuseFaulted(id)
-        held(record).resume(id)
+        val actions = held(record)
+        try {
+            actions.resume(id)
+        } catch (unlistened: ActorNotListening) {
+            val status = moveRun(record, call, RunState.RUNNING, answered = false)
+            throw ResumeNotListening(status, unlistened.retry, unlistened.withoutOutput)
+        }
         moveRun(record, call, RunState.RUNNING)
     }
 
@@ -393,8 +403,9 @@ class SandboxService(
         if (call.runVersion != record.runVersion) throw RunStateStale(runStatusOf(record), action)
     }
 
-    private fun moveRun(record: SandboxRecord, call: RunCall, target: RunState): RunStatus {
-        val moved = record.copy(runState = target, runVersion = record.runVersion + 1, runRequestId = call.requestId)
+    private fun moveRun(record: SandboxRecord, call: RunCall, target: RunState, answered: Boolean = true): RunStatus {
+        val requestId = if (answered) call.requestId else record.runRequestId
+        val moved = record.copy(runState = target, runVersion = record.runVersion + 1, runRequestId = requestId)
         cluster.remember(moved)
         kept.compute(record.spec.id) { _, own ->
             (own ?: moved).copy(runState = moved.runState, runVersion = moved.runVersion, runRequestId = moved.runRequestId)

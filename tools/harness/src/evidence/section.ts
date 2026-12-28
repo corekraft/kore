@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
 import type { RecordedOutcome } from "../outcome/index.js";
+import {
+  declarationBoundsOf,
+  declarationLineIn,
+  EVIDENCE,
+  endOfSection,
+  SAFETY,
+  WIDE_DECLARATION,
+} from "./declaration-lines.js";
 import { noTestLine, noTestOf } from "./no-test.js";
 import { inlineCode, mermaid, renderOutput } from "./output.js";
 import { missingCommandOf, type ProofVerdict } from "./proof.js";
@@ -17,6 +25,8 @@ export interface Proof {
   applied: readonly string[];
   runs: readonly ProofRun[];
 }
+
+export { isDeclarationLine } from "./declaration-lines.js";
 
 const EVIDENCE_DECISION =
   "[Every pull request carries evidence tied to its head commit](https://github.com/corekraft/kore/blob/main/docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)";
@@ -91,7 +101,9 @@ function renderOutcome(outcome: RecordedOutcome): string {
         ? []
         : [`- ${name}: ${inlineCode(value)}`],
     ),
-    ...(outcome.summary === "" ? [] : ["", outcome.summary]),
+    ...(outcome.summary === ""
+      ? []
+      : ["", ...outcome.summary.split("\n").map((line) => `> ${line}`)]),
   ].join("\n");
 }
 
@@ -158,45 +170,8 @@ export function digestOf(section: string): string {
   return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
 }
 
-const SAFETY = /^\s*Safety pattern:/i;
-const DECLARATION =
-  /^\s*((Refs|Closes)\s+#\d+|Idea:|Expand step:|Safety pattern:)/i;
-const EVIDENCE = /^## Evidence\s*$/;
-
 export function hasDeclaration(body: string): boolean {
   return body.split("\n").some((line) => SAFETY.test(line));
-}
-
-const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
-
-function closesFence(line: string, open: string): boolean {
-  const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line);
-  const run = close?.[1] ?? "";
-  return run[0] === open[0] && run.length >= open.length;
-}
-
-function endOfSection(
-  lines: readonly string[],
-  from: number,
-  limit: number,
-): number {
-  let fence: string | undefined;
-  for (let i = from; i < limit; i++) {
-    const line = lines[i] ?? "";
-    if (fence !== undefined) {
-      if (closesFence(line, fence)) {
-        fence = undefined;
-      }
-    } else {
-      const open = FENCE_OPEN.exec(line);
-      if (open !== null) {
-        fence = open[1] ?? "";
-      } else if (line.startsWith("## ")) {
-        return i;
-      }
-    }
-  }
-  return limit;
 }
 
 export function sectionIn(body: string): string | undefined {
@@ -211,7 +186,7 @@ export function sectionIn(body: string): string | undefined {
     return undefined;
   }
   let start = safety;
-  while (start > 0 && DECLARATION.test(lines[start - 1] ?? "")) {
+  while (start > 0 && WIDE_DECLARATION.test(lines[start - 1] ?? "")) {
     start--;
   }
   const at = lines.slice(0, start).findIndex((line) => EVIDENCE.test(line));
@@ -224,38 +199,6 @@ export function sectionIn(body: string): string | undefined {
     section.pop();
   }
   return section.join("\n");
-}
-
-interface DeclarationBounds {
-  start: number;
-  safety: number;
-}
-
-function declarationBoundsOf(
-  lines: readonly string[],
-  declaration: RegExp,
-): DeclarationBounds | undefined {
-  let safety = -1;
-  for (let i = 0; i < lines.length; i++) {
-    if (SAFETY.test(lines[i] ?? "")) {
-      safety = i;
-    }
-  }
-  if (safety < 0) {
-    return undefined;
-  }
-  let start = safety;
-  while (start > 0 && declaration.test(lines[start - 1] ?? "")) {
-    start--;
-  }
-  return { start, safety };
-}
-
-const WIDE_DECLARATION =
-  /^\s*((Refs|Closes)\s+#\d+|Idea:|Expand step:|Reason:|Pattern override:|No flag:|Live run:|Decision:|Safety pattern:)/i;
-
-export function isDeclarationLine(line: string): boolean {
-  return WIDE_DECLARATION.test(line) || EVIDENCE.test(line);
 }
 
 export function splitSummary(
@@ -297,7 +240,7 @@ export function spliceSection(
   section: string,
 ): { body: string } | { error: string } {
   const lines = body.split("\n");
-  const bounds = declarationBoundsOf(lines, DECLARATION);
+  const bounds = declarationBoundsOf(lines, WIDE_DECLARATION);
   if (bounds === undefined) {
     return {
       error:
@@ -309,6 +252,12 @@ export function spliceSection(
   const at = before.findIndex((line) => EVIDENCE.test(line));
   if (at >= 0) {
     const end = endOfSection(before, at + 1, before.length);
+    const stray = declarationLineIn(before, at + 1, end);
+    if (stray >= 0) {
+      return {
+        error: `The PR body has the line \`${(before[stray] ?? "").trim()}\` inside its Evidence section, so harness pr evidence cannot keep it there, and nothing was edited. Move that line above the \`## Evidence\` heading, or directly above the \`Safety pattern:\` line, then rerun harness pr evidence.`,
+      };
+    }
     before.splice(at, end - at);
   }
   while (before.length > 0 && (before.at(-1) ?? "").trim() === "") {

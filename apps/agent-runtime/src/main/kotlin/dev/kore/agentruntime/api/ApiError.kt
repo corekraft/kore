@@ -2,6 +2,7 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
 import dev.kore.agentruntime.work.OwnerLoginNotSet
 import dev.kore.agentruntime.work.RelayFailed
 import dev.kore.agentruntime.work.SandboxRefusesWork
@@ -11,6 +12,10 @@ import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.WorkBusy
 import dev.kore.agentruntime.work.WorkFilesRefused
+import dev.kore.agentruntime.work.WorkOtherTicket
+import dev.kore.agentruntime.work.WorkResultTaken
+import dev.kore.agentruntime.work.WorkResultUntaken
+import dev.kore.agentruntime.work.WorkRuns
 import dev.kore.agentruntime.work.WorkTicketTaken
 import dev.kore.agentruntime.work.WorkNoResult
 import dev.kore.agentruntime.work.WorkNotStarted
@@ -23,6 +28,7 @@ import dev.kore.agentruntime.sandbox.AuditNotWritten
 import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.RequestIdReused
+import dev.kore.agentruntime.sandbox.ResumeNotListening
 import dev.kore.agentruntime.sandbox.RunStateStale
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxMarked
@@ -33,6 +39,7 @@ import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxFilesNotWritten
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.PersonTerminalOpen
@@ -87,6 +94,17 @@ class WorkOff : RuntimeException(
         "Ask the owner of agent-runtime to turn the flag on, then send the call again.",
 )
 
+class WorkCloseOff : RuntimeException()
+
+private const val WORK_CLOSE_OFF_NEXT = "The flag $TICKET_WORK_REPEAT is off, so the service closes no ticket. " +
+    "Each agent sandbox takes one ticket, as before. Nothing changed."
+private const val WORK_RUNS_NEXT = "The ticket still runs, so the service closes nothing. " +
+    "Send the same ticket to the work route to read its state, then send the close once it is no longer working."
+private const val WORK_RESULT_UNTAKEN_NEXT = "The checked result of this ticket is not taken yet, so the service closes nothing. " +
+    "Fetch it with GET .../work/result, then send the close again."
+private const val WORK_OTHER_TICKET_NEXT = "The ticket is not the one that the work of this agent sandbox holds. " +
+    "Send the ticket number that the last work answer named."
+
 private const val NOT_A_WORK = "The body is not a ticket request. Send a JSON object with the one field ticket, " +
     "a whole number from 1 up, such as {\"ticket\": 1234}."
 private const val WORK_SANDBOX_NEXT = "The agent sandbox takes no ticket work now. It must be marked for sign-in " +
@@ -100,6 +118,8 @@ private const val WORK_BUSY_FURTHER_NEXT = "The ticket before this one in this a
     "A refused or failed ticket has no result to take, so start a new agent sandbox for this ticket."
 private const val WORK_TAKEN_NEXT = "The result of this ticket was already taken in this agent sandbox, so the service starts no work for it again. " +
     "Send the call with a new ticket number, then send the call again."
+private const val WORK_RESULT_TAKEN_NEXT = "The result of this ticket was already taken, so the ticket needs no close. " +
+    "Send the next ticket to the work route, with its own ticket number."
 private const val WORK_REFUSED_CLAUDE_NEXT = "Nothing runs. Claude Code must wait at an empty input line in ~/work. " +
     "Attach, bring it there, then send the same call again."
 private const val WORK_REFUSED_SOURCE_NEXT = "Nothing runs. The relay refuses the source of the ticket, " +
@@ -216,6 +236,27 @@ class ApiErrors {
     )
 
     @ExceptionHandler
+    fun resumeNotListening(error: ResumeNotListening): ResponseEntity<ApiError> {
+        val status = error.status
+        log.warn("The agent sandbox {} takes no connection after its resume: {}", status.id, error.withoutOutput)
+        val next = if (error.retry) {
+            "The agent sandbox is RUNNING at runVersion ${status.runVersion}, but it takes no connection yet. " +
+                "Read runVersion with get, then send a resume with a new requestId and that runVersion."
+        } else {
+            "The agent sandbox is RUNNING, but it takes no connection. Do not send the resume again; " +
+                "ask the owner of agent-runtime; the service log names the cause."
+        }
+        return refuse(
+            HttpStatus.BAD_GATEWAY,
+            "SANDBOX_NOT_LISTENING",
+            error,
+            mapOf("id" to status.id, "runState" to status.runState, "runVersion" to status.runVersion),
+            retry = error.retry,
+            message = next,
+        )
+    }
+
+    @ExceptionHandler
     fun requestKeyRefused(error: RequestKeyRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
 
@@ -328,8 +369,32 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "WORK_TAKEN", error, emptyMap(), message = WORK_TAKEN_NEXT)
 
     @ExceptionHandler
+    fun workResultTaken(error: WorkResultTaken): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_TAKEN", error, emptyMap(), message = WORK_RESULT_TAKEN_NEXT)
+
+    @ExceptionHandler
     fun workFilesRefused(error: WorkFilesRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_FILES", error, emptyMap())
+
+    @ExceptionHandler
+    fun filesNotWritten(error: SandboxFilesNotWritten): ResponseEntity<ApiError> =
+        refuse(HttpStatus.BAD_GATEWAY, "FILES_NOT_WRITTEN", error, mapOf("id" to error.id), retry = error.ended)
+
+    @ExceptionHandler
+    fun workCloseOff(error: WorkCloseOff): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "WORK_CLOSE_OFF", error, emptyMap(), message = WORK_CLOSE_OFF_NEXT)
+
+    @ExceptionHandler
+    fun workRuns(error: WorkRuns): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_RUNS", error, emptyMap(), message = WORK_RUNS_NEXT)
+
+    @ExceptionHandler
+    fun workResultUntaken(error: WorkResultUntaken): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_RESULT_UNTAKEN", error, emptyMap(), message = WORK_RESULT_UNTAKEN_NEXT)
+
+    @ExceptionHandler
+    fun workOtherTicket(error: WorkOtherTicket): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "WORK_OTHER_TICKET", error, emptyMap(), message = WORK_OTHER_TICKET_NEXT)
 
     @ExceptionHandler
     fun workRefused(error: WorkRefused): ResponseEntity<ApiError> =
@@ -392,6 +457,7 @@ class ApiErrors {
         uri.endsWith("/commands") -> NOT_A_COMMAND
         uri.endsWith("/suspend") || uri.endsWith("/resume") -> NOT_A_RUN_CALL
         uri.endsWith("/work") -> NOT_A_WORK
+        uri.endsWith("/work/close") -> NOT_A_WORK
         else -> NOT_A_START
     }
 

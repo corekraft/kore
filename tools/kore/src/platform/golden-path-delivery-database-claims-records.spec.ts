@@ -39,9 +39,11 @@ const jsonRecord = JSON.stringify({
 });
 
 function committedAs(text: string) {
-  vi.mocked(git).mockImplementation(async (_repository, _runner, args) =>
-    args[0] === "ls-tree" ? "infra/services/auth.yaml" : text,
-  );
+  vi.mocked(git).mockImplementation(async (_repository, _runner, args) => {
+    const listed =
+      args[4] === "infra/services/" ? "infra/services/auth.yaml" : "";
+    return args[0] === "ls-tree" ? listed : text;
+  });
 }
 
 beforeEach(() => {

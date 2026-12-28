@@ -71,6 +71,18 @@
       }
     },
     {
+      "name": "agent-runtime.resume-waits",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-local resumes a suspended agent sandbox that takes its first command after the resume answers"],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.ticket-work",
       "default": false,
       "owner": "agent-runtime-lead",
@@ -127,6 +139,20 @@
         "kind": "flag",
         "criteria": [
           "a live run on kore-nonprod with the key server of the realm held back for 4 seconds answers 503 KEY_SET_TIMEOUT within 10 seconds, and the call may be sent again"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "agent-runtime.start-with-work",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod starts one agent sandbox with a ticket, a brief and a state, and a command in it reads all three files"
         ],
         "soakHours": 24
       }

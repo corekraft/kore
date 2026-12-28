@@ -60,6 +60,7 @@ const input = (overrides: Partial<ProgressInput> = {}): ProgressInput => ({
   manifest: MANIFEST,
   features: {},
   proofs: new Map(),
+  measures: () => false,
   ...overrides,
 });
 

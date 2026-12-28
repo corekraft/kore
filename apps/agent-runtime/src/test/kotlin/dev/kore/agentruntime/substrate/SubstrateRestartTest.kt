@@ -73,10 +73,11 @@ class SubstrateRestartTest {
         { arguments -> ate.run(arguments.also { fault(it.first()) }) },
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
-    ) { actor, _ ->
-        check(actor in ate.actors) { "no route to $actor" }
-        CommandResult("hello", "", 0)
-    }
+        ActorChannel { actor, _ ->
+            check(actor in ate.actors) { "no route to $actor" }
+            CommandResult("hello", "", 0)
+        },
+    )
 
     private fun started(
         identity: WorkerIdentityPort? = null,

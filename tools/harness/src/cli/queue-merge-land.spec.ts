@@ -20,6 +20,7 @@ vi.mock("../judge/index.js", () => ({
   mainRedGate: vi.fn(),
   UPSTREAM_RULE: "judge-upstream-gate",
   fullWorkflowPresent: vi.fn(),
+  requireJudge: vi.fn(),
 }));
 vi.mock("./queue-merge-full.js", () => ({
   runFullSuites: vi.fn(),
@@ -29,7 +30,7 @@ const judgeRun = vi.hoisted(() =>
   vi.fn((_context: CommandContext) => Promise.resolve(0)),
 );
 vi.mock("./judge-merge-commands.js", () => ({
-  mergeCommand: { summary: "merge", run: judgeRun },
+  landMerge: judgeRun,
 }));
 
 const REPO = "corekraft/undercurrent";

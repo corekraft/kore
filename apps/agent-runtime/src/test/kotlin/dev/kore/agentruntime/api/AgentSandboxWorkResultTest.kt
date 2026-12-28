@@ -32,6 +32,8 @@ private class StandWithResult(
     override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus =
         WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
 
+    override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
+
     override fun resultBytes(sandbox: String): ByteArray =
         results[sandbox] ?: throw WorkNotStarted()
 
@@ -158,6 +160,8 @@ class AgentSandboxWorkResultTest {
             override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus =
                 WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
 
+            override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
+
             override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
         }
         withRealm(person = person, tickets = stand) {
@@ -175,6 +179,8 @@ class AgentSandboxWorkResultTest {
         val stand = object : TicketWork {
             override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus =
                 WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
+
+            override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
             override fun resultBytes(sandbox: String): ByteArray = throw WorkNoResult()
         }

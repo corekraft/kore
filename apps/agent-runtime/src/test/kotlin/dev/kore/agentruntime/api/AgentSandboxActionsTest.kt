@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
+import dev.kore.agentruntime.sandbox.ActorNotListening
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
@@ -47,6 +48,10 @@ internal class ActingCluster(
     val suspended = mutableSetOf<String>()
     var broken = false
     var failWrites = false
+    var listening = true
+    var listenRetry = true
+    var listenCause = "The agent sandbox did not take a connection after its resume."
+    var listenOutput = ""
 
     override fun remember(record: SandboxRecord) {
         if (failWrites) throw SandboxActionFailed("The record of the agent sandbox cannot be written.")
@@ -65,6 +70,14 @@ internal class ActingCluster(
     override fun resume(id: String) {
         record("resume $id")
         suspended -= id
+        if (!listening) {
+            throw ActorNotListening(
+                "$listenCause $listenOutput",
+                retry = listenRetry,
+                mayHaveRun = false,
+                withoutOutput = listenCause,
+            )
+        }
     }
 
     override fun run(id: String, command: String): CommandResult {

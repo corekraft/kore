@@ -340,6 +340,13 @@ class RelayTest(unittest.TestCase):
         caller.sendall(head + bytes(relay.WORK_LIMIT))
         self.assert_the_whole_refusal(caller)
 
+    def test_refuses_a_close_of_a_run_that_is_not_open_with_404_and_the_next_step(self):
+        request = urllib.request.Request(self.base + "/work/8519/close", data=b"", method="POST")
+        with self.assertRaises(urllib.request.HTTPError) as refused:
+            urllib.request.urlopen(request)
+        self.assertEqual(404, refused.exception.code)
+        self.assertIn("holds no open run of number 8519", refused.exception.read().decode())
+
     def test_answers_the_next_caller_while_a_refused_one_sends_nothing(self):
         self.limit(DRAIN_SECONDS=30)
         self.above_the_limit()

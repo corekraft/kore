@@ -178,13 +178,14 @@ The sentences that change for an agent client are named in [Lanes gives tickets 
 
 - One marked agent sandbox takes further tickets of one product, for 7 days at most.
 - It takes one ticket at a time.
-- The next ticket starts only after one of two takes the checked result of the ticket before.
+- The next ticket starts only after one of two takes the checked result of the ticket before, or after the person closes that ticket, as the sentence on closing below says.
 - The two are the person, and the Lanes client under [Lanes gives tickets under a consent of the signed-in person](https://github.com/corekraft/kore/pull/9501).
 - After 7 days the service deletes the sandbox. A result that nobody took is lost. Then the owner signs in to a new one.
 - Each new ticket starts from a clean work folder.
 - One sign-in of the owner covers these tickets. The sign-in stays in the sandbox the whole time.
 - Each agent in the sandbox can read that sign-in.
 - A red run of the pull request goes back to the same sandbox, for the same ticket. This is not built yet.
+- The person closes an unstarted, failed, refused or waiting ticket with one call, so the sandbox takes the next ticket. A ticket whose result holds a secret cannot be closed, and its sandbox takes no further ticket.
 - The flag `agent-runtime.ticket-work-repeat` guards the further tickets.
 
 ### What a code ticket may change

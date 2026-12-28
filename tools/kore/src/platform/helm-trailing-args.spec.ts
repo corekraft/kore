@@ -125,7 +125,11 @@ test("the canary prober arguments are given the repository and the component", (
   ]);
 });
 
-function withUndercurrentFlag(on: boolean, names: string[]): Repository {
+function withUndercurrentFlag(
+  on: boolean,
+  names: string[],
+  features: Record<string, boolean> = {},
+): Repository {
   return {
     root: "/repo",
     versions: { tools: {}, kubernetes: "1.34", components: {}, images: {} },
@@ -142,7 +146,7 @@ function withUndercurrentFlag(on: boolean, names: string[]): Repository {
       platform: { domain: "kore.internal", organizationId: "kore" },
       secrets: { storeName: "openbao", sourceNamespace: "secrets" },
       telemetry: { otlpEndpoint: "http://otel.kore.internal:4317" },
-      features: { "undercurrent-delivery": on },
+      features: { "undercurrent-delivery": on, ...features },
     },
     suborgs: [],
     serviceRecords: names.map((name) => ({ name, organization: "platform" })),
@@ -167,40 +171,40 @@ test("with undercurrent-delivery on, the observability chart keeps the undercurr
   ]);
 });
 
-function withFlagService(environment: string, flagOn: boolean): Repository {
-  const repo = withUndercurrentFlag(true, ["checkout", "flag-service"]);
-  const features = { "flag-service": flagOn };
-  return {
-    ...repo,
-    environment: { ...repo.environment, name: environment, features },
-  } as Repository;
-}
-
-test.each(["local", "vps"])(
-  "with flag-service off in %s, the observability chart is handed no flag-service name, so the held record gets no dashboard, probe or alert",
-  (environment) => {
-    markers();
-    const repo = withFlagService(environment, false);
-    trailingArgs(repo, component);
-    const checkout = [{ name: "checkout", organization: "platform" }];
-    expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
-      [repo.environment, "kore-platform-apis", ["checkout"]],
-    ]);
-    expect(vi.mocked(probeTargetHelmArgs).mock.calls).toStrictEqual([
-      [repo.environment, "kore-platform-apis", checkout],
-    ]);
-    expect(vi.mocked(probeAlertHelmArgs).mock.calls).toStrictEqual([
-      [repo.environment, "kore-platform-apis", checkout],
-    ]);
-  },
-);
-
-test("with flag-service on, the observability chart keeps the flag-service name with the others", () => {
+test("with lanes-delivery off, the dashboard, the probe target and the probe alert get no lanes record, so the held Service record gets none of them", () => {
   markers();
-  const repo = withFlagService("local", true);
+  const repo = withUndercurrentFlag(true, ["checkout", "lanes"], {
+    "lanes-delivery": false,
+  });
   trailingArgs(repo, component);
   expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
-    [repo.environment, "kore-platform-apis", ["checkout", "flag-service"]],
+    [repo.environment, "kore-platform-apis", ["checkout"]],
+  ]);
+  const checkout = { name: "checkout", organization: "platform" };
+  expect(vi.mocked(probeTargetHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", [checkout]],
+  ]);
+  expect(vi.mocked(probeAlertHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", [checkout]],
+  ]);
+});
+
+test("with lanes-delivery on, the lanes record keeps its dashboard and its probe target", () => {
+  markers();
+  const repo = withUndercurrentFlag(true, ["checkout", "lanes"], {
+    "lanes-delivery": true,
+  });
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["checkout", "lanes"]],
+  ]);
+  const checkout = { name: "checkout", organization: "platform" };
+  const lanes = { name: "lanes", organization: "platform" };
+  expect(vi.mocked(probeTargetHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", [checkout, lanes]],
+  ]);
+  expect(vi.mocked(probeAlertHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", [checkout, lanes]],
   ]);
 });
 

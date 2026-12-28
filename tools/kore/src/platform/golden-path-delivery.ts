@@ -22,16 +22,18 @@ import type { Runner } from "../runtime/index.js";
 import {
   appImageGhcrPullValues,
   appImageValues,
+  componentDeclarationValues,
   composeAppImageLock,
 } from "./golden-path-delivery-app-references.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import {
   derivedValues,
+  environmentRecordsValues,
   followRevisionValues,
   migrationHookValues,
   recordOrganizationHostValues,
 } from "./golden-path-delivery-derived.js";
-import { heldBackServiceValues } from "./golden-path-delivery-hold-backs.js";
+import { serviceRecordGateValues } from "./golden-path-delivery-records.js";
 import { lockedTemplateImages } from "./golden-path-delivery-template-images.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 
@@ -277,6 +279,7 @@ export async function composeGoldenPathDelivery(
       environment: committedEnvironment(repository.environment),
       templateImages: templates,
       ...appImageValues(appImageLock),
+      ...componentDeclarationValues(repository),
       ingress: ingressValues(repository),
       ...serviceListenerSetsValues(repository),
       sharedGateway:
@@ -289,7 +292,8 @@ export async function composeGoldenPathDelivery(
       ...followRevisionValues(repository),
       ...migrationHookValues(repository),
       ...dynamicDdlCredentialValues(repository),
-      ...(await heldBackServiceValues(repository)),
+      ...(await serviceRecordGateValues(repository)),
+      ...environmentRecordsValues(repository.environment),
       ...appDeliveryValues(repository),
       ...appImageGhcrPullValues(repository),
       ...suborgTenancyValues(repository),

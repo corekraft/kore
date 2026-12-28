@@ -301,6 +301,7 @@ test("the managed-example overlay validates with and without flags", async () =>
         "agent-runtime-service": false,
         "database-backups": false,
         "sealed-secrets": false,
+        "signin-test-user-proof": false,
       },
     },
   });

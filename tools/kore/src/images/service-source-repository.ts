@@ -1,6 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parseRecord } from "../config/index.js";
+import {
+  parseRecord,
+  readServiceRecord,
+  serviceRecordPaths,
+} from "../config/index.js";
 
 export interface ServiceSourceRepository {
   file: string;
@@ -25,10 +29,6 @@ function environmentRecordPath(
     "services",
     `${service}.json`,
   );
-}
-
-function sharedRecordPath(root: string, service: string): string {
-  return join(root, "infra", "services", `${service}.yaml`);
 }
 
 async function readRecord(file: string): Promise<string | undefined> {
@@ -99,12 +99,16 @@ export async function readServiceSourceRepository(
   if (environmentContents !== undefined) {
     return sourceRepositoryOf(environmentFile, environmentContents);
   }
-  const sharedFile = sharedRecordPath(root, service);
-  const sharedContents = await readRecord(sharedFile);
-  if (sharedContents !== undefined) {
-    return sourceRepositoryOf(sharedFile, sharedContents);
+  const shared = await readServiceRecord(environment, service, (file) =>
+    readRecord(join(root, file)),
+  );
+  if (shared !== undefined) {
+    return sourceRepositoryOf(join(root, shared.file), shared.text);
   }
+  const sharedFiles = serviceRecordPaths(environment, service).map((file) =>
+    join(root, file),
+  );
   throw new Error(
-    `no Service record for ${service} at ${environmentFile} or ${sharedFile}; create one of them with spec.repository set to ${repositoryForm}`,
+    `no Service record for ${service} at ${environmentFile} or ${sharedFiles.join(" or ")}; create one of them with spec.repository set to ${repositoryForm}`,
   );
 }

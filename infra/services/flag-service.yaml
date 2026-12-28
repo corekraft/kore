@@ -11,16 +11,6 @@
     {
       "organization": "platform",
       "environments": ["local"],
-      "components": { "bff": {} },
-      "databases":
-        [
-          {
-            "name": "flag-service-db",
-            "version": 18,
-            "size": "1Gi",
-            "retentionPolicy": "Retain",
-            "backup": false
-          }
-        ]
+      "components": { "bff": {} }
     }
 }

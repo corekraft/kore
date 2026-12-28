@@ -66,11 +66,15 @@ private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
         return answer(ticket)
     }
 
+    override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
+
     override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
 }
 
 private class SizedBy : TicketWork {
     override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus = throw SourceTooLarge(files)
+
+    override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
     override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
 }

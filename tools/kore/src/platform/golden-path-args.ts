@@ -36,6 +36,7 @@ export function goldenPathArgs(
     ...(golden.templateAdmission ? ["--set", "templateAdmission=true"] : []),
     ...(golden.serviceRecords ? ["--set", "serviceRecords=true"] : []),
     ...(golden.suborgTenancy ? ["--set", "suborgTenancy=true"] : []),
+    ...environmentRecordsArgs(golden),
     ...(golden.signin
       ? ["--set-string", `signin.issuerUri=${golden.signin.issuerUri}`]
       : []),
@@ -54,6 +55,7 @@ export function goldenPathArgs(
     ...appImagesArgs(golden),
     ...appMigrationsArgs(repository, golden),
     ...excludedServicesArgs(golden),
+    ...heldServicesArgs(golden),
     ...claimedNamesArgs(golden),
     ...listenerArgs(golden),
     ...(golden.goldenPathExternalFrontend
@@ -62,6 +64,7 @@ export function goldenPathArgs(
     ...(golden.goldenPathIngressLimit
       ? ["--set", "goldenPathIngressLimit=true"]
       : []),
+    ...componentDeclarationsArgs(golden),
     ...sessionClaimPruneGuardArgs(repository, golden),
     ...serviceEnvSecretsArgs(repository, golden),
     ...databaseOperatorArgs(golden),
@@ -191,6 +194,12 @@ function registryAddressArgs(golden: GoldenPathDeliveryValues): string[] {
     : ["--set-string", `registryAddress=${golden.registryAddress}`];
 }
 
+function componentDeclarationsArgs(golden: GoldenPathDeliveryValues): string[] {
+  return golden.componentDeclarations === true
+    ? ["--set", "componentDeclarations=true"]
+    : [];
+}
+
 function appImagesArgs(golden: GoldenPathDeliveryValues): string[] {
   return Object.keys(golden.appImages ?? {}).length > 0
     ? ["--set-json", `appImages=${JSON.stringify(golden.appImages)}`]
@@ -218,6 +227,27 @@ function excludedServicesArgs(
         "--set-json",
         `excludedServices=${JSON.stringify(golden.excludedServices)}`,
       ];
+}
+
+function heldServicesArgs(golden: GoldenPathDeliveryValues): string[] {
+  return golden.heldServices === undefined
+    ? []
+    : ["--set-json", `heldServices=${JSON.stringify(golden.heldServices)}`];
+}
+
+function environmentRecordsArgs(golden: GoldenPathDeliveryValues): string[] {
+  if (golden.environmentRecordsPath === undefined) {
+    return [];
+  }
+  if (golden.environment === "prod") {
+    throw new Error(
+      "environmentRecordsPath is refused for prod: prod reads only infra/services. Remove environmentRecordsPath from the golden-path values, or render local or nonprod.",
+    );
+  }
+  return [
+    "--set-string",
+    `environmentRecordsPath=${golden.environmentRecordsPath}`,
+  ];
 }
 
 function listenerArgs(golden: GoldenPathDeliveryValues): string[] {
