@@ -236,11 +236,11 @@ test("CI runs the scans through mise without publishing or signing", async () =>
   }
 });
 
-test("the scan step hands the secret scan a pull request's base and head commit ids", async () => {
+test("the scan step hands the secret scan the base and head commit ids of a pull request or a dispatched run, and neither after a push", async () => {
   const workflow = await read(".github/workflows/check.yml");
   assert.match(
     workflow,
-    /SCAN_PR_BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n\s+SCAN_PR_HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}\n\s+run: mise run scan\n/,
+    /SCAN_PR_BASE_SHA: \$\{\{ steps\.range\.outputs\.range == 'true' && steps\.range\.outputs\.base \|\| '' \}\}\n\s+SCAN_PR_HEAD_SHA: \$\{\{ steps\.range\.outputs\.range == 'true' && steps\.range\.outputs\.head \|\| '' \}\}\n\s+run: mise run scan\n/,
   );
 });
 

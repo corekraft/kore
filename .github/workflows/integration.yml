@@ -27,13 +27,23 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - id: filter
+      - name: Resolve the range of the change
+        id: range
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: bash .github/scripts/resolve-check-range.sh
+      - id: filter
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+          BASE_SHA: ${{ steps.range.outputs.base }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
         run: |
-          if [ "$EVENT_NAME" != pull_request ]; then
+          if [ "$RANGE" != true ]; then
             echo "harness=true" >> "$GITHUB_OUTPUT"
             echo "kore=true" >> "$GITHUB_OUTPUT"
             exit 0
