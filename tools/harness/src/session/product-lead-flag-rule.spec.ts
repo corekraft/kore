@@ -86,15 +86,15 @@ describe("the product lead's built-proven-live rule (rule 8)", () => {
     expect(definition).toContain("A sign-in stays with the owner.");
   });
 
-  it("makes a live run on kore-local free when no order of owner-main stops it", () => {
+  it("makes a live run on kore-local free when the newest comment of the orders issue says FREE", () => {
     expect(definition).toContain(
-      "A live run on kore-local is free when no order of owner-main stops it.",
+      "A live run on kore-local is free when the newest comment of [Orders of owner-main that stop a live run on kore-local](https://github.com/corekraft/kore/issues/9634) says FREE.",
     );
   });
 
   it("requires owner-main to send orders about kore-local runs as messages that stay in force until ended", () => {
     expect(definition).toContain(
-      "owner-main sends such an order to each lead as a message, and it stays in force until owner-main ends it.",
+      "owner-main also sends each order to each lead as a message, and it stays in force until owner-main ends it.",
     );
   });
 
