@@ -156,63 +156,34 @@ class GitHubAdapter(
         }
     }
 
-    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> {
-        if (!isOn(CLAIMS_FLAG, flagSource)) return claimsOff()
-        return try {
+    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> =
+        try {
             val leaves = mutableListOf<Int>()
-            var cursor: String? = null
+            var page = 1
             var hasMore = true
-            var previousCursor: String? = null
             while (hasMore) {
-                val query =
-                    """
-                    query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}labelName: String!, ${'$'}after: String) {
-                      repository(owner: ${'$'}owner, name: ${'$'}name) {
-                        issues(first: 50, states: OPEN, labels: [${'$'}labelName], after: ${'$'}after) {
-                          pageInfo {
-                            hasNextPage
-                            endCursor
-                          }
-                          nodes {
-                            number
-                            subIssues(first: 1) {
-                              totalCount
-                            }
-                          }
+                val path = "issues?labels=product-$productSlug&state=open&per_page=100&page=$page"
+                val response = rest.get(path) ?: return unavailable(GitHubRequestFailed(path, null, reason = "absent data. The answer does not match the request. Read again later.", method = "GET"))
+                if (!response.isArray) return unavailable(GitHubRequestFailed(path, null, reason = "response not array. The answer does not match the request. Read again later.", method = "GET"))
+                if (response.isEmpty) {
+                    hasMore = false
+                } else {
+                    for (issueNode in response) {
+                        val pullRequestField = issueNode.path("pull_request")
+                        if (!pullRequestField.isNull && !pullRequestField.isMissingNode) {
+                            continue
                         }
-                      }
+                        val subIssuesSummary = issueNode.path("sub_issues_summary")
+                        if (subIssuesSummary.isNull || subIssuesSummary.isMissingNode) continue
+                        val totalCount = subIssuesSummary.path("total").asInt(-1)
+                        if (totalCount == 0) {
+                            leaves += issueNode.path("number").asInt()
+                        }
                     }
-                    """.trimIndent()
-                val variables = mapOf(
-                    "owner" to repository.substringBefore("/"),
-                    "name" to repository.substringAfter("/"),
-                    "labelName" to "product-$productSlug",
-                    "after" to cursor
-                )
-                val response = rest.graphql(query, variables)
-                val dataNode = response.path("data")
-                if (dataNode.isNull || dataNode.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent data. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                val repository = dataNode.path("repository")
-                if (repository.isNull || repository.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent data. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                val issuesNode = repository.path("issues")
-                val pageInfo = issuesNode.path("pageInfo")
-                if (pageInfo.isNull || pageInfo.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent pageInfo. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                val issueNodesArray = issuesNode.path("nodes")
-                if (!issueNodesArray.isArray) return unavailable(GitHubRequestFailed("/graphql", null, reason = "nodes not array. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                if (!pageInfo.path("hasNextPage").isBoolean) return unavailable(GitHubRequestFailed("/graphql", null, reason = "hasNextPage not boolean. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                hasMore = pageInfo.path("hasNextPage").asBoolean(false)
-                val newCursor = pageInfo.path("endCursor").asText(null)
-                if (hasMore && newCursor == null) return unavailable(GitHubRequestFailed("/graphql", null, reason = "bad cursor. GitHub reports a next page but gives no new cursor. Read again later.", method = "POST"))
-                if (hasMore && newCursor == previousCursor) return unavailable(GitHubRequestFailed("/graphql", null, reason = "bad cursor. GitHub reports a next page but gives no new cursor. Read again later.", method = "POST"))
-                previousCursor = cursor
-                cursor = newCursor
-                for (issueNode in issueNodesArray) {
-                    val subIssuesNode = issueNode.path("subIssues")
-                    if (subIssuesNode.isNull || subIssuesNode.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent subIssues. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                    val totalCount = subIssuesNode.path("totalCount").asInt(-1)
-                    if (totalCount == -1) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent totalCount. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                    if (totalCount == 0) {
-                        leaves += issueNode.path("number").asInt()
+                    if (response.size() < 100) {
+                        hasMore = false
+                    } else {
+                        page += 1
                     }
                 }
             }
@@ -220,7 +191,6 @@ class GitHubAdapter(
         } catch (failure: GitHubRequestFailed) {
             unavailable(failure)
         }
-    }
 
     private fun tooManyBlockers(number: Int): GitHubResult.Refused =
         GitHubResult.Refused(

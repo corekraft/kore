@@ -589,11 +589,12 @@ class GitHubStubForOpenLeaves : GitHubTestServer {
     init {
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.path
+            val query = exchange.requestURI.rawQuery ?: ""
             val body = exchange.requestBody.bufferedReader().readText()
             synchronized(received) {
                 received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
             }
-            val (status, responseBody) = answer(path, body)
+            val (status, responseBody) = answer(path, query)
             val bytes = responseBody.toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(status, bytes.size.toLong())
@@ -602,43 +603,47 @@ class GitHubStubForOpenLeaves : GitHubTestServer {
         server.start()
     }
 
-    private fun answer(path: String, body: String): Pair<Int, String> {
+    private fun answer(path: String, query: String): Pair<Int, String> {
         return when {
-            path == "/graphql" -> handleGraphQL(body)
+            path.startsWith("/repos/corekraft/kore/issues") -> handleIssuesRest(query)
             else -> 404 to """{"message":"Not Found"}"""
         }
     }
 
-    private fun handleGraphQL(body: String): Pair<Int, String> {
+    private fun handleIssuesRest(query: String): Pair<Int, String> {
         return try {
-            if (body.isEmpty()) return 400 to """{"errors":[{"message":"Bad Request"}]}"""
-            val cursorMatch = body.substringAfter("\"after\"").take(50)
-            val hasSecondCursor = cursorMatch.contains("cursor2")
-            val labelMatch = body.substringAfter("labelName")
-            val isAlpha = labelMatch.contains("alpha")
-            val isBeta = labelMatch.contains("beta")
-            val isMissing = labelMatch.contains("missing")
+            val params = query.split("&").associate { param ->
+                val parts = param.split("=", limit = 2)
+                if (parts.size == 2) parts[0] to parts[1] else parts[0] to ""
+            }
+            val labels = params["labels"] ?: ""
+            val page = params["page"]?.toIntOrNull() ?: 1
+
+            val isAlpha = labels.startsWith("product-alpha")
+            val isBeta = labels.startsWith("product-beta")
+            val isMissing = labels.startsWith("product-missing")
 
             return when {
-                isMissing -> 200 to """{"data":{"repository":null}}"""
-                hasSecondCursor -> {
+                isMissing -> 404 to """{"message":"Not Found"}"""
+                page == 1 -> {
                     if (isAlpha) {
-                        200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":25,"subIssues":{"totalCount":0}},{"number":26,"subIssues":{"totalCount":0}}]}}}}"""
+                        200 to """[{"number":21,"state":"open","sub_issues_summary":{"total":0}},{"number":22,"state":"open","sub_issues_summary":{"total":0}},{"number":23,"state":"open","sub_issues_summary":{"total":2}}]"""
                     } else if (isBeta) {
-                        200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":27,"subIssues":{"totalCount":0}}]}}}}"""
+                        200 to """[{"number":27,"state":"open","sub_issues_summary":{"total":0}},{"number":28,"state":"open","sub_issues_summary":{"total":1}}]"""
                     } else {
-                        200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}"""
+                        200 to """[]"""
                     }
                 }
-                else -> {
+                page == 2 -> {
                     if (isAlpha) {
-                        200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":true,"endCursor":"cursor2"},"nodes":[{"number":21,"subIssues":{"totalCount":0}},{"number":22,"subIssues":{"totalCount":0}},{"number":23,"subIssues":{"totalCount":2}},{"number":24,"subIssues":{"totalCount":0}}]}}}}"""
+                        200 to """[{"number":25,"state":"open","sub_issues_summary":{"total":0}},{"number":26,"state":"open","sub_issues_summary":{"total":0}}]"""
                     } else if (isBeta) {
-                        200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":true,"endCursor":"cursor2"},"nodes":[{"number":27,"subIssues":{"totalCount":0}},{"number":28,"subIssues":{"totalCount":1}}]}}}}"""
+                        200 to """[{"number":27,"state":"open","sub_issues_summary":{"total":0}}]"""
                     } else {
-                        200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}"""
+                        200 to """[]"""
                     }
                 }
+                else -> 200 to """[]"""
             }
         } catch (e: Exception) {
             400 to """{"errors":[{"message":"Bad Request"}]}"""
@@ -661,11 +666,12 @@ class GitHubStubForOpenLeavesWithPagination : GitHubTestServer {
     init {
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.path
+            val query = exchange.requestURI.rawQuery ?: ""
             val body = exchange.requestBody.bufferedReader().readText()
             synchronized(received) {
                 received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
             }
-            val (status, responseBody) = answer(path, body)
+            val (status, responseBody) = answer(path, query)
             val bytes = responseBody.toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(status, bytes.size.toLong())
@@ -674,23 +680,35 @@ class GitHubStubForOpenLeavesWithPagination : GitHubTestServer {
         server.start()
     }
 
-    private fun answer(path: String, body: String): Pair<Int, String> {
+    private fun answer(path: String, query: String): Pair<Int, String> {
         return when {
-            path == "/graphql" -> handleGraphQL(body)
+            path.startsWith("/repos/corekraft/kore/issues") -> handleIssuesRest(query)
             else -> 404 to """{"message":"Not Found"}"""
         }
     }
 
-    private fun handleGraphQL(body: String): Pair<Int, String> {
+    private fun handleIssuesRest(query: String): Pair<Int, String> {
         return try {
-            if (body.isEmpty()) return 400 to """{"errors":[{"message":"Bad Request"}]}"""
-            val cursorMatch = body.substringAfter("\"after\"").take(50)
-            val hasSecondCursor = cursorMatch.contains("cursor2")
+            val params = query.split("&").associate { param ->
+                val parts = param.split("=", limit = 2)
+                if (parts.size == 2) parts[0] to parts[1] else parts[0] to ""
+            }
+            val page = params["page"]?.toIntOrNull() ?: 1
 
-            if (hasSecondCursor) {
-                200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":31,"subIssues":{"totalCount":0}},{"number":32,"subIssues":{"totalCount":0}}]}}}}"""
+            if (page == 1) {
+                val items = (1..95).map { """{"number":${10000+it},"state":"open","sub_issues_summary":{"total":1}}""" }.toMutableList()
+                items.addAll(listOf(
+                    """{"number":21,"state":"open","sub_issues_summary":{"total":0}}""",
+                    """{"number":22,"state":"open","sub_issues_summary":{"total":0}}""",
+                    """{"number":25,"state":"open","sub_issues_summary":{"total":0}}""",
+                    """{"number":26,"state":"open","sub_issues_summary":{"total":0}}""",
+                    """{"number":100,"state":"open","pull_request":{"url":"https://github.com/corekraft/kore/pull/100"},"sub_issues_summary":{"total":0}}"""
+                ))
+                200 to "[" + items.joinToString(",") + "]"
+            } else if (page == 2) {
+                200 to """[{"number":31,"state":"open","sub_issues_summary":{"total":0}},{"number":32,"state":"open","sub_issues_summary":{"total":1}}]"""
             } else {
-                200 to """{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":true,"endCursor":"cursor2"},"nodes":[{"number":21,"subIssues":{"totalCount":0}},{"number":22,"subIssues":{"totalCount":0}},{"number":23,"subIssues":{"totalCount":1}}]}}}}"""
+                200 to """[]"""
             }
         } catch (e: Exception) {
             400 to """{"errors":[{"message":"Bad Request"}]}"""
