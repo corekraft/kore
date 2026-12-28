@@ -116,6 +116,27 @@ it("refuses a changed file that the section Files of the ticket does not name, b
   expect(pushed(h.runner.keys)).toBe(false);
 });
 
+it("a result cannot turn off review-at-open", async () => {
+  const overlay = "infra/environments/local/environment.yaml";
+  const h = harness({
+    paths: [RELAY, overlay],
+    replies: {
+      [ISSUE_JSON]: ok(
+        JSON.stringify({
+          title: TITLE,
+          url: TICKET_URL,
+          body: `## Files\n\n- \`${RELAY}\`\n- \`${overlay}\`\n`,
+        }),
+      ),
+    },
+  });
+  expect(await h.run()).toBe(1);
+  expect(h.err()).toBe(
+    "The section Files of the ticket names `infra/environments/local/environment.yaml`, which a fixed rule refuses, so nothing was unpacked; remove that entry from the section Files on GitHub, then rerun.\n",
+  );
+  expect(unpacked(h.runner.keys)).toBe(false);
+});
+
 it.each(["none", "expand-contract"])(
   "refuses a ticket whose Safety pattern is %s before anything is unpacked, committed or pushed",
   async (pattern) => {
