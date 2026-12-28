@@ -61,13 +61,8 @@ export async function startSubstrate(
     }
     return;
   }
-  const closed = closedWith(configuredSettings.sandboxApi);
-  const live = await ports.readSettings();
-  if (!sameSettings(live, closed)) {
-    await ports.applySettings(closed);
-  }
+  await recoverOrProve(ports, configuredSettings, needed);
   if (!needed) {
-    await requireClosedProof(ports);
     return;
   }
   const failures = await unmetConditions(ports);
@@ -77,25 +72,46 @@ export async function startSubstrate(
     );
   }
   const workFailure = await openForWork(ports);
-  await ports.applySettings(closed);
-  await requireClosedProof(ports);
+  await closeWindow(ports, configuredSettings);
   if (workFailure !== undefined) {
     throw workFailure;
   }
 }
 
+async function recoverOrProve(
+  ports: SubstrateStartPorts,
+  configuredSettings: SubstrateSettings,
+  needed: boolean,
+): Promise<void> {
+  const live = await ports.readSettings();
+  if (!sameSettings(live, closedWith(configuredSettings.sandboxApi))) {
+    await closeWindow(ports, configuredSettings);
+  } else if (!needed) {
+    await requireClosedProof(ports);
+  }
+}
+
 async function openForWork(ports: SubstrateStartPorts): Promise<unknown> {
-  await ports.applySettings({
-    storeWrites: true,
-    bootstrapOwners: [substrateSetupOwner],
-    sandboxApi: false,
-  });
   try {
+    await ports.applySettings({
+      storeWrites: true,
+      bootstrapOwners: [substrateSetupOwner],
+      sandboxApi: false,
+    });
     await ports.work();
     return undefined;
   } catch (error) {
     return error;
   }
+}
+
+async function closeWindow(
+  ports: SubstrateStartPorts,
+  configuredSettings: SubstrateSettings,
+): Promise<void> {
+  await ports.applySettings(closedWith(false));
+  await requireClosedProof(ports);
+  await ports.applySettings(closedWith(configuredSettings.sandboxApi));
 }
 
 async function unmetConditions(ports: SubstrateStartPorts): Promise<string[]> {
@@ -115,7 +131,7 @@ async function unmetConditions(ports: SubstrateStartPorts): Promise<string[]> {
 }
 
 async function requireClosedProof(ports: SubstrateStartPorts): Promise<void> {
-  const proof = await ports.readClosedProof();
+  const proof = await readProof(ports);
   const ownersClosed =
     proof.owners.length === 1 && proof.owners[0] === substrateClosedOwner;
   if (ownersClosed && proof.storeMountsClosedFile) {
@@ -125,6 +141,15 @@ async function requireClosedProof(ports: SubstrateStartPorts): Promise<void> {
   throw new Error(
     `The close of Agent Substrate on kore-local is not proven. ate-api-server must name only ${substrateClosedOwner}; it names ${JSON.stringify(proof.owners)}. The store pod must mount s3-closed.json; it mounts closed file ${proof.storeMountsClosedFile}. The sandbox API stays off. Run kore platform up --environment local again, and check the owners of ate-api-server before any other step.`,
   );
+}
+
+async function readProof(ports: SubstrateStartPorts): Promise<ClosedProof> {
+  try {
+    return await ports.readClosedProof();
+  } catch (error) {
+    await ports.applySettings(closedWith(false));
+    throw error;
+  }
 }
 
 function closedWith(sandboxApi: boolean): SubstrateSettings {
