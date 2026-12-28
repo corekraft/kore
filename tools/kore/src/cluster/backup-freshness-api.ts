@@ -64,7 +64,7 @@ function send(
     if (limitMilliseconds !== undefined) {
       timer = setTimeout(() => {
         const error = new Error(
-          `the API server did not answer within ${limitMilliseconds / 1000} seconds, so the request was ended`,
+          `the API server did not answer within ${limitMilliseconds / 1000} seconds, so the request was ended: check that the API server is up and that the watcher pod can reach it; the next scrape tries again`,
         );
         reject(error);
         outgoing.destroy(error);

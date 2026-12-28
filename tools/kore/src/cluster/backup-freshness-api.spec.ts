@@ -112,7 +112,7 @@ test("a request that the API server does not answer within the limit is ended, a
     const outcome = expect(
       inClusterApiRequest(ENV, 5_000)("GET", PATH),
     ).rejects.toThrow(
-      "the API server did not answer within 5 seconds, so the request was ended",
+      "the API server did not answer within 5 seconds, so the request was ended: check that the API server is up and that the watcher pod can reach it; the next scrape tries again",
     );
     await vi.advanceTimersByTimeAsync(5_000);
 
