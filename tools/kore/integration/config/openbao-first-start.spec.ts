@@ -22,6 +22,7 @@ const probePath = "sys/policies/acl/audit-block-probe";
 const memorySealInput = "infra/environments/common/values/openbao-memory-seal.yaml";
 const registration = /^service_registration "kubernetes" \{\}\n?/m;
 const initialized = /root token generated|failed to initialize/;
+const leaderWaitMs = 240_000;
 const auditStanza =
   /^audit "file" "file" \{\s+options \{\s+file_path = "\/openbao\/audit\/audit\.log"\s+\}\s+\}/m;
 
@@ -168,6 +169,11 @@ async function stop(server: Server): Promise<void> {
   await rm(server.dir, { recursive: true, force: true });
 }
 
+function checkAfterLeader(log: string): boolean {
+  const leader = log.indexOf("entering leader state");
+  return leader >= 0 && log.indexOf("is the server initialized?", leader) >= 0;
+}
+
 async function until<T>(
   check: () => Promise<T | undefined>,
   timeoutMs: number,
@@ -186,13 +192,13 @@ async function until<T>(
 }
 
 for (const overlay of overlays) {
-  test(`${overlay}: with the memory seal file as the spec's named input, since no overlay on main renders it, the server configuration declares the file audit device in an audit stanza at the audit log path, and holds no initialize block`, async () => {
+  test.concurrent(`${overlay}: with the memory seal file as the spec's named input, since no overlay on main renders it, the server configuration declares the file audit device in an audit stanza at the audit log path, and holds no initialize block`, async () => {
     const { hcl } = await render(overlay);
     assert.equal(hcl.match(/^initialize "/gm), null);
     assert.match(hcl, auditStanza);
   });
 
-  test(`${overlay}: the rendered values alone stay uninitialised, with no root token, no initialize failure and no audit request (the container copy drops only the service_registration block)`, async () => {
+  test.concurrent(`${overlay}: the rendered values alone stay uninitialised, with no root token, no initialize failure and no audit request (the container copy drops only the service_registration block)`, async () => {
     const rendered = await render(overlay);
     const server = await start(
       rendered,
@@ -201,9 +207,13 @@ for (const overlay of overlays) {
       withoutRegistration(rendered.hcl),
     );
     try {
-      await until(
-        async () => (initialized.test(await logs(server)) ? true : undefined),
-        240_000,
+      const reached = await until(
+        async () => (checkAfterLeader(await logs(server)) ? true : undefined),
+        leaderWaitMs,
+      );
+      assert.ok(
+        reached,
+        "the server logged its initialization check after the leader election",
       );
       const log = await logs(server);
       assert.match(log, /is the server initialized\?/);
@@ -214,7 +224,7 @@ for (const overlay of overlays) {
     }
   }, 300_000);
 
-  test(`${overlay}: the rendered values plus one test-only initialize block start, and the audit file holds the probe request line (the container copy drops only the service_registration block)`, async () => {
+  test.concurrent(`${overlay}: the rendered values plus one test-only initialize block start, and the audit file holds the probe request line (the container copy drops only the service_registration block)`, async () => {
     const rendered = await render(overlay);
     const server = await start(
       rendered,
