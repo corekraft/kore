@@ -199,10 +199,14 @@
       "description": "The confidential Keycloak client agent-nonprod-lane in the platform realm, which takes the client credentials grant only, with the audience agent-runtime and the suborg factory. The chart renders it while the flag agent-nonprod-lane-client is on, together with the realm events of the platform realm that keep client login and client login error events for 14 days, as Keycloak records a client credentials grant as CLIENT_LOGIN and a refused one as CLIENT_LOGIN_ERROR. The default is false.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["disabled"],
+      "required": ["disabled", "realmEventsEnabled"],
       "properties": {
         "disabled": {
           "description": "True renders the agent-nonprod-lane Client with enabled false, with the flag on or off. Its objects keep their names, their orphan rule and the Prune=false annotation. The realm events render only while the flag is on.",
+          "type": "boolean"
+        },
+        "realmEventsEnabled": {
+          "description": "The chart takes a value for the realm events switch. It sets eventsEnabled of the realm events object of the platform realm. The default is true.",
           "type": "boolean"
         }
       }

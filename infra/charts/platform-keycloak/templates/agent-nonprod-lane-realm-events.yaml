@@ -13,7 +13,7 @@ spec:
     name: keycloak
   forProvider:
     realmId: platform
-    eventsEnabled: true
+    eventsEnabled: {{ .Values.agentNonprodLaneClient.realmEventsEnabled }}
     eventsExpiration: 1209600
     enabledEventTypes: ["CLIENT_LOGIN", "CLIENT_LOGIN_ERROR"]
     eventsListeners: ["jboss-logging"]

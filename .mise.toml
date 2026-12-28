@@ -218,6 +218,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/platfo
 description = "Run the config specs of the agent clients and of the kore-cli client in the platform Keycloak chart, rendered by helm alone: each Client keeps the orphan rule and is never pruned by a sync, and the mappers of an agent client with an audience keep it too. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-agent-clients.spec.ts integration/config/platform-keycloak-cli-client.spec.ts integration/config/platform-keycloak-lanes-token-scopes.spec.ts"
 
+[tasks.test-integration-platform-keycloak-agent-nonprod-lane-client]
+description = "Run the config spec of the agent-nonprod-lane client in the platform Keycloak chart, rendered by helm alone: the Client, its protocol mappers and default scopes, the realm events object with its event types and its enabled value, and the orphan rule of each object. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-nonprod-lane-client.spec.ts"
+
 [tasks.test-integration-identity-lanes-platform-token]
 description = "Run the contract spec of the platform token of the Lanes pod, rendered by helm alone: with no value the pod projects no token for the platform realm audience, and the tests that expect the token with its audience, its 600-second life and a read-only mount are skipped until the Lanes chart delivers them. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/identity/lanes-platform-token.spec.ts"

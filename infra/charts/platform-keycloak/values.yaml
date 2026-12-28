@@ -28,6 +28,7 @@ agentRuntimeOperatorClient:
   clientId: ""
 agentNonprodLaneClient:
   disabled: false
+  realmEventsEnabled: true
 cliClient:
   enabled: false
   clientId: kore-cli

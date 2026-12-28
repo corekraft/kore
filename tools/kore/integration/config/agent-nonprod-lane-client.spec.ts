@@ -145,6 +145,26 @@ test("with the flag on the platform realm keeps the client login and client logi
   );
 });
 
+test("with the flag on and the realm events switch false, the realm events object holds eventsEnabled false", async () => {
+  const objects = await render([
+    ...flagOn,
+    "--set",
+    "agentNonprodLaneClient.realmEventsEnabled=false",
+  ]);
+  assert.equal(
+    objectOf(objects, "RealmEvents").spec.forProvider.eventsEnabled,
+    false,
+  );
+});
+
+test("with the flag on and no realm events switch set, the realm events object holds eventsEnabled true", async () => {
+  const objects = await render(flagOn);
+  assert.equal(
+    objectOf(objects, "RealmEvents").spec.forProvider.eventsEnabled,
+    true,
+  );
+});
+
 test("with the flag on each object of the lane keeps the orphan rule and is never pruned by a sync", async () => {
   const objects = laneObjects(await render(flagOn));
   assert.equal(objects.length, 6, "the lane renders six objects");
