@@ -28,14 +28,11 @@ test("vps with openbao-snapshots on reads the seal key id from the OpenBao layer
   ).resolves.toBe("kore-vps-static-seal-1");
 });
 
-test.each([
-  ["nonprod", undefined],
-  ["local", undefined],
-])(
-  "%s: the seal key id is the one the OpenBao layers the render gives it set",
-  async (name, keyId) => {
+test.each(["nonprod", "local"])(
+  "%s: with openbao-snapshots off, the repository carries no seal key id",
+  async (name) => {
     const repository = await loadRepository(name);
-    expect(repository.openbaoSealKeyId).toBe(keyId);
+    expect(repository.openbaoSealKeyId).toBeUndefined();
   },
 );
 
