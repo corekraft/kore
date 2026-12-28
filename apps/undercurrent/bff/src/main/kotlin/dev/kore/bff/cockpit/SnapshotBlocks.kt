@@ -2,6 +2,7 @@ package dev.kore.bff.cockpit
 
 import java.time.Duration
 import java.time.Instant
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 
@@ -14,13 +15,17 @@ private const val ANSWER_BYTE_CAP = 65_536
 private const val LANES_FIELD = "lanes"
 private const val LEFT_OUT_FIELD = "lanesLeftOut"
 private const val FACTORY_FIELD = "factory"
+private const val LANE_SUBJECTS_FIELD = "laneSubjects"
+private const val LANE_SUBJECTS_LEFT_OUT_FIELD = "laneSubjectsLeftOut"
 
 data class SnapshotExtras(
     val lanes: List<LatestRecord>?,
     val factory: LatestRecord?,
     val heartbeats: Map<String, Instant>,
+    val laneSubjects: List<LatestRecord>? = null,
 ) {
-    val records: List<LatestRecord> = lanes.orEmpty() + listOfNotNull(factory)
+    val records: List<LatestRecord> =
+        lanes.orEmpty() + listOfNotNull(factory) + laneSubjects.orEmpty()
 }
 
 object SnapshotBlocks {
@@ -65,18 +70,46 @@ object SnapshotBlocks {
         extras.factory?.let {
             set(FACTORY_FIELD, factoryNode(it, asOf(it, extras.heartbeats), now))
         }
-        extras.lanes?.let { putLanes(it, extras.heartbeats, now) }
+        extras.lanes?.let {
+            putLanes(it, extras.heartbeats, now, laneSubjectsBytes(extras.laneSubjects))
+        }
+        extras.laneSubjects?.let { putLaneSubjects(it) }
+    }
+
+    private fun laneSubjectsBytes(records: List<LatestRecord>?): Int {
+        if (records == null) return 0
+        val emptyListBytes = ",\"$LANE_SUBJECTS_FIELD\":[]".length
+        return if (records.isEmpty()) {
+            emptyListBytes
+        } else {
+            emptyListBytes + leftOutBytes(LANE_SUBJECTS_LEFT_OUT_FIELD, records.size)
+        }
+    }
+
+    private fun ObjectNode.putLaneSubjects(records: List<LatestRecord>) {
+        val subjects = putArray(LANE_SUBJECTS_FIELD)
+        val ordered = records.sortedBy { it.body.path("product").asString() }
+        val fitting =
+            countThatFits(
+                bytesOf(this),
+                ordered.map { bytesOf(it.body) },
+                LANE_SUBJECTS_LEFT_OUT_FIELD,
+            )
+        ordered.take(fitting).forEach { subjects.add(it.body) }
+        if (fitting < ordered.size) put(LANE_SUBJECTS_LEFT_OUT_FIELD, ordered.size - fitting)
     }
 
     private fun ObjectNode.putLanes(
         records: List<LatestRecord>,
         heartbeats: Map<String, Instant>,
         now: Instant,
+        reservedBytes: Int,
     ) {
         val newestFirst = records.sortedByDescending { asOf(it, heartbeats) }
         val nodes = newestFirst.map { laneNode(it, asOf(it, heartbeats), now) }
         val lanes = putArray(LANES_FIELD)
-        val fitting = countThatFits(bytesOf(this), nodes.map { bytesOf(it) })
+        val fitting =
+            countThatFits(bytesOf(this) + reservedBytes, nodes.map { bytesOf(it) }, LEFT_OUT_FIELD)
         newestFirst
             .zip(nodes)
             .take(fitting)
@@ -84,28 +117,6 @@ object SnapshotBlocks {
             .forEach { (_, node) -> lanes.add(node) }
         if (fitting < records.size) put(LEFT_OUT_FIELD, records.size - fitting)
     }
-
-    private fun countThatFits(
-        emptyBytes: Int,
-        laneBytes: List<Int>,
-    ): Int {
-        val withCommas = laneBytes.runningReduce { total, bytes -> total + 1 + bytes }
-        val allFit = emptyBytes + (withCommas.lastOrNull() ?: 0) <= ANSWER_BYTE_CAP
-        return if (allFit) {
-            laneBytes.size
-        } else {
-            withCommas
-                .withIndex()
-                .takeWhile { (index, bytes) ->
-                    emptyBytes + bytes + leftOutBytes(laneBytes.size - index - 1) <= ANSWER_BYTE_CAP
-                }
-                .size
-        }
-    }
-
-    private fun leftOutBytes(count: Int): Int = ",\"$LEFT_OUT_FIELD\":$count".length
-
-    private fun bytesOf(node: ObjectNode): Int = MAPPER.writeValueAsBytes(node).size
 
     private fun laneNode(
         lane: LatestRecord,
@@ -126,3 +137,30 @@ object SnapshotBlocks {
         asOf: Instant,
     ): ObjectNode = (record.body as ObjectNode).deepCopy().put("asOf", asOf.toString())
 }
+
+private fun countThatFits(
+    emptyBytes: Int,
+    laneBytes: List<Int>,
+    leftOutField: String,
+): Int {
+    val withCommas = laneBytes.runningReduce { total, bytes -> total + 1 + bytes }
+    val allFit = emptyBytes + (withCommas.lastOrNull() ?: 0) <= ANSWER_BYTE_CAP
+    return if (allFit) {
+        laneBytes.size
+    } else {
+        withCommas
+            .withIndex()
+            .takeWhile { (index, bytes) ->
+                emptyBytes + bytes + leftOutBytes(leftOutField, laneBytes.size - index - 1) <=
+                    ANSWER_BYTE_CAP
+            }
+            .size
+    }
+}
+
+private fun leftOutBytes(
+    field: String,
+    count: Int,
+): Int = ",\"$field\":$count".length
+
+private fun bytesOf(node: JsonNode): Int = MAPPER.writeValueAsBytes(node).size
