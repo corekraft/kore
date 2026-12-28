@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { findRoot } from "../../src/config/index.js";
 
@@ -16,6 +16,8 @@ export const READ_FIX = "rerun the failed jobs, not all jobs";
 export const MISMATCH_FIX = "Release a new tag.";
 export const PUSH = "Push each scanned image file with crane";
 export const LOCK_WRITE = "Write the image lock, with one entry for each image";
+export const ATTACH = "Attach the secrets-api lock to the release";
+export const ATTACH_JOB = "attach-secrets-api-lock";
 const TAG = "v1.2.3";
 const NAMESPACE = "ghcr.io/corekraft/kore";
 
@@ -65,7 +67,28 @@ exec "$@"
 `;
 
 const FAKE_GH = `#!/usr/bin/env bash
-exit 0
+set -euo pipefail
+case "$1 $2" in
+  "release view")
+    if [ -f "$FAKE_RELEASE/unreadable" ]; then
+      echo "HTTP 404: Not Found" >&2
+      exit 1
+    fi
+    if [ -f "$FAKE_RELEASE/assets" ]; then cat "$FAKE_RELEASE/assets"; fi
+    ;;
+  "release download")
+    dir="\${@: -1}"
+    mkdir -p "$dir"
+    cp "$FAKE_RELEASE/published-lock.json" "$dir/secrets-api-image.lock.json"
+    ;;
+  "release upload")
+    printf '%s\\n' "$4" >> "$FAKE_RELEASE/uploads.log"
+    ;;
+  *)
+    echo "fake gh has no command named $1 $2" >&2
+    exit 2
+    ;;
+esac
 `;
 
 const FAKE_CRANE = `#!/usr/bin/env bash
@@ -89,7 +112,11 @@ if [ "$1" = digest ]; then
 fi
 if [ "$1" = push ]; then
   printf '%s\\n' "$2" >> "$FAKE_REGISTRY/pushes.log"
-  printf 'sha256:%s\\n' "$(sha256sum "$2" | cut -d ' ' -f 1)" > "$FAKE_REGISTRY/$(key "$3")"
+  recorded="$(sha256sum "$2" | cut -d ' ' -f 1)"
+  if [ -f "$FAKE_REGISTRY/push-records-other-digest" ]; then
+    recorded="$(printf '%064d' 0)"
+  fi
+  printf 'sha256:%s\\n' "$recorded" > "$FAKE_REGISTRY/$(key "$3")"
   exit 0
 fi
 echo "fake crane has no command named $1" >&2
@@ -101,6 +128,7 @@ export interface RerunWorld {
   bin: string;
   digest: string;
   registry: string;
+  release: string;
   scan: string;
 }
 
@@ -112,12 +140,13 @@ export async function rerunWorld(): Promise<RerunWorld> {
     base,
     bin: join(base, "bin"),
     registry: join(base, "registry"),
+    release: join(base, "release"),
     scan: join(base, "image-scan"),
   };
   const image = "the scanned image file\n";
   const hex = createHash("sha256").update(image).digest("hex");
   await Promise.all(
-    [world.bin, world.registry, world.scan].map((dir) =>
+    [world.bin, world.registry, world.release, world.scan].map((dir) =>
       mkdir(dir, { recursive: true }),
     ),
   );
@@ -137,11 +166,28 @@ export function tagKey(): string {
   return `${NAMESPACE}/secrets-api:${TAG}`.replace(/[/:]/g, "_");
 }
 
-export async function pushCount(world: RerunWorld): Promise<number> {
-  const log = await readFile(join(world.registry, "pushes.log"), "utf8").catch(
-    () => "",
-  );
-  return log.split("\n").filter((line) => line !== "").length;
+export async function withWorld(
+  use: (world: RerunWorld) => Promise<void>,
+): Promise<void> {
+  const world = await rerunWorld();
+  try {
+    await use(world);
+  } finally {
+    await rm(world.base, { recursive: true, force: true });
+  }
+}
+
+export async function linesIn(path: string): Promise<number> {
+  const text = await readFile(path, "utf8").catch(() => "");
+  return text.split("\n").filter((line) => line !== "").length;
+}
+
+export function pushCount(world: RerunWorld): Promise<number> {
+  return linesIn(join(world.registry, "pushes.log"));
+}
+
+export function uploadCount(world: RerunWorld): Promise<number> {
+  return linesIn(join(world.release, "uploads.log"));
 }
 
 function runBody(step: string): string {
@@ -169,6 +215,7 @@ export function runSteps(job: string, names: string[], world: RerunWorld) {
     env: {
       ...process.env,
       FAKE_REGISTRY: world.registry,
+      FAKE_RELEASE: world.release,
       IDENTITY: `https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${TAG}`,
       IMAGE_NAMESPACE: NAMESPACE,
       PATH: `${world.bin}:${process.env.PATH ?? ""}`,

@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 import {
+  ATTACH,
+  ATTACH_JOB,
   JOB,
   jobText,
   permissionsOf,
   releaseWorkflow,
+  runSteps,
   stepOf,
+  uploadCount,
+  withWorld,
 } from "./secrets-api-image-support.js";
 
 function jobsNeeding(workflow: string, name: string): string[] {
@@ -77,7 +82,7 @@ test("the release job holds no secrets API step, and no job waits for the image 
 });
 
 test("the attach job puts the secrets API lock on the tagged release, and refuses a release that holds a different lock", async () => {
-  const attach = jobText(await releaseWorkflow(), "attach-secrets-api-lock");
+  const attach = jobText(await releaseWorkflow(), ATTACH_JOB);
   assert.match(attach, /needs: secrets-api-image/);
   assert.match(attach, /github\.ref_type == 'tag'/);
   assert.match(attach, /name: secrets-api-image\.lock\.json/);
@@ -90,6 +95,15 @@ test("the attach job puts the secrets API lock on the tagged release, and refuse
     attach,
     /refusing to replace it: keep the published lock, and to ship a new image, release a new tag/,
   );
+  await withWorld(async (world) => {
+    await writeFile(join(world.release, "assets"), "secrets-api-image.lock.json\n");
+    await writeFile(join(world.release, "published-lock.json"), '{"version": 0}\n');
+    await writeFile(join(world.base, "secrets-api-image.lock.json"), '{"version": 1}\n');
+    const run = runSteps(attach, [ATTACH], world);
+    assert.notEqual(run.status, 0, run.stderr);
+    assert.match(run.stderr, /refusing to replace it: keep the published lock/);
+    assert.equal(await uploadCount(world), 0);
+  });
 });
 
 test("the image lock of the repository does not name the secrets API image: the release writes its lock row, not the local image lock", async () => {

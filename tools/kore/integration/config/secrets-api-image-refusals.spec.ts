@@ -12,6 +12,7 @@ import {
   REGISTRY_CHECK,
   SCAN_CHECK,
   jobText,
+  linesIn,
   pushCount,
   releaseWorkflow,
   rerunWorld,
@@ -19,6 +20,7 @@ import {
   stepOf,
   stepPosition,
   tagKey,
+  withWorld,
 } from "./secrets-api-image-support.js";
 
 test("the image job refuses a release that already holds the lock file, before it pushes", async () => {
@@ -30,6 +32,16 @@ test("the image job refuses a release that already holds the lock file, before i
     stepOf(job, RELEASE_CHECK),
     /gh release view "\$TAG" --json assets[\s\S]*grep -qx secrets-api-image\.lock\.json[\s\S]*already holds secrets-api-image\.lock\.json/,
   );
+  await withWorld(async (world) => {
+    await writeFile(join(world.release, "assets"), "secrets-api-image.lock.json\n");
+    const run = runSteps(job, [RELEASE_CHECK], world);
+    assert.notEqual(run.status, 0, run.stderr);
+    assert.match(
+      run.stderr,
+      /already holds secrets-api-image\.lock\.json, so nothing is pushed/,
+    );
+    assert.equal(await pushCount(world), 0);
+  });
 });
 
 test("the image job refuses an unclear answer from the release, before it pushes", async () => {
@@ -42,6 +54,16 @@ test("the image job refuses an unclear answer from the release, before it pushes
     stepOf(job, RELEASE_CHECK),
     /if ! listing="\$\(gh release view[\s\S]*cannot read the assets of release \$TAG/,
   );
+  await withWorld(async (world) => {
+    await writeFile(join(world.release, "unreadable"), "");
+    const run = runSteps(job, [RELEASE_CHECK], world);
+    assert.notEqual(run.status, 0, run.stderr);
+    assert.match(
+      run.stderr,
+      /cannot read the assets of release v1\.2\.3, so nothing is pushed/,
+    );
+    assert.equal(await pushCount(world), 0);
+  });
 });
 
 test("the image job refuses a registry tag that names another digest than the scanned file, before it pushes", async () => {
@@ -53,6 +75,13 @@ test("the image job refuses a registry tag that names another digest than the sc
     stepOf(job, REGISTRY_CHECK),
     /crane digest "\$ref:\$TAG"[\s\S]*crane digest --tarball "\$file"[\s\S]*Release a new tag to ship a new image/,
   );
+  await withWorld(async (world) => {
+    await writeFile(join(world.registry, tagKey()), `sha256:${"0".repeat(64)}\n`);
+    const run = runSteps(job, [REGISTRY_CHECK], world);
+    assert.notEqual(run.status, 0, run.stderr);
+    assert.match(run.stderr, /Release a new tag to ship a new image/);
+    assert.equal(await pushCount(world), 0);
+  });
 });
 
 test("the image job refuses an unclear answer from the registry, before it pushes", async () => {
@@ -65,6 +94,14 @@ test("the image job refuses an unclear answer from the registry, before it pushe
     stepOf(job, REGISTRY_CHECK),
     /grep -qiE 'not found[\s\S]*could not read \$ref:\$TAG/,
   );
+  await withWorld(async (world) => {
+    await writeFile(join(world.registry, "unreadable"), "");
+    const run = runSteps(job, [REGISTRY_CHECK], world);
+    assert.notEqual(run.status, 0, run.stderr);
+    assert.match(run.stderr, /could not read .+ from the registry, so nothing is pushed/);
+    assert.match(run.stderr, new RegExp(`then ${READ_FIX}`));
+    assert.equal(await pushCount(world), 0);
+  });
 });
 
 test("each refusal before the push names its fix", async () => {
@@ -76,6 +113,16 @@ test("each refusal before the push names its fix", async () => {
       `the step ${name} names the fix of each refusal`,
     );
   }
+  await withWorld(async (world) => {
+    await writeFile(join(world.release, "unreadable"), "");
+    await writeFile(join(world.registry, "unreadable"), "");
+    for (const name of [RELEASE_CHECK, REGISTRY_CHECK]) {
+      const run = runSteps(job, [name], world);
+      assert.notEqual(run.status, 0, `the step ${name} refuses an unclear answer`);
+      assert.match(run.stderr, new RegExp(READ_FIX), `the step ${name} names the fix`);
+    }
+    assert.equal(await pushCount(world), 0);
+  });
 });
 
 test("the image job has two messages that ask for a rerun, both failed reads; a scan mismatch asks for no rerun and says to release a new tag", async () => {
@@ -125,43 +172,15 @@ test("a second run after a stop that came after the push finishes the release, a
   }
 });
 
-test("a registry tag that names another digest refuses before any push, and names a new tag as the fix", async () => {
-  const job = jobText(await releaseWorkflow(), JOB);
-  const world = await rerunWorld();
-  try {
-    await writeFile(
-      join(world.registry, tagKey()),
-      `sha256:${"0".repeat(64)}\n`,
-    );
-    const run = runSteps(job, [REGISTRY_CHECK], world);
-    assert.notEqual(run.status, 0);
-    assert.match(run.stderr, /Release a new tag to ship a new image/);
-    assert.equal(await pushCount(world), 0);
-  } finally {
-    await rm(world.base, { recursive: true, force: true });
-  }
-});
-
-test("a registry that gives no clear answer refuses before any push, and names the fix", async () => {
-  const job = jobText(await releaseWorkflow(), JOB);
-  const world = await rerunWorld();
-  try {
-    await writeFile(join(world.registry, "unreadable"), "");
-    const run = runSteps(job, [REGISTRY_CHECK], world);
-    assert.notEqual(run.status, 0);
-    assert.match(
-      run.stderr,
-      /could not read .+ from the registry, so nothing is pushed/,
-    );
-    assert.match(run.stderr, new RegExp(`then ${READ_FIX}`));
-    assert.equal(await pushCount(world), 0);
-  } finally {
-    await rm(world.base, { recursive: true, force: true });
-  }
-});
-
 test("the push refuses a digest that differs from the scanned file, and names a new tag as the fix", async () => {
   const job = jobText(await releaseWorkflow(), JOB);
   assert.match(stepOf(job, PUSH), /Release a new tag to ship a new image/);
   assert.doesNotMatch(stepOf(job, PUSH), /rerun the workflow/);
+  await withWorld(async (world) => {
+    await writeFile(join(world.registry, "push-records-other-digest"), "");
+    const run = runSteps(job, [PUSH], world);
+    assert.notEqual(run.status, 0, run.stderr);
+    assert.match(run.stderr, /Release a new tag to ship a new image/);
+    assert.equal(await linesIn(join(world.scan, "pushed.ndjson")), 0);
+  });
 });

@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
+import {
+  PUSH as PUSH_STEP,
+  SCAN_CHECK,
+  linesIn,
+  pushCount,
+  runSteps,
+  withWorld,
+} from "./secrets-api-image-support.js";
 
 const BUILD = "build-secrets-api-image";
 const JOB = "secrets-api-image";
@@ -84,13 +92,18 @@ function scanViolations({ build, publish }: Jobs): string[] {
     );
   }
   if (scan >= 0) {
-    const scanStep = steps(build)[scan] ?? "";
-    if (/continue-on-error/.test(scanStep)) {
-      violations.push("the scan step lets a finding go on");
-    }
-    if (!scanStep.includes('args+=("$name=$SCAN_DIR/$name.tar")')) {
-      violations.push("the scan reads the file that the build job uploads");
-    }
+    violations.push(...scanStepViolations(steps(build)[scan] ?? ""));
+  }
+  return violations;
+}
+
+function scanStepViolations(scanStep: string): string[] {
+  const violations: string[] = [];
+  if (/continue-on-error/.test(scanStep)) {
+    violations.push("the scan step lets a finding go on");
+  }
+  if (!scanStep.includes('args+=("$name=$SCAN_DIR/$name.tar")')) {
+    violations.push("the scan reads the file that the build job uploads");
   }
   return violations;
 }
@@ -198,4 +211,16 @@ test("the scan check reports a copy with no check that the scan passed the file 
     ),
     `the copy is refused: ${violations.join("; ")}`,
   );
+});
+
+test("the image job refuses a scanned file whose sum the scan did not list, and pushes nothing", async () => {
+  const job = jobText(await releaseWorkflow(), JOB);
+  await withWorld(async (world) => {
+    await writeFile(join(world.scan, "scanned"), `secrets-api ${"0".repeat(64)}\n`);
+    const run = runSteps(job, [SCAN_CHECK, PUSH_STEP], world);
+    assert.notEqual(run.status, 0, run.stderr);
+    assert.match(run.stderr, /the scan did not pass the image file/);
+    assert.equal(await pushCount(world), 0);
+    assert.equal(await linesIn(join(world.scan, "pushed.ndjson")), 0);
+  });
 });
