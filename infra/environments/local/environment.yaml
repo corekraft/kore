@@ -256,6 +256,7 @@
       "local-substrate-opening": false,
       "agent-runtime-operator-client": false,
       "agent-runtime-owner-client": false,
+      "lanes-token-scopes": false,
       "proof-run-gate": true,
       "verdict-carry": true,
       "judge-close-tickets": false,

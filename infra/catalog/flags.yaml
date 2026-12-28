@@ -866,6 +866,11 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "lanes-token-scopes",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "egress-credential-provider",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
