@@ -6,8 +6,24 @@ export const MERGE_STEP = "Merge origin/main into the branch";
 
 export const MERGE_JOBS = [
   "unit-kore",
+  "unit-harness-shard-1",
+  "unit-harness-shard-2",
+  "unit-harness-merge",
+  "static-checks",
+] as const;
+
+export const UNSHARDED_MERGE_JOBS = [
+  "unit-kore",
   "unit-harness",
   "static-checks",
+] as const;
+
+const UNSHARDED_ONLY_JOB = "unit-harness";
+
+const SHARDED_ONLY_JOBS = [
+  "unit-harness-shard-1",
+  "unit-harness-shard-2",
+  "unit-harness-merge",
 ] as const;
 
 export const MERGED_RESULT_FLAG = "judge-merged-result";
@@ -76,7 +92,17 @@ export function mergeCheck(
       detail: `the merge step cannot be read: ${unread}`,
     };
   }
-  for (const name of MERGE_JOBS) {
+  const names = jobs.map((job) => text(job["name"]));
+  const unsharded = names.includes(UNSHARDED_ONLY_JOB);
+  const sharded = SHARDED_ONLY_JOBS.filter((name) => names.includes(name));
+  if (unsharded && sharded.length > 0) {
+    return {
+      result: "fail",
+      detail: `the full run mixes the unsharded job "${UNSHARDED_ONLY_JOB}" with the sharded jobs ${sharded.map((name) => `"${name}"`).join(", ")}, so no one layout of full.yml ran. ${FIX}`,
+    };
+  }
+  const layout = unsharded ? UNSHARDED_MERGE_JOBS : MERGE_JOBS;
+  for (const name of layout) {
     const check = jobCheck(name, jobs);
     if (check.result !== "pass") {
       return check;
