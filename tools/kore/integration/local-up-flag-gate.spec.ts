@@ -14,36 +14,34 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("local up skips grants on the real local overlay, because grants-service gates apps/grants/** and is off there", async () => {
-  const base = await loadRepository("local");
-  expect(
-    base.flags.flags.find((entry) => entry.name === "grants-service"),
-  ).toMatchObject({ gates: ["apps/grants/**"] });
-  expect(base.environment.features?.["grants-service"]).toBe(false);
+async function writeLock(root: string): Promise<void> {
+  await mkdir(join(root, "infra/catalog"), { recursive: true });
+  await writeFile(
+    join(root, "infra/catalog/images.lock.json"),
+    JSON.stringify({
+      version: 1,
+      authorizedSigners: ["local-kore-key"],
+      entries: {
+        grants: {
+          image: `${lockRegistryHost}/grants`,
+          digest: sha("c"),
+          signer: "local-kore-key",
+        },
+        reference: {
+          image: `${lockRegistryHost}/reference`,
+          digest: sha("a"),
+          signer: "local-kore-key",
+        },
+      },
+    }),
+  );
+}
 
-  await mkdir(join(base.root, ".kore/tmp"), { recursive: true });
+async function runLocalUpWithGrantsFlag(grantsService: boolean) {
+  const base = await loadRepository("local");
   const root = await mkdtemp(join(base.root, ".kore/tmp/local-up-flag-gate-"));
   try {
-    await mkdir(join(root, "infra/catalog"), { recursive: true });
-    await writeFile(
-      join(root, "infra/catalog/images.lock.json"),
-      JSON.stringify({
-        version: 1,
-        authorizedSigners: ["local-kore-key"],
-        entries: {
-          grants: {
-            image: `${lockRegistryHost}/grants`,
-            digest: sha("c"),
-            signer: "local-kore-key",
-          },
-          reference: {
-            image: `${lockRegistryHost}/reference`,
-            digest: sha("a"),
-            signer: "local-kore-key",
-          },
-        },
-      }),
-    );
+    await writeLock(root);
     const built: string[] = [];
     const deployed: string[] = [];
     const runner: Runner = {
@@ -70,17 +68,54 @@ test("local up skips grants on the real local overlay, because grants-service ga
       },
     };
     const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    const repository = {
+      ...base,
+      root,
+      environment: {
+        ...base.environment,
+        features: {
+          ...base.environment.features,
+          "grants-service": grantsService,
+        },
+      },
+    };
 
-    await localUp({ ...base, root }, runner, dependencies);
+    await localUp(repository, runner, dependencies);
 
-    expect(built).toEqual(["reference"]);
-    expect(deployed).toEqual(["reference"]);
-    expect(stderr.mock.calls).toEqual([
-      [
-        "local up skips grants: its feature flag grants-service gates apps/grants/** and is off in the local environment. Turn grants-service on in infra/environments/local/environment.yaml to build and deploy grants.\n",
-      ],
-    ]);
+    return {
+      built,
+      deployed,
+      stderr: stderr.mock.calls,
+    };
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+}
+
+test("local up gates grants on the real flag catalog: grants-service gates apps/grants/** there", async () => {
+  const base = await loadRepository("local");
+
+  expect(
+    base.flags.flags.find((entry) => entry.name === "grants-service"),
+  ).toMatchObject({ gates: ["apps/grants/**"] });
+});
+
+test("local up skips grants when the loaded grants-service flag is off: it builds and deploys only reference, and stderr names the app and the flag", async () => {
+  const { built, deployed, stderr } = await runLocalUpWithGrantsFlag(false);
+
+  expect(built).toEqual(["reference"]);
+  expect(deployed).toEqual(["reference"]);
+  expect(stderr).toEqual([
+    [
+      "local up skips grants: its feature flag grants-service gates apps/grants/** and is off in the local environment. Turn grants-service on in infra/environments/local/environment.yaml to build and deploy grants.\n",
+    ],
+  ]);
+});
+
+test("local up builds and deploys grants last when the loaded grants-service flag is on, and says nothing on stderr", async () => {
+  const { built, deployed, stderr } = await runLocalUpWithGrantsFlag(true);
+
+  expect(built).toEqual(["reference", "grants"]);
+  expect(deployed).toEqual(["reference", "grants"]);
+  expect(stderr).toEqual([]);
 });
