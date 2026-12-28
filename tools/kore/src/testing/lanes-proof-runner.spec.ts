@@ -114,7 +114,9 @@ describe("lanes proof runner fake step", () => {
     expect(result.steps[0]!.status).toBe("passed");
     expect(result.steps[1]!.status).toBe("fake");
     expect(result.steps[1]!.message).toContain("FAKE");
-    expect(result.steps[1]!.message).toContain("waits for ticket 9379");
+    expect(result.steps[1]!.message).toContain(
+      "waits for feat(lanes): Lanes asks agent-runtime for an agent sandbox for a claim (https://github.com/corekraft/kore/issues/9379)",
+    );
   });
 
   it("exit code is 0 with allowFakes when only fakes exist", async () => {

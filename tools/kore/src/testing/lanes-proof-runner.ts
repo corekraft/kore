@@ -93,7 +93,7 @@ export async function runProof(
         ticketNumber: step.ticketNumber,
         title: step.title,
         status: "fake",
-        message: `FAKE: ${step.name}, waits for ticket ${step.ticketNumber}, nothing examined`,
+        message: `FAKE: ${step.name}, waits for ${step.title} (https://github.com/corekraft/kore/issues/${step.ticketNumber}), nothing examined`,
       });
     }
   }
