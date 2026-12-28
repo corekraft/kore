@@ -50,6 +50,14 @@ run = "node tools/kore/.husky/test-related.mjs"
 description = "Run the unit spec of the static frontend template's flag reader with node:test: no dependency, no browser, no cluster"
 run = "node --test templates/static-frontend/test/flags.spec.js"
 
+[tasks.test-integration-backup-openbao-snapshot]
+description = "Run the integration spec of the OpenBao snapshot job with a scripted runner and a scripted OpenBao: the snapshot is encrypted to age as bytes, the object is stored, then the manifest, then the freshness record. No cluster, no OpenBao and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/backup-openbao-snapshot.spec.ts"
+
+[tasks.test-image-kore-backup-openbao-snapshot]
+description = "Build the kore-backup image from this worktree, then run its Docker spec of the openbao-snapshot mode against a fake OpenBao and a fake backup target on host networking: the image logs in with the projected token, stores the age-encrypted snapshot and its manifest, and stops at the freshness record. Needs Docker, Linux host networking and no cluster"
+run = "KORE_CHECK_KORE_BACKUP_IMAGE=1 npm --prefix tools/kore run test:integration -- integration/images/kore-backup-openbao-snapshot.docker.spec.ts"
+
 [tasks.test-integration-alpine-pins]
 description = "Run the config spec of the Alpine packages of the static frontend template: the packages at their pinned versions, root for the apk line alone, the base image's user after it, and no apk upgrade. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/static-template.spec.ts"

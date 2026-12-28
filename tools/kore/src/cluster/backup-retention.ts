@@ -1,6 +1,7 @@
 export const DAILY_RETENTION = 14;
 
-const BACKUP_NAME = /^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.sql\.age$/;
+const BACKUP_NAME =
+  /^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.(?:sql|snap)\.age$/;
 
 const DAY_PARTITION = /\/date=\d{4}-\d{2}-\d{2}$/;
 

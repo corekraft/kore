@@ -222,16 +222,15 @@ export {
   helmInstalledComponents,
   releaseOwner,
 } from "./ownership.js";
-export { managedCluster } from "./managed-cluster.js";
-export type { ManagedCluster } from "./managed-cluster.js";
+export { managedCluster, type ManagedCluster } from "./managed-cluster.js";
 export {
   committedFraction,
   cpuMillis,
   memoryMiB,
   nodeBudget,
   nodeCount,
+  type NodeBudget,
 } from "./node-capacity.js";
-export type { NodeBudget } from "./node-capacity.js";
 export type { Amount, PlatformRequests } from "./capacity-fit.js";
 export { findRoot } from "./config.js";
 export { withBackstageAfterConfig } from "./backstage-after-config.js";
@@ -291,7 +290,6 @@ export {
   type OrganizationRecordReport,
   type OrganizationSummary,
 } from "./organization-records.js";
-
 export { sessionCookieViolations } from "./template-cookie.js";
 export { namedClients } from "./identity-named-clients.js";
 export {
@@ -299,3 +297,4 @@ export {
   agentClientRequests,
 } from "./identity-agent-clients.js";
 export { koreCliClientRequests } from "./identity-cli-client.js";
+export { loadOpenBaoSealKeyId, sealKeyRefusals } from "./openbao-seal-key.js";
