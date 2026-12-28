@@ -27,10 +27,14 @@ test("the local image lock names grants in the same registry as reference, signe
   assert.match(grants.digest, /^sha256:[a-f0-9]{64}$/);
 });
 
-test("kore local up deploys the built grants digest and never the committed placeholder", async () => {
+test("kore local up deploys the built grants digest and never the committed placeholder, with the grants-service flag on in memory", async () => {
   const committed = (await lock()).entries.grants!.digest;
   const built = `sha256:${"b".repeat(64)}`;
   const base = await loadRepository("local");
+  const flagOn = {
+    ...base.environment,
+    features: { ...base.environment.features, "grants-service": true },
+  };
   const root = await mkdtemp(join(tmpdir(), "kore-grants-local-up-"));
   const deployed = new Map<string, string>();
   try {
@@ -39,7 +43,7 @@ test("kore local up deploys the built grants digest and never the committed plac
       join(base.root, "infra/catalog/images.lock.json"),
       join(root, "infra/catalog/images.lock.json"),
     );
-    await localUp({ ...base, root }, {} as never, {
+    await localUp({ ...base, root, environment: flagOn }, {} as never, {
       platformUp: async () => undefined,
       syncSecrets: async () => 0,
       pruneImageTags: async () => undefined,
