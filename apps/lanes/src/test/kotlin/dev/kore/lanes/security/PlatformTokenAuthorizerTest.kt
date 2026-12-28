@@ -193,7 +193,7 @@ class PlatformTokenAuthorizerTest {
             azp = "agent-role-1",
             sub = "person-1",
             scopes = "read",
-            expiresIn = -1,
+            expiresIn = null,
         )
 
         val result = authorizer.authorize(token)
@@ -355,7 +355,7 @@ class PlatformTokenAuthorizerTest {
         azp: String?,
         sub: String?,
         scopes: String,
-        expiresIn: Long,
+        expiresIn: Long?,
     ): String {
         val builder = JWTClaimsSet.Builder()
             .issuer(issuer)
@@ -374,7 +374,7 @@ class PlatformTokenAuthorizerTest {
             builder.audience(audience)
         }
 
-        if (expiresIn > 0) {
+        if (expiresIn != null) {
             builder.expirationTime(Date(System.currentTimeMillis() + expiresIn * 1000))
         }
 
@@ -392,7 +392,7 @@ class PlatformTokenAuthorizerTest {
         azp: String?,
         sub: String?,
         scopes: String,
-        expiresIn: Long,
+        expiresIn: Long?,
     ): String {
         val builder = JWTClaimsSet.Builder()
             .issuer(issuer)
@@ -411,7 +411,7 @@ class PlatformTokenAuthorizerTest {
             builder.audience(audience)
         }
 
-        if (expiresIn > 0) {
+        if (expiresIn != null) {
             builder.expirationTime(Date(System.currentTimeMillis() + expiresIn * 1000))
         }
 

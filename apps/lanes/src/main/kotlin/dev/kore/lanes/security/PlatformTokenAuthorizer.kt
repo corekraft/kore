@@ -22,6 +22,15 @@ class PlatformTokenAuthorizer(
     private val log = LoggerFactory.getLogger(PlatformTokenAuthorizer::class.java)
     private val decoder: JwtDecoder? = createDecoder(issuer, jwkSetUri)
 
+    init {
+        if (issuer.isBlank() || jwkSetUri.isBlank()) {
+            log.warn(
+                "Lanes platform token validation is not configured. Set both LANES_PLATFORM_ISSUER and " +
+                    "LANES_PLATFORM_JWK_SET_URI environment variables. Lanes will refuse each token.",
+            )
+        }
+    }
+
     private companion object {
         const val AUDIENCE = "lanes"
         val CONNECT_LIMIT: Duration = Duration.ofSeconds(2)
