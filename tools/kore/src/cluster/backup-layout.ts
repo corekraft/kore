@@ -172,7 +172,7 @@ export function parseBackupObject(
   const [env, namespace, cluster, database, file, ...rest] = key.split("/");
   if (rest.length === 0 && file !== undefined && SNAPSHOT_FILE.test(file)) {
     throw new Error(
-      `"${key}" is an OpenBao snapshot, not a database backup: no database is restored from it, and nothing was read or decrypted. The OpenBao snapshot restore is kore data openbao-restore, built by [Restore an OpenBao snapshot from the controller into a fresh instance](https://github.com/corekraft/kore/issues/1660)`,
+      `"${key}" is an OpenBao snapshot, not a database backup: no database is restored from it, and nothing was read or decrypted. The restore of an OpenBao snapshot is not built yet, so pass --from a database backup key that ends in .sql.age. Its build is tracked by [Restore an OpenBao snapshot from the controller into a fresh instance](https://github.com/corekraft/kore/issues/1660)`,
     );
   }
   if (

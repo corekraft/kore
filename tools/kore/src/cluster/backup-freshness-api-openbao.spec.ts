@@ -23,7 +23,10 @@ const RECORD = {
 
 test("the snapshot recorder stores the record under the cluster key, as the record names it", async () => {
   const put = vi.fn(async () => undefined);
-  vi.mocked(freshnessStore).mockReturnValue({ put });
+  vi.mocked(freshnessStore).mockReturnValue({
+    put,
+    get: vi.fn(async () => undefined),
+  });
   vi.mocked(openbaoSnapshotRecordOf).mockReturnValue(RECORD);
 
   await openbaoSnapshotRecorderOf(ENV)(MANIFEST, BODY);
@@ -37,10 +40,38 @@ test("a refused write of the snapshot record rejects, so the run does not report
     put: vi.fn(async () => {
       throw new Error("the freshness store refused the write");
     }),
+    get: vi.fn(async () => undefined),
   });
   vi.mocked(openbaoSnapshotRecordOf).mockReturnValue(RECORD);
 
   await expect(openbaoSnapshotRecorderOf(ENV)(MANIFEST, BODY)).rejects.toThrow(
     "the freshness store refused the write",
   );
+});
+
+test("a run that finishes after a newer run keeps the newer stored record, and writes nothing", async () => {
+  const put = vi.fn(async () => undefined);
+  const get = vi.fn(async () =>
+    JSON.stringify({ ...RECORD, time: "2026-11-23T05:00:00.000Z" }),
+  );
+  vi.mocked(freshnessStore).mockReturnValue({ put, get });
+  vi.mocked(openbaoSnapshotRecordOf).mockReturnValue(RECORD);
+
+  await openbaoSnapshotRecorderOf(ENV)(MANIFEST, BODY);
+
+  expect(get).toHaveBeenCalledWith("openbao");
+  expect(put).not.toHaveBeenCalled();
+});
+
+test("a run newer than the stored record replaces it", async () => {
+  const put = vi.fn(async () => undefined);
+  const get = vi.fn(async () =>
+    JSON.stringify({ ...RECORD, time: "2026-11-23T03:00:00.000Z" }),
+  );
+  vi.mocked(freshnessStore).mockReturnValue({ put, get });
+  vi.mocked(openbaoSnapshotRecordOf).mockReturnValue(RECORD);
+
+  await openbaoSnapshotRecorderOf(ENV)(MANIFEST, BODY);
+
+  expect(put).toHaveBeenCalledWith("openbao", JSON.stringify(RECORD));
 });

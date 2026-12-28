@@ -96,6 +96,14 @@ export function openbaoSnapshotRecorderOf(
   const store = inClusterFreshnessStore(env);
   return async (manifest, body) => {
     const record = openbaoSnapshotRecordOf(manifest, body);
+    const stored = await store.get(record.database);
+    if (
+      stored !== undefined &&
+      Date.parse((JSON.parse(stored) as { time: string }).time) >
+        Date.parse(record.time)
+    ) {
+      return;
+    }
     await store.put(record.database, JSON.stringify(record));
   };
 }

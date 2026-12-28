@@ -220,3 +220,44 @@ test("a job whose recipient check refuses stops before the login, and nothing is
   expect(login).not.toHaveBeenCalled();
   expect(snapshot).not.toHaveBeenCalled();
 });
+
+test("a rerun after the job stopped between the object and its manifest stores both and writes the record", async () => {
+  const { deps, store, record } = scriptedDeps();
+  store.put
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new Error("the manifest put was cut"));
+  await expect(runOpenBaoSnapshot(deps, job)).rejects.toThrow(
+    "the manifest put was cut",
+  );
+  store.put.mockClear();
+  await expect(runOpenBaoSnapshot(deps, job)).resolves.toEqual({
+    object: OBJECT,
+    manifest: MANIFEST,
+  });
+  expect(store.put).toHaveBeenCalledWith(
+    OBJECT,
+    Buffer.from(ARMORED),
+    "application/octet-stream",
+  );
+  expect(store.put).toHaveBeenCalledWith(
+    MANIFEST,
+    Buffer.from(`${JSON.stringify(BUILT_MANIFEST, null, 2)}\n`),
+    "application/json",
+  );
+  expect(record).toHaveBeenCalledTimes(1);
+});
+
+test("a rerun after the job stopped before its freshness record is written writes the record", async () => {
+  const { deps, store, record } = scriptedDeps();
+  record.mockRejectedValueOnce(new Error("the record write was cut"));
+  await expect(runOpenBaoSnapshot(deps, job)).rejects.toThrow(
+    "the record write was cut",
+  );
+  await expect(runOpenBaoSnapshot(deps, job)).resolves.toEqual({
+    object: OBJECT,
+    manifest: MANIFEST,
+  });
+  expect(record).toHaveBeenCalledTimes(2);
+  expect(record).toHaveBeenLastCalledWith(BUILT_MANIFEST, Buffer.from(ARMORED));
+  expect(store.put).toHaveBeenCalledTimes(4);
+});

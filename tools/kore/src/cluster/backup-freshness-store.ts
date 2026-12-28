@@ -17,6 +17,7 @@ export interface FreshnessStoreOptions {
 
 export interface FreshnessStore {
   put: (key: string, value: string) => Promise<void>;
+  get: (key: string) => Promise<string | undefined>;
 }
 
 interface ConfigMapObject {
@@ -47,6 +48,17 @@ export function freshnessStore(options: FreshnessStoreOptions): FreshnessStore {
   const collection = `/api/v1/namespaces/${namespace}/configmaps`;
   const path = `${collection}/${configMap}`;
   return {
+    async get(key) {
+      const current = await request("GET", path);
+      if (current.status === 404) {
+        return undefined;
+      }
+      if (!succeeded(current)) {
+        throw refused("reading", options, current);
+      }
+      const existing = JSON.parse(current.body) as ConfigMapObject;
+      return existing.data?.[key];
+    },
     async put(key, value) {
       const current = await request("GET", path);
       if (current.status === 404) {
