@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: On kore-local only, the Agent Substrate keys may stay, the images of the GitHub workflows of this repository are accepted beside the local key, and starting the platform opens and closes the object store writes of Agent Substrate by itself, within the limits of this record.
+summary: On kore-local only, the Agent Substrate keys may stay, the images of the GitHub workflows of this repository are accepted beside the local key, and starting the platform opens and closes the object store writes of Agent Substrate and the setup account as global owner of its API server by itself, within the limits of this record.
 date: 2026-12-28
 last-verified: 2026-12-28
 ---
