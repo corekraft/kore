@@ -92,7 +92,9 @@ function ledgerAndJobs(
         namespaces.ledger,
       ])) as { data?: Record<string, string> };
       const text = map.data?.[ledgerKey];
-      return text === undefined ? [] : parseLedger(text, namespaces.ledger);
+      return text === undefined
+        ? []
+        : parseLedger(text, namespaces.ledger, reads.kubeContext);
     },
     async runCronJob(name) {
       const job = `${name}-${clock.now()}`;
@@ -105,24 +107,33 @@ function ledgerAndJobs(
         namespaces.cron,
       ]);
       const outcome = await waitForJob(reads, job, namespaces.cron, clock);
-      const logs = await kubectl(reads, [
+      const text = await kubectl(reads, [
         "logs",
         `job/${job}`,
         "-n",
         namespaces.cron,
       ]);
-      return jobRun(outcome, logs);
+      return jobRun(outcome, text, logsCommand(reads, job, namespaces.cron));
     },
   };
 }
 
-function jobRun(outcome: "succeeded" | "failed", logs: string): JobRun {
+function logsCommand(reads: ClusterReads, job: string, namespace: string) {
+  return `kubectl --context ${reads.kubeContext} logs job/${job} --namespace ${namespace}`;
+}
+
+function jobRun(
+  outcome: "succeeded" | "failed",
+  text: string,
+  logs: string,
+): JobRun {
   return {
     succeeded: outcome === "succeeded",
-    lines: logs
+    lines: text
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean),
+    logs,
   };
 }
 
@@ -153,19 +164,27 @@ async function deleteConfigMap(reads: ClusterReads, name: string) {
   ]);
 }
 
-function parseLedger(text: string, namespace: string): string[] {
+function ledgerRead(kubeContext: string, namespace: string): string {
+  return `kubectl --context ${kubeContext} get configmap ${ledgerName} --namespace ${namespace} -o yaml`;
+}
+
+function parseLedger(
+  text: string,
+  namespace: string,
+  kubeContext: string,
+): string[] {
   let parsed: { snapshots?: { snapshotUri?: unknown }[] };
   try {
     parsed = JSON.parse(text);
   } catch (error) {
     throw new Error(
-      `The key ${ledgerKey} of the ConfigMap ${ledgerName} in ${namespace} is not valid JSON (${String(error)}). Nothing was recorded. Ask agent-runtime before the golden run.`,
+      `The key ${ledgerKey} of the ConfigMap ${ledgerName} in ${namespace} is not valid JSON (${String(error)}). Read it with ${ledgerRead(kubeContext, namespace)}, then run kore platform up --environment local again.`,
     );
   }
   return (parsed.snapshots ?? []).map((snapshot) => {
     if (typeof snapshot.snapshotUri !== "string") {
       throw new Error(
-        `The key ${ledgerKey} of the ConfigMap ${ledgerName} in ${namespace} has an entry with no snapshotUri. Ask agent-runtime before the golden run.`,
+        `The key ${ledgerKey} of the ConfigMap ${ledgerName} in ${namespace} has an entry with no snapshotUri. Read it with ${ledgerRead(kubeContext, namespace)}, then run kore platform up --environment local again.`,
       );
     }
     return snapshot.snapshotUri;
@@ -229,7 +248,7 @@ async function waitForJob(
   while (outcome === undefined) {
     if (clock.now() >= deadline) {
       throw new Error(
-        `The Job ${job} in ${namespace} neither completed nor failed within 30 minutes. Read it with kubectl --context ${reads.kubeContext} describe job ${job} --namespace ${namespace}. Start no agent sandbox until it ends, and ask agent-runtime.`,
+        `The Job ${job} in ${namespace} neither completed nor failed within 30 minutes. Read its log with ${logsCommand(reads, job, namespace)}, then run kore platform up --environment local again.`,
       );
     }
     await clock.sleep(jobPollMilliseconds);

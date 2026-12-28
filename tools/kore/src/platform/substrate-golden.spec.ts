@@ -17,6 +17,8 @@ import {
 
 const template = "sandbox-0123456789ab";
 const otherTemplate = "sandbox-fedcba987654";
+const logsCommand =
+  "kubectl --context k3d-kore-local logs job/golden-digest-record-0 --namespace cron-ns";
 
 function markerPorts(read: GoldenMarkerPorts["readMarker"]): GoldenMarkerPorts {
   return { readMarker: vi.fn(read) };
@@ -30,6 +32,7 @@ function jobs(overrides: Partial<GoldenJobs> = {}): GoldenJobs {
     runCronJob: vi.fn(async (): Promise<JobRun> => ({
       succeeded: true,
       lines: ["result equal"],
+      logs: logsCommand,
     })),
     writeMarker: vi.fn(async () => undefined),
     clearRun: vi.fn(async () => undefined),
@@ -222,7 +225,7 @@ describe("recordGolden waits for a build that finishes late", () => {
     const clock = steppingClock();
 
     await expect(recordGolden(golden, template, clock)).rejects.toThrow(
-      /did not hold.*one hour of record runs.*snapshot of this template.*before the build.*ask agent-runtime.*kubectl --context k3d-kore-local create configmap kore-local-golden-build --namespace ate-system --from-literal=templateName=sandbox-0123456789ab.*kore platform up --environment local again/s,
+      /did not hold.*one hour of record runs.*snapshot of this template.*before the build.*agent-runtime confirms.*kubectl --context k3d-kore-local patch configmap kore-local-golden-run --namespace ate-system --type merge -p '\{"data":\{"before":"\[\]"\}\}'.*kore platform up --environment local again, so that record and verify both run/s,
     );
     expect(golden.runCronJob).toHaveBeenCalledTimes(
       recordWaitMilliseconds / recordPollMilliseconds + 1,
@@ -236,13 +239,14 @@ describe("recordGolden waits for a build that finishes late", () => {
       runCronJob: vi.fn(async () => ({
         succeeded: false,
         lines: ["Cannot reach the store"],
+        logs: logsCommand,
       })),
     });
 
     await expect(
       recordGolden(golden, template, steppingClock()),
     ).rejects.toThrow(
-      /Cannot reach the store.*kore platform up --environment local again/s,
+      /Cannot reach the store.*kubectl --context k3d-kore-local logs job\/golden-digest-record-0 --namespace cron-ns.*kore platform up --environment local again/s,
     );
   });
 });
@@ -253,6 +257,7 @@ describe("verifyGolden", () => {
       runCronJob: vi.fn(async () => ({
         succeeded: true,
         lines: ["s3://b/x/y/z ok", "result equal"],
+        logs: logsCommand,
       })),
     });
 
@@ -267,6 +272,7 @@ describe("verifyGolden", () => {
       runCronJob: vi.fn(async () => ({
         succeeded: false,
         lines: ["tag/object different", "result different"],
+        logs: logsCommand,
       })),
     });
 

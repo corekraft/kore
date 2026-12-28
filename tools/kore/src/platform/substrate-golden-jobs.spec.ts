@@ -179,6 +179,7 @@ describe("kubectlGoldenJobs runs a Job", () => {
     await expect(golden.runCronJob("golden-digest-record")).resolves.toEqual({
       succeeded: true,
       lines: ["tag/object equal", "result equal"],
+      logs: "kubectl --context k3d-kore-local logs job/golden-digest-record-0 --namespace cron-ns",
     });
     expect(time.sleep).toHaveBeenCalledTimes(1);
   });
@@ -204,6 +205,7 @@ describe("kubectlGoldenJobs runs a Job", () => {
     await expect(golden.runCronJob("golden-digest-verify")).resolves.toEqual({
       succeeded: false,
       lines: ["tag/object different", "result different"],
+      logs: "kubectl --context k3d-kore-local logs job/golden-digest-verify-0 --namespace cron-ns",
     });
     expect(time.sleep).not.toHaveBeenCalled();
   });
@@ -223,7 +225,7 @@ describe("kubectlGoldenJobs runs a Job", () => {
     );
 
     await expect(golden.runCronJob("golden-digest-record")).rejects.toThrow(
-      /golden-digest-record-0.*cron-ns.*neither completed nor failed.*kubectl --context k3d-kore-local describe job golden-digest-record-0 --namespace cron-ns/s,
+      /golden-digest-record-0.*cron-ns.*neither completed nor failed.*kubectl --context k3d-kore-local logs job\/golden-digest-record-0 --namespace cron-ns, then run kore platform up --environment local again/s,
     );
   });
 });

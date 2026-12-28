@@ -28,6 +28,7 @@ export interface GoldenRun {
 export interface JobRun {
   succeeded: boolean;
   lines: string[];
+  logs: string;
 }
 
 export interface GoldenClock {
@@ -101,7 +102,7 @@ export async function recordGolden(
     const job = await jobs.runCronJob(recordCronJob);
     if (!job.succeeded) {
       throw new Error(
-        `The record Job ended with "${lastLine(job)}", so it recorded nothing. Start no agent sandbox. Then run kore platform up --environment local again. If the cause repeats, ask agent-runtime.`,
+        `The record Job ended with "${lastLine(job)}". Read its log with ${job.logs}, then run kore platform up --environment local again.`,
       );
     }
     const after = await jobs.ledgerUris();
@@ -110,7 +111,7 @@ export async function recordGolden(
     }
     if (clock.now() >= deadline) {
       throw new Error(
-        `The record Job held no snapshot that the ledger did not hold at the first read of this golden build, in one hour of record runs. No marker is written. Start no agent sandbox. If the store already held a snapshot of this template before the build, the build adds none. Then ask agent-runtime to confirm that snapshot is this template's, and write the marker with kubectl --context ${jobs.kubeContext} create configmap ${goldenMarkerName} --namespace ${goldenMarkerNamespace} --from-literal=templateName=${templateName}. Then run kore platform up --environment local again.`,
+        `The record Job held no snapshot that the ledger did not hold at the first read of this golden build, in one hour of record runs. No marker is written. Start no agent sandbox. If the store already held a snapshot of this template before the build, the build adds none. After agent-runtime confirms that snapshot is this template's, set the before list of the ConfigMap ${goldenRunName} to an empty list with kubectl --context ${jobs.kubeContext} patch configmap ${goldenRunName} --namespace ${goldenMarkerNamespace} --type merge -p '{"data":{"before":"[]"}}'. Then run kore platform up --environment local again, so that record and verify both run.`,
       );
     }
     await clock.sleep(recordPollMilliseconds);
@@ -137,7 +138,7 @@ export async function verifyGolden(
   const job = await jobs.runCronJob(verifyCronJob);
   if (!job.succeeded || lastLine(job) !== "result equal") {
     throw new Error(
-      `The verify Job ended with "${lastLine(job)}", not "result equal". No marker was written, and the run stays for the next start. Start no agent sandbox, and ask agent-runtime why the store differs from the ledger.`,
+      `The verify Job ended with "${lastLine(job)}", not "result equal". No marker was written, and the run stays for the next start. Read its log with ${job.logs}, then run kore platform up --environment local again.`,
     );
   }
   await jobs.writeMarker(templateName);
