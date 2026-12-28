@@ -5,10 +5,12 @@ import {
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { plannedGoldenBuild } from "./substrate-render.js";
+import { recoverRelease } from "./release-recovery.js";
 import {
   applyFor,
   configuredSettingsFor,
   filesFor,
+  substrateReleaseTargets,
   type SubstrateUpOptions,
 } from "./substrate-up-config.js";
 import { goldenPorts, sharedPorts } from "./substrate-up-ports.js";
@@ -19,11 +21,7 @@ import {
   substrateStartApplies,
   type ClosePorts,
 } from "./substrate-start.js";
-import {
-  releaseInstalled,
-  substrateNamespace,
-  substrateRelease,
-} from "./substrate-settings.js";
+import { releaseInstalled } from "./substrate-settings.js";
 
 export const agentSubstrateFlag = "agent-substrate";
 export const agentRuntimeServiceFlag = "agent-runtime-service";
@@ -82,8 +80,14 @@ export async function closeKilledWindowOnUp(
   }
   const files = filesFor(options);
   const reads = { runner, kubeContext: environment.kubeContext };
-  if (!(await releaseInstalled(reads, substrateRelease, substrateNamespace))) {
-    return;
+  const targets = substrateReleaseTargets(repository);
+  for (const target of targets) {
+    await recoverRelease(repository, runner, target);
+  }
+  for (const target of targets) {
+    if (!(await releaseInstalled(reads, target.name, target.namespace))) {
+      return;
+    }
   }
   const configured = configuredSettingsFor(repository, files);
   await closeKilledWindow(

@@ -34,6 +34,7 @@ export function kubectlGoldenJobs(
   return {
     ...runAndMarker(reads),
     ...ledgerAndJobs(reads, namespaces, clock),
+    kubeContext: reads.kubeContext,
   };
 }
 

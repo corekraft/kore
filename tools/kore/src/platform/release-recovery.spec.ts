@@ -254,16 +254,19 @@ test("on kore-local a close killed after the opened revision rolls back to the l
   expect(calls[1]).not.toContain("2");
 });
 
-test("on kore-local a killed close with no earlier revision free of opened values is refused, naming the release and no rollback runs", async () => {
+test("on kore-local a killed close with no earlier revision free of opened values is refused, names the pending record to delete and the rerun, and never names a rollback", async () => {
   const { runner, calls } = helm([
     { revision: 1, status: "deployed", description: openedValues },
     { revision: 2, status: "pending-upgrade", description: killedClose },
   ]);
-  await expect(
-    recoverRelease(kindLocal, runner, substrateTarget),
-  ).rejects.toThrow(
-    /release kore-agent-substrate in namespace agent-substrate holds no revision without opened Agent Substrate values.*helm rollback kore-agent-substrate 1 --namespace agent-substrate --kube-context k3d-kore-local --wait.*kore platform up --environment local again/s,
+  const failure = await recoverRelease(kindLocal, runner, substrateTarget).then(
+    () => undefined,
+    (error: Error) => error,
   );
+  expect(failure?.message).toMatch(
+    /release kore-agent-substrate in namespace agent-substrate holds no revision without opened Agent Substrate values.*kubectl --context k3d-kore-local delete secret sh\.helm\.release\.v1\.kore-agent-substrate\.v2 --namespace agent-substrate.*kore platform up --environment local again/s,
+  );
+  expect(failure?.message).not.toContain("rollback");
   expect(calls.some((call) => call[1] === "rollback")).toBe(false);
 });
 

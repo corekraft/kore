@@ -2,13 +2,19 @@ import { join } from "node:path";
 import type { Repository } from "../config/index.js";
 import type { ClusterReads } from "./substrate-cluster.js";
 import {
+  catalogComponent,
   realFiles,
   type SubstrateApply,
   type SubstrateFiles,
 } from "./substrate-apply.js";
 import type { GoldenClock } from "./substrate-golden.js";
 import { serviceNamespace } from "./substrate-service.js";
-import { configuredSandboxApi } from "./substrate-settings.js";
+import {
+  configuredSandboxApi,
+  serviceRelease,
+  substrateNamespace,
+  substrateRelease,
+} from "./substrate-settings.js";
 import {
   substrateClosedOwner,
   type SubstrateSettings,
@@ -17,6 +23,19 @@ import {
 export interface SubstrateUpOptions {
   files?: SubstrateFiles;
   clock?: GoldenClock;
+}
+
+export function substrateReleaseTargets(repository: Repository) {
+  return [
+    {
+      ...catalogComponent(repository, substrateRelease),
+      namespace: substrateNamespace,
+    },
+    {
+      ...catalogComponent(repository, serviceRelease),
+      namespace: serviceNamespace(repository.catalog),
+    },
+  ];
 }
 
 export function filesFor(options: SubstrateUpOptions): SubstrateFiles {

@@ -32,6 +32,55 @@ const closed: SubstrateSettings = {
   sandboxApi: false,
 };
 
+interface Revision {
+  revision: number;
+  status: string;
+  description: string;
+}
+
+const deployedClosed: Revision = {
+  revision: 1,
+  status: "deployed",
+  description: "kore desired-state sha256:closed",
+};
+
+function ok(stdout: string) {
+  return { stdout, stderr: "", code: 0 };
+}
+
+function helmRunner(releases: Record<string, Revision[]>) {
+  const calls: string[][] = [];
+  const history = { ...releases };
+  const runner: Runner = {
+    async run(command, args) {
+      calls.push([command, ...args]);
+      const release = (args[0] === "get" ? args[2] : args[1]) ?? "";
+      const revisions = history[release];
+      if (revisions === undefined) {
+        throw new CommandError(command, args, {
+          stdout: "",
+          stderr: "Error: release: not found",
+          code: 1,
+        });
+      }
+      if (args[0] === "history") {
+        return ok(JSON.stringify(revisions));
+      }
+      if (args[0] === "get") {
+        return ok("{}");
+      }
+      if (args[0] === "rollback") {
+        history[release] = [
+          ...revisions,
+          { ...deployedClosed, revision: revisions.length + 1 },
+        ];
+      }
+      return ok("");
+    },
+  };
+  return { runner, calls };
+}
+
 function ports(live: SubstrateSettings) {
   return {
     readSettings: vi.fn(async () => live),
@@ -91,23 +140,57 @@ describe("closeKilledWindowOnUp", () => {
     expect(cluster.state.owners).toEqual(["kore-no-bootstrap-owner"]);
   });
 
-  test("on a fresh kore-local with no substrate release yet, the close reads helm, finds nothing and writes nothing", async () => {
-    const calls: string[][] = [];
-    const runner: Runner = {
-      async run(command, args) {
-        calls.push([command, ...args]);
-        throw new CommandError(command, args, {
-          stdout: "",
-          stderr: "Error: release: not found",
-          code: 1,
-        });
-      },
-    };
+  test("on a fresh kore-local with neither release installed, the close reads helm, finds nothing and writes nothing", async () => {
+    const { runner, calls } = helmRunner({});
 
     await expect(
       closeKilledWindowOnUp(upRepository(), runner),
     ).resolves.toBeUndefined();
-    expect(calls.every((call) => call[1] === "get")).toBe(true);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(
+      calls.every((call) => call[1] === "history" || call[1] === "get"),
+    ).toBe(true);
+  });
+
+  test("on kore-local with the substrate release installed and the service release absent, the close checks the service and writes nothing", async () => {
+    const { runner, calls } = helmRunner({
+      "kore-agent-substrate": [deployedClosed],
+    });
+
+    await expect(
+      closeKilledWindowOnUp(upRepository(), runner),
+    ).resolves.toBeUndefined();
+    expect(calls).toContainEqual(
+      expect.arrayContaining(["get", "values", "kore-agent-runtime"]),
+    );
+    expect(
+      calls.some((call) =>
+        ["upgrade", "rollback", "uninstall"].includes(call[1] ?? ""),
+      ),
+    ).toBe(false);
+  });
+
+  test("on kore-local a pending substrate release is rolled back to its closed revision before the window is read", async () => {
+    const { runner, calls } = helmRunner({
+      "kore-agent-substrate": [
+        { ...deployedClosed, status: "superseded" },
+        {
+          revision: 2,
+          status: "pending-upgrade",
+          description: "kore substrate values sha256:killed",
+        },
+      ],
+    });
+
+    await closeKilledWindowOnUp(upRepository(), runner);
+
+    const rollback = calls.findIndex((call) => call[1] === "rollback");
+    const read = calls.findIndex((call) => call[1] === "get");
+    expect(calls[rollback]).toEqual(
+      expect.arrayContaining(["kore-agent-substrate", "1"]),
+    );
+    expect(rollback).toBeGreaterThan(-1);
+    expect(rollback).toBeLessThan(read);
   });
 
   test("on kore-nonprod the close reads and writes nothing", async () => {

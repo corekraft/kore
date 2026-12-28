@@ -109,6 +109,9 @@ function helm(
   if (args[0] === "template") {
     return state.rendered;
   }
+  if (args[0] === "history") {
+    return "[]";
+  }
   if (args[0] === "get") {
     return JSON.stringify(
       args[2] === "kore-agent-substrate"

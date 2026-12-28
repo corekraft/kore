@@ -33,6 +33,7 @@ function jobs(overrides: Partial<GoldenJobs> = {}): GoldenJobs {
     })),
     writeMarker: vi.fn(async () => undefined),
     clearRun: vi.fn(async () => undefined),
+    kubeContext: "k3d-kore-local",
     ...overrides,
   };
 }
@@ -221,7 +222,7 @@ describe("recordGolden waits for a build that finishes late", () => {
     const clock = steppingClock();
 
     await expect(recordGolden(golden, template, clock)).rejects.toThrow(
-      /did not hold.*one hour of record runs.*snapshot of this template.*before the build.*ask agent-runtime.*kore platform up --environment local again/s,
+      /did not hold.*one hour of record runs.*snapshot of this template.*before the build.*ask agent-runtime.*kubectl --context k3d-kore-local create configmap kore-local-golden-build --namespace ate-system --from-literal=templateName=sandbox-0123456789ab.*kore platform up --environment local again/s,
     );
     expect(golden.runCronJob).toHaveBeenCalledTimes(
       recordWaitMilliseconds / recordPollMilliseconds + 1,

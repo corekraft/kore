@@ -63,15 +63,20 @@ function refuseOpenedOnly(
   target: ReleaseTarget,
   revisions: Revision[],
 ): void {
-  const opened = revisions.findLast((entry) =>
+  const pending = revisions.at(-1)?.revision;
+  const anyLive = revisions.some((entry) =>
     liveStatuses.has(entry.status ?? ""),
-  )?.revision;
-  if (!guardsOpenedValues(repository, target) || opened === undefined) {
+  );
+  if (
+    !guardsOpenedValues(repository, target) ||
+    !anyLive ||
+    pending === undefined
+  ) {
     return;
   }
   const { kubeContext } = repository.environment;
   throw new Error(
-    `release ${target.name} in namespace ${target.namespace} holds no revision without opened Agent Substrate values, so kore refuses helm rollback to them. Roll it back by hand to revision ${opened}: helm rollback ${target.name} ${opened} --namespace ${target.namespace} --kube-context ${kubeContext} --wait. Then run kore platform up --environment local again; its first step closes the window that the opened revision holds open.`,
+    `release ${target.name} in namespace ${target.namespace} holds no revision without opened Agent Substrate values, so kore refuses to return the release to them. Delete the record of the pending revision ${pending} that a killed close left: kubectl --context ${kubeContext} delete secret sh.helm.release.v1.${target.name}.v${pending} --namespace ${target.namespace}. Then run kore platform up --environment local again; its first step closes the store writes that the opened revision holds open, so the release ends with closed values.`,
   );
 }
 

@@ -42,6 +42,7 @@ export interface GoldenJobs {
   runCronJob(name: string): Promise<JobRun>;
   writeMarker(templateName: string): Promise<void>;
   clearRun(): Promise<void>;
+  kubeContext: string;
 }
 
 const templatePattern = /^sandbox-[0-9a-f]{12}$/;
@@ -109,7 +110,7 @@ export async function recordGolden(
     }
     if (clock.now() >= deadline) {
       throw new Error(
-        `The record Job held no snapshot that the ledger did not hold at the first read of this golden build, in one hour of record runs. No marker is written. Start no agent sandbox. If the store already held a snapshot of this template before the build, the build adds none: ask agent-runtime before a marker is written for it. Then run kore platform up --environment local again.`,
+        `The record Job held no snapshot that the ledger did not hold at the first read of this golden build, in one hour of record runs. No marker is written. Start no agent sandbox. If the store already held a snapshot of this template before the build, the build adds none. Then ask agent-runtime to confirm that snapshot is this template's, and write the marker with kubectl --context ${jobs.kubeContext} create configmap ${goldenMarkerName} --namespace ${goldenMarkerNamespace} --from-literal=templateName=${templateName}. Then run kore platform up --environment local again.`,
       );
     }
     await clock.sleep(recordPollMilliseconds);

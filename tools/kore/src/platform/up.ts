@@ -39,8 +39,8 @@ export async function platformUp(
     refuseLiveHold: true,
     onHost,
     removeAlertDelivery: options.removeAlertDelivery,
+    afterClusterCheck: (checked) => closeLeftOpenWindow(checked, runner),
   });
-  await closeLeftOpenWindow(repository, runner);
   if (isLocalProvider(repository.environment)) {
     await installLocalTrust(repository, runner);
   } else if (

@@ -141,6 +141,7 @@ test("platform up with recover set hands it to the controller bootstrap, which a
     recover: true,
     refuseLiveHold: true,
     onHost: false,
+    afterClusterCheck: expect.any(Function),
   });
 });
 
@@ -151,20 +152,22 @@ test("platform up with recover unset hands the controller bootstrap no recover, 
     orphanCheck: "caller",
     refuseLiveHold: true,
     onHost: false,
+    afterClusterCheck: expect.any(Function),
   });
   expect(order[0]).toBe("bootstrap");
 });
 
-test("a window a killed run left open is closed after bootstrap and before the configuration is reconciled", async () => {
-  await platformUp(local, fakeRunner().runner);
-  const bootstrapped =
-    vi.mocked(bootstrapControllers).mock.invocationCallOrder.at(-1) ?? 0;
-  const closed =
-    vi.mocked(closeKilledWindowOnUp).mock.invocationCallOrder.at(-1) ?? 0;
-  const configured =
-    vi.mocked(reconcileConfigurations).mock.invocationCallOrder.at(-1) ?? 0;
-  expect(closed).toBeGreaterThan(bootstrapped);
-  expect(closed).toBeLessThan(configured);
+test("platform up hands the window close to the controller bootstrap, which runs it right after the cluster check", async () => {
+  const { runner } = fakeRunner();
+  await platformUp(local, runner);
+  expect(bootstrapControllers).toHaveBeenCalledWith(
+    local,
+    runner,
+    expect.objectContaining({ afterClusterCheck: expect.any(Function) }),
+  );
+  const options = vi.mocked(bootstrapControllers).mock.calls.at(-1)?.[2];
+  await options?.afterClusterCheck?.(local);
+  expect(closeKilledWindowOnUp).toHaveBeenCalledWith(local, runner);
 });
 
 test("a local environment installs local trust once its controllers are bootstrapped", async () => {
