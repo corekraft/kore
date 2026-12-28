@@ -65,6 +65,18 @@ function runGuard(job: string, event: string, branch: string) {
   });
 }
 
+function refusesDispatchOnOtherBranchInEveryJob(): void {
+  for (const [job, body] of Object.entries(workflow("check.yml").jobs)) {
+    expect(body.steps?.[0]?.name, `check job ${job}`).toBe(GUARD_NAME);
+    expect(guard(job).if, `check job ${job}`).toBeUndefined();
+    const run = runGuard(job, "workflow_dispatch", "batch/x");
+    expect(run.status, `check job ${job}`).toBe(1);
+    expect(run.stderr, `check job ${job}`).toContain(
+      "check runs on a dispatch only on main",
+    );
+  }
+}
+
 describe("the dispatch guard of check", () => {
   it("a dispatch on another branch ends red, and names the branch and the two branches check runs on", () => {
     const run = runGuard("check", "workflow_dispatch", "batch/x");
@@ -93,15 +105,7 @@ describe("the dispatch guard of check", () => {
   });
 
   it("every job of check runs the guard as its first step, with no condition, and each refuses a dispatch on another branch", () => {
-    for (const [job, body] of Object.entries(workflow("check.yml").jobs)) {
-      expect(body.steps?.[0]?.name, `check job ${job}`).toBe(GUARD_NAME);
-      expect(guard(job).if, `check job ${job}`).toBeUndefined();
-      const run = runGuard(job, "workflow_dispatch", "batch/x");
-      expect(run.status, `check job ${job}`).toBe(1);
-      expect(run.stderr, `check job ${job}`).toContain(
-        "check runs on a dispatch only on main",
-      );
-    }
+    refusesDispatchOnOtherBranchInEveryJob();
   });
 
   it("every job of check passes a dispatch on main and on the release branch, and a pull request on any branch", () => {

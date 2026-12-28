@@ -49,6 +49,16 @@ beforeAll(() => {
 
 afterAll(() => rmSync(fakeBin, { recursive: true, force: true }));
 
+function openReleasePull(number: number, title: string, headRefOid: string) {
+  return {
+    number,
+    title,
+    url: `https://github.com/corekraft/kore/pull/${number}`,
+    headRefOid,
+    isCrossRepository: false,
+  };
+}
+
 function start(env: Record<string, string>) {
   writeFileSync(fakeLog, "");
   const childEnv = cleanGitEnv({
@@ -124,20 +134,8 @@ describe("the release checks start script", () => {
   it("refuses two open release pull requests, prints the number of each, and starts and cancels nothing", () => {
     const run = start({
       FAKE_PRS: JSON.stringify([
-        {
-          number: 3801,
-          title: "chore(main): release 1.2.0",
-          url: "https://github.com/corekraft/kore/pull/3801",
-          headRefOid: HEAD,
-          isCrossRepository: false,
-        },
-        {
-          number: 3802,
-          title: "chore(main): release 1.2.1",
-          url: "https://github.com/corekraft/kore/pull/3802",
-          headRefOid: OLD,
-          isCrossRepository: false,
-        },
+        openReleasePull(3801, "chore(main): release 1.2.0", HEAD),
+        openReleasePull(3802, "chore(main): release 1.2.1", OLD),
       ]),
       FAKE_OLD_RUNS: JSON.stringify({
         workflow_runs: [{ id: 11, head_sha: OLD, head_repository: OWN_REPO }],
