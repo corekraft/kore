@@ -38,6 +38,15 @@ The requests live in memory, and the digest history is empty. A restart loses ev
 
 The product names come from the keys of the current weights, so a product whose weight is zero stays listed. The weights live in memory, so the names are gone after a restart until a weight is set again. The redirect leads to `/login`, which no route serves yet: the sign-in client waits for an answer from Identity. The lines come from GitHub issues with the label `lanes:request` that `GitHubRequestSource` reads while the flag `lanes-view` is on.
 
+## Platform token validation
+
+The service accepts bearer tokens from the realm platform. The tokens must be signed by the platform and hold the scopes that each route requires. The service validates each token with the settings `LANES_PLATFORM_ISSUER` and `LANES_PLATFORM_JWK_SET_URI`:
+
+- `LANES_PLATFORM_ISSUER`: the issuer name in the token. The service refuses each token when this setting is empty.
+- `LANES_PLATFORM_JWK_SET_URI`: the URL of the JSON Web Key Set that the issuer publishes. The service uses this URL to fetch the keys that signed the token and check the signature. The service refuses each token when this setting is empty or the URL is unreachable.
+
+The service also refuses a token that lacks an expiry claim, an `azp` claim (the client), or a `sub` claim (the subject), or when the token's audience does not hold `lanes`. The token's scope claim holds the scopes that this token grants.
+
 ## GitHub credential
 
 The service reads the credential `lanes-github` at start-up. The chart injects it in one of two ways:
