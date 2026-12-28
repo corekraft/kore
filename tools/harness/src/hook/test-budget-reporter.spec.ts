@@ -35,6 +35,7 @@ function run(
   modules: ModuleLike[],
   clock: [number, number] = [1000, 1500],
   workers = 2,
+  shard?: { index: number; count: number },
 ) {
   const write = vi.fn<(path: string, text: string) => void>();
   const remove = vi.fn<(path: string) => void>();
@@ -43,6 +44,7 @@ function run(
   const reporter = new BudgetReporter({
     outputFile: "out/unit.json",
     workers,
+    ...(shard === undefined ? {} : { shard }),
     write,
     remove,
     now,
@@ -87,6 +89,16 @@ describe("BudgetReporter", () => {
   it("records the worker count the run used, so the hook scales the spec file budget to the run that wrote it (#2584)", () => {
     const { report } = run([], [1000, 1500], 4);
     expect(report.workers).toBe(4);
+  });
+
+  it("records the shard a sharded run ran, so the hook judges that report by the shard limit", () => {
+    const { report } = run([], [1000, 1500], 4, { index: 2, count: 2 });
+    expect(report.shard).toEqual({ index: 2, count: 2 });
+  });
+
+  it("records no shard for a whole run", () => {
+    const { report } = run([], [1000, 1500], 4);
+    expect(report).not.toHaveProperty("shard");
   });
 
   it("measures the run from reporter start to run end, so startup and global setup count", () => {
