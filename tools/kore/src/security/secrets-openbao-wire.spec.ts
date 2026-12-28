@@ -143,6 +143,15 @@ test("refuses a path that leaves the suborg, and OpenBao is never called", async
   expect(fake.transport).not.toHaveBeenCalled();
 });
 
+test("refuses a list of a suborg that begins with a reserved word of the role names, and OpenBao is never called", async () => {
+  const fake = fakeOpenBao();
+  const message = await failureOf(
+    storeWith(fake.transport).list("workers-acme"),
+  );
+  expect(message).toContain("must not begin with");
+  expect(fake.transport).not.toHaveBeenCalled();
+});
+
 test("refuses a write path that is not three segments, and OpenBao is never called", async () => {
   const fake = fakeOpenBao();
   const store = storeWith(fake.transport);

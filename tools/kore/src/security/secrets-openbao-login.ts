@@ -1,6 +1,7 @@
 import type { Transport } from "./secrets-openbao-store.js";
 import { limitedFetch } from "./secrets-outside-call.js";
 import { SecretsServerFailure } from "./secrets-server-failure.js";
+import { suborgNameRefusal } from "./secrets-token-request.js";
 
 export interface LoginOptions {
   address: string;
@@ -21,6 +22,10 @@ function checkSuborg(suborg: string): void {
       `The suborg must be one name, such as acme. Rename "${suborg}".`,
       "other",
     );
+  }
+  const suborgRefusal = suborgNameRefusal(suborg);
+  if (suborgRefusal !== undefined) {
+    throw new SecretsServerFailure(suborgRefusal, "other");
   }
 }
 

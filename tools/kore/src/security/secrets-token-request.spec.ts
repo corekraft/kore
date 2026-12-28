@@ -10,6 +10,7 @@ import {
   isRequestId,
   requestKeyOf,
   reservedServiceRefusal,
+  suborgNameRefusal,
 } from "./secrets-token-request.js";
 
 const requestId = "0b7e2c4a-6f1d-4e8b-9a3c-5d2f1e0c9b8a";
@@ -39,6 +40,45 @@ test("the reserved-name refusal names the prefix and another service name for th
   expect(reservedServiceRefusal).toContain("then retry");
   expect(reservedServiceRefusal).toContain(
     "another service name for the secret",
+  );
+});
+
+test("suborgNameRefusal refuses a suborg name that starts with kore-", () => {
+  expect(suborgNameRefusal("kore-billing")).toContain("kore-");
+});
+
+test("suborgNameRefusal refuses a suborg name that begins with removal-", () => {
+  expect(suborgNameRefusal("removal-acme")).toContain("removal-");
+});
+
+test("suborgNameRefusal refuses a suborg name that begins with credentials-", () => {
+  expect(suborgNameRefusal("credentials-acme")).toContain("credentials-");
+});
+
+test("suborgNameRefusal refuses a suborg name that begins with workers-", () => {
+  expect(suborgNameRefusal("workers-acme")).toContain("workers-");
+});
+
+test("suborgNameRefusal refuses the suborg name any-suborg", () => {
+  expect(suborgNameRefusal("any-suborg")).toContain("any-suborg");
+});
+
+test("suborgNameRefusal allows the suborg names removal, workers2 and acme", () => {
+  expect(suborgNameRefusal("removal")).toBeUndefined();
+  expect(suborgNameRefusal("workers2")).toBeUndefined();
+  expect(suborgNameRefusal("acme")).toBeUndefined();
+});
+
+test("suborgNameRefusal names the rule, the reason and the fix", () => {
+  const refusal = suborgNameRefusal("workers-acme") ?? "";
+  expect(refusal).toContain("must not begin with");
+  expect(refusal).toContain("part of a role name of this stack");
+  expect(refusal).toContain("Rename the suborg, then retry.");
+});
+
+test("suborgNameRefusal says that this stack keeps any-suborg for one of its roles", () => {
+  expect(suborgNameRefusal("any-suborg")).toContain(
+    "this stack keeps it for one of its roles",
   );
 });
 

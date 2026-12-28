@@ -208,7 +208,9 @@ test("readTokenKeys refuses a suborg that starts with kore-, before any request"
   const bao = fakeBao();
   await expect(
     storeFor(bao).readTokenKeys("kore-acme", "billing-sync"),
-  ).rejects.toThrow(/starts with kore-/);
+  ).rejects.toThrow(
+    /The suborg kore-acme is reserved.*kore-, which the platform reserves/,
+  );
   expect(bao.requests).toEqual([]);
 });
 
