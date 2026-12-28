@@ -8,6 +8,7 @@ import java.time.ZoneId
 import java.util.concurrent.Executor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -15,7 +16,7 @@ class SandboxReportsTest {
     private val start = Instant.parse("2026-12-28T09:00:00Z")
     private val clock = SteppedClock(start)
     private val route = FakeReportRoute()
-    private val logs = mutableListOf<String>()
+    private val logs = RecordingReportLog()
     private val queued = ArrayDeque<Runnable>()
     private var flagOn = true
     private val immediate = Executor { it.run() }
@@ -26,7 +27,7 @@ class SandboxReportsTest {
             flags = FlagSource { _, _ -> flagOn },
             clock = clock,
             runs = runs,
-            log = { logs += it },
+            log = logs,
         )
 
     private fun observed(
@@ -126,7 +127,48 @@ class SandboxReportsTest {
         sender.tick()
 
         assertEquals(2, route.sent.size)
-        assertTrue(logs.any { it.contains("Undercurrent did not answer.") })
+        assertTrue(logs.warnings.any { it.contains("Undercurrent did not answer.") })
+    }
+
+    @Test
+    fun `a defect of the port is logged at error level with its own stack, and the report is sent again at the next round`() {
+        val defect = IllegalStateException("made-up defect")
+        var calls = 0
+        val failing = ReportPort {
+            calls += 1
+            if (calls == 1) throw defect
+            ReportAnswer.Accepted
+        }
+        val sender = SandboxReports(failing, FlagSource { _, _ -> flagOn }, clock, immediate, logs)
+
+        sender.observe(observed(ReportState.WORKING))
+        sender.tick()
+
+        assertEquals(2, calls)
+        assertSame(defect, logs.errors.single().second)
+        assertTrue(logs.warnings.isEmpty())
+    }
+
+    @Test
+    fun `a defect of one sandbox does not stop the other sandboxes of the round`() {
+        val defect = IllegalStateException("made-up defect")
+        val sent = mutableListOf<String>()
+        val mixed = ReportPort { report ->
+            sent += report.sandbox
+            if (report.sandbox == "sbx-1") throw defect
+            ReportAnswer.Accepted
+        }
+        val sender = SandboxReports(mixed, FlagSource { _, _ -> flagOn }, clock, immediate, logs)
+        sender.observe(observed(ReportState.WORKING, sandbox = "sbx-1"))
+        sender.observe(observed(ReportState.WORKING, sandbox = "sbx-2"))
+
+        clock.advance(Duration.ofMinutes(30))
+        sender.tick()
+
+        assertEquals(listOf("sbx-1", "sbx-2"), sent.take(2))
+        assertEquals(listOf("sbx-1", "sbx-2"), sent.drop(2).sorted())
+        assertEquals(2, logs.errors.size)
+        assertSame(defect, logs.errors.first().second)
     }
 
     @Test
@@ -145,9 +187,9 @@ class SandboxReportsTest {
         reports().observe(observed(ReportState.WORKING, lane = lane))
 
         assertTrue(route.sent.isEmpty())
-        assertEquals(1, logs.size)
-        assertTrue(logs.single().contains("lane"))
-        assertFalse(logs.single().contains(lane))
+        assertEquals(1, logs.warnings.size)
+        assertTrue(logs.warnings.single().contains("lane"))
+        assertFalse(logs.warnings.single().contains(lane))
     }
 
     @Test
@@ -155,7 +197,7 @@ class SandboxReportsTest {
         reports().observe(observed(ReportState.WORKING, product = "Under_current"))
 
         assertTrue(route.sent.isEmpty())
-        assertTrue(logs.single().contains("product"))
+        assertTrue(logs.warnings.single().contains("product"))
     }
 
     @Test
@@ -163,7 +205,7 @@ class SandboxReportsTest {
         reports().observe(observed(ReportState.WORKING, product = "0123456789abcdef0123"))
 
         assertTrue(route.sent.isEmpty())
-        assertTrue(logs.single().contains("product"))
+        assertTrue(logs.warnings.single().contains("product"))
     }
 
     @Test
@@ -187,7 +229,7 @@ class SandboxReportsTest {
         reports().observe(observed(ReportState.WAITING, ticket = null, idea = "not-a-number"))
 
         assertTrue(route.sent.isEmpty())
-        assertTrue(logs.single().contains("workItem.link"))
+        assertTrue(logs.warnings.single().contains("workItem.link"))
     }
 
     private class SteppedClock(private var now: Instant) : Clock() {

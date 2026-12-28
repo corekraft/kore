@@ -12,15 +12,14 @@ function nonprodFlagFile(): Promise<{ flags: Record<string, boolean> }> {
   return parsed("infra/environments/nonprod/flags/agent-runtime.json");
 }
 
-test("the nonprod flag file of agent-runtime names only flags that its flags.yaml declares", async () => {
+test("the nonprod flag file of agent-runtime names exactly the flags that its flags.yaml declares", async () => {
   const declared = await parsed<{ flags: { name: string }[] }>(
     "apps/agent-runtime/flags.yaml",
   );
-  const declaredNames = declared.flags.map((flag) => flag.name);
   const { flags } = await nonprodFlagFile();
-  expect(
-    Object.keys(flags).filter((name) => !declaredNames.includes(name)),
-  ).toEqual([]);
+  expect(Object.keys(flags).sort()).toEqual(
+    declared.flags.map((flag) => flag.name).sort(),
+  );
 });
 
 test("the nonprod flag file of agent-runtime turns sandbox-api, substrate, caller-tokens and ticket-work on, keeps the other flags off, and holds nothing else", async () => {

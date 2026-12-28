@@ -53,10 +53,12 @@ class UndercurrentReportPort(
         when (status) {
             401 -> "Undercurrent refused the token with 401. Check the projected token in the file of $TOKEN_SETTING."
             403 -> "Undercurrent refused the product with 403. Check the subjects setting of Undercurrent."
-            404 -> "Undercurrent has no $PATH route with 404. Check $BASE_SETTING."
+            404 ->
+                "Undercurrent answered 404: it has no route $PATH. Turn on the flag undercurrent.registration in Undercurrent, " +
+                    "or check $BASE_SETTING."
             422 ->
-                "Undercurrent refused the report with 422. Its flag undercurrent.cockpit-sandboxes may be off, " +
-                    "or its layout may not yet take kind sandbox."
+                "Undercurrent refused the report with 422. Turn on the flag undercurrent.cockpit-sandboxes in Undercurrent, " +
+                    "or read the refusals in the Undercurrent log."
             else -> "Undercurrent refused the report with status $status. Read the Undercurrent log for that status."
         }
 

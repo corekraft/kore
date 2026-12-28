@@ -16,7 +16,7 @@ class SandboxReports(
     private val flags: FlagSource,
     private val clock: Clock,
     private val runs: Executor,
-    private val log: (String) -> Unit,
+    private val log: ReportLog,
 ) {
     private val works = HashMap<String, WorkState>()
     private val tickets = HashMap<String, Int>()
@@ -116,21 +116,28 @@ class SandboxReports(
 
     private fun deliver(sandbox: String) {
         val report = synchronized(this) { tracks[sandbox]?.takeUnless { it.accepted }?.wanted } ?: return
-        val answer =
-            try {
-                port.send(report)
-            } catch (failure: RuntimeException) {
-                ReportAnswer.Failed(failure.message ?: "The report failed without a message.")
-            }
-        when (answer) {
+        when (val answer = answerOf(report)) {
             ReportAnswer.Accepted -> synchronized(this) { accepted(sandbox, report) }
             is ReportAnswer.Failed ->
-                log(
+                log.warn(
                     "The Undercurrent report of the state ${report.state.word} is not sent. ${answer.cause} " +
                         "It is sent again at the next round.",
                 )
+            null -> Unit
         }
     }
+
+    private fun answerOf(report: SandboxReport): ReportAnswer? =
+        try {
+            port.send(report)
+        } catch (failure: RuntimeException) {
+            log.error(
+                "The Undercurrent report of the state ${report.state.word} failed with a defect. " +
+                    "It is sent again at the next round.",
+                failure,
+            )
+            null
+        }
 
     private fun accepted(sandbox: String, report: SandboxReport) {
         val track = tracks[sandbox] ?: return
@@ -173,7 +180,7 @@ class SandboxReports(
     }
 
     private fun refuse(reason: String) {
-        log("An Undercurrent report is not sent. $reason")
+        log.warn("An Undercurrent report is not sent. $reason")
     }
 
     private class Track(val suborg: String, var wanted: SandboxReport) {
