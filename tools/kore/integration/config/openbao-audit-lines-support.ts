@@ -25,7 +25,8 @@ export async function auditLines(
 }
 
 function isMissingAuditFile(error: unknown, auditPath: string): boolean {
-  const stderr = String((error as { stderr?: unknown }).stderr ?? "");
+  const raw = (error as { stderr?: unknown }).stderr;
+  const stderr = typeof raw === "string" ? raw : "";
   return (
     stderr.includes(auditPath) && stderr.includes("No such file or directory")
   );
