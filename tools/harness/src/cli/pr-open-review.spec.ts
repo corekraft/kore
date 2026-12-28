@@ -5,6 +5,7 @@ import {
   readOverlay,
   type Overlay,
 } from "../flag/index.js";
+import type { CommandContext } from "../runtime/index.js";
 import { localFlagOn, startReviewAtOpen } from "./pr-open-review.js";
 import { fixture, URL } from "./pr-open-support.js";
 
@@ -35,6 +36,32 @@ describe("pr open starts the principles review for the PR it just opened when re
     const f = fixture({});
     f.run.mockResolvedValue({ code: 0, stdout: "", stderr: "" });
     expect(await startReviewAtOpen(f.context, URL)).toBeUndefined();
+    expect(f.run).toHaveBeenCalledExactlyOnceWith(
+      "sh",
+      [
+        "-c",
+        "mkdir -p .kore/state && exec node skills/bin/harness.mjs review run 9 >> .kore/state/review-at-open-9.log 2>&1",
+      ],
+      { cwd: "/repo", detached: true },
+    );
+  });
+});
+
+describe("pr open starts the review in the review root, not in the root of its command", () => {
+  it("checks for the bundle and starts the review in the review root, though the command runs in a result worktree", async () => {
+    flag(true);
+    const f = fixture({});
+    f.run.mockResolvedValue({ code: 0, stdout: "", stderr: "" });
+    const context = {
+      ...f.context,
+      deps: {
+        ...f.context.deps,
+        root: () => Promise.resolve("/repo/.claude/worktrees/ticket-9-result"),
+        reviewRoot: () => Promise.resolve("/repo"),
+      },
+    } as CommandContext;
+    expect(await startReviewAtOpen(context, URL)).toBeUndefined();
+    expect(f.exists).toHaveBeenCalledWith("/repo/skills/bin/harness.mjs");
     expect(f.run).toHaveBeenCalledExactlyOnceWith(
       "sh",
       [

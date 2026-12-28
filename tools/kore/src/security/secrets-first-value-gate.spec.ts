@@ -3,8 +3,19 @@ import {
   describeMissingFacts,
   firstValueMissing,
   noFirstValueFacts,
+  type FirstValueFact,
   type FirstValueFactsPort,
 } from "./secrets-first-value-gate.js";
+
+test("words a refused delete as nothing deleted, and keeps the write wording for a write", () => {
+  const missing: FirstValueFact[] = ["snapshotJobRan"];
+  expect(describeMissingFacts(missing)).toMatch(
+    /^The first application value of this environment waits for facts that the record does not show: `snapshotJobRan`/,
+  );
+  expect(describeMissingFacts(missing, "delete")).toMatch(
+    /^Nothing was deleted\. The first application value of this environment waits for facts that the record does not show: `snapshotJobRan`/,
+  );
+});
 
 function portReturning(facts: Record<string, boolean>): FirstValueFactsPort {
   return { read: vi.fn(async () => facts) } as FirstValueFactsPort;

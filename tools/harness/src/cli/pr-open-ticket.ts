@@ -21,11 +21,23 @@ export async function readTicketPattern(
       `gh issue view failed for the --issue ticket in ${repo}: ${done.stderr.trim()}. Check \`gh auth status\` and that --issue names a ticket in ${repo}, then rerun \`harness pr open\`.`,
     );
   }
-  const name = patternLineOf(bodyOf(done.stdout, repo));
+  return patternOfBody(
+    bodyOf(done.stdout, repo),
+    "rerun `harness pr open`",
+    activation,
+  );
+}
+
+export function patternOfBody(
+  body: string,
+  rerun: string,
+  activation = false,
+): string | undefined {
+  const name = patternLineOf(body);
   const known = activation ? [...KNOWN, ACTIVATION] : KNOWN;
   if (name !== undefined && !known.includes(name)) {
     throw new JudgeError(
-      `the ticket's Safety pattern line names "${name}", which is not a safety pattern. Fix that line to one of ${PATTERNS.join(", ")}, or ${NONE}, then rerun \`harness pr open\`.`,
+      `the ticket's Safety pattern line names "${name}", which is not a safety pattern. Fix that line to one of ${PATTERNS.join(", ")}, or ${NONE}, then ${rerun}.`,
     );
   }
   return name;

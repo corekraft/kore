@@ -33,6 +33,9 @@ private const val SNAPSHOT_ONLY = """{"undercurrent.cockpit-snapshot":true}"""
 private const val CARDS_AND_LANES =
     """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-platform-cards":true,""" +
         """"undercurrent.cockpit-lanes":true}"""
+private const val CARDS_LANES_AND_LANE_SUBJECTS =
+    """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-platform-cards":true,""" +
+        """"undercurrent.cockpit-lanes":true,"undercurrent.cockpit-lane-subjects":true}"""
 private const val RECORDS_AND_CARDS =
     """{"undercurrent.cockpit-records":true,"undercurrent.cockpit-platform-cards":true}"""
 private const val FEATURE =
@@ -103,6 +106,26 @@ private fun laneRecord(
     val empty = MAPPER.writeValueAsBytes(body).size
     body.put("padding", "x".repeat(size - empty))
     return LatestRecord(id, "lane:$name", "lane", body, Instant.parse(OBSERVED))
+}
+
+private fun storedLaneSubject(
+    id: Long,
+    product: String,
+): LatestRecord {
+    val body =
+        (MAPPER.readTree(File("../schema/fixtures/lane-subject/subject-with-lists.json").readText())
+                as ObjectNode)
+            .put("product", product)
+    val request = body.get("requests").single()
+    val requests = body.putArray("requests")
+    repeat(20) { requests.add(request) }
+    return LatestRecord(
+        id,
+        "registration/lane/$product",
+        "lane",
+        body,
+        Instant.parse(OBSERVED),
+    )
 }
 
 private fun bytesOf(
@@ -331,6 +354,33 @@ class PlatformCardsRouteTest :
                 answer.get("lanes").size() shouldBe 6
                 answer.has("cardsLeftOut") shouldBe false
                 answer.has("lanesLeftOut") shouldBe false
+            }
+
+            it(
+                "keeps the answer inside 65536 bytes with the cards, the hand-posted lanes and the lane subjects all on"
+            ) {
+                val cards = (1..40).map { storedCard(label("Platform service %02d", it)) }
+                val lanes = (0 until 6).map { laneRecord(it + 20L, label("lane-%02d", it), 2_500) }
+                val subjects = (1..6).map { storedLaneSubject(it + 40L, label("product-%02d", it)) }
+
+                val bytes =
+                    bytesOf(
+                        CardsView(
+                            listOf(PLAN_RECORD, cardsRecord(*cards.toTypedArray())) +
+                                lanes +
+                                subjects
+                        ),
+                        flags = CARDS_LANES_AND_LANE_SUBJECTS,
+                    )
+                val answer = MAPPER.readTree(bytes)
+                val shownCards = answer.names().size - 1
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                answer.get("lanes").size() shouldBe 6
+                answer.has("lanesLeftOut") shouldBe false
+                answer.get("laneSubjects").size() +
+                    answer.path("laneSubjectsLeftOut").asInt() shouldBe 6
+                shownCards + answer.path("cardsLeftOut").asInt() shouldBe 40
             }
         }
     })

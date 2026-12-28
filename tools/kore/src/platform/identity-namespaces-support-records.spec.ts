@@ -53,6 +53,7 @@ test("the real local environment declares the reference and undercurrent namespa
     "flagger",
     "grants",
     "lanes",
+    "secrets-api",
   ]);
   expect(result.failures).toEqual([]);
 });

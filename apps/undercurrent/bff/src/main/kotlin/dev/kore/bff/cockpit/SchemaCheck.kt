@@ -52,6 +52,10 @@ private val snapshotLaneFields =
         "asOf",
         "silent",
     )
+private val laneSubjectFields =
+    listOf("schemaVersion", "kind", "product", "observedAt", "stations", "requests")
+private val laneSubjectOptionalFields =
+    listOf("fieldsReadAt", "currentWork", "blockers", "asks", "pullRequests")
 private val laneBlockerFields = listOf("text", "sinceHours")
 private val laneAskFields = listOf("text", "to")
 private val lanePullFields = listOf("title", "url", "checks", "waitingOn")
@@ -186,6 +190,18 @@ private fun Layout.factoryTotals(
     }
 }
 
+private fun leftOutRefusal(
+    json: JsonNode,
+    name: String,
+    errors: MutableList<String>,
+) {
+    json.get(name)?.let {
+        if (!(it.isInt && it.intValue() >= 1)) {
+            errors += "snapshot.$name is $it. It must be a whole number of 1 or more."
+        }
+    }
+}
+
 private class Layout(
     val runAddressFields: List<String>,
     private val placesOnly: Boolean,
@@ -199,7 +215,16 @@ private class Layout(
                 json,
                 "snapshot",
                 topLevelFields,
-                optional = listOf("mandates", "products", "lanes", "lanesLeftOut", "factory"),
+                optional =
+                    listOf(
+                        "mandates",
+                        "products",
+                        "lanes",
+                        "lanesLeftOut",
+                        "factory",
+                        "laneSubjects",
+                        "laneSubjectsLeftOut",
+                    ),
             )
         ) {
             return
@@ -211,12 +236,12 @@ private class Layout(
         }
         each(json.get("services"), "snapshot.services") { node, path -> service(node, path) }
         each(json.get("lanes"), "snapshot.lanes") { node, path -> lane(node, path) }
-        json.get("factory")?.let { factory(it, "snapshot.factory") }
-        json.get("lanesLeftOut")?.let {
-            if (!(it.isInt && it.intValue() >= 1)) {
-                errors += "snapshot.lanesLeftOut is $it. It must be a whole number of 1 or more."
-            }
+        leftOutRefusal(json, "laneSubjectsLeftOut", errors)
+        each(json.get("laneSubjects"), "snapshot.laneSubjects") { node, path ->
+            fields(node, path, laneSubjectFields, optional = laneSubjectOptionalFields)
         }
+        json.get("factory")?.let { factory(it, "snapshot.factory") }
+        leftOutRefusal(json, "lanesLeftOut", errors)
         val mandatesFrom = errors.size
         Mandates(this, mandateValues).section(json.get("mandates"))
         if (mandateValues) markFieldInvalid(errors, mandatesFrom)
