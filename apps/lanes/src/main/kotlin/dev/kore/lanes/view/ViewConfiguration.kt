@@ -12,9 +12,6 @@ class ViewConfiguration {
     fun productCatalog(store: WeightStore): ProductCatalog = WeightStoreProductCatalog(store)
 
     @Bean
-    fun requestSource(): RequestSource = NoRequests
-
-    @Bean
     fun clock(): Clock = Clock.systemUTC()
 
     @Bean
