@@ -50,6 +50,14 @@ paths:
           description: The slug of the product.
           schema:
             type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A new key for each new order, and the same key on each retry of that order. Lanes keeps the key of each order that it answered with 200, and keys and versions last only until a restart.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
       requestBody:
         required: true
         content:
@@ -58,13 +66,13 @@ paths:
               $ref: '#/components/schemas/OrderQueueRequest'
       responses:
         '200':
-          description: The queue now holds the leaves in the order given.
+          description: The queue now holds the leaves in the order given. A repeat of an Idempotency-Key that completed with the same product, leaves, reason and version gets this answer too, and writes nothing.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Queue'
         '400':
-          description: The body is not a valid request. The code is bad-request.
+          description: The body is not a valid request. The code is bad-request. A missing or invalid Idempotency-Key header or version has the code bad-request. An Idempotency-Key that completed for another order has the code bad-request too.
           content:
             application/json:
               schema:
@@ -76,13 +84,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The token lacks the order-queue scope. The code is forbidden.
+          description: The token lacks the order-queue scope, or the caller is not the envoy of this product. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The version is not the current version of the product's queue, and the Idempotency-Key is new. The code is version-stale. No order is stored. Read GET /queues/{product} and decide the order again.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '422':
           description: A leaf in the list is not on the queue of this product. The code is queue-foreign-leaf.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Lanes could not read the product label of a leaf, so it stored no order. The code is credential-absent, github-unavailable, not-enabled, too-many-blockers or issue-not-found.
           content:
             application/json:
               schema:
@@ -243,6 +263,7 @@ components:
       required:
         - product
         - leaves
+        - version
       properties:
         product:
           type: string
@@ -253,11 +274,16 @@ components:
           items:
             type: integer
             minimum: 1
+        version:
+          type: integer
+          minimum: 0
+          description: The current version of the product's queue. Send this version in the body of PUT /queues/{product}. It is 0 for a product with no stored order, and it grows by 1 with each stored order.
     OrderQueueRequest:
       type: object
       required:
         - leaves
         - reason
+        - version
       properties:
         leaves:
           type: array
@@ -267,7 +293,13 @@ components:
             minimum: 1
         reason:
           type: string
+          minLength: 1
+          maxLength: 200
           description: Why the queue is ordered this way.
+        version:
+          type: integer
+          minimum: 0
+          description: The version of the product's queue that this order starts from. It is 0 for a product with no stored order, and it grows by 1 with each stored order.
     NextClaimRequest:
       type: object
       required:
@@ -322,7 +354,13 @@ components:
             - forbidden
             - bad-request
             - queue-foreign-leaf
+            - version-stale
             - not-your-turn
+            - credential-absent
+            - github-unavailable
+            - not-enabled
+            - too-many-blockers
+            - issue-not-found
         message:
           type: string
           description: What went wrong.

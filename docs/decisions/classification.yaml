@@ -1732,6 +1732,11 @@
       "home": "identity",
       "why": "Sets how Grants names the caller of each route from its bearer token, behind a flag that is off, which the identity domain owns.",
     },
+  "0471":
+    {
+      "home": "lanes",
+      "why": "Keeps the queue orders of Lanes, their retry keys and their versions in memory, and keeps the flag lanes-weights off until a durable queue store holds them.",
+    },
   "0472":
     {
       "home": "identity",
@@ -1741,5 +1746,10 @@
     {
       "home": "images",
       "why": "Decides the recorded Identity-test correction that the publish evaluation applies to one commit's missing test line.",
+    },
+  "0475":
+    {
+      "home": "identity",
+      "why": "Sets when the chart takes the credential federated-jwt for an agent client, which the identity domain owns.",
     },
 }
