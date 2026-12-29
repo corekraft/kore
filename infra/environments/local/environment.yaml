@@ -216,6 +216,7 @@
       "local-app-admission": false,
       "shadow-migration": false,
       "flag-service": false,
+      "secrets-api-test-client": false,
       "grants-service": false,
       "app-sizing": false,
       "policy-inventory": false,

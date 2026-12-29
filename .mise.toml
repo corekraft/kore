@@ -163,7 +163,7 @@ description = "Run the Grants image layout spec, the Grants charts spec and the 
 run = "npm --prefix tools/kore run test:integration -- integration/grants-image-layout.spec.ts integration/grants-charts.spec.ts integration/grants-resources-chart.spec.ts"
 
 [tasks.test-integration-credential-provider]
-description = "Run the config specs of the credential provider: its chart renders with helm and refuses an empty or plain http value while its flag is on, its image pins the Grants base and Gradle release, and no publish list or release list takes it. No cluster and no Docker"
+description = "Run the config specs of the credential provider: its chart renders with helm and refuses an empty or plain http value while its flag is on, its image starts from the Grants base digest and the Gradle release that Grants pins, runs as user 65532, and no publish list or release list takes it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/credential-provider-chart.spec.ts integration/config/credential-provider-image.spec.ts"
 
 [tasks.test-integration-agent-runtime-managed-settings]
@@ -225,6 +225,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/agent-
 [tasks.test-integration-platform-keycloak-flag-service-clients]
 description = "Run the config spec of the flag service clients in the platform Keycloak chart, rendered by helm alone: each Crossplane client orphans on delete and is never pruned, the chart's list of the four clients is the namedClients output, and a credential mode or role the chart does not map fails the render. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-flag-service-clients.spec.ts"
+
+[tasks.test-integration-platform-keycloak-secrets-api-test-client]
+description = "Run the config spec of the secrets API test client in the platform Keycloak chart, rendered by helm alone: with the flag off the render holds no test client. With secretsApiTestClient.enabled or disabled on and secretStore set, it holds, for each test client, one Client that takes the service account grant, one ExternalSecret that reads from the store, and one AudienceProtocolMapper for the audience secrets-api, and no groups mapper. With disabled on, each Client has enabled false. The render refuses while secretStore is empty. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-secrets-api-test-client.spec.ts"
 
 [tasks.test-integration-platform-keycloak-crd-schema]
 description = "Run the schema spec of the platform Keycloak chart: with every client on, each provider object the chart renders has no spec field that its CRD schema in the pinned provider package lacks and no value outside an enum, and each managed object keeps the orphan rule. Helm only, no cluster"
