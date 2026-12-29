@@ -1,4 +1,4 @@
-FROM ghcr.io/graalvm/jdk-community:25.0.2-ol9@sha256:3a9d4b5ef050893a6bfd683ecff0b0de3da3b89d40fda513c9acf9932dec0d9d AS build
+FROM ghcr.io/graalvm/jdk-community:25i6-25.0.5.1-ol9@sha256:d143925e6a183eb378a75e36e92cae1a1a971546e2180d9c08d55048a003ab49 AS build
 ARG GRADLE_VERSION=9.9.1
 ARG GRADLE_SHA256=d8a18a7a841dd5df825d35a685fad6f2d7f12ac0c280e57b67c27b4a520ba228
 WORKDIR /opt
@@ -14,7 +14,7 @@ COPY settings.gradle.kts build.gradle.kts ./
 COPY src ./src
 RUN gradle --no-daemon jar copyRuntimeLibs
 
-FROM ghcr.io/graalvm/jdk-community:25.0.2-ol9@sha256:3a9d4b5ef050893a6bfd683ecff0b0de3da3b89d40fda513c9acf9932dec0d9d
+FROM ghcr.io/graalvm/jdk-community:25i6-25.0.5.1-ol9@sha256:d143925e6a183eb378a75e36e92cae1a1a971546e2180d9c08d55048a003ab49
 WORKDIR /app
 COPY --from=build /src/build/libs/ /app/libs/
 COPY --from=build /src/build/runtime-libs/ /app/libs/

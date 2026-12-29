@@ -1,11 +1,11 @@
 ---
 status: accepted
-summary: The flagger, Grants and lanes images move from the OL9 GraalVM base of JDK 25.0.2 to the OL9 base of JDK 25.0.5.1, pinned by digest and the same as the agent-runtime service image, with Spring Boot 4.1.4; the Kotlin BFF template moves later, in its own change, after a live run of its image.
+summary: The flagger, Grants and lanes images move from the OL9 GraalVM base of JDK 25.0.2 to the OL9 base of JDK 25.0.5.1. The digest pins the base, which matches the agent-runtime service image. The images use Spring Boot 4.1.4. From 2026-12-29 the credential provider image uses the same base ([chore(credential-provider): the provider image moves to the same GraalVM base as Grants](https://github.com/corekraft/kore/pull/9615)). The Kotlin BFF template moves later, in its own change, after a live run of its image.
 date: 2026-12-28
 last-verified: 2026-12-29
 ---
 
-# Run the flagger, Grants and lanes images on the current OL9 GraalVM base, JDK 25.0.5.1
+# Run the flagger, Grants, lanes and credential provider images on the current OL9 GraalVM base, JDK 25.0.5.1
 
 Refines: [Run the Kotlin BFF on the OL9 GraalVM base so it starts on x86-64-v2 hosts](0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md).
 
@@ -21,10 +21,13 @@ The Kotlin BFF template publishes its image. So it moves in its own pull request
 
 The Undercurrent BFF in `apps/undercurrent/bff` stays on the JDK 25.0.2 base. It is not in this record.
 
+On 2026-12-29 the credential provider image in `apps/credential-provider` moves to the same base. That change is [chore(credential-provider): the provider image moves to the same GraalVM base as Grants](https://github.com/corekraft/kore/pull/9615).
+
 ## Decision
 
 - The Jib base of the flagger, Grants and lanes images is `ghcr.io/graalvm/jdk-community:25i6-25.0.5.1-ol9@sha256:d143925e6a183eb378a75e36e92cae1a1a971546e2180d9c08d55048a003ab49`. It is the base that [Run the agent-runtime service image on the current OL9 GraalVM base, JDK 25.0.5.1](0426-run-the-agent-runtime-service-image-on-the-current-ol9-graalvm-base-jdk-25-0-5-1.md) names.
 - The Grants Dockerfile uses the same base in both of its stages.
+- The credential provider Dockerfile in `apps/credential-provider` uses the same base in both of its stages from 2026-12-29. That change is [chore(credential-provider): the provider image moves to the same GraalVM base as Grants](https://github.com/corekraft/kore/pull/9615).
 - The Spring Boot Gradle plugin and the Spring Boot starters of the flagger, Grants and lanes, and the Spring Boot BOM of the lanes mcp subproject, are 4.1.4.
 - A Jackson 2 `constraints` block sits in an image's build only where a Jackson 2 artifact is on that image's runtime class path. Lanes has one. The flagger and Grants have none.
 - The accepted list `apps/lanes/image-secret-scan-accepted.json` holds 19 entries for the image `bff`, for the 19 path-and-rule pairs of the lanes image on the new base. Each entry holds its `sha256` from the lanes image.

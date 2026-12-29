@@ -28,7 +28,7 @@ test("the provider image starts from the same GraalVM base digest as the Grants 
   const provider = await read(`${providerFolder}/Dockerfile`);
   const grants = await read(`${grantsFolder}/Dockerfile`);
   assert.deepEqual(linesStartingWith(provider, "FROM "), linesStartingWith(grants, "FROM "));
-  assert.match(provider, /^FROM ghcr\.io\/graalvm\/jdk-community:25\.0\.2-ol9@sha256:[0-9a-f]{64} AS build$/m);
+  assert.match(provider, /^FROM ghcr\.io\/graalvm\/jdk-community:25i6-25\.0\.5\.1-ol9@sha256:d143925e6a183eb378a75e36e92cae1a1a971546e2180d9c08d55048a003ab49 AS build$/m);
 });
 
 test("the provider image builds with the Gradle release and checksum that the Grants image pins", async () => {
