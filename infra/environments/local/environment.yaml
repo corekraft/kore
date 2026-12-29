@@ -249,6 +249,7 @@
       "owner-page-gate": false,
       "flag-activate-accepts-clearance": true,
       "flag-activate-accepts-merge-run": false,
+      "flag-activate-refuses-not-applicable": false,
       "loop-owner-stop": true,
       "loop-self-change": true,
       "ledger-archive": true,
