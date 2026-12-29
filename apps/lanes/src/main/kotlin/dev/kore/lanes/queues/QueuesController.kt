@@ -5,6 +5,7 @@ import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
+import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -69,9 +70,11 @@ class QueuesController(
             is SetQueueOutcome.ForeignLeaf ->
                 ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
                     .body(foreignLeaf(product, outcome.leaf, outcome.leafProduct))
-            is SetQueueOutcome.LeafUnreadable ->
+            is SetQueueOutcome.LeafUnreadable -> {
+                log.warn("The product label of leaf {} could not be read: {}", outcome.leaf, outcome.message)
                 ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(unreadableLeaf(outcome.leaf, outcome.code))
+            }
         }
 
     @GetMapping("/queues/{product}")
@@ -114,7 +117,7 @@ class QueuesController(
             "credential-absent" ->
                 "Lanes could not read the product label of leaf $leaf because the credential lanes-github is absent, so it stored no order."
             "github-unavailable" ->
-                "Lanes could not read the product label of leaf $leaf because GitHub refused the read or gave an answer Lanes cannot read, so it stored no order."
+                "Lanes could not read the product label of leaf $leaf because GitHub sent no answer, returned a server error, or rate-limited the read, so it stored no order."
             "not-enabled" ->
                 "Lanes could not read the product label of leaf $leaf because the flag lanes-claims is off, so it stored no order."
             "too-many-blockers" ->
@@ -129,7 +132,7 @@ class QueuesController(
         when (code) {
             "credential-absent" -> "Set the credential lanes-github, restart the service, then send the order again."
             "github-unavailable" ->
-                "Check that the credential lanes-github can read leaf $leaf on GitHub, then send the order again."
+                "Send the same order with the same Idempotency-Key again later. If the failure stays, check that the credential lanes-github can read leaf $leaf on GitHub."
             "not-enabled" ->
                 "Turn on the flag lanes-claims. Its proof is a live run on kore-nonprod that makes and ends a claim through the API. It turns on only after its proof is recorded, through `harness flag activate`. Then send the order again."
             "too-many-blockers" ->
@@ -152,6 +155,8 @@ class QueuesController(
     )
 
     companion object {
+        private val log = LoggerFactory.getLogger("dev.kore.lanes.queues")
+
         const val FLAG = "lanes-weights"
         const val CLAIMS_FLAG = "lanes-claims"
         const val ORDER_QUEUE_SCOPE = "order-queue"
