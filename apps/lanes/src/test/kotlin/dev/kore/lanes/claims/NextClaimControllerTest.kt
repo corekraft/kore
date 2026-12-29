@@ -324,6 +324,14 @@ class NextClaimControllerTest {
         val error = response.body as NotYourTurnBody
         assertThat(error.code).isEqualTo("not-your-turn")
         assertThat(error.nextProduct).isNull()
+        assertThat(error.message)
+            .contains("has no weight above zero")
+            .contains("has no eligible unclaimed leaf")
+        assertThat(error.next)
+            .contains("PUT /weights/{product}")
+            .contains("make a leaf of the product eligible")
+            .contains("slot-free")
+            .contains("POST /next-claim again")
     }
 
     @Test
