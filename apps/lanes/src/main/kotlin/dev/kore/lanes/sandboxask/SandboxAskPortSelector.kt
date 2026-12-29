@@ -9,12 +9,16 @@ class SandboxAskPortSelector(
     private val flags: FlagSource,
     private val baseUrl: String,
     private val log: (String) -> Unit,
-    private val portFor: (baseUrl: String) -> SandboxAskPort = {
-        SandboxAskRestClient(
-            it,
-            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(CONNECT_TIMEOUT_SECONDS)).build(),
-        )
-    },
+    private val connectTimeout: Duration,
+    private val requestTimeout: Duration,
+    private val portFor: (baseUrl: String, connectTimeout: Duration, requestTimeout: Duration) -> SandboxAskPort =
+        { url, connect, request ->
+            SandboxAskRestClient(
+                url,
+                HttpClient.newBuilder().connectTimeout(connect).build(),
+                request,
+            )
+        },
 ) {
     fun select(): SandboxAskPort {
         if (!isOn(CLAIMS_FLAG, flags)) return FakeSandboxAskPort()
@@ -24,12 +28,11 @@ class SandboxAskPortSelector(
             )
             return BaseUrlAbsentSandboxAskPort(BASE_URL_PROPERTY)
         }
-        return portFor(baseUrl)
+        return portFor(baseUrl, connectTimeout, requestTimeout)
     }
 
     companion object {
         const val CLAIMS_FLAG = "lanes-claims"
         const val BASE_URL_PROPERTY = "lanes.agent-runtime.base-url"
-        const val CONNECT_TIMEOUT_SECONDS = 5L
     }
 }

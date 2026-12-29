@@ -54,7 +54,7 @@ class ClaimsSandboxAskTest {
         assertThat(response.body).isEqualTo(claim)
         assertThat(port.asks).hasSize(1)
         val ask = port.asks.single()
-        assertThat(ask.key).isEqualTo("lanes-claim-ba64233196299ac3209e3f81cc302d3a3112b14b9d2f0c0b269")
+        assertThat(ask.key).isEqualTo("lanes-claim-046a3a9c38a0573cddaac0a7fae27d9600c2c913dced9daa")
         assertThat(ask.request.holder).isEqualTo("caller")
         assertThat(ask.request.suborg).isEqualTo("factory")
         assertThat(ask.request.lane).isEqualTo("lanes")

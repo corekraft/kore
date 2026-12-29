@@ -2,6 +2,7 @@ package dev.kore.lanes.sandboxask
 
 import java.io.File
 import java.net.http.HttpClient
+import java.time.Duration
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
@@ -22,6 +23,7 @@ class SandboxAskContractTest {
         assertThat(request.method()).isEqualTo("POST")
         assertThat(request.uri().path).isEqualTo("/api/v1/agent-sandboxes")
         assertThat(idempotencyKey).isEqualTo(DERIVED_KEY)
+        assertThat(idempotencyKey).hasSize(60)
         assertThat(idempotencyKey.length).isLessThanOrEqualTo(idempotencySchema.path("maxLength").asInt())
         assertThat(idempotencyKey).matches(idempotencySchema.path("pattern").asString())
         assertThat(request.headers().firstValue("Content-Type")).hasValue("application/json")
@@ -53,7 +55,8 @@ class SandboxAskContractTest {
         assertThat(body.path("live").isBoolean).isTrue()
     }
 
-    private fun client() = SandboxAskRestClient("http://agent-runtime.test", mock(HttpClient::class.java))
+    private fun client() =
+        SandboxAskRestClient("http://agent-runtime.test", mock(HttpClient::class.java), Duration.ofSeconds(10))
 
     private fun askRequest() =
         SandboxAskRequest(
@@ -95,7 +98,7 @@ class SandboxAskContractTest {
     }
 
     private companion object {
-        const val DERIVED_KEY = "lanes-claim-ba64233196299ac3209e3f81cc302d3a3112b14b9d2f0c0b269"
+        const val DERIVED_KEY = "lanes-claim-046a3a9c38a0573cddaac0a7fae27d9600c2c913dced9daa"
         val contractFile: File by lazy {
             listOf(
                 File("../agent-runtime/openapi/agent-runtime.openapi.json"),

@@ -248,7 +248,7 @@ class ClaimsController(
                 product = PRODUCT,
                 idea = "leaf-${request.leaf}",
                 holder = caller,
-                live = false,
+                live = LIVE,
             )
         val sandbox = when (val answer = sandboxAsk.ask(askKey, ask)) {
             is SandboxAskResult.Done -> answer.sandbox
@@ -393,7 +393,16 @@ class ClaimsController(
     )
 
     private fun derivedAskKey(request: MakeClaimRequest, role: Role, key: String, caller: String): String {
-        val canonical = listOf(PRODUCT, request.leaf.toString(), role.wire, key, caller).joinToString("\n")
+        val canonical = listOf(
+            key,
+            request.leaf.toString(),
+            role.wire,
+            PRODUCT,
+            caller,
+            SUBORG,
+            LANE,
+            LIVE.toString(),
+        ).joinToString("\n")
         val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
         val hex = digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
         return ASK_KEY_PREFIX + hex.take(ASK_KEY_HEX_LENGTH)
@@ -480,9 +489,10 @@ class ClaimsController(
         const val SUBORG = "factory"
         const val LANE = "lanes"
         const val PRODUCT = "lanes"
+        const val LIVE = false
         const val REQUEST_KEY_CONFLICT = "REQUEST_KEY_CONFLICT"
         const val ASK_KEY_PREFIX = "lanes-claim-"
-        const val ASK_KEY_HEX_LENGTH = 51
+        const val ASK_KEY_HEX_LENGTH = 48
         const val LOCK_STRIPES = 64
     }
 }

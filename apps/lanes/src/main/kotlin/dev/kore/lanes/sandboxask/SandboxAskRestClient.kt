@@ -12,6 +12,7 @@ import tools.jackson.databind.json.JsonMapper
 class SandboxAskRestClient(
     private val baseUrl: String,
     private val client: HttpClient,
+    private val requestTimeout: Duration,
 ) : SandboxAskPort {
     override fun ask(key: String, request: SandboxAskRequest): SandboxAskResult {
         val httpRequest = buildRequest(key, request)
@@ -50,7 +51,7 @@ class SandboxAskRestClient(
         builder.header("Accept", "application/json")
         builder.header("Content-Type", "application/json")
         builder.header(REQUEST_KEY_HEADER, key)
-        builder.timeout(Duration.ofSeconds(REQUEST_TIMEOUT_SECONDS))
+        builder.timeout(requestTimeout)
         builder.POST(HttpRequest.BodyPublishers.ofString(body))
         return builder.build()
     }
@@ -87,7 +88,6 @@ class SandboxAskRestClient(
     private companion object {
         const val SANDBOXES_PATH = "/api/v1/agent-sandboxes"
         const val REQUEST_KEY_HEADER = "Idempotency-Key"
-        const val REQUEST_TIMEOUT_SECONDS = 120L
         val MAPPER: JsonMapper = JsonMapper.builder().build()
     }
 }

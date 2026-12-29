@@ -108,7 +108,7 @@ class ClaimsControllerMakeClaimTest {
         assertThat(response.body).isEqualTo(claim)
         assertThat(sandboxAsk.asks).hasSize(1)
         val ask = sandboxAsk.asks.single()
-        assertThat(ask.key).isEqualTo("lanes-claim-b404cc81195f3b0d836c7ae285bfdb16599b4419c084608926e")
+        assertThat(ask.key).isEqualTo("lanes-claim-3829712fcb58d0cb480ac1165468cb888b71eed321a43ad9")
         assertThat(ask.request.suborg).isEqualTo("factory")
         assertThat(ask.request.lane).isEqualTo("lanes")
         assertThat(ask.request.product).isEqualTo("lanes")
@@ -356,6 +356,27 @@ class ClaimsControllerMakeClaimTest {
     }
 
     @Test
+    fun `answers 502 and stores nothing when agent-runtime does not answer before the request timeout`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        given(store.byRequest("idempotency-key-1")).willReturn(null)
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
+        given(store.nextClaimKey()).willReturn("c-101")
+        sandboxAsk.refuse(
+            "sandbox-ask-unavailable",
+            "Lanes did not reach agent-runtime at http://agent-runtime.test to ask for a sandbox.",
+        )
+
+        val response = controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("sandbox-ask-unavailable")
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
+        verify(store, never()).openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString())
+    }
+
+    @Test
     fun `asks agent-runtime again on a repeated idempotency key after a sandbox refusal`() {
         given(storeProvider.getIfUnique()).willReturn(store)
         admit()
@@ -378,8 +399,8 @@ class ClaimsControllerMakeClaimTest {
         assertThat(sandboxAsk.asks).hasSize(2)
         assertThat(sandboxAsk.asks.map { it.key })
             .containsExactly(
-                "lanes-claim-b404cc81195f3b0d836c7ae285bfdb16599b4419c084608926e",
-                "lanes-claim-b404cc81195f3b0d836c7ae285bfdb16599b4419c084608926e",
+                "lanes-claim-3829712fcb58d0cb480ac1165468cb888b71eed321a43ad9",
+                "lanes-claim-3829712fcb58d0cb480ac1165468cb888b71eed321a43ad9",
             )
     }
 
@@ -405,11 +426,50 @@ class ClaimsControllerMakeClaimTest {
         val firstKey = sandboxAsk.asks.first().key
         val secondKey = sandboxAsk.asks.last().key
         assertThat(secondKey).isEqualTo(firstKey)
-        assertThat(firstKey.length).isLessThanOrEqualTo(63)
-        assertThat(firstKey).matches("[A-Za-z0-9-]+")
-        assertThat(firstKey.first().toString()).matches("[A-Za-z0-9]")
-        assertThat(firstKey.last().toString()).matches("[A-Za-z0-9]")
+        assertThat(firstKey).isEqualTo("lanes-claim-6edbd5b18629cd192a4775a3425cc49d4e83046c470e8c83")
+        assertThat(firstKey).hasSize(60)
+        assertThat(firstKey).matches("^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$")
         assertThat(firstKey).startsWith("lanes-claim-")
+    }
+
+    @Test
+    fun `derives another ask key for another caller key`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        given(store.byRequest(anyString())).willReturn(null)
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
+        given(store.nextClaimKey()).willReturn("c-101", "c-102")
+        given(store.openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString()))
+            .willReturn(ClaimOutcome.Done(claim()), ClaimOutcome.Done(claim(key = "c-102")))
+        val controller = controller()
+
+        controller.makeClaim("Bearer t", validBody, "idempotency-key-1")
+        controller.makeClaim("Bearer t", validBody, "idempotency-key-2")
+
+        assertThat(sandboxAsk.asks.map { it.key }).containsExactly(
+            "lanes-claim-3829712fcb58d0cb480ac1165468cb888b71eed321a43ad9",
+            "lanes-claim-173627d691283d89c15af7e77cf0e944aefb39b2364fe132",
+        )
+    }
+
+    @Test
+    fun `derives another ask key for another body`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        given(store.byRequest(anyString())).willReturn(null)
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
+        given(store.nextClaimKey()).willReturn("c-101", "c-102")
+        given(store.openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString()))
+            .willReturn(ClaimOutcome.Done(claim()), ClaimOutcome.Done(claim(key = "c-102")))
+        val controller = controller()
+
+        controller.makeClaim("Bearer t", validBody, "idempotency-key-retry")
+        controller.makeClaim("Bearer t", """{"leaf":11,"role":"envoy"}""", "idempotency-key-retry")
+
+        assertThat(sandboxAsk.asks.map { it.key }).containsExactly(
+            "lanes-claim-6edbd5b18629cd192a4775a3425cc49d4e83046c470e8c83",
+            "lanes-claim-3d2779b4b6c2896e22e9df7dd3c268ebc603155ab702fe50",
+        )
     }
 
     @Test
