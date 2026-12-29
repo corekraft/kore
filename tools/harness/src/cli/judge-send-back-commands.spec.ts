@@ -21,13 +21,20 @@ import { readTextOption } from "./text-option.js";
 vi.mock("./judge-owner.js", () => ({
   ownerLoginFor: vi.fn(async () => "junners"),
 }));
-vi.mock("../judge/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../judge/index.js")>()),
+vi.mock("../judge/index.js", async () => ({
+  ...(await vi.importActual<typeof import("../judge/send-back.js")>(
+    "../judge/send-back.js",
+  )),
+  ...(await vi.importActual<typeof import("../judge/send-back-record.js")>(
+    "../judge/send-back-record.js",
+  )),
+  JudgeError: class extends Error {},
   hasSentBack: vi.fn(),
   approvedAfter: vi.fn(() => false),
   readPr: vi.fn(),
-  sentBackAt: vi.fn(() => undefined),
+  requireJudge: vi.fn(async () => undefined),
   sendBackBody: vi.fn(),
+  sentBackAt: vi.fn(() => undefined),
   trustOf: vi.fn(() => Promise.resolve(undefined)),
 }));
 vi.mock("./judge-verdict.js", () => ({
@@ -35,25 +42,39 @@ vi.mock("./judge-verdict.js", () => ({
   carryLines: vi.fn(() => ""),
   carryJson: vi.fn(() => ({})),
 }));
-vi.mock("../sender/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../sender/index.js")>()),
+vi.mock("../sender/index.js", () => ({
+  APPROVAL_REFUSAL:
+    'The body has a line of guardrail approval syntax, "approve <rule>:...", which only a person may write. Remove that line and rerun.',
   signedBody: vi.fn(),
+  withoutSender: vi.fn((body: string) => body),
 }));
-vi.mock("./judge-shared.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-shared.js")>()),
+vi.mock("../marker-author/index.js", () => ({
+  markerAuthorsOn: vi.fn(),
+  ownerTrustOf: vi.fn(),
+  trustedAuthor: vi.fn(() => false),
+}));
+vi.mock("../ledger/index.js", async () => ({
+  ...(await vi.importActual<typeof import("../ledger/schema-send-back.js")>(
+    "../ledger/schema-send-back.js",
+  )),
+  DEFAULT_LEDGER: ".kore/state/ledger.jsonl",
+  Ledger: vi.fn(),
+  LedgerPin: vi.fn(),
+}));
+vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
+vi.mock("../flow/index.js", async () => ({
+  ...(await vi.importActual<typeof import("../flow/cost.js")>(
+    "../flow/cost.js",
+  )),
+}));
+vi.mock("./judge-shared.js", () => ({
   failed: vi.fn(),
   openJudgeLedger: vi.fn(),
   prNumber: vi.fn(),
   repoOf: vi.fn(),
 }));
-vi.mock("./judge-target.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-target.js")>()),
-  appModeOf: vi.fn(),
-}));
-vi.mock("./text-option.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./text-option.js")>()),
-  readTextOption: vi.fn(),
-}));
+vi.mock("./judge-target.js", () => ({ appModeOf: vi.fn() }));
+vi.mock("./text-option.js", () => ({ readTextOption: vi.fn() }));
 
 describe("judge send-back checks the reason with the owner trust, so an outside comment does not count", () => {
   it("passes the owner trust and the view with the outside comment to hasSentBack", async () => {
