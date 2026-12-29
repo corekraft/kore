@@ -34,26 +34,12 @@ class LaneRecordsController(
         gateOf(authorization, READ_SCOPE)?.let { return it }
         productRefusal(product)?.let { return it }
 
-        val store = storeProvider.getIfAvailable() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-            .body(
-                ErrorBody(
-                    code = "no-durable-store",
-                    message = "The lane records are not durable. Enable the ${FLAG} flag and configure the data source.",
-                    next = "Contact the Lanes lead to enable the flag and data source.",
-                )
-            )
+        val store = storeProvider.getIfAvailable() ?: return noDataSource()
 
         val record = try {
             store.read(product)
         } catch (e: LaneRecordsFlagOff) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(
-                    ErrorBody(
-                        code = "no-durable-store",
-                        message = "The lane records are not durable.",
-                        next = "Contact the Lanes lead.",
-                    )
-                )
+            return ResponseEntity.notFound().build<Any>()
         }
 
         return if (record == null) {
@@ -67,44 +53,35 @@ class LaneRecordsController(
     fun updateRecord(
         @PathVariable("product") product: String,
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestHeader(IDEMPOTENCY_KEY_HEADER, required = false) idempotencyKey: String?,
         @RequestBody(required = false) body: String?,
     ): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         gateOf(authorization, WRITE_SCOPE)?.let { return it }
         productRefusal(product)?.let { return it }
 
-        val store = storeProvider.getIfAvailable() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-            .body(
-                ErrorBody(
-                    code = "no-durable-store",
-                    message = "The lane records are not durable.",
-                    next = "Contact the Lanes lead.",
-                )
-            )
+        val store = storeProvider.getIfAvailable() ?: return noDataSource()
 
         return try {
-            val request = parseUpdateRequest(body)
-            validateUpdateRequest(request)
-            request.brief?.let { brief ->
-                store.setBrief(product, brief)
+            if (body.isNullOrBlank()) {
+                ResponseEntity.ok(store.read(product))
+            } else {
+                val key = parseIdempotencyKey(idempotencyKey)
+                val request = parseUpdateRequest(body)
+                validateUpdateRequest(request)
+                when (val outcome = store.update(product, request.brief, request.state, request.version, key)) {
+                    is LaneRecordOutcome.Updated -> ResponseEntity.ok(outcome.record)
+                    is LaneRecordOutcome.Repeated -> ResponseEntity.ok(outcome.record)
+                    is LaneRecordOutcome.StaleVersion -> ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(staleVersion(product, request.version, outcome.current))
+                    LaneRecordOutcome.KeyReused -> ResponseEntity.badRequest().body(keyReused())
+                }
             }
-            request.state?.let { state ->
-                store.setState(product, state)
-            }
-            val updated = store.read(product)
-            ResponseEntity.ok(updated)
         } catch (e: InvalidUpdateRequest) {
             val status = if (e.error.code == "text-too-large") HttpStatus.PAYLOAD_TOO_LARGE else HttpStatus.BAD_REQUEST
             ResponseEntity.status(status).body(e.error)
         } catch (e: LaneRecordsFlagOff) {
-            ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(
-                    ErrorBody(
-                        code = "no-durable-store",
-                        message = "The lane records are not durable.",
-                        next = "Contact the Lanes lead.",
-                    )
-                )
+            ResponseEntity.notFound().build<Any>()
         }
     }
 
@@ -169,8 +146,53 @@ class LaneRecordsController(
             )
         }
 
-    private fun parseUpdateRequest(body: String?): UpdateRequest {
-        if (body.isNullOrBlank()) return UpdateRequest(null, null)
+    private fun noDataSource(): ResponseEntity<*> =
+        ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(
+                ErrorBody(
+                    code = "no-durable-store",
+                    message = "Lanes has no data source, so it cannot store lane records. Set spring.datasource.url to configure one.",
+                    next = "Set spring.datasource.url, or the environment variable SPRING_DATASOURCE_URL, to a PostgreSQL JDBC URL, then send the request again.",
+                )
+            )
+
+    private fun staleVersion(product: String, sent: Long, current: Long) =
+        ErrorBody(
+            code = "version-stale",
+            message = "The version $sent of the lane record of $product is not the current version $current. Lanes stored no lane record.",
+            next = "Read GET /lanes/$product/record, then send the request again with a new Idempotency-Key and the version that GET /lanes/$product/record shows. If the product has no record, send version 0.",
+        )
+
+    private fun keyReused() =
+        ErrorBody(
+            code = "bad-request",
+            message = "Refused, key reused: the Idempotency-Key completed for another lane record change. Lanes keeps the key of each change that it answered, and keys and versions last only until a restart.",
+            next = "Send the change again with a new Idempotency-Key for a new change, or with the same product, brief, state and version as the first call.",
+        )
+
+    private fun parseIdempotencyKey(header: String?): String {
+        if (header.isNullOrEmpty()) {
+            throw InvalidUpdateRequest(
+                ErrorBody(
+                    code = "bad-request",
+                    message = "The call has no Idempotency-Key header. Send the header Idempotency-Key with a new key of 1 to 64 characters for each new change.",
+                    next = "Send the request again with an Idempotency-Key header of 1 to 64 characters, and the same key on each retry of the same change.",
+                )
+            )
+        }
+        if (header.length > MAX_KEY_CHARACTERS) {
+            throw InvalidUpdateRequest(
+                ErrorBody(
+                    code = "bad-request",
+                    message = "The Idempotency-Key is longer than $MAX_KEY_CHARACTERS characters. Send a key of 1 to $MAX_KEY_CHARACTERS characters.",
+                    next = "Send the request again with a shorter Idempotency-Key of 1 to $MAX_KEY_CHARACTERS characters.",
+                )
+            )
+        }
+        return header
+    }
+
+    private fun parseUpdateRequest(body: String): UpdateRequest {
         val node = try {
             json.readTree(body)
         } catch (failure: JacksonException) {
@@ -188,17 +210,6 @@ class LaneRecordsController(
                     code = "bad-request",
                     message = "The body is not a JSON object. Send a JSON object with the fields brief and state.",
                     next = "Send the request again with a JSON object.",
-                )
-            )
-        }
-        val brief = node.textOf("brief")
-        val state = node.textOf("state")
-        if (brief == null && state == null) {
-            throw InvalidUpdateRequest(
-                ErrorBody(
-                    code = "bad-request",
-                    message = "The body holds neither brief nor state. Send a JSON object with one or both fields.",
-                    next = "Send the request again with a JSON object that holds brief and state.",
                 )
             )
         }
@@ -220,14 +231,37 @@ class LaneRecordsController(
                 )
             )
         }}
-        return UpdateRequest(brief, state)
+        val brief = node.textOf("brief")
+        val state = node.textOf("state")
+        if (brief == null && state == null) {
+            throw InvalidUpdateRequest(
+                ErrorBody(
+                    code = "bad-request",
+                    message = "The body holds neither brief nor state. Send a JSON object with one or both fields.",
+                    next = "Send the request again with a JSON object that holds brief and state.",
+                )
+            )
+        }
+        val version = node.get("version")
+        if (version == null || !version.isIntegralNumber || !version.canConvertToLong() || version.asLong() < 0) {
+            throw InvalidUpdateRequest(
+                ErrorBody(
+                    code = "bad-request",
+                    message = "The version is missing or is not a whole number of zero or more. Send the field version as a JSON integer, the version that GET /lanes/{product}/record shows for the product.",
+                    next = "Read GET /lanes/{product}/record, then send the request again with the version of the product in the field version. If the product has no record, send version 0.",
+                )
+            )
+        }
+        return UpdateRequest(brief, state, version.asLong())
     }
 
     companion object {
         const val FLAG = "lanes-lane-records"
         const val READ_SCOPE = "read-lane-record"
         const val WRITE_SCOPE = "write-lane-record"
+        const val IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
         const val MAX_SIZE = 32768
+        const val MAX_KEY_CHARACTERS = 64
         private val json = JsonMapper.builder().build()
     }
 }
@@ -235,6 +269,7 @@ class LaneRecordsController(
 data class UpdateRequest(
     val brief: String?,
     val state: String?,
+    val version: Long,
 )
 
 private val slugPattern = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")

@@ -15,7 +15,7 @@ class LaneRecordStoreTest {
         val product = "my-product"
         val brief = "This is my lane brief"
 
-        store.setBrief(product, brief)
+        store.setBrief(product, brief, 0, "key-my-product-brief")
         val record = store.read(product)
 
         assertThat(record).isNotNull()
@@ -29,7 +29,7 @@ class LaneRecordStoreTest {
         val product = "another-product"
         val state = "current state data"
 
-        store.setState(product, state)
+        store.setState(product, state, 0, "key-another-product-state")
         val record = store.read(product)
 
         assertThat(record).isNotNull()
@@ -53,8 +53,8 @@ class LaneRecordStoreTest {
         val second = LaneRecordStore(jdbc, flagOn)
         val product = "next-session-product"
 
-        first.setState(product, "first state")
-        first.setState(product, "last state")
+        first.setState(product, "first state", 0, "key-next-first")
+        first.setState(product, "last state", 1, "key-next-last")
         val record = second.read(product)
 
         assertThat(record?.state).isEqualTo("last state")
@@ -65,10 +65,72 @@ class LaneRecordStoreTest {
         val store = storeOn()
         val product = "update-product"
 
-        store.setBrief(product, "first brief")
-        store.setBrief(product, "second brief")
+        store.setBrief(product, "first brief", 0, "key-update-first")
+        store.setBrief(product, "second brief", 1, "key-update-second")
         val record = store.read(product)
 
         assertThat(record?.brief).isEqualTo("second brief")
+    }
+
+    @Test
+    fun `answers a second send of the same key as repeated and writes nothing`() {
+        val store = storeOn()
+        val product = "retry-twice"
+        val brief = "brief sent twice"
+
+        val first = store.update(product, brief, null, 0, "key-twice")
+        val second = store.update(product, brief, null, 0, "key-twice")
+        val record = store.read(product)
+
+        assertThat(first).isInstanceOf(LaneRecordOutcome.Updated::class.java)
+        assertThat(second).isInstanceOf(LaneRecordOutcome.Repeated::class.java)
+        assertThat(record?.brief).isEqualTo(brief)
+        assertThat(record?.version).isEqualTo(1)
+    }
+
+    @Test
+    fun `answers a retry after a stop and run again as updated, so keys and versions last only until a restart`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val first = LaneRecordStore(jdbc, flagOn)
+        val second = LaneRecordStore(jdbc, flagOn)
+        val product = "retry-stop"
+        val brief = "brief kept across the stop"
+
+        first.update(product, brief, null, 0, "key-stop")
+        val retry = second.update(product, brief, null, 0, "key-stop")
+        val record = second.read(product)
+
+        assertThat(retry).isInstanceOf(LaneRecordOutcome.Updated::class.java)
+        assertThat(record?.brief).isEqualTo(brief)
+        assertThat(record?.version).isEqualTo(1)
+    }
+
+    @Test
+    fun `answers a late repeat of a stored key as repeated while a newer brief stands, and writes nothing`() {
+        val store = storeOn()
+        val product = "retry-late-key"
+
+        store.update(product, "old brief", null, 0, "key-late")
+        store.update(product, "newer brief", null, 1, "key-newer")
+        val lateRepeat = store.update(product, "old brief", null, 0, "key-late")
+        val record = store.read(product)
+
+        assertThat(lateRepeat).isInstanceOf(LaneRecordOutcome.Repeated::class.java)
+        assertThat(record?.brief).isEqualTo("newer brief")
+        assertThat(record?.version).isEqualTo(2)
+    }
+
+    @Test
+    fun `refuses a late call with an old version, reports the current version, and keeps the newer brief`() {
+        val store = storeOn()
+        val product = "retry-late-version"
+
+        store.update(product, "newer brief", null, 0, "key-newer-late")
+        val late = store.update(product, "older brief", null, 0, "key-old-late")
+        val record = store.read(product)
+
+        assertThat(late).isEqualTo(LaneRecordOutcome.StaleVersion(current = 1))
+        assertThat(record?.brief).isEqualTo("newer brief")
+        assertThat(record?.version).isEqualTo(1)
     }
 }

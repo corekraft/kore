@@ -7,4 +7,5 @@ data class LaneRecord(
     val brief: String?,
     val state: String?,
     val recordedAt: Instant,
+    val version: Long = 0,
 )

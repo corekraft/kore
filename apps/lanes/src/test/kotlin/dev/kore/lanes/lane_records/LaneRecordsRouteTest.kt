@@ -6,6 +6,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -38,7 +39,7 @@ class LaneRecordsRouteTest {
 
     @Test
     fun `stores and reads a brief for a product`() {
-        val body = """{"brief":"This is my lane brief"}"""
+        val body = """{"brief":"This is my lane brief","version":0}"""
 
         val write = call("PUT", "/lanes/route-brief/record", writeToken, body)
         val read = call("GET", "/lanes/route-brief/record", readToken, null)
@@ -51,7 +52,7 @@ class LaneRecordsRouteTest {
 
     @Test
     fun `stores and reads a state for a product`() {
-        val body = """{"state":"current state data"}"""
+        val body = """{"state":"current state data","version":0}"""
 
         val write = call("PUT", "/lanes/route-state/record", writeToken, body)
         val read = call("GET", "/lanes/route-state/record", readToken, null)
@@ -64,8 +65,8 @@ class LaneRecordsRouteTest {
 
     @Test
     fun `stores both brief and state for a product and updates independently`() {
-        val briefBody = """{"brief":"Initial brief"}"""
-        val stateBody = """{"state":"Initial state"}"""
+        val briefBody = """{"brief":"Initial brief","version":0}"""
+        val stateBody = """{"state":"Initial state","version":1}"""
 
         call("PUT", "/lanes/route-both/record", writeToken, briefBody)
         call("PUT", "/lanes/route-both/record", writeToken, stateBody)
@@ -75,8 +76,20 @@ class LaneRecordsRouteTest {
     }
 
     @Test
+    fun `answers 409 with the code version-stale to a late call with an old version and keeps the newer brief`() {
+        call("PUT", "/lanes/route-stale/record", writeToken, """{"brief":"Newer brief","version":0}""")
+
+        val late = call("PUT", "/lanes/route-stale/record", writeToken, """{"brief":"Older brief","version":0}""")
+        val read = call("GET", "/lanes/route-stale/record", readToken, null)
+
+        assertThat(late.statusCode()).isEqualTo(409)
+        assertThat(late.body()).contains("\"code\":\"version-stale\"")
+        assertThat(read.body()).contains("\"brief\":\"Newer brief\"")
+    }
+
+    @Test
     fun `refuses a write and a read when the product is not a slug`() {
-        val write = call("PUT", "/lanes/Not_A_Slug/record", writeToken, """{"brief":"Valid brief"}""")
+        val write = call("PUT", "/lanes/Not_A_Slug/record", writeToken, """{"brief":"Valid brief","version":0}""")
         val read = call("GET", "/lanes/Not_A_Slug/record", readToken, null)
 
         assertThat(write.statusCode()).isEqualTo(400)
@@ -95,7 +108,7 @@ class LaneRecordsRouteTest {
     @Test
     fun `refuses a brief larger than 32768 bytes`() {
         val largeBrief = "x".repeat(32769)
-        val body = """{"brief":"$largeBrief"}"""
+        val body = """{"brief":"$largeBrief","version":0}"""
 
         val write = call("PUT", "/lanes/route-large-brief/record", writeToken, body)
 
@@ -106,7 +119,7 @@ class LaneRecordsRouteTest {
     @Test
     fun `refuses a state larger than 32768 bytes`() {
         val largeState = "x".repeat(32769)
-        val body = """{"state":"$largeState"}"""
+        val body = """{"state":"$largeState","version":0}"""
 
         val write = call("PUT", "/lanes/route-large-state/record", writeToken, body)
 
@@ -117,7 +130,7 @@ class LaneRecordsRouteTest {
     @Test
     fun `refuses a brief with a secret pattern`() {
         val secretBrief = "My password is Bearer verylongsecrettoken1234"
-        val body = """{"brief":"$secretBrief"}"""
+        val body = """{"brief":"$secretBrief","version":0}"""
 
         val write = call("PUT", "/lanes/route-secret-brief/record", writeToken, body)
 
@@ -128,7 +141,7 @@ class LaneRecordsRouteTest {
     @Test
     fun `refuses a state with a private key`() {
         val privateKeyState = "-----BEGIN RSA PRIVATE KEY-----"
-        val body = """{"state":"$privateKeyState"}"""
+        val body = """{"state":"$privateKeyState","version":0}"""
 
         val write = call("PUT", "/lanes/route-secret-state/record", writeToken, body)
 
@@ -139,7 +152,7 @@ class LaneRecordsRouteTest {
     @Test
     fun `refuses a brief with a home directory path`() {
         val briefWithPath = "Check /home/user/.config/secret"
-        val body = """{"brief":"$briefWithPath"}"""
+        val body = """{"brief":"$briefWithPath","version":0}"""
 
         val write = call("PUT", "/lanes/route-path-brief/record", writeToken, body)
 
@@ -149,7 +162,7 @@ class LaneRecordsRouteTest {
 
     @Test
     fun `refuses write without the write-lane-record scope`() {
-        val body = """{"brief":"Authorized brief"}"""
+        val body = """{"brief":"Authorized brief","version":0}"""
 
         val withoutToken = call("PUT", "/lanes/route-no-auth/record", null, body)
         val withoutScope = call("PUT", "/lanes/route-wrong-scope/record", wrongScopeToken, body)
@@ -158,11 +171,15 @@ class LaneRecordsRouteTest {
         assertThat(withoutToken.statusCode()).isEqualTo(401)
         assertThat(withoutScope.statusCode()).isEqualTo(403)
         assertThat(withReadOnly.statusCode()).isEqualTo(403)
+        listOf("route-no-auth", "route-wrong-scope", "route-read-only").forEach { product ->
+            val read = call("GET", "/lanes/$product/record", readToken, null)
+            assertThat(read.statusCode()).isEqualTo(404)
+        }
     }
 
     @Test
     fun `refuses read without the read-lane-record scope`() {
-        val writeBody = """{"brief":"Setup"}"""
+        val writeBody = """{"brief":"Setup","version":0}"""
         call("PUT", "/lanes/route-read-auth/record", writeToken, writeBody)
 
         val withoutToken = call("GET", "/lanes/route-read-auth/record", null, null)
@@ -176,7 +193,7 @@ class LaneRecordsRouteTest {
 
     @Test
     fun `accepts an empty body for a write and returns the existing record`() {
-        val body = """{"brief":"Initial"}"""
+        val body = """{"brief":"Initial","version":0}"""
         call("PUT", "/lanes/route-empty-write/record", writeToken, body)
 
         val emptyWrite = call("PUT", "/lanes/route-empty-write/record", writeToken, "")
@@ -223,7 +240,7 @@ class LaneRecordsRouteTest {
         val numberBrief = call("PUT", "/lanes/route-number-brief/record", writeToken, """{"brief":123}""")
 
         assertThat(numberBrief.statusCode()).isEqualTo(400)
-        assertThat(numberBrief.body()).contains("\"code\":\"bad-request\"")
+        assertThat(numberBrief.body()).contains("\"code\":\"bad-request\"", "not a string")
         val read = call("GET", "/lanes/route-number-brief/record", readToken, null)
         assertThat(read.statusCode()).isEqualTo(404)
     }
@@ -233,7 +250,7 @@ class LaneRecordsRouteTest {
         val objectState = call("PUT", "/lanes/route-object-state/record", writeToken, """{"state":{"nested":"object"}}""")
 
         assertThat(objectState.statusCode()).isEqualTo(400)
-        assertThat(objectState.body()).contains("\"code\":\"bad-request\"")
+        assertThat(objectState.body()).contains("\"code\":\"bad-request\"", "not a string")
         val read = call("GET", "/lanes/route-object-state/record", readToken, null)
         assertThat(read.statusCode()).isEqualTo(404)
     }
@@ -241,7 +258,7 @@ class LaneRecordsRouteTest {
     @Test
     fun `refuses when brief is too large and state is valid, storing neither`() {
         val largeBrief = "x".repeat(32769)
-        val body = """{"brief":"$largeBrief","state":"valid"}"""
+        val body = """{"brief":"$largeBrief","state":"valid","version":0}"""
         val write = call("PUT", "/lanes/route-large-then-valid/record", writeToken, body)
 
         assertThat(write.statusCode()).isEqualTo(413)
@@ -252,7 +269,7 @@ class LaneRecordsRouteTest {
 
     @Test
     fun `refuses when brief is valid but state has a secret, storing neither`() {
-        val body = """{"brief":"valid brief","state":"-----BEGIN RSA PRIVATE KEY-----"}"""
+        val body = """{"brief":"valid brief","state":"-----BEGIN RSA PRIVATE KEY-----","version":0}"""
         val write = call("PUT", "/lanes/route-valid-then-secret/record", writeToken, body)
 
         assertThat(write.statusCode()).isEqualTo(400)
@@ -261,10 +278,17 @@ class LaneRecordsRouteTest {
         assertThat(read.statusCode()).isEqualTo(404)
     }
 
-    private fun call(method: String, path: String, token: String?, body: String?): HttpResponse<String> {
+    private fun call(
+        method: String,
+        path: String,
+        token: String?,
+        body: String?,
+        key: String? = if (method == "PUT") UUID.randomUUID().toString() else null,
+    ): HttpResponse<String> {
         val builder = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
             .header("Content-Type", "application/json")
         if (token != null) builder.header("Authorization", "Bearer $token")
+        if (key != null) builder.header("Idempotency-Key", key)
         val publisher = if (body == null) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofString(body)
         return HttpClient.newHttpClient().send(builder.method(method, publisher).build(), HttpResponse.BodyHandlers.ofString())
     }
