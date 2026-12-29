@@ -49,6 +49,7 @@ class ClaimStoreOpenClaimCounterTest {
             GitHubResult.Refused(
                 code = "issue-not-found",
                 message = "Issue 99 is not held by the fake. Call hold(99) in the test before this call.",
+                leaf = 99,
             ),
         )
     }

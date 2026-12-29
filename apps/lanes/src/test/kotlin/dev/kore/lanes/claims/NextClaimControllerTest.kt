@@ -409,7 +409,10 @@ class NextClaimControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("issue-not-found")
-        assertThat(error.next).isEqualTo("No issue has this leaf number. Correct the leaf number, then call this route again.")
+        assertThat(error.next)
+            .isEqualTo(
+                "Leaf 99 has no issue on GitHub. End its claim, or have the envoy remove it from the queue, then call this route again.",
+            )
     }
 
     @Test

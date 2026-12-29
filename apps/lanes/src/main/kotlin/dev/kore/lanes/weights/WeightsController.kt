@@ -4,6 +4,7 @@ import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.github.githubRefusalBody
+import dev.kore.lanes.github.missingLeafNextStep
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import org.springframework.http.HttpHeaders
@@ -73,7 +74,8 @@ class WeightsController(
         return when (val listing = board.listWeights()) {
             is ListWeightsOutcome.Done -> ResponseEntity.ok(listing.weights)
             is ListWeightsOutcome.Refused ->
-                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusalBody(listing.result))
+                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(githubRefusalBody(listing.result, leafNext = ::missingLeafNextStep))
         }
     }
 

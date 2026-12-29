@@ -184,6 +184,25 @@ class WeightsControllerTest {
             .isEqualTo("Read the message. Do the fix that it names, then call this route again. If GitHub did not answer, retry later.")
     }
 
+    @Test
+    fun `gives the next text of issue-not-found with the leaf of the open claim when GitHub cannot read that leaf`() {
+        val controller = WeightsController(board, gate, flagOn)
+        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted("caller"))
+        val refused = GitHubResult.Refused("issue-not-found", "Issue 21 is not on the repository.", leaf = 21)
+        given(board.listWeights()).willReturn(ListWeightsOutcome.Refused(refused))
+
+        val response = controller.listWeights("Bearer t")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("issue-not-found")
+        assertThat(error.message).isEqualTo("Issue 21 is not on the repository.")
+        assertThat(error.next)
+            .isEqualTo(
+                "Leaf 21 has no issue on GitHub. End its claim, or have the envoy remove it from the queue, then call this route again.",
+            )
+    }
+
     private fun admit() {
         given(gate.check("Bearer t", "set-weight")).willReturn(GateVerdict.Admitted("caller"))
     }

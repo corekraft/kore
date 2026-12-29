@@ -6,6 +6,7 @@ import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.githubRefusalBody
+import dev.kore.lanes.github.missingLeafNextStep
 import dev.kore.lanes.queues.QueueOrder
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
@@ -111,7 +112,8 @@ class NextClaimController(
             when (val counted = openClaims.openClaimsByProduct()) {
                 is GitHubResult.Done -> counted.value
                 is GitHubResult.Refused ->
-                    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusalBody(counted))
+                    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(githubRefusalBody(counted, leafNext = ::missingLeafNextStep))
             }
         val products = (weightsByProduct.keys + openByProduct.keys).toSortedSet()
         val leafByProduct = mutableMapOf<String, Int?>()
@@ -120,7 +122,8 @@ class NextClaimController(
             when (val first = firstEligibleLeaf(product, claimedLeaves)) {
                 is FirstLeaf.Found -> leafByProduct[product] = first.leaf
                 is FirstLeaf.Refused ->
-                    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusalBody(first.result))
+                    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(githubRefusalBody(first.result, leafNext = ::missingLeafNextStep))
             }
         }
 

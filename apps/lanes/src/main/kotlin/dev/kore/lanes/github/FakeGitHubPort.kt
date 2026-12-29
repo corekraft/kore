@@ -123,6 +123,7 @@ class FakeGitHubPort : GitHubPort {
         GitHubResult.Refused(
             code = "issue-not-found",
             message = "Issue $number is not held by the fake. Call hold($number) in the test before this call.",
+            leaf = number,
         )
 }
 
