@@ -7,6 +7,7 @@ private val CREDENTIAL_FORM = Regex("ate-secret://kore/([^/]+)/([^/]+)")
 private val ACTOR_FORM = Regex("spiffe://substrate-actor\\.local/actor/([^/]+)/sandbox-([^/]+)")
 internal val NAME_FORM = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 private val LINE_BREAKS = setOf('\r'.code.toByte(), '\n'.code.toByte())
+private const val MADE_UP_PREFIX = "made-up-"
 
 class FetchTicket {
     private val lock = Any()
@@ -118,6 +119,12 @@ class CredentialProvider(
             throw Outage(
                 "the stored value for grant ${uri.grantName} is empty or has a line break",
                 "Write the value again through the secrets API, with no line break.",
+            )
+        }
+        if (!bytes.decodeToString().startsWith(MADE_UP_PREFIX)) {
+            throw Refusal(
+                "the stored value for grant ${uri.grantName} in suborg ${uri.suborg} does not start with $MADE_UP_PREFIX",
+                "Write a value that starts with $MADE_UP_PREFIX through the secrets API of the Secrets product.",
             )
         }
         return FetchResult.Value(bytes)
