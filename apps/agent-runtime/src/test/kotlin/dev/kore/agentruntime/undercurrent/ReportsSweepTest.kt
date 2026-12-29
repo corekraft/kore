@@ -1,20 +1,35 @@
 package dev.kore.agentruntime.undercurrent
 
 import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.result.WrittenFile
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.work.RelayState
+import dev.kore.agentruntime.work.StoredTicketWork
+import dev.kore.agentruntime.work.TicketSource
+import dev.kore.agentruntime.work.TicketSources
+import dev.kore.agentruntime.work.WorkRelay
+import java.io.ByteArrayOutputStream
+import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.Executor
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 class ReportsSweepTest {
+    @TempDir
+    lateinit var volume: Path
+
     private val clock = Clock.fixed(Instant.parse("2026-12-28T09:00:00Z"), ZoneOffset.UTC)
     private val settings = AgentRuntimeSettings(
         sizes = AgentRuntimeSettings.Sizes(
@@ -32,6 +47,88 @@ class ReportsSweepTest {
         kubernetes = AgentRuntimeSettings.Kubernetes(baseUrl = "https://kubernetes.example", tokenFile = "/nonexistent/token"),
         pod = AgentRuntimeSettings.Pod(namespace = "agent-sandboxes", runtimeClassName = "", image = ""),
     )
+
+    private class Holding(private val state: RelayState) : WorkRelay {
+        override fun start(sandbox: String, ticket: String, archive: ByteArray, run: Int): RelayState = state
+
+        override fun read(sandbox: String, run: Int): RelayState? = state
+
+        override fun close(sandbox: String, run: Int) {}
+    }
+
+    private fun archive(): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            zip.putNextEntry(ZipEntry("top/docs/note.md"))
+            zip.closeEntry()
+        }
+        return bytes.toByteArray()
+    }
+
+    private val sources = TicketSources {
+        TicketSource("Add the note", "Body text", "a".repeat(40), archive())
+    }
+
+    @Test
+    fun `the sweep reports the stored work state and the ticket link after a restart`() {
+        val cases =
+            listOf(
+                RelayState.Working to ReportState.WORKING,
+                RelayState.Ended(listOf(WrittenFile("docs/note.md", "100644", "hello".toByteArray()))) to ReportState.CHECKED,
+                RelayState.Ended(listOf(WrittenFile("README.md", "100644", "hello".toByteArray()))) to ReportState.REFUSED,
+                RelayState.NotStarted to ReportState.FAILED,
+            )
+        cases.forEachIndexed { index, (relayState, expected) ->
+            val id = "sbx-${index + 1}"
+            val service = SandboxService(
+                FakeSandboxCluster(),
+                settings,
+                clock,
+                object : SandboxIds {
+                    override fun next(): String = id
+                },
+            )
+            service.start(SandboxRequest("factory", "a6", "agent-runtime", "not-a-number", "session-1", false))
+            StoredTicketWork(volume, sources, Holding(relayState)) { _, _ -> }.call(id, 1234)
+            val route = FakeReportRoute()
+            val restarted = SandboxReports(route, FlagSource { _, _ -> true }, clock, Executor { it.run() }, RecordingReportLog())
+            val restartedWork = StoredTicketWork(volume, sources, Holding(relayState)) { _, _ -> }
+
+            ExpirySweeper(service, settings, clock, restarted, restartedWork).sweep()
+
+            val report = route.sent.single()
+            assertEquals(expected, report.state)
+            assertEquals("https://github.com/corekraft/kore/issues/1234", report.workLink)
+        }
+    }
+
+    @Test
+    fun `two sweeps log one warning line for each sandbox and reason`() {
+        val logs = RecordingReportLog()
+        val reports = SandboxReports(FakeReportRoute(), FlagSource { _, _ -> true }, clock, Executor { it.run() }, logs)
+        val service = SandboxService(
+            FakeSandboxCluster(),
+            settings,
+            clock,
+            object : SandboxIds {
+                private var count = 0
+
+                override fun next(): String = "sbx-${++count}"
+            },
+            reports = reports,
+        )
+        service.start(SandboxRequest("factory", "a".repeat(41), "agent-runtime", "9381", "session-1", false))
+        service.start(SandboxRequest("factory", "a6", "agent-runtime", "not-a-number", "session-1", false))
+        service.start(SandboxRequest("factory", "a6", "agent-runtime", "not-a-number", "session-1", false))
+        val sweeper = ExpirySweeper(service, settings, clock, reports)
+
+        sweeper.sweep()
+        sweeper.sweep()
+
+        assertEquals(3, logs.warnings.size)
+        assertTrue(logs.warnings.any { it.contains("field lane") && it.contains("sbx-1") })
+        assertEquals(2, logs.warnings.count { it.contains("workItem.link") })
+    }
 
     @Test
     fun `a new reporter over stored records sends the state of a held sandbox at the next sweep`() {

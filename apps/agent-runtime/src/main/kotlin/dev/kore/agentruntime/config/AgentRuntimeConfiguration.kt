@@ -238,7 +238,8 @@ class AgentRuntimeConfiguration {
         settings: AgentRuntimeSettings,
         clock: Clock,
         reports: SandboxReports,
-    ): ExpirySweeper = ExpirySweeper(service, settings, clock, reports)
+        ticketWork: ObjectProvider<TicketWork>,
+    ): ExpirySweeper = ExpirySweeper(service, settings, clock, reports, ticketWork.getIfAvailable())
 
     @Bean
     fun ticketSources(person: PersonValues): TicketSources {

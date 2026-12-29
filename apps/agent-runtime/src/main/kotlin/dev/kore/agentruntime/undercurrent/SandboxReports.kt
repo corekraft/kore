@@ -22,11 +22,17 @@ class SandboxReports(
     private val tickets = HashMap<String, Int>()
     private val tracks = HashMap<String, Track>()
     private val ended = HashSet<String>()
+    private val refusals = HashSet<Pair<String, String>>()
 
-    fun sandboxChanged(record: SandboxRecord) {
+    fun sandboxChanged(record: SandboxRecord, stored: WorkStatus? = null) {
         if (!flags.isOn(SANDBOX_REPORTS, record.spec.suborg)) return
-        val work = synchronized(this) { works[record.spec.id] }
-        val state = reportStateOf(record.state, record.runState, work) ?: return
+        val state = synchronized(this) {
+            if (stored != null) {
+                works[record.spec.id] = stored.state
+                tickets[record.spec.id] = stored.ticket
+            }
+            reportStateOf(record.state, record.runState, works[record.spec.id])
+        } ?: return
         observe(
             SandboxObservation(
                 suborg = record.spec.suborg,
@@ -163,13 +169,17 @@ class SandboxReports(
             } else {
                 "Send the start with another $field."
             }
-            refuse("The field $field of the agent sandbox ${observation.sandbox} must be a name of 1 to $NAME_LIMIT characters, " +
-                "with lower-case letters, digits and hyphens, and no run of 20 hex characters. $change " +
-                "The name is not shortened.")
+            refuse(
+                observation,
+                "The field $field of the agent sandbox ${observation.sandbox} must be a name of 1 to $NAME_LIMIT characters, " +
+                    "with lower-case letters, digits and hyphens, and no run of 20 hex characters. $change " +
+                    "The name is not shortened.",
+            )
             return null
         }
         if (link == null) {
             refuse(
+                observation,
                 "The field workItem.link has no issue number. Start the work with a ticket, " +
                     "or give the idea a number, then the next report sends.",
             )
@@ -185,8 +195,9 @@ class SandboxReports(
         )
     }
 
-    private fun refuse(reason: String) {
-        log.warn("An Undercurrent report is not sent. $reason")
+    private fun refuse(observation: SandboxObservation, reason: String) {
+        val fresh = synchronized(this) { refusals.add(observation.sandbox to reason) }
+        if (fresh) log.warn("An Undercurrent report is not sent. $reason")
     }
 
     private class Track(val suborg: String, var wanted: SandboxReport) {

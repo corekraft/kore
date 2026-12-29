@@ -2,6 +2,8 @@ package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.undercurrent.SandboxReports
+import dev.kore.agentruntime.work.TicketWork
+import dev.kore.agentruntime.work.WorkStatus
 import java.time.Clock
 import org.slf4j.LoggerFactory
 
@@ -10,6 +12,7 @@ class ExpirySweeper(
     private val settings: AgentRuntimeSettings,
     private val clock: Clock,
     private val reports: SandboxReports? = null,
+    private val ticketWork: TicketWork? = null,
 ) {
     private val log = LoggerFactory.getLogger(ExpirySweeper::class.java)
     private val rules = EndRules(settings.expiry)
@@ -26,7 +29,9 @@ class ExpirySweeper(
         val records = suborgs.flatMap { suborg ->
             step("list the agent sandboxes of $suborg", defects) { service.records(suborg) }.orEmpty()
         }
-        step("observe the stored agent sandboxes for reports", defects) { records.forEach { reports?.sandboxChanged(it) } }
+        step("observe the stored agent sandboxes for reports", defects) {
+            reports?.let { sender -> records.forEach { sender.sandboxChanged(it, storedWork(it)) } }
+        }
         val unconfirmed = records.mapNotNull { sweep(it, defects) }
         defects += service.takeDefects()
         defects.firstOrNull()?.let { first ->
@@ -58,6 +63,13 @@ class ExpirySweeper(
 
     private fun warned(record: SandboxRecord): Boolean =
         record.state == SandboxState.HELD && !rules.takesNewTickets(record, clock.instant())
+
+    private fun storedWork(record: SandboxRecord): WorkStatus? {
+        if (record.state != SandboxState.HELD) return null
+        val work = ticketWork ?: return null
+        val ticket = work.currentTicket(record.spec.id) ?: return null
+        return work.state(record.spec.id, ticket)
+    }
 
     private fun sweep(record: SandboxRecord, defects: MutableList<RuntimeException>): ArchiveNotConfirmed? = try {
         val id = record.spec.id
