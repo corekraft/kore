@@ -370,11 +370,13 @@ class CredentialProviderTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["", "first\nsecond", "first\rsecond"])
-    fun `reports unavailable for a value that is empty or has a line break`(value: String) {
+    fun `reports unavailable for a value that is empty or has a line break, and names the secret path in the fix`(value: String) {
         val store = FakeStore(mapOf(("acme" to "payments") to value.toByteArray()))
         val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, mutableListOf())
 
-        assertInstanceOf(FetchResult.Unavailable::class.java, provider.fetch(URI, actorOf("alpha")))
+        val unavailable = assertInstanceOf(FetchResult.Unavailable::class.java, provider.fetch(URI, actorOf("alpha")))
+
+        assertTrue(unavailable.fix.contains("secret/data/kore-workers/acme/payments"), unavailable.fix)
     }
 
     @Test
@@ -403,13 +405,14 @@ class CredentialProviderTest {
     }
 
     @Test
-    fun `names the grant and the made-up- prefix in a refusal of a stored value`() {
+    fun `names the secret path and the made-up- prefix in the fix of a refusal of a stored value`() {
         val store = FakeStore(mapOf(("acme" to "payments") to "value-without-prefix".toByteArray()))
         val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, mutableListOf())
 
         val refused = assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(URI, actorOf("alpha")))
 
         assertTrue(refused.reason.contains("payments"), refused.reason)
+        assertTrue(refused.fix.contains("secret/data/kore-workers/acme/payments"), refused.fix)
         assertTrue(refused.fix.contains("made-up-"), refused.fix)
     }
 
@@ -448,10 +451,12 @@ class CredentialProviderTest {
     }
 
     @Test
-    fun `refuses a granted name whose store holds no value`() {
+    fun `refuses a granted name whose store holds no value, and names the secret path in the fix`() {
         val provider = providerOver(FakeGrants("alpha" to identity("alpha")), FakeStore(), mutableListOf())
 
-        assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(URI, actorOf("alpha")))
+        val refused = assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(URI, actorOf("alpha")))
+
+        assertTrue(refused.fix.contains("secret/data/kore-workers/acme/payments"), refused.fix)
     }
 
     @Test

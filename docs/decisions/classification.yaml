@@ -1712,4 +1712,9 @@
       "home": "identity",
       "why": "Sets how Grants names the caller of each route from its bearer token, behind a flag that is off, which the identity domain owns.",
     },
+  "0472":
+    {
+      "home": "identity",
+      "why": "Sets which stored values the credential provider gives out, which the identity domain owns.",
+    },
 }
