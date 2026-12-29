@@ -36,7 +36,7 @@ Refines:
 5. The identity ends with the sandbox, and at the latest 24 hours after the request. It is not renewed. After that the grant stops: the provider refuses, and the sandbox goes on without it. Work that needs the grant longer starts in a new sandbox. A renewal needs its own record.
 6. A host is in the list only if it never returns the header of a request. This includes error answers. The gateway follows no redirect with the header. A test of each entry shows the answer, an error answer and a redirect.
 7. The sign-in rule of [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md) does not change, as the pointer inside that record says. Only condition 5 changes, as item 9 states. The agent sandbox still holds one credential.
-8. Until a further decision record permits more, the grant value is a made-up one that starts with `made-up-`. The host is a test receiver inside the cluster. Environments: kore-local and kore-nonprod, behind a flag that is off. Not kore-prod.
+8. Until a further decision record permits more, the grant value is a made-up one that starts with `made-up-`. The component that adds the header refuses each value without the `made-up-` prefix. This refusal applies on a connection with no TLS. A test shows the refusal. The host is a test receiver inside the cluster. Environments: kore-local and kore-nonprod, behind a flag that is off. Not kore-prod.
 9. The grant needs these changes to earlier records. Each change applies only to the grant host of one marked agent sandbox. It applies on kore-local and kore-nonprod, behind the flag that is off. Every other name keeps the whole rule.
 
    - Rule 16 of [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md) passes a connection only on port 443. For the grant host, the port is the port of its list entry.
@@ -52,7 +52,7 @@ Refines:
 
    This path has no TLS. A real value never goes over a connection without TLS. So this item holds only for a made-up value. It ends when the HTTPS host comes.
 
-10. Before each resume, each command and each terminal, the service reads the egress policy back and compares it with both lists: the host list of [The service gives each actor an egress policy from one host list before the actor runs](0373-the-service-gives-each-actor-an-egress-policy-from-one-host-list-before-the-actor-runs.md) and the grant list of rule 3. Without this rule, an unknown host passes unseen, or the service refuses each start with a grant.
+10. Before each resume, each command and each terminal, the service reads the egress policy back and compares it with both lists: the host list of [The service gives each actor an egress policy from one host list before the actor runs](0373-the-service-gives-each-actor-an-egress-policy-from-one-host-list-before-the-actor-runs.md) and the grant list of rule 3. The policy must equal the host list plus the host and port of the entry of this sandbox's own grant. With no grant, the policy must equal the host list only. Any other policy starts nothing. Without this rule, an unknown host passes unseen, or the service refuses each start with a grant.
 
 ## What the agent can do, and the risk that stays
 
