@@ -91,7 +91,6 @@ class NextClaimController(
         val openClaimRows = store.list(ClaimFilter(open = true))
         val openForSandbox = openClaimRows.firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
         if (openForSandbox != null) {
-            productLabelRefusal(openForSandbox.leaf, request.product)?.let { return it }
             val opening = try {
                 openClaim(store, openForSandbox.leaf, request.sandbox, Role.WORKER, key, request.product)
             } catch (_: ClaimRequestIdReused) {

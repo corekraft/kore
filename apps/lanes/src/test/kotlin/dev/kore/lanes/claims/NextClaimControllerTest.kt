@@ -643,6 +643,28 @@ class NextClaimControllerTest {
     }
 
     @Test
+    fun `returns 200 with the open claim of the sandbox for beta when the leaf lost the label product-alpha`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        weights.append(WeightEntry("beta", 1, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent"))
+        queueOrder.hold("beta", listOf(11))
+        val realStore = storeOn()
+        realStore.open(11, "sbx-1", Role.WORKER, "key-open-alpha", "alpha")
+        val existing = realStore.byRequest("key-open-alpha")
+        wire()
+        given(storeProvider.getIfUnique()).willReturn(realStore)
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"beta","sandbox":"sbx-1"}""",
+            "key-open-claim-beta",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).isEqualTo(existing)
+    }
+
+    @Test
     fun `answers 409 leaf-product-changed when leaf 9515 in the queue order lacks the label product-lanes`() {
         weights.append(WeightEntry("lanes", 3, "test"))
         port.hold(9515, state = IssueState.OPEN, labels = listOf("ready-for-agent"))
