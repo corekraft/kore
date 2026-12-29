@@ -100,9 +100,11 @@ class QueueBoardTest {
         board.orderQueue("key-1", "alpha", listOf(12, 11), "order alpha", 0)
         val unchanged = board.orderQueue("key-2", "alpha", listOf(12, 11), "order alpha", 1)
         val next = board.orderQueue("key-3", "alpha", listOf(11, 12), "new order", 1)
+        val late = board.orderQueue("key-2", "alpha", listOf(12, 11), "order alpha", 1)
 
         assertThat(unchanged).isEqualTo(SetQueueOutcome.Unchanged(ProductQueue("alpha", listOf(12, 11), 1)))
         assertThat(next).isEqualTo(SetQueueOutcome.Written(ProductQueue("alpha", listOf(11, 12), 2)))
+        assertThat(late).isEqualTo(SetQueueOutcome.Repeated(ProductQueue("alpha", listOf(12, 11), 1)))
         assertThat(store.entries().count { it.changed }).isEqualTo(2)
     }
 
@@ -205,7 +207,7 @@ class QueueBoardTest {
     }
 
     @Test
-    fun `answers 503 with the github-unavailable text that covers a refusal and an unreadable answer`() {
+    fun `answers 503 with the github-unavailable text that covers no answer, a server error and a rate limit`() {
         val refusal = GitHubResult.Refused(
             code = "github-unavailable",
             message = "GitHub answered 403 to GET /repos/corekraft/kore/issues/11.",
@@ -225,9 +227,10 @@ class QueueBoardTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("github-unavailable")
-        assertThat(error.message).contains("leaf 11").contains("refused the read").contains("cannot read")
+        assertThat(error.message).contains("leaf 11").contains("no answer").contains("server error")
+            .contains("rate-limited").contains("refused the read")
             .doesNotContain(refusal.message)
-        assertThat(error.next).contains("lanes-github").contains("leaf 11").doesNotContain("later")
+        assertThat(error.next).contains("lanes-github").contains("leaf 11").contains("later")
         assertThat(refusingStore.entries()).isEmpty()
     }
 
@@ -315,7 +318,7 @@ class QueueBoardTest {
 
         assertThat(nextSteps.distinct()).hasSize(codes.size)
         assertThat(nextSteps[0]).contains("credential").contains("restart")
-        assertThat(nextSteps[1]).contains("lanes-github").contains("leaf 11").doesNotContain("later")
+        assertThat(nextSteps[1]).contains("lanes-github").contains("leaf 11").contains("later")
         assertThat(nextSteps[2]).contains("lanes-claims").contains("proof")
         assertThat(nextSteps[3]).contains("leaf number").contains("must exist on GitHub")
             .contains("product label of this product")

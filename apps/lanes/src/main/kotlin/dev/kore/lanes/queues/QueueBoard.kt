@@ -27,19 +27,13 @@ class QueueBoard(
     private val leafProducts: LeafProducts,
 ) {
     @Synchronized
+    fun replay(key: String, product: String, leaves: List<Int>, reason: String, version: Long): SetQueueOutcome? =
+        completedOutcome(store.entries(), key, product, leaves, reason, version)
+
+    @Synchronized
     fun orderQueue(key: String, product: String, leaves: List<Int>, reason: String, version: Long): SetQueueOutcome {
         val entries = store.entries()
-        val stored = entries.firstOrNull { it.key == key }
-        if (stored != null) {
-            val sameCall = stored.product == product && stored.leaves == leaves && stored.reason == reason &&
-                stored.version == version
-            return if (sameCall) {
-                val resultVersion = if (stored.changed) (stored.version ?: 0L) + 1 else (stored.version ?: 0L)
-                SetQueueOutcome.Repeated(ProductQueue(product, stored.leaves, resultVersion))
-            } else {
-                SetQueueOutcome.KeyReused
-            }
-        }
+        completedOutcome(entries, key, product, leaves, reason, version)?.let { return it }
         val current = entries.count { it.product == product && it.changed }.toLong()
         if (version != current) return SetQueueOutcome.StaleVersion(current)
         for (leaf in leaves) {
@@ -58,6 +52,25 @@ class QueueBoard(
         }
         store.append(QueueEntry(product, leaves, reason, key, version))
         return SetQueueOutcome.Written(ProductQueue(product, leaves, version + 1))
+    }
+
+    private fun completedOutcome(
+        entries: List<QueueEntry>,
+        key: String,
+        product: String,
+        leaves: List<Int>,
+        reason: String,
+        version: Long,
+    ): SetQueueOutcome? {
+        val stored = entries.firstOrNull { it.key == key } ?: return null
+        val sameCall = stored.product == product && stored.leaves == leaves && stored.reason == reason &&
+            stored.version == version
+        return if (sameCall) {
+            val resultVersion = if (stored.changed) (stored.version ?: 0L) + 1 else (stored.version ?: 0L)
+            SetQueueOutcome.Repeated(ProductQueue(product, stored.leaves, resultVersion))
+        } else {
+            SetQueueOutcome.KeyReused
+        }
     }
 
     @Synchronized
