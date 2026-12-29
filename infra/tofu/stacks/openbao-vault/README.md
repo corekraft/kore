@@ -6,7 +6,7 @@ The stack holds the reader ServiceAccount `kore-secret-reader`, the auth mount `
 
 The policy gives a caller one read path. The path lies below the namespace of the caller's ServiceAccount in the suborg mount: `kore-suborgs/data/<namespace>/*`. It grants nothing under `secret/`. A caller in namespace `<name>` cannot read `<name>-x/` or `<name>--preview/`, because the path ends at the slash.
 
-The run names its cluster with `expected_cluster_name`. It has no default, and it takes `kore-local` for the local cluster or `kore-nonprod` for the nonprod cluster, and no other value. The stack makes the snapshot policy `kore-openbao-snapshot` and its role `kore-openbao-snapshot` in every run. The flag `openbao-snapshots` starts the snapshot job only. It does not gate these two objects.
+The run names its cluster with `expected_cluster_name`. It has no default, and it takes `kore-local` for the local cluster or `kore-nonprod` for the nonprod cluster, and no other value. No prod, vps or common values file sets the name `kore-local` or `kore-nonprod`, and the spec `credential-provider-stack.spec.ts` checks it. The stack makes the snapshot policy `kore-openbao-snapshot` and its role `kore-openbao-snapshot` in every run. The flag `openbao-snapshots` starts the snapshot job only. It does not gate these two objects.
 
 Nothing applies this stack. No flag turns it on, and no command runs against a cluster. Before any apply, these items stay open:
 

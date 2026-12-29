@@ -35,5 +35,5 @@ The openbao-vault and credential-provider stacks each apply to one cluster. The 
 
 - The refusal messages of both stacks name the fix for the cluster that the run names. The local config note appears only when the run names `kore-local`, and the nonprod wiring note appears only when the run names `kore-nonprod`.
 - This change rewrites the snapshot role spec, `tools/kore/src/config/openbao-snapshot-role.spec.ts`. Its test that the policy and role exist only while the flag `openbao-snapshots` is on becomes a test that they exist in every run.
-- No prod, vps or common values file sets the name. The spec for that rule stays in force.
+- No prod, vps or common values file sets the name `kore-local` or `kore-nonprod`. Only the server config of the local or nonprod OpenBao sets them. The spec for that rule stays in force.
 - This record gives no consent to apply either stack to a cluster. No flag turns on.
