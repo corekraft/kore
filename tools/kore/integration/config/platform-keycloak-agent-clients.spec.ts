@@ -201,6 +201,16 @@ const federatedClient = {
 
 const withFederated = { enabled: true, clients: [federatedClient] };
 
+test("a test client that takes client-secret fails the render and names the client, because a test client takes only federated-jwt", async () => {
+  await assert.rejects(
+    renderWith({
+      enabled: true,
+      clients: [{ ...federatedClient, credential: "client-secret" }],
+    }),
+    /The test client "test-lanes-session" takes the credential mode "client-secret", but a test client takes only the credential mode "federated-jwt"/,
+  );
+});
+
 test("a federated-jwt test client without the audience lanes fails the render and names the client", async () => {
   await assert.rejects(
     renderWith({

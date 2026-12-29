@@ -47,6 +47,8 @@ async function render(
     ...valuesArgs,
     ...featureHelmArgs(repository.environment),
     ...platformHelmArgs(repository.environment, "kore-platform-keycloak"),
+    "--set",
+    "agentClients.enabled=false",
     ...set,
   ]);
   return stdout;

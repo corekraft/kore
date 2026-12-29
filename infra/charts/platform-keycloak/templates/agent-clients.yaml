@@ -16,6 +16,9 @@
 {{- fail (printf "The agent client %q names the audience %q, which the chart does not map. Set audience to agent-runtime or lanes, the audiences an agent client takes." .name .audience) }}
 {{- end }}
 {{- if $isTest }}
+{{- if not $federated }}
+{{- fail (printf "The test client %q takes the credential mode %q, but a test client takes only the credential mode %q. Set credential to federated-jwt, or rename the client without the test- prefix." .name .credential "federated-jwt") }}
+{{- end }}
 {{- if not (hasSuffix ".kore.internal" ($.Values.keycloakHostname | default "")) }}
 {{- fail (printf "The test client %q renders only in local, whose keycloakHostname ends with .kore.internal. This render has the keycloakHostname %q. Remove the client from agentClients, or give it a name without the test- prefix." .name ($.Values.keycloakHostname | default "")) }}
 {{- end }}

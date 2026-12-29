@@ -38,6 +38,7 @@ async function render(
     "template",
     component,
     join(root, "infra/charts", chart),
+    ...(component === "kore-platform-keycloak" ? ["--namespace", "keycloak"] : []),
     ...(common ?? []).flatMap((file) => ["--values", join(root, file)]),
     ...values,
     ...platformHelmArgs(repository.environment, component),
@@ -47,7 +48,9 @@ async function render(
 }
 
 const document = (rendered: string, kind: string): string =>
-  rendered.split(/^---$/m).find((part) => part.includes(`kind: ${kind}`)) ?? "";
+  rendered
+    .split(/^---$/m)
+    .find((part) => new RegExp(`^kind: ${kind}$`, "m").test(part)) ?? "";
 
 test("the provider is a flag-gated core chart that installs after Crossplane and the Keycloak operator, so with the flag off nothing reaches a cluster", async () => {
   for (const name of ["local", "managed-example"]) {

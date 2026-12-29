@@ -15,7 +15,7 @@ The platform realm declares agent clients from `agentClients` in each environmen
 
 ## Decision
 
-1. The chart takes the credential `federated-jwt` for an agent client only when the client is a test client. A test client:
+1. The chart takes the credential `federated-jwt` for an agent client only when the client is a test client. A test client takes only `federated-jwt`, and the chart refuses each other credential mode for it. Such a client:
    - has a name that starts with `test-`;
    - has the audience `lanes`;
    - names one product;
