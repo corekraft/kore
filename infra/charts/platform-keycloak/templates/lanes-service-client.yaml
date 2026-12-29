@@ -4,7 +4,7 @@
 {{- fail "The Lanes service client has no SPIFFE client id. Set lanesServiceClient.clientId to spiffe://cluster.local/ns/<namespace>/sa/<serviceaccount> in the environment's infra/environments/<env>/values/platform-keycloak.yaml, as the local overlay does." }}
 {{- end }}
 {{- if not .Values.lanesServiceClient.issuer }}
-{{- fail "The Lanes service client has no issuer. Set lanesServiceClient.issuer to the issuer of the cluster's ServiceAccount tokens. On k3s, which local uses, that is https://kubernetes.default.svc.cluster.local." }}
+{{- fail "The Lanes service client has no issuer. Set lanesServiceClient.issuer to the issuer of the cluster's ServiceAccount tokens. In the local environment, that is https://kubernetes.default.svc.cluster.local." }}
 {{- end }}
 {{- if not .Values.lanesServiceClient.suborg }}
 {{- fail "The Lanes service client has no suborg. Set lanesServiceClient.suborg to the home suborg of the client, as the local overlay does." }}
