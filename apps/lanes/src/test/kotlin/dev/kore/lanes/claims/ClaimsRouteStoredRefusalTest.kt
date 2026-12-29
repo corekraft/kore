@@ -1,5 +1,6 @@
 package dev.kore.lanes.claims
 
+import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.security.FakeAuthorizer
 import java.net.URI
@@ -16,7 +17,7 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class, ClaimsFlagOnSeam::class, ClaimsStoreSeam::class)
+@Import(FakeAuthorizerSeam::class, ClaimsFlagOnSeam::class, ClaimsStoreSeam::class, FakeGitHubPortSeam::class)
 class ClaimsRouteStoredRefusalTest {
     @LocalServerPort
     private var port: Int = 0
@@ -27,12 +28,18 @@ class ClaimsRouteStoredRefusalTest {
     @Autowired
     private lateinit var store: ClaimStore
 
+    @Autowired
+    private lateinit var github: FakeGitHubPort
+
     private val makeClaimToken = listOf("claims", "make-claim").joinToString("-")
 
     @BeforeEach
     fun grantTheTokensOfEachTest() {
         authorizer.clear()
         authorizer.grant(makeClaimToken, "caller", setOf("make-claim"))
+        github.reset()
+        github.hold(31, labels = listOf("ready-for-agent"))
+        github.hold(32, labels = listOf("ready-for-agent"))
     }
 
     @Test

@@ -6,9 +6,11 @@ import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueView
+import dev.kore.lanes.github.githubRefusalBody
 import dev.kore.lanes.redaction.refusal
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
+import dev.kore.lanes.wayfinder.eligibility
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -24,12 +26,19 @@ import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
+data class LeafNotEligibleBody(
+    val code: String,
+    val message: String,
+    val next: String,
+    val reason: String,
+)
+
 @RestController
 class ClaimsController(
     private val storeProvider: ObjectProvider<ClaimStore>,
     private val gate: BearerGate,
     private val flags: FlagSource,
-    private val github: GitHubPort,
+    private val port: GitHubPort,
 ) {
     private val mapper = JsonMapper.builder().build()
 
@@ -87,7 +96,7 @@ class ClaimsController(
             val filtered = mutableListOf<Claim>()
             val leafCache = mutableMapOf<Int, GitHubResult<IssueView>>()
             for (claim in claims) {
-                val issueResult = leafCache.getOrPut(claim.leaf) { github.issue(claim.leaf) }
+                val issueResult = leafCache.getOrPut(claim.leaf) { port.issue(claim.leaf) }
                 when (issueResult) {
                     is GitHubResult.Done -> {
                         if (issueResult.value.labels.any { it == "product-$product" }) {
@@ -149,20 +158,59 @@ class ClaimsController(
             return ResponseEntity.badRequest().body(invalidIdempotencyKey())
         }
 
+        val storedOutcome = try {
+            store.storedOutcome(key, request.leaf, request.sandbox, role)
+        } catch (_: ClaimRequestIdReused) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        }
+        if (storedOutcome != null) {
+            return when (storedOutcome) {
+                is ClaimOutcome.Done -> ResponseEntity.ok(storedOutcome.claim)
+                is ClaimOutcome.Refused -> when (storedOutcome.refusal) {
+                    ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(leafAlreadyClaimed())
+                    else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
+                }
+            }
+        }
+
         val existingClaimForKey = store.byRequest(key)
-        if (existingClaimForKey != null && (existingClaimForKey.leaf != request.leaf || existingClaimForKey.sandbox != request.sandbox || existingClaimForKey.role != role)) {
+        if (existingClaimForKey != null) {
+            if (existingClaimForKey.leaf == request.leaf &&
+                existingClaimForKey.sandbox == request.sandbox &&
+                existingClaimForKey.role == role
+            ) {
+                return ResponseEntity.ok(existingClaimForKey)
+            }
             return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
         }
 
-        val existingClaimForLeafSandbox = store.list(ClaimFilter(open = true, leaf = request.leaf))
-            .firstOrNull { it.sandbox == request.sandbox && it.role == role }
+        val existingClaimForLeafSandbox =
+            store.list(ClaimFilter(open = true, leaf = request.leaf))
+                .firstOrNull { it.sandbox == request.sandbox && it.role == role }
+        if (existingClaimForLeafSandbox != null) {
+            return try {
+                answerOf(openClaim(store, request.leaf, request.sandbox, role, key))
+            } catch (_: ClaimRequestIdReused) {
+                ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+            }
+        }
+
+        when (val result = eligibility(request.leaf, port)) {
+            is GitHubResult.Done -> {
+                val reason = result.value
+                if (reason != "eligible") {
+                    return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                        .body(leafNotEligible(request.leaf, reason))
+                }
+            }
+            is GitHubResult.Refused ->
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusalBody(result))
+        }
 
         return try {
             when (val outcome = store.open(request.leaf, request.sandbox, role, key)) {
-                is ClaimOutcome.Done -> {
-                    val statusCode = if (existingClaimForKey != null || existingClaimForLeafSandbox != null) HttpStatus.OK else HttpStatus.CREATED
-                    ResponseEntity.status(statusCode).body(outcome.claim)
-                }
+                is ClaimOutcome.Done -> ResponseEntity.status(HttpStatus.CREATED).body(outcome.claim)
                 is ClaimOutcome.Refused -> when (outcome.refusal) {
                     ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
                         .body(leafAlreadyClaimed())
@@ -259,6 +307,23 @@ class ClaimsController(
         message = "Idempotency-Key is blank or longer than 64 characters",
         next = "Send a non-empty Idempotency-Key with at most 64 characters.",
     )
+
+    private fun leafNotEligible(leaf: Int, reason: String) = LeafNotEligibleBody(
+        code = "leaf-not-eligible",
+        message = "Leaf $leaf is not eligible because of `$reason`.",
+        next = nextStepForEligibility(reason),
+        reason = reason,
+    )
+
+    private fun nextStepForEligibility(reason: String): String =
+        when (reason) {
+            "issue-closed" -> "Pick an open leaf."
+            "has-sub-issues" -> "Claim one of its sub-issues."
+            "has-open-blocker" -> "Wait until the blocker closes."
+            "not-ready-for-agent" -> "Wait until ticket review passes."
+            "pull-request-open" -> "Wait until the pull request closes or merges."
+            else -> "Pick an eligible leaf."
+        }
 
     private fun requestIdReused() = ErrorBody(
         code = "request-id-reused",

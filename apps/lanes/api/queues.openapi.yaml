@@ -114,6 +114,15 @@ paths:
       security:
         - oauth2:
             - make-claim
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A new key for each new claim, and the same key on each retry of that claim. Lanes keeps the key of each claim that it answered with 200 or 201, so a repeat gets the same stored result.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
       requestBody:
         required: true
         content:
@@ -121,6 +130,12 @@ paths:
             schema:
               $ref: '#/components/schemas/NextClaimRequest'
       responses:
+        '200':
+          description: The same sandbox already holds an open claim, so the server returns that claim unchanged. The open claim may belong to another product. A repeat of an Idempotency-Key returns the first claim of that key, also after that claim ended; read `endedAt`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
         '201':
           description: The server granted the next leaf. The response is the claim record.
           content:
@@ -128,7 +143,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Claim'
         '400':
-          description: The body is not a valid request. The code is bad-request.
+          description: The body is not a valid request, or the Idempotency-Key header is missing or invalid. The code is bad-request.
           content:
             application/json:
               schema:
@@ -145,12 +160,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '404':
+          description: The flag lanes-weights is off, so the route is not served.
         '409':
-          description: It is not this product's turn. The code is not-your-turn. The field nextProduct names the product whose turn it is, and waitFor is slot-free.
+          description: It is not this product's turn, another claim holds the leaf, or the Idempotency-Key was already used for a different request. The code is not-your-turn with the field nextProduct (null when the product has no weight above zero or no eligible unclaimed leaf) and waitFor slot-free, the code leaf-already-claimed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves, or the code request-id-reused with a next step to send a new Idempotency-Key for a different product or sandbox.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NotYourTurnError'
+                anyOf:
+                  - $ref: '#/components/schemas/NotYourTurnError'
+                  - $ref: '#/components/schemas/Error'
+        '503':
+          description: The claim store is not available, the flag lanes-claims is off, or GitHub did not give a leaf or the open leaves. The code is no-durable-store, not-enabled, or the GitHub refusal code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /events/stream:
     get:
       operationId: streamEvents
@@ -356,9 +381,12 @@ components:
             - queue-foreign-leaf
             - version-stale
             - not-your-turn
+            - leaf-already-claimed
+            - request-id-reused
+            - no-durable-store
+            - not-enabled
             - credential-absent
             - github-unavailable
-            - not-enabled
             - too-many-blockers
             - issue-not-found
         message:
@@ -376,8 +404,10 @@ components:
             - waitFor
           properties:
             nextProduct:
-              type: string
-              description: The slug of the product whose turn it is.
+              type:
+                - string
+                - 'null'
+              description: The slug of the product whose turn it is. Null when the product has no weight above zero or no eligible unclaimed leaf.
             waitFor:
               type: string
               enum:

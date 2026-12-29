@@ -68,4 +68,57 @@ class ClaimStoreStoredRequestTest {
             .hasMessageContaining("leaf 11")
         assertThat(store.list()).hasSize(1)
     }
+
+    @Test
+    fun `returns the stored claim or refusal of a next-claim request for the same product, sandbox and role worker`() {
+        val store = storeOn()
+        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-next-done", product = "alpha") as ClaimOutcome.Done).claim
+        assertThat(store.storedOutcomeByRequest("req-next-done", "alpha", "sbx-1"))
+            .isEqualTo(ClaimOutcome.Done(claim))
+
+        store.open(12, "sbx-2", Role.WORKER, "req-next-holder")
+        assertThat(store.open(12, "sbx-1", Role.WORKER, "req-next-refused", product = "alpha"))
+            .isEqualTo(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+        assertThat(store.storedOutcomeByRequest("req-next-refused", "alpha", "sbx-1"))
+            .isEqualTo(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+    }
+
+    @Test
+    fun `returns null for a next-claim request ID it never stored`() {
+        assertThat(storeOn().storedOutcomeByRequest("req-unknown", "alpha", "sbx-1")).isNull()
+    }
+
+    @Test
+    fun `refuses a next-claim request ID it stored for another sandbox or a role other than worker`() {
+        val store = storeOn()
+        store.open(11, "sbx-1", Role.WORKER, "req-next-worker", product = "alpha")
+        assertThatThrownBy { store.storedOutcomeByRequest("req-next-worker", "alpha", "sbx-2") }
+            .isInstanceOf(ClaimRequestIdReused::class.java)
+        store.open(12, "sbx-1", Role.ENVOY, "req-next-envoy", product = "alpha")
+        assertThatThrownBy { store.storedOutcomeByRequest("req-next-envoy", "alpha", "sbx-1") }
+            .isInstanceOf(ClaimRequestIdReused::class.java)
+    }
+
+    @Test
+    fun `stores the product of a next-claim request and refuses the same key for another product`() {
+        val store = storeOn()
+        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-next-product", product = "alpha") as ClaimOutcome.Done).claim
+
+        assertThat(store.storedOutcomeByRequest("req-next-product", "alpha", "sbx-1"))
+            .isEqualTo(ClaimOutcome.Done(claim))
+        assertThatThrownBy { store.storedOutcomeByRequest("req-next-product", "beta", "sbx-1") }
+            .isInstanceOf(ClaimRequestIdReused::class.java)
+            .hasMessageContaining("alpha")
+            .hasMessageContaining("beta")
+    }
+
+    @Test
+    fun `refuses a next-claim key on a direct claim that asks for no product`() {
+        val store = storeOn()
+        store.open(11, "sbx-1", Role.WORKER, "req-next-only", product = "alpha")
+
+        assertThatThrownBy { store.storedOutcome("req-next-only", 11, "sbx-1", Role.WORKER) }
+            .isInstanceOf(ClaimRequestIdReused::class.java)
+            .hasMessageContaining("alpha")
+    }
 }

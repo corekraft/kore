@@ -1,5 +1,6 @@
 package dev.kore.lanes.security
 
+import dev.kore.lanes.claims.NextClaimController
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.github.LinkedIssuesController
@@ -48,6 +49,7 @@ class SecurityConfiguration {
                     "/events/stream",
                     "/claims",
                     "/claims/*/give-back",
+                    NextClaimController.PATH,
                     "/lanes/*/record",
                 )
             }
@@ -76,6 +78,7 @@ class SecurityConfiguration {
                     "/claims/*/give-back",
                     "/lanes/*/record",
                     LinkedIssuesController.PATH,
+                    NextClaimController.PATH,
                     "/actuator/health",
                     "/actuator/health/readiness",
                     "/actuator/health/liveness",
