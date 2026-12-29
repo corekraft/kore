@@ -1,75 +1,162 @@
-import { beforeEach, expect, test, vi } from "vitest";
-import type { BackupManifest } from "./backup-manifest.js";
+import { expect, test, vi } from "vitest";
+import { decryptBackup, DecryptRefusedError } from "./backup-restore.js";
+import type { SignedManifest, SigningKeyList } from "./backup-signature.js";
 import {
-  decryptBackup,
-  decryptCompressedBackup,
-  DecryptRefusedError,
-} from "./backup-restore.js";
-import { gunzipDump } from "./compress-dump.js";
-import { sha256 } from "./export-manifest.js";
+  CIPHER,
+  keys,
+  MANIFEST_KEY,
+  manifest,
+  PLAIN,
+  refusalOf,
+  REQUEST,
+  signedBy,
+  signatureFor,
+  stranger,
+  gzipManifest,
+} from "./backup-restore.fixtures.js";
 
-vi.mock("./export-manifest.js");
-vi.mock("./compress-dump.js");
-
-const CIPHER = "-----BEGIN AGE ENCRYPTED FILE-----\nabc\n";
-const PLAIN = "CREATE TABLE t (id int);\n";
-
-function manifest(postgresMajor: number): BackupManifest {
-  return {
-    version: 1,
-    environment: "vps",
-    createdAt: "2026-11-23T04:05:06.000Z",
-    recipient: "age1x",
-    contents: {
-      kind: "cnpg-database",
-      namespace: "golden-path",
-      cluster: "pg-main",
-      database: "app",
-      format: "pg_dump-plain",
-    },
-    artifact: {
-      file: "2026-11-23T04-05-06Z.sql.age",
-      sha256: "digest-of-the-ciphertext",
-      bytes: Buffer.byteLength(CIPHER),
-    },
-    target: { kind: "off-host" },
-    recipients: ["age1x"],
-    dump: { tool: "pg_dump", version: "18.1", postgresMajor },
-  };
-}
-
-function gzipManifest(stored: Buffer): BackupManifest {
-  return {
-    ...manifest(17),
-    artifact: {
-      file: "2026-11-23T04-05-06Z.sql.age",
-      sha256: "digest-of-the-ciphertext",
-      bytes: stored.length,
-    },
-    compression: "gzip",
-  };
-}
-
-beforeEach(() => {
-  vi.mocked(sha256).mockReturnValue("digest-of-the-ciphertext");
-});
-
-test("a backup from the server's own PostgreSQL major is decrypted and its plaintext returned", async () => {
+function decryptWith(signed: SignedManifest, major = 17) {
   const decrypt = vi.fn(async () => PLAIN);
-  await expect(decryptBackup(manifest(17), 17, CIPHER, decrypt)).resolves.toBe(
-    PLAIN,
-  );
+  const attempt = decryptBackup(signed, REQUEST, major, CIPHER, decrypt);
+  return { attempt, decrypt };
+}
+
+test("a backup that its signature covers is decrypted and its plaintext returned", async () => {
+  const { attempt, decrypt } = decryptWith(signedBy(manifest(17)));
+  await expect(attempt).resolves.toBe(PLAIN);
   expect(decrypt).toHaveBeenCalledWith(CIPHER);
 });
 
-test("a PostgreSQL major mismatch is reported before any decryption is attempted", async () => {
-  const decrypt = vi.fn(async () => PLAIN);
-  const refusal = await decryptBackup(manifest(17), 16, CIPHER, decrypt).then(
-    () => undefined,
-    (error: unknown) => error,
+test("a backup whose signature file is missing is refused before any decryption", async () => {
+  const { attempt, decrypt } = decryptWith({
+    ...signedBy(manifest(17)),
+    signature: undefined,
+  });
+  expect(await refusalOf(attempt)).toEqual(
+    new DecryptRefusedError(
+      `the signature file ${MANIFEST_KEY}.sig is missing beside its manifest: the backup job did not sign this backup, or the upload stopped before the signature; nothing was decrypted. Pick another backup, or run the backup job again so it signs and uploads the signature`,
+    ),
   );
-  expect(refusal).toBeInstanceOf(DecryptRefusedError);
-  expect(refusal).toEqual(
+  expect(decrypt).not.toHaveBeenCalled();
+});
+
+test("a signature file that does not parse is refused before any decryption", async () => {
+  const { attempt, decrypt } = decryptWith({
+    ...signedBy(manifest(17)),
+    signature: "not json",
+  });
+  expect(await refusalOf(attempt)).toHaveProperty(
+    "message",
+    expect.stringContaining(
+      `the signature file ${MANIFEST_KEY}.sig does not parse`,
+    ),
+  );
+  expect(decrypt).not.toHaveBeenCalled();
+});
+
+test("a signature that does not verify with the listed key is refused before any decryption", async () => {
+  const { attempt, decrypt } = decryptWith(
+    signedBy(manifest(17), { by: stranger.privateKey }),
+  );
+  expect(await refusalOf(attempt)).toHaveProperty(
+    "message",
+    expect.stringContaining(
+      `the signature of ${MANIFEST_KEY}.sig does not verify`,
+    ),
+  );
+  expect(decrypt).not.toHaveBeenCalled();
+});
+
+test("a manifest changed by one byte after signing is refused as changed, and nothing is decrypted", async () => {
+  const signed = signedBy(manifest(17));
+  const { attempt, decrypt } = decryptWith({
+    ...signed,
+    bytes: signed.bytes.replace("17", "18"),
+  });
+  expect(await refusalOf(attempt)).toHaveProperty(
+    "message",
+    expect.stringContaining(
+      `the manifest ${MANIFEST_KEY} changed after it was signed`,
+    ),
+  );
+  expect(decrypt).not.toHaveBeenCalled();
+});
+
+test("a key of another environment is refused and names that environment", async () => {
+  const otherEnvironment: SigningKeyList = {
+    ...keys,
+    "kore-nonprod": [
+      { name: "backup-nonprod", version: 1, publicKey: stranger.publicKey },
+    ],
+  };
+  const decrypt = vi.fn(async () => PLAIN);
+  const attempt = decryptBackup(
+    signedBy(manifest(17), { keyName: "backup-nonprod" }),
+    { ...REQUEST, signingKeys: otherEnvironment },
+    17,
+    CIPHER,
+    decrypt,
+  );
+  expect(await refusalOf(attempt)).toHaveProperty(
+    "message",
+    expect.stringContaining(
+      "is a key of another environment (kore-nonprod), not of vps",
+    ),
+  );
+  expect(decrypt).not.toHaveBeenCalled();
+});
+
+test("a key name that the environment's list does not hold is refused", async () => {
+  const { attempt, decrypt } = decryptWith(
+    signedBy(manifest(17), { keyName: "backup-retired" }),
+  );
+  expect(await refusalOf(attempt)).toHaveProperty(
+    "message",
+    expect.stringContaining("is not in the signing key list of vps"),
+  );
+  expect(decrypt).not.toHaveBeenCalled();
+});
+
+test("a backup signed by an older key version that stays in the list is decrypted", async () => {
+  const { attempt } = decryptWith(signedBy(manifest(17), { keyVersion: 1 }));
+  await expect(attempt).resolves.toBe(PLAIN);
+});
+
+test("a valid manifest and signature of another database, copied to this path, is refused", async () => {
+  const otherDatabase = manifest(17, {
+    contents: { ...manifest(17).contents, database: "billing" },
+  });
+  const { attempt, decrypt } = decryptWith(signedBy(otherDatabase));
+  expect(await refusalOf(attempt)).toHaveProperty(
+    "message",
+    expect.stringContaining(
+      `the manifest ${MANIFEST_KEY} is of the database billing, not app`,
+    ),
+  );
+  expect(decrypt).not.toHaveBeenCalled();
+});
+
+test("an older backup refused for the newest request prints the time that the restore uses", async () => {
+  const decrypt = vi.fn(async () => PLAIN);
+  const attempt = decryptBackup(
+    signedBy(manifest(17)),
+    { ...REQUEST, newestCreatedAt: "2026-11-24T04:05:06.000Z" },
+    17,
+    CIPHER,
+    decrypt,
+  );
+  expect(await refusalOf(attempt)).toHaveProperty(
+    "message",
+    expect.stringContaining(
+      "the backup is from 2026-11-23T04:05:06.000Z, older than the newest backup 2026-11-24T04:05:06.000Z; the restore uses 2026-11-23T04:05:06.000Z",
+    ),
+  );
+  expect(decrypt).not.toHaveBeenCalled();
+});
+
+test("a PostgreSQL major mismatch is reported after the signature holds, before any decryption", async () => {
+  const { attempt, decrypt } = decryptWith(signedBy(manifest(17)), 16);
+  expect(await refusalOf(attempt)).toEqual(
     new DecryptRefusedError(
       "the backup was taken from PostgreSQL 17 and this server is 16; restore needs the same major, so nothing was decrypted",
     ),
@@ -77,15 +164,16 @@ test("a PostgreSQL major mismatch is reported before any decryption is attempted
   expect(decrypt).not.toHaveBeenCalled();
 });
 
-test("an object whose digest no longer matches its manifest is refused before any decryption", async () => {
-  vi.mocked(sha256).mockReturnValue("digest-of-something-else");
-  const decrypt = vi.fn(async () => PLAIN);
-  const refusal = await decryptBackup(manifest(17), 17, CIPHER, decrypt).then(
-    () => undefined,
-    (error: unknown) => error,
-  );
-  expect(refusal).toBeInstanceOf(DecryptRefusedError);
-  expect(refusal).toEqual(
+test("an object whose digest no longer matches its signed manifest is refused before any decryption", async () => {
+  const wrongDigest = manifest(17, {
+    artifact: {
+      file: "x.sql.age",
+      sha256: "0".repeat(64),
+      bytes: Buffer.byteLength(CIPHER),
+    },
+  });
+  const { attempt, decrypt } = decryptWith(signedBy(wrongDigest));
+  expect(await refusalOf(attempt)).toEqual(
     new DecryptRefusedError(
       "the stored object does not match its manifest (digest or size differs); nothing was decrypted",
     ),
@@ -93,87 +181,22 @@ test("an object whose digest no longer matches its manifest is refused before an
   expect(decrypt).not.toHaveBeenCalled();
 });
 
-test("a gzip backup's decrypted bytes go to the gzip reader, and the text it returns is the plaintext", async () => {
-  const stored = Buffer.from("ciphertext of a gzip dump");
-  const fromAge = Buffer.from("gzip bytes from age");
-  const decryptBytes = vi.fn(async () => fromAge);
-  vi.mocked(gunzipDump).mockReturnValue(PLAIN);
-
-  await expect(
-    decryptCompressedBackup(gzipManifest(stored), 17, stored, decryptBytes),
-  ).resolves.toBe(PLAIN);
-  expect(decryptBytes).toHaveBeenCalledWith(stored);
-  expect(gunzipDump).toHaveBeenCalledWith(fromAge);
-});
-
-test("the byte path refuses a plain backup, which has no gzip stream to read", async () => {
-  const stored = Buffer.from(CIPHER);
-  const decryptBytes = vi.fn(async () => Buffer.from("gzip bytes"));
-
-  const refusal = await decryptCompressedBackup(
-    manifest(17),
-    17,
-    stored,
-    decryptBytes,
-  ).then(
-    () => undefined,
-    (error: unknown) => error,
-  );
-
-  expect(refusal).toBeInstanceOf(DecryptRefusedError);
-  expect(refusal).toEqual(
-    new DecryptRefusedError(
-      "this backup is not gzip-compressed, so it has no gzip stream to read; use the plain restore path, and nothing was decrypted",
-    ),
-  );
-  expect(decryptBytes).not.toHaveBeenCalled();
-});
-
 test("the text path refuses a gzip backup, so a compressed object is never read as text", async () => {
   const stored = Buffer.from("ciphertext of a gzip dump");
-  const decrypt = vi.fn(async () => PLAIN);
-
-  const refusal = await decryptBackup(
-    gzipManifest(stored),
-    17,
-    CIPHER,
-    decrypt,
-  ).then(
-    () => undefined,
-    (error: unknown) => error,
-  );
-
-  expect(refusal).toBeInstanceOf(DecryptRefusedError);
+  const { attempt, decrypt } = decryptWith(signedBy(gzipManifest(stored)));
+  expect(await refusalOf(attempt)).toBeInstanceOf(DecryptRefusedError);
   expect(decrypt).not.toHaveBeenCalled();
 });
 
-test("a gzip object whose digest differs from its manifest is refused before any byte decrypt", async () => {
-  const stored = Buffer.from("ciphertext of a gzip dump");
-  vi.mocked(sha256).mockReturnValue("digest-of-something-else");
-  const decryptBytes = vi.fn(async () => Buffer.from("gzip bytes"));
-
-  const refusal = await decryptCompressedBackup(
-    gzipManifest(stored),
-    17,
-    stored,
-    decryptBytes,
-  ).then(
-    () => undefined,
-    (error: unknown) => error,
-  );
-
-  expect(refusal).toBeInstanceOf(DecryptRefusedError);
-  expect(decryptBytes).not.toHaveBeenCalled();
-});
-
-test("a refusal from the gzip reader reaches the caller unchanged, so the restore stops with its reason", async () => {
-  const stored = Buffer.from("ciphertext of a gzip dump");
-  const decryptBytes = vi.fn(async () => Buffer.from("not gzip"));
-  vi.mocked(gunzipDump).mockImplementation(() => {
-    throw new Error("the stored bytes are not a gzip stream or is damaged");
+test("a signature whose key version the list does not hold is refused as not in the list", async () => {
+  const bytes = JSON.stringify(manifest(17));
+  const { attempt } = decryptWith({
+    key: MANIFEST_KEY,
+    bytes,
+    signature: signatureFor(bytes, { by: stranger.privateKey, keyVersion: 9 }),
   });
-
-  await expect(
-    decryptCompressedBackup(gzipManifest(stored), 17, stored, decryptBytes),
-  ).rejects.toThrow("not a gzip stream or is damaged");
+  expect(await refusalOf(attempt)).toHaveProperty(
+    "message",
+    expect.stringContaining("is not in the signing key list of vps"),
+  );
 });

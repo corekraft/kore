@@ -5,7 +5,12 @@ import {
   errorText,
 } from "./backup-controller-credentials.js";
 import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
-import { s3ObjectAdmin, type ObjectReader } from "./backup-s3-admin.js";
+import {
+  s3ObjectAdmin,
+  type ObjectAdmin,
+  type ObjectReader,
+} from "./backup-s3-admin.js";
+import type { SignedManifest } from "./backup-signature.js";
 import {
   assertManifestDescribes,
   type CheckedRestore,
@@ -15,7 +20,20 @@ const RESTORE = "kore data restore";
 
 export interface PulledBackup {
   manifest: BackupManifest;
+  signed: SignedManifest;
   ciphertext: string;
+}
+
+type PullReader = ObjectReader & Pick<ObjectAdmin, "list">;
+
+async function signatureOf(
+  admin: PullReader,
+  manifestKey: string,
+): Promise<string | undefined> {
+  const signatureKey = `${manifestKey}.sig`;
+  return (await admin.list(signatureKey)).includes(signatureKey)
+    ? await fetchObject(admin, signatureKey)
+    : undefined;
 }
 
 async function fetchObject(admin: ObjectReader, key: string): Promise<string> {
@@ -42,10 +60,13 @@ export async function pullBackup(
     RESTORE,
   );
   const admin = s3ObjectAdmin({ target, credentials: read });
-  const manifest = parseBackupManifest(
-    await fetchObject(admin, object.manifest),
-    object.manifest,
-  );
+  const manifestText = await fetchObject(admin, object.manifest);
+  const manifest = parseBackupManifest(manifestText, object.manifest);
   assertManifestDescribes(manifest, object);
-  return { manifest, ciphertext: await fetchObject(admin, object.object) };
+  const signature = await signatureOf(admin, object.manifest);
+  return {
+    manifest,
+    signed: { key: object.manifest, bytes: manifestText, signature },
+    ciphertext: await fetchObject(admin, object.object),
+  };
 }

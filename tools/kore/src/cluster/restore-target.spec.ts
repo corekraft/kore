@@ -44,6 +44,7 @@ const MANIFEST = {
 const CHECKED = {
   object: {
     object: OBJECT,
+    environment: "vps",
     namespace: "golden-path",
     cluster: "pg-main",
     database: "app",
@@ -51,6 +52,7 @@ const CHECKED = {
   identity: IDENTITY,
   target: {},
 } as unknown as CheckedRestore;
+const SIGNED = { key: OBJECT, bytes: "{}", signature: undefined };
 const CELL = {
   namespace: "golden-path",
   primary: "pg-main-1",
@@ -83,13 +85,15 @@ function arrange(tables: number, exists: boolean = true) {
   vi.mocked(checkTargetRestore).mockReturnValue(CHECKED);
   vi.mocked(pullBackup).mockResolvedValue({
     manifest: MANIFEST,
+    signed: SIGNED,
     ciphertext: CIPHER,
   });
   vi.mocked(targetPrimary).mockResolvedValue("pg-main-1");
   vi.mocked(databaseState).mockResolvedValue({ exists, tables });
   vi.mocked(serverMajor).mockResolvedValue(17);
   vi.mocked(decryptBackup).mockImplementation(
-    async (_manifest, _major, _ciphertext, decrypt) => await decrypt(CIPHER),
+    async (_signed, _request, _major, _ciphertext, decrypt) =>
+      await decrypt(CIPHER),
   );
 }
 
@@ -135,7 +139,7 @@ test("the PostgreSQL major is read before the backup is decrypted, so a mismatch
     return 17;
   });
   vi.mocked(decryptBackup).mockImplementation(
-    async (_m, major, _c, decrypt) => {
+    async (_s, _r, major, _c, decrypt) => {
       order.push(`decrypt:${major}`);
       return await decrypt(CIPHER);
     },
@@ -143,7 +147,8 @@ test("the PostgreSQL major is read before the backup is decrypted, so a mismatch
   await restoreFromTarget(REPOSITORY, runner().runner, options());
   expect(order).toEqual(["major", "decrypt:17"]);
   expect(decryptBackup).toHaveBeenCalledWith(
-    MANIFEST,
+    SIGNED,
+    { environment: "vps", database: "app" },
     17,
     CIPHER,
     expect.any(Function),

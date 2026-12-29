@@ -114,7 +114,8 @@ beforeEach(() => {
   );
   vi.mocked(decryptBackup).mockReset();
   vi.mocked(decryptBackup).mockImplementation(
-    async (_manifest, _serverMajor, ciphertext, decrypt) => decrypt(ciphertext),
+    async (_signed, _request, _serverMajor, ciphertext, decrypt) =>
+      decrypt(ciphertext),
   );
 });
 
