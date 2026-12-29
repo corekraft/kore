@@ -5,11 +5,7 @@ import type {
   WeeklyRestoreDrillInputs,
   WeeklyRestoreDrillVerdict,
 } from "./backup-drill.js";
-import {
-  NotBuiltError,
-  databaseBackupsFlag,
-  openbaoSnapshotsFlag,
-} from "./backup-records.js";
+import { NotBuiltError, databaseBackupsFlag } from "./backup-records.js";
 import {
   freshnessRecorder,
   parseBatchDatabases,
@@ -42,7 +38,6 @@ const credentialsDirWithoutDatabases =
   "--credentials-dir is only used with --databases, where an entry can name its own bucket; a single database uses the shared target";
 
 const unbuiltModes = new Map<string, { flag: string; ticket: number }>([
-  ["openbao-snapshot", { flag: openbaoSnapshotsFlag, ticket: 1659 }],
   ["weekly-restore-drill", { flag: databaseBackupsFlag, ticket: 1663 }],
 ]);
 
@@ -82,6 +77,8 @@ function parseBackupArgs(argv: readonly string[]) {
       "drill-recipient": { type: "string" },
       canary: { type: "boolean" },
       mode: { type: "string" },
+      "seal-key-id": { type: "string" },
+      "openbao-snapshots": { type: "string" },
       databases: { type: "string" },
       "password-dir": { type: "string" },
       "credentials-dir": { type: "string" },
@@ -194,6 +191,10 @@ export async function backupProgram(
     input.weeklyDrill?.features[databaseBackupsFlag] === true
   ) {
     return await weeklyRestoreDrill(input, input.weeklyDrill, values);
+  }
+  if (values.mode === "openbao-snapshot") {
+    const wiring = await import("./backup-openbao-wiring.js");
+    return await wiring.runOpenBaoSnapshotFromFlags(input, values);
   }
   refuseUnbuiltMode(values.mode);
   if (values.databases !== undefined) {
