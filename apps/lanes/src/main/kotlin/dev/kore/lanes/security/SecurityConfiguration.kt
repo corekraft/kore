@@ -32,7 +32,18 @@ class SecurityConfiguration {
             RequestMatcher { isOn(LanesPagesController.FLAG, flags) },
         )
         return http
-            .csrf { it.ignoringRequestMatchers("/weights", "/weights/*", "/requests", "/requests/*", "/admissions/*", "/claims", "/claims/*/give-back") }
+            .csrf {
+                it.ignoringRequestMatchers(
+                    "/weights",
+                    "/weights/*",
+                    "/requests",
+                    "/requests/*",
+                    "/admissions/*",
+                    "/events/stream",
+                    "/claims",
+                    "/claims/*/give-back",
+                )
+            }
             .exceptionHandling {
                 it.defaultAuthenticationEntryPointFor(
                     LoginUrlAuthenticationEntryPoint(SIGN_IN_PATH),
@@ -51,6 +62,7 @@ class SecurityConfiguration {
                     "/requests",
                     "/requests/*",
                     "/admissions/*",
+                    "/events/stream",
                     "/claims",
                     "/claims/*/give-back",
                     LinkedIssuesController.PATH,
