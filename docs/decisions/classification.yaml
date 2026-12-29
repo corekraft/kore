@@ -1722,4 +1722,9 @@
       "home": "identity",
       "why": "Sets how Grants names the caller of each route from its bearer token, behind a flag that is off, which the identity domain owns.",
     },
+  "0467":
+    {
+      "home": "identity",
+      "why": "Declares the public client kore-grants-cli and the audience grants of an agent client behind the flag grants-caller-clients, which only the identity domain decides.",
+    },
 }

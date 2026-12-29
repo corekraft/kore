@@ -32,7 +32,7 @@
       }
     },
     "features": {
-      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal, keycloak-public-route, agent-runtime-owner-client and lanes-token-scopes are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders; agent-runtime-owner-client on, the public client kore-terminal renders with its audience mapper and scopes; lanes-token-scopes on, the realm declares the eight Lanes scopes, and an agent client that names scopes gets them as optional scopes.",
+      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal, keycloak-public-route, agent-runtime-owner-client, lanes-token-scopes and grants-caller-clients are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders; agent-runtime-owner-client on, the public client kore-terminal renders with its audience mapper and scopes; lanes-token-scopes on, the realm declares the eight Lanes scopes, and an agent client that names scopes gets them as optional scopes; grants-caller-clients on, the public client kore-grants-cli renders with its audience grants, and an agent client may name the audience grants.",
       "type": "object"
     },
     "publicGateway": {
@@ -149,7 +149,7 @@
                 "minLength": 1
               },
               "audience": {
-                "description": "The audience the token of the client holds. The chart maps agent-runtime and lanes, the two audiences an agent client takes.",
+                "description": "The audience the token of the client holds. The chart maps agent-runtime and lanes, the two audiences an agent client takes, and grants, which it maps only while the flag grants-caller-clients is on. An agent client with the audience grants names a suborg and no product and no scopes.",
                 "type": "string",
                 "minLength": 1
               },
@@ -219,6 +219,18 @@
           "description": "The client id and the object name of the Keycloak client. The chart refuses a value that is not a DNS label, because Kubernetes refuses it as an object name.",
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "grantsCliClient": {
+      "description": "The public Keycloak client kore-grants-cli in the platform realm, for the device sign-in of a person, with the audience grants. The chart renders it while the flag grants-caller-clients is on. disabled true renders it with enabled false, with the flag on or off, and keeps its objects. The default is false.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["disabled"],
+      "properties": {
+        "disabled": {
+          "description": "True renders the kore-grants-cli Client with enabled false, with the flag on or off. Its four objects keep their names, their orphan rule and the Prune=false annotation.",
+          "type": "boolean"
         }
       }
     },

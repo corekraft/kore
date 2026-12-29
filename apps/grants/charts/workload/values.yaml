@@ -8,3 +8,11 @@ database:
   passwordSecret: { name: grants-db-app, key: password }
 migrate:
   activeDeadlineSeconds: 600
+callerCheck:
+  enabled: false
+callerTokens:
+  issuer: ""
+  jwkSetUri: ""
+  personClients: []
+approverPersonsConfigMap: ""
+providers: {}

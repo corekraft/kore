@@ -43,6 +43,7 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.database.secretName }}
                   key: password
+            {{- include "grants.callerEnv" . | nindent 12 }}
           livenessProbe:
             httpGet: {path: /actuator/health/liveness, port: http}
             initialDelaySeconds: 10
@@ -52,7 +53,7 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 5
           resources: {{ toYaml .Values.resources | nindent 12 }}
-          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          volumeMounts: [{name: tmp, mountPath: /tmp}{{- if .Values.approverPersonsConfigMap }}, {name: approvers, mountPath: /etc/grants/approvers, readOnly: true}{{- end }}]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -60,7 +61,7 @@ spec:
             runAsUser: 1000
             runAsGroup: 1000
             capabilities: {drop: [ALL]}
-      volumes: [{name: tmp, emptyDir: {}}]
+      volumes: [{name: tmp, emptyDir: {}}{{- if .Values.approverPersonsConfigMap }}, {name: approvers, configMap: {name: {{ .Values.approverPersonsConfigMap | quote }}, optional: true}}{{- end }}]
 ---
 apiVersion: v1
 kind: Service

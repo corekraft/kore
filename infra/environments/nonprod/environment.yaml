@@ -68,6 +68,7 @@
       "flag-service": false,
       "flag-service-gateway-route": false,
       "grants-service": false,
+      "grants-caller-clients": false,
       "acme-dns01": true,
       "acme-dns01-token-check": false,
       "acme-issuers": true,

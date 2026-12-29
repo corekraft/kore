@@ -198,6 +198,10 @@ run = "KORE_CHECK_SUBSTRATE_DATABASE=1 npm --prefix tools/kore run test:integrat
 description = "Run the store of the golden snapshots and its forwarder as rendered, with no network policy: only S3 answers, a request with no right is refused, and connections have a time limit and a count limit. Needs Docker"
 run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-store.docker.spec.ts"
 
+[tasks.test-integration-grants-caller-check]
+description = "Run the chart render spec of the Grants caller settings alone: the check switch GRANTS_CALLERCHECK_ENABLED is false by default, the issuer and the key set address come as a pair, the approver clients go in SPRING_APPLICATION_JSON, and the approver persons come from an optional ConfigMap. With the check on, the chart renders no security.istio.io object. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/grants-caller-check-chart.spec.ts"
+
 [tasks.test-integration-grants-image-lock]
 description = "Run the config spec of the local image lock's grants entry: its image, signer and sha256 digest, that kore app up refuses the grants entry in every environment folder, and that kore local up deploys the built grants digest, never the committed placeholder. Reads infra/catalog/images.lock.json. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image-lock.spec.ts"
@@ -237,6 +241,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/contracts/ide
 [tasks.test-integration-agent-runtime-operator-client]
 description = "Run the config spec of the agent-runtime-operator client in the platform Keycloak chart, rendered by helm alone: the flag is off in local and nonprod and in no other overlay, the client takes the client credentials grant with a 300-second token, the audience of agent-runtime and the suborg factory, the default scope basic only, no optional scope, and its secret written to agent-runtime-operator-oidc. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-operator-client.spec.ts integration/config/agent-runtime-operator-client-switch.spec.ts"
+
+[tasks.test-integration-grants-caller-clients]
+description = "Run the config spec of the grants caller clients in the platform Keycloak chart, rendered by helm alone: the flag grants-caller-clients is off in local and nonprod and in no other overlay, with the flag off nothing renders and an agent client with the audience grants is refused, and with it on the public client kore-grants-cli takes the device authorization grant with no secret, and its token holds the audience grants and no kore_suborg. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/grants-caller-clients.spec.ts"
 
 [tasks.test-integration-agent-runtime-owner-client]
 description = "Run the config spec of the kore-terminal client in the platform Keycloak chart, rendered by helm alone: the device grant only, an access token of five minutes with refresh tokens on, one audience mapper for agent-runtime, the default scopes of basic only, optional scopes without offline_access, and nothing rendered with the flag off. No cluster"

@@ -216,6 +216,7 @@
       "shadow-migration": false,
       "flag-service": false,
       "grants-service": false,
+      "grants-caller-clients": false,
       "app-sizing": false,
       "policy-inventory": false,
       "platform-release-failure-logs": false,

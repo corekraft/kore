@@ -9,8 +9,19 @@
 {{- if ne .credential "client-secret" }}
 {{- fail (printf "The agent client %q asks for the credential mode %q, which the chart does not map for agents. Give the client the credential mode client-secret, the only mode that an agent uses." .name .credential) }}
 {{- end }}
-{{- if and .audience (not (has .audience (list "agent-runtime" "lanes"))) }}
-{{- fail (printf "The agent client %q names the audience %q, which the chart does not map. Set audience to agent-runtime or lanes, the audiences an agent client takes." .name .audience) }}
+{{- if and .audience (not (has .audience (list "agent-runtime" "lanes" "grants"))) }}
+{{- fail (printf "The agent client %q names the audience %q, which the chart does not map. Set audience to agent-runtime, lanes or grants, the audiences an agent client takes." .name .audience) }}
+{{- end }}
+{{- if eq $audience "grants" }}
+{{- if not (index ($.Values.features | default dict) "grants-caller-clients") }}
+{{- fail (printf "The agent client %q names the audience %q, which needs the flag grants-caller-clients. Turn that flag on in its environment, or set audience to agent-runtime or lanes." .name .audience) }}
+{{- end }}
+{{- if .product }}
+{{- fail (printf "The agent client %q takes the audience %q, which names no product. Remove product, or set audience to lanes." .name .audience) }}
+{{- end }}
+{{- if .scopes }}
+{{- fail (printf "The agent client %q takes the audience %q, which names no scopes. Remove scopes, or set audience to lanes." .name .audience) }}
+{{- end }}
 {{- end }}
 {{- if and (eq $audience "lanes") (not .scopes) }}
 {{- fail (printf "The agent client %q names the audience %q but no scopes. Name the Lanes scopes the client takes in scopes. Use one of %s." .name $audience (join ", " $laneScopes)) }}

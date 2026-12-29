@@ -15,17 +15,23 @@ The ticket asks that Grants name the caller of each route from the token of the 
 
 ## Decision
 
-The check makes five choices.
+The check and its chart make nine choices.
 
 1. Grants reads the token from the header `Authorization: Bearer <token>`. It checks the signature against the key set of the realm platform, the issuer, the audience `grants` and the expiry.
 2. A token that holds the claim `kore_suborg` is a workload. Its caller is the client named in the claim `azp`, and its suborg is the value of `kore_suborg`.
 3. A token without `kore_suborg` is a person when its `azp` names a client on the list `grants.caller-tokens.person-clients`. Its caller is its subject. A token of a person client that holds `kore_suborg` is refused.
 4. The check covers the nine grant and policy routes. It does not cover the worker identity routes, which keep their own check.
 5. The check is on only while `grants.caller-check.enabled` is true. While it is off, no route answers from the check.
+6. Settings come from values, and every setting is off or empty by default. The switch `callerCheck.enabled` sets the environment variable GRANTS_CALLERCHECK_ENABLED to true or false. The issuer and the key set address of the tokens, `callerTokens.issuer` and `callerTokens.jwkSetUri`, set GRANTS_CALLERTOKENS_ISSUER and GRANTS_CALLERTOKENS_JWKSETURI. The person clients, `callerTokens.personClients`, set GRANTS_CALLERTOKENS_PERSONCLIENTS as one comma-separated value.
+7. The issuer and the key set address come as a pair. The chart refuses one without the other, and the message names both values.
+8. The approver clients go in SPRING_APPLICATION_JSON. The chart builds one JSON value with the list of approver clients of each provider under `grants.providers.<provider>.approvers.clients`, from the values key `providers`. The JSON keeps each provider name as written. A name in an environment variable would lose its dashes, so a provider name could not be bound back exactly.
+9. The approver persons come from an optional ConfigMap. The values name the ConfigMap in `approverPersonsConfigMap`. The chart mounts it read only at `/etc/grants/approvers`, and it names that folder in SPRING_CONFIG_ADDITIONAL_LOCATION with the `optional:` prefix. The ConfigMap holds an `application.yaml` file with the approver persons of each provider. The list is not in git, so the values never hold it. The optional prefix and the optional volume let the pod start before the ConfigMap exists.
 
 The check names each caller. It refuses a call with no valid token.
 
 The check is the first stage of access by attributes. A policy on attributes will replace the rules that name callers one by one.
+
+Which namespaces may call is a separate change, [The Grants chart admits calls from listed namespaces only](https://github.com/corekraft/kore/issues/9709).
 
 ## Reasons
 

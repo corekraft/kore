@@ -548,6 +548,11 @@
         "gates": ["apps/grants/**"]
       },
       {
+        "name": "grants-caller-clients",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "app-delivery-bump-checklist",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
