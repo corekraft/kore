@@ -233,7 +233,46 @@ class SandboxReportsTest {
         reports().observe(observed(ReportState.WAITING, ticket = null, idea = "not-a-number"))
 
         assertTrue(route.sent.isEmpty())
-        assertTrue(logs.warnings.single().contains("workItem.link"))
+        val warning = logs.warnings.single()
+        assertTrue(warning.contains("workItem.link"))
+        assertTrue(warning.contains("sbx-7f3a"))
+        assertTrue(warning.contains("undercurrent"))
+    }
+
+    @Test
+    fun `a second deliver while one send is in flight sends nothing`() {
+        val queued = ArrayDeque<Runnable>()
+        val sent = mutableListOf<SandboxReport>()
+        val port = ReportPort { report ->
+            sent += report
+            if (sent.size == 1) queued.removeFirst().run()
+            ReportAnswer.Accepted
+        }
+        val sender = SandboxReports(port, FlagSource { _, _ -> flagOn }, clock, Executor { queued += it }, logs)
+        sender.observe(observed(ReportState.WORKING))
+        sender.tick()
+        queued.removeFirst().run()
+
+        assertEquals(1, sent.size)
+    }
+
+    @Test
+    fun `after a failed send no new send starts before the next round`() {
+        val queued = ArrayDeque<Runnable>()
+        route.answer = ReportAnswer.Failed("Undercurrent did not answer.")
+        val sender = reports(runs = Executor { queued += it })
+        sender.observe(observed(ReportState.WORKING))
+        sender.tick()
+        queued.removeFirst().run()
+        assertEquals(1, route.sent.size)
+
+        queued.removeFirst().run()
+        assertEquals(1, route.sent.size)
+
+        route.answer = ReportAnswer.Accepted
+        sender.tick()
+        queued.removeFirst().run()
+        assertEquals(2, route.sent.size)
     }
 
     private class SteppedClock(private var now: Instant) : Clock() {

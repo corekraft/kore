@@ -88,7 +88,9 @@ class SandboxReports(
         val now = clock.instant()
         val candidates = synchronized(this) { tracks.map { (sandbox, track) -> sandbox to track.suborg } }
         val enabled = candidates.filter { (_, suborg) -> flags.isOn(SANDBOX_REPORTS, suborg) }.map { it.first }
-        val due = synchronized(this) { enabled.filter { dueAt(it, now) } }
+        val due = synchronized(this) {
+            enabled.filter { dueAt(it, now) }.onEach { sandbox -> tracks[sandbox]?.failed = false }
+        }
         due.forEach { sandbox -> runs.execute { deliver(sandbox) } }
     }
 
@@ -124,16 +126,36 @@ class SandboxReports(
     }
 
     private fun deliver(sandbox: String) {
-        val report = synchronized(this) { tracks[sandbox]?.takeUnless { it.accepted }?.wanted } ?: return
+        val report = synchronized(this) {
+            val track = tracks[sandbox] ?: return
+            if (track.accepted || track.inFlight || track.failed) return
+            track.inFlight = true
+            track.wanted
+        }
         when (val answer = answerOf(report)) {
-            ReportAnswer.Accepted -> synchronized(this) { accepted(sandbox, report) }
-            is ReportAnswer.Failed ->
+            ReportAnswer.Accepted -> synchronized(this) {
+                accepted(sandbox, report)
+                tracks[sandbox]?.inFlight = false
+            }
+            is ReportAnswer.Failed -> {
+                synchronized(this) {
+                    tracks[sandbox]?.let {
+                        it.inFlight = false
+                        it.failed = true
+                    }
+                }
                 log.warn(
                     "The Undercurrent report of the state ${report.state.word} of the agent sandbox ${report.sandbox} " +
                         "of the product ${report.product} is not sent. ${answer.cause} " +
                         "It is sent again at the next round.",
                 )
-            null -> Unit
+            }
+            null -> synchronized(this) {
+                tracks[sandbox]?.let {
+                    it.inFlight = false
+                    it.failed = true
+                }
+            }
         }
     }
 
@@ -185,8 +207,9 @@ class SandboxReports(
         if (link == null) {
             refuse(
                 observation,
-                "The field workItem.link has no issue number. Start the work with a ticket, " +
-                    "or give the idea a number, then the next report sends.",
+                "The field workItem.link of the agent sandbox ${observation.sandbox} for product ${observation.product} " +
+                    "has no issue number. Start the work with a ticket, or give the idea a number, " +
+                    "then the next report sends.",
             )
             return null
         }
@@ -208,6 +231,8 @@ class SandboxReports(
     private class Track(val suborg: String, var wanted: SandboxReport) {
         var accepted: Boolean = false
         var acceptedAt: Instant = Instant.EPOCH
+        var inFlight: Boolean = false
+        var failed: Boolean = false
     }
 
     private companion object {

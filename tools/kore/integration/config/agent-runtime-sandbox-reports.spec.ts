@@ -91,7 +91,7 @@ test("the chart with the feature on and the kore-local values gives the route ad
   );
 });
 
-test("the chart with the feature on opens the egress to the Undercurrent pods on port 8080 only", async () => {
+test("the chart with the feature on opens the egress to the Undercurrent pods on port 8080 and the mesh port 15008 only", async () => {
   const documents = await chart(
     "--set",
     flag,
