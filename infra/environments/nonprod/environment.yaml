@@ -95,6 +95,7 @@
       "managed-empty-target-check": false,
       "openbao": false,
       "secrets-api": false,
+      "secrets-api-made-up-values": false,
       "otlp-route": false,
       "platform-argocd-delivery": true,
       "platform-dns-fixed-service": true,
@@ -187,7 +188,9 @@
       "kore-agent-substrate-pools":
         ["infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml"],
       "kore-agent-substrate-signer":
-        ["infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml"],
+        [
+          "infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml"
+        ],
       "kore-local-tls":
         ["infra/environments/nonprod/values/kore-local-tls.yaml"],
       "kore-signin-test-user":
