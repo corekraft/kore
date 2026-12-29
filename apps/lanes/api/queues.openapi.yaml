@@ -149,7 +149,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Claim'
         '201':
-          description: The server granted the next leaf after it skipped leaves without the label product-<product>. The response is the claim record.
+          description: The server granted the next leaf after it skipped leaves without the label product-<product>. The response is the claim record. The label read and the claim insert are two steps, so a label change between them is a known limit.
           content:
             application/json:
               schema:

@@ -87,6 +87,9 @@ class NextClaimController(
         if (storedOutcome != null) {
             return answerStoredOutcome(storedOutcome)
         }
+        if (store.byRequest(key) != null) {
+            return answerStoredAfterReuse(store, key, request.product, request.sandbox)
+        }
 
         val openClaimRows = store.list(ClaimFilter(open = true))
         val openForSandbox = openClaimRows.firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }

@@ -742,6 +742,28 @@ class NextClaimControllerTest {
     }
 
     @Test
+    fun `answers 409 request-id-reused instead of not-your-turn when its Idempotency-Key belongs to another claim and the product has no eligible leaf`() {
+        weights.append(WeightEntry("lanes", 3, "test"))
+        wire()
+        given(store.storedOutcomeByRequest("key-reused-no-leaf", "lanes", "sbx-1"))
+            .willReturn(null)
+        given(store.byRequest("key-reused-no-leaf"))
+            .willReturn(claim(key = "c-other", leaf = 12, sandbox = "sbx-1"))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-reused-no-leaf",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("request-id-reused")
+        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request")
+        assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different product or sandbox.")
+    }
+
+    @Test
     fun `answers 409 request-id-reused when its Idempotency-Key belongs to another claim and the selected leaf lacks the product label`() {
         weights.append(WeightEntry("lanes", 3, "test"))
         queueOrder.hold("lanes", listOf(9515))
