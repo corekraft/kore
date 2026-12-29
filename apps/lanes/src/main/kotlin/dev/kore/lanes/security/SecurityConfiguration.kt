@@ -36,6 +36,8 @@ class SecurityConfiguration {
                 it.ignoringRequestMatchers(
                     "/weights",
                     "/weights/*",
+                    "/queues",
+                    "/queues/*",
                     "/requests",
                     "/requests/*",
                     "/admissions/*",
@@ -59,6 +61,8 @@ class SecurityConfiguration {
                     ProbeController.PATH,
                     "/weights",
                     "/weights/*",
+                    "/queues",
+                    "/queues/*",
                     "/requests",
                     "/requests/*",
                     "/admissions/*",
