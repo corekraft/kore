@@ -102,7 +102,7 @@ class NextClaimController(
             return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
         }
         if (storedOutcome != null) {
-            return answerStoredOutcome(storedOutcome)
+            return answerStoredOutcome(storedOutcome, request.sandbox)
         }
         if (store.byRequest(key) != null) {
             return answerStoredAfterReuse(store, key, request.product, request.sandbox, caller)
@@ -120,6 +120,7 @@ class NextClaimController(
                         key,
                         caller,
                         request.product,
+                        refusal = ClaimRefusal.SANDBOX_HELD_BY_ANOTHER,
                     )
                 } catch (_: ClaimRequestIdReused) {
                     return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
@@ -285,12 +286,14 @@ class NextClaimController(
             else -> answerOf(opening)
         }
 
-    private fun answerStoredOutcome(outcome: ClaimOutcome): ResponseEntity<*> =
+    private fun answerStoredOutcome(outcome: ClaimOutcome, sandbox: String): ResponseEntity<*> =
         when (outcome) {
             is ClaimOutcome.Done -> ResponseEntity.ok(outcome.claim)
             is ClaimOutcome.Refused -> when (outcome.refusal) {
                 ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(nextClaimLeafAlreadyClaimed())
+                ClaimRefusal.SANDBOX_HELD_BY_ANOTHER -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(sandboxHeldByAnother(sandbox))
                 else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
             }
         }
@@ -308,7 +311,7 @@ class NextClaimController(
             return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
         }
         if (outcome == null) return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
-        return answerStoredOutcome(outcome)
+        return answerStoredOutcome(outcome, sandbox)
     }
 
     private fun notYourTurn(product: String, nextProduct: String?) = NotYourTurnBody(
@@ -347,7 +350,7 @@ class NextClaimController(
 
     private fun requestIdReused() = ErrorBody(
         code = "request-id-reused",
-        message = "This Idempotency-Key was already used for a different request",
+        message = "This Idempotency-Key was already used for a different request or by another holder",
         next = "Send a new Idempotency-Key for a different product or sandbox.",
     )
 

@@ -211,6 +211,7 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         requestId: String,
         holder: String,
         product: String? = null,
+        refusal: ClaimRefusal = ClaimRefusal.LEAF_ALREADY_CLAIMED,
     ): ClaimOutcome {
         requireFlagOn()
         require(requestId.isNotBlank()) {
@@ -227,7 +228,7 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
             role,
             product,
             holder,
-            ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED),
+            ClaimOutcome.Refused(refusal),
         )
     }
 

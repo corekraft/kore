@@ -425,7 +425,7 @@ class ClaimsController(
 
     private fun requestIdReused() = ErrorBody(
         code = "request-id-reused",
-        message = "This Idempotency-Key already opened a different claim",
+        message = "This Idempotency-Key was already used for a different request or by another holder",
         next = "Send a new Idempotency-Key for a different leaf or role.",
     )
 

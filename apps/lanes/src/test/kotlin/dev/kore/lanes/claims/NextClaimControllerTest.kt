@@ -207,7 +207,50 @@ class NextClaimControllerTest {
             "key-other-holder-sandbox",
             "test-user",
             "alpha",
+            ClaimRefusal.SANDBOX_HELD_BY_ANOTHER,
         )
+    }
+
+    @Test
+    fun `replays the sandbox-held-by-another 409 body for a repeat and after the holder gives the claim back`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11))
+        val realStore = storeOn()
+        val holding = (realStore.open(11, "sbx-1", Role.WORKER, "key-other-holder", "other-holder", "alpha") as ClaimOutcome.Done).claim
+        wire()
+        given(storeProvider.getIfUnique()).willReturn(realStore)
+
+        val first = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-sandbox-held",
+        )
+        assertThat(first.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = first.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-already-claimed")
+        assertThat(error.message).isEqualTo("Another holder holds the open claim of sandbox `sbx-1`")
+
+        val whileHeld = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-sandbox-held",
+        )
+        assertThat(whileHeld.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(whileHeld.body).isEqualTo(first.body)
+        assertThat(realStore.list(ClaimFilter(open = true)).map { it.key }).containsExactly(holding.key)
+
+        realStore.end(holding.key, EndReason.GIVEN_BACK)
+        val afterGiveBack = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-sandbox-held",
+        )
+
+        assertThat(afterGiveBack.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(afterGiveBack.body).isEqualTo(first.body)
+        assertThat(realStore.list(ClaimFilter(open = true))).isEmpty()
+        assertThat(realStore.byRequest("key-sandbox-held")).isNull()
     }
 
     @Test
@@ -611,7 +654,7 @@ class NextClaimControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("request-id-reused")
-        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request")
+        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request or by another holder")
         assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different product or sandbox.")
     }
 
@@ -657,7 +700,7 @@ class NextClaimControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("request-id-reused")
-        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request")
+        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request or by another holder")
         assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different product or sandbox.")
     }
 
@@ -873,7 +916,7 @@ class NextClaimControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("request-id-reused")
-        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request")
+        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request or by another holder")
         assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different product or sandbox.")
     }
 
@@ -895,7 +938,7 @@ class NextClaimControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("request-id-reused")
-        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request")
+        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request or by another holder")
         assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different product or sandbox.")
         verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), any())
     }

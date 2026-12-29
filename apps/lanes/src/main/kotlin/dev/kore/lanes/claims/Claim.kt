@@ -24,6 +24,7 @@ enum class EndReason(
 
 enum class ClaimRefusal(val code: String) {
     LEAF_ALREADY_CLAIMED("leaf-already-claimed"),
+    SANDBOX_HELD_BY_ANOTHER("sandbox-held-by-another"),
     CLAIM_NOT_FOUND("claim-not-found"),
     CLAIM_ALREADY_ENDED("claim-already-ended"),
 }
