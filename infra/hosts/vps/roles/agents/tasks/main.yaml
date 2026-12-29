@@ -227,7 +227,7 @@
   changed_when: false
   failed_when: false
   check_mode: false
-  when: agents_t3_enabled
+  when: agents_t3_enabled | bool
 
 - name: Download the pinned t3
   register: agents_t3_download
@@ -239,41 +239,86 @@
     group: root
     mode: "0644"
   when:
-    - agents_t3_enabled
+    - agents_t3_enabled | bool
     - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
 
-- name: Install t3
+- name: Create the agent's t3 directory
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.t3"
+    state: directory
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+  when:
+    - agents_t3_enabled | bool
+    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
+
+- name: Create the t3 runtime versions directory
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.t3/runtime/versions"
+    state: directory
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+  when:
+    - agents_t3_enabled | bool
+    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
+
+- name: Unpack the pinned t3 into its runtime version directory
   ansible.builtin.unarchive:
     src: "/var/cache/t3-{{ agents_t3_version }}-linux-x64.tar.gz"
-    dest: "/home/{{ agents_user }}/.local/bin"
+    dest: "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}"
     remote_src: true
     extra_opts:
       - --strip-components=1
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
-    mode: "0755"
-  register: agents_t3_install
+  register: agents_t3_unpack
   when:
-    - agents_t3_enabled
+    - agents_t3_enabled | bool
     - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
     - not (ansible_check_mode and agents_t3_download.changed)
 
-- name: Restart the t3 user service after an install
+- name: Write the t3 install-complete marker
+  ansible.builtin.copy:
+    dest: "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}/.install-complete"
+    content: "{{ agents_t3_version }}\n"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0644"
+  when:
+    - agents_t3_enabled | bool
+    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
+    - not (ansible_check_mode and agents_t3_download.changed)
+
+- name: Point the t3 launcher at the pinned runtime
+  ansible.builtin.file:
+    src: "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}/t3"
+    dest: "/home/{{ agents_user }}/.local/bin/t3"
+    state: link
+    force: true
+    follow: false
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+  when:
+    - agents_t3_enabled | bool
+    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
+    - not (ansible_check_mode and agents_t3_download.changed)
+
+- name: Install the t3 user service
   ansible.builtin.command:
     argv:
-      - systemctl
-      - --user
-      - restart
-      - t3code.service
+      - "/home/{{ agents_user }}/.local/bin/t3"
+      - service
+      - install
   become: true
   become_user: "{{ agents_user }}"
   environment:
     HOME: "/home/{{ agents_user }}"
     XDG_RUNTIME_DIR: "/run/user/{{ agents_account.uid }}"
-  failed_when: false
+  register: agents_t3_service
+  changed_when: "'already installed' not in (agents_t3_service.stdout ~ agents_t3_service.stderr)"
   when:
-    - agents_t3_enabled
-    - agents_t3_install.changed
+    - agents_t3_enabled | bool
     - not ansible_check_mode
 
 - name: Download the pinned bd

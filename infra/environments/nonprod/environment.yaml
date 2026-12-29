@@ -147,7 +147,8 @@
       "acme-one-certificate": false,
       "postgresql-image-mirror": true,
       "overlay-mirror-values": true,
-      "overlay-real-domain": true
+      "overlay-real-domain": true,
+      "t3-code": false
     },
   "backup":
     {

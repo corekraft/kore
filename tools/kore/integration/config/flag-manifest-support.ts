@@ -121,6 +121,7 @@ export const vpsAppliedFlags = [
   "agent-runtime-owner-client",
   "judge-host",
   "host-update-shadow",
+  "t3-code",
   "image-scan-report",
   "mirror-legacy-signature",
   "release-tag-guard",

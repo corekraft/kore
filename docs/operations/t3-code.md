@@ -27,28 +27,37 @@ and the exact `t3 --version` check above confirms it on the host.
 
 ## How a host installs it
 
-- **The flag.** `agents_t3_enabled` defaults to `false`. While it is off, the
-  agents role does not touch t3 and the owner's hand install stays as it is. To
-  activate the role, the owner turns `agents_t3_enabled` on in the overlay and
-  runs the converge.
-- **The role.** With the flag on, the agents role downloads
-  `t3-{{ agents_t3_version }}-linux-x64.tar.gz` from the pinned GitHub release
-  to `/var/cache/t3-{{ agents_t3_version }}-linux-x64.tar.gz`, refuses it unless
-  its sha256 matches `agents_t3_sha256`, and unpacks it with the top folder
-  stripped so that `/home/{{ agents_user }}/.local/bin/t3` is the binary. It
-  skips the install when `~/.local/bin/t3 --version` already prints the pinned
-  version. The tasks are in
+- **The flag.** `t3-code` is a feature flag, off in each overlay by default. The
+  `kore-agent-runner` play reads `features['t3-code'] | default(false)` from the
+  prod overlay. While the flag is off, the agents role does not touch t3 and the
+  owner's hand install stays as it is. The activation route is
+  `harness flag activate t3-code` after the flag's live proof; the owner does
+  not edit the overlay by hand.
+- **The role.** After activation, the converge installs the pinned version into
+  the runtime versions folder,
+  `/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}/`.
+  The agents role downloads
+  `t3-{{ agents_t3_version }}-linux-x64.tar.gz` from the pinned GitHub release to
+  `/var/cache/t3-{{ agents_t3_version }}-linux-x64.tar.gz`, refuses it unless
+  its sha256 matches `agents_t3_sha256`, unpacks it there with the top folder
+  stripped, and writes the `.install-complete` marker that holds the version,
+  the layout of T3 Code's own install script. It then points
+  `/home/{{ agents_user }}/.local/bin/t3` as a symlink at the runtime `t3` and
+  runs `t3 service install` as the user `agent`. The tasks are in
   [`infra/hosts/vps/roles/agents/tasks/main.yaml`](../../infra/hosts/vps/roles/agents/tasks/main.yaml).
-- **The user unit.** The owner runs `t3 service install` once for the user
-  unit. The role does not create the unit. When an install changes, the role
-  restarts `t3code.service` as the user `agent`; after a pin bump the converge
-  restarts the unit.
+- **The service and retries.** `t3 service install` creates or repairs the user
+  unit. The owner never runs `t3 service install` by hand and never uses the
+  piped install script. When `~/.local/bin/t3 --version` already prints the
+  pinned version, the download, unpack and symlink steps skip; the service step
+  still runs, so a converge that stopped after an unpack is repaired by the next
+  one. After a pin bump the converge repoints the launcher and repairs the unit.
 
 ## The service and linger
 
 The host runs T3 Code as the user `agent`, so the `t3` CLI lives at
-`/home/agent/.local/bin/t3`. Install the systemd user service with
-`t3 service install`, and read its state with `t3 service status`. The unit is
+`/home/agent/.local/bin/t3`. The agents role runs `t3 service install` as the
+user `agent` when the `t3-code` flag is on; the owner does not run it by hand.
+Read its state with `t3 service status`. The unit is
 `~/.config/systemd/user/t3code.service`.
 
 Linger is on for the user `agent` on `kore-agent-runner`, so the user service
@@ -68,9 +77,10 @@ completes the pairing on their own device.
 provider session store. The directory is owned by the user `agent`. The owner
 completes the T3 Connect pairing on their own device.
 
-No secret enters git. The agents role installs only the pinned binary and never
-writes `~/.t3`. The home is a recorded exception to secrets living only in the
-store: [The T3 Code home on kore-agent-runner is a recorded exception to secrets living only in the store](../domains/agent-runtime/decisions/0464-the-t3-code-home-on-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
+No secret enters git. The agents role writes only the pinned runtime under
+`~/.t3/runtime/versions/{{ agents_t3_version }}` and its `.install-complete`
+marker; it writes no T3 Connect account token and no provider session state.
+The home is a recorded exception to secrets living only in the store: [The T3 Code home on kore-agent-runner is a recorded exception to secrets living only in the store](../domains/agent-runtime/decisions/0464-the-t3-code-home-on-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 The exception ends when the owner's provider sessions move behind the secrets
 API.
 

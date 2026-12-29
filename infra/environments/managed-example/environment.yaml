@@ -153,7 +153,8 @@
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
-      "agent-runtime-owner-client": false
+      "agent-runtime-owner-client": false,
+      "t3-code": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

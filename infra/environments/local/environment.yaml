@@ -269,7 +269,8 @@
       "runtime-proof-checks": false,
       "flag-retire-local": true,
       "nonprod-clears-prod": true,
-      "decision-advisor": true
+      "decision-advisor": true,
+      "t3-code": false
     },
   "imageInventory": "audit",
   "exemptionCheck": "audit",
