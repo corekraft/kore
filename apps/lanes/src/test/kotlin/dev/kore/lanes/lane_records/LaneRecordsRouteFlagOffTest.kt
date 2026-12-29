@@ -40,7 +40,9 @@ class LaneRecordsRouteFlagOffTest {
         val read = call("GET", "/lanes/off-alpha/record", readToken, null)
 
         assertThat(write.statusCode()).isEqualTo(404)
+        assertThat(write.body()).isEmpty()
         assertThat(read.statusCode()).isEqualTo(404)
+        assertThat(read.body()).isEmpty()
     }
 
     private fun call(method: String, path: String, token: String?, body: String?): HttpResponse<String> {

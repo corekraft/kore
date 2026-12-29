@@ -15,9 +15,11 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class, LaneRecordsFlagOnSeam::class, LaneRecordsDatabaseSeam::class, LaneRecordsStoreSeam::class)
+@Import(FakeAuthorizerSeam::class, LaneRecordsFlagOnSeam::class)
 class LaneRecordsRouteTest {
     @LocalServerPort
     private var port: Int = 0
@@ -99,10 +101,15 @@ class LaneRecordsRouteTest {
     }
 
     @Test
-    fun `returns 404 when reading a product with no record`() {
+    fun `answers 404 with the code lane-record-not-found when reading a product with no record`() {
         val read = call("GET", "/lanes/route-nonexistent/record", readToken, null)
 
         assertThat(read.statusCode()).isEqualTo(404)
+        assertThat(read.body()).contains(
+            "\"code\":\"lane-record-not-found\"",
+            "Product `route-nonexistent` has no lane record.",
+            "version 0",
+        )
     }
 
     @Test
@@ -174,6 +181,7 @@ class LaneRecordsRouteTest {
         listOf("route-no-auth", "route-wrong-scope", "route-read-only").forEach { product ->
             val read = call("GET", "/lanes/$product/record", readToken, null)
             assertThat(read.statusCode()).isEqualTo(404)
+            assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
         }
     }
 
@@ -213,6 +221,7 @@ class LaneRecordsRouteTest {
         assertThat(invalidJson.body()).contains("\"code\":\"bad-request\"")
         val read = call("GET", "/lanes/route-invalid-json/record", readToken, null)
         assertThat(read.statusCode()).isEqualTo(404)
+        assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
     @Test
@@ -223,6 +232,7 @@ class LaneRecordsRouteTest {
         assertThat(arrayJson.body()).contains("\"code\":\"bad-request\"")
         val read = call("GET", "/lanes/route-array-json/record", readToken, null)
         assertThat(read.statusCode()).isEqualTo(404)
+        assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
     @Test
@@ -233,6 +243,7 @@ class LaneRecordsRouteTest {
         assertThat(emptyObject.body()).contains("\"code\":\"bad-request\"", "brief", "state")
         val read = call("GET", "/lanes/route-empty-object/record", readToken, null)
         assertThat(read.statusCode()).isEqualTo(404)
+        assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
     @Test
@@ -243,6 +254,7 @@ class LaneRecordsRouteTest {
         assertThat(numberBrief.body()).contains("\"code\":\"bad-request\"", "not a string")
         val read = call("GET", "/lanes/route-number-brief/record", readToken, null)
         assertThat(read.statusCode()).isEqualTo(404)
+        assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
     @Test
@@ -253,6 +265,7 @@ class LaneRecordsRouteTest {
         assertThat(objectState.body()).contains("\"code\":\"bad-request\"", "not a string")
         val read = call("GET", "/lanes/route-object-state/record", readToken, null)
         assertThat(read.statusCode()).isEqualTo(404)
+        assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
     @Test
@@ -265,6 +278,7 @@ class LaneRecordsRouteTest {
         assertThat(write.body()).contains("\"code\":\"text-too-large\"")
         val read = call("GET", "/lanes/route-large-then-valid/record", readToken, null)
         assertThat(read.statusCode()).isEqualTo(404)
+        assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
     @Test
@@ -276,6 +290,24 @@ class LaneRecordsRouteTest {
         assertThat(write.body()).contains("\"code\":\"text-refused\"")
         val read = call("GET", "/lanes/route-valid-then-secret/record", readToken, null)
         assertThat(read.statusCode()).isEqualTo(404)
+        assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
+    }
+
+    @Test
+    fun `refuses an empty brief and an empty state and stores nothing`() {
+        val emptyBrief = call("PUT", "/lanes/route-empty-brief/record", writeToken, """{"brief":"","version":0}""")
+        val emptyState = call("PUT", "/lanes/route-empty-state/record", writeToken, """{"state":"","version":0}""")
+
+        assertThat(emptyBrief.statusCode()).isEqualTo(400)
+        assertThat(emptyBrief.body()).contains("\"code\":\"bad-request\"", "The brief is empty.")
+        assertThat(emptyState.statusCode()).isEqualTo(400)
+        assertThat(emptyState.body()).contains("\"code\":\"bad-request\"", "The state is empty.")
+        val readBrief = call("GET", "/lanes/route-empty-brief/record", readToken, null)
+        val readState = call("GET", "/lanes/route-empty-state/record", readToken, null)
+        assertThat(readBrief.statusCode()).isEqualTo(404)
+        assertThat(readBrief.body()).contains("\"code\":\"lane-record-not-found\"")
+        assertThat(readState.statusCode()).isEqualTo(404)
+        assertThat(readState.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
     private fun call(
@@ -291,5 +323,16 @@ class LaneRecordsRouteTest {
         if (key != null) builder.header("Idempotency-Key", key)
         val publisher = if (body == null) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofString(body)
         return HttpClient.newHttpClient().send(builder.method(method, publisher).build(), HttpResponse.BodyHandlers.ofString())
+    }
+
+    companion object {
+        @JvmStatic
+        @DynamicPropertySource
+        fun properties(registry: DynamicPropertyRegistry) {
+            val database = LaneRecordsDatabase.migratedDatabase()
+            registry.add("spring.datasource.url") { database.url }
+            registry.add("spring.datasource.username") { database.username }
+            registry.add("spring.datasource.password") { database.password }
+        }
     }
 }

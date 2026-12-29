@@ -43,7 +43,7 @@ class LaneRecordsController(
         }
 
         return if (record == null) {
-            ResponseEntity.notFound().build<Any>()
+            ResponseEntity.status(HttpStatus.NOT_FOUND).body(laneRecordNotFound(product))
         } else {
             ResponseEntity.ok(record)
         }
@@ -87,6 +87,15 @@ class LaneRecordsController(
 
     private fun validateUpdateRequest(request: UpdateRequest) {
         request.brief?.let { brief ->
+            if (brief.isEmpty()) {
+                throw InvalidUpdateRequest(
+                    ErrorBody(
+                        code = "bad-request",
+                        message = "The brief is empty.",
+                        next = "Send a brief of 1 to $MAX_SIZE bytes.",
+                    )
+                )
+            }
             if (brief.toByteArray(Charsets.UTF_8).size > MAX_SIZE) {
                 throw InvalidUpdateRequest(
                     ErrorBody(
@@ -107,6 +116,15 @@ class LaneRecordsController(
             }
         }
         request.state?.let { state ->
+            if (state.isEmpty()) {
+                throw InvalidUpdateRequest(
+                    ErrorBody(
+                        code = "bad-request",
+                        message = "The state is empty.",
+                        next = "Send a state of 1 to $MAX_SIZE bytes.",
+                    )
+                )
+            }
             if (state.toByteArray(Charsets.UTF_8).size > MAX_SIZE) {
                 throw InvalidUpdateRequest(
                     ErrorBody(
@@ -155,6 +173,13 @@ class LaneRecordsController(
                     next = "Set spring.datasource.url, or the environment variable SPRING_DATASOURCE_URL, to a PostgreSQL JDBC URL, then send the request again.",
                 )
             )
+
+    private fun laneRecordNotFound(product: String) =
+        ErrorBody(
+            code = "lane-record-not-found",
+            message = "Product `$product` has no lane record.",
+            next = "Write the brief and state with PUT /lanes/$product/record and the field version 0.",
+        )
 
     private fun staleVersion(product: String, sent: Long, current: Long) =
         ErrorBody(
