@@ -4,7 +4,20 @@ import {
   commandsOf,
   root,
   run,
+  runId,
 } from "./secrets-api-proof-run-cluster.js";
+import { openBaoImage, proofNodeContainer } from "./secrets-api-proof.js";
+
+const ownNodeImage = `docker.io/kore-proof/secrets-api:${runId}`;
+const runFolder = `${root}/.kore/report/secrets-api-proof-${runId}`;
+
+function messageOf(outcome: Promise<unknown>): Promise<string> {
+  return outcome.then(
+    () => "",
+    (failure: unknown) =>
+      failure instanceof Error ? failure.message : String(failure),
+  );
+}
 
 describe("the secrets API proof on kore-local", () => {
   test("refuses to start while a namespace of that name without the label of the proof exists, and deletes nothing", async () => {
@@ -76,5 +89,154 @@ describe("the secrets API proof on kore-local", () => {
     const result = await run(double);
     expect(result.ok).toBe(true);
     expect(result.checks).toHaveLength(18);
+  });
+});
+
+describe("the node images that the proof checks after the import", () => {
+  test("reads the node images after the k3d image import and before it makes any object", async () => {
+    const double = clusterDouble();
+    await run(double);
+    const commands = commandsOf(double);
+    const importIndex = commands.findIndex((line) =>
+      line.startsWith("k3d image import "),
+    );
+    const readIndex = commands.indexOf(
+      `docker exec ${proofNodeContainer} ctr -n k8s.io images ls -q`,
+    );
+    const createIndex = commands.findIndex((line) =>
+      line.includes("kubectl --context k3d-kore-local create "),
+    );
+    expect(importIndex).toBeGreaterThanOrEqual(0);
+    expect(readIndex).toBeGreaterThan(importIndex);
+    expect(createIndex).toBeGreaterThan(readIndex);
+  });
+
+  test("stops before it makes any object when the node lacks its own image, names the image and the node, and removes its test images and run folder", async () => {
+    const double = clusterDouble({ nodeImagesAfterImport: [openBaoImage] });
+    const error = await messageOf(run(double));
+    expect(error).toContain(ownNodeImage);
+    expect(error).toContain(proofNodeContainer);
+    expect(error).toContain("made no object in the cluster");
+    expect(error).toContain("new start is possible");
+    expect(
+      double.calls.filter(
+        (call) => call.command === "kubectl" && call.args.includes("create"),
+      ),
+    ).toEqual([]);
+    expect(commandsOf(double)).toContain(
+      `docker image rm kore-proof/secrets-api:${runId}`,
+    );
+    expect(commandsOf(double)).toContain(
+      `docker exec ${proofNodeContainer} ctr --namespace k8s.io images rm ${ownNodeImage}`,
+    );
+    expect(double.removedDirs).toContain(runFolder);
+    expect(double.namespaceExists()).toBe(false);
+  });
+
+  test("stops before it makes any object when the node lacks the OpenBao image, and names the image and the node", async () => {
+    const double = clusterDouble({ nodeImagesAfterImport: [ownNodeImage] });
+    const error = await messageOf(run(double));
+    expect(error).toContain(openBaoImage);
+    expect(error).toContain(proofNodeContainer);
+    expect(error).toContain("made no object in the cluster");
+    expect(
+      double.calls.filter(
+        (call) => call.command === "kubectl" && call.args.includes("create"),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("the report of a failed wait for a deployment", () => {
+  test("writes the describe of the deployment, the describe of its pods and the namespace events before cleanup", async () => {
+    const double = clusterDouble({ waitFails: "openbao" });
+    const error = await messageOf(run(double));
+    expect(error).toContain("wait for deployment/openbao");
+    const commands = commandsOf(double);
+    expect(commands).toContain(
+      "kubectl --context k3d-kore-local -n secrets-api-proof describe deployment openbao",
+    );
+    expect(commands).toContain(
+      "kubectl --context k3d-kore-local -n secrets-api-proof describe pods -l app.kubernetes.io/name=openbao",
+    );
+    expect(commands).toContain(
+      "kubectl --context k3d-kore-local -n secrets-api-proof get events",
+    );
+    const report = double.reports.join("\n");
+    expect(report).toContain("deployment openbao is described");
+    expect(report).toContain("pods of deployment openbao are described");
+    expect(report).toContain(
+      "events of namespace secrets-api-proof are listed",
+    );
+    const diagnosisIndex = double.reports.findIndex((line) =>
+      line.includes("deployment openbao is described"),
+    );
+    const cleanupIndex = double.reports.findIndex((line) =>
+      line.startsWith("removed host image"),
+    );
+    expect(diagnosisIndex).toBeLessThan(cleanupIndex);
+  });
+
+  test("still cleans up after a failed wait for a deployment", async () => {
+    const double = clusterDouble({ waitFails: "openbao" });
+    await expect(run(double)).rejects.toThrow(/wait for deployment\/openbao/);
+    const commands = commandsOf(double);
+    expect(
+      commands.some((line) => line.includes("delete deployment openbao")),
+    ).toBe(true);
+    expect(commands).toContain(
+      `docker image rm kore-proof/secrets-api:${runId}`,
+    );
+    expect(double.removedDirs).toContain(runFolder);
+  });
+
+  test("writes the same report before cleanup when the helm wait for the secrets API deployment fails", async () => {
+    const double = clusterDouble({ waitFails: "secrets-api" });
+    const error = await messageOf(run(double));
+    expect(error).toContain("install the secrets API chart");
+    const commands = commandsOf(double);
+    expect(commands).toContain(
+      "kubectl --context k3d-kore-local -n secrets-api-proof describe deployment secrets-api",
+    );
+    expect(commands).toContain(
+      "kubectl --context k3d-kore-local -n secrets-api-proof describe pods -l app.kubernetes.io/name=secrets-api",
+    );
+    expect(commands).toContain(
+      "kubectl --context k3d-kore-local -n secrets-api-proof get events",
+    );
+    expect(
+      commands.some((line) => line.includes("delete deployment secrets-api")),
+    ).toBe(true);
+  });
+});
+
+describe("the report of a failed wait keeps the wait error and holds no secret", () => {
+  test("keeps the error of the wait when a describe read fails, and still runs the cleanup", async () => {
+    const double = clusterDouble({
+      waitFails: "proof-client",
+      diagnosisReadFails: true,
+    });
+    const error = await messageOf(run(double));
+    expect(error).toContain("wait for deployment/proof-client");
+    expect(double.reports.join("\n")).toContain("pod describe failed");
+    expect(
+      commandsOf(double).some((line) =>
+        line.includes("delete deployment proof-client"),
+      ),
+    ).toBe(true);
+    expect(double.removedDirs).toContain(runFolder);
+  });
+
+  test("writes no secret value and no token to the report", async () => {
+    const double = clusterDouble({
+      waitFails: "openbao",
+      leakSecretsInDiagnosis: true,
+    });
+    await expect(run(double)).rejects.toThrow(/wait for deployment\/openbao/);
+    const report = double.reports.join("\n");
+    expect(double.rootToken()).not.toBe("");
+    expect(report).toContain("[redacted]");
+    expect(report).not.toContain(double.rootToken());
+    expect(report).not.toMatch(/eyJ/);
   });
 });

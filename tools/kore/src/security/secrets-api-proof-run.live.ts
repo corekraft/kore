@@ -47,9 +47,8 @@ export interface ProofRunResult {
   checks: ProofCheck[];
 }
 
-function madeUp(label: string): string {
-  return `made-up-${label}-${randomBytes(8).toString("hex")}`;
-}
+const madeUp = (label: string): string =>
+  `made-up-${label}-${randomBytes(8).toString("hex")}`;
 
 async function prove(
   options: ProofRunOptions,
@@ -71,14 +70,17 @@ async function prove(
     ),
   );
   const policy = renderSuborgPolicy(template, proofSuborg);
-  await provision(cluster, names, keys, rootToken, state);
+  const input = { keys, rootToken, report: options.report };
+  const values = [rootToken, seeded, refused, first, second];
+  await provision(cluster, names, { ...input, values }, state);
   await waitForOpenBao(cluster, names, options.report);
   await configureOpenBao(cluster, names, rootToken, seeded, policy);
   await installServer(cluster, names, {
     files: options.files,
     root: options.root,
     runDir,
-    values: [rootToken, seeded, refused, first, second],
+    values,
+    report: options.report,
   });
   const answers = await askServer(cluster, names, keys, rootToken, {
     refused,

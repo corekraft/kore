@@ -16,6 +16,14 @@ import {
   type ProofKeys,
   type ProofNames,
 } from "./secrets-api-proof.js";
+import {
+  buildImage,
+  reportDeploymentDiagnosis,
+  type ProofState,
+} from "./secrets-api-proof-diagnose.live.js";
+
+export { buildImage };
+export type { ProofState };
 import { breakBodyAndList } from "./secrets-api-proof-broken.live.js";
 import {
   namespaceObject,
@@ -40,64 +48,27 @@ import {
   type MadeUpValues,
 } from "./secrets-api-proof-made-up.live.js";
 
-export interface ProofState {
-  namespace: boolean;
-  binding: boolean;
-  hostImage: boolean;
-  nodeImage: boolean;
-}
-
 export interface ServerInstall {
   files: ProofFiles;
   root: string;
   runDir: string;
   values: readonly string[];
+  report?: (line: string) => void;
+}
+
+export interface ProvisionInput {
+  keys: ProofKeys;
+  rootToken: string;
+  report: (line: string) => void;
+  values: readonly string[];
 }
 
 const tokenLifetimeSeconds = 600;
 
-export async function buildImage(
-  cluster: ProofCluster,
-  root: string,
-  names: ProofNames,
-  state: ProofState,
-): Promise<void> {
-  expectOk(
-    await cluster.run(
-      "docker",
-      [
-        "build",
-        "--file",
-        "apps/secrets-api/Dockerfile",
-        "--tag",
-        names.image,
-        ".",
-      ],
-      { cwd: root },
-    ),
-    "docker build of the secrets API image from apps/secrets-api/Dockerfile",
-    `Build the image by hand with docker build --file apps/secrets-api/Dockerfile from ${root}, fix the cause above, then run the proof again.`,
-  );
-  state.hostImage = true;
-  expectOk(
-    await cluster.run("k3d", [
-      "image",
-      "import",
-      names.image,
-      "--cluster",
-      "kore-local",
-    ]),
-    "load the secrets API image into kore-local",
-    `Check that the cluster answers with kubectl --context ${proofContext} cluster-info, then run the proof again.`,
-  );
-  state.nodeImage = true;
-}
-
 export async function provision(
   cluster: ProofCluster,
   names: ProofNames,
-  keys: ProofKeys,
-  rootToken: string,
+  input: ProvisionInput,
   state: ProofState,
 ): Promise<void> {
   expectOk(
@@ -114,8 +85,8 @@ export async function provision(
     apiVersion: "v1",
     kind: "List",
     items: proofManifests(names, {
-      rootToken,
-      jwksDocument: keys.jwks,
+      rootToken: input.rootToken,
+      jwksDocument: input.keys.jwks,
       serveScript,
     }),
   };
@@ -124,19 +95,30 @@ export async function provision(
     "create the proof objects",
     `Read the objects that the proof made with kubectl --context ${proofContext} -n ${names.namespace} get all, fix the cause above, then run the proof again.`,
   );
-  for (const target of ["deployment/openbao", "deployment/proof-client"]) {
-    expectOk(
-      await cluster.kubectl([
-        "-n",
-        names.namespace,
-        "rollout",
-        "status",
-        target,
-        "--timeout=300s",
-      ]),
-      `wait for ${target}`,
-      `Check it with kubectl --context ${proofContext} -n ${names.namespace} describe ${target}, then run the proof again.`,
-    );
+  for (const deployment of ["openbao", "proof-client"]) {
+    const target = `deployment/${deployment}`;
+    const result = await cluster.kubectl([
+      "-n",
+      names.namespace,
+      "rollout",
+      "status",
+      target,
+      "--timeout=300s",
+    ]);
+    if (result.code !== 0) {
+      await reportDeploymentDiagnosis(
+        cluster,
+        names,
+        deployment,
+        input.report,
+        input.values,
+      );
+      expectOk(
+        result,
+        `wait for ${target}`,
+        `Check it with kubectl --context ${proofContext} -n ${names.namespace} describe ${target}, then run the proof again.`,
+      );
+    }
   }
 }
 
@@ -198,6 +180,13 @@ export async function installServer(
   if (result.code === 0) {
     return;
   }
+  await reportDeploymentDiagnosis(
+    cluster,
+    names,
+    "secrets-api",
+    install.report ?? (() => {}),
+    install.values,
+  );
   const state = await cluster.serverState(install.values);
   expectOk(
     {

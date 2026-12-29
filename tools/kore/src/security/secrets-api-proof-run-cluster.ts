@@ -1,5 +1,4 @@
 import type { RunResult, Runner } from "../runtime/index.js";
-import type { ProofFiles } from "./secrets-api-proof-cluster.live.js";
 import { runSecretsApiProof } from "./secrets-api-proof-run.live.js";
 import {
   answer,
@@ -10,12 +9,24 @@ import {
   type Exchange,
   type MadeUpState,
 } from "./secrets-api-proof-run-double.js";
-import { proofPartOfKey, proofPartOfValue } from "./secrets-api-proof.js";
+import {
+  capturedRootToken,
+  diagnosisAnswer,
+  dockerListingAnswer,
+  filesDouble,
+  isForegroundDeploymentDelete,
+  isPodNameRead,
+  namespaceAs,
+  notFound,
+  refusalOf,
+  rolloutFailure,
+  type RunScenarioOptions,
+} from "./secrets-api-proof-run-fake-fixtures.js";
 
 export const root = "/work/kore";
 export const runId = "0123456789ab";
 
-export interface Scenario {
+export interface Scenario extends RunScenarioOptions {
   namespaceExists?: boolean;
   namespaceLabelled?: boolean;
   buildFails?: boolean;
@@ -40,37 +51,8 @@ interface ClusterState {
   madeUp: MadeUpState;
   deleted: Set<string>;
   podRunning: boolean;
-}
-
-function namespaceAs(labelled: boolean): RunResult {
-  const labels = labelled ? { [proofPartOfKey]: proofPartOfValue } : {};
-  const metadata = { name: "secrets-api-proof", labels };
-  return ok(JSON.stringify({ metadata }));
-}
-
-function notFound(what: string): RunResult {
-  return {
-    stdout: "",
-    stderr: `Error from server (NotFound): ${what} not found`,
-    code: 1,
-  };
-}
-
-function groupsOf(token: string): string[] {
-  const payload = token.split(".")[1] ?? "";
-  const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-  return (claims as { groups: string[] }).groups;
-}
-
-function refusalOf(exchange: Exchange): RunResult | undefined {
-  const token = (exchange.headers.Authorization ?? "").replace(/^Bearer /, "");
-  if (token === "") {
-    return answer(401, { error: "No bearer token." });
-  }
-  if (!groupsOf(token).includes("proof-writers")) {
-    return answer(403, { error: "The token belongs to suborg other." });
-  }
-  return undefined;
+  imported: boolean;
+  rootToken: string;
 }
 
 function serverAnswer(
@@ -108,6 +90,7 @@ function runnerDouble(
   calls: Recorded[],
   kubectl: (args: readonly string[], input?: string) => RunResult,
   scenario: Scenario,
+  state: ClusterState,
 ): Runner {
   return {
     async run(command, args, options) {
@@ -118,28 +101,29 @@ function runnerDouble(
       if (command === "docker" && args[0] === "build" && scenario.buildFails) {
         return { stdout: "", stderr: "the build stopped", code: 1 };
       }
+      if (command === "helm" && scenario.waitFails === "secrets-api") {
+        return {
+          stdout: "",
+          stderr:
+            "Error: failed to become ready: deployment secrets-api did not become ready",
+          code: 1,
+        };
+      }
+      if (command === "docker") {
+        const listing = dockerListingAnswer(
+          args,
+          scenario,
+          state.imported,
+          `docker.io/kore-proof/secrets-api:${runId}`,
+        );
+        if (listing !== undefined) {
+          return listing;
+        }
+      }
+      if (command === "k3d" && args[0] === "image" && args[1] === "import") {
+        state.imported = true;
+      }
       return ok();
-    },
-  };
-}
-
-function filesDouble(
-  written: Map<string, string>,
-  removedDirs: string[],
-): ProofFiles {
-  return {
-    async write(path, text) {
-      written.set(path, text);
-    },
-    async read() {
-      return 'path "kore-suborgs/data/proof/*" {}';
-    },
-    async entries() {
-      return [];
-    },
-    async removeFile() {},
-    async removeDir(path) {
-      removedDirs.push(path);
     },
   };
 }
@@ -203,20 +187,24 @@ function namespaceAnswer(verb: string, state: ClusterState): RunResult {
   return ok();
 }
 
-function isForegroundDeploymentDelete(args: readonly string[]): boolean {
-  return (
-    args.includes("delete") &&
-    args.includes("deployment") &&
-    args.includes("--cascade=foreground")
-  );
-}
-
-function isPodNameRead(args: readonly string[]): boolean {
-  return (
-    args.includes("pods") &&
-    args.includes("-o") &&
-    args[args.indexOf("-o") + 1] === "name"
-  );
+function applyKubectlOverrides(
+  args: readonly string[],
+  input: string | undefined,
+  scenario: Scenario,
+  state: ClusterState,
+): RunResult | undefined {
+  const rootToken = capturedRootToken(args[2] ?? "", input);
+  if (rootToken !== undefined) {
+    state.rootToken = rootToken;
+  }
+  if (isForegroundDeploymentDelete(args) && scenario.podStopsOnForeground) {
+    state.podRunning = false;
+  }
+  const rollout = rolloutFailure(args, scenario.waitFails);
+  if (rollout !== undefined) {
+    return rollout;
+  }
+  return diagnosisAnswer(args, scenario, state.rootToken);
 }
 
 function kubectlAnswer(
@@ -225,11 +213,12 @@ function kubectlAnswer(
   scenario: Scenario,
   state: ClusterState,
 ): RunResult {
+  const override = applyKubectlOverrides(args, input, scenario, state);
+  if (override !== undefined) {
+    return override;
+  }
   const verb = args[2] ?? "";
   const resource = args[3] ?? "";
-  if (isForegroundDeploymentDelete(args) && scenario.podStopsOnForeground) {
-    state.podRunning = false;
-  }
   if (args.includes("cat")) {
     return auditText(scenario.auditMissing ?? false);
   }
@@ -268,11 +257,13 @@ export function clusterDouble(scenario: Scenario = {}) {
     deleted: new Set<string>(),
     podRunning:
       scenario.podSurvives === true || scenario.podStopsOnForeground === true,
+    imported: false,
+    rootToken: "",
   };
   const kubectl = (args: readonly string[], input?: string) =>
     kubectlAnswer(args, input, scenario, state);
   return {
-    runner: runnerDouble(calls, kubectl, scenario),
+    runner: runnerDouble(calls, kubectl, scenario, state),
     files: filesDouble(written, removedDirs),
     calls,
     written,
@@ -281,6 +272,7 @@ export function clusterDouble(scenario: Scenario = {}) {
     reports,
     namespaceExists: () => state.namespace,
     seeded: () => state.seeded,
+    rootToken: () => state.rootToken,
   };
 }
 

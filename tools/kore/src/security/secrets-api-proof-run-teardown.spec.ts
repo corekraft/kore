@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { RunResult, Runner } from "../runtime/index.js";
 import type { ProofFiles } from "./secrets-api-proof-cluster.live.js";
+import { openBaoImage } from "./secrets-api-proof.js";
 import { runSecretsApiProof } from "./secrets-api-proof-run.live.js";
 
 const root = "/work/kore";
@@ -13,9 +14,23 @@ function ok(): RunResult {
 function raceDouble() {
   const calls: string[] = [];
   let unlabelledNamespace = false;
+  let imported = false;
   const runner: Runner = {
     async run(command, args, options) {
       calls.push([command, ...args].join(" "));
+      if (command === "k3d") {
+        imported = true;
+        return ok();
+      }
+      if (command === "docker") {
+        return {
+          stdout: imported
+            ? `${openBaoImage}\ndocker.io/kore-proof/secrets-api:${runId}\n`
+            : `${openBaoImage}\n`,
+          stderr: "",
+          code: 0,
+        };
+      }
       if (command !== "kubectl") {
         return ok();
       }
