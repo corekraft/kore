@@ -34,36 +34,17 @@ type Task = {
   failed_when?: unknown;
   check_mode?: unknown;
   "ansible.builtin.command"?: { argv?: string[] };
-  "ansible.builtin.get_url"?: {
-    url?: string;
-    dest?: string;
-    checksum?: string;
-  };
+  "ansible.builtin.get_url"?: { url?: string; dest?: string; checksum?: string };
   "ansible.builtin.file"?: {
-    path?: string;
-    src?: string;
-    dest?: string;
-    state?: string;
-    force?: boolean;
-    follow?: boolean;
-    owner?: string;
-    group?: string;
-    mode?: string;
+    path?: string; src?: string; dest?: string; state?: string;
+    force?: boolean; follow?: boolean; owner?: string; group?: string; mode?: string;
   };
   "ansible.builtin.unarchive"?: {
-    src?: string;
-    dest?: string;
-    remote_src?: boolean;
-    extra_opts?: string[];
-    owner?: string;
-    group?: string;
+    src?: string; dest?: string; remote_src?: boolean; extra_opts?: string[];
+    owner?: string; group?: string;
   };
   "ansible.builtin.copy"?: {
-    dest?: string;
-    content?: string;
-    owner?: string;
-    group?: string;
-    mode?: string;
+    dest?: string; content?: string; owner?: string; group?: string; mode?: string;
   };
 };
 
@@ -262,7 +243,6 @@ test("the download, unpack, marker and symlink steps skip when the installed t3 
   const tasks = await readTasks();
   for (const name of [
     "Download the pinned t3",
-    "Create the agent's t3 directory",
     "Create the t3 runtime versions directory",
     "Unpack the pinned t3 into its runtime version directory",
     "Write the t3 install-complete marker",
@@ -292,6 +272,18 @@ test("the service step still runs on retry when the installed version matches", 
     false,
     "the service step runs even when the installed version matches, so a retry repairs the unit",
   );
+});
+
+test("the agent's t3 directory is 0700 and the flag enforces it even when the pinned version matches", async () => {
+  const directory = taskNamed(await readTasks(), "Create the agent's t3 directory");
+  const file = directory["ansible.builtin.file"];
+  assert.equal(file?.path, "/home/{{ agents_user }}/.t3");
+  assert.equal(file?.state, "directory");
+  assert.equal(file?.owner, "{{ agents_user }}");
+  assert.equal(file?.group, "{{ agents_user }}");
+  assert.equal(file?.mode, "0700");
+  assert.deepEqual(whenOf(directory), [flagWhen]);
+  assert.equal(whenOf(directory).includes(skipWhen), false);
 });
 
 test("t3 is installed after the agent's local bin directory exists", async () => {

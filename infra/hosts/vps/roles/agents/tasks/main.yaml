@@ -253,9 +253,8 @@
     state: directory
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
-  when:
-    - agents_t3_enabled | bool
-    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
+    mode: "0700"
+  when: agents_t3_enabled | bool
 
 - name: Create the t3 runtime versions directory
   ansible.builtin.file:
