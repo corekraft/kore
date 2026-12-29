@@ -133,11 +133,21 @@ class QueuesContractTest {
     }
 
     @Test
-    fun `answers GET queues and PUT queues with the queue of the product`() {
-        assertThat(responseRef("get", "/queues/{product}", "200")).isEqualTo("#/components/schemas/Queue")
+    fun `answers GET queues with the queue of the product and its missing labels`() {
+        assertThat(responseRef("get", "/queues/{product}", "200")).isEqualTo("#/components/schemas/QueueRead")
+        assertThat(dig("components", "schemas", "QueueRead", "required").asList())
+            .containsExactlyInAnyOrder("product", "leaves", "version", "missingLabels")
+        val version = dig("components", "schemas", "QueueRead", "properties", "version").asMap()
+        assertThat(version["type"]).isEqualTo("integer")
+        assertThat(version["minimum"]).isEqualTo(0)
+    }
+
+    @Test
+    fun `answers PUT queues with the stored order of the product`() {
         assertThat(responseRef("put", "/queues/{product}", "200")).isEqualTo("#/components/schemas/Queue")
         assertThat(dig("components", "schemas", "Queue", "required").asList())
-            .containsExactlyInAnyOrder("product", "leaves", "version", "missingLabels")
+            .containsExactlyInAnyOrder("product", "leaves", "version")
+        assertThat(dig("components", "schemas", "Queue", "properties").asMap()).doesNotContainKey("missingLabels")
         val version = dig("components", "schemas", "Queue", "properties", "version").asMap()
         assertThat(version["type"]).isEqualTo("integer")
         assertThat(version["minimum"]).isEqualTo(0)
@@ -145,7 +155,7 @@ class QueuesContractTest {
 
     @Test
     fun `names the missing labels of each open leaf after the leaves`() {
-        val list = dig("components", "schemas", "Queue", "properties", "missingLabels").asMap()
+        val list = dig("components", "schemas", "QueueRead", "properties", "missingLabels").asMap()
         assertThat(list["type"]).isEqualTo("array")
         assertThat(list["items"].asMap()["\$ref"]).isEqualTo("#/components/schemas/MissingLabel")
         assertThat(dig("components", "schemas", "MissingLabel", "required").asList())

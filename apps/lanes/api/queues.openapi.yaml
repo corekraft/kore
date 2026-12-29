@@ -24,7 +24,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Queue'
+                $ref: '#/components/schemas/QueueRead'
         '401':
           description: The caller sent no valid token. The server returns the code unauthorized.
           content:
@@ -265,6 +265,26 @@ components:
         endReason:
           $ref: '#/components/schemas/EndReason'
     Queue:
+      type: object
+      required:
+        - product
+        - leaves
+        - version
+      properties:
+        product:
+          type: string
+          description: The slug of the product.
+        leaves:
+          type: array
+          description: The numbers of the leaf issues, first to last.
+          items:
+            type: integer
+            minimum: 1
+        version:
+          type: integer
+          minimum: 0
+          description: The current version of the product's queue. Send this version in the body of PUT /queues/{product}. It is 0 for a product with no stored order, and it grows by 1 with each stored order.
+    QueueRead:
       type: object
       required:
         - product
