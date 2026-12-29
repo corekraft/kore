@@ -78,7 +78,15 @@ export { pruneBackups } from "./backup-prune.js";
 export type { PruneOptions, PruneReport } from "./backup-prune.js";
 export { s3ObjectAdmin } from "./backup-s3-admin.js";
 export type { ObjectAdmin } from "./backup-s3-admin.js";
-export type { S3Credentials, S3Target } from "./backup-s3.js";
+export type { ObjectStore, S3Credentials, S3Target } from "./backup-s3.js";
+export {
+  runOpenBaoSnapshot,
+  openbaoClient,
+  type OpenBaoClient,
+  type OpenBaoSnapshotDeps,
+  type OpenBaoSnapshotJob,
+  type OpenBaoSnapshotOutcome,
+} from "./backup-openbao.js";
 export { ObjectExistsError, s3ObjectStore } from "./backup-s3.js";
 export { encryptDump } from "./backup-tools.js";
 export { exportRecipients } from "./export-recipient.js";

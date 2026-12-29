@@ -76,6 +76,7 @@
       "signin-test-user-proof": false,
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
+      "image-digest-check": false,
       "agent-substrate": false,
       "agent-runtime-owner-client": false,
       "database-backups": false,
@@ -148,8 +149,8 @@
       "postgresql-image-mirror": true,
       "overlay-mirror-values": true,
       "overlay-real-domain": false,
-      "overlay-real-domain-prod": true,
-      "t3-code": false
+      "t3-code": false,
+      "overlay-real-domain-prod": true
     },
   "backup":
     {
