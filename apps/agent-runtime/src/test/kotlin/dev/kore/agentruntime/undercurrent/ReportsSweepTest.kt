@@ -14,6 +14,7 @@ import dev.kore.agentruntime.work.TicketSource
 import dev.kore.agentruntime.work.TicketSources
 import dev.kore.agentruntime.work.WorkRelay
 import java.io.ByteArrayOutputStream
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
@@ -21,6 +22,7 @@ import java.time.ZoneOffset
 import java.util.concurrent.Executor
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -52,6 +54,19 @@ class ReportsSweepTest {
         override fun start(sandbox: String, ticket: String, archive: ByteArray, run: Int): RelayState = state
 
         override fun read(sandbox: String, run: Int): RelayState? = state
+
+        override fun close(sandbox: String, run: Int) {}
+    }
+
+    private class ReadingRelay : WorkRelay {
+        var reads = 0
+
+        override fun start(sandbox: String, ticket: String, archive: ByteArray, run: Int): RelayState = RelayState.Working
+
+        override fun read(sandbox: String, run: Int): RelayState? {
+            reads += 1
+            return RelayState.Ended(listOf(WrittenFile("docs/note.md", "100644", "hello".toByteArray())))
+        }
 
         override fun close(sandbox: String, run: Int) {}
     }
@@ -152,6 +167,31 @@ class ReportsSweepTest {
         assertEquals("sbx-1", report.sandbox)
         assertEquals(ReportState.WAITING, report.state)
         assertEquals("https://github.com/corekraft/kore/issues/9381", report.workLink)
+    }
+
+    @Test
+    fun `a sweep with the reports flag off reads no relay and leaves the work record unchanged`() {
+        val id = "sbx-1"
+        val service = SandboxService(
+            FakeSandboxCluster(),
+            settings,
+            clock,
+            object : SandboxIds {
+                override fun next(): String = id
+            },
+        )
+        service.start(SandboxRequest("factory", "a6", "agent-runtime", "9381", "session-1", false))
+        val relay = ReadingRelay()
+        val work = StoredTicketWork(volume, sources, relay) { _, _ -> }
+        work.call(id, 1234)
+        val record = volume.resolve("work/$id/work.json")
+        val before = Files.readAllBytes(record)
+        val reports = SandboxReports(FakeReportRoute(), FlagSource { _, _ -> false }, clock, Executor { it.run() }, RecordingReportLog())
+
+        ExpirySweeper(service, settings, clock, reports, work).sweep()
+
+        assertEquals(0, relay.reads)
+        assertArrayEquals(before, Files.readAllBytes(record))
     }
 
     @Test

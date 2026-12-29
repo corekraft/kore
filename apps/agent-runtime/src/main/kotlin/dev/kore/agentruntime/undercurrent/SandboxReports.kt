@@ -24,12 +24,15 @@ class SandboxReports(
     private val ended = HashSet<String>()
     private val refusals = HashSet<Pair<String, String>>()
 
-    fun sandboxChanged(record: SandboxRecord, stored: WorkStatus? = null) {
+    fun sandboxChanged(record: SandboxRecord, stored: WorkStatus? = null) = sandboxChanged(record) { stored }
+
+    fun sandboxChanged(record: SandboxRecord, stored: () -> WorkStatus?) {
         if (!flags.isOn(SANDBOX_REPORTS, record.spec.suborg)) return
+        val work = stored()
         val state = synchronized(this) {
-            if (stored != null) {
-                works[record.spec.id] = stored.state
-                tickets[record.spec.id] = stored.ticket
+            if (work != null) {
+                works[record.spec.id] = work.state
+                tickets[record.spec.id] = work.ticket
             }
             reportStateOf(record.state, record.runState, works[record.spec.id])
         } ?: return
