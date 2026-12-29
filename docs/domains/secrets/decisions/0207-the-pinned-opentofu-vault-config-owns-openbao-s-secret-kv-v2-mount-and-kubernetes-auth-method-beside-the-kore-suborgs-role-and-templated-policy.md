@@ -89,22 +89,24 @@ The backup job signs the SHA-256 digest of each database dump with a key that th
 
 ### Decision
 
-- While the flag `database-backups` is true, the stack holds five signing objects:
-  - the transit mount `kore-backup-signing`;
-  - its one key `backup-dump`, of type ecdsa-p256, never exported, with no plaintext backup and no deletion;
-  - the policy `kore-backup-dump-signing`, which grants `update` on the `sha2-256` sign path of that key and on no other path;
-  - the role `kore-backup-dump-signing` on the Kubernetes auth mount, which binds only the service account `kore-backup-daily` in the namespace `kore-backup`, with the audience `openbao-backup-sign`;
-  - the output `dump_signing_public_keys`, which lists the public key of every key version, sorted. It holds no secret.
-- The signing mount and its key carry `prevent_destroy`. A plan that turns the flag from true to false fails before any write. The operator keeps the flag true. Retiring the key is a separate decision, and a flag change does not make it.
+- While the flag `database-backups` is true, the stack holds the policy `kore-backup-dump-signing` and the role `kore-backup-dump-signing` on the Kubernetes auth mount. The policy grants `update` on the `sha2-256` sign path of the key and on no other path. The role binds only the service account `kore-backup-daily` in the namespace `kore-backup`, with the audience `openbao-backup-sign`.
+- While the flag `database-backups` is true or the variable `dump_signing_key_retained` is true, the stack holds the transit mount `kore-backup-signing` and its one key `backup-dump`, of type ecdsa-p256, never exported, with no plaintext backup and no deletion.
+- The output `dump_signing_public_keys` follows the key, not the flag. It lists the public key of every key version, sorted, and holds no secret. It is non-empty while the store holds the key and empty while neither the flag nor the variable is true.
+- The signing mount and its key carry `prevent_destroy`. The variable `dump_signing_key_retained` defaults to false. An operator sets it true only on a store that already holds the mount and the key, in the same change that turns the flag false.
+- With the flag false and the variable true, the plan removes the signing policy and the signing role only. The backup job then has no access. The mount, the key and the output stay.
+- With the flag false and the variable false, a plan on a store that holds the key fails before any write.
+- Retiring the key is a separate decision. Neither the flag nor the variable makes it.
 
 ### Reason
 
-A restore accepts a signature that one listed key verifies, and git holds that list. A key that a flag change could delete would take every signed dump with it. Protecting the mount and the key keeps that from happening, and the output lets git hold the public keys, which are not secrets.
+A restore accepts a signature that one listed key verifies, and git holds that list. A key that a flag change could delete would take every signed dump with it. The mount and the key therefore stay when the flag goes off, and the variable keeps them. The flag off removes the access of the backup job, which the earlier design could not do. The output lets git hold the public keys, which are not secrets.
 
 ### Price
 
-A stack that is turned off cannot retire the key. The retirement needs its own decision, and it is not part of this stack.
+A store that holds the key cannot retire it through this stack. The retirement needs its own decision. The operator also sets the variable in the same change as the flag, so the two variables must be read together.
 
 ### Checked and not checked
 
-The offline tests render the objects. On 2026-12-29 a throwaway OpenBao container of the pinned image `quay.io/openbao/openbao:2.7.3`, at its pinned digest, held the signing objects. With the flag on, an apply created them and a second plan showed no change. With the flag off, a plan and an apply were both refused before any write, and the role, the policy, the mount and the key stayed. The store refused the delete of the key, because its `deletion_allowed` is false. The plan named the signing mount, not the key, so the key's own `prevent_destroy` was not reached in that run. The container was not a cluster, and no check ran against kore-nonprod.
+The offline tests render the objects. On 2026-12-29 a throwaway OpenBao container of the pinned image `quay.io/openbao/openbao:2.7.3`, at its pinned digest, held the signing objects. That run was made before the second variable existed. With the flag on, an apply created them and a second plan showed no change. With the flag off, a plan and an apply were both refused before any write, and the role, the policy, the mount and the key stayed. The store refused the delete of the key, because its `deletion_allowed` is false. The plan named the signing mount, not the key, so the key's own `prevent_destroy` was not reached in that run. The container was not a cluster, and no check ran against kore-nonprod. That run covers the path of the flag off with the second variable off.
+
+The path with the second variable on is proved only against the fake OpenBao on 127.0.0.1, by the spec `openbao-vault-stack-signing.spec.ts`. It applies with the flag on, and then plans the flag off with the variable on: the plan deletes the signing policy and the signing role, and no delete of the mount or the key. It also plans the flag off with the variable off on that state: the plan fails with `prevent_destroy`, and it writes nothing. The fake server answers the transit key routes that the stack uses. It does not prove the store's own answers, and it does not prove the key-delete refusal of the store. Nothing was proved against a cluster.

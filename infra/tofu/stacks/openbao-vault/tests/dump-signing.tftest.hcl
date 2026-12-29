@@ -117,3 +117,46 @@ run "database_backups_on_outputs_every_public_key_sorted_whatever_the_provider_o
     error_message = "With database-backups on, the stack must output the public key of every key version of backup-dump as a list sorted by text, with no version number, so that git can hold all of them."
   }
 }
+
+run "retained_key_with_flag_off_holds_mount_and_key_but_no_role_or_policy" {
+  command = plan
+
+  variables {
+    database_backups          = false
+    dump_signing_key_retained = true
+  }
+
+  assert {
+    condition     = length(vault_mount.dump_signing) == 1 && length(vault_transit_secret_backend_key.dump_signing) == 1
+    error_message = "With dump_signing_key_retained on, the stack must hold the signing mount and its key while database-backups is off."
+  }
+
+  assert {
+    condition     = length(vault_policy.dump_signing) == 0 && length(vault_kubernetes_auth_backend_role.dump_signing) == 0
+    error_message = "With database-backups off, the stack must hold no signing policy and no signing role, whether or not the key is retained."
+  }
+}
+
+run "retained_key_with_flag_off_outputs_every_public_key_sorted" {
+  command = plan
+
+  variables {
+    database_backups          = false
+    dump_signing_key_retained = true
+  }
+
+  override_resource {
+    target = vault_transit_secret_backend_key.dump_signing[0]
+    values = {
+      keys = [
+        { public_key = "example-public-key-of-version-2" },
+        { public_key = "example-public-key-of-version-1" },
+      ]
+    }
+  }
+
+  assert {
+    condition     = output.dump_signing_public_keys == tolist(["example-public-key-of-version-1", "example-public-key-of-version-2"])
+    error_message = "With dump_signing_key_retained on and database-backups off, the stack must still output every public key of backup-dump, sorted, because the output follows the key."
+  }
+}

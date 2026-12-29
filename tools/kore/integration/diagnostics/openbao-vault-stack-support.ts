@@ -10,6 +10,7 @@ export interface FakeState {
   authConfig: Map<string, Json>;
   policies: Map<string, unknown>;
   roles: Map<string, Json>;
+  transitKeys: Map<string, Json>;
 }
 
 export interface Reply {
@@ -123,6 +124,7 @@ const routes: Route[] = [
       }
       return withData({
         type: entry.type,
+        description: entry.description ?? "",
         options: entry.options ?? {},
         config: {},
       });
@@ -197,6 +199,61 @@ const routes: Route[] = [
       return withData(entry);
     },
   },
+  {
+    method: "POST",
+    pattern: /^([^/]+)\/keys\/([^/]+)$/,
+    handle: (state, json, match) => {
+      const name = match[2] ?? "";
+      state.transitKeys.set(`${match[1]}/keys/${name}`, {
+        ...json,
+        name,
+        deletion_allowed: false,
+        derived: false,
+        convergent_encryption: false,
+        min_available_version: 0,
+        min_decryption_version: 1,
+        min_encryption_version: 0,
+        latest_version: 1,
+        auto_rotate_period: 0,
+        key_size: 0,
+        supports_encryption: false,
+        supports_decryption: false,
+        supports_signing: true,
+        supports_derivation: false,
+        keys: {
+          "1": {
+            name,
+            public_key: `example-public-key-of-${name}-version-1`,
+          },
+        },
+      });
+      return written();
+    },
+  },
+  {
+    method: "POST",
+    pattern: /^([^/]+)\/keys\/([^/]+)\/config$/,
+    handle: (state, json, match) => {
+      const key = `${match[1]}/keys/${match[2]}`;
+      const entry = state.transitKeys.get(key);
+      if (!entry) {
+        return notFound();
+      }
+      state.transitKeys.set(key, { ...entry, ...json });
+      return written();
+    },
+  },
+  {
+    method: "GET",
+    pattern: /^([^/]+)\/keys\/([^/]+)$/,
+    handle: (state, _json, match) => {
+      const entry = state.transitKeys.get(`${match[1]}/keys/${match[2]}`);
+      if (!entry) {
+        return notFound();
+      }
+      return withData(entry);
+    },
+  },
 ];
 
 export function route(
@@ -226,6 +283,7 @@ export function initialState(name: string): FakeState {
     authConfig: new Map(),
     policies: new Map(),
     roles: new Map(),
+    transitKeys: new Map(),
   };
 }
 

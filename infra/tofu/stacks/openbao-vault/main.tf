@@ -11,6 +11,7 @@ locals {
   snapshot_service_account  = "kore-backup-openbao-snapshot"
   dump_signing_namespace    = "kore-backup"
   dump_signing_service      = "kore-backup-daily"
+  dump_signing_key_held     = var.database_backups || var.dump_signing_key_retained
 }
 
 ephemeral "vault_generic_secret" "target" {
@@ -116,7 +117,7 @@ resource "vault_kubernetes_auth_backend_role" "openbao_snapshot" {
 }
 
 resource "vault_mount" "dump_signing" {
-  count       = var.database_backups ? 1 : 0
+  count       = local.dump_signing_key_held ? 1 : 0
   path        = "kore-backup-signing"
   type        = "transit"
   description = "Signs the SHA-256 digest of each database dump for the backup job. Its one key never leaves the store."
@@ -128,7 +129,7 @@ resource "vault_mount" "dump_signing" {
 }
 
 resource "vault_transit_secret_backend_key" "dump_signing" {
-  count                  = var.database_backups ? 1 : 0
+  count                  = local.dump_signing_key_held ? 1 : 0
   backend                = vault_mount.dump_signing[0].path
   name                   = "backup-dump"
   type                   = "ecdsa-p256"
