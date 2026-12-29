@@ -100,12 +100,13 @@ This refinement adds objects to the stack for the sign-in test user. It does not
 The sign-in test job writes the sign-in test password straight into the store, not through the secrets API. The check on a first value sits in the secrets API, so this write skips that check. The write is a recorded exception to [Application secrets never enter git, not even encrypted](0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md). Until the store runs in an environment, the Kubernetes Secret of today is also a recorded exception to [Secrets live only in the store](../../../principles/platform/secrets-live-in-the-store.md).
 The readers of the Kubernetes Secret `signin-test-password` are a cluster administrator, root on a node, the ServiceAccount `signin-test-job` and `provider-keycloak`. The chart takes the password of its User from this Secret. Each service account that can read all Secrets of the cluster is also a reader; [The backup write key is a recorded exception to secrets living only in the store](../../data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md) lists them. An identity that can create a pod in the namespace `kore-signin-test` can also read the Secret. Each run of the job makes a new value, and the job or the sweeper deletes the Secret.
 
-The exception has four limits:
+The exception has five limits:
 
 - (a) One path and one value. The job makes the value itself, at the path `secret/data/kore-signin-test/signin-test-password`. It is for one test person, for at most 30 minutes.
 - (b) No person and no other service writes to that path. The stack's policies grant no other caller a write there. `kore-signin-test-job` is the job's own policy and creates, updates and reads the path. `kore-signin-test-sweeper` deletes the path's metadata and writes no value. `kore-suborgs` reads only below `kore-suborgs/`. `secrets-api-<suborg>` writes only below `kore-suborgs/`, and a suborg name may not start with `kore-`. `kore-openbao-snapshot` reads only the raft snapshot. The operator token that applies the stack can still write this path. No policy of the stack can stop that.
 - (c) Until the backup proof stands, as [restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md) requires, the value begins with `made-up-`. A test of the job proves it.
 - (d) The job keeps the Kubernetes Secret `signin-test-password` of today until the store runs in that environment.
+- (e) The exception holds only on `kore-local` and `kore-nonprod`, never on `kore-prod`. The stack takes only these two cluster names.
 
 Limits (c) and (d) are later work in the chart. This record changes no chart.
 
