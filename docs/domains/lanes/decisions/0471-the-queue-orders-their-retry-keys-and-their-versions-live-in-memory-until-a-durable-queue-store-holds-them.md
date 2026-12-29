@@ -1,7 +1,7 @@
 ---
 status: accepted
 scope: domain
-summary: The queue orders of Lanes, their retry keys and their versions live in memory. The flag lanes-weights stays off until a durable queue store holds them.
+summary: The queue orders of Lanes, their retry keys and their versions live in memory. The flag lanes-weights stays off until a durable queue store holds them, except a measured run in a throwaway namespace of kore-local, whose log says that a restart drops the orders, the weight keys and the versions.
 date: 2026-12-29
 last-verified: 2026-12-29
 ---
@@ -26,11 +26,9 @@ order.
   in a throwaway namespace of kore-local, until a durable queue store holds the
   queue orders, their retry keys and their versions. The reason is the measured
   run on kore-local of 12-30, before the durable store lands. The flag stays off
-  on main and in every other environment.
+  on main and in every other environment. The log of that run says that a
+  restart drops the orders, the weight keys and the versions.
 - This record is the limit that the activation criteria of lanes-weights name.
-- A measured run in a throwaway namespace of kore-local may give its own pod
-  lanes-weights on; its log says that a restart drops the orders. The log also
-  says that a restart drops the weight keys and versions.
 - This record also refines [A late weight call is refused by its key and version, and both last until a restart](0407-a-late-weight-call-is-refused-by-its-key-and-version-and-both-last-until-a-restart.md).
 - This record also refines [Lanes streams events as server-sent events that resume by Last-Event-ID, and keeps them in memory until the database of Lanes lands](0451-lanes-streams-events-as-server-sent-events-that-resume-by-last-event-id-and-keeps-them-in-memory-until-the-database-of-lanes-lands.md).
 
