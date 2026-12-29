@@ -2,6 +2,7 @@ import { featureEnabled, type Environment } from "../config/index.js";
 import { MANIFEST_SUFFIX, sha256 } from "./export-manifest.js";
 import { LEDGER_PREFIX } from "./backup-layout.js";
 import type { BackupManifest } from "./backup-manifest.js";
+import type { OpenBaoSnapshotManifest } from "./backup-openbao-manifest.js";
 import type {
   DrillEvidenceRecord,
   DrillEvidenceReader,
@@ -142,5 +143,19 @@ export function freshnessRecordOf(
       record.database,
       new Date(manifest.createdAt),
     ),
+  };
+}
+
+export function openbaoSnapshotRecordOf(
+  manifest: OpenBaoSnapshotManifest,
+  body: Buffer,
+): FreshnessRecord {
+  return {
+    database: manifest.contents.cluster,
+    manifestDigest: manifest.artifact.sha256,
+    sizeBytes: manifest.artifact.bytes,
+    time: manifest.createdAt,
+    uploadDigest: sha256(body),
+    uploadSizeBytes: body.byteLength,
   };
 }

@@ -80,6 +80,7 @@ function runFilter(event: string, head = "", from = ""): Jobs {
     env: {
       ...gitEnv,
       EVENT_NAME: event,
+      RANGE: event === "pull_request" ? "true" : "false",
       BASE_SHA: from,
       HEAD_SHA: head,
       GITHUB_OUTPUT: output,

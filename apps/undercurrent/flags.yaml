@@ -206,6 +206,18 @@
       }
     },
     {
+      "name": "undercurrent.cockpit-platform-cards",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows a platform card that no plan names, with the feature of the card set to off"],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "undercurrent.liveness-route",
       "default": false,
       "owner": "undercurrent-lead",
@@ -274,6 +286,30 @@
       "rollout": {
         "kind": "flag",
         "criteria": ["a live run on kore-nonprod answers 202 to one subject report that the registration route stores"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-lane-subjects",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows one lane row for each product that a registration push of Lanes stored, with its stations and its ticket"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-sandboxes",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows one sandbox row for each agent sandbox that a registration push of agent-runtime stored, with its lane, its ticket and its state"],
         "soakHours": 24
       }
     }

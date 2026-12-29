@@ -16,6 +16,7 @@ import {
 } from "./cloudflare-token.js";
 import { openBaoSecretStore } from "./secrets-openbao-store.js";
 import { CheckAndSetRefused, TOKEN_SERVICE } from "./secrets-token-request.js";
+import { madeUpChartValues } from "./secrets-made-up-chart-values.js";
 
 vi.mock("./local-ca-trust.js");
 vi.mock("./secrets.js");
@@ -41,11 +42,14 @@ test("the security barrel exposes exactly the entry points that this spec lists"
     "ensureLocalCaTrust",
     "handleSecretsRequest",
     "installLocalTrust",
+    "keycloakTokenVerifier",
     "ledgerCopyCredentials",
     "loadLocalCa",
+    "madeUpChartValues",
     "openBaoSecretStore",
     "parseSmtpCredentials",
     "removeLocalTrustArtifacts",
+    "secretsServerSettings",
     "syncLocalSecrets",
     "trustIssuer",
     "writeBackupWriteCredential",
@@ -57,6 +61,7 @@ test("the security barrel exposes exactly the entry points that this spec lists"
   expect(security.parseSmtpCredentials).toBe(parseSmtpCredentials);
   expect(security.ensureLocalCaTrust).toBe(ensureLocalCaTrust);
   expect(security.loadLocalCa).toBe(loadLocalCa);
+  expect(security.madeUpChartValues).toBe(madeUpChartValues);
   expect(security.syncLocalSecrets).toBe(syncLocalSecrets);
   expect(security.ensureGatewayNamespace).toBe(ensureGatewayNamespace);
   expect(security.installLocalTrust).toBe(installLocalTrust);

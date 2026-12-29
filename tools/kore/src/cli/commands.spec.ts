@@ -55,6 +55,7 @@ test("the command table names every command, in dispatch order", () => {
     "service",
     "ticket-result",
     "ticket-work",
+    "consent-stop",
     "ticket-work-close",
   ]);
 });
@@ -92,6 +93,7 @@ test("each command's mutating actions are exactly the actions that change its en
     service: [],
     "ticket-result": [],
     "ticket-work": [],
+    "consent-stop": [],
     "ticket-work-close": [],
   });
 });

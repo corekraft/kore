@@ -7,11 +7,11 @@ import { findRoot } from "../../src/config/index.js";
 const root = await findRoot();
 const stackDirectory = join(root, "infra/tofu/stacks/backup-bucket");
 const day = 86_400;
-const keptDailyBackups = 14;
 const buckets = [
-  { label: "backups", name: "kore-backups" },
-  { label: "stage_ledger", name: "kore-stage-ledger" },
-  { label: "flagger_backups", name: "kore-flagger-backups" },
+  { label: "backups", name: "kore-backups", copies: 14 },
+  { label: "nonprod_backups", name: "kore-backups-nonprod", copies: 3 },
+  { label: "stage_ledger", name: "kore-stage-ledger", copies: 14 },
+  { label: "flagger_backups", name: "kore-flagger-backups", copies: 14 },
 ];
 
 interface Block {
@@ -107,7 +107,7 @@ test("the stack declares only the account id as a run-time value, with no defaul
   }
 });
 
-test("the stack declares exactly three buckets, the database backups, the stage-ledger copy and the Flagger backups, and no other", async () => {
+test("the stack declares exactly four buckets, the database backups, the nonprod database backups, the stage-ledger copy and the Flagger backups, and no other", async () => {
   const names = (await resources("cloudflare_r2_bucket")).map((block) =>
     attribute(block.body, "name"),
   );
@@ -161,22 +161,19 @@ test.each(buckets)(
 );
 
 test.each(buckets)(
-  "every object in the $name bucket is locked by age for all but the last of its fourteen days, so no key can delete or overwrite a newer copy",
-  async ({ label }) => {
+  "every object in the $name bucket is locked by age for all but the last of its $copies days, so no key can delete or overwrite a newer copy",
+  async ({ label, copies }) => {
     const lock = await named("cloudflare_r2_bucket_lock", label);
     assert.equal(attribute(lock.body, "enabled"), "true");
     assert.equal(attribute(lock.body, "prefix"), '""');
     assert.equal(attribute(lock.body, "type"), '"Age"');
-    assert.equal(
-      seconds(lock.body, "max_age_seconds"),
-      (keptDailyBackups - 1) * day,
-    );
+    assert.equal(seconds(lock.body, "max_age_seconds"), (copies - 1) * day);
   },
 );
 
 test.each(buckets)(
-  "the lifecycle deletes each object in the $name bucket after fourteen days, once its lock has ended, and aborts stale multipart uploads",
-  async ({ label }) => {
+  "the lifecycle deletes each object in the $name bucket after its $copies days, once its lock has ended, and aborts stale multipart uploads",
+  async ({ label, copies }) => {
     const lock = await named("cloudflare_r2_bucket_lock", label);
     const lifecycle = await named("cloudflare_r2_bucket_lifecycle", label);
     const deletion =
@@ -184,7 +181,7 @@ test.each(buckets)(
         lifecycle.body,
       )?.[1];
     assert.ok(deletion, "a delete_objects_transition with an age");
-    assert.equal(Number(deletion), keptDailyBackups * day);
+    assert.equal(Number(deletion), copies * day);
     assert.ok(
       Number(deletion) > seconds(lock.body, "max_age_seconds"),
       "the deletion age must be longer than the lock age",

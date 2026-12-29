@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { freshnessOf, isPageGrey } from './freshness';
+import { freshnessOf, isLaneSubjectGrey, isPageGrey } from './freshness';
 
 const NOW = new Date('2026-12-16T09:00:00Z');
 
@@ -38,4 +38,9 @@ test('a snapshot observed more than thirty minutes ago turns the page grey', () 
 
 test('a snapshot with no observed time turns the page grey, since no colour comes from absent data', () => {
   expect(isPageGrey(null, NOW)).toBe(true);
+});
+
+test('a lane subject is not grey at eighty-nine minutes without a report, and is grey at ninety', () => {
+  expect(isLaneSubjectGrey(minutesBefore(89), NOW)).toBe(false);
+  expect(isLaneSubjectGrey(minutesBefore(90), NOW)).toBe(true);
 });

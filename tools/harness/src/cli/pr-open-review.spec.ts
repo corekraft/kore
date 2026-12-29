@@ -1,17 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  environments,
-  FlagError,
-  readOverlay,
-  type Overlay,
-} from "../flag/index.js";
+import { environments, FlagError, readOverlay } from "../flag/index.js";
+import type { CommandContext } from "../runtime/index.js";
 import { localFlagOn, startReviewAtOpen } from "./pr-open-review.js";
 import { fixture, URL } from "./pr-open-support.js";
 
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
-  environments: vi.fn<() => Promise<string[]>>(),
-  readOverlay: vi.fn<() => Promise<Overlay>>(),
+  environments: vi.fn<typeof environments>(),
+  readOverlay: vi.fn<typeof readOverlay>(),
 }));
 
 function flag(on: boolean | undefined) {
@@ -22,6 +18,16 @@ function flag(on: boolean | undefined) {
     text: "",
     features: on === undefined ? {} : { "review-at-open": on },
   });
+}
+
+function flagPerRoot(onByRoot: Record<string, boolean>) {
+  vi.mocked(environments).mockResolvedValue(["local"]);
+  vi.mocked(readOverlay).mockImplementation(async (_fs, root) => ({
+    environment: "local",
+    path: "infra/environments/local/environment.yaml",
+    text: "",
+    features: { "review-at-open": onByRoot[root] === true },
+  }));
 }
 
 beforeEach(() => {
@@ -35,6 +41,60 @@ describe("pr open starts the principles review for the PR it just opened when re
     const f = fixture({});
     f.run.mockResolvedValue({ code: 0, stdout: "", stderr: "" });
     expect(await startReviewAtOpen(f.context, URL)).toBeUndefined();
+    expect(f.run).toHaveBeenCalledExactlyOnceWith(
+      "sh",
+      [
+        "-c",
+        "mkdir -p .kore/state && exec node skills/bin/harness.mjs review run 9 >> .kore/state/review-at-open-9.log 2>&1",
+      ],
+      { cwd: "/repo", detached: true },
+    );
+  });
+});
+
+describe("pr open starts the review in the review root, not in the root of its command", () => {
+  it("checks for the bundle and starts the review in the review root, though the command runs in a result worktree", async () => {
+    flag(true);
+    const f = fixture({});
+    f.run.mockResolvedValue({ code: 0, stdout: "", stderr: "" });
+    const context = {
+      ...f.context,
+      deps: {
+        ...f.context.deps,
+        root: () => Promise.resolve("/repo/.claude/worktrees/ticket-9-result"),
+        reviewRoot: () => Promise.resolve("/repo"),
+      },
+    } as CommandContext;
+    expect(await startReviewAtOpen(context, URL)).toBeUndefined();
+    expect(f.exists).toHaveBeenCalledWith("/repo/skills/bin/harness.mjs");
+    expect(f.run).toHaveBeenCalledExactlyOnceWith(
+      "sh",
+      [
+        "-c",
+        "mkdir -p .kore/state && exec node skills/bin/harness.mjs review run 9 >> .kore/state/review-at-open-9.log 2>&1",
+      ],
+      { cwd: "/repo", detached: true },
+    );
+  });
+});
+
+describe("pr open reads review-at-open from the review root, not from the folder of its result", () => {
+  it("starts the review when the review root has the flag on, though the folder of the result has it off", async () => {
+    flagPerRoot({
+      "/repo": true,
+      "/repo/.claude/worktrees/ticket-9-result": false,
+    });
+    const f = fixture({});
+    f.run.mockResolvedValue({ code: 0, stdout: "", stderr: "" });
+    const context = {
+      ...f.context,
+      deps: {
+        ...f.context.deps,
+        root: () => Promise.resolve("/repo/.claude/worktrees/ticket-9-result"),
+        reviewRoot: () => Promise.resolve("/repo"),
+      },
+    } as CommandContext;
+    expect(await startReviewAtOpen(context, URL)).toBeUndefined();
     expect(f.run).toHaveBeenCalledExactlyOnceWith(
       "sh",
       [

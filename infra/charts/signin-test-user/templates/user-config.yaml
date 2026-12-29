@@ -16,9 +16,12 @@ data:
     APP={{ required "appUrl must be set to the app's public address" .Values.appUrl | quote }}
     LOGIN={{ required "keycloakLoginPrefix must be set to the Keycloak host plus /realms/platform/login-actions/" .Values.keycloakLoginPrefix | quote }}
     AVAIL={{ required "availabilityUrl must be set to the cockpit availability call" .Values.availabilityUrl | quote }}
+    SNAPSHOT={{ required "snapshotUrl must be set to the cockpit snapshot call" .Values.snapshotUrl | quote }}
     WHOAMI={{ required "whoamiUrl must be set to a call that answers signed in or not" .Values.whoamiUrl | quote }}
     MARK={{ .Values.signedInMarker | quote }}
-    CA="/local-ca/bundle.crt"
+    EXPECT_WRITE_REFUSAL={{ .Values.expectWriteRefusal | quote }}
+    cat /etc/ssl/certs/ca-certificates.crt /local-ca/bundle.crt > /tmp/ca.crt || { echo "the CA bundles are not readable; no check runs. Check that the ConfigMap named in localCa.configMap holds bundle.crt and that the image has /etc/ssl/certs/ca-certificates.crt, then sync again."; exit 1; }
+    CA=/tmp/ca.crt
     USERS=$API/apis/user.keycloak.m.crossplane.io/v1alpha1/namespaces/$NS/users
     SECRETS=$API/api/v1/namespaces/$NS/secrets
     printf 'header = "Authorization: Bearer %s"\n' "$(cat $SA/token)" > /tmp/kauth.conf
@@ -29,20 +32,43 @@ data:
     kquiet() {
       curl -s -o /dev/null -w '%{http_code}' --cacert $SA/ca.crt -K /tmp/kauth.conf "$@"
     }
+    made_user=0
+    made_secret=0
     cleanup() {
-      kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
-      kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null
+      if [ "$made_user" = "1" ]; then
+        del=$(kquiet -X DELETE "$USERS/signin-check-proof")
+        if [ "$del" != "200" ] && [ "$del" != "404" ]; then
+          echo "the test User was not deleted at the end of this run, HTTP $del. To fix: check that the Role signin-test-job may delete users, then delete it or let the sweeper remove it."
+        fi
+      fi
+      if [ "$made_secret" = "1" ]; then
+        del=$(kquiet -X DELETE "$SECRETS/signin-test-password")
+        if [ "$del" != "200" ] && [ "$del" != "404" ]; then
+          echo "the password Secret was not deleted at the end of this run, HTTP $del. To fix: check that the Role signin-test-job may delete the Secret by name, then delete it or let the sweeper remove it."
+        fi
+      fi
     }
     trap cleanup EXIT
     trap 'exit 143' TERM
     trap 'exit 130' INT
-    kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
-    kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null
     i=0
-    until [ "$(kapi -X GET "$USERS/signin-check-proof")" = "404" ]; do
+    while :; do
+      user_code=$(kapi -X GET "$USERS/signin-check-proof")
+      if [ "$user_code" != "404" ] && [ "$user_code" != "200" ]; then
+        echo "the test User of an earlier run could not be read, HTTP $user_code; this run stopped and deleted nothing. To fix: check that the Role signin-test-job may get users, and that the API server answers, then sync again."
+        exit 1
+      fi
+      secret_code=$(kapi -X GET "$SECRETS/signin-test-password")
+      if [ "$secret_code" != "404" ] && [ "$secret_code" != "200" ]; then
+        echo "the password Secret of an earlier run could not be read, HTTP $secret_code; this run stopped and deleted nothing. To fix: check that the Role signin-test-job may get secrets by name, and that the API server answers, then sync again."
+        exit 1
+      fi
+      if [ "$user_code" = "404" ] && [ "$secret_code" = "404" ]; then
+        break
+      fi
       i=$((i + 1))
       if [ "$i" -gt 60 ]; then
-        echo "a leftover User is not gone"
+        echo "another sign-in check still holds the test User or its password Secret; this run stopped and deleted nothing. To fix: wait for that run to finish, or for the sweeper to remove them, then sync again."
         exit 1
       fi
       sleep 5
@@ -57,22 +83,36 @@ data:
       echo "the password Secret was not created, HTTP $code"
       exit 1
     fi
+    made_secret=1
     code=$(printf '{"apiVersion":"user.keycloak.m.crossplane.io/v1alpha1","kind":"User","metadata":{"name":"signin-check-proof","namespace":"%s"},"spec":{"providerConfigRef":{"kind":"ClusterProviderConfig","name":"{{ .Values.providerConfig }}"},"forProvider":{"realmId":"{{ .Values.realm }}","username":"kore-signin-test-proof","enabled":true,"firstName":"Sign-in","lastName":"Check","email":"kore-signin-test-proof@example.invalid","emailVerified":true,"requiredActions":[],"initialPassword":[{"valueSecretRef":{"name":"signin-test-password","key":"password"}}]}}}' "$NS" | kquiet -X POST "$USERS" -H 'Content-Type: application/json' --data-binary @-)
     if [ "$code" != "201" ]; then
       echo "the User was not created, HTTP $code"
       exit 1
     fi
+    made_user=1
     i=0
-    until kapi -X GET "$USERS/signin-check-proof" >/dev/null && tr -d ' \n' < /tmp/kapi.out | grep -o '{[^{}]*"type":"Ready"[^{}]*}' | grep -q '"status":"True"'; do
+    while :; do
+      ready_code=$(kapi -X GET "$USERS/signin-check-proof")
+      if [ "$ready_code" != "200" ]; then
+        echo "the test User could not be read for its Ready condition, HTTP $ready_code; this run stopped and deletes the User and the password Secret it made. To fix: check that the Role signin-test-job may get users, and that the API server answers, then sync again."
+        exit 1
+      fi
+      if tr -d ' \n' < /tmp/kapi.out | grep -o '{[^{}]*"type":"Ready"[^{}]*}' | grep -q '"status":"True"'; then
+        break
+      fi
       i=$((i + 1))
       if [ "$i" -gt 60 ]; then
-        echo "the User did not become Ready"
+        echo "the User did not become Ready; this run stopped and deletes the User and the password Secret it made. To fix: check the Crossplane provider for the User, then sync again."
         exit 1
       fi
       sleep 5
     done
     login_form() {
-      curl -s --cacert "$CA" -L -c "$1" -b "$1" -o /tmp/login.html "$APP/" || return 1
+      code=$(curl -s --cacert "$CA" -L -c "$1" -b "$1" -o /tmp/login.html -w '%{http_code}' "$APP/")
+      if [ "$code" != "200" ]; then
+        echo "the login page answered HTTP $code, not 200. To fix: check the Keycloak login page that the Undercurrent sign-in redirects to, and that the Keycloak host answers, then sync again." >&2
+        return 1
+      fi
       action=$(grep -o 'action="[^"]*"' /tmp/login.html | head -1 | sed 's/^action="//; s/"$//; s/&amp;/\&/g')
       case "$action" in
         "$LOGIN"*) printf '%s' "$action" ;;
@@ -82,8 +122,17 @@ data:
     post_form() {
       printf 'username=%s&password=%s&credentialId=' kore-signin-test-proof "$PW" | curl -s --cacert "$CA" -o /dev/null -w '%{http_code} %{redirect_url}' -c "$1" -b "$1" -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data-binary @- "$2"
     }
-    signed_in() {
-      curl -s --cacert "$CA" -c "$1" -b "$1" "$WHOAMI" | grep -q "$MARK"
+    session_of() {
+      code=$(curl -s --cacert "$CA" -c "$1" -b "$1" -o /tmp/whoami.json -w '%{http_code}' "$WHOAMI")
+      if [ "$code" != "200" ]; then
+        echo "the signed-in check answered HTTP $code, not 200, so it proves nothing. To fix: check that the Undercurrent whoami route answers 200, then sync again." >&2
+        return 1
+      fi
+      if tr -d ' \n' < /tmp/whoami.json | grep -q "$MARK"; then
+        echo in
+      else
+        echo out
+      fi
     }
     J1=/tmp/jar.first
     rm -f "$J1"
@@ -99,31 +148,78 @@ data:
       echo "first sign-in: the form redirect is empty"
       exit 1
     fi
-    curl -s --cacert "$CA" -L -c "$J1" -b "$J1" -o /dev/null "$redirect" || { echo "first sign-in: the callback failed"; exit 1; }
-    if ! signed_in "$J1"; then
+    cb=$(curl -s --cacert "$CA" -L -c "$J1" -b "$J1" -o /dev/null -w '%{http_code}' "$redirect")
+    if [ "$cb" != "200" ]; then
+      echo "first sign-in: the callback answered HTTP $cb, not 200. To fix: check the Undercurrent sign-in route that the Keycloak redirect calls, then sync again."
+      exit 1
+    fi
+    state=$(session_of "$J1") || exit 1
+    if [ "$state" != "in" ]; then
       echo "first sign-in: the signed-in check did not match"
       exit 1
     fi
     echo "first sign-in: signed in"
+    if [ "$CHECK_SNAPSHOT" = "true" ]; then
+      snap=$(curl -s --cacert "$CA" -b "$J1" -o /work/snapshot.json -w '%{http_code}' "$SNAPSHOT")
+      if [ "$snap" != "200" ]; then
+        case "$snap" in
+          404) echo "cockpit snapshot answered HTTP 404. To fix: turn on undercurrent.cockpit-snapshot in this environment, then read the log of the Undercurrent BFF." ;;
+          *) echo "cockpit snapshot answered HTTP $snap. To fix: check the route /api/cockpit/snapshot in the Undercurrent BFF, read its log, then sync again." ;;
+        esac
+        exit 1
+      fi
+      echo "cockpit snapshot: read"
+    fi
+    write=$(curl -s --cacert "$CA" -b "$J1" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Undercurrent-Write: 1' --data-binary '{}' "${APP%/}/api/tiles")
+    if [ "$EXPECT_WRITE_REFUSAL" = "true" ]; then
+      if [ "$write" != "403" ]; then
+        case "$write" in
+          2??|400) echo "FAIL write refusal: HTTP $write, not 403. To fix: turn on undercurrent.signin-test-read-only in this environment, since a sign-in test user must get 403 on a write." ;;
+          *) echo "FAIL write refusal: HTTP $write, so the probe proved nothing. To fix: check the Undercurrent BFF route for the tile write and its log, then sync again." ;;
+        esac
+        exit 1
+      fi
+      echo "write refusal: HTTP 403"
+    else
+      echo "write refusal: HTTP $write, not checked"
+    fi
     avail=$(curl -s --cacert "$CA" -b "$J1" -o /tmp/avail.json -w '%{http_code}' "$AVAIL")
     if [ "$avail" = "200" ]; then
       tr -d ' \n' < /tmp/avail.json > /tmp/avail1.json
       echo "cockpit availability state: $(grep -o '"state":"[^"]*"' /tmp/avail1.json | head -1 | cut -d'"' -f4)"
       grep -o '"name":"[^"]*","availableReplicas":[^,]*,"specReplicas":[^}]*' /tmp/avail1.json
     else
-      echo "cockpit availability answered HTTP $avail"
+      echo "cockpit availability answered HTTP $avail. To fix: read the log of the Undercurrent BFF for the availability call, then sync again."
     fi
-    kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
+    udel=$(kquiet -X DELETE "$USERS/signin-check-proof")
+    if [ "$udel" != "200" ] && [ "$udel" != "404" ]; then
+      echo "the test User could not be deleted, HTTP $udel; this run stopped and deletes what it made at the end. To fix: check that the Role signin-test-job may delete users, then sync again."
+      exit 1
+    fi
     i=0
-    until [ "$(kapi -X GET "$USERS/signin-check-proof")" = "404" ]; do
+    while :; do
+      gone_code=$(kapi -X GET "$USERS/signin-check-proof")
+      if [ "$gone_code" = "404" ]; then
+        break
+      fi
+      if [ "$gone_code" != "200" ]; then
+        echo "the test User could not be read after its delete, HTTP $gone_code; this run stopped and deletes what it made. To fix: check that the Role signin-test-job may get users, and that the API server answers, then sync again."
+        exit 1
+      fi
       i=$((i + 1))
       if [ "$i" -gt 60 ]; then
-        echo "the User is not gone"
+        echo "the User is not gone after its delete; this run stopped and deletes what it made. To fix: check that the Role signin-test-job may delete users, then sync again."
         exit 1
       fi
       sleep 5
     done
-    kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null
+    made_user=0
+    sdel=$(kquiet -X DELETE "$SECRETS/signin-test-password")
+    if [ "$sdel" != "200" ] && [ "$sdel" != "404" ]; then
+      echo "the password Secret could not be deleted, HTTP $sdel; this run stopped and deletes the Secret it made at the end. To fix: check that the Role signin-test-job may delete the Secret by name, then sync again."
+      exit 1
+    fi
+    made_secret=0
     echo "the User and the password Secret are deleted"
     J2=/tmp/jar.second
     rm -f "$J2"
@@ -135,10 +231,15 @@ data:
       echo "second sign-in: the form did not answer with the login page, HTTP $code"
       exit 1
     fi
-    if signed_in "$J2"; then
+    state=$(session_of "$J2") || exit 1
+    if [ "$state" = "in" ]; then
       echo "second sign-in: a session exists, which must not happen"
       exit 1
     fi
     echo "second sign-in: the login page refused the deleted user, and no session exists"
     exit 0
+  lane-check.mjs: |
+    {{- .Files.Get "files/lane-check.mjs" | nindent 4 }}
+  lane-rows.mjs: |
+    {{- .Files.Get "files/lane-rows.mjs" | nindent 4 }}
 {{- end }}

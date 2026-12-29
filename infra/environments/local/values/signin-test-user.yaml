@@ -2,5 +2,7 @@ appUrl: "https://undercurrent.canary.kore.internal/"
 keycloakLoginPrefix: "https://keycloak.platform.kore.internal/realms/platform/login-actions/"
 availabilityUrl: "https://undercurrent.canary.kore.internal/api/cockpit/availability"
 whoamiUrl: "https://undercurrent.canary.kore.internal/api/whoami"
+snapshotUrl: "https://undercurrent.canary.kore.internal/api/cockpit/snapshot"
+expectWriteRefusal: false
 localCa:
   configMap: "kore-local-ca"

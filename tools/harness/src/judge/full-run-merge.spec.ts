@@ -94,6 +94,52 @@ describe("mergeCheck judges the unsharded layout by its own job names", () => {
   });
 });
 
+describe("mergeCheck judges the kore layout by its own shard jobs, apart from the harness layout", () => {
+  const koreShard = (index: 1 | 2) => mergedJob(`unit-kore-shard-${index}`);
+
+  it("passes the old one-job layout, with unit-kore and no kore shard job", () => {
+    expect(mergeCheck(everyUnshardedJobMerged(), UNREAD)).toEqual({
+      result: "pass",
+    });
+  });
+
+  it("passes the new layout when both kore shard jobs and unit-kore each hold the merge step", () => {
+    const jobs = [...everyMergeJobMerged(), koreShard(1), koreShard(2)];
+
+    expect(mergeCheck(jobs, UNREAD)).toEqual({ result: "pass" });
+  });
+
+  it("refuses a kore shard job with no merge step, and names the job, the step and the fix", () => {
+    const jobs = [
+      ...everyMergeJobMerged(),
+      job("unit-kore-shard-1", []),
+      koreShard(2),
+    ];
+
+    const check = mergeCheck(jobs, UNREAD);
+
+    expect(check.result).toBe("fail");
+    expect(check.detail).toContain("unit-kore-shard-1");
+    expect(check.detail).toContain(MERGE_STEP);
+    expect(check.detail).toContain("harness queue merge");
+  });
+
+  it("refuses a run with only one kore shard job, and names the missing one", () => {
+    const jobs = [...everyMergeJobMerged(), koreShard(1)];
+
+    const check = mergeCheck(jobs, UNREAD);
+
+    expect(check.result).toBe("fail");
+    expect(check.detail).toContain("unit-kore-shard-2");
+  });
+
+  it("passes the new kore layout beside the unsharded harness layout", () => {
+    const jobs = [...everyUnshardedJobMerged(), koreShard(1), koreShard(2)];
+
+    expect(mergeCheck(jobs, UNREAD)).toEqual({ result: "pass" });
+  });
+});
+
 describe("mergeCheck refuses a full run without the merge step", () => {
   it("refuses a merge job with no merge step, and names the job, the step and the fix", () => {
     const jobs = [

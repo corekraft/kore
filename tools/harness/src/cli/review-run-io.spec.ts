@@ -10,7 +10,7 @@ import {
   type SessionRegistry,
 } from "../session/index.js";
 import { reviewDeltaOn } from "./review-delta-flag.js";
-import { openJudgeLedger } from "./judge-shared.js";
+import { openJudgeLedger, repoOf, reviewersOf } from "./judge-shared.js";
 import { ghReviewIo, type ReviewIo } from "./review-gh.js";
 import { sessionReviewPorts } from "./review-run-io.js";
 
@@ -30,6 +30,9 @@ vi.mock("./review-delta-flag.js", () => ({
 }));
 vi.mock("./judge-shared.js", () => ({
   openJudgeLedger: vi.fn<(context: CommandContext) => Promise<Ledger>>(),
+  repoOf: vi.fn<(context: CommandContext) => Promise<string>>(),
+  reviewersOf:
+    vi.fn<(context: CommandContext, repo: string) => Promise<string[]>>(),
 }));
 vi.mock("../session/index.js", () => ({
   briefArgs:
@@ -280,6 +283,17 @@ describe("the review run port reads the review-delta flag through reviewDeltaOn"
     expect(reviewDeltaOn).toHaveBeenCalledWith(context);
     vi.mocked(reviewDeltaOn).mockResolvedValue(false);
     expect(await (await sessionReviewPorts(context)).deltaOn()).toBe(false);
+  });
+});
+
+describe("the review run port reads the listed reviewers through reviewersOf, not the session's identity", () => {
+  it("answers the reviewers the judge reads for the command's repository, even when this session names none", async () => {
+    vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
+    vi.mocked(reviewersOf).mockResolvedValue(["junners", "app/kore-reviewer"]);
+    expect(await (await sessionReviewPorts(context)).listedReviewers()).toEqual(
+      ["junners", "app/kore-reviewer"],
+    );
+    expect(reviewersOf).toHaveBeenCalledWith(context, "corekraft/kore");
   });
 });
 

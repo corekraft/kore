@@ -4,6 +4,7 @@ spring:
   autoconfigure:
     exclude:
       - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      - org.springframework.boot.session.jdbc.autoconfigure.JdbcSessionAutoConfiguration
 server:
   port: 8080
 management:
@@ -22,3 +23,6 @@ lanes:
     node-memory-mib: 21280
   undercurrent:
     token-file: /var/run/secrets/undercurrent/token
+  platform:
+    issuer: ""
+    jwk-set-uri: ""
