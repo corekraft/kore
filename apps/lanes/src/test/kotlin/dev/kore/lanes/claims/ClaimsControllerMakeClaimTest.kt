@@ -125,7 +125,7 @@ class ClaimsControllerMakeClaimTest {
         assertThat(error.code).isEqualTo("leaf-not-eligible")
         assertThat(error.reason).isEqualTo("has-open-blocker")
         assertThat(error.next).isEqualTo("Wait until the blocker closes.")
-        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString())
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
     }
 
     @Test
@@ -167,7 +167,7 @@ class ClaimsControllerMakeClaimTest {
             assertThat(error.reason).isEqualTo(case.reason)
             assertThat(error.next).isEqualTo(case.next)
         }
-        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString())
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
     }
 
     @Test
@@ -191,7 +191,7 @@ class ClaimsControllerMakeClaimTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isEqualTo(claim)
-        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString())
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
     }
 
     @Test

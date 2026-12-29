@@ -118,7 +118,7 @@ paths:
         - name: Idempotency-Key
           in: header
           required: true
-          description: A new key for each new claim, and the same key on each retry of that claim. Lanes keeps the key of each claim that it answered with 200 or 201, so a repeat gets the same stored result. Keys last only until a restart.
+          description: A new key for each new claim, and the same key on each retry of that claim. Lanes keeps the key of each claim that it answered with 200 or 201, so a repeat gets the same stored result.
           schema:
             type: string
             minLength: 1

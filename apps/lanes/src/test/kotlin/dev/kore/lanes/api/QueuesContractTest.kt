@@ -147,6 +147,7 @@ class QueuesContractTest {
         assertThat(header["required"]).isEqualTo(true)
         assertThat(header["schema"].asMap()["minLength"]).isEqualTo(1)
         assertThat(header["schema"].asMap()["maxLength"]).isEqualTo(64)
+        assertThat(header["description"].toString()).doesNotContain("restart")
     }
 
     @Test

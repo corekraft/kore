@@ -79,7 +79,7 @@ class NextClaimController(
         }
 
         val storedOutcome = try {
-            store.storedOutcomeByRequest(key, request.sandbox)
+            store.storedOutcomeByRequest(key, request.product, request.sandbox)
         } catch (_: ClaimRequestIdReused) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
         }
@@ -96,7 +96,14 @@ class NextClaimController(
 
         val openClaimRows = store.list(ClaimFilter(open = true))
         val openForSandbox = openClaimRows.firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
-        if (openForSandbox != null) return ResponseEntity.ok(openForSandbox)
+        if (openForSandbox != null) {
+            val opening = try {
+                openClaim(store, openForSandbox.leaf, request.sandbox, Role.WORKER, key, request.product)
+            } catch (_: ClaimRequestIdReused) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+            }
+            return answerNextOpening(opening)
+        }
         val claimedLeaves = openClaimRows.map { it.leaf }.toSet()
 
         val weightsByProduct = weights.currentWeights()
@@ -137,24 +144,28 @@ class NextClaimController(
         val leaf = leafByProduct[request.product]
             ?: return ResponseEntity.status(HttpStatus.CONFLICT).body(notYourTurn(request.product, null))
         val opening = try {
-            openClaim(store, leaf, request.sandbox, Role.WORKER, key)
+            openClaim(store, leaf, request.sandbox, Role.WORKER, key, request.product)
         } catch (_: ClaimRequestIdReused) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
         }
         if (opening is ClaimOpening.Refused && opening.error?.code == "leaf-already-claimed") {
             // Two calls of one sandbox choose the same leaf from the same order, so the one open claim per leaf
             // constraint grants one claim and refuses the other with leaf-already-claimed. That stops two open
-            // worker claims of one sandbox: the losing call reads the open claim of its sandbox once more and
-            // answers 200 with it.
+            // worker claims of one sandbox: the losing call reads the open claim of its sandbox once more, opens it
+            // again under its own key so the result is stored, and answers with it.
             val openClaimOfSandbox = store.list(ClaimFilter(open = true))
                 .firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
-            if (openClaimOfSandbox != null) return ResponseEntity.ok(openClaimOfSandbox)
+            if (openClaimOfSandbox != null) {
+                val retryOpening = try {
+                    openClaim(store, openClaimOfSandbox.leaf, request.sandbox, Role.WORKER, key, request.product)
+                } catch (_: ClaimRequestIdReused) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+                }
+                return answerNextOpening(retryOpening)
+            }
             return ResponseEntity.status(HttpStatus.CONFLICT).body(nextClaimLeafAlreadyClaimed())
         }
-        if (opening is ClaimOpening.Refused && opening.error?.code == "request-id-reused") {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
-        }
-        return answerOf(opening)
+        return answerNextOpening(opening)
     }
 
     private sealed interface FirstLeaf {
@@ -200,6 +211,15 @@ class NextClaimController(
         }
         return NextClaimRequest(productNode.asString(), sandboxNode.asString())
     }
+
+    private fun answerNextOpening(opening: ClaimOpening): ResponseEntity<*> =
+        when {
+            opening is ClaimOpening.Refused && opening.error?.code == "request-id-reused" ->
+                ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+            opening is ClaimOpening.Refused && opening.error?.code == "leaf-already-claimed" ->
+                ResponseEntity.status(HttpStatus.CONFLICT).body(nextClaimLeafAlreadyClaimed())
+            else -> answerOf(opening)
+        }
 
     private fun notYourTurn(product: String, nextProduct: String?) = NotYourTurnBody(
         code = "not-your-turn",

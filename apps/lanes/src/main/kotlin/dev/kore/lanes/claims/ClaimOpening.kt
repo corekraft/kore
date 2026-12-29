@@ -16,6 +16,7 @@ fun openClaim(
     sandbox: String,
     role: Role,
     requestId: String,
+    product: String? = null,
 ): ClaimOpening {
     val existingClaimForKey = store.byRequest(requestId)
     if (existingClaimForKey != null &&
@@ -27,7 +28,7 @@ fun openClaim(
     val existingClaimForLeafSandbox = store.list(ClaimFilter(open = true, leaf = leaf))
         .firstOrNull { it.sandbox == sandbox && it.role == role }
 
-    return when (val outcome = store.open(leaf, sandbox, role, requestId)) {
+    return when (val outcome = store.open(leaf, sandbox, role, requestId, product)) {
         is ClaimOutcome.Done -> {
             val statusCode =
                 if (existingClaimForKey != null || existingClaimForLeafSandbox != null) HttpStatus.OK else HttpStatus.CREATED

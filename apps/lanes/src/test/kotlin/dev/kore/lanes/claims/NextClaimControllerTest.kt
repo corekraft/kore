@@ -117,8 +117,10 @@ class NextClaimControllerTest {
         given(store.list(ClaimFilter(open = true)))
             .willReturn(emptyList())
             .willReturn(listOf(winner))
-        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString()))
+        given(store.list(ClaimFilter(open = true, leaf = 12))).willReturn(listOf(winner))
+        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any()))
             .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+            .willReturn(ClaimOutcome.Done(winner))
 
         val response = controller.makeNextClaim(
             "Bearer t",
@@ -128,6 +130,57 @@ class NextClaimControllerTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isEqualTo(winner)
+    }
+
+    @Test
+    fun `answers 409 with the next-claim leaf-already-claimed text when the race fallback still cannot open the leaf`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(12))
+        wire()
+        val winner = claim(key = "c-1", leaf = 12)
+        given(store.list(ClaimFilter(open = true)))
+            .willReturn(emptyList())
+            .willReturn(listOf(winner))
+        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any()))
+            .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-race-refused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-already-claimed")
+        assertThat(error.message).isEqualTo("Another claim holds this leaf")
+        assertThat(error.next).isEqualTo("Call POST /next-claim again, which skips claimed leaves.")
+    }
+
+    @Test
+    fun `answers 409 request-id-reused when the race fallback finds the key used for another request`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(12))
+        wire()
+        val winner = claim(key = "c-1", leaf = 12)
+        given(store.list(ClaimFilter(open = true)))
+            .willReturn(emptyList())
+            .willReturn(listOf(winner))
+        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any()))
+            .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+            .willThrow(ClaimRequestIdReused("stored for another product"))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-race-reused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("request-id-reused")
     }
 
     @Test
@@ -184,6 +237,7 @@ class NextClaimControllerTest {
         assertThat(first.statusCode).isEqualTo(HttpStatus.CREATED)
         queueOrder.hold("alpha", listOf(12, 11))
         given(store.list(ClaimFilter(open = true))).willReturn(listOf(claim))
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(listOf(claim))
 
         val repeat = controller.makeNextClaim(
             "Bearer t",
@@ -456,7 +510,7 @@ class NextClaimControllerTest {
     fun `answers 200 with the stored claim when the stored result of its Idempotency-Key is a claim`() {
         wire()
         val claim = claim(key = "c-1", leaf = 11)
-        given(store.storedOutcomeByRequest("key-replay", "sbx-1")).willReturn(ClaimOutcome.Done(claim))
+        given(store.storedOutcomeByRequest("key-replay", "alpha", "sbx-1")).willReturn(ClaimOutcome.Done(claim))
 
         val response = controller.makeNextClaim(
             "Bearer t",
@@ -471,7 +525,7 @@ class NextClaimControllerTest {
     @Test
     fun `answers 409 with the next-claim leaf-already-claimed next when the stored result of its Idempotency-Key is a refusal`() {
         wire()
-        given(store.storedOutcomeByRequest("key-refused", "sbx-1"))
+        given(store.storedOutcomeByRequest("key-refused", "alpha", "sbx-1"))
             .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
 
         val response = controller.makeNextClaim(
@@ -490,7 +544,7 @@ class NextClaimControllerTest {
     @Test
     fun `answers 409 with request-id-reused when the stored result of its Idempotency-Key belongs to another sandbox`() {
         wire()
-        given(store.storedOutcomeByRequest("key-reused", "sbx-1"))
+        given(store.storedOutcomeByRequest("key-reused", "alpha", "sbx-1"))
             .willThrow(ClaimRequestIdReused("stored for another sandbox"))
 
         val response = controller.makeNextClaim(
@@ -512,7 +566,7 @@ class NextClaimControllerTest {
         port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
         queueOrder.hold("alpha", listOf(11))
         wire()
-        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString()))
+        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any()))
             .willThrow(ClaimRequestIdReused("stored for another leaf"))
 
         val response = controller.makeNextClaim(
@@ -534,7 +588,7 @@ class NextClaimControllerTest {
         port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
         queueOrder.hold("alpha", listOf(11))
         wire()
-        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString()))
+        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any()))
             .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
 
         val response = controller.makeNextClaim(
@@ -558,7 +612,7 @@ class NextClaimControllerTest {
             val claim = claims.firstOrNull { it.leaf == leaf && it.sandbox == sandbox && it.role == role }
             if (claim != null) ClaimOutcome.Done(claim)
             else ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED)
-        }.`when`(store).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString())
+        }.`when`(store).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
     }
 
     private fun wire() {
