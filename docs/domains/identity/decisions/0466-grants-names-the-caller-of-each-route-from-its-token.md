@@ -27,17 +27,16 @@ The check names each caller. It refuses a call with no valid token.
 
 The check is the first stage of access by attributes. A policy on attributes will replace the rules that name callers one by one.
 
-With the check on, each route acts for its caller under these rules.
+With the check on, the create, decision, revocation and policy routes act for their caller under these rules.
 
-1. A decision on a grant request is made by an approver of the provider of the request. The requester never decides its own request. The `decidedBy` of the decision is the subject or the client of the token. A different `decidedBy` in the body is refused.
-2. A revocation is made by an approver of the provider of the grant, or by the requester of the grant.
-3. A policy is read by an approver of its provider. A policy is set by a person approver of its provider only, for a named service and for `*`.
+1. A grant request is made for the caller of its token. A person cannot make a request. A body that names another caller is refused.
+2. A decision on a grant request is made by an approver of the provider of the request. The requester never decides its own request. The `decidedBy` of the decision is the subject or the client of the token. A different `decidedBy` in the body is refused.
+3. A revocation is made by an approver of the provider of the grant, or by the requester of the grant.
+4. A policy is read by an approver of its provider. A policy is set by a person approver of its provider only, for a named service and for `*`.
 
 Each approver list is at `grants.providers.<provider>.approvers`, with two lists. The list `persons` holds the subjects of persons. The list `clients` holds the client ids of workloads.
 
-The list `persons` is bound from the `application.yaml` that the chart mounts from an optional ConfigMap. That file is not in git, so the code needs no variable and no load step.
-
-The list `clients` holds values of the environment overlay in git. A change of it needs a pull request through the gates, and it shows in the diff and the history of that file.
+No chart sets these lists yet, so no provider has an approver. The chart change of [Grants names the caller of each route](https://github.com/corekraft/kore/issues/9232) adds them. It records where each list comes from, who changes it and where a change shows.
 
 A provider name is one for all suborgs. The keys of `grants.providers` are the only list of providers, so each name appears there once, and no load check is needed.
 
@@ -52,6 +51,14 @@ Choice 4. The worker identity routes already name their caller from its token, w
 Choice 2 and choice 3. A realm token names its client and, for a workload, its suborg. Grants reads both from the token, so it needs no list of callers to name the caller of a call.
 
 Choice 5. The routes change their answers only when the owner turns the check on, so a deployment that has not set the flag keeps its routes as they are.
+
+The create rule. The request names the caller of its token, so no caller can ask in the name of another.
+
+The decision rule. An approver of the provider answers for the decision, and the requester must not approve its own request.
+
+The revocation rule. An approver of the provider answers for the grant. The requester may also end the grant it asked for.
+
+The policy rule. A policy change can remove the review, so only a person sets a policy.
 
 Grants refuses to start when `grants.worker-identity.enabled` or `grants.expiry.enabled` is true while `grants.caller-check.enabled` is false. Each of those two flags turns on a path that changes grant records for the callers of Grants: the worker identity routes, and the expiry job that expires due requests. A path that changes a record needs the caller known from its token, so Grants refuses to start rather than run it with the check off. The refusal names the flag to set.
 

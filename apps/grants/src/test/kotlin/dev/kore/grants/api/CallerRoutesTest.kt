@@ -11,6 +11,7 @@ import dev.kore.grants.provider.RecordingIdentityProvider
 import dev.kore.grants.service.GrantService
 import dev.kore.grants.service.InMemoryGrantStore
 import dev.kore.grants.service.RecordingNoticeSink
+import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -77,12 +78,44 @@ class CallerRoutesTest {
 
     private val mockMvc: MockMvc =
         MockMvcBuilders.standaloneSetup(
+            GrantRequestsController(service),
             DecisionsController(service, rights = rights, audit = AuditLog { audit += it }),
             PoliciesController(policies, rights = rights, audit = AuditLog { audit += it }),
         )
             .setControllerAdvice(ApiErrors())
             .addInterceptors(CallerCheckInterceptor(check))
             .build()
+
+    @Test
+    fun `a request holds the caller of its token as its requester`() {
+        createRequest(AGENT, bodyCaller = "agent-7").andExpect(status().isCreated())
+
+        assertEquals("agent-7", service.list(PROVIDER).single().caller)
+    }
+
+    @Test
+    fun `a request that names another caller in its body answers 403 and stores nothing`() {
+        createRequest(AGENT, bodyCaller = "agent-8")
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403))
+
+        assertTrue(service.list(PROVIDER).isEmpty())
+    }
+
+    @Test
+    fun `a request by a person answers 403 and stores nothing`() {
+        createRequest(REVIEWER, bodyCaller = "reviewer-b").andExpect(status().isForbidden())
+
+        assertTrue(service.list(PROVIDER).isEmpty())
+    }
+
+    @Test
+    fun `an approver that made a request answers 403 when it decides the request`() {
+        createRequest(DESK, bodyCaller = "grant-desk").andExpect(status().isCreated())
+        val id = service.list(PROVIDER).single().id
+
+        decide(id, "approve", DESK).andExpect(status().isForbidden())
+    }
 
     @Test
     fun `a decision by a person approver answers 200 and names the subject of its token as decidedBy`() {
@@ -154,6 +187,36 @@ class CallerRoutesTest {
     }
 
     @Test
+    fun `a revoke by the requester of the grant writes one audit line that names the caller`() {
+        val id = waitingRequest()
+        decide(id, "approve", REVIEWER).andExpect(status().isOk())
+        audit.clear()
+
+        revoke(id, AGENT).andExpect(status().isOk())
+
+        assertEquals(1, audit.size, audit.toString())
+        assertTrue(audit.single().contains("caller=agent-7"), audit.single())
+    }
+
+    @Test
+    fun `a refused revoke writes no audit line`() {
+        val id = waitingRequest(caller = "agent-8")
+        decide(id, "approve", REVIEWER).andExpect(status().isOk())
+        audit.clear()
+
+        revoke(id, AGENT).andExpect(status().isForbidden())
+
+        assertTrue(audit.isEmpty(), audit.toString())
+    }
+
+    @Test
+    fun `a refused policy write names a token of a person in the persons list of its provider`() {
+        put(serviceName = "service-b", DESK, policy = "review")
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.fix").value(containsString("grants.providers.provider-a.approvers.persons")))
+    }
+
+    @Test
     fun `a policy read by a caller that approves no provider answers 403`() {
         read(serviceName = "service-b", AGENT).andExpect(status().isForbidden())
     }
@@ -201,6 +264,15 @@ class CallerRoutesTest {
                 .content(body),
         )
     }
+
+    private fun createRequest(token: String, bodyCaller: String): ResultActions =
+        mockMvc.perform(
+            post("/api/v1/grant-requests")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"caller":"$bodyCaller","provider":"$PROVIDER","component":"billing","scopes":["read"]}"""),
+        )
 
     private fun revoke(id: String, token: String): ResultActions =
         mockMvc.perform(

@@ -35,7 +35,12 @@ class PoliciesController(
         @RequestAttribute(CALLER_ATTRIBUTE, required = false) caller: Caller?,
     ): ResponseEntity<ApprovalPolicyView> {
         if (caller != null && !rights.mayReadPolicy(caller, provider)) {
-            throw forbidden(caller, provider, "read")
+            throw forbidden(
+                caller,
+                provider,
+                "read",
+                "Send the call with a token of an approver of `$provider`, listed in grants.providers.$provider.approvers.",
+            )
         }
         val own = policies.stored(provider, service)
         val version = own?.version ?: NO_POLICY_VERSION
@@ -52,7 +57,12 @@ class PoliciesController(
         @RequestAttribute(CALLER_ATTRIBUTE, required = false) caller: Caller?,
     ): ApprovalPolicyView {
         if (caller != null && !rights.mayPutPolicy(caller, provider)) {
-            throw forbidden(caller, provider, "set")
+            throw forbidden(
+                caller,
+                provider,
+                "set",
+                "Send the call with a token of a person in grants.providers.$provider.approvers.persons.",
+            )
         }
         val expectedVersion = versionIn(ifMatch)
         val policy = policyNamed(body.policy)
@@ -62,11 +72,11 @@ class PoliciesController(
         return ApprovalPolicyView.of(stored)
     }
 
-    private fun forbidden(caller: Caller, provider: String, action: String): ApiException =
+    private fun forbidden(caller: Caller, provider: String, action: String, fix: String): ApiException =
         ApiException(
             HttpStatus.FORBIDDEN,
             "The caller `${caller.id}` may not $action the approval policies of the provider `$provider`. Only a person approver of `$provider` sets a policy, and an approver of `$provider` reads one.",
-            "Send the call with a token of an approver of `$provider`, listed in grants.providers.$provider.approvers.",
+            fix,
         )
 
     private fun versionIn(ifMatch: String): Int =
