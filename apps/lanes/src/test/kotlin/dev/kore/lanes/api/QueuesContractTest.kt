@@ -50,7 +50,15 @@ class QueuesContractTest {
         assertThat(dig("components", "schemas", "Error", "required").asList())
             .containsExactlyInAnyOrder("code", "message", "next")
         assertThat(dig("components", "schemas", "Error", "properties", "code", "enum").asList())
-            .contains("queue-foreign-leaf", "not-your-turn", "version-stale")
+            .contains(
+                "queue-foreign-leaf",
+                "not-your-turn",
+                "version-stale",
+                "credential-absent",
+                "github-unavailable",
+                "not-enabled",
+                "issue-not-found",
+            )
     }
 
     @Test
@@ -58,6 +66,14 @@ class QueuesContractTest {
         assertThat(responseRef("put", "/queues/{product}", "422")).isEqualTo("#/components/schemas/Error")
         assertThat(dig("paths", "/queues/{product}", "put", "responses", "422", "description").toString())
             .contains("queue-foreign-leaf")
+    }
+
+    @Test
+    fun `answers 503 when Lanes cannot read the product label of a leaf`() {
+        assertThat(responseRef("put", "/queues/{product}", "503")).isEqualTo("#/components/schemas/Error")
+        val description = dig("paths", "/queues/{product}", "put", "responses", "503", "description").toString()
+        assertThat(description)
+            .contains("credential-absent", "github-unavailable", "not-enabled", "issue-not-found")
     }
 
     @Test

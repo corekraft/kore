@@ -157,9 +157,43 @@ class QueueBoardTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("credential-absent")
-        assertThat(error.message).contains("leaf 11").contains(refusal.message)
+        assertThat(error.message).contains("leaf 11").doesNotContain(refusal.message)
         assertThat(error.next).contains("credential").contains("restart")
         assertThat(refusingStore.entries()).isEmpty()
+    }
+
+    @Test
+    fun `answers each unreadable leaf code with its own next step and no port message`() {
+        val codes = listOf("credential-absent", "github-unavailable", "not-enabled", "issue-not-found")
+        val nextSteps = codes.map { code ->
+            val refusal = GitHubResult.Refused(code = code, message = "The test fake refused leaf 11.")
+            val port = mock(GitHubPort::class.java)
+            given(port.issue(11)).willReturn(refusal)
+            val refusingStore = InMemoryQueueStore()
+            val refusingController = controller(QueueBoard(refusingStore, GitHubLeafProducts(port)))
+
+            val response = refusingController.orderQueue(
+                product = "alpha",
+                authorization = "Bearer token",
+                idempotencyKey = "key-$code",
+                body = """{"leaves":[11],"reason":"order alpha","version":0}""",
+            )
+
+            assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+            val error = response.body as ErrorBody
+            assertThat(error.code).isEqualTo(code)
+            assertThat(error.message).contains("Lanes could not read the product label of leaf 11")
+                .doesNotContain(refusal.message)
+            assertThat(refusingStore.entries()).isEmpty()
+            error.next
+        }
+
+        assertThat(nextSteps.distinct()).hasSize(codes.size)
+        assertThat(nextSteps[0]).contains("credential").contains("restart")
+        assertThat(nextSteps[1]).contains("later")
+        assertThat(nextSteps[2]).contains("lanes-claims").contains("proof")
+        assertThat(nextSteps[3]).contains("leaf number").contains("must exist on GitHub")
+            .contains("product label of this product")
     }
 
     private fun controller(queueBoard: QueueBoard = board): QueuesController {

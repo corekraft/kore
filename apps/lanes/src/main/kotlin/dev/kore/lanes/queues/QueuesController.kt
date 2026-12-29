@@ -61,7 +61,7 @@ class QueuesController(
                     .body(foreignLeaf(product, outcome.leaf, outcome.leafProduct))
             is SetQueueOutcome.LeafUnreadable ->
                 ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(unreadableLeaf(outcome.leaf, outcome.code, outcome.message))
+                    .body(unreadableLeaf(outcome.leaf, outcome.code))
         }
     }
 
@@ -88,16 +88,35 @@ class QueuesController(
         next = "Remove leaf $leaf from this order, or send the order to the queue of `$leafProduct`.",
     )
 
-    private fun unreadableLeaf(leaf: Int, code: String, message: String) = ErrorBody(
+    private fun unreadableLeaf(leaf: Int, code: String) = ErrorBody(
         code = code,
-        message = "Lanes could not read the product label of leaf $leaf, so it stored no order. $message",
+        message = unreadableLeafMessage(leaf, code),
         next = nextStepOf(code),
     )
+
+    private fun unreadableLeafMessage(leaf: Int, code: String): String =
+        when (code) {
+            "credential-absent" ->
+                "Lanes could not read the product label of leaf $leaf because the credential lanes-github is absent, so it stored no order."
+            "github-unavailable" ->
+                "Lanes could not read the product label of leaf $leaf because GitHub is unavailable, so it stored no order."
+            "not-enabled" ->
+                "Lanes could not read the product label of leaf $leaf because the flag lanes-claims is off, so it stored no order."
+            "issue-not-found" ->
+                "Lanes could not read the product label of leaf $leaf because GitHub has no issue $leaf, so it stored no order."
+            else ->
+                "Lanes could not read the product label of leaf $leaf, so it stored no order."
+        }
 
     private fun nextStepOf(code: String): String =
         when (code) {
             "credential-absent" -> "Set the credential lanes-github, restart the service, then send the order again."
-            else -> "Read the issue on GitHub until Lanes reads its product label, then send the order again."
+            "github-unavailable" -> "Retry later. GitHub did not answer, so Lanes stored no order."
+            "not-enabled" ->
+                "Turn on the flag lanes-claims. Its proof is a live run on kore-nonprod that makes and ends a claim through the API. It turns on only after its proof is recorded, through `harness flag activate`. Then send the order again."
+            "issue-not-found" ->
+                "Check the leaf number. The issue must exist on GitHub and carry the product label of this product, then send the order again."
+            else -> "Check the issue on GitHub, then send the order again."
         }
 
     private fun staleVersion(product: String, sent: Long, current: Long) = ErrorBody(

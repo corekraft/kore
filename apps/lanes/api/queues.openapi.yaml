@@ -101,6 +101,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          description: Lanes could not read the product label of a leaf, so it stored no order. The code is credential-absent, github-unavailable, not-enabled or issue-not-found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /next-claim:
     post:
       operationId: makeNextClaim
@@ -345,6 +351,10 @@ components:
             - queue-foreign-leaf
             - version-stale
             - not-your-turn
+            - credential-absent
+            - github-unavailable
+            - not-enabled
+            - issue-not-found
         message:
           type: string
           description: What went wrong.
