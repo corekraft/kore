@@ -143,7 +143,7 @@ paths:
               $ref: '#/components/schemas/NextClaimRequest'
       responses:
         '200':
-          description: The same sandbox already holds an open claim, so the server returns that claim unchanged. The open claim may belong to another product. The server does not check the product label of that open claim. A repeat of an Idempotency-Key returns the first claim of that key, also after that claim ended; read `endedAt`.
+          description: The same holder already holds an open claim of this sandbox, so the server returns that claim unchanged. The open claim may belong to another product. The server does not check the product label of that open claim. A repeat of an Idempotency-Key returns the first claim of that key, also after that claim ended; read `endedAt`.
           content:
             application/json:
               schema:
@@ -175,7 +175,7 @@ paths:
         '404':
           description: The flag lanes-weights is off, so the route is not served.
         '409':
-          description: It is not this product's turn, another claim holds the leaf, the chosen leaf no longer has the label product-<product> after the server selected it and before a new grant, or the Idempotency-Key was already used for a different request. The code is not-your-turn with the field nextProduct (null when the product has no weight above zero, has no eligible unclaimed leaf, or has no queued leaf with the label product-<product>, with a next step to set that label on the queued leaf) and waitFor slot-free, the code leaf-already-claimed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves, the code leaf-product-changed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips leaves without the label of the product, or the code request-id-reused with a next step to send a new Idempotency-Key for a different product or sandbox.
+          description: It is not this product's turn, another claim holds the leaf, another holder holds the open claim of this sandbox, the chosen leaf no longer has the label product-<product> after the server selected it and before a new grant, or the Idempotency-Key was already used for a different request. The code is not-your-turn with the field nextProduct (null when the product has no weight above zero, has no eligible unclaimed leaf, or has no queued leaf with the label product-<product>, with a next step to set that label on the queued leaf) and waitFor slot-free, the code leaf-already-claimed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves, when another claim holds the leaf, the code leaf-already-claimed with a next step to use another sandbox with a new Idempotency-Key, or to ask that holder to give the claim back with POST /claims/{key}/give-back and then send the request again with a new Idempotency-Key, when another holder holds the open claim of this sandbox, because Lanes keeps this refusal for the Idempotency-Key, so the same key gets this 409 again after the give-back and the same key with another sandbox gets 409 request-id-reused, the code leaf-product-changed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips leaves without the label of the product, or the code request-id-reused with a next step to send a new Idempotency-Key for a different product or sandbox.
           content:
             application/json:
               schema:

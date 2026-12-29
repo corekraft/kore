@@ -34,7 +34,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class, ClaimsFlagOnSeam::class, ClaimsGitHubSeam::class)
+@Import(FakeAuthorizerSeam::class, ClaimsFlagOnSeam::class, ClaimsGitHubSeam::class, SandboxAskFakeSeam::class)
 class ClaimsRouteWithDatabaseTest {
     @LocalServerPort
     private var port: Int = 0
@@ -132,14 +132,14 @@ class ClaimsRouteWithDatabaseTest {
                 val result = statement.executeQuery("SELECT leaf, sandbox, role FROM claims WHERE kind = 'open'")
                 assertThat(result.next()).isTrue()
                 assertThat(result.getInt("leaf")).isEqualTo(1)
-                assertThat(result.getString("sandbox")).isEqualTo("test-sandbox-1")
+                assertThat(result.getString("sandbox")).isEqualTo("sbx-1")
                 assertThat(result.getString("role")).isEqualTo("worker")
             }
         }
     }
 
     private fun createBody(leaf: Int, sandbox: String, role: String) =
-        """{"leaf":$leaf,"sandbox":"$sandbox","role":"$role"}"""
+        """{"leaf":$leaf,"role":"$role"}"""
 
     private fun call(
         method: String,
