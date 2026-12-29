@@ -36,7 +36,7 @@ const derived = [
   "kore-local-tls",
 ] as const;
 
-function render(repository: Repository, name: string, extra: string[] = []): string {
+function render(repository: Repository, name: string): string {
   const component = repository.catalog.components.find((c) => c.name === name);
   assert.ok(component, `${name} is in the catalog`);
   return execFileSync(
@@ -44,7 +44,7 @@ function render(repository: Repository, name: string, extra: string[] = []): str
     withAbsoluteChart(
       repository,
       component,
-      [...helmTemplateArgs(repository, component), ...extra],
+      helmTemplateArgs(repository, component),
     ),
     { cwd: repository.root, encoding: "utf8" },
   );
@@ -138,13 +138,8 @@ test("every chart that names the platform domain renders the environment's field
       platform: { domain: "moved.example", organizationId: "platform" },
     },
   };
-  const offTestClientsOutsideLocal = ["--set", "agentClients.enabled=false"];
   for (const component of derived) {
-    const rendered = render(
-      moved,
-      component,
-      component === "kore-platform-keycloak" ? offTestClientsOutsideLocal : [],
-    );
+    const rendered = render(moved, component);
     assert.doesNotMatch(
       rendered,
       new RegExp(escapeRegExp(platform.domain)),

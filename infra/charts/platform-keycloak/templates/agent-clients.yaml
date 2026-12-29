@@ -1,5 +1,6 @@
 {{- if .Values.agentClients.enabled }}
 {{- $laneScopes := include "platform-keycloak.laneScopes" . | fromJsonArray }}
+{{- $testClientsOn := index ($.Values.features | default dict) "lanes-token-scopes" }}
 {{- $release := $.Release.Namespace }}
 {{- range .Values.agentClients.clients }}
 {{- $client := . }}
@@ -19,8 +20,8 @@
 {{- if not $federated }}
 {{- fail (printf "The test client %q takes the credential mode %q, but a test client takes only the credential mode %q. Set credential to federated-jwt, or rename the client without the test- prefix." .name .credential "federated-jwt") }}
 {{- end }}
-{{- if not (hasSuffix ".kore.internal" ($.Values.keycloakHostname | default "")) }}
-{{- fail (printf "The test client %q renders only in local, whose keycloakHostname ends with .kore.internal. This render has the keycloakHostname %q. Remove the client from agentClients, or give it a name without the test- prefix." .name ($.Values.keycloakHostname | default "")) }}
+{{- if not $.Values.allowTestClients }}
+{{- fail (printf "The test client %q renders only where allowTestClients is true, which only the local overlay sets. This render has allowTestClients false. Remove the client from agentClients, or give it a name without the test- prefix." .name) }}
 {{- end }}
 {{- end }}
 {{- if $federated }}
@@ -62,6 +63,7 @@
 {{- if and .suborg (not .audience) }}
 {{- fail (printf "The agent client %q names the suborg %q but no audience. Add audience agent-runtime, or remove suborg." .name .suborg) }}
 {{- end }}
+{{- if or (not $isTest) $testClientsOn }}
 ---
 apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
 kind: Client
@@ -253,6 +255,7 @@ spec:
     optionalScopes:
 {{- range .scopes }}
       - {{ . | quote }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

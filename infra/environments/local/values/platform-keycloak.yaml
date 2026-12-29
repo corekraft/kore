@@ -1,3 +1,4 @@
+allowTestClients: true
 agentRuntimeOperatorClient:
   clientId: spiffe://cluster.local/ns/agents--local/sa/agent-runtime-operator
 agentClients:

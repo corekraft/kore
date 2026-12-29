@@ -48,9 +48,7 @@ async function render(
 }
 
 const document = (rendered: string, kind: string): string =>
-  rendered
-    .split(/^---$/m)
-    .find((part) => new RegExp(`^kind: ${kind}$`, "m").test(part)) ?? "";
+  rendered.split(/^---$/m).find((part) => part.includes(`kind: ${kind}`)) ?? "";
 
 test("the provider is a flag-gated core chart that installs after Crossplane and the Keycloak operator, so with the flag off nothing reaches a cluster", async () => {
   for (const name of ["local", "managed-example"]) {

@@ -7,6 +7,7 @@
 {{- end }}
 {{- end }}
 {{- end }}
+{{- $testProviderOn := and $testClientNeedsProvider (index ($.Values.features | default dict) "lanes-token-scopes") }}
 {{- $alias := "kubernetes-serviceaccounts" }}
 {{- if $laneBlock }}
 {{- $clientId := .Values.lanesServiceClient.clientId | default "" }}
@@ -98,6 +99,8 @@ spec:
 {{- if not .Values.lanesServiceClient.issuer }}
 {{- fail "The Lanes service client has no issuer. Set lanesServiceClient.issuer to the issuer of the cluster's ServiceAccount tokens. In the local environment, that is https://kubernetes.default.svc.cluster.local." }}
 {{- end }}
+{{- end }}
+{{- if or $laneBlock $testProviderOn }}
 {{- if $laneBlock }}
 ---
 {{- end }}

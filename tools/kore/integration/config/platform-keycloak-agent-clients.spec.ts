@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { parse } from "yaml";
@@ -14,6 +16,8 @@ import {
 
 const run = promisify(execFile);
 
+const flagOn = ["--set", "features.lanes-token-scopes=true"];
+
 async function render(set: string[] = []): Promise<string> {
   return renderOverlay("local", join(await findRoot(), "infra/charts/platform-keycloak"), set);
 }
@@ -25,14 +29,28 @@ test("with agentClients off the render holds no agent client, so nothing reaches
   assert.deepEqual(clientDocuments(await render(["--set", "agentClients.enabled=false"])), []);
 });
 
-test("the local render holds the two test clients of the Lanes audience, by clientId as their SPIFFE ids", async () => {
+test("with lanes-token-scopes on, the local render holds the two test clients of the Lanes audience, by clientId as their SPIFFE ids", async () => {
   assert.deepEqual(
-    clientDocuments(await render()).map((document) => fieldOf(document, "clientId")).sort(),
+    clientDocuments(await render(flagOn)).map((document) => fieldOf(document, "clientId")).sort(),
     [
       "spiffe://cluster.local/ns/keycloak/sa/test-lanes-envoy",
       "spiffe://cluster.local/ns/keycloak/sa/test-lanes-session",
     ],
   );
+});
+
+test("with lanes-token-scopes on, the local render holds one Kubernetes identity provider for the test clients", async () => {
+  assert.deepEqual(
+    documentsOf(await render(flagOn), "KubernetesIdentityProvider").map((document) => objectNameOf(document)),
+    ["lanes-service-kubernetes"],
+  );
+});
+
+test("with lanes-token-scopes off, the local render holds no test client and no identity provider for it", async () => {
+  const rendered = await render();
+  assert.deepEqual(clientDocuments(rendered), []);
+  assert.deepEqual(documentsOf(rendered, "KubernetesIdentityProvider"), []);
+  assert.doesNotMatch(rendered, /test-lanes-/);
 });
 
 test("the schema refuses an unknown key under agentClients, so a misspelled key fails the render", async () => {
@@ -65,6 +83,9 @@ const twoRoles = {
 
 const renderWith = (agentClients: object): Promise<string> =>
   render(["--set-json", `agentClients=${JSON.stringify(agentClients)}`]);
+
+const renderWithTestClients = (agentClients: object): Promise<string> =>
+  render([...flagOn, "--set-json", `agentClients=${JSON.stringify(agentClients)}`]);
 
 async function twoClientDocuments(): Promise<string[]> {
   const documents = clientDocuments(await renderWith(twoRoles));
@@ -245,10 +266,75 @@ test.each([
   );
 });
 
+test.each([
+  ["off", [] as string[]],
+  ["on", flagOn],
+])("with lanes-token-scopes %s, a test client fails the render while allowTestClients is false, and names the value", async (_label, flag) => {
+  await assert.rejects(
+    render([...flag, "--set", "allowTestClients=false", "--set-json", `agentClients=${JSON.stringify(withFederated)}`]),
+    /The test client "test-lanes-session" renders only where allowTestClients is true, which only the local overlay sets/,
+  );
+});
+
+test("with lanes-token-scopes off, a test client renders none of its objects in local, so nothing reaches a cluster", async () => {
+  const rendered = await renderWith(withFederated);
+  assert.deepEqual(
+    Object.fromEntries(
+      ["Client", "ServiceAccount", "ClientDefaultScopes", "ClientOptionalScopes", "AudienceProtocolMapper", "HardcodedClaimProtocolMapper", "KubernetesIdentityProvider", "ExternalSecret"].map(
+        (kind) => [kind, documentsOf(rendered, kind).length],
+      ),
+    ),
+    { Client: 0, ServiceAccount: 0, ClientDefaultScopes: 0, ClientOptionalScopes: 0, AudienceProtocolMapper: 0, HardcodedClaimProtocolMapper: 0, KubernetesIdentityProvider: 0, ExternalSecret: 0 },
+  );
+  assert.doesNotMatch(rendered, /test-lanes-session/);
+});
+
 const otherOverlays = ["nonprod", "vps", "managed-example", "prod"];
 
 const chartPath = async (): Promise<string> =>
   join(await findRoot(), "infra/charts/platform-keycloak");
+
+const platformKeycloakValues = async (overlay: string): Promise<{ file: string; values: Record<string, unknown> }[]> => {
+  const repository = await loadRepository(overlay);
+  const component = repository.catalog.components.find(
+    (candidate) => candidate.name === "kore-platform-keycloak",
+  )!;
+  return Promise.all(
+    componentValues(repository, component).map(async (file) => ({
+      file,
+      values: (parse(await readFile(join(repository.root, file), "utf8")) ?? {}) as Record<string, unknown>,
+    })),
+  );
+};
+
+test("only the local overlay sets allowTestClients, and no other overlay names a client that starts with test-", async () => {
+  const root = await findRoot();
+  const overlays = readdirSync(join(root, "infra/environments"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(root, "infra/environments", entry.name, "environment.yaml")))
+    .map((entry) => entry.name);
+  assert.ok(overlays.length > 1, "the overlays on disk are read");
+  const read = new Map<string, Awaited<ReturnType<typeof platformKeycloakValues>>>();
+  for (const overlay of overlays) {
+    read.set(overlay, await platformKeycloakValues(overlay));
+  }
+  const setters = overlays.filter((overlay) =>
+    read.get(overlay)!.some(({ values }) => "allowTestClients" in values),
+  );
+  assert.deepEqual(setters, ["local"], "only the local overlay sets allowTestClients");
+  assert.ok(
+    read.get("local")!.some(({ values }) => values.allowTestClients === true),
+    "the local overlay sets allowTestClients to true",
+  );
+  const testClients = overlays
+    .filter((overlay) => overlay !== "local")
+    .flatMap((overlay) =>
+      read.get(overlay)!.flatMap(({ values }) => {
+        const clients = (values.agentClients as { clients?: { name: string }[] } | undefined)?.clients ?? [];
+        return clients.map((client) => client.name).filter((name) => name.startsWith("test-")).map((name) => `${overlay}: ${name}`);
+      }),
+    );
+  assert.deepEqual(testClients, [], "no overlay other than local names a test client");
+});
 
 async function renderOverlay(
   name: string,
@@ -277,7 +363,7 @@ async function renderOverlay(
   return stdout;
 }
 
-test.each(otherOverlays)("a test client in %s fails the render, because its keycloakHostname does not end with .kore.internal", async (name) => {
+test.each(otherOverlays)("a test client in %s fails the render, because allowTestClients is not set there", async (name) => {
   await assert.rejects(
     renderOverlay(name, await chartPath(), [
       "--set-json",
@@ -285,11 +371,11 @@ test.each(otherOverlays)("a test client in %s fails the render, because its keyc
       "--set-string",
       "lanesServiceClient.issuer=https://kubernetes.default.svc.cluster.local",
     ]),
-    /The test client "test-lanes-session" renders only in local, whose keycloakHostname ends with \.kore\.internal/,
+    /The test client "test-lanes-session" renders only where allowTestClients is true, which only the local overlay sets/,
   );
 });
 
-test.each(otherOverlays)("the default render of %s is byte-equal to its render with agentClients off, and holds no ServiceAccount and no ClientDefaultScopes of a test client", async (name) => {
+test.each(["local", ...otherOverlays])("the default render of %s is byte-equal to its render with agentClients off, and holds no ServiceAccount and no ClientDefaultScopes of a test client", async (name) => {
   const chart = await chartPath();
   const rendered = await renderOverlay(name, chart);
   assert.equal(rendered, await renderOverlay(name, chart, ["--set", "agentClients.enabled=false"]));
@@ -301,7 +387,7 @@ test.each(otherOverlays)("the default render of %s is byte-equal to its render w
 });
 
 test("a federated-jwt test client signs in with the token of its own ServiceAccount, as the subject of its name in the release namespace", async () => {
-  const rendered = await renderWith(withFederated);
+  const rendered = await renderWithTestClients(withFederated);
   const [client] = clientDocuments(rendered);
   assert.equal(fieldOf(client!, "clientAuthenticatorType"), "federated-jwt");
   assert.match(client!, /jwt\.credential\.issuer: "kubernetes-serviceaccounts"/);
@@ -309,7 +395,7 @@ test("a federated-jwt test client signs in with the token of its own ServiceAcco
 });
 
 test("a federated-jwt test client takes no client secret and no ExternalSecret", async () => {
-  const rendered = await renderWith(withFederated);
+  const rendered = await renderWithTestClients(withFederated);
   const [client] = clientDocuments(rendered);
   assert.doesNotMatch(client!, /clientSecretSecretRef/);
   assert.deepEqual(documentsOf(rendered, "ExternalSecret"), []);
@@ -317,7 +403,7 @@ test("a federated-jwt test client takes no client secret and no ExternalSecret",
 });
 
 test("a federated-jwt test client renders a ServiceAccount of its name in the release namespace, which mounts no token", async () => {
-  const [account, ...rest] = documentsOf(await renderWith(withFederated), "ServiceAccount");
+  const [account, ...rest] = documentsOf(await renderWithTestClients(withFederated), "ServiceAccount");
   assert.equal(rest.length, 0, "the render holds one ServiceAccount");
   assert.match(account!, /^  name: test-lanes-session$/m);
   assert.match(account!, /^  namespace: keycloak$/m);
@@ -325,14 +411,14 @@ test("a federated-jwt test client renders a ServiceAccount of its name in the re
 });
 
 test("a federated-jwt test client takes the audience lanes and the product and suborg claims, as the other lanes clients do", async () => {
-  const rendered = await renderWith(withFederated);
+  const rendered = await renderWithTestClients(withFederated);
   assert.match(rendered, /includedCustomAudience: "lanes"/);
   assert.match(rendered, /claimName: kore_product\n\s+claimValue: "lanes"/);
   assert.match(rendered, /claimName: kore_suborg\n\s+claimValue: "factory"/);
 });
 
 test("a federated-jwt test client keeps the flow settings of the other audience clients", async () => {
-  const [client] = clientDocuments(await renderWith(withFederated));
+  const [client] = clientDocuments(await renderWithTestClients(withFederated));
   assert.deepEqual(
     {
       serviceAccountsEnabled: fieldOf(client!, "serviceAccountsEnabled"),
@@ -354,7 +440,7 @@ test("a federated-jwt test client keeps the flow settings of the other audience 
 });
 
 test("a federated-jwt test client gets the default scope basic only, from a ClientDefaultScopes of its own that keeps the orphan rule", async () => {
-  const documents = documentsOf(await renderWith(withFederated), "ClientDefaultScopes");
+  const documents = documentsOf(await renderWithTestClients(withFederated), "ClientDefaultScopes");
   assert.equal(documents.length, 1, "the render holds one ClientDefaultScopes");
   const [defaults] = documents;
   assert.equal(objectNameOf(defaults!), "test-lanes-session-default-scopes");
