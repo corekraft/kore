@@ -146,7 +146,7 @@ async function startDatabase(): Promise<Database> {
   const mapping = (await command("docker", ["port", id, "5432/tcp"])).split("\n")[0] ?? "";
   const port = Number(mapping.split(":").at(-1));
   if (!Number.isInteger(port)) {
-    throw new Error(`docker port named no host port for ${id}: "${mapping}"`);
+    throw new Error(`docker port named no host port for ${id}: "${mapping}". Check that Docker publishes port 5432 for the PostgreSQL image, then run this spec again.`);
   }
   for (let attempt = 0; attempt < 60; attempt += 1) {
     const ready = await command("docker", ["exec", id, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]).then(() => true, () => false);
@@ -155,7 +155,7 @@ async function startDatabase(): Promise<Database> {
     }
     await delay(1000);
   }
-  throw new Error(`The PostgreSQL container ${id} did not accept connections within 60 seconds.`);
+  throw new Error(`The PostgreSQL container ${id} did not accept connections within 60 seconds. Check that Docker can pull and start the PostgreSQL image, then run this spec again.`);
 }
 
 function classPath(): string {
@@ -190,7 +190,7 @@ async function startApplication(issuerUri: string, postgres: Database, flagFile:
   const deadline = Date.now() + startSeconds * 1000;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) {
-      throw new Error(`The BFF stopped with exit code ${child.exitCode} before it answered. Its last output:\n${output}`);
+      throw new Error(`The BFF stopped with exit code ${child.exitCode} before it answered. Its last output:\n${output}\nFix the cause in that output, rebuild the staged BFF with stageApp, then run this spec again.`);
     }
     const status = await fetch(`${base}/actuator/health`).then((response) => response.status, () => 0);
     if (status === 200) {
@@ -199,7 +199,7 @@ async function startApplication(issuerUri: string, postgres: Database, flagFile:
     await delay(1000);
   }
   child.kill("SIGTERM");
-  throw new Error(`The BFF did not answer ${base}/actuator/health within ${startSeconds} seconds. Its last output:\n${output}`);
+  throw new Error(`The BFF did not answer ${base}/actuator/health within ${startSeconds} seconds. Its last output:\n${output}\nCheck that Java 25 runs the staged BFF, then run this spec again.`);
 }
 
 function running(): Application {
@@ -239,6 +239,11 @@ async function signIn(preferredUsername?: string): Promise<string> {
   return sessionOf(back) ?? cookie;
 }
 
+async function readBoard(cookie: string): Promise<string> {
+  const response = await fetch(`${running().base}/api/tiles`, { redirect: "manual", headers: { cookie: `SESSION=${cookie}` } });
+  return `${response.status} ${await response.text()}`;
+}
+
 function writeTile(cookie: string): Promise<Response> {
   return fetch(`${running().base}/api/tiles`, {
     method: "POST",
@@ -249,12 +254,12 @@ function writeTile(cookie: string): Promise<Response> {
 }
 
 test.skipIf(enabled)(
-  "request 9230 is opt-in. Set KORE_CHECK_SIGNIN_TEST_WRITE_REFUSAL=1 to run it. The run needs the staged BFF, Docker and Java 25. The BFF must read its flag file from the start property undercurrent.flags.state-file.",
+  "The write refusal of the temporary sign-in user is opt-in. Set KORE_CHECK_SIGNIN_TEST_WRITE_REFUSAL=1 to run it. The run needs the staged BFF, Docker and Java 25. The BFF must read its flag file from the start property undercurrent.flags.state-file.",
   () => undefined,
 );
 
 describe.skipIf(!enabled)(
-  "request 9230: [Undercurrent refuses each write of the temporary sign-in user of the page check](https://github.com/corekraft/kore/issues/9230)",
+  "[Undercurrent refuses each write of the temporary sign-in user of the page check](https://github.com/corekraft/kore/issues/9230)",
   () => {
     beforeAll(async () => {
       stage = join(await findRoot(), stageDirectory);
@@ -286,24 +291,16 @@ describe.skipIf(!enabled)(
       }
     }, 120_000);
 
-    test("refuses a write from a session whose user name starts with kore-signin-test-", async () => {
-      const response = await writeTile(await signIn("kore-signin-test-probe"));
-      expect(response.status).toBe(403);
-    });
-
-    test("refuses a write from a session with no user name", async () => {
-      const response = await writeTile(await signIn());
-      expect(response.status).toBe(403);
-    });
-
-    test("refuses a write from a session with an empty user name", async () => {
-      const response = await writeTile(await signIn(""));
-      expect(response.status).toBe(403);
-    });
-
-    test("refuses a write from a session whose user name changes the case of kore-signin-test-", async () => {
-      const response = await writeTile(await signIn("Kore-Signin-Test-probe"));
-      expect(response.status).toBe(403);
+    test.each([
+      { description: "whose user name starts with kore-signin-test-", userName: "kore-signin-test-probe" },
+      { description: "with no user name" },
+      { description: "with an empty user name", userName: "" },
+      { description: "whose user name changes the case of kore-signin-test-", userName: "Kore-Signin-Test-probe" },
+    ])("refuses a write from a session $description and stores no tile", async ({ userName }) => {
+      const cookie = await signIn(userName);
+      const before = await readBoard(cookie);
+      expect((await writeTile(cookie)).status).toBe(403);
+      expect(await readBoard(cookie)).toBe(before);
     });
 
     test("writes from a session with another user name as before", async () => {
