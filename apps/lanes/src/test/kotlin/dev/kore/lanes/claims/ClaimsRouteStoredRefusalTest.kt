@@ -46,7 +46,8 @@ class ClaimsRouteStoredRefusalTest {
     fun `replays a stored refusal body and answers 409 request-id-reused when the same key asks for another leaf`() {
         val refusedKey = "test-key-refused-31"
         val refusedBody = createBody(leaf = 31, role = "worker")
-        store.recordRefusal(refusedKey, 31, Role.WORKER, refusal = ClaimRefusal.LEAF_ALREADY_CLAIMED)
+        store.open(31, "sbx-holder", Role.WORKER, "holder-key-31")
+        store.open(31, "sbx-refused", Role.WORKER, refusedKey)
 
         val refused = call("POST", "/claims", makeClaimToken, refusedBody, refusedKey)
         assertThat(refused.statusCode()).isEqualTo(409)

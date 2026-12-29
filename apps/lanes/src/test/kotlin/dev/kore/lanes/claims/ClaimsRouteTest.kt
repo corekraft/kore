@@ -664,13 +664,14 @@ class ClaimsRouteTest {
 
     @Test
     fun `replays a stored refusal after the leaf is closed`() {
-        store.recordRefusal("refused-key", 11, Role.WORKER, refusal = ClaimRefusal.SANDBOX_REFUSED)
+        store.open(11, "sbx-holder", Role.WORKER, "holder-key-11")
+        store.open(11, "sbx-refused", Role.WORKER, "refused-key")
         github.hold(number = 11, state = IssueState.CLOSED)
         val refusedBody = createBody(leaf = 11, sandbox = "test-sandbox-2", role = "worker")
 
         val replayed = call("POST", "/claims", makeClaimToken, refusedBody, "refused-key")
-        assertThat(replayed.statusCode()).isEqualTo(502)
-        assertThat(replayed.body()).contains("\"code\":\"sandbox-refused\"")
+        assertThat(replayed.statusCode()).isEqualTo(409)
+        assertThat(replayed.body()).contains("\"code\":\"leaf-already-claimed\"")
     }
 
     @Test

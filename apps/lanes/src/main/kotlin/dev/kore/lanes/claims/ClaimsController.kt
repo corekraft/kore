@@ -15,6 +15,7 @@ import dev.kore.lanes.sandboxask.SandboxAskResult
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import dev.kore.lanes.wayfinder.eligibility
+import java.util.concurrent.locks.ReentrantLock
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -46,6 +47,7 @@ class ClaimsController(
     private val sandboxAsk: SandboxAskPort = FakeSandboxAskPort(),
 ) {
     private val mapper = JsonMapper.builder().build()
+    private val claimLocks = Array(LOCK_STRIPES) { ReentrantLock() }
 
     @GetMapping("/claims/{key}")
     fun getClaim(
@@ -164,6 +166,25 @@ class ClaimsController(
             return ResponseEntity.badRequest().body(invalidIdempotencyKey())
         }
 
+        val leafLock = claimLocks[Math.floorMod(request.leaf, LOCK_STRIPES)]
+        val keyLock = claimLocks[Math.floorMod(key.hashCode(), LOCK_STRIPES)]
+        leafLock.lock()
+        keyLock.lock()
+        try {
+            return makeClaimLocked(store, request, role, key, caller)
+        } finally {
+            keyLock.unlock()
+            leafLock.unlock()
+        }
+    }
+
+    private fun makeClaimLocked(
+        store: ClaimStore,
+        request: MakeClaimRequest,
+        role: Role,
+        key: String,
+        caller: String,
+    ): ResponseEntity<*> {
         val storedOutcome = try {
             store.storedOutcome(key, request.leaf, role, null)
         } catch (_: ClaimRequestIdReused) {
@@ -175,8 +196,6 @@ class ClaimsController(
                 is ClaimOutcome.Refused -> when (storedOutcome.refusal) {
                     ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
                         .body(leafAlreadyClaimed())
-                    ClaimRefusal.SANDBOX_REFUSED -> ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                        .body(sandboxRefusedStored())
                     else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
                 }
             }
@@ -230,14 +249,8 @@ class ClaimsController(
             )
         val sandbox = when (val answer = sandboxAsk.ask(claimKey, ask)) {
             is SandboxAskResult.Done -> answer.sandbox
-            is SandboxAskResult.Refused -> {
-                try {
-                    store.recordRefusal(key, request.leaf, role, refusal = ClaimRefusal.SANDBOX_REFUSED)
-                } catch (_: ClaimRequestIdReused) {
-                    return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
-                }
+            is SandboxAskResult.Refused ->
                 return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(sandboxRefused(answer))
-            }
         }
 
         return try {
@@ -372,14 +385,6 @@ class ClaimsController(
         next = "Check the agent-runtime base URL and the service, then send the claim again with the same Idempotency-Key.",
     )
 
-    private fun sandboxRefusedStored() =
-        sandboxRefused(
-            SandboxAskResult.Refused(
-                code = ClaimRefusal.SANDBOX_REFUSED.code,
-                message = "Agent-runtime refused the sandbox ask for this claim request",
-            )
-        )
-
     private fun noDurableStore() = ErrorBody(
         code = "no-durable-store",
         message = "This Lanes install has no claim database",
@@ -461,5 +466,6 @@ class ClaimsController(
         const val SUBORG = "factory"
         const val LANE = "lanes"
         const val PRODUCT = "lanes"
+        const val LOCK_STRIPES = 64
     }
 }

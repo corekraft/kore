@@ -194,24 +194,6 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         return ClaimOutcome.Refused(refusal)
     }
 
-    fun recordRefusal(
-        requestId: String,
-        leaf: Int,
-        role: Role,
-        product: String? = null,
-        refusal: ClaimRefusal,
-        sandbox: String = "",
-    ) {
-        requireFlagOn()
-        require(requestId.isNotBlank()) {
-            "The request ID is blank. Send the same request ID on every retry of one open, and a new one for each new open."
-        }
-        require(requestId.length <= MAX_REQUEST_ID_LENGTH) {
-            "The request ID is longer than $MAX_REQUEST_ID_LENGTH characters. Send a shorter request ID for this open."
-        }
-        jdbc.update(INSERT_REFUSED_REQUEST_SQL, requestId, leaf, sandbox, role.wire, product, refusal.code)
-    }
-
     fun storedOutcomeByRequest(requestId: String, product: String?, sandbox: String): ClaimOutcome? {
         requireFlagOn()
         val stored = storedRequest(requestId) ?: return null

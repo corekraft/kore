@@ -18,6 +18,10 @@ class FakeSandboxAskPort : SandboxAskPort {
         refused = SandboxAskResult.Refused(code, message)
     }
 
+    fun allow() {
+        refused = null
+    }
+
     override fun ask(key: String, request: SandboxAskRequest): SandboxAskResult {
         recorded += SandboxAskCall(key, request)
         refused?.let { return it }
