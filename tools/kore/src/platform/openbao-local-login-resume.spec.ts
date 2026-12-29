@@ -178,7 +178,9 @@ describe("LocalLoginProof: a restart after apply", () => {
   test("re-plans with the kept state file, and applies nothing it has not planned", async () => {
     const files = memoryFiles({ [stateFile]: "{}" });
     const first = await start(files, { secondPlanNotEmpty: true });
-    expect(first.failure).toMatch(/the second plan after the apply failed/);
+    expect(first.failure).toMatch(
+      /still changes vault_mount\.secret \(create\)/,
+    );
     expect(files.removed).toEqual([]);
 
     const second = await start(files);

@@ -104,6 +104,11 @@ function loginAnswer(scenario: Scenario, removed: boolean): RunResult {
 
 function showText(scenario: Scenario, state: State, call: Call): string {
   const file = call.args.at(-1) ?? "";
+  if (file.endsWith("second-plan.tfplan")) {
+    return scenario.secondPlanNotEmpty === true
+      ? planJson(false)
+      : JSON.stringify({ resource_changes: [] });
+  }
   if (scenario.planHoldsToken === true && file.endsWith("plan.tfplan")) {
     return planJson(scenario.planDeletes ?? false, token);
   }

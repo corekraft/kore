@@ -20,6 +20,7 @@ import {
   plannedChanges,
   type PlannedChange,
 } from "./openbao-local-login-parse.js";
+import { secondPlanRefusal } from "./openbao-local-login-second-plan.js";
 
 export interface StackOptions {
   runner: Runner;
@@ -119,6 +120,43 @@ export function stateFileOf(stateDirectory: string): string {
   return join(stateDirectory, stateName);
 }
 
+function secondPlanFileOf(stateDirectory: string): string {
+  return join(stateDirectory, "second-plan.tfplan");
+}
+
+async function refuseLeftoverChanges(
+  calls: ProofCalls,
+  env: NodeJS.ProcessEnv,
+  chdir: string,
+  state: string,
+  file: string,
+): Promise<void> {
+  const again = await calls.raw(
+    "tofu",
+    [
+      chdir,
+      "plan",
+      "-input=false",
+      "-no-color",
+      "-detailed-exitcode",
+      state,
+      `-out=${file}`,
+    ],
+    { env },
+  );
+  if (again.code !== 0 && again.code !== 2) {
+    throw tofuFailure("the second plan after the apply", again, env);
+  }
+  const remaining = secondPlanRefusal(
+    plannedChanges(
+      await calls.tofu("show", env, [chdir, "show", "-json", file]),
+    ),
+  );
+  if (remaining !== undefined) {
+    throw new Error(remaining);
+  }
+}
+
 export function stackShow(
   calls: ProofCalls,
   root: string,
@@ -191,14 +229,13 @@ async function planAndApply(
     state,
     plan,
   ]);
-  const again = await calls.raw(
-    "tofu",
-    [chdir, "plan", "-input=false", "-no-color", "-detailed-exitcode", state],
-    { env },
+  await refuseLeftoverChanges(
+    calls,
+    env,
+    chdir,
+    state,
+    secondPlanFileOf(options.stateDirectory),
   );
-  if (again.code !== 0) {
-    throw tofuFailure("the second plan after the apply", again, env);
-  }
   return {
     applied: true,
     summary: `applied ${changes.length} changes; the second plan is empty`,
