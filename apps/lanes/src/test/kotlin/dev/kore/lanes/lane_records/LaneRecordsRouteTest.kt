@@ -2,6 +2,7 @@ package dev.kore.lanes.lane_records
 
 import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.security.FakeAuthorizer
+import dev.kore.lanes.security.ProductClaim
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -35,20 +36,17 @@ class LaneRecordsRouteTest {
     private val wrongScopeToken = listOf("lane", "records", "wrong").joinToString("-")
 
     @BeforeEach
-    fun grantTheTokensOfEachTest() {
+    fun resetTheTokensOfEachTest() {
         flags.viewOn = false
         authorizer.clear()
-        authorizer.grant(readToken, "caller", setOf("read-lane-record"))
-        authorizer.grant(writeToken, "caller", setOf("write-lane-record"))
-        authorizer.grant(wrongScopeToken, "caller", setOf("some-other-scope"))
     }
 
     @Test
     fun `stores and reads a brief for a product`() {
         val body = """{"brief":"This is my lane brief","version":0}"""
 
-        val write = call("PUT", "/lanes/route-brief/record", writeToken, body)
-        val read = call("GET", "/lanes/route-brief/record", readToken, null)
+        val write = call("PUT", "/lanes/route-brief/record", tokenWithProduct("write-lane-record", "route-brief"), body)
+        val read = call("GET", "/lanes/route-brief/record", tokenWithProduct("read-lane-record", "route-brief"), null)
 
         assertThat(write.statusCode()).isEqualTo(200)
         assertThat(write.body()).contains("\"brief\":\"This is my lane brief\"", "\"product\":\"route-brief\"")
@@ -421,6 +419,94 @@ class LaneRecordsRouteTest {
         assertThat(stateRead.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
+    @Test
+    fun `refuses a write and a read when the token holds no kore_product claim`() {
+        val read = tokenWithClaim("no-claim-read", "read-lane-record", ProductClaim.Missing)
+        val write = tokenWithClaim("no-claim-write", "write-lane-record", ProductClaim.Missing)
+
+        val writeResponse = call("PUT", "/lanes/route-no-claim/record", write, """{"brief":"No claim brief","version":0}""")
+        val readResponse = call("GET", "/lanes/route-no-claim/record", read, null)
+
+        assertThat(writeResponse.statusCode()).isEqualTo(403)
+        assertThat(writeResponse.body()).contains("\"code\":\"forbidden\"", "no `kore_product` claim")
+        assertThat(readResponse.statusCode()).isEqualTo(403)
+        assertThat(readResponse.body()).contains("\"code\":\"forbidden\"", "no `kore_product` claim")
+    }
+
+    @Test
+    fun `refuses a write and a read of the lane of a different product`() {
+        val otherWrite = tokenWithProduct("write-lane-record", "route-other-product")
+        val otherRead = tokenWithProduct("read-lane-record", "route-other-product")
+        val ownerRead = tokenWithProduct("read-lane-record", "route-owner-product")
+
+        val write = call("PUT", "/lanes/route-owner-product/record", otherWrite, """{"brief":"Other product brief","version":0}""")
+        val read = call("GET", "/lanes/route-owner-product/record", otherRead, null)
+        val ownerLook = call("GET", "/lanes/route-owner-product/record", ownerRead, null)
+
+        assertThat(write.statusCode()).isEqualTo(403)
+        assertThat(write.body()).contains(
+            "\"code\":\"forbidden\"",
+            "`route-other-product`",
+            "`route-owner-product`",
+            "kore_product",
+        )
+        assertThat(read.statusCode()).isEqualTo(403)
+        assertThat(read.body()).contains(
+            "\"code\":\"forbidden\"",
+            "`route-other-product`",
+            "`route-owner-product`",
+            "kore_product",
+        )
+        assertThat(ownerLook.statusCode()).isEqualTo(404)
+        assertThat(ownerLook.body()).contains("\"code\":\"lane-record-not-found\"")
+    }
+
+    @Test
+    fun `refuses a write and a read when the kore_product claim is not one string`() {
+        val read = tokenWithClaim("not-one-string-read", "read-lane-record", ProductClaim.NotOneString)
+        val write = tokenWithClaim("not-one-string-write", "write-lane-record", ProductClaim.NotOneString)
+
+        val writeResponse = call("PUT", "/lanes/route-not-one-string/record", write, """{"brief":"Not one string brief","version":0}""")
+        val readResponse = call("GET", "/lanes/route-not-one-string/record", read, null)
+
+        assertThat(writeResponse.statusCode()).isEqualTo(403)
+        assertThat(writeResponse.body()).contains("\"code\":\"forbidden\"", "not one string", "kore_product")
+        assertThat(readResponse.statusCode()).isEqualTo(403)
+        assertThat(readResponse.body()).contains("\"code\":\"forbidden\"", "not one string", "kore_product")
+    }
+
+    @Test
+    fun `refuses a token that holds the product claim and lacks the scope`() {
+        val read = tokenWithClaim("claim-without-read-scope", "some-other-scope", ProductClaim.One("route-claim-scope"))
+        val write = tokenWithClaim("claim-without-write-scope", "some-other-scope", ProductClaim.One("route-claim-scope"))
+
+        val writeResponse = call("PUT", "/lanes/route-claim-scope/record", write, """{"brief":"No scope brief","version":0}""")
+        val readResponse = call("GET", "/lanes/route-claim-scope/record", read, null)
+
+        assertThat(writeResponse.statusCode()).isEqualTo(403)
+        assertThat(writeResponse.body()).contains("\"code\":\"forbidden\"", "`write-lane-record`").doesNotContain("kore_product")
+        assertThat(readResponse.statusCode()).isEqualTo(403)
+        assertThat(readResponse.body()).contains("\"code\":\"forbidden\"", "`read-lane-record`").doesNotContain("kore_product")
+    }
+
+    private fun tokenWithProduct(scope: String, product: String): String =
+        tokenWithClaim("$scope-for-$product", scope, ProductClaim.One(product))
+
+    private fun tokenWithClaim(token: String, scope: String, productClaim: ProductClaim): String {
+        authorizer.grant(token, "caller", setOf(scope), productClaim)
+        return token
+    }
+
+    private fun roleTokenFor(token: String?, path: String): String? {
+        val product = Regex("^/lanes/([^/]+)/record$").find(path)?.groupValues?.get(1) ?: return token
+        return when (token) {
+            readToken -> tokenWithProduct("read-lane-record", product)
+            writeToken -> tokenWithProduct("write-lane-record", product)
+            wrongScopeToken -> tokenWithProduct("some-other-scope", product)
+            else -> token
+        }
+    }
+
     private fun call(
         method: String,
         path: String,
@@ -430,7 +516,7 @@ class LaneRecordsRouteTest {
     ): HttpResponse<String> {
         val builder = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
             .header("Content-Type", "application/json")
-        if (token != null) builder.header("Authorization", "Bearer $token")
+        roleTokenFor(token, path)?.let { builder.header("Authorization", "Bearer $it") }
         if (key != null) builder.header("Idempotency-Key", key)
         val publisher = if (body == null) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofString(body)
         return HttpClient.newHttpClient().send(builder.method(method, publisher).build(), HttpResponse.BodyHandlers.ofString())
