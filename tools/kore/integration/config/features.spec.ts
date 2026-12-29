@@ -296,6 +296,7 @@ test("the managed-example overlay validates with and without flags", async () =>
         "workload-defaults-admission": false,
         "pvc-ownership-admission": false,
         "canary-prober": false,
+        "image-digest-check": false,
         "agent-sandbox-runtime-classes": false,
         "agent-substrate": false,
         "agent-runtime-service": false,
