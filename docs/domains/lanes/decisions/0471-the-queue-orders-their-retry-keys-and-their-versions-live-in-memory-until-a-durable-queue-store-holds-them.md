@@ -32,6 +32,7 @@ order.
   lanes-weights on; its log says that a restart drops the orders. The log also
   says that a restart drops the weight keys and versions.
 - This record also refines [A late weight call is refused by its key and version, and both last until a restart](0407-a-late-weight-call-is-refused-by-its-key-and-version-and-both-last-until-a-restart.md).
+- This record also refines [Lanes streams events as server-sent events that resume by Last-Event-ID, and keeps them in memory until the database of Lanes lands](0451-lanes-streams-events-as-server-sent-events-that-resume-by-last-event-id-and-keeps-them-in-memory-until-the-database-of-lanes-lands.md).
 
 ## Reason
 

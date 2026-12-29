@@ -131,7 +131,7 @@ paths:
               $ref: '#/components/schemas/NextClaimRequest'
       responses:
         '200':
-          description: The same sandbox already holds an open claim, so the server returns that claim unchanged. The open claim may belong to another product.
+          description: The same sandbox already holds an open claim, so the server returns that claim unchanged. The open claim may belong to another product. A repeat of an Idempotency-Key returns the first claim of that key, also after that claim ended; read `endedAt`.
           content:
             application/json:
               schema:
