@@ -11,6 +11,7 @@ paths:
       security:
         - oauth2:
             - read-lane-record
+      description: The token must hold the scope read-lane-record and the claim kore_product set to the product slug. Lanes refuses a token with no kore_product claim, a kore_product claim that is not one string, or a claim that names another product. Lanes never takes the product from kore_suborg or from the request.
       parameters:
         - name: product
           in: path
@@ -38,7 +39,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The token lacks the read-lane-record scope. The code is forbidden.
+          description: The token lacks the read-lane-record scope, or its kore_product claim is missing, is not one string or names another product. The code is forbidden.
           content:
             application/json:
               schema:
@@ -61,6 +62,7 @@ paths:
       security:
         - oauth2:
             - write-lane-record
+      description: The token must hold the scope write-lane-record and the claim kore_product set to the product slug. Lanes refuses a token with no kore_product claim, a kore_product claim that is not one string, or a claim that names another product. Lanes never takes the product from kore_suborg or from the request.
       parameters:
         - name: product
           in: path
@@ -102,7 +104,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The token lacks the write-lane-record scope. The code is forbidden.
+          description: The token lacks the write-lane-record scope, or its kore_product claim is missing, is not one string or names another product. The code is forbidden.
           content:
             application/json:
               schema:
