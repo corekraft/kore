@@ -2,6 +2,7 @@ package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.undercurrent.SandboxReports
+import dev.kore.agentruntime.work.RelayFailed
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.work.WorkStatus
 import java.time.Clock
@@ -69,8 +70,19 @@ class ExpirySweeper(
     private fun storedWork(record: SandboxRecord): WorkStatus? {
         if (record.state != SandboxState.HELD) return null
         val work = ticketWork ?: return null
-        val ticket = work.currentTicket(record.spec.id) ?: return null
-        return work.state(record.spec.id, ticket)
+        return try {
+            val ticket = work.currentTicket(record.spec.id) ?: return null
+            work.state(record.spec.id, ticket)
+        } catch (failed: RelayFailed) {
+            log.warn(
+                "The sweep reads no work state of the agent sandbox {}. The relay to the agent sandbox failed to answer. " +
+                    "The sweep observes the sandbox with its stored work state and tries the read again at the next round. " +
+                    "If the read fails again, ask the owner of agent-runtime.",
+                record.spec.id,
+                failed,
+            )
+            null
+        }
     }
 
     private fun sweep(record: SandboxRecord, defects: MutableList<RuntimeException>): ArchiveNotConfirmed? = try {

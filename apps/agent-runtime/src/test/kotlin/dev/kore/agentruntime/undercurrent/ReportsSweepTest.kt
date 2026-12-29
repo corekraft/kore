@@ -1,5 +1,9 @@
 package dev.kore.agentruntime.undercurrent
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.result.WrittenFile
 import dev.kore.agentruntime.sandbox.ExpirySweeper
@@ -8,6 +12,7 @@ import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.work.RelayFailed
 import dev.kore.agentruntime.work.RelayState
 import dev.kore.agentruntime.work.StoredTicketWork
 import dev.kore.agentruntime.work.TicketSource
@@ -32,6 +37,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.slf4j.LoggerFactory
 
 class ReportsSweepTest {
     @TempDir
@@ -220,6 +226,59 @@ class ReportsSweepTest {
         ExpirySweeper(service, settings, clock, reports).sweep()
 
         assertEquals(listOf(ReportState.WAITING, ReportState.WAITING), route.sent.map { it.state })
+    }
+
+    @Test
+    fun `the sweep warns and observes the other sandboxes when the relay read of one fails`() {
+        val logger = LoggerFactory.getLogger(ExpirySweeper::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+        try {
+            val route = FakeReportRoute()
+            val reports = SandboxReports(route, FlagSource { _, _ -> true }, clock, Executor { it.run() }, RecordingReportLog())
+            val service =
+                SandboxService(
+                    FakeSandboxCluster(),
+                    settings,
+                    clock,
+                    object : SandboxIds {
+                        private var count = 0
+
+                        override fun next(): String = "sbx-${++count}"
+                    },
+                )
+            service.start(SandboxRequest("factory", "a6", "agent-runtime", "9381", "session-1", false))
+            service.start(SandboxRequest("factory", "a6", "agent-runtime", "9382", "session-1", false))
+            val relay =
+                object : WorkRelay {
+                    var failing = false
+
+                    override fun start(sandbox: String, ticket: String, archive: ByteArray, run: Int): RelayState = RelayState.Working
+
+                    override fun read(sandbox: String, run: Int): RelayState? =
+                        if (failing && sandbox == "sbx-1") throw RelayFailed() else RelayState.Working
+
+                    override fun close(sandbox: String, run: Int) {}
+                }
+            val work = StoredTicketWork(volume, sources, relay) { _, _ -> }
+            work.call("sbx-1", 1234)
+            work.call("sbx-2", 1234)
+            relay.failing = true
+
+            ExpirySweeper(service, settings, clock, reports, work).sweep()
+
+            val warnings = appender.list.filter { it.level == Level.WARN }
+            assertEquals(1, warnings.size)
+            val warning = warnings.single()
+            assertTrue("sbx-1" in warning.formattedMessage, warning.formattedMessage)
+            assertTrue("relay" in warning.formattedMessage, warning.formattedMessage)
+            assertTrue("next round" in warning.formattedMessage, warning.formattedMessage)
+            assertEquals(RelayFailed::class.java.name, warning.throwableProxy?.className)
+            val other = route.sent.single { it.sandbox == "sbx-2" }
+            assertEquals(ReportState.WORKING, other.state)
+        } finally {
+            logger.detachAppender(appender)
+        }
     }
 
     @Test
