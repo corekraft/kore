@@ -25,6 +25,7 @@ Refines:
 - [The sign-in exception](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md) permits one credential inside one marked agent sandbox: the Claude sign-in. For each other credential, no token enters.
 - [The record of the Substrate install](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md) says that the egress gateway adds no credential, and that a credential at the gateway needs a new record. This is that record.
 - A marked agent sandbox gets no worker identity today. Its work can need one secret of the Secrets API.
+- The record [A worker identity is a Grants record that ends with its sandbox](../../identity/decisions/0333-a-worker-identity-is-a-grants-record-that-ends-with-its-sandbox.md), rule 4, and its code already end the identity at the latest 24 hours after the request and never renew it. Nothing changes there.
 
 ## Decision
 
@@ -32,11 +33,11 @@ Refines:
 2. The value of the grant never enters the sandbox. The egress gateway gets it from the credential provider and adds it as one header, outside the sandbox. This changes rule 16 of the install record for this one rule of one sandbox. The gateway still adds no other credential.
 3. The caller of a start names the grant only. A list in git gives the one host, the port and the header of each grant. A caller cannot set them. The service refuses a start whose grant has no entry in the list.
 4. Grants decides if the suborg can have the grant. A refusal starts no sandbox. For a made-up value the approval of Grants is enough. For a real value the owner says yes to each grant.
-5. The identity ends with the sandbox, and it lives 24 hours at most. A sandbox that lives longer gets a new identity before the old one ends. A revoke stops the next request: the provider reads the worker record for each request and keeps no value.
+5. The identity ends with the sandbox, and at the latest 24 hours after the request. It is not renewed. After that the grant stops: the provider refuses, and the sandbox goes on without it. Work that needs the grant longer starts in a new sandbox. A renewal needs its own record.
 6. A host is in the list only if it never returns the header of a request. This includes error answers. The gateway follows no redirect with the header. A test of each entry shows the answer, an error answer and a redirect.
 7. The sign-in exception does not change. The agent sandbox still holds one credential.
 8. Until the owner gives a further yes, the grant value is a made-up one that starts with `made-up-`. The host is a test receiver inside the cluster. Environments: kore-local and kore-nonprod, behind a flag that is off. Not kore-prod.
-9. The grant needs three changes to the install record. Each change applies only to the grant host of one marked agent sandbox. It applies on kore-local and kore-nonprod, behind the flag that is off. Every other name keeps the whole rule.
+9. The grant needs four changes to the install record. Each change applies only to the grant host of one marked agent sandbox. It applies on kore-local and kore-nonprod, behind the flag that is off. Every other name keeps the whole rule.
 
    - Rule 16 of [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md) passes a connection only on port 443. For the grant host, the port is the port of its list entry.
      - The reason: the test receiver is inside the cluster and has no TLS, so it does not listen on port 443.
@@ -46,6 +47,8 @@ Refines:
    - Condition 5 of [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
      - It names the only hosts that the marked agent sandbox reaches. The grant host is one more host, and each such host needs the approval of owner-main.
      - The reason: the sandbox must reach the grant host, so that host must be on the list that owner-main approves.
+   - Rule 16 of [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md) has `egress.hosts`. Platform up gives the gateway the host and the port of each entry of the grant list. The host and the port come as a value of its own, and never in `egress.hosts`. This happens only while the flag is on. With the flag off, the list is empty and the gateway is as today.
+     - The limit: the gateway admits the name. The egress policy of the actor decides which sandbox may use it. The policy of the sandbox itself refuses a sandbox with no grant. A test shows this refusal.
 
    This path has no TLS. A real value never goes over a connection without TLS. So this item holds only for a made-up value. It ends when the HTTPS host comes.
 
