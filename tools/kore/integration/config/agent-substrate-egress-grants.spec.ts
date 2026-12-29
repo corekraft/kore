@@ -49,6 +49,7 @@ test("turns on no grant list while only egress-credential-provider is on", async
       namespace: "kore-credential-provider",
       labels: { app: "recording-api" },
       port: 80,
+      address: "10.42.1.7",
     }),
   ).toBe(false);
 });
@@ -61,7 +62,10 @@ test("admits only the grant host on port 80 and adds its whole outbound policy r
     matcher_tree: { exact_match_map: { map: Record<string, unknown> } };
   };
 
-  expect(await cleartextDomains(values)).toEqual([grant!.host]);
+  expect(await cleartextDomains(values)).toEqual([
+    grant!.host,
+    `${grant!.host}:80`,
+  ]);
   expect(matcher.matcher_tree.exact_match_map.map.cleartext).toEqual(
     stringValue("egress_cleartext"),
   );
@@ -86,6 +90,7 @@ test("admits only the grant host on port 80 and adds its whole outbound policy r
       namespace: "kore-credential-provider",
       labels: { app: "recording-api" },
       port: 80,
+      address: "10.42.1.7",
     }),
   ).toBe(true);
 });
@@ -98,7 +103,10 @@ test("keeps the grant host and port out of egress.hosts when the flag is on", as
 
   expect(matcher).toContain("claude.ai");
   expect(matcher).not.toContain(grant!.host);
-  expect(await cleartextDomains(values)).toEqual([grant!.host]);
+  expect(await cleartextDomains(values)).toEqual([
+    grant!.host,
+    `${grant!.host}:80`,
+  ]);
   expect((await envoy(values)).static_resources.clusters.map(({ name }) => name)).toContain(
     "egress_forward_proxy_cleartext",
   );
@@ -114,6 +122,7 @@ test("refuses the same grant host name when it resolves to another private addre
       namespace: "kore-credential-provider",
       labels: { app: "recording-api" },
       port: 80,
+      address: "10.42.1.7",
     }),
   ).toBe(true);
   expect(
@@ -121,6 +130,7 @@ test("refuses the same grant host name when it resolves to another private addre
       namespace: "kore-credential-provider",
       labels: { app: "other" },
       port: 80,
+      address: "10.42.1.7",
     }),
   ).toBe(false);
   expect(
@@ -128,6 +138,7 @@ test("refuses the same grant host name when it resolves to another private addre
       namespace: "kore-credential-provider",
       labels: { app: "credential-provider" },
       port: 80,
+      address: "10.42.1.7",
     }),
   ).toBe(false);
   expect(
@@ -135,6 +146,7 @@ test("refuses the same grant host name when it resolves to another private addre
       namespace: "ate-system",
       labels: { app: "recording-api" },
       port: 80,
+      address: "10.42.1.7",
     }),
   ).toBe(false);
 });
@@ -163,8 +175,40 @@ test("refuses a different port of the grant host", async () => {
       namespace: "kore-credential-provider",
       labels: { app: "recording-api" },
       port: 8080,
+      address: "10.42.1.7",
     }),
   ).toBe(false);
+});
+
+test("lists both host forms and admits a grant on a port other than 80", async () => {
+  const [grant] = await listedGrants();
+  const values = grantsOn([{ ...grant!, port: 8080 }]);
+  const routes = (
+    (await connect(values)) as unknown as {
+      route_config: {
+        virtual_hosts: {
+          routes: { match: { headers?: { string_match?: { suffix?: string } }[] } }[];
+        }[];
+      };
+    }
+  ).route_config.virtual_hosts[0]!.routes;
+  const suffixes = routes.map(
+    ({ match }) => match.headers![0]!.string_match!.suffix,
+  );
+
+  expect(await cleartextDomains(values)).toEqual([
+    grant!.host,
+    `${grant!.host}:8080`,
+  ]);
+  expect(suffixes).toEqual([":443", ":8080"]);
+  expect(
+    admits(await outboundPolicy(values), {
+      namespace: "kore-credential-provider",
+      labels: { app: "recording-api" },
+      port: 8080,
+      address: "10.42.1.7",
+    }),
+  ).toBe(true);
 });
 
 test("refuses another host on port 80 when the flag is on", async () => {
@@ -172,7 +216,7 @@ test("refuses another host on port 80 when the flag is on", async () => {
   const values = grantsOn([grant!]);
   const domains = await cleartextDomains(values);
 
-  expect(domains).toEqual([grant!.host]);
+  expect(domains).toEqual([grant!.host, `${grant!.host}:80`]);
   expect(domains).not.toContain(
     "recording-api-other.kore-credential-provider.svc",
   );

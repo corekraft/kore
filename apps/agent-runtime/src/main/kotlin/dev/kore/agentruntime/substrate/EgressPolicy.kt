@@ -104,8 +104,12 @@ class EgressPolicy(
             val file = checkNotNull(EgressPolicy::class.java.getResource("/$GRANTS")) {
                 "The service holds no $GRANTS, so no agent sandbox starts. Build the service from the repository again."
             }
+            return readGrants(file.readText())
+        }
+
+        internal fun readGrants(text: String): Map<String, Grant> {
             val document = try {
-                Yaml().load<Any?>(file.readText())
+                Yaml().load<Any?>(text)
             } catch (failed: RuntimeException) {
                 throw IllegalArgumentException(
                     "$GRANTS is no YAML, so no agent sandbox starts. " +
@@ -136,7 +140,6 @@ class EgressPolicy(
                 )
                 val port = when (val rawPort = entry["port"]) {
                     is Int -> rawPort
-                    is Number -> rawPort.toInt()
                     else -> null
                 } ?: throw IllegalArgumentException(
                     "$GRANTS gives grant $name no port. Write a TCP port from 1 to 65535 on the port line.",

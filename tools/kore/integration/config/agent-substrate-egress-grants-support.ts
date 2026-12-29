@@ -125,18 +125,71 @@ function matchesSelector(
   );
 }
 
+function addressNumber(value: string): number | undefined {
+  const parts = value.split(".");
+  if (parts.length !== 4) {
+    return undefined;
+  }
+  let result = 0;
+  for (const part of parts) {
+    if (!/^[0-9]{1,3}$/.test(part)) {
+      return undefined;
+    }
+    const octet = Number(part);
+    if (octet > 255) {
+      return undefined;
+    }
+    result = result * 256 + octet;
+  }
+  return result;
+}
+
+function inRange(address: string, range: string): boolean {
+  const [base, lengthText] = range.split("/");
+  if (base === undefined) {
+    return false;
+  }
+  const length = lengthText === undefined ? 32 : Number(lengthText);
+  const ip = addressNumber(address);
+  const network = addressNumber(base);
+  if (
+    ip === undefined ||
+    network === undefined ||
+    !Number.isInteger(length) ||
+    length < 0 ||
+    length > 32
+  ) {
+    return false;
+  }
+  if (length === 0) {
+    return true;
+  }
+  const mask = (0xffffffff << (32 - length)) >>> 0;
+  return ((ip & mask) >>> 0) === ((network & mask) >>> 0);
+}
+
 export function admits(
   egress: EgressRule[],
   destination: {
     namespace: string;
     labels: Record<string, string>;
     port: number;
+    address?: string;
   },
 ): boolean {
   return egress.some((rule) => {
     const peer = (rule.to ?? [{}]).some((candidate) => {
       if (candidate.ipBlock !== undefined) {
-        return false;
+        const address = destination.address;
+        if (address === undefined) {
+          return false;
+        }
+        return (
+          inRange(address, candidate.ipBlock.cidr) &&
+          !(candidate.ipBlock.except ?? []).some((range) =>
+            inRange(address, range),
+          )
+        );
       }
       const namespace = candidate.namespaceSelector
         ? matchesSelector(candidate.namespaceSelector, {

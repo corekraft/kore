@@ -93,6 +93,28 @@ class EgressPolicyTest {
     }
 
     @Test
+    fun `refuses a grant port that is no Int, so a fractional and a too-large number get the no-port error`() {
+        for (port in listOf("80.5", "4294967376")) {
+            val failed = assertThrows(IllegalArgumentException::class.java) {
+                EgressPolicy.readGrants(
+                    """
+                    grants:
+                      payments:
+                        host: $grantHost
+                        port: $port
+                        header: Authorization
+                    """.trimIndent(),
+                )
+            }
+
+            assertEquals(
+                "sandbox-grants.yaml gives grant payments no port. Write a TCP port from 1 to 65535 on the port line.",
+                failed.message,
+            )
+        }
+    }
+
+    @Test
     fun `refuses a start with a grant that the list does not name, and says what to do`() {
         val failed = assertThrows(IllegalArgumentException::class.java) {
             EgressPolicy(listOf("claude.ai"), mapOf("payments" to grant)).manifest("trial-space", "other")
