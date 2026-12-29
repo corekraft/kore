@@ -26,6 +26,8 @@ agentClients:
       scopes:
         - order-queue
         - read
+        - set-weight
+        - write-lane-record
 lanesServiceClient:
   clientId: spiffe://cluster.local/ns/lanes--local/sa/lanes
   issuer: https://kubernetes.default.svc.cluster.local
