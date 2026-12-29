@@ -144,19 +144,6 @@ class NextClaimController(
         } catch (_: ClaimRequestIdReused) {
             return answerStoredAfterReuse(store, key, request.product, request.sandbox)
         }
-        if (opening is ClaimOpening.Refused && opening.error?.code == "leaf-already-claimed") {
-            val openClaimOfSandbox = store.list(ClaimFilter(open = true))
-                .firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
-            if (openClaimOfSandbox != null) {
-                val retryOpening = try {
-                    openClaim(store, openClaimOfSandbox.leaf, request.sandbox, Role.WORKER, key, request.product)
-                } catch (_: ClaimRequestIdReused) {
-                    return answerStoredAfterReuse(store, key, request.product, request.sandbox)
-                }
-                return answerNextOpening(retryOpening, store, key, request.product, request.sandbox)
-            }
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(nextClaimLeafAlreadyClaimed())
-        }
         return answerNextOpening(opening, store, key, request.product, request.sandbox)
     }
 
