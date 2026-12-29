@@ -1692,6 +1692,16 @@
       "home": "platform",
       "why": "Decides the platform services that the cockpit shows and the repository variable that names their commit, across the platform and the cockpit.",
     },
+  "0451":
+    {
+      "home": "lanes",
+      "why": "Streams the events of one product as server-sent events that resume by Last-Event-ID, and keeps them in memory until the database of Lanes lands.",
+    },
+  "0458":
+    {
+      "home": "secrets",
+      "why": "The openbao-vault and credential-provider stacks take an expected cluster name, and the openbao-vault stack makes the snapshot policy and role in every run, so the flag openbao-snapshots no longer gates them.",
+    },
   "0461":
     {
       "home": "identity",
@@ -1706,5 +1716,10 @@
     {
       "home": "secrets",
       "why": "Records the model gateway key of pi as a recorded exception to secrets living only in the store, on kore-agent-runner until 2027-01-31, which only the secrets domain decides.",
+    },
+  "0466":
+    {
+      "home": "identity",
+      "why": "Sets how Grants names the caller of each route from its bearer token, behind a flag that is off, which the identity domain owns.",
     },
 }
