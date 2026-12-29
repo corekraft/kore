@@ -29,8 +29,10 @@ class ExpirySweeper(
         val records = suborgs.flatMap { suborg ->
             step("list the agent sandboxes of $suborg", defects) { service.records(suborg) }.orEmpty()
         }
-        step("observe the stored agent sandboxes for reports", defects) {
-            reports?.let { sender -> records.forEach { sender.sandboxChanged(it) { storedWork(it) } } }
+        records.forEach { record ->
+            step("observe the stored agent sandbox ${record.spec.id} for reports", defects) {
+                reports?.sandboxChanged(record) { storedWork(record) }
+            }
         }
         val unconfirmed = records.mapNotNull { sweep(it, defects) }
         defects += service.takeDefects()

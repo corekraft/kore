@@ -18,7 +18,11 @@ class UndercurrentReportPort(
 ) : ReportPort {
     override fun send(report: SandboxReport): ReportAnswer {
         if (baseUrl.isBlank()) {
-            return ReportAnswer.Failed("No value for $BASE_SETTING, so the report has no address. Set it to the base address of Undercurrent.")
+            return ReportAnswer.Failed(
+                "No value for undercurrent.base, so the report has no address. " +
+                    "Turn on the chart feature agent-runtime-sandbox-reports, which sets undercurrent.base, " +
+                    "or set undercurrent.base to the base address of Undercurrent.",
+            )
         }
         val token =
             readToken()

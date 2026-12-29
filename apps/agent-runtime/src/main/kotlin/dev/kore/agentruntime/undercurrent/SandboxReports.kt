@@ -129,7 +129,8 @@ class SandboxReports(
             ReportAnswer.Accepted -> synchronized(this) { accepted(sandbox, report) }
             is ReportAnswer.Failed ->
                 log.warn(
-                    "The Undercurrent report of the state ${report.state.word} is not sent. ${answer.cause} " +
+                    "The Undercurrent report of the state ${report.state.word} of the agent sandbox ${report.sandbox} " +
+                        "of the product ${report.product} is not sent. ${answer.cause} " +
                         "It is sent again at the next round.",
                 )
             null -> Unit
@@ -141,7 +142,8 @@ class SandboxReports(
             port.send(report)
         } catch (failure: RuntimeException) {
             log.error(
-                "The Undercurrent report of the state ${report.state.word} failed with a defect. " +
+                "The Undercurrent report of the state ${report.state.word} of the agent sandbox ${report.sandbox} " +
+                    "of the product ${report.product} failed with a defect. " +
                     "It is sent again at the next round.",
                 failure,
             )

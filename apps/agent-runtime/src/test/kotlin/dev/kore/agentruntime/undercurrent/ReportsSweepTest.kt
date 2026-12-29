@@ -12,7 +12,11 @@ import dev.kore.agentruntime.work.RelayState
 import dev.kore.agentruntime.work.StoredTicketWork
 import dev.kore.agentruntime.work.TicketSource
 import dev.kore.agentruntime.work.TicketSources
+import dev.kore.agentruntime.work.TicketWork
+import dev.kore.agentruntime.work.WorkRecordUnreadable
 import dev.kore.agentruntime.work.WorkRelay
+import dev.kore.agentruntime.work.WorkState
+import dev.kore.agentruntime.work.WorkStatus
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -24,6 +28,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -215,5 +220,51 @@ class ReportsSweepTest {
         ExpirySweeper(service, settings, clock, reports).sweep()
 
         assertEquals(listOf(ReportState.WAITING, ReportState.WAITING), route.sent.map { it.state })
+    }
+
+    @Test
+    fun `a failure of one sandbox does not stop the next sandbox in the sweep`() {
+        val route = FakeReportRoute()
+        val reports = SandboxReports(route, FlagSource { _, _ -> true }, clock, Executor { it.run() }, RecordingReportLog())
+        val service =
+            SandboxService(
+                FakeSandboxCluster(),
+                settings,
+                clock,
+                object : SandboxIds {
+                    private var count = 0
+
+                    override fun next(): String = "sbx-${++count}"
+                },
+            )
+        service.start(SandboxRequest("factory", "a6", "agent-runtime", "9381", "session-1", false))
+        service.start(SandboxRequest("factory", "a6", "agent-runtime", "9382", "session-1", false))
+        val work =
+            object : TicketWork {
+                override fun call(
+                    sandbox: String,
+                    ticket: Int,
+                    files: Boolean,
+                    furtherTickets: Boolean,
+                    admit: (TicketSource) -> Unit,
+                    beforeStart: () -> Unit,
+                ): WorkStatus = error("not expected")
+
+                override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = error("not expected")
+
+                override fun resultBytes(sandbox: String): ByteArray = error("not expected")
+
+                override fun state(sandbox: String, ticket: Int): WorkStatus =
+                    if (sandbox == "sbx-1") throw WorkRecordUnreadable() else WorkStatus(ticket, WorkState.WORKING, null, null)
+
+                override fun currentTicket(sandbox: String): Int? = 1234
+            }
+
+        assertThrows(RuntimeException::class.java) {
+            ExpirySweeper(service, settings, clock, reports, work).sweep()
+        }
+
+        assertEquals(listOf("sbx-2"), route.sent.map { it.sandbox })
+        assertEquals(listOf(ReportState.WORKING), route.sent.map { it.state })
     }
 }
