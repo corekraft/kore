@@ -20,6 +20,7 @@ class SandboxReports(
 ) {
     private val works = HashMap<String, WorkState>()
     private val tickets = HashMap<String, Int>()
+    private val changes = HashMap<String, Long>()
     private val tracks = HashMap<String, Track>()
     private val ended = LinkedHashSet<String>()
     private val refusals = LinkedHashSet<Pair<String, String>>()
@@ -32,9 +33,10 @@ class SandboxReports(
         if (record.spec.product == WARM_PLACEHOLDER && record.spec.lane == WARM_PLACEHOLDER && record.spec.idea == WARM_PLACEHOLDER) {
             return
         }
+        val readChange = synchronized(this) { changes[record.spec.id] ?: 0L }
         val work = stored()
         val state = synchronized(this) {
-            if (work != null) {
+            if (work != null && (changes[record.spec.id] ?: 0L) == readChange) {
                 works[record.spec.id] = work.state
                 tickets[record.spec.id] = work.ticket
             }
@@ -62,7 +64,10 @@ class SandboxReports(
         status: WorkStatus,
     ) {
         if (!flags.isOn(SANDBOX_REPORTS, suborg)) return
-        synchronized(this) { works[sandbox] = status.state }
+        synchronized(this) {
+            works[sandbox] = status.state
+            changes[sandbox] = (changes[sandbox] ?: 0L) + 1
+        }
         observe(
             SandboxObservation(
                 suborg = suborg,
@@ -191,6 +196,7 @@ class SandboxReports(
             tracks.remove(sandbox)
             works.remove(sandbox)
             tickets.remove(sandbox)
+            changes.remove(sandbox)
             ended.addBounded(sandbox)
         }
     }

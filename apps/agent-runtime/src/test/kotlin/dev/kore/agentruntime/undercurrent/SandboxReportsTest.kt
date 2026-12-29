@@ -5,6 +5,8 @@ import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.SandboxSize
+import dev.kore.agentruntime.work.WorkState
+import dev.kore.agentruntime.work.WorkStatus
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -238,6 +240,40 @@ class SandboxReportsTest {
         assertTrue(route.sent.isEmpty())
         assertTrue(logs.warnings.isEmpty())
         assertTrue(logs.errors.isEmpty())
+    }
+
+    @Test
+    fun `a work state that changes during the stored read is not overwritten by the stale read`() {
+        val sender = reports()
+        val record = SandboxRecord(
+            SandboxSpec(
+                id = "sbx-7f3a",
+                suborg = "factory",
+                lane = "agent-runtime-sandbox-reports",
+                product = "undercurrent",
+                idea = "9381",
+                size = SandboxSize("standard", 2, 4),
+            ),
+            state = SandboxState.HELD,
+            holder = "session-1",
+            startedAt = start,
+            lastActiveAt = start,
+        )
+
+        sender.sandboxChanged(record) {
+            sender.workChanged(
+                suborg = "factory",
+                sandbox = "sbx-7f3a",
+                product = "undercurrent",
+                lane = "agent-runtime-sandbox-reports",
+                idea = "9381",
+                status = WorkStatus(9381, WorkState.CHECKED, null, null),
+            )
+            WorkStatus(9381, WorkState.WORKING, null, null)
+        }
+
+        assertTrue(route.sent.none { it.state == ReportState.WORKING }, route.sent.map { it.state }.toString())
+        assertEquals(ReportState.CHECKED, route.sent.last().state)
     }
 
     @Test
