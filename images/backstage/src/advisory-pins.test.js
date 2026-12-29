@@ -16,7 +16,11 @@ const PINNED = [
     advisory:
       "GHSA-3924-r96c-gp9w, GHSA-c859-jr93-m5j4, GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75",
   },
-  { name: "node-forge", fixed: "1.4.4", advisory: "GHSA-w73w-hhm4-q25p" },
+  {
+    name: "node-forge",
+    fixed: "1.5.0",
+    advisory: "GHSA-w73w-hhm4-q25p, GHSA-4f24-j528-49r3",
+  },
   {
     name: "tar",
     fixed: "8.0.2",

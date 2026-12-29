@@ -1,6 +1,10 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { acmeDns01TokenDocumentErrors } from "./acme-dns01-token-document.js";
+import {
+  admissionDenyErrors,
+  readAdmissionDenyValues,
+} from "./admission-deny-errors.js";
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
 import { backupEndpointErrors } from "./backup-endpoint.js";
 import { backupTargetErrors } from "./backup-target.js";
@@ -13,6 +17,7 @@ import {
 import { exists } from "./files.js";
 import { flagManifestErrors } from "./flag-manifest.js";
 import { k3sPinErrors } from "./k3s-pin.js";
+import { koreLocalSubstrateErrors } from "./kore-local-substrate.js";
 import { loadRunTimeFile, runTimeFilePath, runTimeValues } from "./run-time.js";
 import { hostPortTableErrors } from "./overlay-port-table.js";
 import { providerFlagErrors } from "./provider-flag-errors.js";
@@ -196,7 +201,12 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
     ...suborgServiceRangeErrors(environment),
     ...suborgIdentityRangeErrors(environment),
     ...flagManifestErrors(repository),
+    ...koreLocalSubstrateErrors(repository),
     ...backupTargetErrors(repository),
+    ...admissionDenyErrors(
+      environment,
+      await readAdmissionDenyValues(repository.root),
+    ),
     ...(await encryptedSecretFileErrors(repository.root, environment)),
     ...(await backupEndpointErrors(
       environment,

@@ -1,14 +1,27 @@
 import {
   describeMissingFacts,
   firstValueMissing,
+  madeUpNameRefusal,
+  madeUpWritePasses,
   type FirstValueFactsPort,
 } from "./secrets-first-value-gate.js";
 import { SECRETS_API_FLAG } from "./secrets-openbao-store.js";
+import type { RestorableBackupPort } from "./secrets-restorable-backup.js";
+import {
+  matchRoute,
+  type Route,
+  type WriteRoute,
+} from "./secrets-api-route.js";
+import { deleteSecret } from "./secrets-api-delete.js";
+import { refuseBadName, reply } from "./secrets-api-reply.js";
+import { failureCauseOf } from "./secrets-server-failure.js";
 import {
   isReservedName,
   reservedServiceRefusal,
   reservedSuborgRefusal,
 } from "./secrets-token-request.js";
+
+export { assertNoValueInLogLine } from "./secrets-api-reply.js";
 
 export type SecretRole = "read" | "write";
 
@@ -31,73 +44,32 @@ export interface SecretStore {
   list(suborg: string): Promise<SecretSummary[]>;
 }
 
+export interface SecretDeleteStore extends SecretStore {
+  currentVersion(path: string): Promise<number | undefined>;
+  delete(path: string): Promise<void>;
+}
+
 export interface SecretsDependencies {
   verifier: TokenVerifier;
-  store: SecretStore;
+  store: SecretDeleteStore;
   log: (line: string) => void;
   flagOn: () => boolean;
+  madeUpValues?: (() => boolean) | undefined;
   firstValue: FirstValueFactsPort;
+  restorableBackup: RestorableBackupPort;
 }
 
 export interface SecretsRequest {
-  method: "GET" | "PUT";
+  method: "GET" | "PUT" | "DELETE";
   path: string;
   authorization?: string | undefined;
   body?: string | undefined;
+  ifMatch?: string | undefined;
 }
 
 export interface SecretsResponse {
   status: number;
   body: Record<string, unknown>;
-}
-
-type WriteRoute = {
-  kind: "write";
-  suborg: string;
-  service: string;
-  name: string;
-};
-type Route = WriteRoute | { kind: "list"; suborg: string };
-
-const writePath = /^\/v1\/suborgs\/([^/]+)\/secrets\/([^/]+)\/([^/]+)$/;
-const listPath = /^\/v1\/suborgs\/([^/]+)\/secrets$/;
-const nameSegment = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
-
-export function assertNoValueInLogLine(line: string, value: string): void {
-  if (value !== "" && line.includes(value)) {
-    throw new Error(
-      "a log line holds a secret value; remove the value from the log line and log the name and version instead",
-    );
-  }
-}
-
-function matchRoute(request: SecretsRequest): Route | undefined {
-  const write = writePath.exec(request.path);
-  if (request.method === "PUT" && write) {
-    return {
-      kind: "write",
-      suborg: write[1]!,
-      service: write[2]!,
-      name: write[3]!,
-    };
-  }
-  const list = listPath.exec(request.path);
-  return request.method === "GET" && list
-    ? { kind: "list", suborg: list[1]! }
-    : undefined;
-}
-
-function reply(
-  deps: SecretsDependencies,
-  request: SecretsRequest,
-  status: number,
-  body: Record<string, unknown>,
-  value = "",
-): SecretsResponse {
-  const line = `${request.method} ${request.path} ${status}`;
-  assertNoValueInLogLine(line, value);
-  deps.log(line);
-  return { status, body };
 }
 
 function parseValue(body: string | undefined): string | undefined {
@@ -136,7 +108,7 @@ async function checkCaller(
       `The token belongs to suborg \`${caller.suborg}\`, not \`${route.suborg}\`. Send a token issued for suborg \`${route.suborg}\`.`,
     );
   }
-  const need: SecretRole = route.kind === "write" ? "write" : "read";
+  const need: SecretRole = route.kind === "list" ? "read" : "write";
   if (!caller.roles.includes(need)) {
     return fail(
       403,
@@ -152,10 +124,9 @@ async function writeSecret(
   deps: SecretsDependencies,
 ): Promise<SecretsResponse> {
   const { suborg, service, name } = route;
-  if (!nameSegment.test(service) || !nameSegment.test(name)) {
-    return reply(deps, request, 400, {
-      error: `The service and name must be lower-case letters, digits and hyphens, such as billing/api-key. Rename ${service}/${name}.`,
-    });
+  const badName = refuseBadName(request, route, deps);
+  if (badName !== undefined) {
+    return badName;
   }
   if (isReservedName(service)) {
     return reply(deps, request, 400, { error: reservedServiceRefusal });
@@ -167,8 +138,17 @@ async function writeSecret(
         'The body must be JSON with a non-empty `value` string, such as {"value":"..."}. Send the value in the request body, never in the URL.',
     });
   }
+  const madeUpRefused = madeUpNameRefusal(name, value);
+  if (madeUpRefused !== undefined) {
+    return reply(deps, request, 400, { error: madeUpRefused }, value);
+  }
   const missing = await firstValueMissing(deps.firstValue);
-  if (missing.length > 0) {
+  const madeUpPasses = madeUpWritePasses(
+    name,
+    value,
+    deps.madeUpValues?.() === true,
+  );
+  if (missing.length > 0 && !madeUpPasses) {
     return reply(
       deps,
       request,
@@ -183,7 +163,10 @@ async function writeSecret(
       value,
     );
     return reply(deps, request, 200, { suborg, service, name, version }, value);
-  } catch {
+  } catch (error: unknown) {
+    deps.log(
+      `the write of ${request.path} stopped with ${failureCauseOf(error)}`,
+    );
     return reply(
       deps,
       request,
@@ -209,7 +192,7 @@ export async function handleSecretsRequest(
   const route = matchRoute(request);
   if (route === undefined) {
     return reply(deps, request, 404, {
-      error: `No route for ${request.method} ${request.path}. Use PUT /v1/suborgs/<suborg>/secrets/<service>/<name> to write, or GET /v1/suborgs/<suborg>/secrets to list.`,
+      error: `No route for ${request.method} ${request.path}. Use PUT /v1/suborgs/<suborg>/secrets/<service>/<name> to write, DELETE on the same path with If-Match to remove every version, or GET /v1/suborgs/<suborg>/secrets to list.`,
     });
   }
   const refused = await checkCaller(request, route, deps);
@@ -225,6 +208,9 @@ export async function handleSecretsRequest(
     return reply(deps, request, 200, {
       secrets: await deps.store.list(route.suborg),
     });
+  }
+  if (route.kind === "delete") {
+    return deleteSecret(request, route, deps);
   }
   return writeSecret(request, route, deps);
 }

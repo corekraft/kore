@@ -4,6 +4,8 @@ import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxFiles
+import dev.kore.agentruntime.sandbox.SandboxFilesNotWritten
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -1095,6 +1097,57 @@ class SubstrateSandboxClusterTest {
             assertThrows(SubstrateFailed::class.java, { relay.read("7") }, live)
         }
         assertEquals(opened, router.opened)
+    }
+
+    private fun answering(answer: (String) -> CommandResult): SubstrateSandboxCluster =
+        SubstrateSandboxCluster(ate, settings, records, ActorChannel { actor, command ->
+            ate.calls += "in $actor: $command"
+            answer(command)
+        })
+
+    @Test
+    fun `the three start files reach the sandbox while its record is still unfinished`() {
+        val unfinished = mutableListOf<Boolean?>()
+        val wired = answering { command ->
+            if (command.startsWith("mkdir -p ~/start")) unfinished += records.get("7")?.unfinished
+            installed
+        }
+
+        wired.create(spec("7"), "session-1", started, SandboxFiles("Ticket title", "Do the brief.", "Half done."))
+
+        assertEquals(listOf(true, true, true), unfinished)
+        assertEquals(false, records.get("7")?.unfinished)
+    }
+
+    @Test
+    fun `a file that is not written deletes the actor this start made, leaves no record, and says it is ended`() {
+        val wired = answering { command -> if (command.contains("brief.md")) CommandResult("", "", 1) else installed }
+
+        val refused = assertThrows(SandboxFilesNotWritten::class.java) {
+            wired.create(spec("7"), "session-1", started, SandboxFiles("Ticket title", "Do the brief.", "Half done."))
+        }
+
+        assertTrue("the agent sandbox is ended" in refused.message.orEmpty(), refused.message)
+        assertEquals("7", refused.id)
+        assertTrue(ate.actors.isEmpty())
+        assertNull(records.get("7"))
+    }
+
+    @Test
+    fun `a file that is not written on an actor this start did not make keeps the actor on record and says it is kept`() {
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        val wired = answering { command -> if (command.contains("brief.md")) CommandResult("", "", 1) else installed }
+
+        val refused = assertThrows(SandboxFilesNotWritten::class.java) {
+            wired.create(spec("7"), "session-1", started, SandboxFiles("Ticket title", "Do the brief.", "Half done."))
+        }
+
+        assertTrue("the agent sandbox is kept" in refused.message.orEmpty(), refused.message)
+        assertTrue("DELETE /api/v1/agent-sandboxes/7," in refused.message.orEmpty(), refused.message)
+        assertFalse("{id}" in refused.message.orEmpty(), refused.message)
+        assertEquals("7", refused.id)
+        assertTrue(ate.actors.containsKey("sandbox-7"))
+        assertTrue(records.get("7") != null)
     }
 
     companion object {

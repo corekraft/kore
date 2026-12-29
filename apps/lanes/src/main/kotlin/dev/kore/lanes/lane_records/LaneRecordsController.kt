@@ -31,7 +31,7 @@ class LaneRecordsController(
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
     ): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
-        gateOf(authorization, READ_SCOPE)?.let { return it }
+        gateOf(authorization, READ_SCOPE, product)?.let { return it }
 
         val store = storeProvider.getIfAvailable() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
             .body(
@@ -69,7 +69,7 @@ class LaneRecordsController(
         @RequestBody(required = false) body: String?,
     ): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
-        gateOf(authorization, WRITE_SCOPE)?.let { return it }
+        gateOf(authorization, WRITE_SCOPE, product)?.let { return it }
 
         val store = storeProvider.getIfAvailable() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
             .body(
@@ -149,8 +149,8 @@ class LaneRecordsController(
         }
     }
 
-    private fun gateOf(authorization: String?, scope: String): ResponseEntity<*>? {
-        val verdict = gate.check(authorization, scope)
+    private fun gateOf(authorization: String?, scope: String, product: String): ResponseEntity<*>? {
+        val verdict = gate.checkLane(authorization, scope, product)
         return if (verdict is GateVerdict.Refused) ResponseEntity.status(verdict.status).body(verdict.error) else null
     }
 

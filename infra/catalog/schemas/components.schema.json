@@ -110,6 +110,14 @@
               "pattern": "^[a-z][a-z0-9-]*$"
             }
           },
+          "readinessOffFlags": {
+            "type": "object",
+            "description": "Readiness resources that a flag turns off, keyed by the resource name (in readiness) with the flag as value; a resource is not waited on while its flag is on, because the flag stops the chart from rendering it.",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            }
+          },
           "valuesFlags": {
             "type": "object",
             "description": "Value files that carry only a flag's numbers, keyed by a file in values with the flag as value; a flag-off file is not passed to Helm (issue 1593).",

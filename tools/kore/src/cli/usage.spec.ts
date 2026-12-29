@@ -152,6 +152,12 @@ test("usage does not mention the removed tunnel command", () => {
   expect(usage).not.toMatch(/tunnel/i);
 });
 
+test('usage says that "up" in kore-local with the three start flags on fetches both locks itself, and that a flag the caller gives wins', () => {
+  expect(usage).toContain(
+    'in kore-local with agent-substrate, agent-runtime-service and local-substrate-opening on, "up" fetches both locks itself into .kore/start-locks, and a flag that the caller gives wins',
+  );
+});
+
 test("usage lists a mutating command with the --environment it requires", () => {
   expect(usage).toContain(
     "  kore local up|down --environment local [--prune [--purge-data]] [--force]",

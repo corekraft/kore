@@ -161,6 +161,15 @@ class ResultCheckTest {
     }
 
     @Test
+    fun `refuses a code ticket that changes the consent file, which is in the environment values`() {
+        assertEachPathRefused(
+            ResultRefusal.RESULT_PROTECTED_FILE,
+            "infra/environments/nonprod/values/agent-runtime.yaml",
+            "infra/environments/nonprod/flags/agent-runtime.json",
+        )
+    }
+
+    @Test
     fun `refuses a protected file name in each folder`() {
         assertEachPathRefused(
             ResultRefusal.RESULT_PROTECTED_FILE,

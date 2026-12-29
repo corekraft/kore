@@ -37,10 +37,23 @@ class RegistrationContractFakeTest {
                     .hasMessageContaining("Read the log of that registration API.")
                     .hasMessageContaining(foreign.issuer)
                     .hasMessageContaining(foreign.keySetAddress)
-                    .hasMessageContaining("subject ${RegistrationKeys.SUBJECT} in UNDERCURRENT_REGISTRATION_SUBJECTS")
+                    .hasMessageContaining("entry ${foreign.subjectEntry()} in UNDERCURRENT_REGISTRATION_SUBJECTS")
+                    .hasMessageContaining("Undercurrent refused the token")
+                    .hasMessageNotContaining("accepted the token")
                     .hasMessageContaining("127.0.0.1, localhost and [::1]")
                     .hasMessageContaining("10 seconds")
             }
+        }
+    }
+
+    @Test
+    fun `fails with the 403 message, which names the entry to add, when Undercurrent accepts the token and refuses the product`() {
+        withFake(FakeMode.REFUSES_THE_PRODUCT) { keys, api ->
+            assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
+                .hasMessageContaining("403")
+                .hasMessageContaining("Undercurrent accepted the token")
+                .hasMessageContaining("UNDERCURRENT_REGISTRATION_SUBJECTS as the entry ${keys.subjectEntry()}")
+                .hasMessageNotContaining("Undercurrent refused the token")
         }
     }
 

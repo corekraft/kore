@@ -6,6 +6,7 @@ import {
   parseRecord,
   recordFolderFiles,
   serviceRecordFiles,
+  serviceRegistrationsDirectory,
   suborgTenancyFlag,
   type Repository,
 } from "../config/index.js";
@@ -56,16 +57,37 @@ export const notCheckedYet: {
 
 const undercurrentService = "undercurrent";
 const undercurrentFlag = "undercurrent-delivery";
+const flagServiceRecord = "flag-service";
+const flagServiceFlag = "flag-service";
 
 const goldenSource = (application: string): string =>
   `the golden path delivery of ${application}, from its record in infra/services`;
 
+async function serviceRecordFolderFiles(
+  root: string,
+  folder: string,
+): Promise<string[]> {
+  try {
+    return await recordFolderFiles(root, folder);
+  } catch (error) {
+    if (
+      folder !== serviceRegistrationsDirectory &&
+      (error as NodeJS.ErrnoException).code === "ENOENT"
+    ) {
+      return [];
+    }
+    throw error;
+  }
+}
+
 export async function readServiceRecords(
   root: string,
+  environment: string,
 ): Promise<GoldenPathRecord[]> {
   const records: GoldenPathRecord[] = [];
-  for (const relative of await serviceRecordFiles((folder) =>
-    recordFolderFiles(root, folder),
+  for (const relative of await serviceRecordFiles(
+    (folder) => serviceRecordFolderFiles(root, folder),
+    environment,
   )) {
     const manifest = (await parseRecord(
       relative,
@@ -149,6 +171,12 @@ function leftOutReason(
     !featureEnabled(environment, undercurrentFlag)
   ) {
     return `${undercurrentFlag} is off`;
+  }
+  if (
+    record.name === flagServiceRecord &&
+    !featureEnabled(environment, flagServiceFlag)
+  ) {
+    return `${flagServiceFlag} is off`;
   }
   return undefined;
 }

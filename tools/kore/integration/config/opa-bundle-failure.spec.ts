@@ -8,17 +8,17 @@ import { afterEach, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
 const run = promisify(execFile);
-const temporary: string[] = [];
+const temporary = new Set<string>();
 
 afterEach(async () => {
-  await Promise.all(
-    temporary.splice(0).map((path) => rm(path, { recursive: true })),
-  );
+  const paths = [...temporary];
+  temporary.clear();
+  await Promise.all(paths.map((path) => rm(path, { recursive: true })));
 });
 
 async function copyBundle(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "kore-bundle-"));
-  temporary.push(dir);
+  temporary.add(dir);
   await cp(join(await findRoot(), "infra/charts/opa-authorizer/bundle"), dir, {
     recursive: true,
   });
@@ -28,7 +28,7 @@ async function copyBundle(): Promise<string> {
 async function evaluate(bundle: string, input: unknown) {
   const inputFile = join(bundle, "..", `${bundle.split("/").pop()}.input.json`);
   await writeFile(inputFile, JSON.stringify(input));
-  temporary.push(inputFile);
+  temporary.add(inputFile);
   return run("opa", [
     "eval",
     "--format",
