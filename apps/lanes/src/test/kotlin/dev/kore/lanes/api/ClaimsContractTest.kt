@@ -81,6 +81,13 @@ class ClaimsContractTest {
     }
 
     @Test
+    fun `names the GitHub refusal in the 503 answer of POST claims`() {
+        val response = claimsPost()["responses"].asMap()["503"].asMap()
+        assertThat(response["description"].toString()).contains("no-durable-store").contains("GitHub")
+        assertThat(schemaRef("503")).isEqualTo("#/components/schemas/Error")
+    }
+
+    @Test
     fun `makes POST claims need the make-claim scope`() {
         val requirement = claimsPost()["security"].asList()[0].asMap()
         assertThat(requirement["oauth2"].asList()).containsExactly("make-claim")
@@ -256,7 +263,7 @@ class ClaimsContractTest {
             "unauthorized", "forbidden", "bad-request", "claim-not-found",
             "leaf-already-claimed", "claim-already-ended", "leaf-not-eligible",
             "request-id-reused", "no-durable-store",
-            "not-enabled", "credential-absent", "github-unavailable",
+            "not-enabled", "credential-absent", "github-unavailable", "issue-not-found",
         )
         val ELIGIBILITY_REASONS = listOf(
             "issue-closed", "has-sub-issues", "has-open-blocker", "not-ready-for-agent",

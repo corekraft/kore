@@ -2,6 +2,7 @@ package dev.kore.lanes.claims
 
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.github.FakeGitHubPort
+import dev.kore.lanes.github.GitHubResult
 import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -34,14 +35,29 @@ class ClaimStoreOpenClaimCounterTest {
 
         val counts = ClaimStoreOpenClaimCounter(storeProvider, port, flagOn).openClaimsByProduct()
 
-        assertThat(counts).containsExactlyInAnyOrderEntriesOf(mapOf("alpha" to 2, "beta" to 1))
+        assertThat(counts).isEqualTo(GitHubResult.Done(mapOf("alpha" to 2, "beta" to 1)))
+    }
+
+    @Test
+    fun `passes the GitHub refusal to the caller when the read of a claimed leaf fails`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        given(store.list(ClaimFilter(open = true))).willReturn(listOf(claim(99, Role.WORKER)))
+
+        val result = ClaimStoreOpenClaimCounter(storeProvider, port, flagOn).openClaimsByProduct()
+
+        assertThat(result).isEqualTo(
+            GitHubResult.Refused(
+                code = "issue-not-found",
+                message = "Issue 99 is not held by the fake. Call hold(99) in the test before this call.",
+            ),
+        )
     }
 
     @Test
     fun `returns no counts and reads no claim while the lanes-claims flag is off`() {
         val counter = ClaimStoreOpenClaimCounter(storeProvider, port) { false }
 
-        assertThat(counter.openClaimsByProduct()).isEmpty()
+        assertThat(counter.openClaimsByProduct()).isEqualTo(GitHubResult.Done(emptyMap<String, Int>()))
         verifyNoInteractions(storeProvider, store)
     }
 
@@ -49,7 +65,8 @@ class ClaimStoreOpenClaimCounterTest {
     fun `returns no counts when the claim store is not available`() {
         given(storeProvider.getIfUnique()).willReturn(null)
 
-        assertThat(ClaimStoreOpenClaimCounter(storeProvider, port, flagOn).openClaimsByProduct()).isEmpty()
+        assertThat(ClaimStoreOpenClaimCounter(storeProvider, port, flagOn).openClaimsByProduct())
+            .isEqualTo(GitHubResult.Done(emptyMap<String, Int>()))
     }
 
     private fun claim(leaf: Int, role: Role) =

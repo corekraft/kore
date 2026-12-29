@@ -101,6 +101,12 @@ paths:
             schema:
               $ref: '#/components/schemas/NextClaimRequest'
       responses:
+        '200':
+          description: The same sandbox already holds an open claim, so the server returns that claim unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
         '201':
           description: The server granted the next leaf. The response is the claim record.
           content:
@@ -125,12 +131,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '404':
+          description: The flag lanes-weights is off, so the route is not served.
         '409':
-          description: It is not this product's turn. The code is not-your-turn. The field nextProduct names the product whose turn it is, and waitFor is slot-free.
+          description: It is not this product's turn, or another claim holds the leaf. The code is not-your-turn with the field nextProduct (null when no product can take a slot) and waitFor slot-free, or the code leaf-already-claimed.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NotYourTurnError'
+                anyOf:
+                  - $ref: '#/components/schemas/NotYourTurnError'
+                  - $ref: '#/components/schemas/Error'
+        '503':
+          description: The claim store is not available, the flag lanes-claims is off, or GitHub did not give a leaf or the open leaves. The code is no-durable-store, not-enabled, or the GitHub refusal code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /events/stream:
     get:
       operationId: streamEvents
@@ -323,6 +339,12 @@ components:
             - bad-request
             - queue-foreign-leaf
             - not-your-turn
+            - leaf-already-claimed
+            - no-durable-store
+            - not-enabled
+            - credential-absent
+            - github-unavailable
+            - issue-not-found
         message:
           type: string
           description: What went wrong.
@@ -338,8 +360,10 @@ components:
             - waitFor
           properties:
             nextProduct:
-              type: string
-              description: The slug of the product whose turn it is.
+              type:
+                - string
+                - 'null'
+              description: The slug of the product whose turn it is. Null when no product can take a free slot.
             waitFor:
               type: string
               enum:

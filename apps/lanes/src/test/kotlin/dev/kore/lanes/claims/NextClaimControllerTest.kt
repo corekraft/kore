@@ -1,8 +1,10 @@
 package dev.kore.lanes.claims
 
+import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.github.GitHubPort
+import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueState
 import dev.kore.lanes.queues.FakeQueueOrder
 import dev.kore.lanes.security.BearerGate
@@ -35,7 +37,7 @@ class NextClaimControllerTest {
     private val lastGrantTimes = FakeLastGrantTimes()
     private val port = FakeGitHubPort()
     private val gate = mock(BearerGate::class.java)
-    private val flagOn: FlagSource = { flagName -> flagName == "lanes-weights" }
+    private val flagOn: FlagSource = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" }
     private val controller =
         NextClaimController(storeProvider, weights, openClaims, queueOrder, lastGrantTimes, port, gate, flagOn)
 
@@ -121,6 +123,132 @@ class NextClaimControllerTest {
     }
 
     @Test
+    fun `takes the next leaf for a second sandbox without a rerank when the top leaf already holds an open claim`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11, 12))
+        wire()
+        val firstClaim = claim(key = "c-1", leaf = 11)
+        val secondClaim = claim(key = "c-2", leaf = 12, sandbox = "sbx-2")
+        openAnswers(firstClaim, secondClaim)
+        val first = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+        assertThat(first.statusCode).isEqualTo(HttpStatus.CREATED)
+        given(store.list(ClaimFilter(open = true))).willReturn(listOf(firstClaim))
+
+        val next = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-2"}""")
+
+        assertThat(next.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(next.body).isEqualTo(secondClaim)
+    }
+
+    @Test
+    fun `answers 409 not-your-turn with nextProduct null when every eligible leaf already holds an open claim`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11))
+        wire()
+        given(store.list(ClaimFilter(open = true))).willReturn(listOf(claim(key = "c-1", leaf = 11)))
+
+        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-2"}""")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as NotYourTurnBody
+        assertThat(error.code).isEqualTo("not-your-turn")
+        assertThat(error.nextProduct).isNull()
+    }
+
+    @Test
+    fun `answers 503 with the refusal cause when the open claim count cannot read a claimed leaf`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        wire()
+        given(openClaims.openClaimsByProduct()).willReturn(
+            GitHubResult.Refused("github-unavailable", "GitHub did not answer."),
+        )
+
+        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("github-unavailable")
+        assertThat(error.message).isEqualTo("GitHub did not answer.")
+        assertThat(error.next).isEqualTo("GitHub is unavailable. Retry later, then call this route again.")
+    }
+
+    @Test
+    fun `answers 503 with the code not-enabled and names lanes-claims while the lanes-claims flag is off`() {
+        val offClaimsController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                queueOrder,
+                lastGrantTimes,
+                port,
+                gate,
+            ) { flagName -> flagName == "lanes-weights" }
+
+        val response = offClaimsController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("not-enabled")
+        assertThat(error.message).contains("lanes-claims")
+        verifyNoInteractions(storeProvider, openClaims, gate)
+    }
+
+    @Test
+    fun `refuses a token without the make-claim scope and writes no claim`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11))
+        given(storeProvider.getIfUnique()).willReturn(store)
+        val error = ErrorBody(code = "forbidden", message = "m", next = "n")
+        given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
+
+        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(response.body).isEqualTo(error)
+        verifyNoInteractions(store, openClaims)
+    }
+
+    @Test
+    fun `gives the next text of issue-not-found when GitHub cannot read a leaf`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        queueOrder.hold("alpha", listOf(99))
+        wire()
+
+        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("issue-not-found")
+        assertThat(error.next).isEqualTo("No issue has this leaf number. Correct the leaf number, then call this route again.")
+    }
+
+    @Test
+    fun `gives the next text of github-unavailable when GitHub is unavailable`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        queueOrder.hold("alpha", listOf(11))
+        val refusingPort = mock(GitHubPort::class.java)
+        given(refusingPort.issue(11)).willReturn(GitHubResult.Refused("github-unavailable", "GitHub is down."))
+        wire()
+        val refusingController =
+            NextClaimController(storeProvider, weights, openClaims, queueOrder, lastGrantTimes, refusingPort, gate, flagOn)
+
+        val response = refusingController.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("github-unavailable")
+        assertThat(error.next).isEqualTo("GitHub is unavailable. Retry later, then call this route again.")
+    }
+
+    @Test
     fun `returns 404 and writes nothing while the lanes-weights flag is off`() {
         val offStoreProvider = mock(ObjectProvider::class.java) as ObjectProvider<ClaimStore>
         val offWeights = mock(WeightStore::class.java)
@@ -166,7 +294,7 @@ class NextClaimControllerTest {
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
         given(store.list(ClaimFilter(open = true, leaf = 12))).willReturn(emptyList())
         doReturn(null).`when`(store).byRequest(anyString())
-        given(openClaims.openClaimsByProduct()).willReturn(emptyMap())
+        given(openClaims.openClaimsByProduct()).willReturn(GitHubResult.Done(emptyMap()))
     }
 
     private fun claim(key: String, leaf: Int, sandbox: String = "sbx-1") =

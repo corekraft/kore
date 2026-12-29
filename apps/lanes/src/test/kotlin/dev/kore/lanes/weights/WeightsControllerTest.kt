@@ -1,6 +1,7 @@
 package dev.kore.lanes.weights
 
 import dev.kore.lanes.api.ErrorBody
+import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import org.assertj.core.api.Assertions.assertThat
@@ -158,12 +159,28 @@ class WeightsControllerTest {
         val controller = WeightsController(board, gate, flagOn)
         val weights = listOf(ProductWeight(product = "alpha", weight = 3, share = 1.0, realShare = 0.0, version = 1))
         given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted("caller"))
-        given(board.listWeights()).willReturn(weights)
+        given(board.listWeights()).willReturn(ListWeightsOutcome.Done(weights))
 
         val response = controller.listWeights("Bearer t")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isEqualTo(weights)
+    }
+
+    @Test
+    fun `answers 503 with the refusal cause when the open claim count cannot read a claimed leaf`() {
+        val controller = WeightsController(board, gate, flagOn)
+        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted("caller"))
+        val refused = GitHubResult.Refused("github-unavailable", "GitHub is down.")
+        given(board.listWeights()).willReturn(ListWeightsOutcome.Refused(refused))
+
+        val response = controller.listWeights("Bearer t")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("github-unavailable")
+        assertThat(error.message).isEqualTo("GitHub is down.")
+        assertThat(error.next).isEqualTo("GitHub is unavailable. Retry later, then call this route again.")
     }
 
     private fun admit() {

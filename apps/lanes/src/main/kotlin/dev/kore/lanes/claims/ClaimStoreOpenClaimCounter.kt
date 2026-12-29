@@ -12,25 +12,30 @@ class ClaimStoreOpenClaimCounter(
     private val port: GitHubPort,
     private val flags: FlagSource,
 ) : OpenClaimCounter {
-    override fun openClaimsByProduct(): Map<String, Int> {
-        if (!isOn(CLAIMS_FLAG, flags)) return emptyMap()
-        val store = storeProvider.getIfUnique() ?: return emptyMap()
-        return store.list(ClaimFilter(open = true))
-            .filter { it.role == Role.WORKER }
-            .mapNotNull { claim -> productOf(claim.leaf) }
-            .groupingBy { it }
-            .eachCount()
+    override fun openClaimsByProduct(): GitHubResult<Map<String, Int>> {
+        if (!isOn(CLAIMS_FLAG, flags)) return GitHubResult.Done(emptyMap())
+        val store = storeProvider.getIfUnique() ?: return GitHubResult.Done(emptyMap())
+        val counts = mutableMapOf<String, Int>()
+        for (claim in store.list(ClaimFilter(open = true)).filter { it.role == Role.WORKER }) {
+            when (val product = productOf(claim.leaf)) {
+                is GitHubResult.Done -> product.value?.let { counts[it] = (counts[it] ?: 0) + 1 }
+                is GitHubResult.Refused -> return product
+            }
+        }
+        return GitHubResult.Done(counts)
     }
 
-    private fun productOf(leaf: Int): String? {
+    private fun productOf(leaf: Int): GitHubResult<String?> {
         val issue = when (val result = port.issue(leaf)) {
             is GitHubResult.Done -> result.value
-            is GitHubResult.Refused -> return null
+            is GitHubResult.Refused -> return result
         }
-        return issue.labels
-            .firstOrNull { it.startsWith(PRODUCT_LABEL_PREFIX) }
-            ?.removePrefix(PRODUCT_LABEL_PREFIX)
-            ?.takeIf { it.isNotBlank() }
+        val product =
+            issue.labels
+                .firstOrNull { it.startsWith(PRODUCT_LABEL_PREFIX) }
+                ?.removePrefix(PRODUCT_LABEL_PREFIX)
+                ?.takeIf { it.isNotBlank() }
+        return GitHubResult.Done(product)
     }
 
     private companion object {

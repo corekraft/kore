@@ -1,0 +1,15 @@
+package dev.kore.lanes.github
+
+import dev.kore.lanes.api.ErrorBody
+
+fun githubRefusalBody(result: GitHubResult.Refused) = ErrorBody(
+    code = result.code,
+    message = result.message,
+    next =
+        when (result.code) {
+            "credential-absent" -> "Set the credential lanes-github, restart the service, then call this route again."
+            "issue-not-found" -> "No issue has this leaf number. Correct the leaf number, then call this route again."
+            "github-unavailable" -> "GitHub is unavailable. Retry later, then call this route again."
+            else -> "Read the issue on GitHub until Lanes reads it, then call this route again."
+        },
+)

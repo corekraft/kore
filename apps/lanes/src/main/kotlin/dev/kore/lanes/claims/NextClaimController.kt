@@ -5,6 +5,7 @@ import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.githubRefusalBody
 import dev.kore.lanes.queues.QueueOrder
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
@@ -56,6 +57,9 @@ class NextClaimController(
         @RequestBody(required = false) body: String?,
     ): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+        if (!isOn(CLAIMS_FLAG, flags)) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(claimsFlagOff())
+        }
 
         val store = storeProvider.getIfUnique() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
             .body(noDurableStore())
@@ -69,20 +73,26 @@ class NextClaimController(
             return ResponseEntity.badRequest().body(refusal.error)
         }
 
-        val openForSandbox = store.list(ClaimFilter(open = true))
-            .firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
+        val openClaimRows = store.list(ClaimFilter(open = true))
+        val openForSandbox = openClaimRows.firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
         if (openForSandbox != null) return ResponseEntity.ok(openForSandbox)
+        val claimedLeaves = openClaimRows.map { it.leaf }.toSet()
 
         val weightsByProduct = weights.currentWeights()
-        val openByProduct = openClaims.openClaimsByProduct()
+        val openByProduct =
+            when (val counted = openClaims.openClaimsByProduct()) {
+                is GitHubResult.Done -> counted.value
+                is GitHubResult.Refused ->
+                    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusalBody(counted))
+            }
         val products = (weightsByProduct.keys + openByProduct.keys).toSortedSet()
         val leafByProduct = mutableMapOf<String, Int?>()
 
         for (product in products) {
-            when (val first = firstEligibleLeaf(product)) {
+            when (val first = firstEligibleLeaf(product, claimedLeaves)) {
                 is FirstLeaf.Found -> leafByProduct[product] = first.leaf
                 is FirstLeaf.Refused ->
-                    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusal(first.result))
+                    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusalBody(first.result))
             }
         }
 
@@ -115,7 +125,7 @@ class NextClaimController(
         data class Refused(val result: GitHubResult.Refused) : FirstLeaf
     }
 
-    private fun firstEligibleLeaf(product: String): FirstLeaf {
+    private fun firstEligibleLeaf(product: String, claimedLeaves: Set<Int>): FirstLeaf {
         val ordered = queueOrder.orderedLeaves(product)
         val candidates = if (ordered.isNotEmpty()) ordered else {
             when (val open = port.openLeaves(product)) {
@@ -124,6 +134,7 @@ class NextClaimController(
             }
         }
         for (leaf in candidates) {
+            if (leaf in claimedLeaves) continue
             when (val result = eligibility(leaf, port)) {
                 is GitHubResult.Done -> if (result.value == "eligible") return FirstLeaf.Found(leaf)
                 is GitHubResult.Refused -> return FirstLeaf.Refused(result)
@@ -170,15 +181,14 @@ class NextClaimController(
         next = "Send a JSON body with product (non-empty string) and sandbox (non-empty string).",
     )
 
-    private fun githubRefusal(result: GitHubResult.Refused) = ErrorBody(
-        code = result.code,
-        message = result.message,
+    private fun claimsFlagOff() = ErrorBody(
+        code = "not-enabled",
+        message =
+            "The flag lanes-claims is off, so POST /next-claim cannot read or write claims. " +
+                "Turn lanes-claims on, then call this route again.",
         next =
-            if (result.code == "credential-absent") {
-                "Set the credential lanes-github, restart the service, then call this route again."
-            } else {
-                "Read the issue on GitHub until Lanes reads it, then call this route again."
-            },
+            "Read the flag state with `harness flag progress --environment <env>` and turn lanes-claims on " +
+                "through `harness flag activate` after its proof is recorded.",
     )
 
     private fun noDurableStore() = ErrorBody(
@@ -192,6 +202,7 @@ class NextClaimController(
     companion object {
         const val PATH = "/next-claim"
         const val FLAG = "lanes-weights"
+        const val CLAIMS_FLAG = "lanes-claims"
         const val MAKE_CLAIM_SCOPE = "make-claim"
     }
 }

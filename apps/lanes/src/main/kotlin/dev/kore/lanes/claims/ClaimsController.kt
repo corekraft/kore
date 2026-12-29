@@ -5,6 +5,7 @@ import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.githubRefusalBody
 import dev.kore.lanes.redaction.refusal
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
@@ -62,6 +63,18 @@ class ClaimsController(
             return ResponseEntity.badRequest().body(invalidIdempotencyKey())
         }
 
+        val stored = store.byRequest(key)
+        if (stored != null) {
+            if (stored.leaf == request.leaf && stored.sandbox == request.sandbox && stored.role == role) {
+                return ResponseEntity.ok(stored)
+            }
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        }
+        val open =
+            store.list(ClaimFilter(open = true, leaf = request.leaf))
+                .firstOrNull { it.sandbox == request.sandbox && it.role == role }
+        if (open != null) return ResponseEntity.ok(open)
+
         when (val result = eligibility(request.leaf, port)) {
             is GitHubResult.Done -> {
                 val reason = result.value
@@ -71,7 +84,7 @@ class ClaimsController(
                 }
             }
             is GitHubResult.Refused ->
-                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusal(result))
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusalBody(result))
         }
 
         return answerOf(openClaim(store, request.leaf, request.sandbox, role, key))
@@ -179,17 +192,6 @@ class ClaimsController(
             "pull-request-open" -> "Wait until the pull request closes or merges."
             else -> "Pick an eligible leaf."
         }
-
-    private fun githubRefusal(result: GitHubResult.Refused) = ErrorBody(
-        code = result.code,
-        message = result.message,
-        next =
-            if (result.code == "credential-absent") {
-                "Set the credential lanes-github, restart the service, then call this route again."
-            } else {
-                "Read the issue on GitHub until Lanes reads it, then call this route again."
-            },
-    )
 
     private fun noDurableStore() = ErrorBody(
         code = "no-durable-store",

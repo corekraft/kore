@@ -3,14 +3,20 @@ package dev.kore.lanes.claims
 import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.github.GitHubPort
+import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueState
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.anyInt
+import org.mockito.ArgumentMatchers.anyString
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpStatus
@@ -118,7 +124,7 @@ class ClaimsControllerMakeClaimTest {
         assertThat(error.code).isEqualTo("leaf-not-eligible")
         assertThat(error.reason).isEqualTo("has-open-blocker")
         assertThat(error.next).isEqualTo("Wait until the blocker closes.")
-        verifyNoInteractions(store)
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString())
     }
 
     @Test
@@ -160,7 +166,79 @@ class ClaimsControllerMakeClaimTest {
             assertThat(error.reason).isEqualTo(case.reason)
             assertThat(error.next).isEqualTo(case.next)
         }
-        verifyNoInteractions(store)
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString())
+    }
+
+    @Test
+    fun `returns 200 with the stored claim for the same idempotency key after the leaf is no longer eligible`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
+        admit()
+        val claim = Claim(
+            key = "c-1",
+            leaf = 11,
+            sandbox = "sbx-1",
+            role = Role.WORKER,
+            startedAt = Instant.parse("2026-01-01T00:00:00Z"),
+            endedAt = null,
+            endReason = null,
+        )
+        given(store.byRequest("idempotency-key-1")).willReturn(claim)
+        port.hold(number = 11, state = IssueState.CLOSED)
+
+        val response = controller.makeClaim("Bearer t", validBody, "idempotency-key-1")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).isEqualTo(claim)
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString())
+    }
+
+    @Test
+    fun `returns 200 with the open claim of the same leaf, sandbox and role after the leaf is no longer eligible`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
+        admit()
+        val claim = Claim(
+            key = "c-1",
+            leaf = 11,
+            sandbox = "sbx-1",
+            role = Role.WORKER,
+            startedAt = Instant.parse("2026-01-01T00:00:00Z"),
+            endedAt = null,
+            endReason = null,
+        )
+        given(store.byRequest("idempotency-key-2")).willReturn(null)
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(listOf(claim))
+        port.hold(number = 11, state = IssueState.CLOSED)
+
+        val response = controller.makeClaim("Bearer t", validBody, "idempotency-key-2")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).isEqualTo(claim)
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString())
+    }
+
+    @Test
+    fun `gives the next text of each GitHub refusal code`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        val cases = listOf(
+            "issue-not-found" to "No issue has this leaf number. Correct the leaf number, then call this route again.",
+            "github-unavailable" to "GitHub is unavailable. Retry later, then call this route again.",
+        )
+        cases.forEach { (code, next) ->
+            val refusingPort = mock(GitHubPort::class.java)
+            given(refusingPort.issue(11)).willReturn(GitHubResult.Refused(code, "m"))
+            val controller = ClaimsController(storeProvider, gate, flagOn, refusingPort)
+            admit()
+
+            val response = controller.makeClaim("Bearer t", validBody, "idempotency-key-$code")
+
+            assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+            val error = response.body as ErrorBody
+            assertThat(error.code).isEqualTo(code)
+            assertThat(error.message).isEqualTo("m")
+            assertThat(error.next).isEqualTo(next)
+        }
     }
 
     @Test
