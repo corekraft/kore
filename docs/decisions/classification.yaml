@@ -1697,6 +1697,11 @@
       "home": "lanes",
       "why": "Streams the events of one product as server-sent events that resume by Last-Event-ID, and keeps them in memory until the database of Lanes lands.",
     },
+  "0458":
+    {
+      "home": "secrets",
+      "why": "The openbao-vault and credential-provider stacks take an expected cluster name, and the openbao-vault stack makes the snapshot policy and role in every run, so the flag openbao-snapshots no longer gates them.",
+    },
   "0461":
     {
       "home": "identity",

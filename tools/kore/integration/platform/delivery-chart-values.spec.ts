@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { describe, test } from "vitest";
 import {
   loadRepository,
@@ -13,6 +12,7 @@ import {
 import {
   composeChartDelivery,
   helmTemplateArgs,
+  helmValuesInput,
   withAbsoluteChart,
 } from "../../src/platform/index.js";
 import { localPlatform } from "../local-platform-support.js";
@@ -92,13 +92,19 @@ for (const name of ["kore-config-delivery", "kore-golden-path-delivery"]) {
     if (component === undefined) {
       throw new Error(`${name} is not in the component catalog`);
     }
-    await promisify(execFile)(
+    execFileSync(
       "helm",
       withAbsoluteChart(
         repository,
         component,
         helmTemplateArgs(repository, component),
       ),
+      {
+        cwd: repository.root,
+        encoding: "utf8",
+        input: helmValuesInput(repository, component),
+        maxBuffer: 256 * 1024 * 1024,
+      },
     );
   });
 }
@@ -126,13 +132,19 @@ test("kore-config-delivery composed from the local overlay renders the platform-
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-config-delivery",
   )!;
-  const { stdout } = await promisify(execFile)(
+  const stdout = execFileSync(
     "helm",
     withAbsoluteChart(
       repository,
       component,
       helmTemplateArgs(repository, component),
     ),
+    {
+      cwd: repository.root,
+      encoding: "utf8",
+      input: helmValuesInput(repository, component),
+      maxBuffer: 256 * 1024 * 1024,
+    },
   );
   const application = stdout
     .split("\n---\n")

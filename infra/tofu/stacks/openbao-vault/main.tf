@@ -3,12 +3,11 @@ provider "vault" {
 }
 
 locals {
-  kore_nonprod_cluster_name = "kore-nonprod"
-  kubernetes_auth_mount     = "kubernetes"
-  kubernetes_host           = "https://kubernetes.default.svc"
-  reader_service_account    = "kore-secret-reader"
-  snapshot_namespace        = "kore-backup"
-  snapshot_service_account  = "kore-backup-openbao-snapshot"
+  kubernetes_auth_mount    = "kubernetes"
+  kubernetes_host          = "https://kubernetes.default.svc"
+  reader_service_account   = "kore-secret-reader"
+  snapshot_namespace       = "kore-backup"
+  snapshot_service_account = "kore-backup-openbao-snapshot"
 }
 
 ephemeral "vault_generic_secret" "target" {
@@ -16,8 +15,8 @@ ephemeral "vault_generic_secret" "target" {
 
   lifecycle {
     postcondition {
-      condition     = try(jsondecode(self.data_json).cluster_name, "") == local.kore_nonprod_cluster_name
-      error_message = "This stack applies only to kore-nonprod. The OpenBao at vault_address reports a cluster name other than \"${local.kore_nonprod_cluster_name}\", or no name at all. The stack reads that name through the same client that writes, so the name checked is the name of the OpenBao that the writes reach. Only the nonprod server config sets that name, and the config must be merged before the first start of the nonprod OpenBao: an OpenBao that started earlier can keep its old name, so initialising it does not help. The wiring is the issue titled \"Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag\", https://github.com/corekraft/kore/issues/6645. Set vault_address to the OpenBao of kore-nonprod, and clear VAULT_AGENT_ADDR and the other VAULT_ connection variables. Never point it at prod."
+      condition     = try(jsondecode(self.data_json).cluster_name, "") == var.expected_cluster_name
+      error_message = "This stack applies only to the cluster that expected_cluster_name names. The OpenBao at vault_address reports a cluster name other than \"${var.expected_cluster_name}\", or no name at all. The stack reads that name through the same client that writes, so the name checked is the name of the OpenBao that the writes reach. Set vault_address to the OpenBao of the cluster that expected_cluster_name names, \"${var.expected_cluster_name}\", and clear VAULT_AGENT_ADDR and the other VAULT_ connection variables. Never point it at prod.${var.expected_cluster_name == "kore-nonprod" ? " Only the nonprod server config sets that name, and the config must be merged before the first start of the nonprod OpenBao: an OpenBao that started earlier can keep its old name, so initialising it does not help. The wiring is the issue titled \"Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag\", https://github.com/corekraft/kore/issues/6645." : ""}${var.expected_cluster_name == "kore-local" ? " The server config of the local OpenBao must set cluster_name = \"kore-local\" before its first start. An OpenBao that started earlier can keep its old name, so initialising it does not help." : ""}"
     }
   }
 }
@@ -93,20 +92,18 @@ resource "vault_kubernetes_auth_backend_role" "kore_suborgs" {
 }
 
 resource "vault_policy" "openbao_snapshot" {
-  count      = var.openbao_snapshots ? 1 : 0
   name       = "kore-openbao-snapshot"
   policy     = file("${path.module}/openbao-snapshot-policy.hcl")
   depends_on = [ephemeral.vault_generic_secret.target]
 }
 
 resource "vault_kubernetes_auth_backend_role" "openbao_snapshot" {
-  count                            = var.openbao_snapshots ? 1 : 0
   backend                          = vault_auth_backend.kubernetes.path
   role_name                        = "kore-openbao-snapshot"
   bound_service_account_names      = [local.snapshot_service_account]
   bound_service_account_namespaces = [local.snapshot_namespace]
   audience                         = "openbao"
-  token_policies                   = [vault_policy.openbao_snapshot[0].name]
+  token_policies                   = [vault_policy.openbao_snapshot.name]
   token_ttl                        = 60
   token_max_ttl                    = 60
   token_no_default_policy          = true
