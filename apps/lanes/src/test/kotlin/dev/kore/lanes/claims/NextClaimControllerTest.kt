@@ -6,6 +6,8 @@ import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueState
+import dev.kore.lanes.github.IssueView
+import dev.kore.lanes.github.PullRequestView
 import dev.kore.lanes.queues.FakeQueueOrder
 import dev.kore.lanes.queues.InMemoryQueueStore
 import dev.kore.lanes.queues.LeafProduct
@@ -29,6 +31,8 @@ import org.mockito.BDDMockito.given
 import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpStatus
@@ -636,6 +640,121 @@ class NextClaimControllerTest {
         assertThat(error.code).isEqualTo("leaf-already-claimed")
         assertThat(error.message).isEqualTo("Another claim holds this leaf")
         assertThat(error.next).isEqualTo("Call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves.")
+    }
+
+    @Test
+    fun `answers 409 leaf-product-changed when leaf 9515 in the queue order lacks the label product-lanes`() {
+        weights.append(WeightEntry("lanes", 3, "test"))
+        port.hold(9515, state = IssueState.OPEN, labels = listOf("ready-for-agent"))
+        queueOrder.hold("lanes", listOf(9515))
+        val realStore = storeOn()
+        wire()
+        given(storeProvider.getIfUnique()).willReturn(realStore)
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-leaf-label-missing",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-product-changed")
+        assertThat(error.message).isEqualTo("Leaf 9515 no longer has the label product-lanes")
+        assertThat(error.next)
+            .isEqualTo(
+                "Call POST /next-claim again with a new Idempotency-Key. Lanes skips leaves without the label of the product.",
+            )
+        assertThat(realStore.list(ClaimFilter(open = true))).isEmpty()
+        assertThat(realStore.storedOutcomeByRequest("key-leaf-label-missing", "lanes", "sbx-1")).isNull()
+    }
+
+    @Test
+    fun `answers 409 leaf-product-changed when leaf 9515 changes its product label after the first read`() {
+        weights.append(WeightEntry("lanes", 3, "test"))
+        queueOrder.hold("lanes", listOf(9515))
+        val changingPort = mock(GitHubPort::class.java)
+        val labelled = IssueView(
+            number = 9515,
+            state = IssueState.OPEN,
+            labels = listOf("ready-for-agent", "product-lanes"),
+            assignees = emptyList(),
+            subIssueCount = 0,
+            openBlockers = emptyList(),
+        )
+        val unlabelled = labelled.copy(labels = listOf("ready-for-agent"))
+        given(changingPort.issue(9515))
+            .willReturn(GitHubResult.Done(labelled))
+            .willReturn(GitHubResult.Done(unlabelled))
+        given(changingPort.openPullRequests()).willReturn(GitHubResult.Done(emptyList<PullRequestView>()))
+        wire()
+        val changingController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                queueOrder,
+                lastGrantTimes,
+                changingPort,
+                gate,
+                flagOn,
+            )
+
+        val response = changingController.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-leaf-label-changed",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-product-changed")
+        assertThat(error.message).isEqualTo("Leaf 9515 no longer has the label product-lanes")
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
+    }
+
+    @Test
+    fun `answers 503 with the refusal code and stores no claim when the second read of the leaf refuses`() {
+        weights.append(WeightEntry("lanes", 3, "test"))
+        queueOrder.hold("lanes", listOf(9515))
+        val refusingPort = mock(GitHubPort::class.java)
+        val labelled = IssueView(
+            number = 9515,
+            state = IssueState.OPEN,
+            labels = listOf("ready-for-agent", "product-lanes"),
+            assignees = emptyList(),
+            subIssueCount = 0,
+            openBlockers = emptyList(),
+        )
+        given(refusingPort.issue(9515))
+            .willReturn(GitHubResult.Done(labelled))
+            .willReturn(GitHubResult.Refused("github-unavailable", "GitHub is down."))
+        given(refusingPort.openPullRequests()).willReturn(GitHubResult.Done(emptyList<PullRequestView>()))
+        wire()
+        val refusingController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                queueOrder,
+                lastGrantTimes,
+                refusingPort,
+                gate,
+                flagOn,
+            )
+
+        val response = refusingController.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-second-read-refused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("github-unavailable")
+        assertThat(error.next)
+            .isEqualTo("Read the message. Do the fix that it names, then call this route again. If GitHub did not answer, retry later.")
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
     }
 
     private fun openAnswers(vararg claims: Claim) {

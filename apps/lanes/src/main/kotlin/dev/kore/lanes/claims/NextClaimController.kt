@@ -91,6 +91,7 @@ class NextClaimController(
         val openClaimRows = store.list(ClaimFilter(open = true))
         val openForSandbox = openClaimRows.firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
         if (openForSandbox != null) {
+            productLabelRefusal(openForSandbox.leaf, request.product)?.let { return it }
             val opening = try {
                 openClaim(store, openForSandbox.leaf, request.sandbox, Role.WORKER, key, request.product)
             } catch (_: ClaimRequestIdReused) {
@@ -139,6 +140,7 @@ class NextClaimController(
 
         val leaf = leafByProduct[request.product]
             ?: return ResponseEntity.status(HttpStatus.CONFLICT).body(notYourTurn(request.product, null))
+        productLabelRefusal(leaf, request.product)?.let { return it }
         val opening = try {
             openClaim(store, leaf, request.sandbox, Role.WORKER, key, request.product)
         } catch (_: ClaimRequestIdReused) {
@@ -170,6 +172,16 @@ class NextClaimController(
         }
         return FirstLeaf.Found(null)
     }
+
+    private fun productLabelRefusal(leaf: Int, product: String): ResponseEntity<*>? =
+        when (val result = port.issue(leaf)) {
+            is GitHubResult.Refused ->
+                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(githubRefusalBody(result, leafNext = ::missingLeafNextStep))
+            is GitHubResult.Done ->
+                if (result.value.labels.contains("product-$product")) null
+                else ResponseEntity.status(HttpStatus.CONFLICT).body(leafProductChanged(leaf, product))
+        }
 
     private fun parseRequest(body: String?): NextClaimRequest {
         if (body == null) throw NextClaimRefused(badRequestBody("Body is missing"))
@@ -268,6 +280,12 @@ class NextClaimController(
         code = "request-id-reused",
         message = "This Idempotency-Key was already used for a different request",
         next = "Send a new Idempotency-Key for a different product or sandbox.",
+    )
+
+    private fun leafProductChanged(leaf: Int, product: String) = ErrorBody(
+        code = "leaf-product-changed",
+        message = "Leaf $leaf no longer has the label product-$product",
+        next = "Call POST /next-claim again with a new Idempotency-Key. Lanes skips leaves without the label of the product.",
     )
 
     private fun nextClaimLeafAlreadyClaimed() = ErrorBody(
