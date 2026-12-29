@@ -27,6 +27,7 @@ export interface ServerOptions {
   transport?: Transport | undefined;
   openApiDocument: Record<string, unknown>;
   flagOn: () => boolean;
+  madeUpValues?: () => boolean;
   firstValue: FirstValueFactsPort;
   restorableBackup: RestorableBackupPort;
   log: (line: string) => void;
@@ -145,6 +146,7 @@ export async function answerRequest(
       store,
       log: options.log,
       flagOn: options.flagOn,
+      madeUpValues: options.madeUpValues,
       firstValue: options.firstValue,
       restorableBackup: options.restorableBackup,
     },

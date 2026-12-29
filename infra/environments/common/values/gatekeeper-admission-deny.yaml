@@ -1,0 +1,39 @@
+{
+  "validatingWebhookFailurePolicy": "Fail",
+  "validatingWebhookExemptNamespacesLabels":
+    {
+      "kubernetes.io/metadata.name":
+        [
+          "agent-runtime--nonprod",
+          "agent-sandboxes",
+          "agentgateway-system",
+          "argocd",
+          "ate-system",
+          "backstage",
+          "backup-canary",
+          "canary-prober",
+          "cert-manager",
+          "cnpg-system",
+          "cosign-system",
+          "crossplane-system",
+          "external-secrets",
+          "gatekeeper-system",
+          "istio-system",
+          "keycloak",
+          "kore-dns",
+          "kore-external-dns",
+          "kore-registry",
+          "kore-system",
+          "kube-node-lease",
+          "kube-public",
+          "kube-system",
+          "metrics-server",
+          "observability",
+          "opa-system",
+          "openbao",
+          "opentelemetry-operator-system",
+          "podcertificate-controller-system",
+          "sealed-secrets"
+        ]
+    }
+}

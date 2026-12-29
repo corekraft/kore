@@ -13,6 +13,17 @@ vi.mock("./helm.js", () => ({
 }));
 
 const repository = fakeRepository();
+const kindLocal = fakeRepository({
+  name: "local",
+  provider: "k3d",
+  kubeContext: "k3d-kore-local",
+  k3d: { clusterName: "kore-local" },
+});
+const nonprod = fakeRepository({
+  name: "nonprod",
+  provider: "managed",
+  kubeContext: "nonprod",
+});
 const externalDns = fakeComponent({ name: "external-dns" });
 const marker = [
   "--set-string",
@@ -55,6 +66,48 @@ test("a release with no live value is upgraded with the repository's arguments a
     "external-dns",
   ]);
   expect(externalDnsSecretVersionArgs).not.toHaveBeenCalled();
+});
+
+test("on kore-local the two substrate releases carry no rollback, so a failed upgrade cannot return to an opened revision", () => {
+  for (const name of ["kore-agent-substrate", "kore-agent-runtime"]) {
+    vi.mocked(helmUpgradeArgs).mockReturnValue([
+      "upgrade",
+      name,
+      "--rollback-on-failure",
+    ]);
+    expect(helmReleaseArgs(kindLocal, fakeComponent({ name }))).toEqual([
+      "upgrade",
+      name,
+    ]);
+  }
+});
+
+test("on kore-nonprod the two substrate releases keep --rollback-on-failure, and their desired fingerprint is unchanged", () => {
+  for (const name of ["kore-agent-substrate", "kore-agent-runtime"]) {
+    vi.mocked(helmUpgradeArgs).mockReturnValue([
+      "upgrade",
+      name,
+      "--rollback-on-failure",
+    ]);
+    expect(helmReleaseArgs(nonprod, fakeComponent({ name }))).toEqual([
+      "upgrade",
+      name,
+      "--rollback-on-failure",
+    ]);
+  }
+});
+
+test("another release keeps --rollback-on-failure", () => {
+  vi.mocked(helmUpgradeArgs).mockReturnValue([
+    "upgrade",
+    "external-dns",
+    "--rollback-on-failure",
+  ]);
+  expect(helmReleaseArgs(repository, externalDns)).toEqual([
+    "upgrade",
+    "external-dns",
+    "--rollback-on-failure",
+  ]);
 });
 
 test("a setup version is one more argument, so that a new actor template changes the release", () => {

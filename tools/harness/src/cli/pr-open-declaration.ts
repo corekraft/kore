@@ -7,6 +7,7 @@ import {
 } from "../judge/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { readPrBody } from "./pr-open-body.js";
+import { quickChecksOf } from "./pr-open-quick-checks.js";
 
 const NONE = "none";
 
@@ -24,7 +25,7 @@ export async function renderedDeclaration(
   input: DeclarationInput,
 ): Promise<PrBody> {
   const { deps } = context;
-  return renderPrBody({
+  const rendered = renderPrBody({
     body: await readPrBody(
       { inline: context.options["body"], file: context.options["body-file"] },
       { fs: deps.fs, cwd: deps.cwd },
@@ -47,4 +48,6 @@ export async function renderedDeclaration(
       : { patternOverride: input.patternOverride }),
     ...(context.options["closes"] === true ? { closes: true } : {}),
   });
+  await quickChecksOf(context, rendered.body);
+  return rendered;
 }

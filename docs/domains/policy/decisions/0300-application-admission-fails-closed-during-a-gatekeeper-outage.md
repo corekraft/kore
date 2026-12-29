@@ -2,7 +2,7 @@
 status: accepted
 summary: When Gatekeeper is down, the application admission gate refuses application creates, updates and namespace activations while running pods keep serving, and the gate moves to deny one environment at a time, local, nonprod, then prod.
 date: 2026-12-17
-last-verified: 2026-12-17
+last-verified: 2026-12-28
 ---
 
 # ADR 0300: Application admission fails closed during a Gatekeeper outage
@@ -43,6 +43,8 @@ Owner-main decided this on 2026-12-17 (issue 6301); the owner approved this char
 
 ## Related issues
 
+Refined by [A rule in observe refuses nothing, and a gate's outage refusal of a whole namespace belongs to the gate](0312-a-rule-in-observe-refuses-nothing-and-a-gate-s-outage-refusal-of-a-whole-namespace-belongs-to-the-gate.md).
+
 | Role | Issue |
 |---|---|
 | Decision: the owner chose option B | [Decision: How does the application admission gate move to deny, and what does it do when Gatekeeper is down on one node and on more than one node?](https://github.com/corekraft/kore/issues/6301) |
@@ -50,3 +52,11 @@ Owner-main decided this on 2026-12-17 (issue 6301); the owner approved this char
 | Proof on local | [Prove the admission gate denies and fails closed on local](https://github.com/corekraft/kore/issues/6356) |
 | Proof on kore-nonprod | [Prove the admission gate denies and fails closed on kore-nonprod](https://github.com/corekraft/kore/issues/6357) |
 | Proof on kore-prod | [Prove the admission gate denies and fails closed on kore-prod](https://github.com/corekraft/kore/issues/6358) |
+
+## Refinement, 2026-12-27: the platform exemption holds while database-backups is off
+
+Platform namespaces stay outside the webhook only while `database-backups` is off. The admission gate counts `kore-backup` and `kore-backup-freshness` as platform namespaces. Before `application-admission-deny` and `database-backups` are both on in one environment, the webhook exemption list in `infra/environments/common/values/gatekeeper-admission-deny.yaml` must also name `kore-backup` and `kore-backup-freshness`. The repository validation refuses an environment that turns both on while that list lacks either name. This refinement changes no webhook setting and no gate setting.
+
+## Refinement, 2026-12-28: a catalog namespace stays inside the webhook
+
+kore-signin-test stays inside the webhook, because the guard KoreSigninUserGuard refuses there. An outage also stops its creates and updates.

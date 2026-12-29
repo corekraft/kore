@@ -257,6 +257,16 @@ function missingSentence(missing: string[]): string {
   return `No ${named} reported.`;
 }
 
+function missingParts(service: Service, hasPlan: boolean, readingCount: number): string[] {
+  const card = service.platform === true;
+  return [
+    ...(!hasPlan && !card ? ['plan'] : []),
+    ...(service.ideas.length === 0 && !card ? ['ideas'] : []),
+    ...(service.features.length === 0 ? ['features'] : []),
+    ...(readingCount === 0 ? ['uptime'] : []),
+  ];
+}
+
 export function Card({
   service,
   plan,
@@ -290,12 +300,7 @@ export function Card({
   const environments = [...new Set(service.features.flatMap((feature) => Object.keys(feature.cells)))].sort((left, right) =>
     left.localeCompare(right),
   );
-  const missing = [
-    ...(plan === undefined ? ['plan'] : []),
-    ...(service.ideas.length === 0 ? ['ideas'] : []),
-    ...(service.features.length === 0 ? ['features'] : []),
-    ...(readings.length === 0 ? ['uptime'] : []),
-  ];
+  const missing = missingParts(service, plan !== undefined, readings.length);
   const hasReadouts = readings.length + service.features.length + service.ideas.length > 0;
   const stateWord = kind === 'stale' && !hasReadouts ? NOTHING_REPORTED : KIND_WORD[kind];
   return (

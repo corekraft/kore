@@ -5,6 +5,7 @@ providerConfig: keycloak
 keycloakService: keycloak-service.keycloak.svc:8080
 ttlSeconds: 1800
 sweepSchedule: "*/5 * * * *"
+checkSchedule: "0 */6 * * *"
 image: docker.io/curlimages/curl@sha256:b3f1fb2a51d923260350d21b8654bbc607164a987e2f7c84a0ac199a67df812a
 kubectlImage: cgr.dev/chainguard/kubectl@sha256:3562a8854a81a77e39eb34cd87106345d1122432f88d74ea2dd4c9595883c033
 appUrl: ""
@@ -13,5 +14,15 @@ availabilityUrl: ""
 curlVersion: "8.20.0"
 whoamiUrl: ""
 signedInMarker: '"signedIn":true'
+expectWriteRefusal: true
+snapshotUrl: ""
+nodeImage: gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1d736cf8b5716c07a245301f92717143215d248fd55771ee1936ef4b3302e531
+lanes:
+  - agent-runtime
+  - identity
+  - lanes
+  - prod-path
+  - secrets
+  - undercurrent
 localCa:
   configMap: ""

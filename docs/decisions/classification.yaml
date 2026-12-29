@@ -1367,6 +1367,11 @@
       "home": "policy",
       "why": "Admission policy writes an app's admission rule to kore-nonprod or kore-prod only after owner-main's approval, and moves it to enforce only after a live revert round trip on local and three checks.",
     },
+  "0312":
+    {
+      "home": "policy",
+      "why": "A rule in observe refuses nothing, and the whole-namespace outage refusal belongs to the gate that Admission policy owns.",
+    },
   "0313":
     {
       "home": "kore-api",
@@ -1451,6 +1456,11 @@
     {
       "home": "secrets",
       "why": "Records the age key of kore-agent-runner as an exception to secrets living only in the store, which only the secrets domain decides.",
+    },
+  "0355":
+    {
+      "home": "agent-runtime",
+      "why": "Records the client secret that the host of the agent runtime holds to call its API, which only the agent runtime uses.",
     },
   "0356":
     {
@@ -1632,6 +1642,11 @@
       "home": "images",
       "why": "Decides which flag turn-on commits the publish evaluation accepts and what the image attestation then says.",
     },
+  "0431":
+    {
+      "home": "identity",
+      "why": "Sets the Keycloak client agent-nonprod-lane of kore-nonprod and its recorded secret exception on the agent runner host, which the identity domain owns.",
+    },
   "0432":
     {
       "home": "secrets",
@@ -1641,6 +1656,11 @@
     {
       "home": "host-node",
       "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
+    },
+  "0435":
+    {
+      "home": "identity",
+      "why": "The realm platform gives an agent client with the audience lanes its Lanes scopes as optional scopes, and it names the one product of a client in the claim kore_product; a client for several products gets no claim, and the flag lanes-token-scopes controls only the scopes and is off.",
     },
   "0437":
     {
@@ -1662,6 +1682,11 @@
       "home": "agent-runtime",
       "why": "Decides the kore-local settings of Agent Substrate and agent-runtime, which the agent-runtime domain runs.",
     },
+  "0447":
+    {
+      "home": "agent-runtime",
+      "why": "Lets a start of an unmarked agent sandbox take a ticket, a brief and a state behind a flag that is off, and leaves the rules of the first ticket of a marked agent sandbox unchanged.",
+    },
   "0449":
     {
       "home": "platform",
@@ -1671,5 +1696,20 @@
     {
       "home": "lanes",
       "why": "Streams the events of one product as server-sent events that resume by Last-Event-ID, and keeps them in memory until the database of Lanes lands.",
+    },
+  "0461":
+    {
+      "home": "identity",
+      "why": "Sets the schedule, the lane and snapshot reads, the write probe and the deletes of the sign-in test user check, which the identity domain owns.",
+    },
+  "0463":
+    {
+      "home": "app-flags",
+      "why": "Moves the database claim of the flag service to Step 10 of its plan, once a restore proof exists, for the app-flags domain.",
+    },
+  "0465":
+    {
+      "home": "secrets",
+      "why": "Records the model gateway key of pi as a recorded exception to secrets living only in the store, on kore-agent-runner until 2027-01-31, which only the secrets domain decides.",
     },
 }

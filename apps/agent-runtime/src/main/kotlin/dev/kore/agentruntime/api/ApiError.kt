@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.consent.ConsentRefused
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
@@ -18,6 +19,7 @@ import dev.kore.agentruntime.work.WorkResultUntaken
 import dev.kore.agentruntime.work.WorkRuns
 import dev.kore.agentruntime.work.WorkTicketTaken
 import dev.kore.agentruntime.work.WorkNoResult
+import dev.kore.agentruntime.work.WorkNotHeld
 import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkRecordUnreadable
 import dev.kore.agentruntime.work.WorkRefusal
@@ -39,6 +41,7 @@ import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxFilesNotWritten
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.PersonTerminalOpen
@@ -211,6 +214,10 @@ class ApiErrors {
     }
 
     @ExceptionHandler
+    fun consentRefused(error: ConsentRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, error.code, error, emptyMap())
+
+    @ExceptionHandler
     fun notTheHolder(error: NotTheHolder): ResponseEntity<ApiError> =
         refuse(HttpStatus.FORBIDDEN, "NOT_THE_HOLDER", error, emptyMap())
 
@@ -376,6 +383,10 @@ class ApiErrors {
         refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_FILES", error, emptyMap())
 
     @ExceptionHandler
+    fun filesNotWritten(error: SandboxFilesNotWritten): ResponseEntity<ApiError> =
+        refuse(HttpStatus.BAD_GATEWAY, "FILES_NOT_WRITTEN", error, mapOf("id" to error.id), retry = error.ended)
+
+    @ExceptionHandler
     fun workCloseOff(error: WorkCloseOff): ResponseEntity<ApiError> =
         refuse(HttpStatus.NOT_FOUND, "WORK_CLOSE_OFF", error, emptyMap(), message = WORK_CLOSE_OFF_NEXT)
 
@@ -442,6 +453,10 @@ class ApiErrors {
     @ExceptionHandler
     fun workNotStarted(error: WorkNotStarted): ResponseEntity<ApiError> =
         refuse(HttpStatus.NOT_FOUND, "WORK_NOT_STARTED", error, emptyMap(), message = WORK_NOT_STARTED_NEXT)
+
+    @ExceptionHandler
+    fun workNotHeld(error: WorkNotHeld): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_NOT_HELD", error, emptyMap())
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(
