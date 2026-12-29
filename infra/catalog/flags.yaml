@@ -518,7 +518,9 @@
       {
         "name": "secrets-api-test-client",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "The two Keycloak test clients exist only in kore-local and kore-nonprod. They must never exist in prod, so the flag does not apply to vps, managed-example or prod."
       },
       {
         "name": "shadow-migration",

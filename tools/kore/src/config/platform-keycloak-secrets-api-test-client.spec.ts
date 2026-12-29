@@ -14,7 +14,8 @@ const keycloakHost = [
   "keycloakHostname=keycloak.kore.internal",
 ];
 const testClientOn = ["--set", "secretsApiTestClient.enabled=true"];
-const overlays = ["local", "managed-example", "nonprod", "prod", "vps"];
+const testClientOverlays = ["local", "nonprod"];
+const noTestClientOverlays = ["managed-example", "prod", "vps"];
 
 test("with secrets-api-test-client on the platform-keycloak chart is handed secretsApiTestClient.enabled=true, which renders the test clients once a secretStore is set", () => {
   const on = fakeEnvironment({
@@ -51,18 +52,30 @@ test("with secrets-api-test-client off or omitted the platform-keycloak chart is
   }
 });
 
-test("each of the five environment overlays keeps secrets-api-test-client false, so the test client stays off until a change turns the flag on", () => {
-  for (const name of overlays) {
-    const text = readFileSync(
-      new URL(
-        `../../../../infra/environments/${name}/environment.yaml`,
-        import.meta.url,
-      ),
-      "utf8",
-    );
+function overlayText(name: string): string {
+  return readFileSync(
+    new URL(
+      `../../../../infra/environments/${name}/environment.yaml`,
+      import.meta.url,
+    ),
+    "utf8",
+  );
+}
+
+test("local and nonprod keep secrets-api-test-client false, so their test clients stay off until a change turns the flag on", () => {
+  for (const name of testClientOverlays) {
     expect(
-      text,
+      overlayText(name),
       `environment ${name} must keep "secrets-api-test-client": false`,
     ).toMatch(/"secrets-api-test-client":\s*false/);
+  }
+});
+
+test("managed-example, prod and vps do not list secrets-api-test-client, so no test client can render there", () => {
+  for (const name of noTestClientOverlays) {
+    expect(
+      overlayText(name),
+      `environment ${name} must not list "secrets-api-test-client"`,
+    ).not.toMatch(/"secrets-api-test-client"/);
   }
 });

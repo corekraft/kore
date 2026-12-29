@@ -78,7 +78,6 @@ export const vpsAppliedFlags = [
   "golden-path-ingress-limit",
   "app-delivery",
   "app-image-trust",
-  "secrets-api-test-client",
   "shadow-migration",
   "flag-service",
   "grants-service",
