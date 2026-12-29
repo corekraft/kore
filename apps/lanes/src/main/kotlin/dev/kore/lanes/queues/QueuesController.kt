@@ -49,16 +49,23 @@ class QueuesController(
         } catch (refusal: QueueRefused) {
             return ResponseEntity.badRequest().body(refusal.error)
         }
+        board.replay(key, product, request.leaves, request.reason, request.version)?.let { outcome ->
+            return answerQueue(outcome, product, request.version)
+        }
         if (!isOn(CLAIMS_FLAG, flags)) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(claimsOff())
         }
-        return when (val outcome = board.orderQueue(key, product, request.leaves, request.reason, request.version)) {
+        return answerQueue(board.orderQueue(key, product, request.leaves, request.reason, request.version), product, request.version)
+    }
+
+    private fun answerQueue(outcome: SetQueueOutcome, product: String, version: Long): ResponseEntity<*> =
+        when (outcome) {
             is SetQueueOutcome.Written -> ResponseEntity.ok(outcome.queue)
             is SetQueueOutcome.Unchanged -> ResponseEntity.ok(outcome.queue)
             is SetQueueOutcome.Repeated -> ResponseEntity.ok(outcome.queue)
             SetQueueOutcome.KeyReused -> ResponseEntity.badRequest().body(keyReused())
             is SetQueueOutcome.StaleVersion ->
-                ResponseEntity.status(HttpStatus.CONFLICT).body(staleVersion(product, request.version, outcome.current))
+                ResponseEntity.status(HttpStatus.CONFLICT).body(staleVersion(product, version, outcome.current))
             is SetQueueOutcome.ForeignLeaf ->
                 ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
                     .body(foreignLeaf(product, outcome.leaf, outcome.leafProduct))
@@ -66,7 +73,6 @@ class QueuesController(
                 ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(unreadableLeaf(outcome.leaf, outcome.code))
         }
-    }
 
     @GetMapping("/queues/{product}")
     fun readQueue(

@@ -7,9 +7,18 @@ import org.springframework.context.annotation.Primary
 
 @TestConfiguration(proxyBeanMethods = false)
 class QueuesFlagOnSeam {
+    var weightsOn: Boolean = true
+    var claimsOn: Boolean = true
+
     @Bean
     @Primary
-    fun queuesFlagOn(): FlagSource = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" }
+    fun queuesFlagOn(): FlagSource = { flagName ->
+        when (flagName) {
+            "lanes-weights" -> weightsOn
+            "lanes-claims" -> claimsOn
+            else -> false
+        }
+    }
 }
 
 @TestConfiguration(proxyBeanMethods = false)

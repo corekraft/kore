@@ -25,6 +25,7 @@ import org.springframework.test.context.TestPropertySource
         "lanes.envoy-of.queue-alpha-forbidden=forbidden-envoy/lead",
         "lanes.envoy-of.queue-alpha-foreign=foreign-envoy/lead",
         "lanes.envoy-of.queue-alpha-stale=stale-envoy/lead",
+        "lanes.envoy-of.queue-alpha-retry=alpha-envoy/lead",
     ],
 )
 class QueuesRouteTest {
@@ -34,6 +35,12 @@ class QueuesRouteTest {
     @Autowired
     private lateinit var authorizer: FakeAuthorizer
 
+    @Autowired
+    private lateinit var flags: QueuesFlagOnSeam
+
+    @Autowired
+    private lateinit var store: QueueStore
+
     private val alphaWriteToken = listOf("queues", "alpha", "write").joinToString("-")
     private val betaWriteToken = listOf("queues", "beta", "write").joinToString("-")
     private val foreignWriteToken = listOf("queues", "foreign", "write").joinToString("-")
@@ -42,6 +49,8 @@ class QueuesRouteTest {
 
     @BeforeEach
     fun grantTheTokensOfEachTest() {
+        flags.weightsOn = true
+        flags.claimsOn = true
         authorizer.clear()
         authorizer.grant(alphaWriteToken, "alpha-envoy/lead", setOf("order-queue"))
         authorizer.grant(betaWriteToken, "beta-envoy/lead", setOf("order-queue"))
@@ -91,6 +100,53 @@ class QueuesRouteTest {
         assertThat(stale.statusCode()).isEqualTo(409)
         assertThat(stale.body()).contains("\"code\":\"version-stale\"")
         assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-stale","leaves":[12,11],"version":1}""")
+    }
+
+    @Test
+    fun `answers a repeat of a completed Idempotency-Key with the stored order while lanes-claims is off`() {
+        val product = "queue-alpha-retry"
+        val body = """{"leaves":[12,11],"reason":"order alpha retry","version":0}"""
+        val first = put("/queues/$product", alphaWriteToken, body, key = "retry-key-1")
+        assertThat(first.statusCode()).isEqualTo(200)
+        val storedRows = store.entries().size
+
+        flags.claimsOn = false
+        try {
+            val repeat = put("/queues/$product", alphaWriteToken, body, key = "retry-key-1")
+            val fresh = put(
+                "/queues/$product",
+                alphaWriteToken,
+                """{"leaves":[11],"reason":"new order while off","version":1}""",
+                key = "retry-key-2",
+            )
+            val read = get("/queues/$product", readToken)
+
+            assertThat(repeat.statusCode()).isEqualTo(200)
+            assertThat(repeat.body()).isEqualTo("""{"product":"queue-alpha-retry","leaves":[12,11],"version":1}""")
+            assertThat(fresh.statusCode()).isEqualTo(503)
+            assertThat(fresh.body()).contains("\"code\":\"not-enabled\"")
+            assertThat(store.entries()).hasSize(storedRows)
+            assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-retry","leaves":[12,11],"version":1}""")
+        } finally {
+            flags.claimsOn = true
+        }
+    }
+
+    @Test
+    fun `answers 404 to a repeat of a completed Idempotency-Key while lanes-weights is off`() {
+        val product = "queue-alpha-retry"
+        val body = """{"leaves":[12,11],"reason":"order alpha retry","version":0}"""
+        val first = put("/queues/$product", alphaWriteToken, body, key = "retry-key-1")
+        assertThat(first.statusCode()).isEqualTo(200)
+
+        flags.weightsOn = false
+        try {
+            val repeat = put("/queues/$product", alphaWriteToken, body, key = "retry-key-1")
+
+            assertThat(repeat.statusCode()).isEqualTo(404)
+        } finally {
+            flags.weightsOn = true
+        }
     }
 
     @Test
