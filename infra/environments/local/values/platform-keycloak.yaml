@@ -1,2 +1,6 @@
 agentRuntimeOperatorClient:
   clientId: spiffe://cluster.local/ns/agents--local/sa/agent-runtime-operator
+lanesServiceClient:
+  clientId: spiffe://cluster.local/ns/lanes--local/sa/lanes
+  issuer: https://kubernetes.default.svc.cluster.local
+  suborg: factory

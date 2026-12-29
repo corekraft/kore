@@ -1657,6 +1657,11 @@
       "home": "host-node",
       "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
     },
+  "0434":
+    {
+      "home": "identity",
+      "why": "The Lanes service signs in with its projected ServiceAccount token through one federated client of the realm platform and a Kubernetes identity provider, with no stored secret, behind the flag lanes-service-client, which is off in local and nonprod.",
+    },
   "0435":
     {
       "home": "identity",

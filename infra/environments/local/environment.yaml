@@ -263,6 +263,7 @@
       "agent-nonprod-lane-client": false,
       "agent-runtime-owner-client": false,
       "lanes-token-scopes": false,
+      "lanes-service-client": false,
       "proof-run-gate": true,
       "verdict-carry": true,
       "judge-close-tickets": false,
