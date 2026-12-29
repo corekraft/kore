@@ -478,7 +478,7 @@ stays on hold. Kore buys no API key.
 - No person signs in with a real account before each condition and each limit of
   this record is in place. This record builds none of the conditions, limits or
   end rules. The one test of a move is the only exception.
-- Each other agent sandbox keeps the rule: no token enters it. Exception: [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md). It gives a marked agent sandbox one such grant. The sign-in rule of this record does not change.
+- Each other agent sandbox keeps the rule: no token enters it. A marked agent sandbox can also have one worker identity grant, as [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md) says. Its value stays outside the sandbox, so no further token enters. The sign-in rule of this record does not change.
 - Git holds no copy of the sign-in, not even encrypted.
 - Another credential in a sandbox is a violation of this record. A copy of the
   sign-in outside its sandbox is also a violation. The snapshot of the one test
