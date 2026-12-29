@@ -396,6 +396,31 @@ class LaneRecordsRouteTest {
         assertThat(readState.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
+    @Test
+    fun `refuses a brief and a state with a NUL character and stores nothing`() {
+        val briefWrite = call("PUT", "/lanes/route-nul-brief/record", writeToken, """{"brief":"before\u0000after","version":0}""")
+        val stateWrite = call("PUT", "/lanes/route-nul-state/record", writeToken, """{"state":"before\u0000after","version":0}""")
+
+        assertThat(briefWrite.statusCode()).isEqualTo(400)
+        assertThat(briefWrite.body()).contains(
+            "\"code\":\"bad-request\"",
+            "The brief contains a NUL character that the database cannot store.",
+            "Remove the NUL character from the brief and retry.",
+        )
+        assertThat(stateWrite.statusCode()).isEqualTo(400)
+        assertThat(stateWrite.body()).contains(
+            "\"code\":\"bad-request\"",
+            "The state contains a NUL character that the database cannot store.",
+            "Remove the NUL character from the state and retry.",
+        )
+        val briefRead = call("GET", "/lanes/route-nul-brief/record", readToken, null)
+        val stateRead = call("GET", "/lanes/route-nul-state/record", readToken, null)
+        assertThat(briefRead.statusCode()).isEqualTo(404)
+        assertThat(briefRead.body()).contains("\"code\":\"lane-record-not-found\"")
+        assertThat(stateRead.statusCode()).isEqualTo(404)
+        assertThat(stateRead.body()).contains("\"code\":\"lane-record-not-found\"")
+    }
+
     private fun call(
         method: String,
         path: String,

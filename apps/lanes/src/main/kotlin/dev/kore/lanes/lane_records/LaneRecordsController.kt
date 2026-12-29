@@ -110,6 +110,15 @@ class LaneRecordsController(
                     )
                 )
             }
+            if (brief.contains('\u0000')) {
+                throw InvalidUpdateRequest(
+                    ErrorBody(
+                        code = "bad-request",
+                        message = "The brief contains a NUL character that the database cannot store.",
+                        next = "Remove the NUL character from the brief and retry.",
+                    )
+                )
+            }
             refusal(brief)?.let { reason ->
                 throw InvalidUpdateRequest(
                     ErrorBody(
@@ -136,6 +145,15 @@ class LaneRecordsController(
                         code = "text-too-large",
                         message = "The state is larger than $MAX_SIZE bytes.",
                         next = "Send a state of $MAX_SIZE bytes or fewer.",
+                    )
+                )
+            }
+            if (state.contains('\u0000')) {
+                throw InvalidUpdateRequest(
+                    ErrorBody(
+                        code = "bad-request",
+                        message = "The state contains a NUL character that the database cannot store.",
+                        next = "Remove the NUL character from the state and retry.",
                     )
                 )
             }
