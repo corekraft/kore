@@ -88,3 +88,28 @@ describe("the OpenBao bootstrap login commands, the good way", () => {
     expect(notice).toBeUndefined();
   });
 });
+
+describe("the OpenBao bootstrap login close, after the mount is gone", () => {
+  test("a close after the mount is already gone makes the account, reads the refused login, and deletes the account again", async () => {
+    const { runner, state, run } = clusterWith({ mountPresent: false });
+    const repository = openBaoRepository("nonprod");
+
+    const closed = await closeBootstrapLogin(repository, runner);
+
+    expect(closed.happened).toBe("close");
+    expect(closed.result).toBe("not proved");
+    expect(state.mountPresent).toBe(false);
+    expect(state.accountPresent).toBe(false);
+    const serviceAccountCalls = run.mock.calls
+      .map(([, args]) => args)
+      .filter((args) => args.includes("serviceaccount"));
+    const createIndex = serviceAccountCalls.findIndex((args) =>
+      args.includes("create"),
+    );
+    const lastDeleteIndex = serviceAccountCalls.findLastIndex((args) =>
+      args.includes("delete"),
+    );
+    expect(createIndex).toBeGreaterThan(-1);
+    expect(lastDeleteIndex).toBeGreaterThan(createIndex);
+  });
+});
