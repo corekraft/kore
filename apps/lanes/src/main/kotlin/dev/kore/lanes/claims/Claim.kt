@@ -25,6 +25,7 @@ enum class ClaimRefusal(val code: String) {
     LEAF_ALREADY_CLAIMED("leaf-already-claimed"),
     CLAIM_NOT_FOUND("claim-not-found"),
     CLAIM_ALREADY_ENDED("claim-already-ended"),
+    SANDBOX_REFUSED("sandbox-refused"),
 }
 
 data class Claim(

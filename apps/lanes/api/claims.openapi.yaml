@@ -64,7 +64,7 @@ paths:
                 $ref: '#/components/schemas/Error'
     post:
       operationId: makeClaim
-      summary: Make a claim on one ready leaf for one agent sandbox.
+      summary: Make a claim on one ready leaf and start one agent sandbox for it.
       security:
         - oauth2:
             - make-claim
@@ -72,7 +72,7 @@ paths:
         - name: Idempotency-Key
           in: header
           required: true
-          description: A unique key for this claim request. Use the same key to repeat a request; a new key for a claim that the same sandbox and role hold returns that claim with 200.
+          description: A unique key for this claim request. Use the same key to repeat a request; a new key for a claim that the same role holds returns that claim with 200.
           schema:
             type: string
             maxLength: 64
@@ -84,7 +84,7 @@ paths:
               $ref: '#/components/schemas/MakeClaimRequest'
       responses:
         '200':
-          description: The same sandbox already holds the open claim on this leaf, so the server returns that claim unchanged.
+          description: The same role already holds the open claim on this leaf, so the server returns that claim unchanged.
           content:
             application/json:
               schema:
@@ -402,15 +402,12 @@ components:
       type: object
       required:
         - leaf
-        - sandbox
         - role
       properties:
         leaf:
           type: integer
           minimum: 1
           description: The number of the leaf issue.
-        sandbox:
-          type: string
         role:
           $ref: '#/components/schemas/Role'
     ClaimList:

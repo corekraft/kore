@@ -21,7 +21,13 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class, ClaimsAndWeightsFlagOnSeam::class, ClaimsStoreSeam::class, ClaimsGitHubSeam::class)
+@Import(
+    FakeAuthorizerSeam::class,
+    ClaimsAndWeightsFlagOnSeam::class,
+    ClaimsStoreSeam::class,
+    ClaimsGitHubSeam::class,
+    SandboxAskFakeSeam::class,
+)
 class ClaimsRouteTest {
     @LocalServerPort
     private var port: Int = 0
@@ -85,7 +91,7 @@ class ClaimsRouteTest {
     }
 
     @Test
-    fun `answers 200 for the same sandbox and role with the same leaf and a new key`() {
+    fun `answers 200 for the same role with the same leaf and a new key`() {
         val body = createBody(leaf = 2, sandbox = "test-sandbox-1", role = "worker")
         val firstKey = "test-key-first"
         val secondKey = "test-key-second"
@@ -99,9 +105,9 @@ class ClaimsRouteTest {
     }
 
     @Test
-    fun `answers 409 for leaf-already-claimed when a different sandbox tries to claim the same leaf with a new key`() {
+    fun `answers 409 for leaf-already-claimed when another role tries to claim the same leaf with a new key`() {
         val body1 = createBody(leaf = 8, sandbox = "test-sandbox-1", role = "worker")
-        val body2 = createBody(leaf = 8, sandbox = "test-sandbox-2", role = "worker")
+        val body2 = createBody(leaf = 8, sandbox = "test-sandbox-2", role = "envoy")
         val firstKey = "test-key-first-leaf"
         val secondKey = "test-key-second-leaf"
 
@@ -116,7 +122,7 @@ class ClaimsRouteTest {
     @Test
     fun `answers 409 for request-id-reused when the same key opens a different claim`() {
         val body1 = createBody(leaf = 3, sandbox = "test-sandbox-1", role = "worker")
-        val body2 = createBody(leaf = 3, sandbox = "test-sandbox-2", role = "worker")
+        val body2 = createBody(leaf = 4, sandbox = "test-sandbox-2", role = "worker")
         val key = "test-key-reused"
 
         val first = call("POST", "/claims", makeClaimToken, body1, key)
@@ -470,7 +476,7 @@ class ClaimsRouteTest {
         assertThat(response.statusCode()).isEqualTo(200)
         assertThat(response.body()).contains("\"key\":\"$claimKey\"")
         assertThat(response.body()).contains("\"leaf\":21")
-        assertThat(response.body()).contains("\"sandbox\":\"test-sandbox-21\"")
+        assertThat(response.body()).contains("\"sandbox\":\"sbx-")
         assertThat(response.body()).contains("\"role\":\"worker\"")
         assertThat(response.body()).contains("\"endedAt\":null")
     }
@@ -657,21 +663,14 @@ class ClaimsRouteTest {
     }
 
     @Test
-    fun `replays a stored refused call after the leaf is closed`() {
-        val holderBody = createBody(leaf = 11, sandbox = "test-sandbox-1", role = "worker")
-        val holder = call("POST", "/claims", makeClaimToken, holderBody, "holder-key-11")
-        assertThat(holder.statusCode()).isEqualTo(201)
-
-        val refusedBody = createBody(leaf = 11, sandbox = "test-sandbox-2", role = "worker")
-        val refused = call("POST", "/claims", makeClaimToken, refusedBody, "refused-key")
-        assertThat(refused.statusCode()).isEqualTo(409)
-        assertThat(refused.body()).contains("\"code\":\"leaf-already-claimed\"")
-
+    fun `replays a stored refusal after the leaf is closed`() {
+        store.recordRefusal("refused-key", 11, Role.WORKER, refusal = ClaimRefusal.SANDBOX_REFUSED)
         github.hold(number = 11, state = IssueState.CLOSED)
+        val refusedBody = createBody(leaf = 11, sandbox = "test-sandbox-2", role = "worker")
 
         val replayed = call("POST", "/claims", makeClaimToken, refusedBody, "refused-key")
-        assertThat(replayed.statusCode()).isEqualTo(409)
-        assertThat(replayed.body()).contains("\"code\":\"leaf-already-claimed\"")
+        assertThat(replayed.statusCode()).isEqualTo(502)
+        assertThat(replayed.body()).contains("\"code\":\"sandbox-refused\"")
     }
 
     @Test
@@ -757,7 +756,7 @@ class ClaimsRouteTest {
     }
 
     private fun createBody(leaf: Int, sandbox: String, role: String) =
-        """{"leaf":$leaf,"sandbox":"$sandbox","role":"$role"}"""
+        """{"leaf":$leaf,"role":"$role"}"""
 
     private fun extractClaimKey(body: String): String {
         val regex = """"key":"(c-[0-9]+)"""".toRegex()

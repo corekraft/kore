@@ -8,7 +8,25 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 
 class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) {
-    fun open(leaf: Int, sandbox: String, role: Role, requestId: String, product: String? = null): ClaimOutcome {
+    fun nextClaimKey(): String {
+        requireFlagOn()
+        return jdbc.queryForObject(NEXT_KEY_SQL, String::class.java)!!
+    }
+
+    fun open(leaf: Int, sandbox: String, role: Role, requestId: String, product: String? = null): ClaimOutcome =
+        openRequest(leaf, sandbox, role, requestId, product, null)
+
+    fun openWithKey(leaf: Int, sandbox: String, role: Role, requestId: String, claimKey: String): ClaimOutcome =
+        openRequest(leaf, sandbox, role, requestId, null, claimKey)
+
+    private fun openRequest(
+        leaf: Int,
+        sandbox: String,
+        role: Role,
+        requestId: String,
+        product: String?,
+        claimKey: String?,
+    ): ClaimOutcome {
         requireFlagOn()
         require(requestId.isNotBlank()) {
             "The request ID is blank. Send the same request ID on every retry of one open, and a new one for each new open."
@@ -17,22 +35,23 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
             "The request ID is longer than $MAX_REQUEST_ID_LENGTH characters. Send a shorter request ID for this open."
         }
         storedRequest(requestId)?.let { return replay(it, leaf, sandbox, role, product, requestId) }
+        val key = claimKey ?: nextClaimKey()
         return try {
-            val key =
-                jdbc.queryForObject(
-                    OPEN_AND_RECORD_SQL,
-                    String::class.java,
-                    leaf,
-                    leaf,
-                    sandbox,
-                    role.wire,
-                    requestId,
-                    requestId,
-                    leaf,
-                    sandbox,
-                    role.wire,
-                    product,
-                )!!
+            jdbc.queryForObject(
+                OPEN_AND_RECORD_SQL,
+                String::class.java,
+                key,
+                leaf,
+                leaf,
+                sandbox,
+                role.wire,
+                requestId,
+                requestId,
+                leaf,
+                sandbox,
+                role.wire,
+                product,
+            )!!
             ClaimOutcome.Done(byKey(key)!!)
         } catch (clash: DuplicateKeyException) {
             val message = clash.message.orEmpty()
@@ -158,6 +177,41 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         return replay(stored, leaf, sandbox, role, null, requestId)
     }
 
+    fun storedOutcome(requestId: String, leaf: Int, role: Role, product: String? = null): ClaimOutcome? {
+        requireFlagOn()
+        val stored = storedRequest(requestId) ?: return null
+        if (stored.leaf != leaf || stored.role != role || stored.product != product) {
+            throw ClaimRequestIdReused(
+                "Request ID $requestId already asked for leaf ${stored.leaf}, role ${stored.role.wire} " +
+                    "and product ${stored.product}. This call asks for leaf $leaf, role ${role.wire} " +
+                    "and product $product. Send a new request ID for a new claim."
+            )
+        }
+        stored.claimKey?.let { return ClaimOutcome.Done(byKey(it)!!) }
+        val refusal =
+            stored.refusal
+                ?: error("Claim request $requestId has neither a claim nor a refusal. Read its claim_requests row.")
+        return ClaimOutcome.Refused(refusal)
+    }
+
+    fun recordRefusal(
+        requestId: String,
+        leaf: Int,
+        role: Role,
+        product: String? = null,
+        refusal: ClaimRefusal,
+        sandbox: String = "",
+    ) {
+        requireFlagOn()
+        require(requestId.isNotBlank()) {
+            "The request ID is blank. Send the same request ID on every retry of one open, and a new one for each new open."
+        }
+        require(requestId.length <= MAX_REQUEST_ID_LENGTH) {
+            "The request ID is longer than $MAX_REQUEST_ID_LENGTH characters. Send a shorter request ID for this open."
+        }
+        jdbc.update(INSERT_REFUSED_REQUEST_SQL, requestId, leaf, sandbox, role.wire, product, refusal.code)
+    }
+
     fun storedOutcomeByRequest(requestId: String, product: String?, sandbox: String): ClaimOutcome? {
         requireFlagOn()
         val stored = storedRequest(requestId) ?: return null
@@ -251,11 +305,13 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         const val END_INDEX = "claims_one_end_row_per_key"
         const val MAX_REQUEST_ID_LENGTH = 64
 
+        const val NEXT_KEY_SQL = "SELECT 'c-' || nextval('claim_key_seq')"
+
         const val OPEN_AND_RECORD_SQL =
             """
             WITH opened AS (
                 INSERT INTO claims (kind, claim_key, leaf, generation, sandbox, role, request_id)
-                SELECT 'open', 'c-' || nextval('claim_key_seq'), CAST(? AS integer),
+                SELECT 'open', CAST(? AS text), CAST(? AS integer),
                        (SELECT count(*) FROM claims WHERE kind = 'end' AND leaf = CAST(? AS integer)) + 1,
                        CAST(? AS text), CAST(? AS text), CAST(? AS text)
                 RETURNING claim_key

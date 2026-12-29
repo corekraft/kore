@@ -44,30 +44,26 @@ class ClaimsRouteStoredRefusalTest {
 
     @Test
     fun `replays a stored refusal body and answers 409 request-id-reused when the same key asks for another leaf`() {
-        val holderBody = createBody(leaf = 31, sandbox = "test-sandbox-holder", role = "worker")
-        val holder = call("POST", "/claims", makeClaimToken, holderBody, "test-key-holder-31")
-        assertThat(holder.statusCode()).isEqualTo(201)
-
-        val refusedBody = createBody(leaf = 31, sandbox = "test-sandbox-refused", role = "worker")
         val refusedKey = "test-key-refused-31"
+        val refusedBody = createBody(leaf = 31, role = "worker")
+        store.recordRefusal(refusedKey, 31, Role.WORKER, refusal = ClaimRefusal.LEAF_ALREADY_CLAIMED)
+
         val refused = call("POST", "/claims", makeClaimToken, refusedBody, refusedKey)
         assertThat(refused.statusCode()).isEqualTo(409)
         assertThat(refused.body()).contains("\"code\":\"leaf-already-claimed\"")
-
-        store.end(extractClaimKey(holder.body()), EndReason.GIVEN_BACK)
 
         val replayed = call("POST", "/claims", makeClaimToken, refusedBody, refusedKey)
         assertThat(replayed.statusCode()).isEqualTo(409)
         assertThat(replayed.body()).isEqualTo(refused.body())
 
-        val otherBody = createBody(leaf = 32, sandbox = "test-sandbox-refused", role = "worker")
+        val otherBody = createBody(leaf = 32, role = "worker")
         val reused = call("POST", "/claims", makeClaimToken, otherBody, refusedKey)
         assertThat(reused.statusCode()).isEqualTo(409)
         assertThat(reused.body()).contains("\"code\":\"request-id-reused\"")
     }
 
-    private fun createBody(leaf: Int, sandbox: String, role: String) =
-        """{"leaf":$leaf,"sandbox":"$sandbox","role":"$role"}"""
+    private fun createBody(leaf: Int, role: String) =
+        """{"leaf":$leaf,"role":"$role"}"""
 
     private fun extractClaimKey(body: String): String {
         val regex = """"key":"(c-[0-9]+)"""".toRegex()
