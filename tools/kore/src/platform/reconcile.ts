@@ -12,6 +12,7 @@ import {
 } from "./fail-fast.js";
 import {
   desiredFingerprint,
+  helmInputOption,
   helmReleaseArgs,
   type HelmRuntime,
 } from "./fingerprint.js";
@@ -109,6 +110,7 @@ async function applyComponent(
             capture: false,
             cwd: repository.root,
             ...envOption(helmEnv(repository, component)),
+            ...helmInputOption(repository, component),
           },
         ),
       watch,

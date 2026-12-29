@@ -1,4 +1,5 @@
 import type { CliDeps } from "../runtime/index.js";
+import { UNIT_SHARD_ENV } from "./test-budget-config.js";
 import type { BudgetReport } from "./test-budget-reporter.js";
 
 type SpecResult = BudgetReport["files"][number];
@@ -33,6 +34,15 @@ interface VitestReport {
 const escapeRegex = (text: string) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+function rerunEnv(env: CliDeps["env"]): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && entry[0] !== UNIT_SHARD_ENV,
+    ),
+  );
+}
+
 const nameOf = (result: VitestResult) =>
   [...(result.ancestorTitles ?? []), result.title].join(" > ");
 
@@ -66,7 +76,7 @@ async function rerunTest(
       "--reporter=json",
       `--outputFile=${output}`,
     ],
-    { cwd: dir },
+    { cwd: dir, env: rerunEnv(deps.env) },
   );
   let text: string;
   try {

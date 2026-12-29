@@ -5,6 +5,7 @@ import {
   helmTemplateArgs,
   withAbsoluteChart,
 } from "./helm.js";
+import { helmValuesInput } from "./helm-values-input.js";
 import { catalogComponent } from "./substrate-apply.js";
 import { goldenBuildNeeded, kubectlGoldenMarker } from "./substrate-golden.js";
 import type { ClusterReads } from "./substrate-cluster.js";
@@ -36,6 +37,7 @@ async function renderSubstrate(
   reads: ClusterReads,
 ): Promise<RenderedSubstrate> {
   const component = catalogComponent(repository, substrateRelease);
+  const input = helmValuesInput(repository, component);
   const { stdout } = await reads.runner.run(
     "helm",
     withAbsoluteChart(
@@ -47,6 +49,7 @@ async function renderSubstrate(
       capture: true,
       cwd: repository.root,
       ...envOption(helmEnv(repository, component)),
+      ...(input === undefined ? {} : { input }),
     },
   );
   return await renderedSubstrate(stdout);
