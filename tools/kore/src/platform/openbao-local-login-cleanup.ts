@@ -11,7 +11,9 @@ import {
 
 const boundVolumes = `{range .items[?(@.spec.volumeName)]}{.spec.volumeName}{"\\n"}{end}`;
 
-export const findVolumesByHand = `Find the volumes by hand with kubectl --context ${proofContext} get persistentvolume, and delete each volume whose claim is in namespace ${proofNamespace} by name with kubectl --context ${proofContext} delete persistentvolume <name>.`;
+export const findVolumesByHand = `Find the volumes by hand with kubectl --context ${proofContext} get persistentvolume.`;
+
+export const deleteVolumesByHand = `${findVolumesByHand} Then delete each volume whose claim is in namespace ${proofNamespace} by name with kubectl --context ${proofContext} delete persistentvolume <name>.`;
 
 export async function deleteNamespace(calls: ProofCalls): Promise<void> {
   await calls.kubectl("delete namespace", [
@@ -70,6 +72,6 @@ export async function deleteVolumes(
       "--ignore-not-found",
     ]);
   } catch (error) {
-    throw new Error(`${reasonOf(error)}. ${findVolumesByHand}`);
+    throw new Error(`${reasonOf(error)}. ${deleteVolumesByHand}`);
   }
 }

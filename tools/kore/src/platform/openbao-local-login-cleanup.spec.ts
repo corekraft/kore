@@ -117,6 +117,12 @@ describe("claimedVolumes", () => {
     );
   });
 
+  test("names no delete command when the list fails, because the keeping ending lists the volumes too", async () => {
+    const { calls } = calling({ stdout: "", stderr: "forbidden", code: 1 });
+
+    await expect(claimedVolumes(calls)).rejects.not.toThrow(/delete/);
+  });
+
   test("keeps a token out of the error text of a failed list", async () => {
     const { calls } = calling({
       stdout: "",

@@ -21,6 +21,7 @@ async function exists(path: string): Promise<boolean> {
 
 export async function runLocalLoginProof(options: {
   apply: boolean;
+  remove: boolean;
   print: (line: string) => void;
 }): Promise<ProofOutcome> {
   const root = await findRoot();
@@ -32,6 +33,7 @@ export async function runLocalLoginProof(options: {
     root,
     workdir,
     apply: options.apply,
+    ending: options.remove ? "remove" : "keep",
     print: options.print,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     remove: (path) => rm(path, { recursive: true, force: true }),

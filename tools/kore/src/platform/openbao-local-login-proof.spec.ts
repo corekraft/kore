@@ -57,7 +57,7 @@ describe("LocalLoginProof", () => {
     await new LocalLoginProof(deps).run();
 
     const steps = lines.filter((line) => line.startsWith("step "));
-    expect(steps.map((line) => line.split(":")[0])).toEqual([
+    expect([...new Set(steps.map((line) => line.split(":")[0]))]).toEqual([
       "step 1 make-seal-key",
       "step 2 install-openbao",
       "step 3 login-as-bootstrap",
@@ -147,7 +147,7 @@ describe("LocalLoginProof: the seal key", () => {
 
   test("removes the seal key from the node after a failed install", async () => {
     const { runner, calls } = cluster({ helmFails: true });
-    const { deps } = depsFor(runner);
+    const { deps } = depsFor(runner, { ending: "remove" });
 
     await expect(new LocalLoginProof(deps).run()).rejects.toThrow(
       /helm upgrade failed/,
@@ -157,7 +157,7 @@ describe("LocalLoginProof: the seal key", () => {
 
   test("removes the seal key from the node after a complete run", async () => {
     const { runner, calls } = cluster();
-    const { deps } = depsFor(runner);
+    const { deps } = depsFor(runner, { ending: "remove" });
 
     await new LocalLoginProof(deps).run();
 
@@ -188,9 +188,9 @@ describe("LocalLoginProof: the steps", () => {
     );
   });
 
-  test("stops at the plan without --apply and still removes what it made", async () => {
+  test("stops at the plan without --apply and still removes what it made, with --remove", async () => {
     const { runner, calls } = cluster();
-    const { deps, lines } = depsFor(runner, { apply: false });
+    const { deps, lines } = depsFor(runner, { apply: false, ending: "remove" });
 
     const outcome = await new LocalLoginProof(deps).run();
 
@@ -221,9 +221,9 @@ describe("LocalLoginProof: the steps", () => {
     );
   });
 
-  test("removes a partial install after a failed install, and names the command that failed", async () => {
+  test("removes a partial install after a failed install, with --remove, and names the command that failed", async () => {
     const { runner, calls } = cluster({ helmFails: true });
-    const { deps } = depsFor(runner);
+    const { deps } = depsFor(runner, { ending: "remove" });
 
     await expect(new LocalLoginProof(deps).run()).rejects.toThrow(
       /helm upgrade failed/,

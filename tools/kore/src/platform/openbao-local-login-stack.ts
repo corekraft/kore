@@ -150,7 +150,7 @@ async function planAndApply(
   if (!options.apply) {
     return {
       applied: false,
-      summary: `planned ${changes.length} changes; stop for a yes, then rerun with --apply`,
+      summary: `planned ${changes.length} changes; nothing is applied`,
     };
   }
   await calls.tofu("apply", env, [

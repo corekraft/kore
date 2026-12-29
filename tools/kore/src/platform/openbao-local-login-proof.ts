@@ -21,6 +21,7 @@ import {
   recoveryShares,
   recoveryThreshold,
   sealNode,
+  sealPath,
 } from "./openbao-local-login-names.js";
 import {
   loginOf,
@@ -30,7 +31,12 @@ import {
 import { restartOpenBao } from "./openbao-local-login-restart.js";
 import { SealKey } from "./openbao-local-login-seal.js";
 import { applyVaultStack } from "./openbao-local-login-stack.js";
-import { removeClaimed, WayBack } from "./openbao-local-login-way-back.js";
+import {
+  keepClaimed,
+  removeClaimed,
+  type Ending,
+  WayBack,
+} from "./openbao-local-login-way-back.js";
 
 export type ProofOutcome = "applied" | "planned";
 
@@ -39,6 +45,7 @@ export interface ProofDeps {
   root: string;
   workdir: string;
   apply: boolean;
+  ending: Ending;
   print: (line: string) => void;
   sleep: (ms: number) => Promise<void>;
   remove: (path: string) => Promise<void>;
@@ -51,6 +58,9 @@ export class LocalLoginProof {
   private created = false;
   private started = false;
   private planOnly = false;
+  private accountMade = false;
+  private accountRemoved = false;
+  private mountRemoved = false;
   private readonly calls: ProofCalls;
   private readonly seal: SealKey;
 
@@ -132,7 +142,7 @@ export class LocalLoginProof {
     ]);
     if (existing.trim() !== "") {
       throw new Error(
-        `The namespace ${proofNamespace} already exists in ${proofContext}, so this run would remove a namespace it did not make. Run kubectl --context ${proofContext} delete namespace ${proofNamespace} after you check that nothing uses it, then run the proof again.`,
+        `The namespace ${proofNamespace} already exists in ${proofContext}. This run changes nothing in the cluster. Ask the lead how to proceed.`,
       );
     }
   }
@@ -184,6 +194,7 @@ export class LocalLoginProof {
 
   private async login(): Promise<string> {
     await makeAccount(this.calls);
+    this.accountMade = true;
     const attempt = await this.tryLogin();
     if (!attempt.accepted) {
       throw new Error(
@@ -252,6 +263,7 @@ export class LocalLoginProof {
 
   private async removeLogin(): Promise<string> {
     await this.calls.bao(["auth", "disable", loginMount], this.token);
+    this.mountRemoved = true;
     const attempt = await this.tryLogin();
     if (attempt.accepted) {
       throw new Error(
@@ -259,20 +271,48 @@ export class LocalLoginProof {
       );
     }
     await removeAccount(this.calls);
+    this.accountRemoved = true;
     return `mount ${loginMount} removed; a login is refused; service account ${loginAccount} removed`;
   }
 
   private async wayBack(): Promise<void> {
     const way = new WayBack(this.deps.print);
+    if (this.deps.ending === "remove") {
+      await this.removeObjects(way);
+    } else {
+      await this.keepObjects(way);
+    }
+    await way.undo("state directory", () =>
+      this.deps.remove(this.deps.workdir),
+    );
+    way.finish(this.started);
+  }
+
+  private async removeObjects(way: WayBack): Promise<void> {
     if (this.created) {
       await removeClaimed(way, this.calls);
     }
     if (this.seal.owned) {
       await way.undo(`seal key on ${sealNode}`, () => this.seal.remove());
     }
-    await way.undo("state directory", () =>
-      this.deps.remove(this.deps.workdir),
-    );
-    way.finish(this.started);
+  }
+
+  private async keepObjects(way: WayBack): Promise<void> {
+    if (this.accountMade && !this.accountRemoved) {
+      await way.undo(`service account ${loginAccount}`, () =>
+        removeAccount(this.calls),
+      );
+    }
+    if (this.created) {
+      await keepClaimed(way, this.calls);
+      if (!this.mountRemoved) {
+        way.note(
+          `login mount ${loginMount} stays on the server, with its role ${loginRole}`,
+        );
+      }
+    }
+    if (this.seal.owned) {
+      way.note(`seal key ${sealPath} on ${sealNode} stays`);
+    }
   }
 }

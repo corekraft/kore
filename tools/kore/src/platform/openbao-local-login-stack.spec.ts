@@ -119,7 +119,7 @@ describe("applyVaultStack: the plan", () => {
 
     expect(result).toEqual({
       applied: false,
-      summary: "planned 1 changes; stop for a yes, then rerun with --apply",
+      summary: "planned 1 changes; nothing is applied",
     });
     expect(options.print).toHaveBeenCalledWith("  create vault_mount.item0");
     expect(recorded.some(({ line }) => line.split(" ").includes("apply"))).toBe(

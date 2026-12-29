@@ -57,7 +57,7 @@ describe("WayBack", () => {
 describe("LocalLoginProof: the volumes of the claims, by name", () => {
   test("lists the volumes of the claims before it removes the release", async () => {
     const { runner, calls } = cluster({ claimedVolumes: ["pvc-a"] });
-    const { deps } = depsFor(runner);
+    const { deps } = depsFor(runner, { ending: "remove" });
 
     await new LocalLoginProof(deps).run();
 
@@ -73,7 +73,7 @@ describe("LocalLoginProof: the volumes of the claims, by name", () => {
 
   test("deletes the volumes by name after the namespace ends", async () => {
     const { runner, calls } = cluster({ claimedVolumes: ["pvc-a", "pvc-b"] });
-    const { deps } = depsFor(runner);
+    const { deps } = depsFor(runner, { ending: "remove" });
 
     await new LocalLoginProof(deps).run();
 
@@ -89,7 +89,7 @@ describe("LocalLoginProof: the volumes of the claims, by name", () => {
 
   test("deletes exactly the named volumes, never by a label, a class or a claim namespace", async () => {
     const { runner, calls } = cluster({ claimedVolumes: ["pvc-a"] });
-    const { deps } = depsFor(runner);
+    const { deps } = depsFor(runner, { ending: "remove" });
 
     await new LocalLoginProof(deps).run();
 
@@ -112,7 +112,7 @@ describe("LocalLoginProof: the volumes of the claims, by name", () => {
 describe("LocalLoginProof: the volumes of the claims, in its lines", () => {
   test("prints one line that names the volumes it removed and says their data stays on the node", async () => {
     const { runner } = cluster({ claimedVolumes: ["pvc-a", "pvc-b"] });
-    const { deps, lines } = depsFor(runner);
+    const { deps, lines } = depsFor(runner, { ending: "remove" });
 
     await new LocalLoginProof(deps).run();
 
@@ -123,7 +123,7 @@ describe("LocalLoginProof: the volumes of the claims, in its lines", () => {
 
   test("deletes no volume and prints no volume line when no claim is bound", async () => {
     const { runner, calls } = cluster();
-    const { deps, lines } = depsFor(runner);
+    const { deps, lines } = depsFor(runner, { ending: "remove" });
 
     await new LocalLoginProof(deps).run();
 
@@ -141,7 +141,7 @@ describe("LocalLoginProof: the volumes of the claims, in its lines", () => {
         },
       ],
     });
-    const { deps, lines } = depsFor(runner);
+    const { deps, lines } = depsFor(runner, { ending: "remove" });
 
     await expect(new LocalLoginProof(deps).run()).rejects.toThrow(
       /namespace is stuck in Terminating/,
@@ -158,7 +158,7 @@ describe("LocalLoginProof: the volumes of the claims, in its lines", () => {
         { part: "get persistentvolumeclaim", stderr: "forbidden" },
       ],
     });
-    const { deps, lines } = depsFor(runner);
+    const { deps, lines } = depsFor(runner, { ending: "remove" });
 
     await expect(new LocalLoginProof(deps).run()).rejects.toThrow(/forbidden/);
     expect(ran(calls, "helm uninstall")).toBe(true);
@@ -178,7 +178,7 @@ describe("LocalLoginProof: the way back reports every failure", () => {
         { part: "delete namespace openbao", stderr: "namespace is stuck" },
       ],
     });
-    const { deps, lines } = depsFor(runner);
+    const { deps, lines } = depsFor(runner, { ending: "remove" });
 
     await expect(new LocalLoginProof(deps).run()).rejects.toThrow(
       /release is busy.*namespace is stuck/s,
@@ -199,7 +199,7 @@ describe("LocalLoginProof: the way back reports every failure", () => {
         { part: "delete namespace openbao", stderr: denied },
       ],
     });
-    const { deps, lines } = depsFor(runner);
+    const { deps, lines } = depsFor(runner, { ending: "remove" });
 
     await expect(new LocalLoginProof(deps).run()).rejects.not.toThrow(token);
     expect(lines.join("\n")).not.toContain(token);

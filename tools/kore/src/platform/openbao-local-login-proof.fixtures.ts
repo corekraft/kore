@@ -231,6 +231,7 @@ export function depsFor(
       root: "/repo",
       workdir: "/work/proof",
       apply: true,
+      ending: "keep",
       print: (line) => lines.push(line),
       sleep: vi.fn(async () => undefined),
       remove: vi.fn(async () => undefined),

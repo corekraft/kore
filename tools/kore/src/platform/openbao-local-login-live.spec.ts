@@ -51,7 +51,11 @@ beforeEach(() => {
 
 describe("runLocalLoginProof: the proof it builds", () => {
   test("runs the proof on the checkout root, with the apply flag it is given", async () => {
-    const outcome = await runLocalLoginProof({ apply: true, print: vi.fn() });
+    const outcome = await runLocalLoginProof({
+      apply: true,
+      remove: false,
+      print: vi.fn(),
+    });
 
     const deps = latestDeps();
     expect(outcome).toBe("planned");
@@ -60,10 +64,22 @@ describe("runLocalLoginProof: the proof it builds", () => {
     expect(deps.workdir).toBe("/scratch/proof");
   });
 
+  test("builds the keeping ending when remove is not given", async () => {
+    await runLocalLoginProof({ apply: false, remove: false, print: vi.fn() });
+
+    expect(latestDeps().ending).toBe("keep");
+  });
+
+  test("builds the removing ending when remove is given", async () => {
+    await runLocalLoginProof({ apply: false, remove: true, print: vi.fn() });
+
+    expect(latestDeps().ending).toBe("remove");
+  });
+
   test("sends the lines of the proof to the print it is given", async () => {
     const print = vi.fn();
 
-    await runLocalLoginProof({ apply: false, print });
+    await runLocalLoginProof({ apply: false, remove: false, print });
 
     latestDeps().print("step 1 make-seal-key: seal key made");
     expect(print).toHaveBeenCalledWith("step 1 make-seal-key: seal key made");
@@ -73,7 +89,7 @@ describe("runLocalLoginProof: the proof it builds", () => {
     vi.mocked(access).mockRejectedValueOnce(new Error("ENOENT"));
 
     await expect(
-      runLocalLoginProof({ apply: false, print: vi.fn() }),
+      runLocalLoginProof({ apply: false, remove: false, print: vi.fn() }),
     ).rejects.toThrow(
       "The values file infra/environments/common/values/openbao.yaml is missing from /repo",
     );
@@ -81,7 +97,7 @@ describe("runLocalLoginProof: the proof it builds", () => {
   });
 
   test("removes the scratch folder it asks for, recursively and by force", async () => {
-    await runLocalLoginProof({ apply: false, print: vi.fn() });
+    await runLocalLoginProof({ apply: false, remove: false, print: vi.fn() });
 
     await latestDeps().remove("/scratch/proof");
 

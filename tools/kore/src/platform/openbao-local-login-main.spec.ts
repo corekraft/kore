@@ -31,15 +31,54 @@ describe("runProofCommand: the flags", () => {
       expect.objectContaining({ apply: true }),
     );
   });
+
+  test("runs the proof with the keeping ending when no flag is given", async () => {
+    const command = commandWith(async () => "planned");
+
+    await runProofCommand([], command);
+
+    expect(command.run).toHaveBeenCalledWith(
+      expect.objectContaining({ remove: false }),
+    );
+  });
+
+  test("runs the proof with the removing ending only when --remove is given", async () => {
+    const command = commandWith(async () => "planned");
+
+    await runProofCommand(["--remove"], command);
+
+    expect(command.run).toHaveBeenCalledWith(
+      expect.objectContaining({ remove: true }),
+    );
+  });
 });
 
 describe("runProofCommand: the outcome", () => {
-  test("says the plan is printed and nothing applied, and exits 0", async () => {
+  test("says the plan is printed, nothing applied, and that the namespace stays, so a second run needs a new cluster, and exits 0", async () => {
     const command = commandWith(async () => "planned");
 
     const code = await runProofCommand([], command);
 
     expect(code).toBe(0);
+    expect(command.print).toHaveBeenCalledWith(
+      "The plan is printed and nothing is applied. The namespace stays, so a second run needs a new cluster.",
+    );
+  });
+
+  test("tells no reader to rerun after a plan without --remove", async () => {
+    const command = commandWith(async () => "planned");
+
+    await runProofCommand([], command);
+
+    const printed = command.print.mock.calls.map(([line]) => line).join("\n");
+    expect(printed).not.toMatch(/rerun|run again|run the proof again/);
+  });
+
+  test("keeps the rerun line after a plan with --remove, because that run removes the namespace", async () => {
+    const command = commandWith(async () => "planned");
+
+    await runProofCommand(["--remove"], command);
+
     expect(command.print).toHaveBeenCalledWith(
       "The plan is printed and nothing is applied. Read it, then rerun with --apply for the first apply.",
     );
