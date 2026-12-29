@@ -914,7 +914,7 @@
       {
         "name": "t3-code",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+        "applies": ["prod"]
       },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },

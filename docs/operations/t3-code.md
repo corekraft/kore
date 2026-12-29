@@ -27,7 +27,7 @@ and the exact `t3 --version` check above confirms it on the host.
 
 ## How a host installs it
 
-- **The flag.** `t3-code` is a feature flag, off in each overlay by default. The
+- **The flag.** `t3-code` is a feature flag, off in the prod overlay by default. The
   `kore-agent-runner` play reads `features['t3-code'] | default(false)` from the
   prod overlay. While the flag is off, the agents role does not touch t3 and the
   owner's hand install stays as it is. The activation route is

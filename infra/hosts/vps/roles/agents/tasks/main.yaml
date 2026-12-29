@@ -214,6 +214,11 @@
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
 
+- name: Let the agent's user services run without a login
+  ansible.builtin.command: loginctl enable-linger {{ agents_user }}
+  args:
+    creates: "/var/lib/systemd/linger/{{ agents_user }}"
+
 - name: Read the installed t3 version
   ansible.builtin.command:
     argv:
@@ -414,11 +419,6 @@
     group: "{{ agents_user }}"
     mode: "0600"
   when: not ansible_check_mode
-
-- name: Let the agent's user services run without a login
-  ansible.builtin.command: loginctl enable-linger {{ agents_user }}
-  args:
-    creates: "/var/lib/systemd/linger/{{ agents_user }}"
 
 - name: Create the agent's Claude Code directory
   ansible.builtin.file:

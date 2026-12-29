@@ -190,8 +190,7 @@
       "local-up-skip-without-identity": false,
       "undercurrent-images": false,
       "lanes-images": false,
-      "lanes-delivery": false,
-      "t3-code": false
+      "lanes-delivery": false
     },
   "backup":
     {

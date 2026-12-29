@@ -136,28 +136,26 @@ function whenOf(task: Task): unknown[] {
   return Array.isArray(task.when) ? task.when : [task.when];
 }
 
-test("the t3-code flag is declared in the catalog for every overlay", async () => {
+test("the t3-code flag is declared in the catalog for prod alone, where the kore-agent-runner play reads it", async () => {
   const entry = findFlagEntry(await readParsed("infra/catalog/flags.yaml"));
   assert.ok(
     entry,
-    `add ${flagName} to infra/catalog/flags.yaml with kind feature`,
+    `add ${flagName} to infra/catalog/flags.yaml with kind feature and applies prod`,
   );
   assert.equal(entry.kind, "feature");
-  assert.deepEqual(entry.applies, [
-    "local",
-    "vps",
-    "managed-example",
-    "nonprod",
-    "prod",
-  ]);
+  assert.deepEqual(entry.applies, ["prod"]);
 });
 
-test("every overlay sets t3-code false, so the role stays off until activation", async () => {
-  for (const name of ["local", "vps", "managed-example", "nonprod", "prod"]) {
+test("the prod overlay sets t3-code false and no other overlay lists it", async () => {
+  const prod = (await readParsed(
+    "infra/environments/prod/environment.yaml",
+  )) as { features: Record<string, unknown> };
+  assert.equal(prod.features[flagName], false);
+  for (const name of ["local", "vps", "managed-example", "nonprod"]) {
     const overlay = (await readParsed(
       `infra/environments/${name}/environment.yaml`,
     )) as { features: Record<string, unknown> };
-    assert.equal(overlay.features[flagName], false, name);
+    assert.equal(Object.hasOwn(overlay.features, flagName), false, name);
   }
 });
 
@@ -307,6 +305,17 @@ test("the service step runs t3 service install as the agent user and fails close
   assert.equal(service.failed_when, undefined);
   assert.deepEqual(whenOf(service), [flagWhen, "not ansible_check_mode"]);
   assert.equal(whenOf(service).includes(skipWhen), false);
+  const lines = (await readRoot(tasksPath)).split("\n");
+  const lingerLine = lines.indexOf(
+    "- name: Let the agent's user services run without a login",
+  );
+  const serviceLine = lines.indexOf("- name: Install the t3 user service");
+  assert.ok(lingerLine >= 0, "the linger task exists");
+  assert.ok(serviceLine >= 0, "the t3 service task exists");
+  assert.ok(
+    lingerLine < serviceLine,
+    "linger is on before t3 service install runs on an empty target",
+  );
 });
 
 test("the install stays idempotent through the version check, and the service step still runs on retry", async () => {
