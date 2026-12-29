@@ -5,8 +5,8 @@ import {
   parseJson,
   parseLogin,
   plannedChanges,
+  recoveryShareList,
   refusalOf,
-  shareCount,
 } from "./openbao-local-login-parse.js";
 
 describe("loginOf", () => {
@@ -83,29 +83,33 @@ describe("parseLogin", () => {
   });
 });
 
-describe("shareCount", () => {
-  test("counts the keys_base64 list under data of a recovery answer", () => {
+describe("recoveryShareList", () => {
+  test("lists the keys_base64 shares under data of a recovery answer", () => {
     const answer = JSON.stringify({
       request_id: "made-up-request",
       data: { keys_base64: ["a", "b", "c"] },
       warnings: null,
     });
 
-    expect(shareCount(answer)).toBe(3);
+    expect(recoveryShareList(answer)).toEqual(["a", "b", "c"]);
   });
 
-  test("counts the keys list under data when keys_base64 is absent", () => {
-    expect(shareCount(JSON.stringify({ data: { keys: ["a", "b"] } }))).toBe(2);
+  test("lists the keys under data when keys_base64 is absent", () => {
+    expect(
+      recoveryShareList(JSON.stringify({ data: { keys: ["a", "b"] } })),
+    ).toEqual(["a", "b"]);
   });
 
   test("refuses a share list at the top level, where OpenBao does not send it", () => {
     expect(() =>
-      shareCount(JSON.stringify({ keys_base64: ["a", "b", "c"] })),
+      recoveryShareList(JSON.stringify({ keys_base64: ["a", "b", "c"] })),
     ).toThrow(/sys\/rotate\/recovery\/init/);
   });
 
   test("refuses an answer with no share list and names the policy to check", () => {
-    expect(() => shareCount("{}")).toThrow(/sys\/rotate\/recovery\/init/);
+    expect(() => recoveryShareList("{}")).toThrow(
+      /sys\/rotate\/recovery\/init/,
+    );
   });
 });
 

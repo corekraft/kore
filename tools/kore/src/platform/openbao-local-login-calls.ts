@@ -11,16 +11,15 @@ import {
   proofPod,
   serverEnv,
 } from "./openbao-local-login-names.js";
+import { replaceTokens } from "./openbao-local-login-tokens.js";
 
 export function redact(text: string, loginToken = ""): string {
   const withoutLoginToken =
     loginToken === "" ? text : text.split(loginToken).join("<token>");
-  return withoutLoginToken
+  const withoutAddresses = withoutLoginToken
     .replace(/https?:\/\/\S+/g, "<address>")
-    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?/g, "<address>")
-    .replace(/\bhv[sbr]\.\S+/g, "<token>")
-    .replace(/\b[sbr]\.[\w-]{20,}/g, "<token>")
-    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, "<token>");
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?/g, "<address>");
+  return replaceTokens(withoutAddresses, "<token>");
 }
 
 export function reasonOf(error: unknown): string {
@@ -162,7 +161,7 @@ export class ProofCalls {
   }
 }
 
-export async function makeAccount(calls: ProofCalls): Promise<void> {
+export async function makeAccount(calls: ProofCalls): Promise<"made" | "used"> {
   try {
     await calls.kubectl("create serviceaccount", [
       "create",
@@ -171,9 +170,14 @@ export async function makeAccount(calls: ProofCalls): Promise<void> {
       "--namespace",
       proofNamespace,
     ]);
+    return "made";
   } catch (error) {
+    const reason = reasonOf(error);
+    if (/AlreadyExists|already exists/.test(reason)) {
+      return "used";
+    }
     throw new Error(
-      `${reasonOf(error)}. The login account is made in namespace ${proofNamespace} after the install of step 2, so check that the install made that namespace in ${proofContext}.`,
+      `${reason}. The login account is made in namespace ${proofNamespace} after the install of step 2, so check that the install made that namespace in ${proofContext}.`,
     );
   }
 }

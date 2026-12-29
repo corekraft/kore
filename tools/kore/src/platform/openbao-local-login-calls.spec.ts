@@ -169,11 +169,22 @@ describe("ProofCalls: the login account", () => {
   test("makes the login account in the proof namespace, in the proof context", async () => {
     const { runner, calls } = recording(succeeds());
 
-    await makeAccount(new ProofCalls(runner));
+    await expect(makeAccount(new ProofCalls(runner))).resolves.toBe("made");
 
     expect(calls.map(commandLine)).toEqual([
       "kubectl --context k3d-kore-local create serviceaccount openbao-bootstrap --namespace openbao",
     ]);
+  });
+
+  test("uses an account that already stands, and says it did not make it", async () => {
+    const { runner } = recording({
+      stdout: "",
+      stderr:
+        'Error from server (AlreadyExists): serviceaccounts "openbao-bootstrap" already exists',
+      code: 1,
+    });
+
+    await expect(makeAccount(new ProofCalls(runner))).resolves.toBe("used");
   });
 
   test("names the command and the error text when the account cannot be made", async () => {

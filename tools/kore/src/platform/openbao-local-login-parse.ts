@@ -52,7 +52,7 @@ export function loginOf(result: RunResult): Login {
   return { accepted: false, ...refusal };
 }
 
-export function shareCount(stdout: string): number {
+export function recoveryShareList(stdout: string): string[] {
   const data = parseJson(stdout).data;
   const answer =
     typeof data === "object" && data !== null
@@ -66,7 +66,7 @@ export function shareCount(stdout: string): number {
       "the recovery call returned no share list. Check that the login policy grants sys/rotate/recovery/init",
     );
   }
-  return shares.length;
+  return shares.map((share) => String(share));
 }
 
 export function plannedChanges(json: string): PlannedChange[] {

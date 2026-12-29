@@ -21,7 +21,7 @@ const recoveryFails = {
   stderr: "recovery refused",
 };
 
-describe("LocalLoginProof: the keeping ending is the default", () => {
+describe("LocalLoginProof: the store is kept", () => {
   test("keeps the release, the namespace, the volumes and the seal key after a complete run", async () => {
     const { runner, calls } = cluster({ claimedVolumes: ["pvc-a"] });
     const { deps } = depsFor(runner);
@@ -31,18 +31,32 @@ describe("LocalLoginProof: the keeping ending is the default", () => {
     expectNothingRemoved(calls);
   });
 
-  test("removes only the state directory", async () => {
+  test("removes only the state directory, and only after the whole run passed", async () => {
     const { runner } = cluster({ claimedVolumes: ["pvc-a"] });
-    const { deps } = depsFor(runner);
+    const { deps, files } = depsFor(runner);
 
     await new LocalLoginProof(deps).run();
 
-    expect(deps.remove).toHaveBeenCalledTimes(1);
-    expect(deps.remove).toHaveBeenCalledWith("/work/proof");
+    expect(files.removed).toEqual(["/work/proof"]);
+  });
+
+  test("keeps the state directory after a failed step, and removes nothing", async () => {
+    const { runner, calls } = cluster({
+      failingCommands: [recoveryFails],
+      claimedVolumes: ["pvc-a"],
+    });
+    const { deps, files } = depsFor(runner);
+
+    await expect(new LocalLoginProof(deps).run()).rejects.toThrow(
+      /recovery refused/,
+    );
+
+    expectNothingRemoved(calls);
+    expect(files.removed).toEqual([]);
   });
 });
 
-describe("LocalLoginProof: the keeping ending after a stop or a plan", () => {
+describe("LocalLoginProof: the keeping after a stop or a plan", () => {
   test("keeps every object after a failed install", async () => {
     const { runner, calls } = cluster({
       helmFails: true,
@@ -73,12 +87,13 @@ describe("LocalLoginProof: the keeping ending after a stop or a plan", () => {
 
   test("keeps every object after a run without --apply", async () => {
     const { runner, calls } = cluster({ claimedVolumes: ["pvc-a"] });
-    const { deps } = depsFor(runner, { apply: false });
+    const { deps, files } = depsFor(runner, { apply: false });
 
     const outcome = await new LocalLoginProof(deps).run();
 
     expect(outcome).toBe("planned");
     expectNothingRemoved(calls);
+    expect(files.removed).toEqual([]);
   });
 });
 
@@ -121,6 +136,22 @@ describe("LocalLoginProof: what stays is named", () => {
       "step 8 way-back: seal key /run/kore/openbao/static-seal.key on k3d-kore-local-server-0 stays",
     );
   });
+
+  test("names the state directory that stays after a failed step, and says the next run continues", async () => {
+    const { runner } = cluster({ failingCommands: [recoveryFails] });
+    const { deps, lines } = depsFor(runner);
+
+    await expect(new LocalLoginProof(deps).run()).rejects.toThrow(
+      /recovery refused/,
+    );
+
+    expect(lines).toContain(
+      "The state directory is /work/proof. It stays until the whole run passes.",
+    );
+    expect(lines).toContain(
+      "step 8 way-back: state directory /work/proof stays, so the next run continues where this one stopped",
+    );
+  });
 });
 
 describe("LocalLoginProof: the service account and the login mount", () => {
@@ -134,7 +165,7 @@ describe("LocalLoginProof: the service account and the login mount", () => {
 
     expect(ran(calls, "delete serviceaccount openbao-bootstrap")).toBe(true);
     expect(lines).toContain(
-      "step 8 way-back: removed service account openbao-bootstrap, state directory",
+      "step 8 way-back: removed service account openbao-bootstrap",
     );
   });
 
@@ -223,7 +254,7 @@ describe("LocalLoginProof: the refusal of an existing namespace", () => {
     const { deps } = depsFor(runner);
 
     await expect(new LocalLoginProof(deps).run()).rejects.toThrow(
-      "The namespace openbao already exists in k3d-kore-local. This run changes nothing in the cluster. Ask the lead how to proceed.",
+      "The namespace openbao already exists in k3d-kore-local, and no record of an earlier run says that this proof made it. This run changes nothing in the cluster. Ask the lead how to proceed.",
     );
   });
 
@@ -231,7 +262,12 @@ describe("LocalLoginProof: the refusal of an existing namespace", () => {
     const { runner } = cluster({ namespaceExists: true });
     const { deps } = depsFor(runner);
 
-    await expect(new LocalLoginProof(deps).run()).rejects.not.toThrow(/delete/);
+    const failure = await new LocalLoginProof(deps).run().then(
+      () => "",
+      (error: Error) => error.message,
+    );
+
+    expect(failure).not.toMatch(/delete|remove/i);
   });
 });
 

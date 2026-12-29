@@ -8,10 +8,12 @@ import {
 } from "./openbao-local-login-calls.js";
 import {
   expectedClusterName,
+  planName,
   proofContext,
   proofNamespace,
   proofService,
   stackDirectory,
+  stateName,
   vaultPort,
 } from "./openbao-local-login-names.js";
 import {
@@ -23,12 +25,13 @@ export interface StackOptions {
   runner: Runner;
   calls: ProofCalls;
   root: string;
-  workdir: string;
+  stateDirectory: string;
   apply: boolean;
   token: string;
   print(line: string): void;
   waitForPort(port: number): Promise<void>;
   portListens(port: number): Promise<boolean>;
+  checkPlan(file: string): Promise<void>;
 }
 
 export interface StackResult {
@@ -105,6 +108,27 @@ export function portListens(port: number): Promise<boolean> {
   });
 }
 
+export function planFileOf(stateDirectory: string): string {
+  return join(stateDirectory, planName);
+}
+
+export function stateFileOf(stateDirectory: string): string {
+  return join(stateDirectory, stateName);
+}
+
+export function stackShow(
+  calls: ProofCalls,
+  root: string,
+  file: string,
+): Promise<string> {
+  return calls.tofu("show", runEnvironment(), [
+    `-chdir=${join(root, stackDirectory)}`,
+    "show",
+    "-json",
+    file,
+  ]);
+}
+
 async function planAndApply(
   options: StackOptions,
   address: string,
@@ -113,7 +137,7 @@ async function planAndApply(
   const env = {
     ...runEnvironment(),
     TERRAFORM_VAULT_SKIP_CHILD_TOKEN: "true",
-    TF_DATA_DIR: join(options.workdir, "data"),
+    TF_DATA_DIR: join(options.stateDirectory, "data"),
     TF_VAR_vault_address: address,
     TF_VAR_expected_cluster_name: expectedClusterName,
     TF_VAR_kubernetes_ca_cert: ca,
@@ -121,8 +145,8 @@ async function planAndApply(
     VAULT_TOKEN: options.token,
   };
   const chdir = `-chdir=${join(options.root, stackDirectory)}`;
-  const state = `-state=${join(options.workdir, "terraform.tfstate")}`;
-  const plan = join(options.workdir, "plan.tfplan");
+  const state = `-state=${stateFileOf(options.stateDirectory)}`;
+  const plan = planFileOf(options.stateDirectory);
   const { calls } = options;
 
   await calls.tofu("init", env, [
@@ -140,6 +164,7 @@ async function planAndApply(
     state,
     `-out=${plan}`,
   ]);
+  await options.checkPlan(plan);
   const changes = plannedChanges(
     await calls.tofu("show", env, [chdir, "show", "-json", plan]),
   );

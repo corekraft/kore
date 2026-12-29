@@ -1,18 +1,10 @@
 import { reasonOf, type ProofCalls } from "./openbao-local-login-calls.js";
-import {
-  claimedVolumes,
-  deleteNamespace,
-  deleteVolumes,
-  deleteVolumesByHand,
-  removeRelease,
-} from "./openbao-local-login-cleanup.js";
+import { claimedVolumes } from "./openbao-local-login-cleanup.js";
 import {
   proofContext,
   proofNamespace,
   proofRelease,
 } from "./openbao-local-login-names.js";
-
-export type Ending = "keep" | "remove";
 
 export class WayBack {
   private readonly removed: string[] = [];
@@ -75,41 +67,6 @@ export async function keepClaimed(
   for (const name of volumes) {
     way.note(
       `volume ${name} stays; its claim is in namespace ${proofNamespace}`,
-    );
-  }
-}
-
-export async function removeClaimed(
-  way: WayBack,
-  calls: ProofCalls,
-): Promise<void> {
-  let volumes: string[] = [];
-  await way.attempt(
-    `listing the volumes of the claims in namespace ${proofNamespace}`,
-    async () => {
-      volumes = await claimedVolumes(calls);
-    },
-  );
-  await way.undo(`release ${proofRelease}`, () => removeRelease(calls));
-  const namespaceEnded = await way.undo(`namespace ${proofNamespace}`, () =>
-    deleteNamespace(calls),
-  );
-  const names = volumes.join(", ");
-  if (volumes.length === 0) {
-    return;
-  }
-  if (!namespaceEnded) {
-    way.report(
-      `the volumes ${names} were not deleted, because the namespace ${proofNamespace} did not end. ${deleteVolumesByHand}`,
-    );
-    return;
-  }
-  const deleted = await way.attempt(`deleting the volumes ${names}`, () =>
-    deleteVolumes(calls, volumes),
-  );
-  if (deleted) {
-    way.note(
-      `removed volumes ${names}; their data directories stay on the node`,
     );
   }
 }

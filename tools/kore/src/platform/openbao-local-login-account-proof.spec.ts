@@ -39,6 +39,18 @@ describe("LocalLoginProof: the login account", () => {
     );
   });
 
+  test("uses an account that already stands, and makes a new token for it", async () => {
+    const { runner, calls } = cluster({ accountStands: true });
+    const { deps, lines } = depsFor(runner);
+
+    await new LocalLoginProof(deps).run();
+
+    expect(lines).toContain(
+      "step 3 login-as-bootstrap: service account openbao-bootstrap found and used again; logged in as openbao-bootstrap; token of 900 s",
+    );
+    expect(ran(calls, "create token")).toBe(true);
+  });
+
   test("removes the login account in step 6, after the mount is removed and after the refused login", async () => {
     const { runner, calls } = cluster();
     const { deps, lines } = depsFor(runner);
@@ -69,15 +81,19 @@ describe("LocalLoginProof: the login account", () => {
     const { deps, lines } = depsFor(runner);
 
     await expect(new LocalLoginProof(deps).run()).rejects.toThrow(/forbidden/);
-    expect(lines).toContain(
-      "step 6 remove-login-mount: failed, kubectl delete serviceaccount failed with exit code 1: forbidden. Remove the account by hand with kubectl --context k3d-kore-local --namespace openbao delete serviceaccount openbao-bootstrap.",
-    );
+    expect(
+      lines.some((line) =>
+        /^step 6 remove-login-mount: failed, .*forbidden.*delete serviceaccount openbao-bootstrap\./.test(
+          line,
+        ),
+      ),
+    ).toBe(true);
     expect(lines.some((line) => line.includes("removed; a login"))).toBe(false);
   });
 });
 
 describe("LocalLoginProof: no login account is left behind", () => {
-  test("leaves no login account after a run that fails at the login, and removes the namespace", async () => {
+  test("leaves no login account after a run that fails at the login", async () => {
     const fake = cluster({
       loginFailure: { stderr: "Vault is sealed", code: 2 },
     });
@@ -89,7 +105,6 @@ describe("LocalLoginProof: no login account is left behind", () => {
     expect(ran(fake.calls, "create serviceaccount openbao-bootstrap")).toBe(
       true,
     );
-    expect(ran(fake.calls, "delete namespace openbao")).toBe(true);
     expect(fake.accountExists()).toBe(false);
   });
 
@@ -115,17 +130,6 @@ describe("LocalLoginProof: no login account is left behind", () => {
     expect(ran(fake.calls, "delete serviceaccount openbao-bootstrap")).toBe(
       true,
     );
-    expect(fake.accountExists()).toBe(false);
-  });
-
-  test("leaves no login account when its removal fails, because the way back removes the namespace", async () => {
-    const fake = cluster({
-      failingCommands: [{ part: "delete serviceaccount", stderr: "forbidden" }],
-    });
-    const { deps } = depsFor(fake.runner);
-
-    await expect(new LocalLoginProof(deps).run()).rejects.toThrow(/forbidden/);
-    expect(ran(fake.calls, "delete namespace openbao")).toBe(true);
     expect(fake.accountExists()).toBe(false);
   });
 });

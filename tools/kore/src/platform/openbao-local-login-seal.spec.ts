@@ -83,7 +83,7 @@ describe("SealKey", () => {
   });
 
   test("refuses to replace a key that already exists on the node, and does not own it", async () => {
-    const { seal, calls } = nodeWith(() => ({
+    const { seal } = nodeWith(() => ({
       stdout: "",
       stderr: "",
       code: 3,
@@ -93,8 +93,6 @@ describe("SealKey", () => {
       /already exists on k3d-kore-local-server-0/,
     );
     expect(seal.owned).toBe(false);
-    await seal.remove();
-    expect(calls).toHaveLength(1);
   });
 
   test("names the node and the check to run when docker exec cannot reach it", async () => {
@@ -109,8 +107,8 @@ describe("SealKey", () => {
     );
   });
 
-  test("keeps a key that a failed make may have written, so the removal still runs", async () => {
-    const { seal, calls } = nodeWith((call) =>
+  test("counts a key that a failed make may have written as owned, so the run names it", async () => {
+    const { seal } = nodeWith((call) =>
       script(call).includes("head -c 32")
         ? { stdout: "", stderr: "chown: failed", code: 1 }
         : ok(),
@@ -118,49 +116,5 @@ describe("SealKey", () => {
 
     await expect(seal.make()).rejects.toThrow();
     expect(seal.owned).toBe(true);
-    await seal.remove();
-    expect(script(callAt(calls, calls.length - 1))).toContain(
-      "rm -f /run/kore/openbao/static-seal.key",
-    );
-  });
-});
-
-describe("SealKey: removing the key", () => {
-  test("removes the key from the node with docker exec after making it", async () => {
-    const { seal, calls } = nodeWith(() => ok());
-
-    await seal.make();
-    await seal.remove();
-
-    const removal = callAt(calls, 1);
-    expect(calls).toHaveLength(2);
-    expect(removal.command).toBe("docker");
-    expect(removal.args.slice(0, 2)).toEqual([
-      "exec",
-      "k3d-kore-local-server-0",
-    ]);
-    expect(script(removal)).toContain(
-      "rm -f /run/kore/openbao/static-seal.key",
-    );
-  });
-
-  test("removes nothing when it did not make the key", async () => {
-    const { seal, calls } = nodeWith(() => ok());
-
-    await seal.remove();
-
-    expect(calls).toHaveLength(0);
-  });
-
-  test("names the node when the removal fails", async () => {
-    const { seal } = nodeWith((call) =>
-      script(call).includes("rm -f")
-        ? { stdout: "", stderr: "rm: permission denied", code: 1 }
-        : ok(),
-    );
-
-    await seal.make();
-
-    await expect(seal.remove()).rejects.toThrow(/k3d-kore-local-server-0/);
   });
 });

@@ -7,7 +7,6 @@ import type { ProofOutcome } from "./openbao-local-login-proof.js";
 export interface ProofCommand {
   run: (options: {
     apply: boolean;
-    remove: boolean;
     print: (line: string) => void;
   }) => Promise<ProofOutcome>;
   print: (line: string) => void;
@@ -20,14 +19,11 @@ const localCommand: ProofCommand = {
   error: (line) => console.error(line),
 };
 
-function closingLine(outcome: ProofOutcome, remove: boolean): string {
+function closingLine(outcome: ProofOutcome): string {
   if (outcome === "applied") {
     return "The first login of OpenBao is proved on k3d-kore-local.";
   }
-  if (remove) {
-    return "The plan is printed and nothing is applied. Read it, then rerun with --apply for the first apply.";
-  }
-  return "The plan is printed and nothing is applied. The namespace stays, so a second run needs a new cluster.";
+  return "The plan is printed and nothing is applied. Read it, then rerun with --apply for the first apply.";
 }
 
 export async function runProofCommand(
@@ -44,10 +40,9 @@ export async function runProofCommand(
   try {
     const outcome = await command.run({
       apply: flags.apply,
-      remove: flags.remove,
       print: command.print,
     });
-    command.print(closingLine(outcome, flags.remove));
+    command.print(closingLine(outcome));
     return 0;
   } catch (error) {
     command.error(reasonOf(error));

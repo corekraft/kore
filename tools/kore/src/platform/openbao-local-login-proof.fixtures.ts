@@ -1,6 +1,12 @@
 import { vi } from "vitest";
 import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import type { ProofDeps } from "./openbao-local-login-proof.js";
+import {
+  memoryFiles,
+  type MemoryFiles,
+} from "./openbao-local-login-files.fixtures.js";
+
+export { memoryFiles, type MemoryFiles };
 
 export type Options = Parameters<Runner["run"]>[2];
 
@@ -17,6 +23,10 @@ export interface Scenario {
   sealKeyExists?: boolean;
   helmFails?: boolean;
   planDeletes?: boolean;
+  planHoldsToken?: boolean;
+  stateHoldsShare?: boolean;
+  secondPlanNotEmpty?: boolean;
+  accountStands?: boolean;
   leaseSeconds?: number;
   sealedForever?: boolean;
   loginFailure?: { stderr: string; code: number };
@@ -35,6 +45,8 @@ export const commit = "519b43113fc970ecd8cd87ec5efe14502d57ae84";
 const localContext = "k3d-kore-local";
 const noAccount =
   'Error from server (NotFound): serviceaccounts "openbao-bootstrap" not found';
+const alreadyExists =
+  'Error from server (AlreadyExists): serviceaccounts "openbao-bootstrap" already exists';
 
 export const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
 export const fail = (stderr: string, code = 1): RunResult => ({
@@ -59,10 +71,11 @@ export const isSealRemove = (call: Call): boolean =>
 export const isHelmUpgrade = (call: Call): boolean =>
   call.command === "helm" && call.args.includes("upgrade");
 
-function planJson(deletes: boolean): string {
+function planJson(deletes: boolean, note = ""): string {
   const actions = deletes ? ["delete", "create"] : ["create"];
   return JSON.stringify({
     resource_changes: [{ address: "vault_mount.secret", change: { actions } }],
+    note,
   });
 }
 
@@ -89,9 +102,25 @@ function loginAnswer(scenario: Scenario, removed: boolean): RunResult {
   );
 }
 
+function showText(scenario: Scenario, state: State, call: Call): string {
+  const file = call.args.at(-1) ?? "";
+  if (scenario.planHoldsToken === true && file.endsWith("plan.tfplan")) {
+    return planJson(scenario.planDeletes ?? false, token);
+  }
+  if (
+    scenario.stateHoldsShare === true &&
+    state.recovered &&
+    file.endsWith("terraform.tfstate")
+  ) {
+    return planJson(false, `${share}-1`);
+  }
+  return planJson(scenario.planDeletes ?? false);
+}
+
 interface State {
   removed: boolean;
   account: boolean;
+  recovered: boolean;
 }
 
 function accountRules(state: State): Rule[] {
@@ -99,6 +128,9 @@ function accountRules(state: State): Rule[] {
     [
       includes("create serviceaccount openbao-bootstrap"),
       () => {
+        if (state.account) {
+          return fail(alreadyExists);
+        }
         state.account = true;
         return ok("serviceaccount/openbao-bootstrap created\n");
       },
@@ -117,11 +149,28 @@ function accountRules(state: State): Rule[] {
         return ok('serviceaccount "openbao-bootstrap" deleted\n');
       },
     ],
+  ];
+}
+
+function stackRules(scenario: Scenario, state: State): Rule[] {
+  return [
+    [tofu("show"), (call) => ok(showText(scenario, state, call))],
     [
-      includes("delete namespace openbao"),
+      tofu("-detailed-exitcode"),
+      () => (scenario.secondPlanNotEmpty === true ? fail("", 2) : ok()),
+    ],
+    [tofu("apply"), () => ok()],
+    [
+      includes("sys/rotate/recovery/init"),
       () => {
-        state.account = false;
-        return ok();
+        state.recovered = true;
+        return ok(
+          JSON.stringify({
+            data: {
+              keys_base64: [1, 2, 3, 4, 5].map((n) => `${share}-${n}`),
+            },
+          }),
+        );
       },
     ],
   ];
@@ -157,20 +206,7 @@ function setupRules(scenario: Scenario, state: State): Rule[] {
     ],
     [includes("kube-root-ca.crt"), () => ok("ca-public-pem")],
     [includes("port-forward"), (call) => forwardUntilAbort(call.options)],
-    [tofu("show"), () => ok(planJson(scenario.planDeletes ?? false))],
-    [tofu("-detailed-exitcode"), () => ok()],
-    [tofu("apply"), () => ok()],
-    [
-      includes("sys/rotate/recovery/init"),
-      () =>
-        ok(
-          JSON.stringify({
-            data: {
-              keys_base64: [1, 2, 3, 4, 5].map((n) => `${share}-${n}`),
-            },
-          }),
-        ),
-    ],
+    ...stackRules(scenario, state),
     [
       includes("auth disable bootstrap"),
       () => {
@@ -178,6 +214,12 @@ function setupRules(scenario: Scenario, state: State): Rule[] {
         return ok();
       },
     ],
+    ...storageRules(scenario),
+  ];
+}
+
+function storageRules(scenario: Scenario): Rule[] {
+  return [
     [
       includes("bao status"),
       () => ok(JSON.stringify({ sealed: scenario.sealedForever ?? false })),
@@ -200,7 +242,11 @@ export interface Cluster {
 
 export function cluster(scenario: Scenario = {}): Cluster {
   const calls: Call[] = [];
-  const state: State = { removed: false, account: false };
+  const state: State = {
+    removed: false,
+    account: scenario.accountStands === true,
+    recovered: false,
+  };
   const rules = setupRules(scenario, state);
   const runner = {
     run: vi.fn(
@@ -222,19 +268,20 @@ export function cluster(scenario: Scenario = {}): Cluster {
 export function depsFor(
   runner: Runner,
   overrides: Partial<ProofDeps> = {},
-): { deps: ProofDeps; lines: string[] } {
+  files: MemoryFiles = memoryFiles(),
+): { deps: ProofDeps; lines: string[]; files: MemoryFiles } {
   const lines: string[] = [];
   return {
     lines,
+    files,
     deps: {
       runner,
       root: "/repo",
-      workdir: "/work/proof",
+      stateDirectory: "/work/proof",
       apply: true,
-      ending: "keep",
+      files,
       print: (line) => lines.push(line),
       sleep: vi.fn(async () => undefined),
-      remove: vi.fn(async () => undefined),
       waitForPort: vi.fn(async () => undefined),
       portListens: vi.fn(async () => false),
       ...overrides,

@@ -100,12 +100,13 @@ function optionsFor(
     runner,
     calls: new ProofCalls(runner),
     root: "/repo",
-    workdir: "/scratch",
+    stateDirectory: "/scratch",
     apply,
     token,
     print: vi.fn(),
     waitForPort: vi.fn(async () => undefined),
     portListens: vi.fn(async () => false),
+    checkPlan: vi.fn(async () => undefined),
     ...overrides,
   };
 }
@@ -246,6 +247,35 @@ describe("applyVaultStack: the port forward", () => {
 
     await expect(applyVaultStack(options)).rejects.toThrow(
       "unable to listen on any of the requested ports",
+    );
+  });
+});
+
+describe("applyVaultStack: the state directory", () => {
+  test("keeps the plan and the state in the state directory, and the provider data beside them", async () => {
+    const { runner, recorded } = stackWith({ actions: [["create"]] });
+
+    await applyVaultStack(optionsFor(runner, false));
+
+    const plan = recorded.find(({ line }) => line.includes(" plan "));
+    expect(plan?.line).toContain("-state=/scratch/terraform.tfstate");
+    expect(plan?.line).toContain("-out=/scratch/plan.tfplan");
+    const withData = recorded.find(({ env }) => env?.TF_DATA_DIR !== undefined);
+    expect(withData?.env?.TF_DATA_DIR).toBe("/scratch/data");
+  });
+
+  test("checks the plan file before any apply, and stops when the check refuses", async () => {
+    const { runner, recorded } = stackWith({ actions: [["create"]] });
+    const checkPlan = vi.fn<(file: string) => Promise<void>>(async () => {
+      throw new Error("the plan holds a secret");
+    });
+
+    await expect(
+      applyVaultStack(optionsFor(runner, true, { checkPlan })),
+    ).rejects.toThrow("the plan holds a secret");
+    expect(checkPlan).toHaveBeenCalledWith("/scratch/plan.tfplan");
+    expect(recorded.some(({ line }) => line.split(" ").includes("apply"))).toBe(
+      false,
     );
   });
 });

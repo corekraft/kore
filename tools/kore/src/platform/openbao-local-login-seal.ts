@@ -37,25 +37,6 @@ export class SealKey {
       );
     }
   }
-
-  async remove(): Promise<void> {
-    if (!this.made) {
-      return;
-    }
-    const result = await this.calls.raw("docker", [
-      "exec",
-      sealNode,
-      "sh",
-      "-c",
-      `rm -f ${sealPath}`,
-    ]);
-    if (result.code !== 0) {
-      throw new Error(
-        `the seal key could not be removed from ${sealNode}: ${failure("docker exec", result).message}. Remove the file by hand with docker exec ${sealNode} rm -f ${sealPath}.`,
-      );
-    }
-    this.made = false;
-  }
 }
 
 function makeScript(): string {

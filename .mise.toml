@@ -874,7 +874,7 @@ description = "Run tofu validate in every infra/tofu/stacks directory that holds
 run = "infra/tofu/validate-stacks.sh"
 
 [tasks.secrets-local-proof]
-description = "Prove the first login of OpenBao on k3d-kore-local. The program refuses any context but k3d-kore-local before it changes anything. It makes the static seal key on the k3d node with docker exec and never reads it. Its way back keeps the release, the namespace, the volumes and the seal key, removes only its state directory, and names each thing that stays. It removes the service account openbao-bootstrap when the run stopped before the proof removed it. It plans only; pass --apply after you read the plan: mise run secrets-local-proof -- --apply. Only a person runs --remove, which also removes the release, the namespace, the volumes and the seal key"
+description = "Prove the first login of OpenBao on k3d-kore-local. The program refuses any context but k3d-kore-local before it changes anything. It makes the static seal key on the k3d node with docker exec and never reads it. A failed step stops the run and keeps the store: the release, the namespace, the volumes and the seal key stay, and the state directory .kore/openbao-local-login/ stays until the whole run passes. A second start reads the record in that directory and begins at the failed step. Its way back removes only the login service account openbao-bootstrap and names each thing that stays. It plans only; pass --apply after you read the plan: mise run secrets-local-proof -- --apply"
 run = "npm --prefix tools/kore run openbao:local-login --"
 
 [tasks.test-integration-credential-provider-stack]

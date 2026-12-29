@@ -144,36 +144,17 @@ describe("LocalLoginProof: the seal key", () => {
     expect(calls.some(isSealRemove)).toBe(false);
     expect(ran(calls, "helm")).toBe(false);
   });
-
-  test("removes the seal key from the node after a failed install", async () => {
-    const { runner, calls } = cluster({ helmFails: true });
-    const { deps } = depsFor(runner, { ending: "remove" });
-
-    await expect(new LocalLoginProof(deps).run()).rejects.toThrow(
-      /helm upgrade failed/,
-    );
-    expect(ran(calls, "rm -f /run/kore/openbao/static-seal.key")).toBe(true);
-  });
-
-  test("removes the seal key from the node after a complete run", async () => {
-    const { runner, calls } = cluster();
-    const { deps } = depsFor(runner, { ending: "remove" });
-
-    await new LocalLoginProof(deps).run();
-
-    expect(calls.filter(isSealRemove)).toHaveLength(1);
-  });
 });
 
 describe("LocalLoginProof: the steps", () => {
-  test("counts the recovery shares and keeps none", async () => {
+  test("counts the recovery shares and holds them in memory only", async () => {
     const { runner } = cluster();
     const { deps, lines } = depsFor(runner);
 
     await new LocalLoginProof(deps).run();
 
     expect(lines).toContain(
-      "step 5 recovery-shares: 5 recovery shares made; none kept",
+      "step 5 recovery-shares: 5 recovery shares made; held in memory for this run only, never written",
     );
   });
 
@@ -188,18 +169,17 @@ describe("LocalLoginProof: the steps", () => {
     );
   });
 
-  test("stops at the plan without --apply and still removes what it made, with --remove", async () => {
+  test("stops at the plan without --apply, and keeps its state directory", async () => {
     const { runner, calls } = cluster();
-    const { deps, lines } = depsFor(runner, { apply: false, ending: "remove" });
+    const { deps, lines, files } = depsFor(runner, { apply: false });
 
     const outcome = await new LocalLoginProof(deps).run();
 
     expect(outcome).toBe("planned");
     expect(ran(calls, "apply")).toBe(false);
     expect(lines.some((line) => line.startsWith("step 5 "))).toBe(false);
-    expect(ran(calls, "helm uninstall")).toBe(true);
-    expect(ran(calls, "delete namespace openbao")).toBe(true);
-    expect(calls.some(isSealRemove)).toBe(true);
+    expect(files.removed).toEqual([]);
+    expect(ran(calls, "helm uninstall")).toBe(false);
   });
 
   test("refuses a plan that deletes or replaces an object before any apply", async () => {
@@ -219,18 +199,6 @@ describe("LocalLoginProof: the steps", () => {
     await expect(new LocalLoginProof(deps).run()).rejects.toThrow(
       /lasts 3600 s, not 900 s/,
     );
-  });
-
-  test("removes a partial install after a failed install, with --remove, and names the command that failed", async () => {
-    const { runner, calls } = cluster({ helmFails: true });
-    const { deps } = depsFor(runner, { ending: "remove" });
-
-    await expect(new LocalLoginProof(deps).run()).rejects.toThrow(
-      /helm upgrade failed/,
-    );
-    expect(ran(calls, "helm uninstall")).toBe(true);
-    expect(ran(calls, "delete namespace openbao")).toBe(true);
-    expect(deps.remove).toHaveBeenCalledWith("/work/proof");
   });
 
   test("fails when the server stays sealed after its pod is deleted, and names the seal key file on the node", async () => {
