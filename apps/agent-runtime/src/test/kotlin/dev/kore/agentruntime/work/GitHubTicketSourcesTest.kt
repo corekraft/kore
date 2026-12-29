@@ -15,6 +15,9 @@ import org.springframework.boot.test.system.OutputCaptureExtension
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -83,6 +86,47 @@ class GitHubTicketSourcesTest {
     @Test
     fun `refuses a ticket that GitHub does not find as not usable, so the answer names WORK_TICKET`() {
         assertThrows(TicketNotUsable::class.java) { sources(issueStatus = 404).read(7) }
+    }
+
+    @Test
+    fun `refuses a ticket read that does not end within its limit, and names the limit and the next action`() {
+        val blocked = CountDownLatch(1)
+        val reader = GitHubTicketSources(
+            GitHubTransport { _, path, _ ->
+                blocked.await(5, TimeUnit.SECONDS)
+                apiAnswer(path, issue(), 200)
+            },
+            GitHubTransport { _, path, _ -> sourceAnswer(path, zipOf(mapOf("$TOP/docs/a.md" to "a".toByteArray()))) },
+            OWNER,
+            limit = Duration.ofMillis(200),
+        )
+
+        try {
+            val refused = assertThrows(SourceUnreadable::class.java) { reader.read(7) }
+
+            assertTrue("200 milliseconds" in refused.message.orEmpty(), "The refusal does not name the limit: ${refused.message}")
+            assertTrue("Send the call again" in refused.message.orEmpty(), "The refusal does not name the next action: ${refused.message}")
+        } finally {
+            blocked.countDown()
+        }
+    }
+
+    @Test
+    fun `refuses a ticket read whose requests together take longer than its limit`() {
+        val reader = GitHubTicketSources(
+            GitHubTransport { _, path, _ ->
+                Thread.sleep(100)
+                apiAnswer(path, issue(), 200)
+            },
+            GitHubTransport { _, path, _ ->
+                Thread.sleep(100)
+                sourceAnswer(path, zipOf(mapOf("$TOP/docs/a.md" to "a".toByteArray())))
+            },
+            OWNER,
+            limit = Duration.ofMillis(200),
+        )
+
+        assertThrows(SourceUnreadable::class.java) { reader.read(7) }
     }
 
     @Test

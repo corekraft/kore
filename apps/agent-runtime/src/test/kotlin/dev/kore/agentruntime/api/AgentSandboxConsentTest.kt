@@ -88,8 +88,13 @@ private class Gives(private val labels: List<String> = listOf(QUEUE)) : TicketWo
         return WorkStatus(ticket, WorkState.WORKING, null, null)
     }
 
-    override fun resultBytes(sandbox: String): ByteArray =
-        """{"ticket": ${current ?: throw WorkNotStarted()}}""".toByteArray()
+    var resultTicket: Int? = null
+
+    override fun resultBytes(sandbox: String, admit: (Int) -> Unit): ByteArray {
+        val ticket = resultTicket ?: current ?: throw WorkNotStarted()
+        admit(ticket)
+        return """{"ticket": $ticket}""".toByteArray()
+    }
 
     override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
@@ -176,6 +181,20 @@ class AgentSandboxConsentTest {
             val id = personSandbox()
             give(clientToken(), id, 1234, "key-1").andExpect(status().isOk).andExpect(jsonPath("$.state").value("working"))
             state(clientToken(), id, 1234).andExpect(status().isOk).andExpect(jsonPath("$.state").value("checked"))
+            result(clientToken(), id).andExpect(status().isOk).andExpect(jsonPath("$.ticket").value(1234))
+        }
+    }
+
+    @Test
+    fun `the consent check of a result is made on the ticket that the same read returns`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        val tickets = Gives()
+        withRealm(person = person, ticketFlags = consentOn, tickets = tickets, consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            give(clientToken(), id, 1234, "key-1").andExpect(status().isOk)
+            tickets.holdOutsideConsent(1235)
+            tickets.resultTicket = 1234
+
             result(clientToken(), id).andExpect(status().isOk).andExpect(jsonPath("$.ticket").value(1234))
         }
     }

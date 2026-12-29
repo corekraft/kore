@@ -10,10 +10,18 @@ import tools.jackson.databind.ObjectMapper
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.time.Duration
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
+private val TICKET_READ_LIMIT: Duration = Duration.ofSeconds(60)
+private const val MILLIS_PER_SECOND = 1000L
 private const val REPO = "corekraft/kore"
 private val APP_LOGINS = listOf("kore-writer[bot]", "kore-reviewer[bot]", "kore-judge[bot]", "kore-orchestrator[bot]")
 private val COMMIT_ID = Regex("[0-9a-f]{40}")
@@ -32,13 +40,35 @@ class GitHubTicketSources(
     private val api: GitHubTransport,
     private val source: GitHubTransport,
     private val owner: String,
+    private val limit: Duration = TICKET_READ_LIMIT,
 ) : TicketSources {
     private val mapper = ObjectMapper()
     private val log = LoggerFactory.getLogger(GitHubTicketSources::class.java)
+    private val reads = Executors.newCachedThreadPool { task -> Thread(task, "ticket-read").apply { isDaemon = true } }
 
-    override fun read(ticket: Int): TicketSource = source(ticket, files = false)
+    override fun read(ticket: Int): TicketSource = withinLimit { source(ticket, files = false) }
 
-    override fun readFromTicketFiles(ticket: Int): TicketSource = source(ticket, files = true)
+    override fun readFromTicketFiles(ticket: Int): TicketSource = withinLimit { source(ticket, files = true) }
+
+    private fun withinLimit(reading: () -> TicketSource): TicketSource {
+        val pending = reads.submit(Callable { reading() })
+        try {
+            return pending.get(limit.toNanos(), TimeUnit.NANOSECONDS)
+        } catch (slow: TimeoutException) {
+            pending.cancel(true)
+            val text = limitText()
+            log.warn("The read of the ticket did not end within the limit of {}, so the read is refused", text)
+            throw SourceUnreadable(
+                "The read of the ticket did not end within $text, which is the limit of the service. " +
+                    "Nothing was counted and nothing started. Send the call again.",
+            )
+        } catch (failed: ExecutionException) {
+            throw failed.cause ?: failed
+        }
+    }
+
+    private fun limitText(): String =
+        if (limit.toMillis() % MILLIS_PER_SECOND == 0L) "${limit.seconds} seconds" else "${limit.toMillis()} milliseconds"
 
     private fun source(
         ticket: Int,

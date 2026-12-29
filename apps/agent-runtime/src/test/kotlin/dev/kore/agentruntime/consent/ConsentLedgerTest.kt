@@ -11,11 +11,19 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.function.Executable
 import org.junit.jupiter.api.io.TempDir
 import tools.jackson.databind.json.JsonMapper
 
@@ -43,6 +51,17 @@ private class MovingClock(var now: Instant) : Clock() {
 
 private fun answered(ticket: Int) = WorkStatus(ticket, WorkState.WORKING, null, null)
 
+private fun giveInBackground(
+    ledger: ConsentLedger,
+    requestId: String,
+    ticket: Int,
+    work: (beforeStart: () -> Unit) -> WorkStatus,
+): FutureTask<WorkStatus> {
+    val task = FutureTask(Callable { ledger.give(requestId, CLIENT, ticket, SHA, work) })
+    thread(isDaemon = true) { task.run() }
+    return task
+}
+
 class ConsentLedgerTest {
     @TempDir
     lateinit var directory: Path
@@ -52,6 +71,8 @@ class ConsentLedgerTest {
     private val json = JsonMapper.builder().build()
 
     private fun ledger(folder: Path = directory) = ConsentLedger(folder, consent, clock)
+
+    private val live: ConsentLedger by lazy { ledger() }
 
     private fun countOnDisk(): Int = json.readTree(Files.readString(file)).path("count").asInt()
 
@@ -283,5 +304,113 @@ class ConsentLedgerTest {
         Files.writeString(blocked, "made-up text")
 
         assertThrows(ConsentStopUnreadable::class.java) { ledger(blocked).requireRunning() }
+    }
+
+    @Test
+    fun `a stop returns while a give is still in its ticket read`() {
+        val reading = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val pending = giveInBackground(live, "req-1", 1234) { hook ->
+            reading.countDown()
+            release.await(5, TimeUnit.SECONDS)
+            hook()
+            answered(1234)
+        }
+        assertTrue(reading.await(5, TimeUnit.SECONDS), "The give did not reach its ticket read.")
+
+        try {
+            assertTimeoutPreemptively(Duration.ofSeconds(2), Executable { live.stop() })
+        } finally {
+            release.countDown()
+            runCatching { pending.get(5, TimeUnit.SECONDS) }
+        }
+    }
+
+    @Test
+    fun `requireRunning does not wait for a give that is still in its ticket read`() {
+        val reading = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val pending = giveInBackground(live, "req-1", 1234) { hook ->
+            reading.countDown()
+            release.await(5, TimeUnit.SECONDS)
+            hook()
+            answered(1234)
+        }
+        assertTrue(reading.await(5, TimeUnit.SECONDS), "The give did not reach its ticket read.")
+
+        try {
+            assertTimeoutPreemptively(Duration.ofSeconds(2), Executable { live.requireRunning() })
+        } finally {
+            release.countDown()
+            runCatching { pending.get(5, TimeUnit.SECONDS) }
+        }
+    }
+
+    @Test
+    fun `a give that is still in its ticket read is refused at its start after a stop, and counts and starts nothing`() {
+        val reading = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        var started = false
+        val pending = giveInBackground(live, "req-1", 1234) { hook ->
+            reading.countDown()
+            stopped.await(5, TimeUnit.SECONDS)
+            hook()
+            started = true
+            answered(1234)
+        }
+        assertTrue(reading.await(5, TimeUnit.SECONDS), "The give did not reach its ticket read.")
+        live.stop()
+        stopped.countDown()
+
+        val refused = assertThrows(ExecutionException::class.java) { pending.get(5, TimeUnit.SECONDS) }
+
+        assertTrue(refused.cause is ConsentStopped, "The refusal was ${refused.cause}.")
+        assertFalse(started, "The give started its work after the stop.")
+        assertEquals(0, countOnDisk())
+    }
+
+    @Test
+    fun `a second give of a ticket the consent already counted is refused at its start after a stop`() {
+        give("req-1", 1234)
+        val reading = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        var started = false
+        val pending = giveInBackground(live, "req-2", 1234) { hook ->
+            reading.countDown()
+            stopped.await(5, TimeUnit.SECONDS)
+            hook()
+            started = true
+            answered(1234)
+        }
+        assertTrue(reading.await(5, TimeUnit.SECONDS), "The second give did not reach its start.")
+        live.stop()
+        stopped.countDown()
+
+        val refused = assertThrows(ExecutionException::class.java) { pending.get(5, TimeUnit.SECONDS) }
+
+        assertTrue(refused.cause is ConsentStopped, "The refusal was ${refused.cause}.")
+        assertFalse(started, "The second give started its work after the stop.")
+        assertEquals(1, countOnDisk())
+    }
+
+    @Test
+    fun `a give that takes its count back after a stop keeps the stop in the count file`() {
+        val reading = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        val pending = giveInBackground(live, "req-1", 1234) { hook ->
+            hook()
+            reading.countDown()
+            stopped.await(5, TimeUnit.SECONDS)
+            throw WorkRefused(WorkRefusal.RELAY_NOT_STARTED)
+        }
+        assertTrue(reading.await(5, TimeUnit.SECONDS), "The give did not reach its start.")
+        live.stop()
+        stopped.countDown()
+        assertThrows(ExecutionException::class.java) { pending.get(5, TimeUnit.SECONDS) }
+
+        assertTrue(
+            json.readTree(Files.readString(file)).path("stopped").asBoolean(false),
+            "The count file says the consent is not stopped after the give took its count back.",
+        )
     }
 }

@@ -35,7 +35,6 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
-import dev.kore.agentruntime.work.WorkNotStarted
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import java.time.Instant
@@ -396,8 +395,7 @@ class AgentSandboxController(
         val sandbox = namedSandbox(named.consent, id)
         if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
         val source = tickets ?: throw WorkOff()
-        named.consent.requireGiven(source.currentTicket(id) ?: throw WorkNotStarted(), heldBySandbox = true)
-        val result = source.resultBytes(id)
+        val result = source.resultBytes(id) { ticket -> named.consent.requireGiven(ticket, heldBySandbox = true) }
         response.contentType = "application/json"
         response.outputStream.write(result)
         response.outputStream.flush()
