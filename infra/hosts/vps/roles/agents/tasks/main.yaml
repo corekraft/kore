@@ -259,7 +259,7 @@
 
 - name: Create the t3 runtime versions directory
   ansible.builtin.file:
-    path: "/home/{{ agents_user }}/.t3/runtime/versions"
+    path: "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}"
     state: directory
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"

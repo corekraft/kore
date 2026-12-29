@@ -1,7 +1,7 @@
 # T3 Code Pin: 0.1.18 on kore-agent-runner
 
 Operational facts about T3 Code on kore-agent-runner, the headless coding-agent
-server of path B. It is MIT licensed, from `pingdotgg/t3code`. It drives the
+server. It is MIT licensed, from `pingdotgg/t3code`. It drives the
 coding agents the owner is already signed in to.
 
 ## The pin

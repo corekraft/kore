@@ -258,10 +258,23 @@ test("the pinned tarball is unpacked with the top folder stripped into the runti
   const versions = taskNamed(tasks, "Create the t3 runtime versions directory")[
     "ansible.builtin.file"
   ];
-  assert.equal(versions?.path, "/home/{{ agents_user }}/.t3/runtime/versions");
+  assert.equal(
+    versions?.path,
+    "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}",
+  );
+  assert.equal(versions?.path, unpack?.dest);
   assert.equal(versions?.state, "directory");
   assert.equal(versions?.owner, "{{ agents_user }}");
   assert.equal(versions?.group, "{{ agents_user }}");
+  assert.equal(versions?.mode, "0755");
+  const text = await readRoot(tasksPath);
+  assert.ok(
+    text.indexOf("- name: Create the t3 runtime versions directory\n") <
+      text.indexOf(
+        "- name: Unpack the pinned t3 into its runtime version directory\n",
+      ),
+    "the runtime version directory exists before the unpack runs",
+  );
 });
 
 test("the t3 launcher is a symlink to the pinned runtime binary", async () => {
