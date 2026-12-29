@@ -186,13 +186,13 @@ const undercurrentBuild = (paths = UNDERCURRENT_PATHS) =>
     changedPaths: paths,
   });
 
-test("the range that holds cc4ecb99e7 fails for its missing Identity-test line without the recorded correction", () => {
+test("the range that holds the Undercurrent build commit fails for its missing Identity-test line without the recorded correction", () => {
   expect(rangePattern([undercurrentBuild()], true).failures).toEqual([
     `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): no-behaviour-change changed bff/build.gradle.kts, image-secret-scan-accepted.json, which are not a test or a doc, and this commit has no Identity-test trailer; add the trailer Identity-test: <path of a test file this change adds or changes>`,
   ]);
 });
 
-test("a range of one commit holds cc4ecb99e7 and passes when the recorded correction supplies its Identity-test path", () => {
+test("a range of one commit holds the Undercurrent build commit and passes when the recorded correction supplies its Identity-test path", () => {
   expect(
     rangePattern([undercurrentBuild()], true, [identityCorrection]),
   ).toEqual({
