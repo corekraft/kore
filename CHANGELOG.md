@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.90.1](https://github.com/corekraft/kore/compare/v0.90.0...v0.90.1) (2026-12-29)
+
+
+### Bug fixes
+
+* **images:** kore-backup and canary-prober images leave out spec files ([#9776](https://github.com/corekraft/kore/issues/9776)) ([18deb87](https://github.com/corekraft/kore/commit/18deb873fa08125bcd2e1c28be7dd346e3734df6)), closes [#9775](https://github.com/corekraft/kore/issues/9775)
+
 ## [0.90.0](https://github.com/corekraft/kore/compare/v0.89.0...v0.90.0) (2026-12-29)
 
 
