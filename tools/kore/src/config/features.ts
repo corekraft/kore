@@ -235,6 +235,7 @@ export const databaseRoutesFlag = "database-routes";
 export const databaseRoleSplitFlag = "database-role-split";
 
 export const databaseBackupsFlag = "database-backups";
+export const applicationAdmissionDenyFlag = "application-admission-deny";
 export const backupRequestHookFlag = "backup-request-hook";
 
 export const openbaoSnapshotsFlag = "openbao-snapshots";

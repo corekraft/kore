@@ -57,6 +57,8 @@ export const notCheckedYet: {
 
 const undercurrentService = "undercurrent";
 const undercurrentFlag = "undercurrent-delivery";
+const flagServiceRecord = "flag-service";
+const flagServiceFlag = "flag-service";
 
 const goldenSource = (application: string): string =>
   `the golden path delivery of ${application}, from its record in infra/services`;
@@ -169,6 +171,12 @@ function leftOutReason(
     !featureEnabled(environment, undercurrentFlag)
   ) {
     return `${undercurrentFlag} is off`;
+  }
+  if (
+    record.name === flagServiceRecord &&
+    !featureEnabled(environment, flagServiceFlag)
+  ) {
+    return `${flagServiceFlag} is off`;
   }
   return undefined;
 }

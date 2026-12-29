@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  applicationAdmissionDenyFlag,
   featureEnabled,
   isLocalProvider,
   type Repository,
@@ -18,6 +19,7 @@ export const admissionGateName = "kore-application-admission";
 export const admissionGateFieldManager = "kore-bootstrap-gate";
 export const activationLabel = "platform.kore.dev/activation-generation";
 export const bootstrapGroup = "kore:bootstrap";
+export { applicationAdmissionDenyFlag };
 
 export const controllerIdentities = [
   "system:kube-controller-manager",
@@ -39,7 +41,7 @@ export interface AdmissionGate {
   kind: "KoreApplicationAdmission";
   metadata: { name: string };
   spec: {
-    enforcementAction: "dryrun";
+    enforcementAction: "dryrun" | "deny";
     match: { kinds: { apiGroups: string[]; kinds: string[] }[] };
     parameters: {
       generation: string;
@@ -91,7 +93,12 @@ export function admissionGate(
     kind: "KoreApplicationAdmission",
     metadata: { name: admissionGateName },
     spec: {
-      enforcementAction: "dryrun",
+      enforcementAction: featureEnabled(
+        repository.environment,
+        applicationAdmissionDenyFlag,
+      )
+        ? "deny"
+        : "dryrun",
       match: {
         kinds: [
           {

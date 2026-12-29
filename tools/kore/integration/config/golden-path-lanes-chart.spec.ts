@@ -29,6 +29,8 @@ async function delivery(...extra: string[]): Promise<string> {
     `revision=${revision}`,
     "--set",
     "environment=local",
+    "--set",
+    "flagServiceDelivery=true",
     "--set-json",
     `templateImages=${lockEntries}`,
     ...extra,

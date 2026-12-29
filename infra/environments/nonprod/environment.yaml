@@ -62,6 +62,7 @@
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
+      "application-admission-deny": false,
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
@@ -76,6 +77,7 @@
       "canary-prober": false,
       "agent-runtime-service": true,
       "agent-sandbox-runtime-classes": false,
+      "image-digest-check": false,
       "agent-substrate": true,
       "agent-runtime-operator-client": true,
       "agent-nonprod-lane-client": false,
@@ -94,6 +96,7 @@
       "managed-empty-target-check": false,
       "openbao": false,
       "secrets-api": false,
+      "secrets-api-made-up-values": false,
       "otlp-route": false,
       "platform-argocd-delivery": true,
       "platform-dns-fixed-service": true,
@@ -154,12 +157,12 @@
         {
           "kind": "off-host",
           "endpoint": "https://s3.example.com",
-          "bucket": "kore-backups",
+          "bucket": "kore-backups-nonprod",
           "region": "auto",
           "pathStyle": true,
           "credentials": { "secret": "backup-write" }
         },
-      "retention": { "daily": 14 },
+      "retention": { "daily": 3 },
       "schedule": "09:00"
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
@@ -186,7 +189,9 @@
       "kore-agent-substrate-pools":
         ["infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml"],
       "kore-agent-substrate-signer":
-        ["infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml"],
+        [
+          "infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml"
+        ],
       "kore-local-tls":
         ["infra/environments/nonprod/values/kore-local-tls.yaml"],
       "kore-signin-test-user":

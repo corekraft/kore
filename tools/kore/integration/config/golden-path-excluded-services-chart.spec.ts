@@ -14,7 +14,7 @@ test("excludedServices puts each name in the NotIn list of the selector, so no A
   );
 
   expect(selectors(rendered)).toEqual([
-    "      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [delivery-probe, golden-path-example, undercurrent]}]}",
+    "      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [delivery-probe, golden-path-example, undercurrent, flag-service]}]}",
   ]);
 });
 
@@ -28,10 +28,10 @@ test("excludedServices adds the same list to the selector of each generator", as
   ];
 
   expect(selectors(await delivery(...flags))).toEqual([
-    "      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [delivery-probe, undercurrent]}]}",
+    "      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [delivery-probe, undercurrent, flag-service]}]}",
   ]);
   expect(selectors(await delivery(...excluded("delivery-probe")))).toEqual([
-    "      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [delivery-probe, undercurrent]}]}",
+    "      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [delivery-probe, undercurrent, flag-service]}]}",
   ]);
 });
 
@@ -43,13 +43,20 @@ test("with undercurrentDelivery on, undercurrent leaves the list and the other n
   );
 
   expect(selectors(rendered)).toEqual([
-    "      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [delivery-probe]}]}",
+    "      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [delivery-probe, flag-service]}]}",
   ]);
 });
 
-test("with undercurrentDelivery on and no excluded name, the ApplicationSet has no selector", async () => {
+test("with undercurrentDelivery and flagServiceDelivery on and no excluded name, the ApplicationSet has no selector", async () => {
   expect(
-    selectors(await delivery("--set", "undercurrentDelivery=true")),
+    selectors(
+      await delivery(
+        "--set",
+        "undercurrentDelivery=true",
+        "--set",
+        "flagServiceDelivery=true",
+      ),
+    ),
   ).toEqual([]);
 });
 
