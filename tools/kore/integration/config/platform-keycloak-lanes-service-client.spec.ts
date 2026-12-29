@@ -64,8 +64,16 @@ test.each([
   assert.equal((await loadRepository(name)).environment.features?.[flag], value);
 });
 
-test.each(["local", "nonprod"])("with the flag off, %s renders no object of the Lanes service client, so nothing reaches a cluster", async (name) => {
-  assert.deepEqual(await resources(name, false), []);
+test("with the flag off, nonprod renders no object of the Lanes service client, so nothing reaches a cluster", async () => {
+  assert.deepEqual(await resources("nonprod", false), []);
+});
+
+test("with the flag off, local renders only the Kubernetes identity provider, which its federated-jwt test clients need", async () => {
+  assert.deepEqual((await resources("local", false)).map((resource) => resource.kind), ["KubernetesIdentityProvider"]);
+});
+
+test("with the flag off, an empty issuer fails the render, because the test clients need the identity provider", async () => {
+  await assert.rejects(render("local", false, { "lanesServiceClient.issuer": "" }), /The Lanes service client has no issuer\. Set lanesServiceClient\.issuer/);
 });
 
 test("with the flag on, the render names the four objects of the Lanes service client and no other object of that name", async () => {

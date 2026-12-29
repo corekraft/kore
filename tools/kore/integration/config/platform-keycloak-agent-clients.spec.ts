@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { parse } from "yaml";
 import { test } from "vitest";
 import {
+  componentValues,
+  featureHelmArgs,
   findRoot,
   loadRepository,
   platformHelmArgs,
@@ -12,25 +15,24 @@ import {
 const run = promisify(execFile);
 
 async function render(set: string[] = []): Promise<string> {
-  const root = await findRoot();
-  const repository = await loadRepository("local");
-  const { stdout } = await run("helm", [
-    "template",
-    "kore-platform-keycloak",
-    join(root, "infra/charts/platform-keycloak"),
-    "--namespace",
-    "keycloak",
-    ...platformHelmArgs(repository.environment, "kore-platform-keycloak"),
-    ...set,
-  ]);
-  return stdout;
+  return renderOverlay("local", join(await findRoot(), "infra/charts/platform-keycloak"), set);
 }
 
 const clientDocuments = (rendered: string): string[] =>
   rendered.split(/^---$/m).filter((part) => /^kind: Client$/m.test(part));
 
-test("the default render holds no agent client, so with agentClients off nothing reaches a cluster", async () => {
-  assert.deepEqual(clientDocuments(await render()), []);
+test("with agentClients off the render holds no agent client, so nothing reaches a cluster", async () => {
+  assert.deepEqual(clientDocuments(await render(["--set", "agentClients.enabled=false"])), []);
+});
+
+test("the local render holds the two test clients of the Lanes audience, by clientId as their SPIFFE ids", async () => {
+  assert.deepEqual(
+    clientDocuments(await render()).map((document) => fieldOf(document, "clientId")).sort(),
+    [
+      "spiffe://cluster.local/ns/keycloak/sa/test-lanes-envoy",
+      "spiffe://cluster.local/ns/keycloak/sa/test-lanes-session",
+    ],
+  );
 });
 
 test("the schema refuses an unknown key under agentClients, so a misspelled key fails the render", async () => {
@@ -166,14 +168,216 @@ test("a role whose object name is not a DNS label fails the render and names the
   );
 });
 
-test("a credential mode other than client-secret fails the render and names the mode", async () => {
+test("a device-code credential fails the render and names the client and the mode", async () => {
+  await assert.rejects(
+    renderWith({
+      enabled: true,
+      clients: [{ ...twoRoles.clients[0], credential: "device-code" }],
+    }),
+    /The agent client "agent-nonprod-billing" asks for the credential mode "device-code"/,
+  );
+});
+
+test("federated-jwt on a client whose name lacks the test- prefix fails the render and names the client", async () => {
   await assert.rejects(
     renderWith({
       enabled: true,
       clients: [{ ...twoRoles.clients[0], credential: "federated-jwt" }],
     }),
-    /The agent client "agent-nonprod-billing" asks for the credential mode "federated-jwt"/,
+    /The agent client "agent-nonprod-billing" asks for the credential mode "federated-jwt", which only a test client takes/,
   );
+});
+
+const federatedClient = {
+  name: "test-lanes-session",
+  clientId: "spiffe://cluster.local/ns/keycloak/sa/test-lanes-session",
+  credential: "federated-jwt",
+  displayName: "Test client for a Lanes session",
+  audience: "lanes",
+  suborg: "factory",
+  product: "lanes",
+  scopes: ["read", "make-claim", "read-lane-record", "write-lane-record"],
+};
+
+const withFederated = { enabled: true, clients: [federatedClient] };
+
+test("a federated-jwt test client without the audience lanes fails the render and names the client", async () => {
+  await assert.rejects(
+    renderWith({
+      enabled: true,
+      clients: [{ ...federatedClient, audience: "agent-runtime", scopes: undefined }],
+    }),
+    /The test client "test-lanes-session" takes the credential mode federated-jwt, which needs the audience lanes/,
+  );
+});
+
+test("a federated-jwt test client without a product fails the render and names the client", async () => {
+  await assert.rejects(
+    renderWith({
+      enabled: true,
+      clients: [{ ...federatedClient, product: undefined }],
+    }),
+    /The test client "test-lanes-session" takes the credential mode federated-jwt, which needs one product/,
+  );
+});
+
+test.each([
+  ["another ServiceAccount of the namespace", "spiffe://cluster.local/ns/keycloak/sa/test-lanes-envoy"],
+  ["the same name in another namespace", "spiffe://cluster.local/ns/agents--local/sa/test-lanes-session"],
+  ["a wildcard for the ServiceAccount", "spiffe://cluster.local/ns/keycloak/sa/*"],
+])("a federated-jwt test client whose clientId names %s fails the render and names the client", async (_label, clientId) => {
+  await assert.rejects(
+    renderWith({
+      enabled: true,
+      clients: [{ ...federatedClient, clientId }],
+    }),
+    /The test client "test-lanes-session" takes the credential mode federated-jwt, so its clientId must be the SPIFFE id of its own ServiceAccount/,
+  );
+});
+
+const otherOverlays = ["nonprod", "vps", "managed-example", "prod"];
+
+const chartPath = async (): Promise<string> =>
+  join(await findRoot(), "infra/charts/platform-keycloak");
+
+async function renderOverlay(
+  name: string,
+  chart: string,
+  sets: string[] = [],
+): Promise<string> {
+  const repository = await loadRepository(name);
+  const component = repository.catalog.components.find(
+    (candidate) => candidate.name === "kore-platform-keycloak",
+  )!;
+  const valuesArgs = componentValues(repository, component).flatMap((file) => [
+    "--values",
+    join(repository.root, file),
+  ]);
+  const { stdout } = await run("helm", [
+    "template",
+    component.name,
+    chart,
+    "--namespace",
+    component.namespace,
+    ...valuesArgs,
+    ...featureHelmArgs(repository.environment),
+    ...platformHelmArgs(repository.environment, component.name),
+    ...sets,
+  ]);
+  return stdout;
+}
+
+test.each(otherOverlays)("a test client in %s fails the render, because its keycloakHostname does not end with .kore.internal", async (name) => {
+  await assert.rejects(
+    renderOverlay(name, await chartPath(), [
+      "--set-json",
+      `agentClients=${JSON.stringify(withFederated)}`,
+      "--set-string",
+      "lanesServiceClient.issuer=https://kubernetes.default.svc.cluster.local",
+    ]),
+    /The test client "test-lanes-session" renders only in local, whose keycloakHostname ends with \.kore\.internal/,
+  );
+});
+
+test.each(otherOverlays)("the default render of %s is byte-equal to its render with agentClients off, and holds no ServiceAccount and no ClientDefaultScopes of a test client", async (name) => {
+  const chart = await chartPath();
+  const rendered = await renderOverlay(name, chart);
+  assert.equal(rendered, await renderOverlay(name, chart, ["--set", "agentClients.enabled=false"]));
+  assert.deepEqual(documentsOf(rendered, "ServiceAccount"), []);
+  assert.deepEqual(
+    documentsOf(rendered, "ClientDefaultScopes").filter((document) => /^  name: test-/m.test(document)),
+    [],
+  );
+});
+
+test("a federated-jwt test client signs in with the token of its own ServiceAccount, as the subject of its name in the release namespace", async () => {
+  const rendered = await renderWith(withFederated);
+  const [client] = clientDocuments(rendered);
+  assert.equal(fieldOf(client!, "clientAuthenticatorType"), "federated-jwt");
+  assert.match(client!, /jwt\.credential\.issuer: "kubernetes-serviceaccounts"/);
+  assert.match(client!, /jwt\.credential\.sub: "system:serviceaccount:keycloak:test-lanes-session"/);
+});
+
+test("a federated-jwt test client takes no client secret and no ExternalSecret", async () => {
+  const rendered = await renderWith(withFederated);
+  const [client] = clientDocuments(rendered);
+  assert.doesNotMatch(client!, /clientSecretSecretRef/);
+  assert.deepEqual(documentsOf(rendered, "ExternalSecret"), []);
+  assert.doesNotMatch(rendered, /^\s+clientSecret:/m);
+});
+
+test("a federated-jwt test client renders a ServiceAccount of its name in the release namespace, which mounts no token", async () => {
+  const [account, ...rest] = documentsOf(await renderWith(withFederated), "ServiceAccount");
+  assert.equal(rest.length, 0, "the render holds one ServiceAccount");
+  assert.match(account!, /^  name: test-lanes-session$/m);
+  assert.match(account!, /^  namespace: keycloak$/m);
+  assert.match(account!, /^automountServiceAccountToken: false$/m);
+});
+
+test("a federated-jwt test client takes the audience lanes and the product and suborg claims, as the other lanes clients do", async () => {
+  const rendered = await renderWith(withFederated);
+  assert.match(rendered, /includedCustomAudience: "lanes"/);
+  assert.match(rendered, /claimName: kore_product\n\s+claimValue: "lanes"/);
+  assert.match(rendered, /claimName: kore_suborg\n\s+claimValue: "factory"/);
+});
+
+test("a federated-jwt test client keeps the flow settings of the other audience clients", async () => {
+  const [client] = clientDocuments(await renderWith(withFederated));
+  assert.deepEqual(
+    {
+      serviceAccountsEnabled: fieldOf(client!, "serviceAccountsEnabled"),
+      standardFlowEnabled: fieldOf(client!, "standardFlowEnabled"),
+      directAccessGrantsEnabled: fieldOf(client!, "directAccessGrantsEnabled"),
+      standardTokenExchangeEnabled: fieldOf(client!, "standardTokenExchangeEnabled"),
+      fullScopeAllowed: fieldOf(client!, "fullScopeAllowed"),
+      accessTokenLifespan: fieldOf(client!, "accessTokenLifespan"),
+    },
+    {
+      serviceAccountsEnabled: "true",
+      standardFlowEnabled: "false",
+      directAccessGrantsEnabled: "false",
+      standardTokenExchangeEnabled: "false",
+      fullScopeAllowed: "false",
+      accessTokenLifespan: '"300"',
+    },
+  );
+});
+
+test("a federated-jwt test client gets the default scope basic only, from a ClientDefaultScopes of its own that keeps the orphan rule", async () => {
+  const documents = documentsOf(await renderWith(withFederated), "ClientDefaultScopes");
+  assert.equal(documents.length, 1, "the render holds one ClientDefaultScopes");
+  const [defaults] = documents;
+  assert.equal(objectNameOf(defaults!), "test-lanes-session-default-scopes");
+  assert.match(defaults!, /argocd\.argoproj\.io\/sync-options: Prune=false/);
+  const { spec } = parse(defaults!) as {
+    spec: {
+      managementPolicies: string[];
+      forProvider: { clientIdRef: { name: string }; defaultScopes: string[] };
+    };
+  };
+  assert.deepEqual(spec.managementPolicies, ["Observe", "Create", "Update", "LateInitialize"]);
+  assert.deepEqual(spec.forProvider.clientIdRef, { name: "test-lanes-session" });
+  assert.deepEqual(spec.forProvider.defaultScopes, ["basic"]);
+});
+
+test("a federated-jwt test client takes the named Lanes scopes as optional scopes while lanes-token-scopes is on", async () => {
+  const rendered = await render([
+    "--set",
+    "features.lanes-token-scopes=true",
+    "--set-json",
+    `agentClients=${JSON.stringify(withFederated)}`,
+  ]);
+  const [optional] = documentsOf(rendered, "ClientOptionalScopes");
+  assert.deepEqual(
+    parse(optional!).spec.forProvider.optionalScopes,
+    ["read", "make-claim", "read-lane-record", "write-lane-record"],
+  );
+});
+
+test("an agent client with a client secret renders no ServiceAccount and no ClientDefaultScopes", async () => {
+  const rendered = await renderWith(twoRoles);
+  assert.deepEqual(documentsOf(rendered, "ServiceAccount"), []);
+  assert.deepEqual(documentsOf(rendered, "ClientDefaultScopes"), []);
 });
 
 const documentsOf = (rendered: string, kind: string): string[] =>
@@ -317,5 +521,5 @@ test("each agent client reads its client secret through an ExternalSecret from t
 });
 
 test("with agentClients off the render holds no ExternalSecret", async () => {
-  assert.deepEqual(documentsOf(await render(), "ExternalSecret"), []);
+  assert.deepEqual(documentsOf(await render(["--set", "agentClients.enabled=false"]), "ExternalSecret"), []);
 });

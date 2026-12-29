@@ -1737,4 +1737,9 @@
       "home": "identity",
       "why": "Sets which stored values the credential provider gives out, which the identity domain owns.",
     },
+  "0475":
+    {
+      "home": "identity",
+      "why": "Sets when the chart takes the credential federated-jwt for an agent client, which the identity domain owns.",
+    },
 }

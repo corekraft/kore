@@ -174,6 +174,7 @@
                 "minLength": 1
               },
               "credential": {
+                "description": "client-secret for an agent. federated-jwt only for a test client: its name starts with test-, its audience is lanes, it names one product, its clientId is the SPIFFE id of the ServiceAccount of its name in the release namespace, and it renders in local only. The chart refuses device-code.",
                 "type": "string",
                 "enum": ["federated-jwt", "client-secret", "device-code"]
               },
@@ -241,7 +242,7 @@
       }
     },
     "lanesServiceClient": {
-      "description": "The confidential Keycloak client of the Lanes service in the platform realm. It has no stored secret: the pod proves who it is with its projected ServiceAccount token, through a Kubernetes identity provider. The chart renders it while the flag lanes-service-client is on, or while disabled is true. clientId is the SPIFFE id of the Lanes ServiceAccount, set per environment, and the chart reads the namespace and the ServiceAccount from it. issuer is the issuer of the cluster's ServiceAccount tokens. suborg is the home suborg of the client, which the access token carries in kore_suborg.",
+      "description": "The confidential Keycloak client of the Lanes service in the platform realm. It has no stored secret: the pod proves who it is with its projected ServiceAccount token, through a Kubernetes identity provider. The chart renders it while the flag lanes-service-client is on, or while disabled is true. clientId is the SPIFFE id of the Lanes ServiceAccount, set per environment, and the chart reads the namespace and the ServiceAccount from it. issuer is the issuer of the cluster's ServiceAccount tokens. suborg is the home suborg of the client, which the access token carries in kore_suborg. The Kubernetes identity provider also renders while a federated-jwt agent client is in agentClients, with the same issuer.",
       "type": "object",
       "additionalProperties": false,
       "required": ["disabled", "clientId", "issuer", "suborg"],
