@@ -56,13 +56,15 @@ test("logs in with the role of the suborg and the server's own ServiceAccount to
   });
 });
 
-test("refuses a login that OpenBao refuses, and its error holds neither token", async () => {
+test("refuses a login that OpenBao refuses with its error text, and its error holds neither token", async () => {
   const transport = vi.fn<Transport>(async () =>
-    json(403, { errors: [serviceAccountToken] }),
+    json(403, { errors: [serviceAccountToken, "permission denied"] }),
   );
   const message = await failureOf(loginWith(transport)("acme"));
   expect(message).toContain("secrets-api-acme");
   expect(message).toContain("403");
+  expect(message).toContain("permission denied");
+  expect(message).toContain("[redacted]");
   expect(message).not.toContain(serviceAccountToken);
   expect(message).not.toContain(clientToken);
 });

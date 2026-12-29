@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   clusterDouble,
   commandsOf,
+  namespace,
   runId,
   run,
 } from "./secrets-api-proof-run-cluster.js";
@@ -17,17 +18,17 @@ describe("the cleanup of the secrets API proof keeps the namespace", () => {
     const commands = commandsOf(double);
     for (const name of ["openbao", "proof-client", "secrets-api"]) {
       expect(commands).toContain(
-        `kubectl --context k3d-kore-local -n secrets-api-proof delete deployment ${name} --ignore-not-found --wait=true --timeout=300s --cascade=foreground`,
+        `kubectl --context k3d-kore-local -n ${namespace} delete deployment ${name} --ignore-not-found --wait=true --timeout=300s --cascade=foreground`,
       );
     }
     expect(commands).toContain(
-      "kubectl --context k3d-kore-local -n secrets-api-proof get pods -o name",
+      `kubectl --context k3d-kore-local -n ${namespace} get pods -o name`,
     );
     expect(commands.filter((line) => /delete namespace/i.test(line))).toEqual(
       [],
     );
     expect(double.namespaceExists()).toBe(true);
-    expect(double.reports).toContain("kept namespace secrets-api-proof");
+    expect(double.reports).toContain(`kept namespace ${namespace}`);
     expect(double.reports).toContain(
       `removed cluster role binding ${bindingName}`,
     );
@@ -66,11 +67,11 @@ describe("the cleanup of the secrets API proof removes its workloads and other r
     const commands = commandsOf(double);
     for (const name of ["openbao", "proof-client", "secrets-api"]) {
       expect(commands).toContain(
-        `kubectl --context k3d-kore-local -n secrets-api-proof delete deployment ${name} --ignore-not-found --wait=true --timeout=300s --cascade=foreground`,
+        `kubectl --context k3d-kore-local -n ${namespace} delete deployment ${name} --ignore-not-found --wait=true --timeout=300s --cascade=foreground`,
       );
     }
     expect(double.reports).toContain(
-      "checked that no pod runs in namespace secrets-api-proof",
+      `checked that no pod runs in namespace ${namespace}`,
     );
   });
 

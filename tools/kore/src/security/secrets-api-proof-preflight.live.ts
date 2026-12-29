@@ -2,7 +2,6 @@ import {
   proofContext,
   proofLabelSelector,
   proofPartOfKey,
-  proofPartOfValue,
   type ProofNames,
 } from "./secrets-api-proof.js";
 import {
@@ -21,11 +20,14 @@ export interface PreflightClean {
   files: ProofFiles;
 }
 
-export function namespaceIsProofs(namespaceJson: string): boolean {
+export function namespaceIsProofs(
+  namespaceJson: string,
+  namespace: string,
+): boolean {
   const parsed = JSON.parse(namespaceJson) as {
     metadata?: { labels?: Record<string, string> };
   };
-  return parsed.metadata?.labels?.[proofPartOfKey] === proofPartOfValue;
+  return parsed.metadata?.labels?.[proofPartOfKey] === namespace;
 }
 
 export function existingNamespaceRefusal(names: ProofNames): string {
@@ -33,7 +35,7 @@ export function existingNamespaceRefusal(names: ProofNames): string {
 }
 
 export function unlabelledNamespaceRefusal(names: ProofNames): string {
-  return `The namespace ${names.namespace} already exists in kore-local, and it does not carry the label ${proofLabelSelector}. The proof labels every namespace it makes, so this one is not the proof's. The proof refuses to start while the namespace exists and never removes a namespace. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}, ask the lead what to do with it, then run the proof again.`;
+  return `The namespace ${names.namespace} already exists in kore-local, and it does not carry the label ${proofLabelSelector(names.namespace)}. The proof labels every namespace it makes, so this one is not the proof's. The proof refuses to start while the namespace exists and never removes a namespace. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}, ask the lead what to do with it, then run the proof again.`;
 }
 
 export function liveLockRefusal(): string {
@@ -53,7 +55,7 @@ export async function preflight(
     "json",
   ]);
   if (probe.code === 0) {
-    if (!namespaceIsProofs(probe.stdout)) {
+    if (!namespaceIsProofs(probe.stdout, names.namespace)) {
       throw new Error(unlabelledNamespaceRefusal(names));
     }
     throw new Error(existingNamespaceRefusal(names));
@@ -65,7 +67,7 @@ export async function preflight(
       `Read the namespace by hand with kubectl --context ${proofContext} get namespace ${names.namespace}, then run the proof again.`,
     );
   }
-  const bindings = await listedBindings(cluster);
+  const bindings = await listedBindings(cluster, names.namespace);
   const leftovers = await planLeftovers(
     cluster,
     names,
@@ -83,24 +85,28 @@ export async function preflight(
       "delete",
       "clusterrolebinding",
       "-l",
-      proofLabelSelector,
+      proofLabelSelector(names.namespace),
     ]);
   }
   await removeLeftovers(cluster, clean.files, leftovers);
 }
 
-async function listedBindings(cluster: ProofCluster): Promise<string> {
+async function listedBindings(
+  cluster: ProofCluster,
+  namespace: string,
+): Promise<string> {
+  const selector = proofLabelSelector(namespace);
   return expectOk(
     await cluster.kubectl([
       "get",
       "clusterrolebinding",
       "-l",
-      proofLabelSelector,
+      selector,
       "-o",
       "name",
     ]),
     "list the cluster role bindings that a stopped run left",
-    `List them with kubectl --context ${proofContext} get clusterrolebinding -l ${proofLabelSelector}, then run the proof again.`,
+    `List them with kubectl --context ${proofContext} get clusterrolebinding -l ${selector}, then run the proof again.`,
   ).trim();
 }
 

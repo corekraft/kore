@@ -15,6 +15,7 @@ import {
 import { proofNames } from "./secrets-api-proof.js";
 
 const names = proofNames("0123456789ab");
+const namespace = names.namespace;
 
 const noFiles: ProofFiles = {
   async write() {},
@@ -53,8 +54,7 @@ function runnerForLeftoverBinding(): Runner {
       ) {
         return {
           stdout: "",
-          stderr:
-            'Error from server (NotFound): namespaces "secrets-api-proof" not found',
+          stderr: `Error from server (NotFound): namespaces "${namespace}" not found`,
           code: 1,
         };
       }
@@ -67,9 +67,7 @@ function runnerForLeftoverBinding(): Runner {
 }
 
 function namespaceWith(labels: Record<string, string>): RunResult {
-  return answered(
-    JSON.stringify({ metadata: { name: "secrets-api-proof", labels } }),
-  );
+  return answered(JSON.stringify({ metadata: { name: namespace, labels } }));
 }
 
 function messageOf(action: () => unknown): string {
@@ -89,14 +87,14 @@ describe("the errors of the secrets API proof name the next command", () => {
   test("names the context and the namespace in the command that reads the objects of a namespace that the proof did not make", async () => {
     const cluster = clusterAnswering(namespaceWith({}));
     await expect(preflight(cluster, names, clean)).rejects.toThrow(
-      "kubectl --context k3d-kore-local get all -n secrets-api-proof",
+      `kubectl --context k3d-kore-local get all -n ${namespace}`,
     );
   });
 
   test("names the label that a stopped run's objects carry, in the refusal of a namespace without it", async () => {
     const cluster = clusterAnswering(namespaceWith({}));
     await expect(preflight(cluster, names, clean)).rejects.toThrow(
-      "app.kubernetes.io/part-of=secrets-api-proof",
+      `app.kubernetes.io/part-of=${namespace}`,
     );
   });
 
@@ -108,7 +106,7 @@ describe("the errors of the secrets API proof name the next command", () => {
   });
 
   test("tells the reader to ask the lead in the refusal of a namespace that exists, and names no namespace delete", async () => {
-    const labels = [{}, { "app.kubernetes.io/part-of": "secrets-api-proof" }];
+    const labels = [{}, { "app.kubernetes.io/part-of": namespace }];
     for (const value of labels) {
       const cluster = clusterAnswering(namespaceWith(value));
       const message = await preflight(cluster, names, clean).then(
@@ -126,7 +124,7 @@ describe("the errors of the secrets API proof name the next command", () => {
     const message = messageOf(() =>
       expectOk(
         { stdout: "", stderr: "connection refused", code: 1 },
-        "read the namespace secrets-api-proof",
+        `read the namespace ${namespace}`,
         "Read the namespace by hand with kubectl, then run the proof again.",
       ),
     );
@@ -136,6 +134,14 @@ describe("the errors of the secrets API proof name the next command", () => {
     expect(message).not.toContain("cluster-info");
   });
 
+  test("names the context and the namespace in the command that reads the proof client logs when the client answers nothing", () => {
+    expect(() => parseAnswer("{}", namespace)).toThrow(
+      `kubectl --context k3d-kore-local -n ${namespace} logs deployment/proof-client`,
+    );
+  });
+});
+
+describe("the errors of a refused store call carry the error text of the store and no secret", () => {
   test("names the context and the namespace in the command that reads the OpenBao logs when OpenBao refuses a call", async () => {
     const cluster = clusterAnswering(
       answered(JSON.stringify({ status: 503, body: "" })),
@@ -143,14 +149,41 @@ describe("the errors of the secrets API proof name the next command", () => {
     await expect(
       configureOpenBao(cluster, names, "root", "seeded", "policy"),
     ).rejects.toThrow(
-      "kubectl --context k3d-kore-local -n secrets-api-proof logs deployment/openbao",
+      `kubectl --context k3d-kore-local -n ${namespace} logs deployment/openbao`,
     );
   });
 
-  test("names the context and the namespace in the command that reads the proof client logs when the client answers nothing", () => {
-    expect(() => parseAnswer("{}")).toThrow(
-      "kubectl --context k3d-kore-local -n secrets-api-proof logs deployment/proof-client",
+  test("puts the error text of the store into a refusal, and no token and no value", async () => {
+    const root = "root-under-test-7c21";
+    const seeded = "seeded-under-test-3a92";
+    const cluster = clusterAnswering(
+      answered(
+        JSON.stringify({
+          status: 400,
+          body: JSON.stringify({
+            errors: [
+              `the call with ${root} refused the value ${seeded}`,
+              "permission denied",
+            ],
+          }),
+        }),
+      ),
     );
+    const error = await configureOpenBao(
+      cluster,
+      names,
+      root,
+      seeded,
+      "policy",
+    ).then(
+      () => "",
+      (failure: unknown) =>
+        failure instanceof Error ? failure.message : String(failure),
+    );
+    expect(error).toContain("permission denied");
+    expect(error).toContain("[redacted]");
+    expect(error).not.toContain(root);
+    expect(error).not.toContain(seeded);
   });
 });
 

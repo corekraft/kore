@@ -2,9 +2,11 @@ import { describe, expect, test } from "vitest";
 import {
   clusterDouble,
   commandsOf,
+  namespace,
   root,
   run,
   runId,
+  runWithoutRunId,
 } from "./secrets-api-proof-run-cluster.js";
 import { openBaoImage, proofNodeContainer } from "./secrets-api-proof.js";
 
@@ -154,20 +156,18 @@ describe("the report of a failed wait for a deployment", () => {
     expect(error).toContain("wait for deployment/openbao");
     const commands = commandsOf(double);
     expect(commands).toContain(
-      "kubectl --context k3d-kore-local -n secrets-api-proof describe deployment openbao",
+      `kubectl --context k3d-kore-local -n ${namespace} describe deployment openbao`,
     );
     expect(commands).toContain(
-      "kubectl --context k3d-kore-local -n secrets-api-proof describe pods -l app.kubernetes.io/name=openbao",
+      `kubectl --context k3d-kore-local -n ${namespace} describe pods -l app.kubernetes.io/name=openbao`,
     );
     expect(commands).toContain(
-      "kubectl --context k3d-kore-local -n secrets-api-proof get events",
+      `kubectl --context k3d-kore-local -n ${namespace} get events`,
     );
     const report = double.reports.join("\n");
     expect(report).toContain("deployment openbao is described");
     expect(report).toContain("pods of deployment openbao are described");
-    expect(report).toContain(
-      "events of namespace secrets-api-proof are listed",
-    );
+    expect(report).toContain(`events of namespace ${namespace} are listed`);
     const diagnosisIndex = double.reports.findIndex((line) =>
       line.includes("deployment openbao is described"),
     );
@@ -196,17 +196,61 @@ describe("the report of a failed wait for a deployment", () => {
     expect(error).toContain("install the secrets API chart");
     const commands = commandsOf(double);
     expect(commands).toContain(
-      "kubectl --context k3d-kore-local -n secrets-api-proof describe deployment secrets-api",
+      `kubectl --context k3d-kore-local -n ${namespace} describe deployment secrets-api`,
     );
     expect(commands).toContain(
-      "kubectl --context k3d-kore-local -n secrets-api-proof describe pods -l app.kubernetes.io/name=secrets-api",
+      `kubectl --context k3d-kore-local -n ${namespace} describe pods -l app.kubernetes.io/name=secrets-api`,
     );
     expect(commands).toContain(
-      "kubectl --context k3d-kore-local -n secrets-api-proof get events",
+      `kubectl --context k3d-kore-local -n ${namespace} get events`,
     );
     expect(
       commands.some((line) => line.includes("delete deployment secrets-api")),
     ).toBe(true);
+  });
+});
+
+describe("the proof namespace of a run", () => {
+  test("uses the short commit of the repository in its namespace when no run id is given", async () => {
+    const double = clusterDouble();
+    await runWithoutRunId(double);
+    const git = double.calls.find((call) => call.command === "git");
+    expect(git?.args).toEqual(["rev-parse", "--short=12", "HEAD"]);
+    expect(git?.cwd).toBe(root);
+    expect(
+      double.calls.some(
+        (call) =>
+          call.command === "kubectl" &&
+          call.args.includes("create") &&
+          call.input?.includes(`"name":"${namespace}"`),
+      ),
+    ).toBe(true);
+  });
+
+  test("runs in its own namespace while the old fixed namespace still stands, and touches nothing there", async () => {
+    const double = clusterDouble({ oldNamespaceExists: true });
+    const result = await run(double);
+    expect(result.ok).toBe(true);
+    expect(double.namespaceExists()).toBe(true);
+    const commands = commandsOf(double);
+    expect(
+      commands.some(
+        (line) =>
+          line.includes(`-n ${namespace}`) ||
+          line.includes(`namespace ${namespace}`),
+      ),
+    ).toBe(true);
+    expect(
+      commands.filter(
+        (line) =>
+          line.includes("secrets-api-proof") &&
+          !line.includes(namespace) &&
+          (line.includes("delete") || line.includes("create")),
+      ),
+    ).toEqual([]);
+    expect(commands.filter((line) => line.includes("/v1/sys/audit/"))).toEqual(
+      [],
+    );
   });
 });
 

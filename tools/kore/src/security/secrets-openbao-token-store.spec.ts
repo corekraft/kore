@@ -193,15 +193,17 @@ test("readTokenKeys answers nothing for a token that holds no version", async ()
   ).toBeUndefined();
 });
 
-test("readTokenKeys names the refusal of OpenBao, and its error holds no value", async () => {
+test("readTokenKeys names the refusal of OpenBao with its error text, and its error holds no token", async () => {
   const store = storeAnswering(async () =>
-    json(500, { errors: [`the value ${value} is in this answer`] }),
+    json(500, { errors: [`the token ${openBaoToken} is in this answer`] }),
   );
   const error = await store
     .readTokenKeys("acme", "billing-sync")
     .catch((caught: unknown) => caught);
   expect((error as Error).message).toMatch(/refused the read/);
-  expect((error as Error).message).not.toContain(value);
+  expect((error as Error).message).toContain("is in this answer");
+  expect((error as Error).message).toContain("[redacted]");
+  expect((error as Error).message).not.toContain(openBaoToken);
 });
 
 test("readTokenKeys refuses a suborg that starts with kore-, before any request", async () => {

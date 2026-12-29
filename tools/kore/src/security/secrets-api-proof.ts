@@ -23,10 +23,11 @@ export type JsonWebKey = JsonWebKeyInput["key"] & {
   use?: string;
 };
 
-export const proofNamespace = "secrets-api-proof";
+export const proofNamespacePrefix = "secrets-api-proof-";
 export const proofPartOfKey = "app.kubernetes.io/part-of";
-export const proofPartOfValue = "secrets-api-proof";
-export const proofLabelSelector = `${proofPartOfKey}=${proofPartOfValue}`;
+export function proofLabelSelector(namespace: string): string {
+  return `${proofPartOfKey}=${namespace}`;
+}
 export const proofNodeContainer = "k3d-kore-local-server-0";
 export const proofContext = "k3d-kore-local";
 export const proofSuborg = "proof";
@@ -70,14 +71,15 @@ export function proofNames(runId: string): ProofNames {
     );
   }
   const imageRepository = "kore-proof/secrets-api";
+  const namespace = `${proofNamespacePrefix}${runId}`;
   const service = (name: string, port: number) =>
-    `http://${name}.${proofNamespace}.svc.cluster.local:${port}`;
+    `http://${name}.${namespace}.svc.cluster.local:${port}`;
   return {
     runId,
-    namespace: proofNamespace,
+    namespace,
     imageRepository,
     image: `${imageRepository}:${runId}`,
-    binding: `${proofNamespace}-${runId}-openbao-review`,
+    binding: `${namespace}-openbao-review`,
     openBaoAddress: service("openbao", 8200),
     jwksUrl: `${service("proof-jwks", 8080)}/jwks.json`,
     serverAddress: service("secrets-api", 8080),

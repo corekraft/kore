@@ -11,10 +11,8 @@ const names = proofNames("0123456789ab");
 const serviceHealth = `${names.openBaoAddress}/v1/sys/health`;
 const podBase = "http://10.42.0.9:8200";
 const timeoutText = "TimeoutError: The operation was aborted due to timeout";
-const endpointsStep =
-  "kubectl --context k3d-kore-local -n secrets-api-proof get endpoints openbao";
-const logsStep =
-  "kubectl --context k3d-kore-local -n secrets-api-proof logs deployment/openbao";
+const endpointsStep = `kubectl --context k3d-kore-local -n ${names.namespace} get endpoints openbao`;
+const logsStep = `kubectl --context k3d-kore-local -n ${names.namespace} logs deployment/openbao`;
 
 class FakeClock implements WaitClock {
   private elapsed = 0;

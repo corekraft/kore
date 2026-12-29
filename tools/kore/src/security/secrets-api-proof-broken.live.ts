@@ -15,18 +15,21 @@ export async function breakBodyAndList(
     bearer?: string,
   ) => Promise<ServerAnswer>,
 ): Promise<BrokenBodyAnswers> {
-  const restartsBefore = await cluster.serverRestarts();
-  await cluster.breakBodyInPod({
-    url: names.serverAddress + paths.secret,
-    method: "PUT",
-    headers: {
-      Authorization: `Bearer ${paths.writer}`,
-      "Content-Type": "application/json",
+  const restartsBefore = await cluster.serverRestarts(names.namespace);
+  await cluster.breakBodyInPod(
+    {
+      url: names.serverAddress + paths.secret,
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${paths.writer}`,
+        "Content-Type": "application/json",
+      },
+      declaredBytes: 1024,
+      partialBody: '{"value":"',
     },
-    declaredBytes: 1024,
-    partialBody: '{"value":"',
-  });
+    names.namespace,
+  );
   const list = await call("GET", paths.secrets, paths.writer);
-  const restartsAfter = await cluster.serverRestarts();
+  const restartsAfter = await cluster.serverRestarts(names.namespace);
   return { list, restartsBefore, restartsAfter };
 }

@@ -1,4 +1,4 @@
-export { openBaoSecretStore } from "./secrets-openbao-store.js";
+export { openBaoSecretStore, type Transport } from "./secrets-openbao-store.js";
 export { CheckAndSetRefused, TOKEN_SERVICE } from "./secrets-token-request.js";
 export { syncLocalSecrets } from "./secrets.js";
 export {
@@ -48,3 +48,42 @@ export {
   type SecretsServerDeps,
   type Variables,
 } from "./secrets-server-config.js";
+export {
+  askServer,
+  configureOpenBaoWith,
+} from "./secrets-api-proof-steps.live.js";
+export {
+  ProofCluster,
+  type BrokenBodyRequest,
+  type InPodRequest,
+} from "./secrets-api-proof-cluster.live.js";
+export {
+  checkProofAnswers,
+  failedCheckNames,
+  mintProofKeys,
+  openBaoImage,
+  proofAudience,
+  proofIssuer,
+  proofMapping,
+  proofNames,
+  proofSuborg,
+  proofWriterGroup,
+  renderSuborgPolicy,
+  signProofToken,
+  type ProofAnswers,
+  type ProofCheck,
+  type ProofKeys,
+  type ProofNames,
+  type ServerAnswer,
+} from "./secrets-api-proof.js";
+export {
+  openBaoConfigPath,
+  openBaoServerConfig,
+} from "./secrets-api-proof-objects.js";
+export {
+  proofAuditDevice,
+  proofAuditPath,
+} from "./secrets-api-proof-made-up.js";
+export { noFirstValueFacts } from "./secrets-first-value-gate.js";
+export { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
+export { secretsListener, type ServerOptions } from "./secrets-server.js";

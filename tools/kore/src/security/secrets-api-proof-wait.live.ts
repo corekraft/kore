@@ -1,8 +1,4 @@
-import {
-  proofContext,
-  proofNamespace,
-  type ProofNames,
-} from "./secrets-api-proof.js";
+import { proofContext, type ProofNames } from "./secrets-api-proof.js";
 import type { ProofCluster } from "./secrets-api-proof-cluster.live.js";
 import { healthScript } from "./secrets-api-proof-objects.js";
 
@@ -10,8 +6,10 @@ const waitBudgetMs = 60_000;
 const tryTimeoutMs = 2_000;
 const tryPauseMs = 1_000;
 const healthPath = "/v1/sys/health";
-const endpointsStep = `Check the Service with kubectl --context ${proofContext} -n ${proofNamespace} get endpoints openbao, then run the proof again.`;
-const logsStep = `Check its logs with kubectl --context ${proofContext} -n ${proofNamespace} logs deployment/openbao, then run the proof again.`;
+const endpointsStep = (namespace: string) =>
+  `Check the Service with kubectl --context ${proofContext} -n ${namespace} get endpoints openbao, then run the proof again.`;
+const logsStep = (namespace: string) =>
+  `Check its logs with kubectl --context ${proofContext} -n ${namespace} logs deployment/openbao, then run the proof again.`;
 
 export interface WaitClock {
   now(): number;
@@ -38,13 +36,14 @@ async function healthRead(
   cluster: ProofCluster,
   url: string,
   timeoutMs: number,
+  namespace: string,
 ): Promise<HealthAnswer> {
   const result = await cluster.kubectl(
     [
       "exec",
       "-i",
       "-n",
-      proofNamespace,
+      namespace,
       "deployment/proof-client",
       "--",
       "/nodejs/bin/node",
@@ -74,7 +73,7 @@ async function podRead(
 ): Promise<PodRead> {
   const pods = await cluster.kubectl([
     "-n",
-    proofNamespace,
+    names.namespace,
     "get",
     "pods",
     "-l",
@@ -96,7 +95,12 @@ async function podRead(
   const address = `http://${ip}:${new URL(names.openBaoAddress).port}`;
   return {
     address,
-    answer: await healthRead(cluster, `${address}${healthPath}`, timeoutMs),
+    answer: await healthRead(
+      cluster,
+      `${address}${healthPath}`,
+      timeoutMs,
+      names.namespace,
+    ),
   };
 }
 
@@ -135,6 +139,7 @@ export async function waitForOpenBao(
       cluster,
       serviceUrl,
       Math.min(tryTimeoutMs, left()),
+      names.namespace,
     );
     if (service.answered) {
       report(
@@ -159,5 +164,7 @@ export async function waitForOpenBao(
   }
   const summary = `OpenBao did not answer the health read through the Service address after ${tryCount(tries)} in ${elapsedSeconds(clock, started)} seconds.`;
   report(summary);
-  throw new Error(`${summary} ${podAnswered ? endpointsStep : logsStep}`);
+  throw new Error(
+    `${summary} ${podAnswered ? endpointsStep(names.namespace) : logsStep(names.namespace)}`,
+  );
 }

@@ -151,7 +151,7 @@ test("a refused login logs its fix text, and no token", async () => {
   );
   const lines = log.mock.calls.map(([line]) => String(line));
   expect(lines).toContain(
-    "the login failed with OpenBao refused the Kubernetes login as secrets-api-acme with status 403. Check that the role exists and binds the ServiceAccount of the server, then try again.",
+    "the login failed with OpenBao refused the Kubernetes login as secrets-api-acme with status 403. The store answered: permission denied. Check that the role exists and binds the ServiceAccount of the server, then try again.",
   );
   for (const line of lines) {
     expect(line).not.toContain(serviceToken);

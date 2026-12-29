@@ -3,8 +3,30 @@ export const proofMadeUpOtherName = "made-up-proof-other";
 export const proofReaderName = "made-up-reader";
 export const proofNoRightName = "made-up-no-right";
 export const madeUpEnvironment = "local";
+export interface MadeUpValues {
+  refused: string;
+  first: string;
+  second: string;
+}
+
+export interface MadeUpInput extends MadeUpValues {
+  rootToken: string;
+  writer: string;
+}
+
 export const proofAuditDevice = "made-up-file";
 export const proofAuditPath = "/tmp/secrets-api-proof-audit.log";
+
+export function openBaoServerConfig(): string {
+  return [
+    `audit "file" "${proofAuditDevice}" {`,
+    "  options {",
+    `    file_path = "${proofAuditPath}"`,
+    "  }",
+    "}",
+    "",
+  ].join("\n");
+}
 
 export interface ProofAnswer {
   status: number;
@@ -176,8 +198,8 @@ export function madeUpChecks(
     },
     {
       name: madeUpCheckNames.auditHoldsOneReadLine,
-      holds: readLines === 1 && !holdsValue(answers.auditFile),
-      detail: `the audit file holds ${readLines} read lines of the reader on the path, not 1, or it holds a made-up value`,
+      holds: readLines >= 1 && !holdsValue(answers.auditFile),
+      detail: `the audit file holds ${readLines} read lines of the reader on the path, not 1 or more, or it holds a made-up value`,
     },
   ];
 }

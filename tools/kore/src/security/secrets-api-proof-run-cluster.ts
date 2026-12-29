@@ -1,89 +1,28 @@
 import type { RunResult, Runner } from "../runtime/index.js";
+import { proofNames } from "./secrets-api-proof.js";
 import { runSecretsApiProof } from "./secrets-api-proof-run.live.js";
+import { ok } from "./secrets-api-proof-run-double.js";
 import {
-  answer,
-  auditText,
-  madeUpWriteAnswer,
-  openBaoAnswer,
-  ok,
-  type Exchange,
-  type MadeUpState,
-} from "./secrets-api-proof-run-double.js";
-import {
-  capturedRootToken,
-  diagnosisAnswer,
   dockerListingAnswer,
   filesDouble,
-  isForegroundDeploymentDelete,
-  isPodNameRead,
-  namespaceAs,
-  notFound,
-  refusalOf,
-  rolloutFailure,
-  type RunScenarioOptions,
 } from "./secrets-api-proof-run-fake-fixtures.js";
+import {
+  kubectlAnswer,
+  type ClusterState,
+  type Scenario,
+} from "./secrets-api-proof-run-kubectl.js";
+
+export type { Scenario };
 
 export const root = "/work/kore";
 export const runId = "0123456789ab";
-
-export interface Scenario extends RunScenarioOptions {
-  namespaceExists?: boolean;
-  namespaceLabelled?: boolean;
-  buildFails?: boolean;
-  leakValue?: boolean;
-  bindingSurvivesDelete?: boolean;
-  podSurvives?: boolean;
-  podStopsOnForeground?: boolean;
-  auditMissing?: boolean;
-}
+export const namespace = proofNames(runId).namespace;
 
 export interface Recorded {
   command: string;
   args: readonly string[];
   cwd?: string | undefined;
   input?: string | undefined;
-}
-
-interface ClusterState {
-  namespace: boolean;
-  namespaceLabelled: boolean;
-  seeded: string;
-  madeUp: MadeUpState;
-  deleted: Set<string>;
-  podRunning: boolean;
-  imported: boolean;
-  rootToken: string;
-}
-
-function serverAnswer(
-  exchange: Exchange,
-  scenario: Scenario,
-  seeded: string,
-): RunResult {
-  const path = new URL(exchange.url).pathname;
-  if (!path.startsWith("/v1/suborgs/proof/secrets")) {
-    return answer(404, {});
-  }
-  const refused = refusalOf(exchange);
-  if (refused !== undefined) {
-    return refused;
-  }
-  if (exchange.method === "DELETE" && path.includes("/kore-api-tokens/")) {
-    return answer(400, {
-      error:
-        "That service name starts with kore-, which the platform reserves for API tokens.",
-    });
-  }
-  if (exchange.method === "PUT") {
-    return answer(409, {
-      error:
-        "The first application value of this environment waits for facts that the record does not show: `restoreDrillPassed`, `snapshotJobRan`, `offBoxCopiesConfirmed`.",
-    });
-  }
-  const secret = { name: "billing/api-key", versions: [1] };
-  return answer(200, {
-    secrets: [scenario.leakValue ? { ...secret, value: seeded } : secret],
-  });
 }
 
 function runnerDouble(
@@ -109,6 +48,9 @@ function runnerDouble(
           code: 1,
         };
       }
+      if (command === "git" && args[0] === "rev-parse") {
+        return ok(`${scenario.shortCommit ?? runId}\n`);
+      }
       if (command === "docker") {
         const listing = dockerListingAnswer(
           args,
@@ -128,120 +70,6 @@ function runnerDouble(
   };
 }
 
-function bindingAnswer(
-  verb: string,
-  name: string,
-  deleted: Set<string>,
-  scenario: Scenario,
-): RunResult {
-  if (verb === "delete") {
-    if (!scenario.bindingSurvivesDelete) {
-      deleted.add(name);
-    }
-    return ok();
-  }
-  return deleted.has(name) ? notFound(`clusterrolebindings "${name}"`) : ok();
-}
-
-function execAnswer(
-  input: string | undefined,
-  scenario: Scenario,
-  state: ClusterState,
-): RunResult {
-  const exchange = JSON.parse(input ?? "{}") as Exchange;
-  if (exchange.url.includes("/v1/suborgs/")) {
-    if (
-      exchange.method === "PUT" &&
-      exchange.url.endsWith("/made-up-proof-value")
-    ) {
-      return refusalOf(exchange) ?? madeUpWriteAnswer(exchange, state.madeUp);
-    }
-    return serverAnswer(exchange, scenario, state.seeded);
-  }
-  const openBao = openBaoAnswer(exchange, state.madeUp);
-  if (openBao !== undefined) {
-    return openBao;
-  }
-  if (exchange.url.includes("/v1/kore-suborgs/metadata/")) {
-    return answer(200, { data: { current_version: 1 } });
-  }
-  if (exchange.url.includes("/v1/kore-suborgs/data/")) {
-    const body = JSON.parse(exchange.body ?? "{}") as {
-      data: { value: string };
-    };
-    state.seeded = body.data.value;
-  }
-  return ok(JSON.stringify({ status: 204, body: "" }));
-}
-
-function namespaceAnswer(verb: string, state: ClusterState): RunResult {
-  if (verb === "get") {
-    return state.namespace
-      ? namespaceAs(state.namespaceLabelled)
-      : notFound(`namespaces "secrets-api-proof"`);
-  }
-  if (verb === "create") {
-    state.namespace = true;
-    state.namespaceLabelled = true;
-  }
-  return ok();
-}
-
-function applyKubectlOverrides(
-  args: readonly string[],
-  input: string | undefined,
-  scenario: Scenario,
-  state: ClusterState,
-): RunResult | undefined {
-  const rootToken = capturedRootToken(args[2] ?? "", input);
-  if (rootToken !== undefined) {
-    state.rootToken = rootToken;
-  }
-  if (isForegroundDeploymentDelete(args) && scenario.podStopsOnForeground) {
-    state.podRunning = false;
-  }
-  const rollout = rolloutFailure(args, scenario.waitFails);
-  if (rollout !== undefined) {
-    return rollout;
-  }
-  return diagnosisAnswer(args, scenario, state.rootToken);
-}
-
-function kubectlAnswer(
-  args: readonly string[],
-  input: string | undefined,
-  scenario: Scenario,
-  state: ClusterState,
-): RunResult {
-  const override = applyKubectlOverrides(args, input, scenario, state);
-  if (override !== undefined) {
-    return override;
-  }
-  const verb = args[2] ?? "";
-  const resource = args[3] ?? "";
-  if (args.includes("cat")) {
-    return auditText(scenario.auditMissing ?? false);
-  }
-  if (args.includes("exec")) {
-    return execAnswer(input, scenario, state);
-  }
-  if (args.includes("logs")) {
-    return ok(
-      "The secrets API listens on port 8080. The flag secrets-api is on.\n",
-    );
-  }
-  if (isPodNameRead(args)) {
-    return ok(state.podRunning ? "pod/secrets-api-0123456789ab\n" : "");
-  }
-  if (resource === "namespace" || input?.includes('"kind":"Namespace"')) {
-    return namespaceAnswer(verb, state);
-  }
-  if (resource === "clusterrolebinding") {
-    return bindingAnswer(verb, args[4] ?? "", state.deleted, scenario);
-  }
-  return ok();
-}
-
 export function clusterDouble(scenario: Scenario = {}) {
   const calls: Recorded[] = [];
   const written = new Map<string, string>();
@@ -249,6 +77,7 @@ export function clusterDouble(scenario: Scenario = {}) {
   const reports: string[] = [];
   const state: ClusterState = {
     namespace: scenario.namespaceExists ?? false,
+    namespaceName: namespace,
     namespaceLabelled: scenario.namespaceExists
       ? (scenario.namespaceLabelled ?? false)
       : false,
@@ -288,6 +117,18 @@ export function run(
     files: double.files,
     report,
     runId,
+  });
+}
+
+export function runWithoutRunId(
+  double: ClusterDouble,
+  report: (line: string) => void = (line) => double.reports.push(line),
+) {
+  return runSecretsApiProof({
+    runner: double.runner,
+    root,
+    files: double.files,
+    report,
   });
 }
 

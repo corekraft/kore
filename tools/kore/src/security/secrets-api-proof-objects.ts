@@ -1,12 +1,18 @@
 import {
   openBaoImage,
   proofPartOfKey,
-  proofPartOfValue,
-  proofSecretPath,
-  proofSuborg,
   type JsonWebKey,
   type ProofNames,
 } from "./secrets-api-proof.js";
+import { openBaoServerConfig } from "./secrets-api-proof-made-up.js";
+
+export { openBaoServerConfig };
+export {
+  openBaoSeedRequest,
+  openBaoSetupRequests,
+  type OpenBaoRequest,
+  type OpenBaoSetupInput,
+} from "./secrets-api-proof-requests.js";
 
 export interface KubernetesObject {
   apiVersion: string;
@@ -23,12 +29,6 @@ export interface ProofObjectsInput {
   rootToken: string;
   jwksDocument: { keys: JsonWebKey[] };
   serveScript: string;
-}
-
-export interface OpenBaoRequest {
-  method: string;
-  path: string;
-  body: unknown;
 }
 
 export const clientScript =
@@ -56,6 +56,8 @@ export const serveScript = [
 
 const rootSecret = "openbao-root";
 const keysConfigMap = "proof-keys";
+export const openBaoConfigName = "openbao-config";
+export const openBaoConfigPath = "/etc/openbao/openbao.hcl";
 
 function deployment(
   namespace: string,
@@ -73,7 +75,7 @@ function deployment(
         metadata: {
           labels: {
             "app.kubernetes.io/name": app,
-            "app.kubernetes.io/part-of": "secrets-api-proof",
+            [proofPartOfKey]: namespace,
           },
         },
         spec: { automountServiceAccountToken: false, ...pod },
@@ -118,6 +120,12 @@ function openBaoObjects(
       type: "Opaque",
       stringData: { "root-token": rootToken },
     },
+    {
+      apiVersion: "v1",
+      kind: "ConfigMap",
+      metadata: { name: openBaoConfigName, namespace },
+      data: { "openbao.hcl": openBaoServerConfig() },
+    },
     deployment(namespace, "openbao", {
       serviceAccountName: "openbao",
       automountServiceAccountToken: true,
@@ -130,6 +138,7 @@ function openBaoObjects(
             "-dev",
             "-dev-root-token-id=$(PROOF_ROOT_TOKEN)",
             "-dev-listen-address=0.0.0.0:8200",
+            `-config=${openBaoConfigPath}`,
           ],
           env: [
             {
@@ -141,7 +150,17 @@ function openBaoObjects(
           ],
           ports: [{ name: "http", containerPort: 8200 }],
           readinessProbe: { tcpSocket: { port: 8200 }, periodSeconds: 2 },
+          volumeMounts: [
+            {
+              name: openBaoConfigName,
+              mountPath: "/etc/openbao",
+              readOnly: true,
+            },
+          ],
         },
+      ],
+      volumes: [
+        { name: openBaoConfigName, configMap: { name: openBaoConfigName } },
       ],
     }),
     service(namespace, "openbao", "openbao", 8200),
@@ -206,76 +225,29 @@ export function proofManifests(
     ...openBaoObjects(names, input.rootToken),
     ...keyObjects(names, input),
     bindingObject(names),
-  ].map(labelled);
+  ].map((object) => labelled(object, names.namespace));
 }
 
 export function namespaceObject(names: ProofNames): KubernetesObject {
-  return labelled({
-    apiVersion: "v1",
-    kind: "Namespace",
-    metadata: { name: names.namespace },
-  });
+  return labelled(
+    {
+      apiVersion: "v1",
+      kind: "Namespace",
+      metadata: { name: names.namespace },
+    },
+    names.namespace,
+  );
 }
 
-function labelled(object: KubernetesObject): KubernetesObject {
+function labelled(
+  object: KubernetesObject,
+  namespace: string,
+): KubernetesObject {
   return {
     ...object,
     metadata: {
       ...object.metadata,
-      labels: { ...object.metadata.labels, [proofPartOfKey]: proofPartOfValue },
+      labels: { ...object.metadata.labels, [proofPartOfKey]: namespace },
     },
-  };
-}
-
-export function openBaoSetupRequests(
-  names: ProofNames,
-  input: { policy: string },
-): OpenBaoRequest[] {
-  const role = `secrets-api-${proofSuborg}`;
-  return [
-    {
-      method: "POST",
-      path: "/v1/sys/mounts/kore-suborgs",
-      body: { type: "kv", options: { version: "2" } },
-    },
-    {
-      method: "POST",
-      path: "/v1/sys/auth/kubernetes",
-      body: { type: "kubernetes" },
-    },
-    {
-      method: "POST",
-      path: "/v1/auth/kubernetes/config",
-      body: { kubernetes_host: "https://kubernetes.default.svc" },
-    },
-    {
-      method: "PUT",
-      path: `/v1/sys/policies/acl/${role}`,
-      body: { policy: input.policy },
-    },
-    {
-      method: "POST",
-      path: `/v1/auth/kubernetes/role/${role}`,
-      body: {
-        bound_service_account_names: ["secrets-api"],
-        bound_service_account_namespaces: [names.namespace],
-        audience: "openbao",
-        token_policies: [role],
-        token_ttl: 60,
-        token_max_ttl: 60,
-        token_no_default_policy: true,
-      },
-    },
-  ];
-}
-
-export function openBaoSeedRequest(
-  value: string,
-  secretPath: string = proofSecretPath,
-): OpenBaoRequest {
-  return {
-    method: "POST",
-    path: `/v1/kore-suborgs/data/${proofSuborg}/${secretPath}`,
-    body: { data: { value } },
   };
 }

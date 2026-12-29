@@ -176,7 +176,7 @@ test("refuses a write and a list while the secrets-api flag is off, before the t
   expect(fake.transport).not.toHaveBeenCalled();
 });
 
-test("a refused write names the path and the status, and its error holds no value", async () => {
+test("a refused write names the path, the status and the store error text, and its error holds no value", async () => {
   const fake = fakeOpenBao({
     status: 500,
     body: `{"errors":["internal error while storing ${value}"]}`,
@@ -186,5 +186,26 @@ test("a refused write names the path and the status, and its error holds no valu
   );
   expect(message).toContain("acme/billing/api-key");
   expect(message).toContain("status 500");
+  expect(message).toContain("internal error while storing [redacted]");
+  expect(message).not.toContain(value);
+});
+
+test("a refused write keeps the error texts of the store, and holds no token and no value", async () => {
+  const fake = fakeOpenBao({
+    status: 403,
+    body: JSON.stringify({
+      errors: [
+        `permission denied for ${acmeToken} while writing ${value}`,
+        "capability denied",
+      ],
+    }),
+  });
+  const message = await failureOf(
+    storeWith(fake.transport).write("acme/billing/api-key", value),
+  );
+  expect(message).toContain("permission denied");
+  expect(message).toContain("capability denied");
+  expect(message).toContain("[redacted]");
+  expect(message).not.toContain(acmeToken);
   expect(message).not.toContain(value);
 });

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import {
   proofContext,
+  proofNamespacePrefix,
   proofNodeContainer,
   type ProofNames,
 } from "./secrets-api-proof.js";
@@ -17,7 +18,7 @@ export interface Leftovers {
 }
 
 const reportFolder = ".kore/report";
-const resultFile = /^secrets-api-proof-.*\.json$/;
+const resultSuffix = ".json";
 const pictureFile = /\.(png|jpe?g|gif|webp|svg)$/i;
 const keyOrTokenText =
   /-----BEGIN [A-Z ]*PRIVATE KEY-----|\beyJ[\w-]+\.[\w-]+\.[\w-]+|\bhvs\.[\w-]+/;
@@ -27,7 +28,9 @@ export function holdsKeyOrToken(text: string): boolean {
 }
 
 export function isKeptRunFile(name: string): boolean {
-  return resultFile.test(name) || pictureFile.test(name);
+  const isResult =
+    name.startsWith(proofNamespacePrefix) && name.endsWith(resultSuffix);
+  return isResult || pictureFile.test(name);
 }
 
 export function refsWithPrefix(listing: string, prefix: string): string[] {
@@ -85,7 +88,7 @@ async function imagesOf(
 async function runFilesOf(root: string, files: ProofFiles): Promise<string[]> {
   const reportPath = join(root, reportFolder);
   const runDirs = (await files.entries(reportPath)).filter(
-    (entry) => entry.directory && entry.name.startsWith("secrets-api-proof-"),
+    (entry) => entry.directory && entry.name.startsWith(proofNamespacePrefix),
   );
   const found: string[] = [];
   for (const runDir of runDirs) {

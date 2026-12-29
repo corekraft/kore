@@ -1,6 +1,9 @@
 import type { Transport } from "./secrets-openbao-store.js";
 import { limitedFetch } from "./secrets-outside-call.js";
-import { SecretsServerFailure } from "./secrets-server-failure.js";
+import {
+  responseErrorDetail,
+  SecretsServerFailure,
+} from "./secrets-server-failure.js";
 
 export interface LoginOptions {
   address: string;
@@ -83,8 +86,9 @@ export function kubernetesLoginFor(
     const jwt = await readToken(options, role);
     const response = await postLogin(options, role, jwt, transport);
     if (!response.ok) {
+      const detail = await responseErrorDetail(response, [jwt]);
       throw new SecretsServerFailure(
-        `OpenBao refused the Kubernetes login as ${role} with status ${response.status}. Check that the role exists and binds the ServiceAccount of the server, then try again.`,
+        `OpenBao refused the Kubernetes login as ${role} with status ${response.status}.${detail} Check that the role exists and binds the ServiceAccount of the server, then try again.`,
         "refused",
       );
     }

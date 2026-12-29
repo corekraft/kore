@@ -2,11 +2,18 @@ import { Script, runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
 import { proofNames } from "./secrets-api-proof.js";
 import {
+  proofAuditDevice,
+  proofAuditPath,
+} from "./secrets-api-proof-made-up.js";
+import {
   brokenBodyScript,
   clientScript,
   healthScript,
   namespaceObject,
+  openBaoConfigName,
+  openBaoConfigPath,
   openBaoSeedRequest,
+  openBaoServerConfig,
   openBaoSetupRequests,
   proofManifests,
   serveScript,
@@ -25,6 +32,7 @@ interface PodSpec {
     env?: unknown[];
     volumeMounts?: unknown[];
   }[];
+  volumes?: unknown[];
 }
 
 function manifest(kind: string, name: string): KubernetesObject {
@@ -51,15 +59,31 @@ test("proofManifests puts the root token in the OpenBao root Secret, and in no o
   expect(JSON.stringify(others)).not.toContain(rootToken);
 });
 
-test("proofManifests runs OpenBao in dev mode, and reads its root token from the Secret", () => {
-  const container = podOf(manifest("Deployment", "openbao")).containers[0]!;
+test("proofManifests runs OpenBao in dev mode with the audit device in its server configuration, and reads its root token from the Secret", () => {
+  const pod = podOf(manifest("Deployment", "openbao"));
+  const container = pod.containers[0]!;
   expect(container.args).toContain("-dev-root-token-id=$(PROOF_ROOT_TOKEN)");
+  expect(container.args).toContain(`-config=${openBaoConfigPath}`);
   expect(container.env).toEqual([
     {
       name: "PROOF_ROOT_TOKEN",
       valueFrom: { secretKeyRef: { name: "openbao-root", key: "root-token" } },
     },
   ]);
+  expect(container.volumeMounts).toEqual([
+    { name: openBaoConfigName, mountPath: "/etc/openbao", readOnly: true },
+  ]);
+  expect(pod.volumes).toEqual([
+    { name: openBaoConfigName, configMap: { name: openBaoConfigName } },
+  ]);
+  const config = manifest("ConfigMap", openBaoConfigName);
+  expect(config.data).toEqual({ "openbao.hcl": openBaoServerConfig() });
+});
+
+test("the OpenBao server configuration declares the made-up-file audit device at its file path", () => {
+  const config = openBaoServerConfig();
+  expect(config).toContain(`audit "file" "${proofAuditDevice}" {`);
+  expect(config).toContain(`file_path = "${proofAuditPath}"`);
 });
 
 test("proofManifests keeps the service account token off the proof client, and allows it for OpenBao", () => {
@@ -95,25 +119,25 @@ test("proofManifests binds the OpenBao service account to token review in the pr
   ]);
 });
 
-test("proofManifests labels every object the proof makes, so a stopped run's objects can be found", () => {
-  const label = { "app.kubernetes.io/part-of": "secrets-api-proof" };
+test("proofManifests labels every object the proof makes with its namespace, so a stopped run's objects can be found without touching an earlier namespace", () => {
+  const label = { "app.kubernetes.io/part-of": names.namespace };
   for (const object of proofManifests(names, input)) {
     expect(object.metadata.labels, object.kind).toMatchObject(label);
   }
 });
 
-test("namespaceObject makes the proof namespace with the proof's label, so the namespace is never there unlabelled", () => {
+test("namespaceObject makes the proof namespace with the label of that namespace, so the namespace is never there unlabelled", () => {
   expect(namespaceObject(names)).toEqual({
     apiVersion: "v1",
     kind: "Namespace",
     metadata: {
       name: names.namespace,
-      labels: { "app.kubernetes.io/part-of": "secrets-api-proof" },
+      labels: { "app.kubernetes.io/part-of": names.namespace },
     },
   });
 });
 
-test("openBaoSetupRequests mounts a KV version 2 store and enables Kubernetes login, in that order", () => {
+test("openBaoSetupRequests mounts a KV version 2 store and enables Kubernetes login, in that order, with no audit device call", () => {
   const requests = openBaoSetupRequests(names, { policy: "proof-policy" });
   expect(requests[0]).toEqual({
     method: "POST",
@@ -121,6 +145,9 @@ test("openBaoSetupRequests mounts a KV version 2 store and enables Kubernetes lo
     body: { type: "kv", options: { version: "2" } },
   });
   expect(requests[1]?.path).toBe("/v1/sys/auth/kubernetes");
+  expect(requests.map((request) => request.path)).not.toContainEqual(
+    expect.stringContaining("/sys/audit/"),
+  );
 });
 
 test("openBaoSetupRequests writes the policy, and a role that only the API's service account in the proof namespace can use", () => {

@@ -179,7 +179,7 @@ test("a value never reaches a log line, on a write that succeeds or one that fai
   }
 });
 
-test("a token of the wrong suborg is refused with an error that holds no value", async () => {
+test("a token of the wrong suborg is refused with the error text of the store and an error that holds no value", async () => {
   const fake = fakeOpenBao();
   const message = await failureOf(
     storeWith(fake.transport, () => "token-wrong").write(
@@ -189,6 +189,7 @@ test("a token of the wrong suborg is refused with an error that holds no value",
   );
   expect(message).toContain("status 403");
   expect(message).toContain("capability");
+  expect(message).toContain("permission denied");
   expect(message).not.toContain(value);
 });
 

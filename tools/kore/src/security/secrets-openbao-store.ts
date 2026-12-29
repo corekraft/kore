@@ -40,14 +40,19 @@ export function openBaoSecretStore(
   const transport: Transport =
     options.transport ?? ((input, init) => limitedFetch(input, init));
 
-  const send: Send = sendTo(options, base, mount, transport);
+  const issued = { token: "" };
+  const send: Send = sendTo(options, base, mount, transport, (token) => {
+    issued.token = token;
+  });
+  const secrets = (value?: string): readonly string[] =>
+    value === undefined ? [issued.token] : [issued.token, value];
 
   return {
     async write(path, value) {
       guardPath(options, path);
       const response = await send("POST", "data", path, { data: { value } });
       if (!response.ok) {
-        throw refusal("write", path, response.status, mount);
+        throw await refusal(response, "write", path, mount, secrets(value));
       }
       const { data } = await readJson<{ data: { version: number } }>(response);
       return { version: data.version };
@@ -56,10 +61,10 @@ export function openBaoSecretStore(
       checkFlag(options.flagOn);
       checkSuborg(suborg);
       checkScope(options.suborg, suborg);
-      const all = await walk(send, mount, suborg, "");
+      const all = await walk(send, mount, suborg, "", () => secrets());
       return all.filter((s) => !isReservedName(s.name.split("/")[0] ?? ""));
     },
-    ...tokenStoreMethods(options, send, mount),
+    ...tokenStoreMethods(options, send, mount, secrets),
     async currentVersion(path) {
       guardPath(options, path);
       const response = await send("GET", "metadata", path);
@@ -67,7 +72,7 @@ export function openBaoSecretStore(
         return undefined;
       }
       if (!response.ok) {
-        throw refusal("read", path, response.status, mount);
+        throw await refusal(response, "read", path, mount, secrets());
       }
       const { data } = await readJson<{
         data: { current_version: number };
@@ -78,7 +83,7 @@ export function openBaoSecretStore(
       guardPath(options, path);
       const response = await send("DELETE", "metadata", path);
       if (!response.ok) {
-        throw refusal("delete", path, response.status, mount);
+        throw await refusal(response, "delete", path, mount, secrets());
       }
     },
   };

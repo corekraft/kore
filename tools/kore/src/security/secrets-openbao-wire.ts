@@ -4,6 +4,7 @@ import type {
   Transport,
 } from "./secrets-openbao-store.js";
 import {
+  responseErrorDetail,
   SecretsServerFailure,
   type FailureCause,
 } from "./secrets-server-failure.js";
@@ -34,6 +35,7 @@ export function sendTo(
   base: string,
   mount: string,
   transport: Transport,
+  onToken?: (token: string) => void,
 ): Send {
   return async (method, route, key, body, query = "") => {
     const token = await Promise.resolve(options.token()).catch(
@@ -41,6 +43,7 @@ export function sendTo(
         throw new SecretsServerFailure(noTokenMessage, tokenCauseOf(error));
       },
     );
+    onToken?.(token);
     const url = `${base}/v1/${mount}/${route}/${key.split("/").map(encodeURIComponent).join("/")}${query}`;
     const init: RequestInit = {
       method,
@@ -65,16 +68,19 @@ export async function walk(
   mount: string,
   folder: string,
   prefix: string,
+  secrets: () => readonly string[] = () => [],
 ): Promise<SecretSummary[]> {
   const found: SecretSummary[] = [];
-  for (const key of await keysOf(send, mount, folder)) {
+  for (const key of await keysOf(send, mount, folder, secrets)) {
     if (key.endsWith("/")) {
       const child = `${folder}/${key.slice(0, -1)}`;
-      found.push(...(await walk(send, mount, child, `${prefix}${key}`)));
+      found.push(
+        ...(await walk(send, mount, child, `${prefix}${key}`, secrets)),
+      );
     } else {
       found.push({
         name: `${prefix}${key}`,
-        versions: await versionsOf(send, mount, `${folder}/${key}`),
+        versions: await versionsOf(send, mount, `${folder}/${key}`, secrets),
       });
     }
   }
@@ -85,6 +91,7 @@ async function keysOf(
   send: Send,
   mount: string,
   folder: string,
+  secrets: () => readonly string[],
 ): Promise<string[]> {
   const response = await send(
     "GET",
@@ -97,7 +104,7 @@ async function keysOf(
     return [];
   }
   if (!response.ok) {
-    throw refusal("list", folder, response.status, mount);
+    throw await refusal(response, "list", folder, mount, secrets());
   }
   const { data } = await readJson<{ data: { keys: string[] } }>(response);
   return data.keys;
@@ -107,10 +114,11 @@ async function versionsOf(
   send: Send,
   mount: string,
   key: string,
+  secrets: () => readonly string[],
 ): Promise<number[]> {
   const response = await send("GET", "metadata", key);
   if (!response.ok) {
-    throw refusal("read", key, response.status, mount);
+    throw await refusal(response, "read", key, mount, secrets());
   }
   const { data } = await readJson<{
     data: { versions: Record<string, unknown> };
@@ -167,14 +175,16 @@ export function checkScope(scope: string | undefined, target: string): void {
   }
 }
 
-export function refusal(
+export async function refusal(
+  response: Response,
   action: string,
   path: string,
-  status: number,
   mount: string,
-): Error {
+  secrets: readonly string[] = [],
+): Promise<SecretsServerFailure> {
+  const detail = await responseErrorDetail(response, secrets);
   return new SecretsServerFailure(
-    `OpenBao refused the ${action} of ${path} with status ${status}. Check that the token holds the capability for ${path} under the ${mount} mount, then try again.`,
+    `OpenBao refused the ${action} of ${path} with status ${response.status}.${detail} Check that the token holds the capability for ${path} under the ${mount} mount, then try again.`,
     "refused",
   );
 }

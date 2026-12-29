@@ -3,9 +3,7 @@ import {
   proofAudience,
   proofContext,
   proofIssuer,
-  proofNamespace,
   proofOtherGroup,
-  proofReservedPath,
   proofSecretName,
   proofService,
   proofSuborg,
@@ -21,14 +19,9 @@ import {
   reportDeploymentDiagnosis,
   type ProofState,
 } from "./secrets-api-proof-diagnose.live.js";
-
-export { buildImage };
-export type { ProofState };
 import { breakBodyAndList } from "./secrets-api-proof-broken.live.js";
 import {
   namespaceObject,
-  openBaoSeedRequest,
-  openBaoSetupRequests,
   proofManifests,
   serveScript,
 } from "./secrets-api-proof-objects.js";
@@ -47,6 +40,13 @@ import {
   askMadeUp,
   type MadeUpValues,
 } from "./secrets-api-proof-made-up.live.js";
+
+export { buildImage };
+export type { ProofState };
+export {
+  configureOpenBao,
+  configureOpenBaoWith,
+} from "./secrets-api-proof-configure.live.js";
 
 export interface ServerInstall {
   files: ProofFiles;
@@ -122,36 +122,6 @@ export async function provision(
   }
 }
 
-export async function configureOpenBao(
-  cluster: ProofCluster,
-  names: ProofNames,
-  rootToken: string,
-  seeded: string,
-  policy: string,
-): Promise<void> {
-  const requests = [
-    ...openBaoSetupRequests(names, { policy }),
-    openBaoSeedRequest(seeded),
-    openBaoSeedRequest(seeded, proofReservedPath),
-  ];
-  for (const request of requests) {
-    const answer = await cluster.inPod({
-      url: names.openBaoAddress + request.path,
-      method: request.method,
-      headers: {
-        "X-Vault-Token": rootToken,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(request.body),
-    });
-    if (answer.status < 200 || answer.status > 299) {
-      throw new Error(
-        `OpenBao answered ${answer.status} to ${request.method} ${request.path}. Check its logs with kubectl --context ${proofContext} -n ${names.namespace} logs deployment/openbao, then run the proof again.`,
-      );
-    }
-  }
-}
-
 export async function installServer(
   cluster: ProofCluster,
   names: ProofNames,
@@ -168,7 +138,7 @@ export async function installServer(
     "secrets-api",
     join(install.root, "apps/secrets-api/charts/workload"),
     "--namespace",
-    proofNamespace,
+    names.namespace,
     "--kube-context",
     proofContext,
     "--values",
@@ -187,7 +157,7 @@ export async function installServer(
     install.report ?? (() => {}),
     install.values,
   );
-  const state = await cluster.serverState(install.values);
+  const state = await cluster.serverState(install.values, names.namespace);
   expectOk(
     {
       code: result.code,
@@ -201,16 +171,21 @@ export async function installServer(
 
 function serverCall(cluster: ProofCluster, names: ProofNames): ProofCall {
   return (method, path, bearer, body, ifMatch) =>
-    cluster.inPod({
-      url: names.serverAddress + path,
-      method,
-      headers: {
-        ...(bearer === undefined ? {} : { Authorization: `Bearer ${bearer}` }),
-        ...(ifMatch === undefined ? {} : { "If-Match": ifMatch }),
-        "Content-Type": "application/json",
+    cluster.inPod(
+      {
+        url: names.serverAddress + path,
+        method,
+        headers: {
+          ...(bearer === undefined
+            ? {}
+            : { Authorization: `Bearer ${bearer}` }),
+          ...(ifMatch === undefined ? {} : { "If-Match": ifMatch }),
+          "Content-Type": "application/json",
+        },
+        body: body === undefined ? null : JSON.stringify(body),
       },
-      body: body === undefined ? null : JSON.stringify(body),
-    });
+      names.namespace,
+    );
 }
 
 async function serverLogs(

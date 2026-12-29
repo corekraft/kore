@@ -3,7 +3,10 @@ import {
   failureCauseOf,
   failureCauses,
   failureDetail,
+  openBaoErrorTexts,
+  redactStoreErrorText,
   SecretsServerFailure,
+  storeErrorDetail,
 } from "./secrets-server-failure.js";
 
 test("the failure causes are the five words, in this order", () => {
@@ -54,4 +57,40 @@ test("failureCauseOf gives the cause of a SecretsServerFailure", () => {
 test("failureCauseOf gives other for any error that is not a SecretsServerFailure, and for any value", () => {
   expect(failureCauseOf(new Error("plain"))).toBe("other");
   expect(failureCauseOf("boom")).toBe("other");
+});
+
+test("openBaoErrorTexts reads the error strings of the store answer, and none when the answer is not JSON", () => {
+  expect(
+    openBaoErrorTexts(JSON.stringify({ errors: ["denied", 7, "closed"] })),
+  ).toEqual(["denied", "closed"]);
+  expect(openBaoErrorTexts("not json")).toEqual([]);
+  expect(openBaoErrorTexts(JSON.stringify({ errors: "denied" }))).toEqual([]);
+});
+
+test("redactStoreErrorText replaces each secret, its token and its JWT with a fixed mark", () => {
+  const value = "value-under-test-9a3c";
+  const token = "token-under-test-7b21";
+  const jwt = ["eyJhbGciOiJSUzI1NiJ9", "eyJzdWIiOiJwcm9vZiJ9", "c2ln"].join(
+    ".",
+  );
+  const text = redactStoreErrorText(
+    `denied ${token} and ${value} with ${jwt}`,
+    [token, value, ""],
+  );
+  expect(text).toContain("denied");
+  expect(text).not.toContain(token);
+  expect(text).not.toContain(value);
+  expect(text).not.toContain(jwt);
+  expect(text.match(/\[redacted\]/g)?.length).toBe(3);
+});
+
+test("storeErrorDetail gives the store error texts with no token and no value, and nothing for an answer without errors", () => {
+  const detail = storeErrorDetail(
+    JSON.stringify({ errors: ["denied with token-value and secret-value"] }),
+    ["token-value", "secret-value"],
+  );
+  expect(detail).toContain("denied with");
+  expect(detail).not.toContain("token-value");
+  expect(detail).not.toContain("secret-value");
+  expect(storeErrorDetail(JSON.stringify({ data: {} }), [])).toBe("");
 });

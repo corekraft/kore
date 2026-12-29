@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vitest";
 import type { RunResult, Runner } from "../runtime/index.js";
 import type { ProofFiles } from "./secrets-api-proof-cluster.live.js";
-import { openBaoImage } from "./secrets-api-proof.js";
+import { openBaoImage, proofNames } from "./secrets-api-proof.js";
 import { runSecretsApiProof } from "./secrets-api-proof-run.live.js";
 
 const root = "/work/kore";
 const runId = "0123456789ab";
+const namespace = proofNames(runId).namespace;
 
 function ok(): RunResult {
   return { stdout: "", stderr: "", code: 0 };
@@ -38,8 +39,7 @@ function raceDouble() {
         unlabelledNamespace = true;
         return {
           stdout: "",
-          stderr:
-            'Error from server (AlreadyExists): namespaces "secrets-api-proof" already exists',
+          stderr: `Error from server (AlreadyExists): namespaces "${namespace}" already exists`,
           code: 1,
         };
       }
@@ -47,15 +47,14 @@ function raceDouble() {
         return unlabelledNamespace
           ? {
               stdout: JSON.stringify({
-                metadata: { name: "secrets-api-proof", labels: {} },
+                metadata: { name: namespace, labels: {} },
               }),
               stderr: "",
               code: 0,
             }
           : {
               stdout: "",
-              stderr:
-                'Error from server (NotFound): namespaces "secrets-api-proof" not found',
+              stderr: `Error from server (NotFound): namespaces "${namespace}" not found`,
               code: 1,
             };
       }
@@ -92,7 +91,7 @@ describe("the cleanup of the secrets API proof, when a namespace without the pro
         report: () => {},
         runId,
       }),
-    ).rejects.toThrow(/create the namespace secrets-api-proof/);
+    ).rejects.toThrow(new RegExp(`create the namespace ${namespace}`));
     expect(
       double.calls.filter((line) => line.includes("delete namespace")),
     ).toEqual([]);

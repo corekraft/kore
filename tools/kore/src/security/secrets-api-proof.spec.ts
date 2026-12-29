@@ -50,8 +50,14 @@ function verifierFor(signingKeys: readonly unknown[]) {
 }
 
 describe("the proof names of a run", () => {
-  test("names the role binding with the run id", () => {
-    expect(proofNames(runId).binding).toContain(runId);
+  test("puts the run id in its namespace, addresses and role binding", () => {
+    const names = proofNames(runId);
+    expect(names.namespace).toBe(`secrets-api-proof-${runId}`);
+    expect(names.binding).toBe(`secrets-api-proof-${runId}-openbao-review`);
+    expect(names.openBaoAddress).toBe(
+      `http://openbao.secrets-api-proof-${runId}.svc.cluster.local:8200`,
+    );
+    expect(names.serverAddress).toContain(names.namespace);
   });
 
   test("refuses a run id that is not twelve lowercase hex digits", () => {
@@ -129,7 +135,8 @@ describe("the signed tokens of the proof", () => {
 });
 
 describe("the throwaway objects of the proof", () => {
-  const manifests = proofManifests(proofNames(runId), {
+  const names = proofNames(runId);
+  const manifests = proofManifests(names, {
     rootToken: "made-up-root-token-0123456789ab",
     jwksDocument: keys.jwks,
     serveScript: "module.exports = {};",
@@ -149,7 +156,7 @@ describe("the throwaway objects of the proof", () => {
       {
         kind: "ServiceAccount",
         name: "openbao",
-        namespace: "secrets-api-proof",
+        namespace: names.namespace,
       },
     ]);
   });
@@ -176,7 +183,7 @@ describe("the OpenBao setup of the proof", () => {
     );
     expect(role?.body).toMatchObject({
       bound_service_account_names: ["secrets-api"],
-      bound_service_account_namespaces: ["secrets-api-proof"],
+      bound_service_account_namespaces: ["secrets-api-proof-0123456789ab"],
       audience: "openbao",
       token_policies: ["secrets-api-proof"],
       token_no_default_policy: true,

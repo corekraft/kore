@@ -13,13 +13,14 @@ import {
   renderSuborgPolicy,
   reportMadeUp,
   proofSuborg,
-  type ProofCheck,
   type ProofNames,
 } from "./secrets-api-proof.js";
 import {
   ProofCluster,
   expectOk,
+  shortCommitOf,
   type ProofFiles,
+  type ProofRunResult,
 } from "./secrets-api-proof-cluster.live.js";
 import { preflight } from "./secrets-api-proof-preflight.live.js";
 import {
@@ -32,6 +33,8 @@ import {
 } from "./secrets-api-proof-steps.live.js";
 import { waitForOpenBao } from "./secrets-api-proof-wait.live.js";
 
+export type { ProofRunResult };
+
 export interface ProofRunOptions {
   runner: Runner;
   root: string;
@@ -39,12 +42,6 @@ export interface ProofRunOptions {
   report: (line: string) => void;
   runId?: string;
   signal?: AbortSignal;
-}
-
-export interface ProofRunResult {
-  runId: string;
-  ok: boolean;
-  checks: ProofCheck[];
 }
 
 const madeUp = (label: string): string =>
@@ -265,13 +262,14 @@ async function teardown(
 export async function runSecretsApiProof(
   options: ProofRunOptions,
 ): Promise<ProofRunResult> {
-  const names = proofNames(options.runId ?? randomBytes(6).toString("hex"));
+  const cluster = new ProofCluster(options.runner, options.signal);
+  const runId = options.runId ?? (await shortCommitOf(cluster, options.root));
+  const names = proofNames(runId);
   const runDir = join(
     options.root,
     ".kore/report",
     `secrets-api-proof-${names.runId}`,
   );
-  const cluster = new ProofCluster(options.runner, options.signal);
   const state: ProofState = {
     namespace: false,
     binding: false,

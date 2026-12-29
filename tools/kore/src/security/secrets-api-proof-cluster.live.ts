@@ -1,7 +1,7 @@
 import { CommandError, type RunResult, type Runner } from "../runtime/index.js";
 import {
   proofContext,
-  proofNamespace,
+  type ProofCheck,
   type ServerAnswer,
 } from "./secrets-api-proof.js";
 import { brokenBodyScript, clientScript } from "./secrets-api-proof-objects.js";
@@ -34,6 +34,12 @@ export interface BrokenBodyRequest {
   partialBody: string;
 }
 
+export interface ProofRunResult {
+  runId: string;
+  ok: boolean;
+  checks: ProofCheck[];
+}
+
 export function restartsOfServer(podLines: string): number {
   return podLines
     .split("\n")
@@ -61,11 +67,25 @@ export function expectOk(
   return result.stdout;
 }
 
-export function parseAnswer(stdout: string): ServerAnswer {
+export async function shortCommitOf(
+  cluster: ProofCluster,
+  root: string,
+): Promise<string> {
+  const result = await cluster.run("git", ["rev-parse", "--short=12", "HEAD"], {
+    cwd: root,
+  });
+  return expectOk(
+    result,
+    "read the short commit of the repository",
+    `Run git rev-parse --short=12 HEAD in ${root}, fix the cause above, then run the proof again.`,
+  ).trim();
+}
+
+export function parseAnswer(stdout: string, namespace: string): ServerAnswer {
   const parsed = JSON.parse(stdout) as { status?: unknown; body?: unknown };
   if (typeof parsed.status !== "number" || typeof parsed.body !== "string") {
     throw new Error(
-      `The proof client answered with no status and body. Check its logs with kubectl --context ${proofContext} -n ${proofNamespace} logs deployment/proof-client, then run the proof again.`,
+      `The proof client answered with no status and body. Check its logs with kubectl --context ${proofContext} -n ${namespace} logs deployment/proof-client, then run the proof again.`,
     );
   }
   return { status: parsed.status, body: parsed.body };
@@ -105,13 +125,13 @@ export class ProofCluster {
     );
   }
 
-  async inPod(request: InPodRequest): Promise<ServerAnswer> {
+  async inPod(request: InPodRequest, namespace: string): Promise<ServerAnswer> {
     const result = await this.kubectl(
       [
         "exec",
         "-i",
         "-n",
-        proofNamespace,
+        namespace,
         "deployment/proof-client",
         "--",
         "/nodejs/bin/node",
@@ -124,19 +144,23 @@ export class ProofCluster {
       expectOk(
         result,
         `the call ${request.method} ${request.url} from the proof client`,
-        `Check the proof client with kubectl --context ${proofContext} -n ${proofNamespace} get pods, then run the proof again.`,
+        `Check the proof client with kubectl --context ${proofContext} -n ${namespace} get pods, then run the proof again.`,
       ),
+      namespace,
     );
   }
 
-  async breakBodyInPod(request: BrokenBodyRequest): Promise<void> {
+  async breakBodyInPod(
+    request: BrokenBodyRequest,
+    namespace: string,
+  ): Promise<void> {
     expectOk(
       await this.kubectl(
         [
           "exec",
           "-i",
           "-n",
-          proofNamespace,
+          namespace,
           "deployment/proof-client",
           "--",
           "/nodejs/bin/node",
@@ -146,30 +170,33 @@ export class ProofCluster {
         JSON.stringify(request),
       ),
       `the broken body of ${request.method} ${request.url} from the proof client`,
-      `Check the proof client with kubectl --context ${proofContext} -n ${proofNamespace} get pods, then run the proof again.`,
+      `Check the proof client with kubectl --context ${proofContext} -n ${namespace} get pods, then run the proof again.`,
     );
   }
 
-  async serverRestarts(): Promise<number> {
+  async serverRestarts(namespace: string): Promise<number> {
     const pods = expectOk(
       await this.kubectl([
         "-n",
-        proofNamespace,
+        namespace,
         "get",
         "pods",
         "-o",
         'jsonpath={range .items[*]}{.metadata.name} {.status.containerStatuses[0].restartCount}{"\\n"}{end}',
       ]),
-      `read the restart count of the server pod in ${proofNamespace}`,
-      `Check the server pod with kubectl --context ${proofContext} -n ${proofNamespace} get pods, then run the proof again.`,
+      `read the restart count of the server pod in ${namespace}`,
+      `Check the server pod with kubectl --context ${proofContext} -n ${namespace} get pods, then run the proof again.`,
     );
     return restartsOfServer(pods);
   }
 
-  async serverState(values: readonly string[]): Promise<string> {
+  async serverState(
+    values: readonly string[],
+    namespace: string,
+  ): Promise<string> {
     const pods = await this.kubectl([
       "-n",
-      proofNamespace,
+      namespace,
       "get",
       "pods",
       "-o",
@@ -177,7 +204,7 @@ export class ProofCluster {
     ]);
     const logs = await this.kubectl([
       "-n",
-      proofNamespace,
+      namespace,
       "logs",
       "deployment/secrets-api",
       "--tail=40",

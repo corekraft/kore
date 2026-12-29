@@ -8,6 +8,7 @@ import {
   type ServerAnswer,
 } from "./secrets-api-proof.js";
 import type { ProofCluster } from "./secrets-api-proof-cluster.live.js";
+import { openBaoFailure } from "./secrets-api-proof-store.js";
 
 export type ProofCall = (
   method: string,
@@ -41,6 +42,7 @@ export async function askWriteGate(
     names,
     rootToken,
     proofSecretPath,
+    [value],
   );
   const writeGate = await call("PUT", secret, writer, { value });
   const writeGateVersionAfter = await readVersion(
@@ -48,6 +50,7 @@ export async function askWriteGate(
     names,
     rootToken,
     proofSecretPath,
+    [value],
   );
   return { writeGate, writeGateVersionBefore, writeGateVersionAfter };
 }
@@ -82,13 +85,23 @@ export async function readVersion(
   names: ProofNames,
   rootToken: string,
   secretPath: string,
+  secrets: readonly string[] = [],
 ): Promise<number | undefined> {
-  const answer = await cluster.inPod({
-    url: `${names.openBaoAddress}/v1/kore-suborgs/metadata/${proofSuborg}/${secretPath}`,
-    method: "GET",
-    headers: { "X-Vault-Token": rootToken },
-    body: null,
-  });
+  const path = `/v1/kore-suborgs/metadata/${proofSuborg}/${secretPath}`;
+  const answer = await cluster.inPod(
+    {
+      url: `${names.openBaoAddress}${path}`,
+      method: "GET",
+      headers: { "X-Vault-Token": rootToken },
+      body: null,
+    },
+    names.namespace,
+  );
+  if (answer.status < 200 || answer.status > 299) {
+    throw new Error(
+      openBaoFailure(names, "GET", path, answer, [rootToken, ...secrets]),
+    );
+  }
   const parsed = JSON.parse(answer.body) as {
     data?: { current_version?: unknown };
   };

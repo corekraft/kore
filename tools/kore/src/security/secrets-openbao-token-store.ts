@@ -42,6 +42,7 @@ export function tokenStoreMethods(
   options: { flagOn: () => boolean; suborg?: string },
   send: Send,
   mount: string,
+  secrets: (value?: string) => readonly string[] = () => [],
 ): TokenStore {
   return {
     async writeToken(suborg, name, value, requestId, expectedVersion) {
@@ -50,20 +51,33 @@ export function tokenStoreMethods(
       checkScope(options.suborg, suborg);
       checkTokenName(name);
       const write = { value, requestId, expectedVersion };
-      return putToken(send, mount, `${suborg}/${TOKEN_SERVICE}/${name}`, write);
+      return putToken(
+        send,
+        mount,
+        `${suborg}/${TOKEN_SERVICE}/${name}`,
+        write,
+        secrets,
+      );
     },
     async readTokenKeys(suborg, name) {
       checkFlag(options.flagOn);
       checkSuborg(suborg);
       checkScope(options.suborg, suborg);
       checkTokenName(name);
-      return readKeys(send, mount, `${suborg}/${TOKEN_SERVICE}/${name}`);
+      return readKeys(
+        send,
+        mount,
+        `${suborg}/${TOKEN_SERVICE}/${name}`,
+        secrets,
+      );
     },
     async listTokens(suborg) {
       checkFlag(options.flagOn);
       checkSuborg(suborg);
       checkScope(options.suborg, suborg);
-      return walk(send, mount, `${suborg}/${TOKEN_SERVICE}`, "");
+      return walk(send, mount, `${suborg}/${TOKEN_SERVICE}`, "", () =>
+        secrets(),
+      );
     },
   };
 }
@@ -73,6 +87,7 @@ async function putToken(
   mount: string,
   path: string,
   write: { value: string; requestId: string; expectedVersion: number },
+  secrets: (value?: string) => readonly string[],
 ): Promise<{ version: number }> {
   checkRequestId(write.requestId);
   checkExpectedVersion(write.expectedVersion);
@@ -84,7 +99,7 @@ async function putToken(
     if (await isCheckAndSetRefusal(response)) {
       throw new CheckAndSetRefused();
     }
-    throw refusal("write", path, response.status, mount);
+    throw await refusal(response, "write", path, mount, secrets(write.value));
   }
   const version = (
     await readJson<{ data?: { version?: unknown } } | null>(response)
@@ -109,13 +124,14 @@ async function readKeys(
   send: Send,
   mount: string,
   path: string,
+  secrets: (value?: string) => readonly string[],
 ): Promise<TokenKeys | undefined> {
   const response = await send("GET", "subkeys", path);
   if (response.status === 404) {
     return undefined;
   }
   if (!response.ok) {
-    throw refusal("read", path, response.status, mount);
+    throw await refusal(response, "read", path, mount, secrets());
   }
   const { data } = await readJson<{
     data: { metadata?: { version?: number }; subkeys: Record<string, unknown> };

@@ -12,6 +12,7 @@ import { proofNames } from "./secrets-api-proof.js";
 const names = proofNames("0123456789ab");
 const oldRun = "aaaa0001";
 const oldFolder = `secrets-api-proof-${oldRun}`;
+const oldNamespace = "secrets-api-proof";
 const privateKey = ["-----BEGIN", "PRIVATE", "KEY-----"].join(" ");
 const token = ["hvs", "made", "up"].join(".");
 
@@ -65,6 +66,20 @@ describe("a second run clears what a stopped run left, under the live lock", () 
       preflight(new ProofCluster(fake.runner), names, fake.clean),
     ).resolves.toBeUndefined();
     expect(deletesOf(fake.calls)).toEqual([]);
+  });
+
+  test("passes when only the old fixed namespace stands, and deletes nothing there", async () => {
+    const fake = fakeCluster({ oldNamespace: "labelled" });
+    await expect(
+      preflight(new ProofCluster(fake.runner), names, fake.clean),
+    ).resolves.toBeUndefined();
+    expect(deletesOf(fake.calls)).toEqual([]);
+    expect(
+      fake.calls.some(
+        (line) =>
+          line.includes(oldNamespace) && !line.includes(names.namespace),
+      ),
+    ).toBe(false);
   });
 
   test("removes a labelled cluster role binding that a stopped run left without its namespace", async () => {

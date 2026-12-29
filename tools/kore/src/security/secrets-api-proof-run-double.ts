@@ -46,10 +46,12 @@ export function openBaoAnswer(
   state: MadeUpState,
 ): RunResult | undefined {
   const token = exchange.headers?.["X-Vault-Token"] ?? "";
-  if (
-    exchange.url.includes("/v1/sys/audit/") ||
-    exchange.url.includes("/v1/sys/policies/acl/")
-  ) {
+  if (exchange.url.includes("/v1/sys/audit/")) {
+    return answer(400, {
+      errors: ["OpenBao does not enable an audit device through the API"],
+    });
+  }
+  if (exchange.url.includes("/v1/sys/policies/acl/")) {
     return ok(JSON.stringify({ status: 204, body: "" }));
   }
   if (exchange.url.includes("/v1/auth/token/create")) {

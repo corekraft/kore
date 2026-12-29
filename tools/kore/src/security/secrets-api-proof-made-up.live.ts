@@ -1,6 +1,5 @@
 import {
   proofContext,
-  proofNamespace,
   proofService,
   proofSuborg,
   type ProofNames,
@@ -8,31 +7,24 @@ import {
 } from "./secrets-api-proof.js";
 import {
   openBaoKvPath,
-  proofAuditDevice,
   proofAuditPath,
   proofMadeUpName,
   proofMadeUpOtherName,
   proofNoRightName,
   proofReaderName,
   type MadeUpAnswers,
+  type MadeUpInput,
+  type MadeUpValues,
   type ReaderAnswer,
 } from "./secrets-api-proof-made-up.js";
+
+export type { MadeUpInput, MadeUpValues };
 import {
   expectOk,
   type ProofCluster,
 } from "./secrets-api-proof-cluster.live.js";
 import { readVersion } from "./secrets-api-proof-reserved.live.js";
-
-export interface MadeUpValues {
-  refused: string;
-  first: string;
-  second: string;
-}
-
-export interface MadeUpInput extends MadeUpValues {
-  rootToken: string;
-  writer: string;
-}
+import { openBaoFailure, openBaoLogsNext } from "./secrets-api-proof-store.js";
 
 interface OpenBaoCall {
   token: string;
@@ -50,64 +42,74 @@ const otherPath = openBaoKvPath(
 );
 const secretRoute = `/v1/suborgs/${proofSuborg}/secrets/${proofService}/${proofMadeUpName}`;
 
-function openBaoHelp(names: ProofNames): string {
-  return `Check its logs with kubectl --context ${proofContext} -n ${names.namespace} logs deployment/openbao, then run the proof again.`;
-}
-
 function openBao(
   cluster: ProofCluster,
   names: ProofNames,
   call: OpenBaoCall,
 ): Promise<ServerAnswer> {
-  return cluster.inPod({
-    url: `${names.openBaoAddress}/v1/${call.path}`,
-    method: call.method,
-    headers: {
-      "X-Vault-Token": call.token,
-      "Content-Type": "application/json",
+  return cluster.inPod(
+    {
+      url: `${names.openBaoAddress}/v1/${call.path}`,
+      method: call.method,
+      headers: {
+        "X-Vault-Token": call.token,
+        "Content-Type": "application/json",
+      },
+      body: call.body === undefined ? null : JSON.stringify(call.body),
     },
-    body: call.body === undefined ? null : JSON.stringify(call.body),
-  });
+    names.namespace,
+  );
 }
 
 async function requireOpenBao(
   cluster: ProofCluster,
   names: ProofNames,
   call: OpenBaoCall,
+  secrets: readonly string[],
 ): Promise<ServerAnswer> {
   const answer = await openBao(cluster, names, call);
   if (answer.status < 200 || answer.status > 299) {
     throw new Error(
-      `OpenBao answered ${answer.status} to ${call.method} ${call.path}. ${openBaoHelp(names)}`,
+      openBaoFailure(names, call.method, call.path, answer, secrets),
     );
   }
   return answer;
 }
 
+interface MintTokenInput {
+  rootToken: string;
+  policies: string[];
+  displayName: string;
+  secrets: readonly string[];
+}
+
 async function mintToken(
   cluster: ProofCluster,
   names: ProofNames,
-  rootToken: string,
-  policies: string[],
-  displayName: string,
+  input: MintTokenInput,
 ): Promise<string> {
-  const answer = await requireOpenBao(cluster, names, {
-    token: rootToken,
-    method: "POST",
-    path: "auth/token/create",
-    body: {
-      policies,
-      no_default_policy: true,
-      display_name: displayName,
-      ttl: tokenLifetime,
+  const answer = await requireOpenBao(
+    cluster,
+    names,
+    {
+      token: input.rootToken,
+      method: "POST",
+      path: "auth/token/create",
+      body: {
+        policies: input.policies,
+        no_default_policy: true,
+        display_name: input.displayName,
+        ttl: tokenLifetime,
+      },
     },
-  });
+    input.secrets,
+  );
   const parsed = JSON.parse(answer.body) as {
     auth?: { client_token?: string };
   };
   if (parsed.auth?.client_token === undefined) {
     throw new Error(
-      `OpenBao answered no client token for ${displayName}. ${openBaoHelp(names)}`,
+      `OpenBao answered no client token for ${input.displayName}. ${openBaoLogsNext(names)}`,
     );
   }
   return parsed.auth.client_token;
@@ -140,41 +142,37 @@ async function writeThroughApi(
   writer: string,
   value: string,
 ): Promise<ServerAnswer> {
-  return cluster.inPod({
-    url: names.serverAddress + secretRoute,
-    method: "PUT",
-    headers: {
-      Authorization: `Bearer ${writer}`,
-      "Content-Type": "application/json",
+  return cluster.inPod(
+    {
+      url: names.serverAddress + secretRoute,
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${writer}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ value }),
     },
-    body: JSON.stringify({ value }),
-  });
-}
-
-async function enableAudit(
-  cluster: ProofCluster,
-  names: ProofNames,
-  rootToken: string,
-): Promise<void> {
-  await requireOpenBao(cluster, names, {
-    token: rootToken,
-    method: "POST",
-    path: `sys/audit/${proofAuditDevice}`,
-    body: { type: "file", options: { file_path: proofAuditPath } },
-  });
+    names.namespace,
+  );
 }
 
 async function readerPolicy(
   cluster: ProofCluster,
   names: ProofNames,
   rootToken: string,
+  secrets: readonly string[],
 ): Promise<void> {
-  await requireOpenBao(cluster, names, {
-    token: rootToken,
-    method: "PUT",
-    path: `sys/policies/acl/${proofReaderName}`,
-    body: { policy: `path "${readerPath}" { capabilities = ["read"] }` },
-  });
+  await requireOpenBao(
+    cluster,
+    names,
+    {
+      token: rootToken,
+      method: "PUT",
+      path: `sys/policies/acl/${proofReaderName}`,
+      body: { policy: `path "${readerPath}" { capabilities = ["read"] }` },
+    },
+    secrets,
+  );
 }
 
 async function refusedReads(
@@ -202,7 +200,7 @@ async function readAuditFile(
   return expectOk(
     await cluster.kubectl([
       "-n",
-      proofNamespace,
+      names.namespace,
       "exec",
       "deployment/openbao",
       "--",
@@ -224,11 +222,13 @@ async function refusePlainValueWrite(
     "badValueWrite" | "badValueVersionBefore" | "badValueVersionAfter"
   >
 > {
+  const secrets = [input.first, input.second, input.refused];
   const badValueVersionBefore = await readVersion(
     cluster,
     names,
     input.rootToken,
     readerSecretPath,
+    secrets,
   );
   const badValueWrite = await writeThroughApi(
     cluster,
@@ -241,6 +241,7 @@ async function refusePlainValueWrite(
     names,
     input.rootToken,
     readerSecretPath,
+    secrets,
   );
   return { badValueWrite, badValueVersionBefore, badValueVersionAfter };
 }
@@ -250,22 +251,26 @@ export async function askMadeUp(
   names: ProofNames,
   input: MadeUpInput,
 ): Promise<MadeUpAnswers> {
-  await enableAudit(cluster, names, input.rootToken);
-  await readerPolicy(cluster, names, input.rootToken);
-  const reader = await mintToken(
-    cluster,
-    names,
+  const secrets = [
     input.rootToken,
-    [proofReaderName],
-    proofReaderName,
-  );
-  const noRight = await mintToken(
-    cluster,
-    names,
-    input.rootToken,
-    [],
-    proofNoRightName,
-  );
+    input.writer,
+    input.first,
+    input.second,
+    input.refused,
+  ];
+  await readerPolicy(cluster, names, input.rootToken, secrets);
+  const reader = await mintToken(cluster, names, {
+    rootToken: input.rootToken,
+    policies: [proofReaderName],
+    displayName: proofReaderName,
+    secrets,
+  });
+  const noRight = await mintToken(cluster, names, {
+    rootToken: input.rootToken,
+    policies: ["default"],
+    displayName: proofNoRightName,
+    secrets,
+  });
   const writerWrites = await writeThroughApi(
     cluster,
     names,

@@ -3,17 +3,16 @@ import type {
   ProofEntry,
   ProofFiles,
 } from "./secrets-api-proof-cluster.live.js";
-import {
-  proofNamespace,
-  proofPartOfKey,
-  proofPartOfValue,
-} from "./secrets-api-proof.js";
+import { proofNames, proofPartOfKey } from "./secrets-api-proof.js";
 
 export const root = "/work/kore";
 const reportPath = `${root}/.kore/report`;
+const defaultNamespace = proofNames("0123456789ab").namespace;
+const oldNamespace = "secrets-api-proof";
 
 export interface FakeLeftovers {
   namespace?: "labelled" | "unlabelled";
+  oldNamespace?: "labelled" | "unlabelled";
   bindings?: number;
   hostImages?: string[];
   nodeImages?: string[];
@@ -35,17 +34,17 @@ function answer(stdout = ""): RunResult {
   return { stdout, stderr: "", code: 0 };
 }
 
-function notFound(): RunResult {
+function notFound(namespace: string): RunResult {
   return {
     stdout: "",
-    stderr: `Error from server (NotFound): namespaces "${proofNamespace}" not found`,
+    stderr: `Error from server (NotFound): namespaces "${namespace}" not found`,
     code: 1,
   };
 }
 
-function namespaceJson(labelled: boolean): string {
-  const labels = labelled ? { [proofPartOfKey]: proofPartOfValue } : {};
-  return JSON.stringify({ metadata: { name: proofNamespace, labels } });
+function namespaceJson(labelled: boolean, namespace: string): string {
+  const labels = labelled ? { [proofPartOfKey]: namespace } : {};
+  return JSON.stringify({ metadata: { name: namespace, labels } });
 }
 
 function folderOf(path: string): { folder: string; name: string } | undefined {
@@ -82,6 +81,22 @@ function filesDouble(
   };
 }
 
+function namespaceAnswer(
+  leftovers: FakeLeftovers,
+  namespace: "labelled" | "unlabelled" | "absent",
+  requested: string,
+): RunResult {
+  if (requested === oldNamespace) {
+    const old = leftovers.oldNamespace;
+    return old === undefined
+      ? notFound(oldNamespace)
+      : answer(namespaceJson(old === "labelled", oldNamespace));
+  }
+  return namespace === "absent"
+    ? notFound(defaultNamespace)
+    : answer(namespaceJson(namespace === "labelled", defaultNamespace));
+}
+
 export function fakeCluster(leftovers: FakeLeftovers = {}): FakeCluster {
   const calls: string[] = [];
   let namespace: "labelled" | "unlabelled" | "absent" =
@@ -93,9 +108,7 @@ export function fakeCluster(leftovers: FakeLeftovers = {}): FakeCluster {
 
   function kubectl(rest: readonly string[]): RunResult {
     if (rest[0] === "get" && rest[1] === "namespace") {
-      return namespace === "absent"
-        ? notFound()
-        : answer(namespaceJson(namespace === "labelled"));
+      return namespaceAnswer(leftovers, namespace, rest[2] ?? "");
     }
     if (rest[0] === "get" && rest[1] === "clusterrolebinding") {
       return answer(

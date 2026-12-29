@@ -56,7 +56,10 @@ export async function isCheckAndSetRefusal(
   if (response.status !== 400) {
     return false;
   }
-  const { errors } = (await response.json().catch(() => ({}))) as {
+  const { errors } = (await response
+    .clone()
+    .json()
+    .catch(() => ({}))) as {
     errors?: unknown;
   };
   return (

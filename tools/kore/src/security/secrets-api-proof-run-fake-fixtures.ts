@@ -1,10 +1,6 @@
 import type { RunResult } from "../runtime/index.js";
 import type { ProofFiles } from "./secrets-api-proof-cluster.live.js";
-import {
-  openBaoImage,
-  proofPartOfKey,
-  proofPartOfValue,
-} from "./secrets-api-proof.js";
+import { openBaoImage, proofPartOfKey } from "./secrets-api-proof.js";
 import { answer, ok, type Exchange } from "./secrets-api-proof-run-double.js";
 
 export interface RunScenarioOptions {
@@ -14,9 +10,9 @@ export interface RunScenarioOptions {
   leakSecretsInDiagnosis?: boolean;
 }
 
-export function namespaceAs(labelled: boolean): RunResult {
-  const labels = labelled ? { [proofPartOfKey]: proofPartOfValue } : {};
-  const metadata = { name: "secrets-api-proof", labels };
+export function namespaceAs(labelled: boolean, namespace: string): RunResult {
+  const labels = labelled ? { [proofPartOfKey]: namespace } : {};
+  const metadata = { name: namespace, labels };
   return ok(JSON.stringify({ metadata }));
 }
 
@@ -135,12 +131,13 @@ export function diagnosisAnswer(
   args: readonly string[],
   scenario: RunScenarioOptions,
   rootToken: string,
+  namespace: string,
 ): RunResult | undefined {
   if (!args.includes("describe") && !args.includes("events")) {
     return undefined;
   }
   if (args.includes("events")) {
-    return ok("events of namespace secrets-api-proof are listed\n");
+    return ok(`events of namespace ${namespace} are listed\n`);
   }
   if (args.includes("pods")) {
     if (scenario.diagnosisReadFails) {
