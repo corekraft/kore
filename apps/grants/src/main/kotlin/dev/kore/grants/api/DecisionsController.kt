@@ -1,5 +1,10 @@
 package dev.kore.grants.api
 
+import dev.kore.grants.approvers.ApprovalRights
+import dev.kore.grants.approvers.Approvers
+import dev.kore.grants.audit.AuditLog
+import dev.kore.grants.caller.CALLER_ATTRIBUTE
+import dev.kore.grants.caller.Caller
 import dev.kore.grants.service.Decision
 import dev.kore.grants.service.Grant
 import dev.kore.grants.service.GrantService
@@ -10,6 +15,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestAttribute
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestParam
@@ -17,22 +23,28 @@ import org.springframework.web.bind.annotation.RestController
 import java.time.Instant
 
 @RestController
-class DecisionsController(private val service: GrantService) {
+class DecisionsController(
+    private val service: GrantService,
+    private val rights: ApprovalRights = ApprovalRights(Approvers(emptyMap())),
+    private val audit: AuditLog = AuditLog.DISCARD,
+) {
     @PostMapping("/api/v1/grant-requests/{id}/decision")
     fun decide(
         @PathVariable id: String,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
         @RequestBody body: DecisionInput,
+        @RequestAttribute(CALLER_ATTRIBUTE, required = false) caller: Caller?,
     ): ResponseEntity<GrantRequestView> {
         val decision = decisionOf(body.decision)
-        val decidedBy =
-            body.decidedBy?.takeIf { it.isNotBlank() }
-                ?: throw ApiException(
-                    HttpStatus.BAD_REQUEST,
-                    "No decidedBy came with the decision. The decision names the person who decides.",
-                    "Send decidedBy with the name of the person who decides, such as \"reviewer-b\".",
-                )
+        val decidedBy = decidedByOf(caller, body.decidedBy)
         val current = service.read(id)
+        if (caller != null && !rights.mayDecide(caller, current.provider, current.caller)) {
+            throw ApiException(
+                HttpStatus.FORBIDDEN,
+                "The caller `${caller.id}` may not decide this grant request. Only an approver of the provider `${current.provider}` decides it, and the requester never decides its own request.",
+                "Send the decision with a token of an approver of `${current.provider}`, listed in grants.providers.${current.provider}.approvers.",
+            )
+        }
         if (current.caller == decidedBy) {
             throw ApiException(
                 HttpStatus.FORBIDDEN,
@@ -58,12 +70,50 @@ class DecisionsController(private val service: GrantService) {
                     "Read the grant request to see its state. A decision that matches the stored outcome answers 200.",
                 )
             }
+        caller?.let { audit.record("decision caller=${it.id} request=$id decision=${decision.name.lowercase()}") }
         return ResponseEntity.ok(GrantRequestView.of(request))
     }
 
     @PostMapping("/api/v1/grants/{id}/revoke")
-    fun revoke(@PathVariable id: String, @RequestBody body: RevocationInput): ResponseEntity<GrantView> =
-        ResponseEntity.ok(GrantView.of(service.revoke(id, body.reason.orEmpty())))
+    fun revoke(
+        @PathVariable id: String,
+        @RequestBody body: RevocationInput,
+        @RequestAttribute(CALLER_ATTRIBUTE, required = false) caller: Caller?,
+    ): ResponseEntity<GrantView> {
+        if (caller != null) {
+            val request = service.read(id)
+            if (!rights.mayRevoke(caller, request.provider, request.caller)) {
+                throw ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "The caller `${caller.id}` may not revoke this grant. Only an approver of the provider `${request.provider}` or the requester of the grant revokes it.",
+                    "Send the revocation with a token of an approver of `${request.provider}`, or with the token of the requester of the grant.",
+                )
+            }
+        }
+        val grant = service.revoke(id, body.reason.orEmpty())
+        caller?.let { audit.record("revoke caller=${it.id} grant=$id") }
+        return ResponseEntity.ok(GrantView.of(grant))
+    }
+
+    private fun decidedByOf(caller: Caller?, named: String?): String {
+        val given = named?.takeIf { it.isNotBlank() }
+        if (caller == null) {
+            return given
+                ?: throw ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "No decidedBy came with the decision. The decision names the person who decides.",
+                    "Send decidedBy with the name of the person who decides, such as \"reviewer-b\".",
+                )
+        }
+        if (given != null && given != caller.id) {
+            throw ApiException(
+                HttpStatus.FORBIDDEN,
+                "The decidedBy `$given` is not the caller `${caller.id}` of the token. The token decides for its own caller.",
+                "Send decidedBy as `${caller.id}`, or leave it out.",
+            )
+        }
+        return caller.id
+    }
 
     @GetMapping("/api/v1/grants")
     fun list(

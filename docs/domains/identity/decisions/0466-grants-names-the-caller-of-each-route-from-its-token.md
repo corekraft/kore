@@ -27,6 +27,24 @@ The check names each caller. It refuses a call with no valid token.
 
 The check is the first stage of access by attributes. A policy on attributes will replace the rules that name callers one by one.
 
+With the check on, each route acts for its caller under these rules.
+
+1. A decision on a grant request is made by an approver of the provider of the request. The requester never decides its own request. The `decidedBy` of the decision is the subject or the client of the token. A different `decidedBy` in the body is refused.
+2. A revocation is made by an approver of the provider of the grant, or by the requester of the grant.
+3. A policy is read by an approver of its provider. A policy is set by a person approver of its provider only, for a named service and for `*`.
+
+Each approver list is at `grants.providers.<provider>.approvers`, with two lists. The list `persons` holds the subjects of persons. The list `clients` holds the client ids of workloads.
+
+The list `persons` is bound from the `application.yaml` that the chart mounts from an optional ConfigMap. That file is not in git, so the code needs no variable and no load step.
+
+The list `clients` holds values of the environment overlay in git. A change of it needs a pull request through the gates, and it shows in the diff and the history of that file.
+
+A provider name is one for all suborgs. The keys of `grants.providers` are the only list of providers, so each name appears there once, and no load check is needed.
+
+These lists are the first stage of access by attributes. A policy on attributes replaces them.
+
+Each decision, revocation and policy change that succeeds writes one audit line that names the caller.
+
 ## Reasons
 
 Choice 4. The worker identity routes already name their caller from its token, with refusals of their own. The ticket covers the nine grant and policy routes, so this change leaves the worker identity routes with their own check.
