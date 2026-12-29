@@ -13,6 +13,10 @@ Refines:
 
 - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
   - The reason: a start with `signIn` true asks for no worker identity, and this record changes that for one grant.
+- [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md)
+  - The reason: a start with `signIn` true asks for no worker identity, and this record changes that for one grant.
+- [The service gives each actor an egress policy from one host list before the actor runs](0373-the-service-gives-each-actor-an-egress-policy-from-one-host-list-before-the-actor-runs.md)
+  - The reason: this record changes rules 1, 4 and 6 of that record, for the grant host of one marked agent sandbox only, behind the flag that is off. Rule 1 keeps the host list as the only source of hosts, and no API takes a host: the grant list in git is a second list, for the grant host only. Rule 4 makes the read-back compare the policy with both lists, the host list and the grant list. Without that rule, an unknown host passes unseen, or the service refuses each start with a grant. Rule 6 lets the grant host use the port of its list entry and no TLS, for a made-up value only. This record names no change to rule 5: it stays in force for each sandbox.
 - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
 - [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md)
 
@@ -44,6 +48,8 @@ Refines:
      - The reason: the sandbox must reach the grant host, so that host must be on the list that owner-main approves.
 
    This path has no TLS. A real value never goes over a connection without TLS. So this item holds only for a made-up value. It ends when the HTTPS host comes.
+
+10. Before each resume, each command and each terminal, the service reads the egress policy back and compares it with both lists: the host list of [The service gives each actor an egress policy from one host list before the actor runs](0373-the-service-gives-each-actor-an-egress-policy-from-one-host-list-before-the-actor-runs.md) and the grant list of rule 3. Without this rule, an unknown host passes unseen, or the service refuses each start with a grant.
 
 ## What the agent can do, and the risk that stays
 
