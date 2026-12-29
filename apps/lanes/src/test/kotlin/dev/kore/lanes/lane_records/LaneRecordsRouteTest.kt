@@ -423,14 +423,18 @@ class LaneRecordsRouteTest {
     fun `refuses a write and a read when the token holds no kore_product claim`() {
         val read = tokenWithClaim("no-claim-read", "read-lane-record", ProductClaim.Missing)
         val write = tokenWithClaim("no-claim-write", "write-lane-record", ProductClaim.Missing)
+        val ownerRead = tokenWithProduct("read-lane-record", "route-no-claim")
 
         val writeResponse = call("PUT", "/lanes/route-no-claim/record", write, """{"brief":"No claim brief","version":0}""")
         val readResponse = call("GET", "/lanes/route-no-claim/record", read, null)
+        val stored = call("GET", "/lanes/route-no-claim/record", ownerRead, null)
 
         assertThat(writeResponse.statusCode()).isEqualTo(403)
         assertThat(writeResponse.body()).contains("\"code\":\"forbidden\"", "no `kore_product` claim")
         assertThat(readResponse.statusCode()).isEqualTo(403)
         assertThat(readResponse.body()).contains("\"code\":\"forbidden\"", "no `kore_product` claim")
+        assertThat(stored.statusCode()).isEqualTo(404)
+        assertThat(stored.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
     @Test
@@ -465,14 +469,18 @@ class LaneRecordsRouteTest {
     fun `refuses a write and a read when the kore_product claim is not one string`() {
         val read = tokenWithClaim("not-one-string-read", "read-lane-record", ProductClaim.NotOneString)
         val write = tokenWithClaim("not-one-string-write", "write-lane-record", ProductClaim.NotOneString)
+        val ownerRead = tokenWithProduct("read-lane-record", "route-not-one-string")
 
         val writeResponse = call("PUT", "/lanes/route-not-one-string/record", write, """{"brief":"Not one string brief","version":0}""")
         val readResponse = call("GET", "/lanes/route-not-one-string/record", read, null)
+        val stored = call("GET", "/lanes/route-not-one-string/record", ownerRead, null)
 
         assertThat(writeResponse.statusCode()).isEqualTo(403)
         assertThat(writeResponse.body()).contains("\"code\":\"forbidden\"", "not one string", "kore_product")
         assertThat(readResponse.statusCode()).isEqualTo(403)
         assertThat(readResponse.body()).contains("\"code\":\"forbidden\"", "not one string", "kore_product")
+        assertThat(stored.statusCode()).isEqualTo(404)
+        assertThat(stored.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
     @Test
