@@ -129,11 +129,21 @@ class SandboxAskRestClient(
                             "Idempotency-Key.",
                 )
             status == 409 ->
-                SandboxAskResult.Refused(
-                    code = "sandbox-key-conflict",
-                    message = error.message,
-                    next = NEW_KEY_NEXT,
-                )
+                if (error.code == "REQUEST_KEY_CONFLICT") {
+                    SandboxAskResult.Refused(
+                        code = "sandbox-key-conflict",
+                        message = error.message,
+                        next = NEW_KEY_NEXT,
+                    )
+                } else {
+                    SandboxAskResult.Refused(
+                        code = "sandbox-ask-refused",
+                        message = error.message,
+                        next =
+                            "Do the step that agent-runtime names, then send the claim again with the same " +
+                                "Idempotency-Key.",
+                    )
+                }
             status == 404 && error.code == "STARTS_OFF" ->
                 SandboxAskResult.Refused(
                     code = "sandbox-starts-off",

@@ -131,7 +131,7 @@ paths:
               $ref: '#/components/schemas/NextClaimRequest'
       responses:
         '200':
-          description: The same sandbox already holds an open claim, so the server returns that claim unchanged. The open claim may belong to another product. A repeat of an Idempotency-Key returns the first claim of that key, also after that claim ended; read `endedAt`.
+          description: The same holder already holds an open claim of this sandbox, so the server returns that claim unchanged. The open claim may belong to another product. A repeat of an Idempotency-Key returns the first claim of that key, also after that claim ended; read `endedAt`.
           content:
             application/json:
               schema:
@@ -163,7 +163,7 @@ paths:
         '404':
           description: The flag lanes-weights is off, so the route is not served.
         '409':
-          description: It is not this product's turn, another claim holds the leaf, or the Idempotency-Key was already used for a different request. The code is not-your-turn with the field nextProduct (null when the product has no weight above zero or no eligible unclaimed leaf) and waitFor slot-free, the code leaf-already-claimed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves, or the code request-id-reused with a next step to send a new Idempotency-Key for a different product or sandbox.
+          description: It is not this product's turn, another claim holds the leaf, another holder holds the open claim of this sandbox, or the Idempotency-Key was already used for a different request. The code is not-your-turn with the field nextProduct (null when the product has no weight above zero or no eligible unclaimed leaf) and waitFor slot-free, the code leaf-already-claimed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves, when another claim holds the leaf, the code leaf-already-claimed with a next step to use another sandbox or to ask that holder to give the claim back with POST /claims/{key}/give-back when another holder holds the open claim of this sandbox, or the code request-id-reused with a next step to send a new Idempotency-Key for a different product or sandbox.
           content:
             application/json:
               schema:

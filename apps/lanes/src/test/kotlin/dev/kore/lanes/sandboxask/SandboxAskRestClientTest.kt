@@ -113,7 +113,7 @@ class SandboxAskRestClientTest {
     }
 
     @Test
-    fun `maps 409 to a key conflict with a next step for a new Idempotency-Key`() {
+    fun `maps 409 REQUEST_KEY_CONFLICT to sandbox-key-conflict with a next step for a new Idempotency-Key`() {
         answerWith(409, """{"code":"REQUEST_KEY_CONFLICT","message":"The first start has another signIn.","retry":false}""")
 
         val result = client().ask("c-42", ask) as SandboxAskResult.Refused
@@ -121,6 +121,18 @@ class SandboxAskRestClientTest {
         assertThat(result.code).isEqualTo("sandbox-key-conflict")
         assertThat(result.message).isEqualTo("The first start has another signIn.")
         assertThat(result.next).isEqualTo("Send the claim again with a new Idempotency-Key.")
+    }
+
+    @Test
+    fun `maps 409 SANDBOX_NOT_HELD to sandbox-ask-refused with the agent-runtime message and same-key next`() {
+        answerWith(409, """{"code":"SANDBOX_NOT_HELD","message":"The sandbox is not held by this request.","retry":false}""")
+
+        val result = client().ask("c-42", ask) as SandboxAskResult.Refused
+
+        assertThat(result.code).isEqualTo("sandbox-ask-refused")
+        assertThat(result.message).isEqualTo("The sandbox is not held by this request.")
+        assertThat(result.next)
+            .isEqualTo("Do the step that agent-runtime names, then send the claim again with the same Idempotency-Key.")
     }
 
     @Test
