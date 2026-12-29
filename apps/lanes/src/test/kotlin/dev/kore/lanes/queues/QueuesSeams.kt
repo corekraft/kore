@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Primary
 class QueuesFlagOnSeam {
     @Bean
     @Primary
-    fun queuesFlagOn(): FlagSource = { flagName -> flagName == "lanes-weights" }
+    fun queuesFlagOn(): FlagSource = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" }
 }
 
 @TestConfiguration(proxyBeanMethods = false)

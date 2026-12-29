@@ -1,6 +1,7 @@
 package dev.kore.lanes.queues
 
 import dev.kore.lanes.api.ErrorBody
+import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.security.BearerGate
@@ -163,8 +164,91 @@ class QueueBoardTest {
     }
 
     @Test
+    fun `answers 503 with the github-unavailable text that covers a refusal and an unreadable answer`() {
+        val refusal = GitHubResult.Refused(
+            code = "github-unavailable",
+            message = "GitHub answered 403 to GET /repos/corekraft/kore/issues/11.",
+        )
+        val port = mock(GitHubPort::class.java)
+        given(port.issue(11)).willReturn(refusal)
+        val refusingStore = InMemoryQueueStore()
+        val refusingController = controller(QueueBoard(refusingStore, GitHubLeafProducts(port)))
+
+        val response = refusingController.orderQueue(
+            product = "alpha",
+            authorization = "Bearer token",
+            idempotencyKey = "key-unavailable",
+            body = """{"leaves":[11],"reason":"order alpha","version":0}""",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("github-unavailable")
+        assertThat(error.message).contains("leaf 11").contains("refused the read").contains("cannot read")
+            .doesNotContain(refusal.message)
+        assertThat(error.next).contains("lanes-github").contains("leaf 11").doesNotContain("later")
+        assertThat(refusingStore.entries()).isEmpty()
+    }
+
+    @Test
+    fun `answers 503 with a Lanes-written too-many-blockers message and next step`() {
+        val refusal = GitHubResult.Refused(
+            code = "too-many-blockers",
+            message = "Issue 11 has 100 blockers, the most one page holds, so the list may be cut short.",
+        )
+        val port = mock(GitHubPort::class.java)
+        given(port.issue(11)).willReturn(refusal)
+        val refusingStore = InMemoryQueueStore()
+        val refusingController = controller(QueueBoard(refusingStore, GitHubLeafProducts(port)))
+
+        val response = refusingController.orderQueue(
+            product = "alpha",
+            authorization = "Bearer token",
+            idempotencyKey = "key-blockers",
+            body = """{"leaves":[11],"reason":"order alpha","version":0}""",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("too-many-blockers")
+        assertThat(error.message).contains("leaf 11").contains("blockers")
+            .doesNotContain(refusal.message)
+        assertThat(error.next).contains("blockers").contains("leaf 11").doesNotContain(refusal.message)
+        assertThat(refusingStore.entries()).isEmpty()
+    }
+
+    @Test
+    fun `refuses not-enabled before reading any leaf label while lanes-claims is off`() {
+        var reads = 0
+        val leafProducts = LeafProducts { leaf ->
+            reads += 1
+            LeafProduct.Labelled("alpha")
+        }
+        val refusingStore = InMemoryQueueStore()
+        val refusingController = controller(
+            QueueBoard(refusingStore, leafProducts),
+            flags = { flagName -> flagName == "lanes-weights" },
+        )
+
+        val response = refusingController.orderQueue(
+            product = "alpha",
+            authorization = "Bearer token",
+            idempotencyKey = "key-claims-off",
+            body = """{"leaves":[11],"reason":"order alpha","version":0}""",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("not-enabled")
+        assertThat(error.message).contains("lanes-claims").contains("proof")
+        assertThat(error.next).contains("lanes-claims").contains("proof")
+        assertThat(reads).isZero()
+        assertThat(refusingStore.entries()).isEmpty()
+    }
+
+    @Test
     fun `answers each unreadable leaf code with its own next step and no port message`() {
-        val codes = listOf("credential-absent", "github-unavailable", "not-enabled", "issue-not-found")
+        val codes = listOf("credential-absent", "github-unavailable", "not-enabled", "issue-not-found", "too-many-blockers")
         val nextSteps = codes.map { code ->
             val refusal = GitHubResult.Refused(code = code, message = "The test fake refused leaf 11.")
             val port = mock(GitHubPort::class.java)
@@ -190,20 +274,24 @@ class QueueBoardTest {
 
         assertThat(nextSteps.distinct()).hasSize(codes.size)
         assertThat(nextSteps[0]).contains("credential").contains("restart")
-        assertThat(nextSteps[1]).contains("later")
+        assertThat(nextSteps[1]).contains("lanes-github").contains("leaf 11").doesNotContain("later")
         assertThat(nextSteps[2]).contains("lanes-claims").contains("proof")
         assertThat(nextSteps[3]).contains("leaf number").contains("must exist on GitHub")
             .contains("product label of this product")
+        assertThat(nextSteps[4]).contains("blockers").contains("leaf 11")
     }
 
-    private fun controller(queueBoard: QueueBoard = board): QueuesController {
+    private fun controller(
+        queueBoard: QueueBoard = board,
+        flags: FlagSource = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" },
+    ): QueuesController {
         val authorizer = FakeAuthorizer()
         authorizer.grant("token", "alpha-envoy/lead", setOf("order-queue"))
         return QueuesController(
             board = queueBoard,
             envoys = EnvoyOf(mapOf("alpha" to "alpha-envoy/lead")),
             gate = BearerGate(authorizer),
-            flags = { flagName -> flagName == "lanes-weights" },
+            flags = flags,
         )
     }
 }

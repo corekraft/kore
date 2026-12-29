@@ -49,6 +49,9 @@ class QueuesController(
         } catch (refusal: QueueRefused) {
             return ResponseEntity.badRequest().body(refusal.error)
         }
+        if (!isOn(CLAIMS_FLAG, flags)) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(claimsOff())
+        }
         return when (val outcome = board.orderQueue(key, product, request.leaves, request.reason, request.version)) {
             is SetQueueOutcome.Written -> ResponseEntity.ok(outcome.queue)
             is SetQueueOutcome.Unchanged -> ResponseEntity.ok(outcome.queue)
@@ -88,10 +91,16 @@ class QueuesController(
         next = "Remove leaf $leaf from this order, or send the order to the queue of `$leafProduct`.",
     )
 
+    private fun claimsOff() = ErrorBody(
+        code = "not-enabled",
+        message = "Lanes could not read the product labels of the leaves because the flag lanes-claims is off, so it stored no order. Its proof is a live run on kore-nonprod that makes and ends a claim through the API.",
+        next = "Turn on the flag lanes-claims. It turns on only after its proof is recorded, through `harness flag activate`. Then send the order again.",
+    )
+
     private fun unreadableLeaf(leaf: Int, code: String) = ErrorBody(
         code = code,
         message = unreadableLeafMessage(leaf, code),
-        next = nextStepOf(code),
+        next = nextStepOf(leaf, code),
     )
 
     private fun unreadableLeafMessage(leaf: Int, code: String): String =
@@ -99,21 +108,26 @@ class QueuesController(
             "credential-absent" ->
                 "Lanes could not read the product label of leaf $leaf because the credential lanes-github is absent, so it stored no order."
             "github-unavailable" ->
-                "Lanes could not read the product label of leaf $leaf because GitHub is unavailable, so it stored no order."
+                "Lanes could not read the product label of leaf $leaf because GitHub refused the read or gave an answer Lanes cannot read, so it stored no order."
             "not-enabled" ->
                 "Lanes could not read the product label of leaf $leaf because the flag lanes-claims is off, so it stored no order."
+            "too-many-blockers" ->
+                "Lanes could not read the product label of leaf $leaf because GitHub returned a full page of blockers for it, so it stored no order."
             "issue-not-found" ->
                 "Lanes could not read the product label of leaf $leaf because GitHub has no issue $leaf, so it stored no order."
             else ->
                 "Lanes could not read the product label of leaf $leaf, so it stored no order."
         }
 
-    private fun nextStepOf(code: String): String =
+    private fun nextStepOf(leaf: Int, code: String): String =
         when (code) {
             "credential-absent" -> "Set the credential lanes-github, restart the service, then send the order again."
-            "github-unavailable" -> "Retry later. GitHub did not answer, so Lanes stored no order."
+            "github-unavailable" ->
+                "Check that the credential lanes-github can read leaf $leaf on GitHub, then send the order again."
             "not-enabled" ->
                 "Turn on the flag lanes-claims. Its proof is a live run on kore-nonprod that makes and ends a claim through the API. It turns on only after its proof is recorded, through `harness flag activate`. Then send the order again."
+            "too-many-blockers" ->
+                "Count the open blockers of leaf $leaf on GitHub and close some of them, then send the order again."
             "issue-not-found" ->
                 "Check the leaf number. The issue must exist on GitHub and carry the product label of this product, then send the order again."
             else -> "Check the issue on GitHub, then send the order again."
@@ -133,6 +147,7 @@ class QueuesController(
 
     companion object {
         const val FLAG = "lanes-weights"
+        const val CLAIMS_FLAG = "lanes-claims"
         const val ORDER_QUEUE_SCOPE = "order-queue"
         const val READ_SCOPE = "read"
     }
