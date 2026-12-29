@@ -3,6 +3,7 @@ package dev.kore.grants.api
 import dev.kore.grants.approvers.ApprovalRights
 import dev.kore.grants.approvers.Approvers
 import dev.kore.grants.audit.AuditLog
+import dev.kore.grants.audit.auditValue
 import dev.kore.grants.caller.CALLER_ATTRIBUTE
 import dev.kore.grants.caller.Caller
 import dev.kore.grants.decisions.NO_POLICY_VERSION
@@ -68,7 +69,11 @@ class PoliciesController(
         val policy = policyNamed(body.policy)
         val stored = policies.putIfVersion(provider, service, policy, expectedVersion)
             ?: throw staleVersion(provider, service, expectedVersion)
-        caller?.let { audit.record("policy caller=${it.id} provider=$provider service=$service policy=${policy.name.lowercase()}") }
+        caller?.let {
+            audit.record(
+                "policy caller=${auditValue(it.id)} provider=${auditValue(provider)} service=${auditValue(service)} policy=${policy.name.lowercase()}",
+            )
+        }
         return ApprovalPolicyView.of(stored)
     }
 

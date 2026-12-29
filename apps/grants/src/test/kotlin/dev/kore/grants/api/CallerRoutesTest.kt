@@ -11,8 +11,11 @@ import dev.kore.grants.provider.RecordingIdentityProvider
 import dev.kore.grants.service.GrantService
 import dev.kore.grants.service.InMemoryGrantStore
 import dev.kore.grants.service.RecordingNoticeSink
+import dev.kore.grants.service.RequestState
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -23,12 +26,15 @@ import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import java.net.URI
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
@@ -78,7 +84,7 @@ class CallerRoutesTest {
 
     private val mockMvc: MockMvc =
         MockMvcBuilders.standaloneSetup(
-            GrantRequestsController(service),
+            GrantRequestsController(service, rights = rights, audit = AuditLog { audit += it }),
             DecisionsController(service, rights = rights, audit = AuditLog { audit += it }),
             PoliciesController(policies, rights = rights, audit = AuditLog { audit += it }),
         )
@@ -273,8 +279,249 @@ class CallerRoutesTest {
         assertTrue(audit.single().contains("caller=reviewer-b"), audit.single())
     }
 
+    @Test
+    fun `an approver of the provider reads a grant request of another caller and gets 200`() {
+        val id = waitingRequest(caller = "agent-7")
+
+        readRequest(id, REVIEWER).andExpect(status().isOk())
+    }
+
+    @Test
+    fun `the requester reads its own grant request and gets 200`() {
+        val id = waitingRequest(caller = "agent-7")
+
+        readRequest(id, AGENT).andExpect(status().isOk())
+    }
+
+    @Test
+    fun `a caller that is neither approver nor requester gets the same body as for an unknown id`() {
+        val id = waitingRequest(caller = "agent-7")
+        val unknown = "name-${UUID.randomUUID()}"
+
+        val refused = readRequest(id, OTHER_AGENT).andExpect(status().isNotFound()).andReturn().response.contentAsString
+        val absent = readRequest(unknown, OTHER_AGENT).andExpect(status().isNotFound()).andReturn().response.contentAsString
+
+        assertEquals(absent.replace(unknown, "<id>"), refused.replace(id, "<id>"))
+    }
+
+    @Test
+    fun `a refused read carries no ETag, so it shows no version of the request`() {
+        val id = waitingRequest(caller = "agent-7")
+
+        readRequest(id, OTHER_AGENT).andExpect(header().doesNotExist(HttpHeaders.ETAG))
+    }
+
+    @Test
+    fun `a refused read writes one audit line that names the caller, the id and the cause`() {
+        val id = waitingRequest(caller = "agent-7")
+        audit.clear()
+
+        readRequest(id, OTHER_AGENT).andExpect(status().isNotFound())
+
+        assertEquals(1, audit.size, audit.toString())
+        assertTrue(audit.single().contains("caller=agent-8"), audit.single())
+        assertTrue(audit.single().contains("request=$id"), audit.single())
+        assertTrue(audit.single().contains("cause=not approver, not requester"), audit.single())
+    }
+
+    @Test
+    fun `a read of an unknown id writes no audit line`() {
+        readRequest("name-${UUID.randomUUID()}", OTHER_AGENT).andExpect(status().isNotFound())
+
+        assertTrue(audit.isEmpty(), audit.toString())
+    }
+
+    @Test
+    fun `an approver of the provider lists every grant request of the provider`() {
+        waitingRequest(caller = "agent-7")
+        waitingRequest(caller = "agent-8")
+
+        listRequests(REVIEWER).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+    }
+
+    @Test
+    fun `a caller that is neither approver nor requester lists only its own grant requests`() {
+        waitingRequest(caller = "agent-7")
+        waitingRequest(caller = "agent-8")
+
+        listRequests(AGENT)
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].caller").value("agent-7"))
+    }
+
+    @Test
+    fun `an approver of the provider lists every grant of the provider`() {
+        approve(waitingRequest(caller = "agent-7"))
+        approve(waitingRequest(caller = "agent-8"))
+
+        listGrants(REVIEWER).andExpect(jsonPath("$.length()").value(2))
+    }
+
+    @Test
+    fun `a caller that is neither approver nor requester lists only its own grants`() {
+        approve(waitingRequest(caller = "agent-7"))
+        approve(waitingRequest(caller = "agent-8"))
+
+        listGrants(AGENT)
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].caller").value("agent-7"))
+    }
+
+    @Test
+    fun `the caller query value narrows the list of grants of an approver`() {
+        approve(waitingRequest(caller = "agent-7"))
+        approve(waitingRequest(caller = "agent-8"))
+
+        listGrants(REVIEWER, caller = "agent-8")
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].caller").value("agent-8"))
+    }
+
+    @Test
+    fun `the caller query value cannot widen the list of grants of a caller to another caller`() {
+        approve(waitingRequest(caller = "agent-7"))
+        approve(waitingRequest(caller = "agent-8"))
+
+        listGrants(AGENT, caller = "agent-8").andExpect(jsonPath("$.length()").value(0))
+    }
+
+    @Test
+    fun `the requester removes its own grant request and answers 204`() {
+        val id = waitingRequest(caller = "agent-7")
+
+        removeRequest(id, AGENT).andExpect(status().isNoContent())
+
+        assertEquals(RequestState.REMOVED, service.read(id).state)
+    }
+
+    @Test
+    fun `an approver that is not the requester gets 403 and the request stays as it was`() {
+        val id = waitingRequest(caller = "agent-7")
+        val before = service.read(id)
+
+        removeRequest(id, REVIEWER).andExpect(status().isForbidden())
+
+        assertEquals(before, service.read(id))
+    }
+
+    @Test
+    fun `a caller that is neither approver nor requester gets the answer of an unknown id and changes nothing`() {
+        val id = waitingRequest(caller = "agent-7")
+        val before = service.read(id)
+
+        removeRequest(id, OTHER_AGENT).andExpect(status().isNoContent())
+        removeRequest("name-${UUID.randomUUID()}", OTHER_AGENT).andExpect(status().isNoContent())
+
+        assertEquals(before, service.read(id))
+    }
+
+    @Test
+    fun `a stale version from a caller that is neither approver nor requester answers 204 and names no version`() {
+        val id = waitingRequest(caller = "agent-7")
+
+        removeRequest(id, OTHER_AGENT, ifMatch = "\"9\"").andExpect(status().isNoContent())
+    }
+
+    @Test
+    fun `a refused remove by an approver writes one audit line that names the caller, the id and the cause`() {
+        val id = waitingRequest(caller = "agent-7")
+        audit.clear()
+
+        removeRequest(id, REVIEWER).andExpect(status().isForbidden())
+
+        assertEquals(1, audit.size, audit.toString())
+        assertTrue(audit.single().contains("caller=reviewer-b"), audit.single())
+        assertTrue(audit.single().contains("request=$id"), audit.single())
+        assertTrue(audit.single().contains("cause=not requester"), audit.single())
+    }
+
+    @Test
+    fun `a refused remove by a caller that is neither approver nor requester writes one audit line`() {
+        val id = waitingRequest(caller = "agent-7")
+        audit.clear()
+
+        removeRequest(id, OTHER_AGENT).andExpect(status().isNoContent())
+
+        assertEquals(1, audit.size, audit.toString())
+        assertTrue(audit.single().contains("caller=agent-8"), audit.single())
+        assertTrue(audit.single().contains("request=$id"), audit.single())
+        assertTrue(audit.single().contains("cause=not approver, not requester"), audit.single())
+    }
+
+    @Test
+    fun `a create with a key that another caller used answers 409 and returns none of its data`() {
+        val key = UUID.randomUUID().toString()
+        createRequest(AGENT, bodyCaller = "agent-7", key = key).andExpect(status().isCreated())
+        val firstId = service.list(PROVIDER).single().id
+
+        val response =
+            createRequest(OTHER_AGENT, bodyCaller = "agent-8", key = key)
+                .andExpect(status().isConflict())
+                .andReturn()
+                .response
+                .contentAsString
+
+        assertFalse(response.contains(firstId), response)
+        assertFalse(response.contains("agent-7"), response)
+        assertEquals(1, service.list(PROVIDER).size)
+    }
+
+    @Test
+    fun `a repeated create with the same key by its caller returns the first request`() {
+        val key = UUID.randomUUID().toString()
+        createRequest(AGENT, bodyCaller = "agent-7", key = key).andExpect(status().isCreated())
+        val firstId = service.list(PROVIDER).single().id
+
+        createRequest(AGENT, bodyCaller = "agent-7", key = key)
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.id").value(firstId))
+    }
+
+    @Test
+    fun `a policy write whose service name holds a line feed writes one audit line`() {
+        put(serviceName = "service-b%0Aforged", REVIEWER, policy = "review").andExpect(status().isOk())
+
+        assertNotNull(policies.stored(PROVIDER, "service-b\nforged"))
+        assertEquals(1, audit.size, audit.toString())
+        assertEquals(1, audit.single().lines().size, audit.single())
+    }
+
     private fun waitingRequest(caller: String = "agent-7"): String =
         service.create(UUID.randomUUID().toString(), caller, PROVIDER, "billing", setOf("read")).id
+
+    private fun approve(id: String): String {
+        decide(id, "approve", REVIEWER).andExpect(status().isOk())
+        return id
+    }
+
+    private fun readRequest(id: String, token: String): ResultActions =
+        mockMvc.perform(
+            get("/api/v1/grant-requests/$id")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer $token"),
+        )
+
+    private fun listRequests(token: String): ResultActions =
+        mockMvc.perform(
+            get("/api/v1/grant-requests")
+                .param("provider", PROVIDER)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer $token"),
+        )
+
+    private fun listGrants(token: String, caller: String? = null): ResultActions {
+        val request =
+            get("/api/v1/grants")
+                .param("provider", PROVIDER)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        caller?.let { request.param("caller", it) }
+        return mockMvc.perform(request)
+    }
+
+    private fun removeRequest(id: String, token: String, ifMatch: String = "\"1\""): ResultActions =
+        mockMvc.perform(
+            delete("/api/v1/grant-requests/$id")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+                .header(HttpHeaders.IF_MATCH, ifMatch),
+        )
 
     private fun decide(id: String, decision: String, token: String, decidedBy: String? = null): ResultActions {
         val body =
@@ -288,11 +535,11 @@ class CallerRoutesTest {
         )
     }
 
-    private fun createRequest(token: String, bodyCaller: String): ResultActions =
+    private fun createRequest(token: String, bodyCaller: String, key: String = UUID.randomUUID().toString()): ResultActions =
         mockMvc.perform(
             post("/api/v1/grant-requests")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
-                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"caller":"$bodyCaller","provider":"$PROVIDER","component":"billing","scopes":["read"]}"""),
         )
@@ -316,7 +563,7 @@ class CallerRoutesTest {
 
     private fun put(serviceName: String, token: String, policy: String): ResultActions =
         mockMvc.perform(
-            put("/api/v1/approval-policies/$PROVIDER/$serviceName")
+            put(URI.create("/api/v1/approval-policies/$PROVIDER/$serviceName"))
                 .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
                 .header(HttpHeaders.IF_MATCH, "\"0\"")
                 .contentType(MediaType.APPLICATION_JSON)

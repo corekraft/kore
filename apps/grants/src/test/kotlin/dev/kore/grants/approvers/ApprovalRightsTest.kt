@@ -65,6 +65,31 @@ class ApprovalRightsTest {
     }
 
     @Test
+    fun `an approver may read a grant request of another caller`() {
+        assertTrue(rights.mayRead(desk, "provider-a", requester = "agent-7"))
+    }
+
+    @Test
+    fun `the requester may read its own grant request`() {
+        assertTrue(rights.mayRead(agent, "provider-a", requester = "agent-7"))
+    }
+
+    @Test
+    fun `a caller that is neither approver nor requester may not read a grant request`() {
+        assertFalse(rights.mayRead(agent, "provider-a", requester = "agent-8"))
+    }
+
+    @Test
+    fun `only the requester may remove a grant request`() {
+        assertTrue(rights.mayRemove(agent, requester = "agent-7"))
+    }
+
+    @Test
+    fun `an approver that is not the requester may not remove a grant request`() {
+        assertFalse(rights.mayRemove(reviewer, requester = "agent-7"))
+    }
+
+    @Test
     fun `a person approver may set the policy of its provider`() {
         assertTrue(rights.mayPutPolicy(reviewer, "provider-a"))
     }

@@ -34,6 +34,11 @@ With the check on, the create, decision, revocation and policy routes act for th
 3. A revocation is made by an approver of the provider of the grant, or by the requester of the grant.
 4. A policy is read by an approver of its provider. A policy is set by a person approver of its provider only, for a named service and for `*`.
 5. A decision or a revocation by a caller that is neither an approver of the provider nor the requester of the request answers 404, as for an unknown id. Its audit line names the caller, the id and the cause, `not approver, not requester`.
+6. A grant request is read by an approver of its provider or by its requester, on `GET /api/v1/grant-requests/{id}`. Each other caller gets 404 with the same body as for an unknown id, and no ETag.
+7. The list of grant requests, `GET /api/v1/grant-requests?provider=`, and the list of grants, `GET /api/v1/grants?provider=`, return every item to an approver of the provider. Each other caller gets only the items of its own caller. The query value `caller` on the list of grants only narrows the list, so it cannot widen it to another caller's items.
+8. A grant request is removed only by its requester, on `DELETE /api/v1/grant-requests/{id}`. An approver of the provider that is not the requester gets 403, with the cause `not requester`. Each other caller gets 204, the answer for an unknown id, with the cause `not approver, not requester`, and nothing changes. That answer comes before the version check, so no version shows that an id exists.
+
+A refused read or remove writes one audit line. It names the caller, the id and the cause, and each value in the line is written with its control characters escaped, so the line stays one line. A refused decision or revocation writes the same kind of line.
 
 Each approver list is at `grants.providers.<provider>.approvers`, with two lists. The list `persons` holds the subjects of persons. The list `clients` holds the client ids of workloads.
 

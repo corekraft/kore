@@ -10,6 +10,12 @@ class ApprovalRights(private val approvers: Approvers) {
     fun mayRevoke(caller: Caller, provider: String, grantCaller: String): Boolean =
         isApprover(caller, provider) || caller.id == grantCaller
 
+    fun mayRead(caller: Caller, provider: String, requester: String): Boolean =
+        isApprover(caller, provider) || caller.id == requester
+
+    fun mayRemove(caller: Caller, requester: String): Boolean =
+        caller.id == requester
+
     fun mayReadPolicy(caller: Caller, provider: String): Boolean =
         isApprover(caller, provider)
 

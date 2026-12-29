@@ -1,5 +1,9 @@
 package dev.kore.grants.api
 
+import dev.kore.grants.approvers.ApprovalRights
+import dev.kore.grants.approvers.Approvers
+import dev.kore.grants.audit.AuditLog
+import dev.kore.grants.audit.auditValue
 import dev.kore.grants.caller.CALLER_ATTRIBUTE
 import dev.kore.grants.caller.Caller
 import dev.kore.grants.caller.CallerKind
@@ -22,7 +26,11 @@ import java.time.Instant
 
 @RestController
 @RequestMapping("/api/v1/grant-requests")
-class GrantRequestsController(private val service: GrantService) {
+class GrantRequestsController(
+    private val service: GrantService,
+    private val rights: ApprovalRights = ApprovalRights(Approvers(emptyMap())),
+    private val audit: AuditLog = AuditLog.DISCARD,
+) {
     @PostMapping
     fun create(
         @RequestHeader("Idempotency-Key") idempotencyKey: String,
@@ -63,19 +71,32 @@ class GrantRequestsController(private val service: GrantService) {
     }
 
     @GetMapping("/{id}")
-    fun read(@PathVariable id: String): ResponseEntity<GrantRequestView> {
+    fun read(
+        @PathVariable id: String,
+        @RequestAttribute(CALLER_ATTRIBUTE, required = false) caller: Caller?,
+    ): ResponseEntity<GrantRequestView> {
         val request = service.read(id)
+        if (caller != null && !rights.mayRead(caller, request.provider, request.caller)) {
+            recordRefusal("read", caller, id, NOT_APPROVER_OR_REQUESTER)
+            throw service.unknownRequest(id)
+        }
         return ResponseEntity.ok().eTag("\"${request.version}\"").body(GrantRequestView.of(request))
     }
 
     @GetMapping
-    fun list(@RequestParam provider: String): List<GrantRequestView> =
-        service.list(provider).map(GrantRequestView::of)
+    fun list(
+        @RequestParam provider: String,
+        @RequestAttribute(CALLER_ATTRIBUTE, required = false) caller: Caller?,
+    ): List<GrantRequestView> =
+        service.list(provider)
+            .filter { caller == null || rights.mayRead(caller, provider, it.caller) }
+            .map(GrantRequestView::of)
 
     @DeleteMapping("/{id}")
     fun remove(
         @PathVariable id: String,
         @RequestHeader("If-Match") ifMatch: String,
+        @RequestAttribute(CALLER_ATTRIBUTE, required = false) caller: Caller?,
     ): ResponseEntity<Void> {
         val version = ifMatch.trim().removeSurrounding("\"").toIntOrNull()
             ?: throw ApiException(
@@ -83,12 +104,45 @@ class GrantRequestsController(private val service: GrantService) {
                 "The If-Match header `$ifMatch` holds no version.",
                 "Send If-Match with the ETag that read returns, such as \"1\".",
             )
+        if (caller != null && !removable(caller, id)) {
+            return ResponseEntity.noContent().build()
+        }
         try {
             service.remove(id, version)
         } catch (error: NoSuchElementException) {
             return ResponseEntity.noContent().build()
         }
         return ResponseEntity.noContent().build()
+    }
+
+    private fun removable(caller: Caller, id: String): Boolean {
+        val request =
+            try {
+                service.read(id)
+            } catch (error: NoSuchElementException) {
+                return false
+            }
+        if (rights.mayRemove(caller, request.caller)) {
+            return true
+        }
+        if (rights.isApprover(caller, request.provider)) {
+            recordRefusal("remove", caller, id, "not requester")
+            throw ApiException(
+                HttpStatus.FORBIDDEN,
+                "The caller `${caller.id}` approves `${request.provider}`, but only the requester `${request.caller}` removes this grant request.",
+                "Send the removal with the token of the requester `${request.caller}`.",
+            )
+        }
+        recordRefusal("remove", caller, id, NOT_APPROVER_OR_REQUESTER)
+        return false
+    }
+
+    private fun recordRefusal(action: String, caller: Caller, id: String, cause: String) {
+        audit.record("refused $action caller=${auditValue(caller.id)} request=${auditValue(id)} cause=$cause")
+    }
+
+    private companion object {
+        const val NOT_APPROVER_OR_REQUESTER = "not approver, not requester"
     }
 }
 

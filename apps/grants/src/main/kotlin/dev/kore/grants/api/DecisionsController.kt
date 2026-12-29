@@ -3,6 +3,7 @@ package dev.kore.grants.api
 import dev.kore.grants.approvers.ApprovalRights
 import dev.kore.grants.approvers.Approvers
 import dev.kore.grants.audit.AuditLog
+import dev.kore.grants.audit.auditValue
 import dev.kore.grants.caller.CALLER_ATTRIBUTE
 import dev.kore.grants.caller.Caller
 import dev.kore.grants.service.Decision
@@ -74,7 +75,7 @@ class DecisionsController(
                     "Read the grant request to see its state. A decision that matches the stored outcome answers 200.",
                 )
             }
-        caller?.let { audit.record("decision caller=${it.id} request=$id decision=${decision.name.lowercase()}") }
+        caller?.let { audit.record("decision caller=${auditValue(it.id)} request=${auditValue(id)} decision=${decision.name.lowercase()}") }
         return ResponseEntity.ok(GrantRequestView.of(request))
     }
 
@@ -92,12 +93,12 @@ class DecisionsController(
             }
         }
         val grant = service.revoke(id, body.reason.orEmpty())
-        caller?.let { audit.record("revoke caller=${it.id} grant=$id") }
+        caller?.let { audit.record("revoke caller=${auditValue(it.id)} grant=${auditValue(id)}") }
         return ResponseEntity.ok(GrantView.of(grant))
     }
 
     private fun recordOutsiderRefusal(caller: Caller, id: String, action: String) {
-        audit.record("refused $action caller=${caller.id} request=$id cause=not approver, not requester")
+        audit.record("refused $action caller=${auditValue(caller.id)} request=${auditValue(id)} cause=not approver, not requester")
     }
 
     private fun decidedByOf(caller: Caller?, named: String?): String {
@@ -124,7 +125,11 @@ class DecisionsController(
     fun list(
         @RequestParam provider: String,
         @RequestParam(required = false) caller: String?,
-    ): List<GrantView> = service.listGrants(provider, caller).map(GrantView::of)
+        @RequestAttribute(CALLER_ATTRIBUTE, required = false) viewer: Caller?,
+    ): List<GrantView> =
+        service.listGrants(provider, caller)
+            .filter { viewer == null || rights.mayRead(viewer, provider, it.caller) }
+            .map(GrantView::of)
 
     private fun decisionOf(name: String?): Decision =
         when (name) {
