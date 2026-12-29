@@ -58,6 +58,7 @@ class LaneRecordStoreTest {
         val record = second.read(product)
 
         assertThat(record?.state).isEqualTo("last state")
+        assertThat(record?.version).isEqualTo(2)
     }
 
     @Test
@@ -89,7 +90,7 @@ class LaneRecordStoreTest {
     }
 
     @Test
-    fun `answers a retry after a stop and run again as updated, so keys and versions last only until a restart`() {
+    fun `refuses a retry after a restart with the old version, because versions are durable and completed keys stay in memory`() {
         val jdbc = LaneRecordsDatabase.migratedJdbc()
         val first = LaneRecordStore(jdbc, flagOn)
         val second = LaneRecordStore(jdbc, flagOn)
@@ -100,9 +101,59 @@ class LaneRecordStoreTest {
         val retry = second.update(product, brief, null, 0, "key-stop")
         val record = second.read(product)
 
-        assertThat(retry).isInstanceOf(LaneRecordOutcome.Updated::class.java)
+        assertThat(retry).isEqualTo(LaneRecordOutcome.StaleVersion(current = 1))
         assertThat(record?.brief).isEqualTo(brief)
         assertThat(record?.version).isEqualTo(1)
+    }
+
+    @Test
+    fun `writes the next version after a restart from the durable version`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val first = LaneRecordStore(jdbc, flagOn)
+        val second = LaneRecordStore(jdbc, flagOn)
+        val product = "restart-next-version"
+
+        first.update(product, "first brief", null, 0, "key-restart-first")
+        val next = second.update(product, "second brief", null, 1, "key-restart-second")
+        val record = second.read(product)
+
+        assertThat(next).isInstanceOf(LaneRecordOutcome.Updated::class.java)
+        assertThat(record?.brief).isEqualTo("second brief")
+        assertThat(record?.version).isEqualTo(2)
+    }
+
+    @Test
+    fun `refuses a write with the old version from a second store on the same database`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val second = LaneRecordStore(jdbc, flagOn)
+        val first = LaneRecordStore(jdbc, flagOn)
+        val product = "second-store-old-version"
+        val brief = "newer brief"
+
+        first.update(product, brief, null, 0, "key-first-store")
+        val refused = second.update(product, "older brief", null, 0, "key-second-store")
+        val record = second.read(product)
+
+        assertThat(refused).isEqualTo(LaneRecordOutcome.StaleVersion(current = 1))
+        assertThat(record?.brief).isEqualTo(brief)
+        assertThat(record?.version).isEqualTo(1)
+    }
+
+    @Test
+    fun `refuses a stale version from the database after another store writes`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val first = LaneRecordStore(jdbc, flagOn)
+        val second = LaneRecordStore(jdbc, flagOn)
+        val product = "two-store-stale"
+
+        first.update(product, "first brief", null, 0, "key-two-first")
+        second.update(product, "second brief", null, 1, "key-two-second")
+        val late = first.update(product, "late brief", null, 1, "key-two-late")
+        val record = first.read(product)
+
+        assertThat(late).isEqualTo(LaneRecordOutcome.StaleVersion(current = 2))
+        assertThat(record?.brief).isEqualTo("second brief")
+        assertThat(record?.version).isEqualTo(2)
     }
 
     @Test

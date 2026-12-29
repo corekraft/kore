@@ -18,7 +18,6 @@ sealed class LaneRecordOutcome {
 
 class LaneRecordStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) {
     private val completedKeys = mutableMapOf<String, CompletedUpdate>()
-    private val versions = mutableMapOf<String, Long>()
 
     @Synchronized
     fun read(product: String): LaneRecord? {
@@ -50,15 +49,26 @@ class LaneRecordStore(private val jdbc: JdbcTemplate, private val flags: FlagSou
                 stored.version == version
             return if (sameCall) LaneRecordOutcome.Repeated(readLocked(product)) else LaneRecordOutcome.KeyReused
         }
-        val current = versions[product] ?: 0L
-        if (version != current) return LaneRecordOutcome.StaleVersion(current)
-        if (brief != null || state != null) {
-            jdbc.update(UPSERT_SQL, product, brief, state)
-            versions[product] = current + 1
+        if (brief == null && state == null) {
+            val current = currentVersion(product)
+            if (version != current) return LaneRecordOutcome.StaleVersion(current)
+            val record = readLocked(product)
+            completedKeys[key] = CompletedUpdate(product, brief, state, version)
+            return LaneRecordOutcome.Updated(record)
         }
-        val record = readLocked(product)
+        val updated = jdbc.query(
+            UPSERT_SQL,
+            RowMapper { rs, _ -> toLaneRecord(rs) },
+            product,
+            brief,
+            state,
+            version,
+            product,
+            version,
+        ).singleOrNull()
+        if (updated == null) return LaneRecordOutcome.StaleVersion(currentVersion(product))
         completedKeys[key] = CompletedUpdate(product, brief, state, version)
-        return LaneRecordOutcome.Updated(record)
+        return LaneRecordOutcome.Updated(updated)
     }
 
     private fun readLocked(product: String): LaneRecord? =
@@ -66,7 +76,14 @@ class LaneRecordStore(private val jdbc: JdbcTemplate, private val flags: FlagSou
             SELECT_SQL + " WHERE product = ?",
             RowMapper { rs, _ -> toLaneRecord(rs) },
             product
-        ).singleOrNull()?.copy(version = versions[product] ?: 0L)
+        ).singleOrNull()
+
+    private fun currentVersion(product: String): Long =
+        jdbc.query(
+            CURRENT_VERSION_SQL,
+            RowMapper { rs, _ -> rs.getLong("version") },
+            product
+        ).singleOrNull() ?: 0L
 
     private fun requireFlagOn() {
         if (!isOn(LANE_RECORDS_FLAG, flags)) throw LaneRecordsFlagOff()
@@ -78,6 +95,7 @@ class LaneRecordStore(private val jdbc: JdbcTemplate, private val flags: FlagSou
             brief = rs.getString("brief"),
             state = rs.getString("state"),
             recordedAt = rs.getTimestamp("recorded_at").toInstant(),
+            version = rs.getLong("version"),
         )
 
     private data class CompletedUpdate(
@@ -93,18 +111,29 @@ class LaneRecordStore(private val jdbc: JdbcTemplate, private val flags: FlagSou
 
         const val SELECT_SQL =
             """
-            SELECT product, brief, state, recorded_at
+            SELECT product, brief, state, recorded_at, version
             FROM lane_records
+            """
+
+        const val CURRENT_VERSION_SQL =
+            """
+            SELECT version
+            FROM lane_records
+            WHERE product = ?
             """
 
         const val UPSERT_SQL =
             """
-            INSERT INTO lane_records (product, brief, state)
-            VALUES (?, ?, ?)
+            INSERT INTO lane_records (product, brief, state, version)
+            SELECT ?, ?, ?, 1
+            WHERE ? = 0 OR EXISTS (SELECT 1 FROM lane_records WHERE product = ?)
             ON CONFLICT (product) DO UPDATE
             SET brief = COALESCE(EXCLUDED.brief, lane_records.brief),
                 state = COALESCE(EXCLUDED.state, lane_records.state),
-                recorded_at = now()
+                recorded_at = now(),
+                version = lane_records.version + 1
+            WHERE lane_records.version = ?
+            RETURNING product, brief, state, recorded_at, version
             """
     }
 }
