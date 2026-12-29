@@ -5,12 +5,10 @@ import { flagEntry, loadRepository } from "../../src/config/index.js";
 const OVERLAYS = ["local", "vps", "managed-example", "nonprod", "prod"];
 const FLAG = "agent-runtime-images";
 
-test("agent-runtime-images is on in nonprod only, so a push to main publishes the agent-runtime image", async () => {
+test("agent-runtime-images is false in every overlay, so a push to main publishes no agent-runtime image", async () => {
   for (const environment of OVERLAYS) {
     const { environment: overlay } = await loadRepository(environment);
-    expect(overlay.features?.[FLAG], `${FLAG} in ${environment}`).toBe(
-      environment === "nonprod",
-    );
+    expect(overlay.features?.[FLAG], `${FLAG} in ${environment}`).toBe(false);
   }
 });
 

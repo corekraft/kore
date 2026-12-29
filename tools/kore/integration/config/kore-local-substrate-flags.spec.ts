@@ -89,7 +89,7 @@ test("the agent-runtime and substrate flags keep their values in each overlay: o
       "local-substrate-opening": false,
     },
     nonprod: {
-      "agent-runtime-images": true,
+      "agent-runtime-images": false,
       "agent-runtime-service": true,
       "agent-substrate": true,
       "local-app-admission": undefined,
