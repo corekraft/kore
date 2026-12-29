@@ -682,6 +682,8 @@ permits: an agent can make the limit stricter.
     refuses each private, loopback and link-local address that a name resolves
     to. No identity holds the role that mints actor tokens and certificates.
 
+    Exception: [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md).
+
     No environment sets `egress.hosts`. While `agent-runtime-service` is on,
     `platform up` reads the hosts from `sandbox-egress-hosts.txt` of
     agent-runtime. Otherwise the list is empty. A change of the feature or of the
@@ -695,7 +697,7 @@ permits: an agent can make the limit stricter.
 
     This refines the credential path of the record below. That path has the
     gateway add a credential outside the sandbox. The gateway of this install
-    cannot do that. A credential at the gateway needs a new record.
+    cannot do that. A credential at the gateway needs a new record. That record is [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md). For a made-up value, it changes rule 16 of this record for the grant host only.
 
     - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
 
