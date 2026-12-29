@@ -15,6 +15,7 @@ import {
   patternFailures,
   refusedPattern,
   safetyTrailer,
+  type IdentityInput,
 } from "./safety-pattern.js";
 import { ACTIVATION } from "./safety-patterns.js";
 
@@ -160,8 +161,8 @@ async function patternReads(
   };
 }
 
-interface IdentityInput {
-  identity: { test: string | undefined } | undefined;
+interface IdentityResult {
+  identity: IdentityInput | undefined;
   failures: string[];
   warning: string | undefined;
 }
@@ -170,14 +171,24 @@ function identityInput(
   input: { identitySource?: boolean | undefined },
   reads: PatternReads,
   corrections: readonly Correction[],
-): IdentityInput {
+): IdentityResult {
   if (input.identitySource !== true) {
     return { identity: undefined, failures: [], warning: undefined };
   }
   const trailer = identityTrailer(reads.message);
   const lookup = correctedIdentityTest(corrections, reads.sha, trailer);
   return {
-    identity: { test: lookup.correction?.identityTest ?? trailer },
+    identity: {
+      test: lookup.correction?.identityTest ?? trailer,
+      ...(lookup.correction === undefined
+        ? {}
+        : {
+            correction: {
+              sha: lookup.correction.sha,
+              ticket: lookup.correction.ticket,
+            },
+          }),
+    },
     failures: lookup.failures,
     warning:
       lookup.correction === undefined

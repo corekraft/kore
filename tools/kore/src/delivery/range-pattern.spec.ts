@@ -221,7 +221,7 @@ test("an Identity-test correction whose path the commit does not change still fa
     "tests/other.test.mjs",
   ]);
   expect(rangePattern([build], true, [identityCorrection]).failures).toEqual([
-    `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): no-behaviour-change changed bff/build.gradle.kts, which is not a test or a doc, and the Identity-test trailer names ${UNDERCURRENT_TEST}, which this change does not add or change; name a test file in the change`,
+    `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): no-behaviour-change changed bff/build.gradle.kts, which is not a test or a doc, and the identityTest entry for commit ${UNDERCURRENT_SHA} (${UNDERCURRENT_TICKET}) names ${UNDERCURRENT_TEST}, which this change does not add or change; fix that entry in tools/kore/src/delivery/pattern-correction.ts to name a test file in the change`,
   ]);
 });
 
@@ -232,7 +232,7 @@ test("an Identity-test correction whose path is not a test file still fails", ()
   };
   expect(rangePattern([undercurrentBuild()], true, [nonTest]).failures).toEqual(
     [
-      `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): no-behaviour-change changed bff/build.gradle.kts, image-secret-scan-accepted.json, which are not a test or a doc, and the Identity-test trailer names bff/build.gradle.kts, which is not a test file; name a spec or test file`,
+      `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): no-behaviour-change changed bff/build.gradle.kts, image-secret-scan-accepted.json, which are not a test or a doc, and the identityTest entry for commit ${UNDERCURRENT_SHA} (${UNDERCURRENT_TICKET}) names bff/build.gradle.kts, which is not a test file; fix that entry in tools/kore/src/delivery/pattern-correction.ts to name a spec or test file`,
     ],
   );
 });

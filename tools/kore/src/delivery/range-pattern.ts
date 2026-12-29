@@ -9,6 +9,7 @@ import {
   patternFailures,
   safetyTrailer,
   strongestPattern,
+  type IdentityInput,
 } from "./safety-pattern.js";
 
 const SHORT_SHA = 7;
@@ -70,7 +71,7 @@ function identityInput(
   identitySource: boolean,
   corrections: readonly Correction[],
 ): {
-  identity: { test: string | undefined } | undefined;
+  identity: IdentityInput | undefined;
   failures: string[];
   warning: string | undefined;
 } {
@@ -80,7 +81,17 @@ function identityInput(
   const trailer = identityTrailer(commit.message);
   const lookup = correctedIdentityTest(corrections, commit.sha, trailer);
   return {
-    identity: { test: lookup.correction?.identityTest ?? trailer },
+    identity: {
+      test: lookup.correction?.identityTest ?? trailer,
+      ...(lookup.correction === undefined
+        ? {}
+        : {
+            correction: {
+              sha: lookup.correction.sha,
+              ticket: lookup.correction.ticket,
+            },
+          }),
+    },
     failures: lookup.failures,
     warning:
       lookup.correction === undefined
