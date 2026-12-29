@@ -3,6 +3,7 @@ package dev.kore.lanes.queues
 import dev.kore.lanes.claims.FakeGitHubPortSeam
 import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.probe.FakeAuthorizerSeam
+import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.FakeAuthorizer
 import java.net.URI
 import java.net.http.HttpClient
@@ -17,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpStatus
 import org.springframework.test.context.TestPropertySource
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
@@ -99,6 +101,32 @@ class QueuesRouteTest {
         assertThat(read.body()).isEqualTo(
             """{"product":"$product","leaves":[12,11,13],"version":1,"missingLabels":[{"issue":13,"missing":["shape"]}]}""",
         )
+    }
+
+    @Test
+    fun `GET uses the leaves and version of the stored queue when a new order commits during the read`() {
+        val storedStore = InMemoryQueueStore()
+        val storedBoard = QueueBoard(storedStore, LeafProducts { LeafProduct.NoLabel })
+        storedBoard.orderQueue("key-first", "alpha-race", listOf(12, 11), "first", 0)
+        val racingOrder = object : QueueOrder {
+            override fun orderedLeaves(product: String): List<Int> {
+                storedBoard.orderQueue("key-second", product, listOf(11, 12), "second", 1)
+                return storedBoard.readQueue(product).leaves
+            }
+        }
+        val reader = FakeAuthorizer().apply { grant("race-token", "racer", setOf("read")) }
+        val controller = QueuesController(
+            board = storedBoard,
+            queueView = QueueView(racingOrder, FakeGitHubPort()),
+            envoys = EnvoyOf(emptyMap()),
+            gate = BearerGate(reader),
+            flags = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" },
+        )
+
+        val response = controller.readQueue(product = "alpha-race", authorization = "Bearer race-token")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).isEqualTo(QueueReadResponse("alpha-race", listOf(12, 11), 1, emptyList()))
     }
 
     @Test

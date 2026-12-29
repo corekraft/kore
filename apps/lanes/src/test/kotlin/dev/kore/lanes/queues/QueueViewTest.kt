@@ -22,6 +22,19 @@ class QueueViewTest {
     }
 
     @Test
+    fun `uses the ordered leaves of the caller instead of reading the order again`() {
+        val product = "alpha-snapshot"
+        val github = FakeGitHubPort()
+        github.hold(11, labels = listOf("product-$product", "shape:impl", "rank:now"))
+        github.hold(12, labels = listOf("product-$product", "shape:impl", "rank:now"))
+        val order = FakeQueueOrder().apply { hold(product, listOf(11, 12)) }
+
+        val answer = done(QueueView(order, github).read(product, orderedLeaves = listOf(12, 11)))
+
+        assertThat(answer.leaves).containsExactly(12, 11)
+    }
+
+    @Test
     fun `names an open leaf with no shape label as missing shape`() {
         val product = "alpha-missing-shape"
         val github = FakeGitHubPort()

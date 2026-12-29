@@ -11,8 +11,8 @@ class QueueView(
     private val queueOrder: QueueOrder,
     private val port: GitHubPort,
 ) {
-    fun read(product: String): GitHubResult<QueueAnswer> {
-        val ordered = queueOrder.orderedLeaves(product)
+    fun read(product: String, orderedLeaves: List<Int>? = null): GitHubResult<QueueAnswer> {
+        val ordered = orderedLeaves ?: queueOrder.orderedLeaves(product)
         val open = when (val result = port.openLeaves(product)) {
             is GitHubResult.Done -> result.value
             is GitHubResult.Refused -> return result

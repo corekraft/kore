@@ -1,19 +1,20 @@
 package dev.kore.lanes.github
 
+import dev.kore.lanes.queues.queueReadNextStep
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class GitHubRefusalsTest {
     @Test
-    fun `tells the caller of GET queues to correct the leaf number when GitHub has no issue`() {
-        val refusal = GitHubResult.Refused("issue-not-found", "GitHub has no issue 11.")
+    fun `tells the caller of GET queues to check the lanes-github credential when GitHub has no issue`() {
+        val refusal = GitHubResult.Refused("issue-not-found", "GitHub has no issue 11.", leaf = 11)
 
-        val body = githubRefusalBody(refusal)
+        val body = githubRefusalBody(refusal, leafNext = ::queueReadNextStep)
 
         assertThat(body.code).isEqualTo("issue-not-found")
         assertThat(body.message).isEqualTo("GitHub has no issue 11.")
         assertThat(body.next)
-            .isEqualTo("No issue has this leaf number. Correct the leaf number, then call this route again.")
+            .isEqualTo("Call this route again. If it fails again, check that the lanes-github credential can read issue 11.")
     }
 
     @Test

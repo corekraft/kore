@@ -99,7 +99,7 @@ class QueuesController(
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(claimsOffForRead())
         }
         val stored = board.readQueue(product)
-        return when (val result = queueView.read(product)) {
+        return when (val result = queueView.read(product, orderedLeaves = stored.leaves)) {
             is GitHubResult.Done ->
                 ResponseEntity.ok(
                     QueueReadResponse(
@@ -110,7 +110,8 @@ class QueuesController(
                     ),
                 )
             is GitHubResult.Refused ->
-                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusalBody(result))
+                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(githubRefusalBody(result, leafNext = ::queueReadNextStep))
         }
     }
 
@@ -195,3 +196,10 @@ class QueuesController(
         const val READ_SCOPE = "read"
     }
 }
+
+fun queueReadNextStep(leaf: Int?): String =
+    if (leaf == null) {
+        "Call this route again. If it fails again, check that the lanes-github credential can read the issue."
+    } else {
+        "Call this route again. If it fails again, check that the lanes-github credential can read issue $leaf."
+    }
