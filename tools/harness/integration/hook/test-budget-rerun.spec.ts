@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { TEST_MS, rerunSlow } from "../../src/hook/test-budget-rerun.js";
+import { TEST_MS, rerunSlow } from "../../src/hook/index.js";
 import {
   nodeFileSystem,
   ProcessRunner,
