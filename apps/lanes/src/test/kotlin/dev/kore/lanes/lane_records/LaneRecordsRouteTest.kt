@@ -27,12 +27,16 @@ class LaneRecordsRouteTest {
     @Autowired
     private lateinit var authorizer: FakeAuthorizer
 
+    @Autowired
+    private lateinit var flags: LaneRecordsFlagOnSeam
+
     private val readToken = listOf("lane", "records", "read").joinToString("-")
     private val writeToken = listOf("lane", "records", "write").joinToString("-")
     private val wrongScopeToken = listOf("lane", "records", "wrong").joinToString("-")
 
     @BeforeEach
     fun grantTheTokensOfEachTest() {
+        flags.viewOn = false
         authorizer.clear()
         authorizer.grant(readToken, "caller", setOf("read-lane-record"))
         authorizer.grant(writeToken, "caller", setOf("write-lane-record"))
@@ -50,6 +54,20 @@ class LaneRecordsRouteTest {
         assertThat(write.body()).contains("\"brief\":\"This is my lane brief\"", "\"product\":\"route-brief\"")
         assertThat(read.statusCode()).isEqualTo(200)
         assertThat(read.body()).isEqualTo(write.body())
+    }
+
+    @Test
+    fun `answers 200 with the stored record on a read while the flags lanes-view and lanes-lane-records are both on`() {
+        flags.viewOn = true
+        val body = """{"brief":"This is my lane brief with the lanes view on","version":0}"""
+
+        val write = call("PUT", "/lanes/route-view-on/record", writeToken, body)
+        val read = call("GET", "/lanes/route-view-on/record", readToken, null)
+
+        assertThat(write.statusCode()).isEqualTo(200)
+        assertThat(read.statusCode()).isEqualTo(200)
+        assertThat(read.body())
+            .contains("\"brief\":\"This is my lane brief with the lanes view on\"", "\"product\":\"route-view-on\"")
     }
 
     @Test

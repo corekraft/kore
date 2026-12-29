@@ -7,7 +7,15 @@ import org.springframework.context.annotation.Primary
 
 @TestConfiguration(proxyBeanMethods = false)
 class LaneRecordsFlagOnSeam {
+    var viewOn: Boolean = false
+
     @Bean
     @Primary
-    fun laneRecordsFlagOn(): FlagSource = { flagName -> flagName == "lanes-lane-records" }
+    fun laneRecordsFlagOn(): FlagSource = { flagName ->
+        when (flagName) {
+            "lanes-lane-records" -> true
+            "lanes-view" -> viewOn
+            else -> false
+        }
+    }
 }

@@ -23,9 +23,13 @@ import org.springframework.security.web.util.matcher.RequestMatcher
 class SecurityConfiguration {
     @Bean
     fun filterChain(http: HttpSecurity, flags: FlagSource): SecurityFilterChain {
-        val lanesPages = OrRequestMatcher(
-            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/lanes"),
-            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/lanes/**"),
+        val laneRecord = PathPatternRequestMatcher.withDefaults().matcher("/lanes/*/record")
+        val lanesPages = AndRequestMatcher(
+            OrRequestMatcher(
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/lanes"),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/lanes/**"),
+            ),
+            RequestMatcher { !laneRecord.matches(it) },
         )
         val signedInLanesPages = AndRequestMatcher(
             lanesPages,
