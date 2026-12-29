@@ -53,7 +53,8 @@ class ClaimsControllerMakeClaimTest {
         flags: (String) -> Boolean = flagOn,
         port: GitHubPort = this.port,
         sandboxAsk: SandboxAskPort = this.sandboxAsk,
-    ) = ClaimsController(storeProvider, gate, flags, port, sandboxAsk)
+        log: (String) -> Unit = {},
+    ) = ClaimsController(storeProvider, gate, flags, port, sandboxAsk, log = log)
 
     @Test
     fun `returns 404 and writes nothing while the lanes-claims flag is off`() {
@@ -368,7 +369,8 @@ class ClaimsControllerMakeClaimTest {
         given(store.nextClaimKey()).willReturn("c-101")
         sandboxAsk.refuse(
             "credential-absent",
-            "The agent-runtime token of the Lanes service client is absent (ticket 9405).",
+            "The agent-runtime token of the Lanes service client is absent (request(lanes): the Lanes service " +
+                "projects a ServiceAccount token for the realm platform).",
             "Ask identity-lead for the Lanes service token, then send the claim again with the same Idempotency-Key.",
         )
 
@@ -427,6 +429,38 @@ class ClaimsControllerMakeClaimTest {
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("leaf-already-claimed")
         assertThat(releasedIds).containsExactly("sbx-1")
+    }
+
+    @Test
+    fun `logs one line with the sandbox id, the refusal code and the DELETE step when release refuses`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        given(store.byRequest("idempotency-key-1")).willReturn(null)
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
+        given(store.nextClaimKey()).willReturn("c-101")
+        given(store.openWithKey(11, "sbx-1", Role.WORKER, "idempotency-key-1", "c-101", "test-user"))
+            .willThrow(ClaimRequestIdReused("stored for another holder"))
+        val lines = mutableListOf<String>()
+        val refusingAsk = object : SandboxAskPort {
+            override fun ask(key: String, request: SandboxAskRequest): SandboxAskResult = SandboxAskResult.Done("sbx-1")
+
+            override fun release(sandboxId: String): SandboxReleaseResult =
+                SandboxReleaseResult.Refused(
+                    code = "sandbox-release-refused",
+                    message = "agent-runtime answered status 500 to DELETE /api/v1/agent-sandboxes/$sandboxId.",
+                )
+        }
+
+        val response = controller(sandboxAsk = refusingAsk, log = lines::add)
+            .makeClaim("Bearer t", validBody, "idempotency-key-1")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(lines).hasSize(1)
+        assertThat(lines.single())
+            .contains("sbx-1")
+            .contains("sandbox-release-refused")
+            .contains("DELETE /api/v1/agent-sandboxes/sbx-1")
+            .contains("Lanes service token")
     }
 
     @Test

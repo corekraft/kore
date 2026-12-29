@@ -8,14 +8,15 @@ import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueView
 import dev.kore.lanes.github.githubRefusalBody
 import dev.kore.lanes.redaction.refusal
-import dev.kore.lanes.sandboxask.FakeSandboxAskPort
 import dev.kore.lanes.sandboxask.SandboxAskPort
 import dev.kore.lanes.sandboxask.SandboxAskRequest
 import dev.kore.lanes.sandboxask.SandboxAskResult
+import dev.kore.lanes.sandboxask.SandboxReleaseResult
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import dev.kore.lanes.wayfinder.eligibility
 import java.security.MessageDigest
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -38,14 +39,30 @@ data class LeafNotEligibleBody(
     val reason: String,
 )
 
+private object RefusingSandboxAskPort : SandboxAskPort {
+    override fun ask(key: String, request: SandboxAskRequest): SandboxAskResult =
+        SandboxAskResult.Refused(
+            code = "not-enabled",
+            message = "No sandbox ask port is configured, so Lanes cannot ask for a sandbox.",
+            next = "Configure the sandbox ask port, then send the claim again with the same Idempotency-Key.",
+        )
+
+    override fun release(sandboxId: String): SandboxReleaseResult =
+        SandboxReleaseResult.Refused(
+            code = "not-enabled",
+            message = "No sandbox ask port is configured, so Lanes cannot release sandbox $sandboxId.",
+        )
+}
+
 @RestController
 class ClaimsController(
     private val storeProvider: ObjectProvider<ClaimStore>,
     private val gate: BearerGate,
     private val flags: FlagSource,
     private val port: GitHubPort,
-    private val sandboxAsk: SandboxAskPort = FakeSandboxAskPort(),
+    private val sandboxAsk: SandboxAskPort = RefusingSandboxAskPort,
     private val locks: ClaimLocks = ClaimLocks(),
+    private val log: (String) -> Unit = { LOGGER.info(it) },
 ) {
     private val mapper = JsonMapper.builder().build()
 
@@ -262,7 +279,7 @@ class ClaimsController(
                     ResponseEntity.status(statusCode).body(outcome.claim)
                 }
                 is ClaimOutcome.Refused -> {
-                    sandboxAsk.release(sandbox)
+                    releaseSandbox(sandbox)
                     when (outcome.refusal) {
                         ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
                             .body(leafAlreadyClaimed())
@@ -271,8 +288,18 @@ class ClaimsController(
                 }
             }
         } catch (_: ClaimRequestIdReused) {
-            sandboxAsk.release(sandbox)
+            releaseSandbox(sandbox)
             ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        }
+    }
+
+    private fun releaseSandbox(sandboxId: String) {
+        val result = sandboxAsk.release(sandboxId)
+        if (result is SandboxReleaseResult.Refused) {
+            log(
+                "Sandbox $sandboxId release was refused with code ${result.code} and message ${result.message}. " +
+                    "Delete the sandbox with DELETE /api/v1/agent-sandboxes/$sandboxId and the Lanes service token.",
+            )
         }
     }
 
@@ -494,5 +521,6 @@ class ClaimsController(
         const val LIVE = false
         const val ASK_KEY_PREFIX = "lanes-claim-"
         const val ASK_KEY_HEX_LENGTH = 48
+        private val LOGGER = LoggerFactory.getLogger(ClaimsController::class.java)
     }
 }

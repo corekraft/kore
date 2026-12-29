@@ -185,7 +185,12 @@ class NextClaimControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("leaf-already-claimed")
-        assertThat(error.next).isEqualTo("Call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves.")
+        assertThat(error.message).isEqualTo("Another holder holds the open claim of sandbox `sbx-1`")
+        assertThat(error.next)
+            .isEqualTo(
+                "Use another sandbox, or ask that holder to give the claim back with " +
+                    "`POST /claims/{key}/give-back`.",
+            )
     }
 
     @Test

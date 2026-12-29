@@ -72,7 +72,9 @@ class SandboxAskRestClientTest {
         val result = client(source = AbsentAgentRuntimeCallerSource()).ask("c-42", ask) as SandboxAskResult.Refused
 
         assertThat(result.code).isEqualTo("credential-absent")
-        assertThat(result.message).contains("agent-runtime token of the Lanes service client").contains("9405")
+        assertThat(result.message)
+            .contains("agent-runtime token of the Lanes service client")
+            .contains("request(lanes): the Lanes service projects a ServiceAccount token for the realm platform")
         assertThat(result.next).contains("identity-lead").contains("same Idempotency-Key")
         verifyNoInteractions(http)
     }
@@ -103,8 +105,9 @@ class SandboxAskRestClientTest {
                 .contains("agent-runtime token of the Lanes service client")
             assertThat(result.next)
                 .isEqualTo(
-                    "Ask identity-lead for the Lanes service token (ticket 9405), then send the claim again with " +
-                        "the same Idempotency-Key.",
+                    "Ask identity-lead for the Lanes service token (request(lanes): the Lanes service projects a " +
+                        "ServiceAccount token for the realm platform), then send the claim again with the same " +
+                        "Idempotency-Key.",
                 )
         }
     }
@@ -160,10 +163,15 @@ class SandboxAskRestClientTest {
         assertThat(notRetryable.code).isEqualTo("sandbox-action-failed")
         assertThat(notRetryable.message).isEqualTo("cluster refuses")
         assertThat(notRetryable.next).isEqualTo("Send the claim again with a new Idempotency-Key.")
+
+        answerWith(502, """{"code":"ACTION_FAILED","message":"cluster is down"}""")
+        val retryAbsent = client().ask("c-42", ask) as SandboxAskResult.Refused
+        assertThat(retryAbsent.code).isEqualTo("sandbox-action-failed")
+        assertThat(retryAbsent.next).isEqualTo("Send the claim again with the same Idempotency-Key.")
     }
 
     @Test
-    fun `maps other 5xx to sandbox-ask-failed and uses retry for the next text`() {
+    fun `maps other 5xx to sandbox-ask-failed and uses retry absent or false for the next text`() {
         answerWith(500, """{"code":"INTERNAL","message":"something broke","retry":true}""")
         val retryable = client().ask("c-42", ask) as SandboxAskResult.Refused
         assertThat(retryable.code).isEqualTo("sandbox-ask-failed")
@@ -173,7 +181,12 @@ class SandboxAskRestClientTest {
         answerWith(503, """{"code":"INTERNAL","message":"something broke"}""")
         val noRetry = client().ask("c-42", ask) as SandboxAskResult.Refused
         assertThat(noRetry.code).isEqualTo("sandbox-ask-failed")
-        assertThat(noRetry.next).isEqualTo("Send the claim again with a new Idempotency-Key.")
+        assertThat(noRetry.next).isEqualTo("Send the claim again with the same Idempotency-Key.")
+
+        answerWith(504, """{"code":"INTERNAL","message":"something broke","retry":false}""")
+        val notRetryable = client().ask("c-42", ask) as SandboxAskResult.Refused
+        assertThat(notRetryable.code).isEqualTo("sandbox-ask-failed")
+        assertThat(notRetryable.next).isEqualTo("Send the claim again with a new Idempotency-Key.")
     }
 
     @Test

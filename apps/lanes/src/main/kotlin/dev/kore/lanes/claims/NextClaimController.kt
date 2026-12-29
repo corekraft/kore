@@ -94,7 +94,7 @@ class NextClaimController(
         val openForSandbox = openClaimRows.firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
         if (openForSandbox != null) {
             if (openForSandbox.holder != caller) {
-                return ResponseEntity.status(HttpStatus.CONFLICT).body(nextClaimLeafAlreadyClaimed())
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(sandboxHeldByAnother(request.sandbox))
             }
             val opening = try {
                 openClaimLocked(store, openForSandbox.leaf, request.sandbox, Role.WORKER, key, caller, request.product)
@@ -299,6 +299,12 @@ class NextClaimController(
         code = "leaf-already-claimed",
         message = "Another claim holds this leaf",
         next = "Call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves.",
+    )
+
+    private fun sandboxHeldByAnother(sandbox: String) = ErrorBody(
+        code = "leaf-already-claimed",
+        message = "Another holder holds the open claim of sandbox `$sandbox`",
+        next = "Use another sandbox, or ask that holder to give the claim back with `POST /claims/{key}/give-back`.",
     )
 
     private fun claimsFlagOff() = ErrorBody(

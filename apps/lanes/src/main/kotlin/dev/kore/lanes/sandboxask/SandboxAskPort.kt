@@ -20,7 +20,7 @@ sealed interface SandboxAskResult {
 sealed interface SandboxReleaseResult {
     data object Done : SandboxReleaseResult
 
-    data class Refused(val code: String, val message: String) : SandboxReleaseResult
+    data class Refused(val code: String, val message: String, val next: String = "") : SandboxReleaseResult
 }
 
 interface SandboxAskPort {

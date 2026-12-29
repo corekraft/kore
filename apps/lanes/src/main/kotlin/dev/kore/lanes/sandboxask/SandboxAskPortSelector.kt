@@ -1,7 +1,6 @@
 package dev.kore.lanes.sandboxask
 
 import dev.kore.lanes.flags.FlagSource
-import dev.kore.lanes.flags.isOn
 import java.net.http.HttpClient
 import java.time.Duration
 
@@ -22,16 +21,17 @@ class SandboxAskPortSelector(
             )
         },
 ) {
-    fun select(): SandboxAskPort {
-        if (!isOn(CLAIMS_FLAG, flags)) return FakeSandboxAskPort()
-        if (baseUrl.isBlank()) {
-            log(
-                "The agent-runtime base URL $BASE_URL_PROPERTY is absent, so Lanes refuses each sandbox ask. Set $BASE_URL_PROPERTY, then restart the service.",
-            )
-            return BaseUrlAbsentSandboxAskPort(BASE_URL_PROPERTY)
+    fun select(): SandboxAskPort =
+        FlagGatedSandboxAskPort(flags) {
+            if (baseUrl.isBlank()) {
+                log(
+                    "The agent-runtime base URL $BASE_URL_PROPERTY is absent, so Lanes refuses each sandbox ask. Set $BASE_URL_PROPERTY, then restart the service.",
+                )
+                BaseUrlAbsentSandboxAskPort(BASE_URL_PROPERTY)
+            } else {
+                portFor(baseUrl, connectTimeout, requestTimeout)
+            }
         }
-        return portFor(baseUrl, connectTimeout, requestTimeout)
-    }
 
     companion object {
         const val CLAIMS_FLAG = "lanes-claims"

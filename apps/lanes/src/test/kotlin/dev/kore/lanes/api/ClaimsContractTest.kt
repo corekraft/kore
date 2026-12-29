@@ -102,6 +102,7 @@ class ClaimsContractTest {
             .contains("sandbox-ask-failed")
             .contains("sandbox-ask-unavailable")
             .contains("sandbox-ask-bad-answer")
+            .contains("agent-runtime-base-url-absent")
         assertThat(schemaRef("502")).isEqualTo("#/components/schemas/Error")
     }
 
@@ -298,7 +299,7 @@ class ClaimsContractTest {
             "not-enabled", "credential-absent", "github-unavailable", "too-many-blockers", "issue-not-found",
             "sandbox-waiting", "sandbox-token-refused", "sandbox-key-conflict", "sandbox-starts-off",
             "sandbox-action-failed", "sandbox-ask-refused", "sandbox-ask-failed",
-            "sandbox-ask-unavailable", "sandbox-ask-bad-answer",
+            "sandbox-ask-unavailable", "sandbox-ask-bad-answer", "agent-runtime-base-url-absent",
         )
         val ELIGIBILITY_REASONS = listOf(
             "issue-closed", "has-sub-issues", "has-open-blocker", "not-ready-for-agent",

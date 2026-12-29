@@ -38,7 +38,7 @@ class SandboxAskRestClient(
         val caller = callerSource.caller()
             ?: return SandboxReleaseResult.Refused(
                 code = "credential-absent",
-                message = "The agent-runtime token of the Lanes service client is absent (ticket 9405), so Lanes cannot release sandbox $sandboxId.",
+                message = "The agent-runtime token of the Lanes service client is absent (request(lanes): the Lanes service projects a ServiceAccount token for the realm platform), so Lanes cannot release sandbox $sandboxId.",
             )
         val request =
             HttpRequest.newBuilder(URI.create(baseUrl.trimEnd('/') + "$SANDBOXES_PATH/$sandboxId"))
@@ -124,8 +124,9 @@ class SandboxAskRestClient(
                         "agent-runtime answered status $status to POST $SANDBOXES_PATH with code ${error.code} and " +
                             "message ${error.message}. The agent-runtime token of the Lanes service client was refused.",
                     next =
-                        "Ask identity-lead for the Lanes service token (ticket 9405), then send the claim again with " +
-                            "the same Idempotency-Key.",
+                        "Ask identity-lead for the Lanes service token (request(lanes): the Lanes service projects a " +
+                            "ServiceAccount token for the realm platform), then send the claim again with the same " +
+                            "Idempotency-Key.",
                 )
             status == 409 ->
                 SandboxAskResult.Refused(
@@ -143,7 +144,7 @@ class SandboxAskRestClient(
                 SandboxAskResult.Refused(
                     code = "sandbox-action-failed",
                     message = error.message,
-                    next = if (error.retry == true) SAME_KEY_NEXT else NEW_KEY_NEXT,
+                    next = if (error.retry == false) NEW_KEY_NEXT else SAME_KEY_NEXT,
                 )
             status in 400..499 ->
                 SandboxAskResult.Refused(
@@ -156,13 +157,13 @@ class SandboxAskRestClient(
                 SandboxAskResult.Refused(
                     code = "sandbox-ask-failed",
                     message = described,
-                    next = if (error.retry == true) SAME_KEY_NEXT else NEW_KEY_NEXT,
+                    next = if (error.retry == false) NEW_KEY_NEXT else SAME_KEY_NEXT,
                 )
             else ->
                 SandboxAskResult.Refused(
                     code = "sandbox-ask-failed",
                     message = described,
-                    next = if (error.retry == true) SAME_KEY_NEXT else NEW_KEY_NEXT,
+                    next = if (error.retry == false) NEW_KEY_NEXT else SAME_KEY_NEXT,
                 )
         }
     }
@@ -197,8 +198,8 @@ class SandboxAskRestClient(
         SandboxAskResult.Refused(
             code = "credential-absent",
             message =
-                "The agent-runtime token of the Lanes service client is absent (ticket 9405), so Lanes cannot ask " +
-                    "agent-runtime for a sandbox.",
+                "The agent-runtime token of the Lanes service client is absent (request(lanes): the Lanes service " +
+                    "projects a ServiceAccount token for the realm platform), so Lanes cannot ask agent-runtime for a sandbox.",
             next =
                 "Ask identity-lead for the Lanes service token, then send the claim again with the same Idempotency-Key.",
         )
