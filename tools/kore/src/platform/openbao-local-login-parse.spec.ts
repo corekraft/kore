@@ -123,7 +123,27 @@ describe("plannedChanges", () => {
     });
 
     expect(plannedChanges(plan)).toEqual([
-      { address: "vault_mount.b", actions: ["create"] },
+      { address: "vault_mount.b", mode: "managed", actions: ["create"] },
+    ]);
+  });
+
+  test("tells a data source from a managed resource by its mode", () => {
+    const plan = JSON.stringify({
+      resource_changes: [
+        {
+          address: "data.vault_generic_secret.target",
+          mode: "data",
+          change: { actions: ["read"] },
+        },
+      ],
+    });
+
+    expect(plannedChanges(plan)).toEqual([
+      {
+        address: "data.vault_generic_secret.target",
+        mode: "data",
+        actions: ["read"],
+      },
     ]);
   });
 

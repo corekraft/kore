@@ -9,6 +9,7 @@ const refusalWords = /permission denied|no handler for route/i;
 
 export interface PlannedChange {
   address: string;
+  mode: "data" | "managed";
   actions: string[];
 }
 
@@ -71,11 +72,19 @@ export function recoveryShareList(stdout: string): string[] {
 
 export function plannedChanges(json: string): PlannedChange[] {
   const body = parseJson(json) as {
-    resource_changes?: { address: string; change: { actions: string[] } }[];
+    resource_changes?: {
+      address: string;
+      mode?: string;
+      change: { actions: string[] };
+    }[];
   };
   return (body.resource_changes ?? [])
     .filter(({ change }) => change.actions.some((a) => a !== "no-op"))
-    .map(({ address, change }) => ({ address, actions: change.actions }));
+    .map(({ address, mode, change }) => ({
+      address,
+      mode: mode === "data" ? "data" : "managed",
+      actions: change.actions,
+    }));
 }
 
 export function isUnsealed(stdout: string): boolean {
