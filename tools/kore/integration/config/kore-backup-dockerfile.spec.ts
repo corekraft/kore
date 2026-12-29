@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
@@ -110,6 +110,32 @@ test("the image carries the program's PATH entries for pg_dump and age and links
   assert.match(
     final,
     /^LABEL org\.opencontainers\.image\.source="https:\/\/github\.com\/corekraft\/kore"$/m,
+  );
+});
+
+test("the image context leaves out spec files after the includes", async () => {
+  const root = await findRoot();
+  const ignore = await readFile(
+    join(root, "images/kore-backup/Dockerfile.dockerignore"),
+    "utf8",
+  );
+  const lines = ignore.split("\n");
+  const exclusion = lines.indexOf("**/*.spec.ts");
+  assert.ok(exclusion >= 0, "the context names the spec pattern");
+  assert.ok(
+    exclusion > lines.lastIndexOf("!src/**") &&
+      exclusion > lines.lastIndexOf("!integration/**"),
+    "the spec exclusion comes after the includes",
+  );
+});
+
+test("the lane specs stay in the source tree", async () => {
+  const root = await findRoot();
+  await stat(
+    join(root, "tools/kore/src/testing/signin-test-user-lane-check.spec.ts"),
+  );
+  await stat(
+    join(root, "tools/kore/src/testing/signin-test-user-lane-contract.spec.ts"),
   );
 });
 
