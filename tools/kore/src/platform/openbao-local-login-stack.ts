@@ -21,6 +21,10 @@ import {
   type PlannedChange,
 } from "./openbao-local-login-parse.js";
 import { secondPlanRefusal } from "./openbao-local-login-second-plan.js";
+import {
+  refuseOtherCluster,
+  type ReportedNameReader,
+} from "./openbao-local-login-reported-name.js";
 
 export interface StackOptions {
   runner: Runner;
@@ -33,6 +37,7 @@ export interface StackOptions {
   waitForPort(port: number): Promise<void>;
   portListens(port: number): Promise<boolean>;
   checkPlan(file: string): Promise<void>;
+  reportedName?: ReportedNameReader;
   directory?: string;
   variables?: Record<string, string>;
   expectedName?: string;
@@ -221,6 +226,7 @@ async function planAndApply(
       summary: `planned ${changes.length} changes; nothing is applied`,
     };
   }
+  await refuseOtherCluster(options, address);
   await calls.tofu("apply", env, [
     chdir,
     "apply",

@@ -197,3 +197,56 @@ describe("applyVaultStack: the state directory", () => {
     );
   });
 });
+
+describe("applyVaultStack: the reported name before the apply", () => {
+  test("prints vault_address, expected_cluster_name and the reported name before the apply call, reading the name from the address the stack uses", async () => {
+    const { runner, recorded } = stackWith({ actions: [["create"]] });
+    const printed: { line: string; callsBefore: number }[] = [];
+    const reportedName = vi.fn(async () => "kore-local");
+    const options = optionsFor(runner, true, {
+      print: (line) => printed.push({ line, callsBefore: recorded.length }),
+      reportedName,
+    });
+
+    await applyVaultStack(options);
+
+    const applyAt = recorded.findIndex(({ line }) =>
+      line.split(" ").includes("apply"),
+    );
+    const tofu = recorded.find(({ line }) => line.startsWith("tofu "));
+    const address = tofu?.env?.TF_VAR_vault_address ?? "";
+    expect(address).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect(reportedName).toHaveBeenCalledWith(address, token);
+    const pair = printed.find(({ line }) => line.startsWith("vault_address="));
+    expect(pair?.line).toBe(
+      `vault_address=${address} expected_cluster_name=kore-local`,
+    );
+    const reported = printed.find(({ line }) =>
+      line.startsWith("reported_cluster_name="),
+    );
+    expect(reported?.line).toBe(
+      `reported_cluster_name=kore-local from vault_address=${address}`,
+    );
+    expect(pair?.callsBefore).toBeLessThanOrEqual(applyAt);
+    expect(reported?.callsBefore).toBeLessThanOrEqual(applyAt);
+  });
+
+  test("stops before the apply call when the reported name is another cluster, and names both values", async () => {
+    const { runner, recorded } = stackWith({ actions: [["create"]] });
+    const options = optionsFor(runner, true, {
+      reportedName: async () => "kore-nonprod",
+    });
+
+    await expect(applyVaultStack(options)).rejects.toThrow(
+      /The run wrote nothing\. .*reports the cluster name "kore-nonprod", and expected_cluster_name is "kore-local"/,
+    );
+    expect(options.print).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^reported_cluster_name=kore-nonprod from vault_address=/,
+      ),
+    );
+    expect(recorded.some(({ line }) => line.split(" ").includes("apply"))).toBe(
+      false,
+    );
+  });
+});

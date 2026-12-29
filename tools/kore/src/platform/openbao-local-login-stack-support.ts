@@ -119,6 +119,7 @@ export function optionsFor(
     waitForPort: vi.fn(async () => undefined),
     portListens: vi.fn(async () => false),
     checkPlan: vi.fn(async () => undefined),
+    reportedName: vi.fn(async () => overrides.expectedName ?? "kore-local"),
     ...overrides,
   };
 }

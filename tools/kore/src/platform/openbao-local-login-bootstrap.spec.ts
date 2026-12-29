@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { ProofCalls } from "./openbao-local-login-calls.js";
 import {
   BootstrapStage,
@@ -13,6 +13,10 @@ import {
   token,
   type Scenario,
 } from "./openbao-local-login-proof.fixtures.js";
+
+vi.mock("./openbao-local-login-reported-name.js", () => ({
+  refuseOtherCluster: vi.fn(async () => undefined),
+}));
 
 function stageWith(scenario: Scenario = {}, apply = true) {
   const fake = cluster(scenario);
