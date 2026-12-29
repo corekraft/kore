@@ -1,0 +1,5 @@
+grants:
+  payments:
+    host: recording-api.kore-credential-provider.svc
+    port: 80
+    header: Authorization

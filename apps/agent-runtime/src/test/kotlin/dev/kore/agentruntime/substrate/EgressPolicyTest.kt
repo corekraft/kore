@@ -1,11 +1,15 @@
 package dev.kore.agentruntime.substrate
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class EgressPolicyTest {
+    private val grantHost = "recording-api.kore-credential-provider.svc"
+    private val grant = Grant("payments", grantHost, 80, "Authorization")
+
     @Test
     fun `refuses a wildcard, a port, an address and a line that is no host name, and says what to write`() {
         val refused = listOf("*", "*.claude.ai", "claude.ai:443", "claude.ai 80", "https://claude.ai", "10.0.0.1", "localhost")
@@ -27,6 +31,26 @@ class EgressPolicyTest {
     }
 
     @Test
+    fun `refuses a grant host with a suffix, a dot at the end or a port, and says what to write`() {
+        val refused = listOf(
+            "$grantHost.cluster.local",
+            "$grantHost.",
+            "$grantHost:80",
+        )
+
+        for (host in refused) {
+            val failed = assertThrows(
+                IllegalArgumentException::class.java,
+                { EgressPolicy(listOf("claude.ai"), mapOf("payments" to grant.copy(host = host))) },
+                host,
+            )
+
+            assertTrue("sandbox-grants.yaml" in failed.message.orEmpty(), failed.message)
+            assertTrue("full Service name of the receiver" in failed.message.orEmpty(), failed.message)
+        }
+    }
+
+    @Test
     fun `the list that the service holds gives its four hosts on port 443 only`() {
         val hosts = """["api.anthropic.com","claude.ai","platform.claude.com","downloads.claude.ai"]"""
 
@@ -35,5 +59,46 @@ class EgressPolicyTest {
                 """"rules":[{"tlsPassthrough":{"hostnames":$hosts,"ports":{"numbers":[443]}}}]}""",
             EgressPolicy.listed().manifest("trial-space"),
         )
+    }
+
+    @Test
+    fun `a sandbox with no grant gets a policy that refuses the grant host and port 80`() {
+        val manifest = EgressPolicy.listed().manifest("trial-space")
+
+        assertFalse(grantHost in manifest, manifest)
+        assertFalse("\"http\"" in manifest, manifest)
+        assertFalse(""""numbers":[80]""" in manifest, manifest)
+    }
+
+    @Test
+    fun `a sandbox with the grant gets one http rule for that host and port with the grant header`() {
+        val uri = "ate-secret://kore/acme/payments"
+
+        assertEquals(
+            """{"metadata":{"atespace":"trial-space","name":"default"},"rules":[""" +
+                """{"tlsPassthrough":{"hostnames":["api.anthropic.com","claude.ai","platform.claude.com","downloads.claude.ai"],"ports":{"numbers":[443]}}},""" +
+                """{"http":{"hostnames":["$grantHost"],"ports":{"numbers":[80]},"effects":{"replaceHeaders":[{"header":"Authorization","prefix":"Bearer ","credentialUri":"$uri"}]}}}]}""",
+            EgressPolicy.listed().manifest("trial-space", "payments", uri),
+        )
+    }
+
+    @Test
+    fun `the grant list and the actor policy use the same host and port form`() {
+        val text = checkNotNull(javaClass.getResource("/sandbox-grants.yaml")).readText()
+        val manifest = EgressPolicy.listed().manifest("trial-space", "payments")
+
+        assertTrue("host: $grantHost" in text, text)
+        assertTrue("port: 80" in text, text)
+        assertTrue("""{"http":{"hostnames":["$grantHost"],"ports":{"numbers":[80]}}""" in manifest, manifest)
+    }
+
+    @Test
+    fun `refuses a start with a grant that the list does not name, and says what to do`() {
+        val failed = assertThrows(IllegalArgumentException::class.java) {
+            EgressPolicy(listOf("claude.ai"), mapOf("payments" to grant)).manifest("trial-space", "other")
+        }
+
+        assertTrue("No grant named \"other\"" in failed.message.orEmpty(), failed.message)
+        assertTrue("Add the grant to sandbox-grants.yaml" in failed.message.orEmpty(), failed.message)
     }
 }
