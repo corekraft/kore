@@ -117,7 +117,7 @@ class QueuesController(
             "credential-absent" ->
                 "Lanes could not read the product label of leaf $leaf because the credential lanes-github is absent, so it stored no order."
             "github-unavailable" ->
-                "Lanes could not read the product label of leaf $leaf because GitHub sent no answer, returned a server error, or rate-limited the read, so it stored no order."
+                "Lanes could not read the product label of leaf $leaf because GitHub gave no usable answer: it sent no answer, returned a server error, rate-limited the read, refused the read, or sent an unreadable answer, so it stored no order."
             "not-enabled" ->
                 "Lanes could not read the product label of leaf $leaf because the flag lanes-claims is off, so it stored no order."
             "too-many-blockers" ->

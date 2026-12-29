@@ -228,7 +228,7 @@ class QueueBoardTest {
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("github-unavailable")
         assertThat(error.message).contains("leaf 11").contains("no answer").contains("server error")
-            .contains("rate-limited")
+            .contains("rate-limited").contains("refused the read")
             .doesNotContain(refusal.message)
         assertThat(error.next).contains("lanes-github").contains("leaf 11").contains("later")
         assertThat(refusingStore.entries()).isEmpty()
