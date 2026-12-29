@@ -10,7 +10,7 @@ last-verified: 2026-12-29
 Source: [Decide the secrets store root key: a cloud copy in Cloudflare KV and a local copy in the owner's keychain](https://github.com/corekraft/kore/issues/5703).
 The owner decided it on 2026-12-17.
 
-Supersedes: [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+Supersedes: [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) becomes superseded only when the boot step is live ([Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621)). Record 0168 holds until then, because OpenBao reads the static seal key file until then. Only then does the read token take the place of the seal key. Until then, the list names both exceptions.
 
 It also refines the rule "secrets live only in the secrets store" in [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md).
 
@@ -18,14 +18,11 @@ It also refines the rule "secrets live only in the secrets store" in [Secrets li
 
 Proposed on 2026-12-17, from [Decide the secrets store root key: a cloud copy in Cloudflare KV and a local copy in the owner's keychain](https://github.com/corekraft/kore/issues/5703).
 
-The owner accepts this record. When the owner accepts it:
+The owner decided it on 2026-12-17, in ticket 5703, [Decide the secrets store root key: a cloud copy in Cloudflare KV and a local copy in the owner's keychain](https://github.com/corekraft/kore/issues/5703). The status is `accepted` from 2026-12-29.
 
-- This record becomes accepted.
-- [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) becomes superseded by this record.
+- [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) holds until the boot step is live ([Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621)). It becomes superseded only then, and the read token takes the place of the seal key.
 - The principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) names this record as its recorded exception.
 - The secrets charter, [CHARTER.md](../CHARTER.md), and the secrets capabilities, [CAPABILITIES.md](../CAPABILITIES.md), name this decision.
-
-This record does not change the principle, the charter or the capabilities now. They change only after the owner accepts this record.
 
 ## Context
 
@@ -58,13 +55,12 @@ The Cloudflare account already exists. This record adds no new spend.
 - **The key in memory only.** At boot, the host reads the root key from the KV namespace with the read token. It writes the key to a memory-only file, a file on a tmpfs. OpenBao reads the key from that file to unseal. After OpenBao unseals, the host deletes the file. The root key never rests on disk.
 - **How a rebuilt host gets the key.** The owner places the read token in the root-only file on the rebuilt host. The host then reads the root key from the KV namespace at boot, as described above. If the host cannot read the KV copy, the owner hands the keychain copy to the host by hand, in the same memory-only way. No agent takes part in either path.
 - **Limit.** Whoever holds the read token can read the root key from KV. A compromise of the host reads the token, and so the root key. The exception protects against a stolen data volume or a stolen snapshot, as the seal key did. It gives no protection against a host compromise. The key no longer sits on disk, so a leaked key file on disk is no longer a risk.
-- **The count of exceptions does not change.** The rule "secrets live only in the secrets store" keeps two recorded exceptions. The read token replaces the OpenBao static seal key as one of them. The k3s on-disk Secrets key is the other.
+- **The exceptions in the list change only when the boot step is live.** Until the boot step is live ([Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621)), the list names both exceptions: [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception](0299-the-secrets-store-root-key-has-a-cloudflare-kv-copy-and-a-keychain-copy-and-a-read-only-kv-token-replaces-the-openbao-static-seal-key-as-the-recorded-exception.md). Record 0168 becomes superseded only then, and the read token takes the place of the seal key. The rule "secrets live only in the secrets store" then keeps two recorded exceptions: the read token and [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md).
 
 ## Consequences
 
 - The root-only seal key file on the host's root filesystem stops to exist after the cut-over to the KV copy. The cut-over is a later change. This record does not make it.
-- The rule "secrets live only in the secrets store" keeps two recorded exceptions. Any other plaintext secret on disk is still a violation.
-- The principle, the charter, the capabilities and any other text that names the superseded record change after the owner accepts this record. This record does not change them now.
+- Until the boot step is live ([Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621)), the list names both exceptions: [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception](0299-the-secrets-store-root-key-has-a-cloudflare-kv-copy-and-a-keychain-copy-and-a-read-only-kv-token-replaces-the-openbao-static-seal-key-as-the-recorded-exception.md). Record 0168 becomes superseded only then, and the read token takes the place of the seal key. Any other plaintext secret on disk is still a violation.
 - This record changes no code, no flag, no chart and no cluster.
 - The cloud copy is the off-box copy of the root key. Its snapshot schedule and drill belong to the backup decision.
 - This record does not decide the OpenBao recovery keys that the superseded record issues at first start. No owner decision covers them yet.
