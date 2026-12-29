@@ -118,6 +118,9 @@ class ClaimsController(
     private fun nextStepOf(code: String): String =
         when (code) {
             "credential-absent" -> "Set the credential lanes-github, restart the service, then call this route again."
+            "github-unavailable" -> "GitHub did not answer the request. Retry this route later."
+            "not-enabled" -> "The flag lanes-claims is off. Turn it on through `harness flag activate` after its proof is recorded, then call this route again."
+            "too-many-blockers" -> "Shorten the blocker list of the issue on GitHub, then call this route again."
             else -> "Read the issues on GitHub until Lanes reads them, then call this route again."
         }
 

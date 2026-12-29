@@ -57,7 +57,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
-          description: GitHub did not give the issues. The body carries the refusal code and message of the GitHub port.
+          description: The claim store is not available, with the code no-durable-store, or GitHub did not give the issues. In the GitHub case the body carries the refusal code and message of the GitHub port.
           content:
             application/json:
               schema:
@@ -207,6 +207,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: No claim has this key. The code is claim-not-found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The claim store is not available. The code is no-durable-store.
           content:
             application/json:
               schema:

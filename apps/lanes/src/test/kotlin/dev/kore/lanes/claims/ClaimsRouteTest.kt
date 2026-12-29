@@ -388,6 +388,7 @@ class ClaimsRouteTest {
         val body_text = list.body()
         val firstClaimKey = body_text.indexOf("\"key\":\"" + claimKey2)
         val secondClaimKey = body_text.indexOf("\"key\":\"" + claimKey1)
+        assertThat(firstClaimKey).isNotNegative()
         assertThat(firstClaimKey).isLessThan(secondClaimKey)
     }
 
@@ -491,6 +492,34 @@ class ClaimsRouteTest {
 
         assertThat(list.statusCode()).isEqualTo(503)
         assertThat(list.body()).contains("\"code\":\"credential-absent\"")
+    }
+
+    @Test
+    fun `GET claim-list with product filter when GitHub is unavailable returns 503 with a next step to retry later`() {
+        val body = createBody(leaf = 11, sandbox = "test-sandbox-11", role = "worker")
+        call("POST", "/claims", makeClaimToken, body, "test-key-11-gh-unavailable")
+
+        github.refuseIssue("github-unavailable")
+
+        val list = call("GET", "/claims?product=alpha", readToken, "", "")
+
+        assertThat(list.statusCode()).isEqualTo(503)
+        assertThat(list.body()).contains("\"code\":\"github-unavailable\"")
+        assertThat(list.body()).contains("\"next\":\"GitHub did not answer the request. Retry this route later.\"")
+    }
+
+    @Test
+    fun `GET claim-list with product filter when too-many-blockers returns 503 with a next step to shorten the blocker list`() {
+        val body = createBody(leaf = 11, sandbox = "test-sandbox-11", role = "worker")
+        call("POST", "/claims", makeClaimToken, body, "test-key-11-gh-blockers")
+
+        github.refuseIssue("too-many-blockers")
+
+        val list = call("GET", "/claims?product=alpha", readToken, "", "")
+
+        assertThat(list.statusCode()).isEqualTo(503)
+        assertThat(list.body()).contains("\"code\":\"too-many-blockers\"")
+        assertThat(list.body()).contains("\"next\":\"Shorten the blocker list of the issue on GitHub, then call this route again.\"")
     }
 
     @Test
