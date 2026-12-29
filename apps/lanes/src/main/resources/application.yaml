@@ -18,6 +18,8 @@ management:
       probes:
         enabled: true
 lanes:
+  envoy-of:
+    example-product: "example-client/example-envoy"
   admission:
     node-cpu-millis: 16000
     node-memory-mib: 21280

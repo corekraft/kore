@@ -81,6 +81,7 @@ export const vpsAppliedFlags = [
   "shadow-migration",
   "flag-service",
   "grants-service",
+  "credential-provider",
   "application-admission-deny",
   "app-sizing",
   "workload-defaults-admission",
