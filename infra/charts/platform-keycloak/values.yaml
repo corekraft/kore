@@ -27,6 +27,7 @@ secretsApiTestClient:
   clients:
     - name: made-up-secrets-api-client
     - name: made-up-secrets-api-client-2
+allowTestClients: false
 agentClients:
   enabled: false
   clients: []
