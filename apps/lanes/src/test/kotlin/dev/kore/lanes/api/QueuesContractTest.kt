@@ -54,6 +54,7 @@ class QueuesContractTest {
                 "queue-foreign-leaf",
                 "not-your-turn",
                 "leaf-already-claimed",
+                "leaf-product-changed",
                 "request-id-reused",
                 "no-durable-store",
                 "version-stale",
@@ -76,6 +77,14 @@ class QueuesContractTest {
     fun `answers 503 when Lanes cannot read the product label of a leaf`() {
         assertThat(responseRef("put", "/queues/{product}", "503")).isEqualTo("#/components/schemas/Error")
         val description = dig("paths", "/queues/{product}", "put", "responses", "503", "description").toString()
+        assertThat(description)
+            .contains("credential-absent", "github-unavailable", "not-enabled", "too-many-blockers", "issue-not-found")
+    }
+
+    @Test
+    fun `answers 503 when Lanes cannot read the open leaves or the labels of the product`() {
+        assertThat(responseRef("get", "/queues/{product}", "503")).isEqualTo("#/components/schemas/Error")
+        val description = dig("paths", "/queues/{product}", "get", "responses", "503", "description").toString()
         assertThat(description)
             .contains("credential-absent", "github-unavailable", "not-enabled", "too-many-blockers", "issue-not-found")
     }
@@ -128,14 +137,38 @@ class QueuesContractTest {
     }
 
     @Test
-    fun `answers GET queues and PUT queues with the queue of the product`() {
-        assertThat(responseRef("get", "/queues/{product}", "200")).isEqualTo("#/components/schemas/Queue")
+    fun `answers GET queues with the queue of the product and its missing labels`() {
+        assertThat(responseRef("get", "/queues/{product}", "200")).isEqualTo("#/components/schemas/QueueRead")
+        assertThat(dig("components", "schemas", "QueueRead", "required").asList())
+            .containsExactlyInAnyOrder("product", "leaves", "version", "missingLabels")
+        val version = dig("components", "schemas", "QueueRead", "properties", "version").asMap()
+        assertThat(version["type"]).isEqualTo("integer")
+        assertThat(version["minimum"]).isEqualTo(0)
+    }
+
+    @Test
+    fun `answers PUT queues with the stored order of the product`() {
         assertThat(responseRef("put", "/queues/{product}", "200")).isEqualTo("#/components/schemas/Queue")
         assertThat(dig("components", "schemas", "Queue", "required").asList())
             .containsExactlyInAnyOrder("product", "leaves", "version")
+        assertThat(dig("components", "schemas", "Queue", "properties").asMap()).doesNotContainKey("missingLabels")
         val version = dig("components", "schemas", "Queue", "properties", "version").asMap()
         assertThat(version["type"]).isEqualTo("integer")
         assertThat(version["minimum"]).isEqualTo(0)
+    }
+
+    @Test
+    fun `names the missing labels of each open leaf after the leaves`() {
+        val list = dig("components", "schemas", "QueueRead", "properties", "missingLabels").asMap()
+        assertThat(list["type"]).isEqualTo("array")
+        assertThat(list["items"].asMap()["\$ref"]).isEqualTo("#/components/schemas/MissingLabel")
+        assertThat(dig("components", "schemas", "MissingLabel", "required").asList())
+            .containsExactlyInAnyOrder("issue", "missing")
+        assertThat(dig("components", "schemas", "MissingLabel", "properties", "issue").asMap()["type"])
+            .isEqualTo("integer")
+        val missing = dig("components", "schemas", "MissingLabel", "properties", "missing").asMap()
+        assertThat(missing["type"]).isEqualTo("array")
+        assertThat(missing["items"].asMap()["enum"].asList()).containsExactly("shape", "rank")
     }
 
     @Test
@@ -157,6 +190,12 @@ class QueuesContractTest {
             .contains("not-your-turn")
             .contains("leaf-already-claimed")
             .contains("skips claimed leaves")
+            .contains("another holder holds the open claim of this sandbox")
+            .contains("give-back")
+            .contains("new Idempotency-Key")
+            .contains("after the give-back")
+            .contains("leaf-product-changed")
+            .contains("skips leaves without the label of the product")
             .contains("request-id-reused")
         val schema = conflict["content"].asMap()["application/json"].asMap()["schema"].asMap()
         assertThat(schema["anyOf"].asList().map { it.asMap()["\$ref"] })
@@ -182,6 +221,9 @@ class QueuesContractTest {
         val responses = operation("post", "/next-claim")["responses"].asMap()
         assertThat(responses).containsKeys("200", "201", "404", "409", "503")
         assertThat(responseRef("post", "/next-claim", "200")).isEqualTo("#/components/schemas/Claim")
+        assertThat(responses["200"].asMap()["description"].toString())
+            .contains("same holder already holds an open claim of this sandbox")
+            .contains("another product")
         assertThat(responseRef("post", "/next-claim", "503")).isEqualTo("#/components/schemas/Error")
         assertThat(responses["404"].asMap()["description"].toString()).contains("lanes-weights")
         assertThat(responses["503"].asMap()["description"].toString())

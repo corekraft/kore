@@ -8,7 +8,38 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 
 class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) {
-    fun open(leaf: Int, sandbox: String, role: Role, requestId: String, product: String? = null): ClaimOutcome {
+    fun nextClaimKey(): String {
+        requireFlagOn()
+        return jdbc.queryForObject(NEXT_KEY_SQL, String::class.java)!!
+    }
+
+    fun open(
+        leaf: Int,
+        sandbox: String,
+        role: Role,
+        requestId: String,
+        holder: String,
+        product: String? = null,
+    ): ClaimOutcome = openRequest(leaf, sandbox, role, requestId, holder, product, null)
+
+    fun openWithKey(
+        leaf: Int,
+        sandbox: String,
+        role: Role,
+        requestId: String,
+        claimKey: String,
+        holder: String,
+    ): ClaimOutcome = openRequest(leaf, sandbox, role, requestId, holder, null, claimKey)
+
+    private fun openRequest(
+        leaf: Int,
+        sandbox: String,
+        role: Role,
+        requestId: String,
+        holder: String,
+        product: String?,
+        claimKey: String?,
+    ): ClaimOutcome {
         requireFlagOn()
         require(requestId.isNotBlank()) {
             "The request ID is blank. Send the same request ID on every retry of one open, and a new one for each new open."
@@ -16,37 +47,40 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         require(requestId.length <= MAX_REQUEST_ID_LENGTH) {
             "The request ID is longer than $MAX_REQUEST_ID_LENGTH characters. Send a shorter request ID for this open."
         }
-        storedRequest(requestId)?.let { return replay(it, leaf, sandbox, role, product, requestId) }
+        storedRequest(requestId)?.let { return replay(it, leaf, sandbox, role, product, holder, requestId) }
+        val key = claimKey ?: nextClaimKey()
         return try {
-            val key =
-                jdbc.queryForObject(
-                    OPEN_AND_RECORD_SQL,
-                    String::class.java,
-                    leaf,
-                    leaf,
-                    sandbox,
-                    role.wire,
-                    requestId,
-                    requestId,
-                    leaf,
-                    sandbox,
-                    role.wire,
-                    product,
-                )!!
+            jdbc.queryForObject(
+                OPEN_AND_RECORD_SQL,
+                String::class.java,
+                key,
+                leaf,
+                leaf,
+                sandbox,
+                role.wire,
+                requestId,
+                holder,
+                requestId,
+                leaf,
+                sandbox,
+                role.wire,
+                product,
+                holder,
+            )!!
             ClaimOutcome.Done(byKey(key)!!)
         } catch (clash: DuplicateKeyException) {
             val message = clash.message.orEmpty()
             when {
                 message.contains(REQUEST_INDEX) || message.contains(REQUEST_RESULT_INDEX) -> {
-                    storedRequest(requestId)?.let { return replay(it, leaf, sandbox, role, product, requestId) }
-                    sameRequestOrThrow(byRequest(requestId) ?: throw clash, leaf, sandbox, role, requestId)
+                    storedRequest(requestId)?.let { return replay(it, leaf, sandbox, role, product, holder, requestId) }
+                    sameRequestOrThrow(byRequest(requestId) ?: throw clash, leaf, sandbox, role, holder, requestId)
                 }
                 message.contains(LEAF_INDEX) -> {
-                    storedRequest(requestId)?.let { return replay(it, leaf, sandbox, role, product, requestId) }
+                    storedRequest(requestId)?.let { return replay(it, leaf, sandbox, role, product, holder, requestId) }
                     val outcome =
-                        sameOpenClaim(leaf, sandbox, role)?.let { ClaimOutcome.Done(it) }
+                        sameOpenClaim(leaf, sandbox, role, holder)?.let { ClaimOutcome.Done(it) }
                             ?: ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED)
-                    storeResult(requestId, leaf, sandbox, role, product, outcome)
+                    storeResult(requestId, leaf, sandbox, role, product, holder, outcome)
                 }
                 else -> throw clash
             }
@@ -59,6 +93,7 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         sandbox: String,
         role: Role,
         product: String?,
+        holder: String,
         outcome: ClaimOutcome,
     ): ClaimOutcome {
         val inserted =
@@ -72,6 +107,7 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
                         role.wire,
                         product,
                         outcome.claim.key,
+                        holder,
                     )
                 is ClaimOutcome.Refused ->
                     jdbc.update(
@@ -82,17 +118,18 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
                         role.wire,
                         product,
                         outcome.refusal.code,
+                        holder,
                     )
             }
         if (inserted == 1) return outcome
         val stored = storedRequest(requestId)
             ?: error("Claim request $requestId has no stored result after a repeat raced its store. Retry the open with the same request ID.")
-        return replay(stored, leaf, sandbox, role, product, requestId)
+        return replay(stored, leaf, sandbox, role, product, holder, requestId)
     }
 
     private fun storedRequest(requestId: String): StoredRequest? =
         jdbc.query(
-            "SELECT leaf, sandbox, role, product, claim_key, refusal FROM claim_requests WHERE request_id = ?",
+            "SELECT leaf, sandbox, role, product, claim_key, refusal, holder FROM claim_requests WHERE request_id = ?",
             RowMapper { rs, _ ->
                 StoredRequest(
                     leaf = rs.getInt("leaf"),
@@ -101,6 +138,7 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
                     product = rs.getString("product"),
                     claimKey = rs.getString("claim_key"),
                     refusal = rs.getString("refusal")?.let { code -> ClaimRefusal.entries.single { it.code == code } },
+                    holder = rs.getString("holder"),
                 )
             },
             requestId,
@@ -112,8 +150,14 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         sandbox: String,
         role: Role,
         product: String?,
+        holder: String,
         requestId: String,
     ): ClaimOutcome {
+        if (stored.holder != holder) {
+            throw ClaimRequestIdReused(
+                "Request ID $requestId was already stored for another holder. Send a new request ID for a new claim."
+            )
+        }
         val same = stored.leaf == leaf && stored.sandbox == sandbox && stored.role == role && stored.product == product
         val claimKey = stored.claimKey
         if (claimKey != null) {
@@ -138,8 +182,15 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         return ClaimOutcome.Refused(refusal)
     }
 
-    private fun sameRequestOrThrow(stored: Claim, leaf: Int, sandbox: String, role: Role, requestId: String): ClaimOutcome.Done {
-        if (stored.leaf != leaf || stored.sandbox != sandbox || stored.role != role) {
+    private fun sameRequestOrThrow(
+        stored: Claim,
+        leaf: Int,
+        sandbox: String,
+        role: Role,
+        holder: String,
+        requestId: String,
+    ): ClaimOutcome.Done {
+        if (stored.leaf != leaf || stored.sandbox != sandbox || stored.role != role || stored.holder != holder) {
             throw ClaimRequestIdReused(
                 "Request ID $requestId already opened claim ${stored.key} for leaf ${stored.leaf}, sandbox ${stored.sandbox} " +
                     "and role ${stored.role.wire}. This open asks for leaf $leaf, sandbox $sandbox and role ${role.wire}. " +
@@ -149,18 +200,91 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         return ClaimOutcome.Done(stored)
     }
 
-    private fun sameOpenClaim(leaf: Int, sandbox: String, role: Role): Claim? =
-        list(ClaimFilter(open = true, leaf = leaf)).singleOrNull { it.sandbox == sandbox && it.role == role }
+    private fun sameOpenClaim(leaf: Int, sandbox: String, role: Role, holder: String): Claim? =
+        list(ClaimFilter(open = true, leaf = leaf))
+            .singleOrNull { it.sandbox == sandbox && it.role == role && it.holder == holder }
 
-    fun storedOutcome(requestId: String, leaf: Int, sandbox: String, role: Role): ClaimOutcome? {
+    fun recordLeafAlreadyClaimed(
+        leaf: Int,
+        sandbox: String,
+        role: Role,
+        requestId: String,
+        holder: String,
+        product: String? = null,
+        refusal: ClaimRefusal = ClaimRefusal.LEAF_ALREADY_CLAIMED,
+    ): ClaimOutcome {
         requireFlagOn()
-        val stored = storedRequest(requestId) ?: return null
-        return replay(stored, leaf, sandbox, role, null, requestId)
+        require(requestId.isNotBlank()) {
+            "The request ID is blank. Send the same request ID on every retry of one open, and a new one for each new open."
+        }
+        require(requestId.length <= MAX_REQUEST_ID_LENGTH) {
+            "The request ID is longer than $MAX_REQUEST_ID_LENGTH characters. Send a shorter request ID for this open."
+        }
+        storedRequest(requestId)?.let { return replay(it, leaf, sandbox, role, product, holder, requestId) }
+        return storeResult(
+            requestId,
+            leaf,
+            sandbox,
+            role,
+            product,
+            holder,
+            ClaimOutcome.Refused(refusal),
+        )
     }
 
-    fun storedOutcomeByRequest(requestId: String, product: String?, sandbox: String): ClaimOutcome? {
+    fun storedOutcome(
+        requestId: String,
+        leaf: Int,
+        sandbox: String,
+        role: Role,
+        holder: String,
+    ): ClaimOutcome? {
         requireFlagOn()
         val stored = storedRequest(requestId) ?: return null
+        return replay(stored, leaf, sandbox, role, null, holder, requestId)
+    }
+
+    fun storedOutcome(
+        requestId: String,
+        leaf: Int,
+        role: Role,
+        holder: String,
+        product: String? = null,
+    ): ClaimOutcome? {
+        requireFlagOn()
+        val stored = storedRequest(requestId) ?: return null
+        if (stored.holder != holder) {
+            throw ClaimRequestIdReused(
+                "Request ID $requestId was already stored for another holder. Send a new request ID for a new claim."
+            )
+        }
+        if (stored.leaf != leaf || stored.role != role || stored.product != product) {
+            throw ClaimRequestIdReused(
+                "Request ID $requestId already asked for leaf ${stored.leaf}, role ${stored.role.wire} " +
+                    "and product ${stored.product}. This call asks for leaf $leaf, role ${role.wire} " +
+                    "and product $product. Send a new request ID for a new claim."
+            )
+        }
+        stored.claimKey?.let { return ClaimOutcome.Done(byKey(it)!!) }
+        val refusal =
+            stored.refusal
+                ?: error("Claim request $requestId has neither a claim nor a refusal. Read its claim_requests row.")
+        return ClaimOutcome.Refused(refusal)
+    }
+
+    fun storedOutcomeByRequest(
+        requestId: String,
+        product: String?,
+        sandbox: String,
+        holder: String,
+    ): ClaimOutcome? {
+        requireFlagOn()
+        val stored = storedRequest(requestId) ?: return null
+        if (stored.holder != holder) {
+            throw ClaimRequestIdReused(
+                "Request ID $requestId was already stored for another holder. Send a new request ID for a new claim."
+            )
+        }
         if (stored.sandbox != sandbox || stored.role != Role.WORKER || stored.product != product) {
             throw ClaimRequestIdReused(
                 "Request ID $requestId already asked for sandbox ${stored.sandbox}, role ${stored.role.wire} " +
@@ -232,6 +356,7 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
             startedAt = rs.getTimestamp("started_at").toInstant(),
             endedAt = rs.getTimestamp("ended_at")?.toInstant(),
             endReason = rs.getString("end_reason")?.let { wire -> EndReason.entries.single { it.wire == wire } },
+            holder = rs.getString("holder"),
         )
 
     private data class StoredRequest(
@@ -241,6 +366,7 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         val product: String?,
         val claimKey: String?,
         val refusal: ClaimRefusal?,
+        val holder: String?,
     )
 
     private companion object {
@@ -251,32 +377,34 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         const val END_INDEX = "claims_one_end_row_per_key"
         const val MAX_REQUEST_ID_LENGTH = 64
 
+        const val NEXT_KEY_SQL = "SELECT 'c-' || nextval('claim_key_seq')"
+
         const val OPEN_AND_RECORD_SQL =
             """
             WITH opened AS (
-                INSERT INTO claims (kind, claim_key, leaf, generation, sandbox, role, request_id)
-                SELECT 'open', 'c-' || nextval('claim_key_seq'), CAST(? AS integer),
+                INSERT INTO claims (kind, claim_key, leaf, generation, sandbox, role, request_id, holder)
+                SELECT 'open', CAST(? AS text), CAST(? AS integer),
                        (SELECT count(*) FROM claims WHERE kind = 'end' AND leaf = CAST(? AS integer)) + 1,
-                       CAST(? AS text), CAST(? AS text), CAST(? AS text)
+                       CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text)
                 RETURNING claim_key
             )
-            INSERT INTO claim_requests (request_id, leaf, sandbox, role, product, claim_key)
-            SELECT CAST(? AS text), CAST(? AS integer), CAST(? AS text), CAST(? AS text), CAST(? AS text), claim_key
+            INSERT INTO claim_requests (request_id, leaf, sandbox, role, product, claim_key, holder)
+            SELECT CAST(? AS text), CAST(? AS integer), CAST(? AS text), CAST(? AS text), CAST(? AS text), claim_key, CAST(? AS text)
             FROM opened
             RETURNING claim_key
             """
 
         const val INSERT_DONE_REQUEST_SQL =
             """
-            INSERT INTO claim_requests (request_id, leaf, sandbox, role, product, claim_key)
-            VALUES (CAST(? AS text), CAST(? AS integer), CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text))
+            INSERT INTO claim_requests (request_id, leaf, sandbox, role, product, claim_key, holder)
+            VALUES (CAST(? AS text), CAST(? AS integer), CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text))
             ON CONFLICT (request_id) DO NOTHING
             """
 
         const val INSERT_REFUSED_REQUEST_SQL =
             """
-            INSERT INTO claim_requests (request_id, leaf, sandbox, role, product, refusal)
-            VALUES (CAST(? AS text), CAST(? AS integer), CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text))
+            INSERT INTO claim_requests (request_id, leaf, sandbox, role, product, refusal, holder)
+            VALUES (CAST(? AS text), CAST(? AS integer), CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text), CAST(? AS text))
             ON CONFLICT (request_id) DO NOTHING
             """
 
@@ -289,7 +417,7 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
 
         const val SELECT_SQL =
             """
-            SELECT o.claim_key, o.leaf, o.sandbox, o.role,
+            SELECT o.claim_key, o.leaf, o.sandbox, o.role, o.holder,
                    o.recorded_at AS started_at, e.recorded_at AS ended_at, e.reason AS end_reason
             FROM claims o
             LEFT JOIN claims e ON e.kind = 'end' AND e.claim_key = o.claim_key

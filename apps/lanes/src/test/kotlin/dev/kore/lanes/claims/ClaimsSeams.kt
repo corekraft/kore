@@ -2,8 +2,8 @@ package dev.kore.lanes.claims
 
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.github.FakeGitHubPort
-import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.IssueState
+import dev.kore.lanes.sandboxask.FakeSandboxAskPort
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
@@ -64,5 +64,12 @@ class ClaimsGitHubSeam {
                 )
             }
         }
+}
+
+@TestConfiguration(proxyBeanMethods = false)
+class SandboxAskFakeSeam {
+    @Bean
+    @Primary
+    fun sandboxAskFakePort(): FakeSandboxAskPort = FakeSandboxAskPort()
 }
 

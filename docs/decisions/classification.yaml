@@ -1752,4 +1752,9 @@
       "home": "identity",
       "why": "Sets when the chart takes the credential federated-jwt for an agent client, which the identity domain owns.",
     },
+  "0476":
+    {
+      "home": "lanes",
+      "why": "Starts one agent sandbox for a claim, binds the claim and its Idempotency-Key to the holder, and stores the leaf-already-claimed refusal so a late repeat gets the stored 409.",
+    },
 }

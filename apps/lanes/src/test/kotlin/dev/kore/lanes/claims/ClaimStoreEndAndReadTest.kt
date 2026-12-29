@@ -19,7 +19,7 @@ class ClaimStoreEndAndReadTest {
     @Test
     fun `refuses to end an ended claim with another reason as claim-already-ended`() {
         val store = storeOn()
-        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
+        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-1", "holder") as ClaimOutcome.Done).claim
         store.end(claim.key, EndReason.MERGED)
 
         val again = store.end(claim.key, EndReason.GIVEN_BACK)
@@ -31,7 +31,7 @@ class ClaimStoreEndAndReadTest {
     @Test
     fun `keeps the first end unchanged when the same claim is ended again with another reason`() {
         val store = storeOn()
-        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
+        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-1", "holder") as ClaimOutcome.Done).claim
         store.end(claim.key, EndReason.MERGED)
         val firstEnd = store.byKey(claim.key)!!
 
@@ -43,9 +43,9 @@ class ClaimStoreEndAndReadTest {
     @Test
     fun `keeps the new claim open when a late end for the old claim arrives after the leaf is claimed again`() {
         val store = storeOn()
-        val old = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
+        val old = (store.open(11, "sbx-1", Role.WORKER, "req-1", "holder") as ClaimOutcome.Done).claim
         store.end(old.key, EndReason.GIVEN_BACK)
-        val new = (store.open(11, "sbx-2", Role.WORKER, "req-2") as ClaimOutcome.Done).claim
+        val new = (store.open(11, "sbx-2", Role.WORKER, "req-2", "holder") as ClaimOutcome.Done).claim
         val newClaimBefore = store.byKey(new.key)!!
 
         store.end(old.key, EndReason.GIVEN_BACK)
@@ -59,7 +59,7 @@ class ClaimStoreEndAndReadTest {
     fun `adds one row for an end and leaves the open row as it was`() {
         val jdbc = ClaimsDatabase.migratedJdbc()
         val store = ClaimStore(jdbc, flagOn)
-        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
+        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-1", "holder") as ClaimOutcome.Done).claim
         val openRowBefore = jdbc.queryForMap("SELECT * FROM claims WHERE kind = 'open' AND claim_key = ?", claim.key)
 
         store.end(claim.key, EndReason.SANDBOX_GONE)
@@ -74,7 +74,7 @@ class ClaimStoreEndAndReadTest {
     fun `returns the same claim for a repeat end with the same reason, and holds one end row`() {
         val jdbc = ClaimsDatabase.migratedJdbc()
         val store = ClaimStore(jdbc, flagOn)
-        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
+        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-1", "holder") as ClaimOutcome.Done).claim
         store.end(claim.key, EndReason.MERGED)
 
         assertThat(store.end(claim.key, EndReason.MERGED)).isEqualTo(ClaimOutcome.Done(store.byKey(claim.key)!!))
@@ -84,10 +84,10 @@ class ClaimStoreEndAndReadTest {
     @Test
     fun `reads the claims of one leaf with byLeaf and the open ones with list`() {
         val store = storeOn()
-        val first = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
+        val first = (store.open(11, "sbx-1", Role.WORKER, "req-1", "holder") as ClaimOutcome.Done).claim
         store.end(first.key, EndReason.MERGED)
-        val second = (store.open(11, "sbx-2", Role.LANE_LEAD, "req-2") as ClaimOutcome.Done).claim
-        store.open(13, "sbx-3", Role.ENVOY, "req-3")
+        val second = (store.open(11, "sbx-2", Role.LANE_LEAD, "req-2", "holder") as ClaimOutcome.Done).claim
+        store.open(13, "sbx-3", Role.ENVOY, "req-3", "holder")
 
         assertThat(store.byLeaf(11).map { it.key }).containsExactly(first.key, second.key)
         assertThat(store.list(ClaimFilter(open = true, leaf = 11)).map { it.key }).containsExactly(second.key)

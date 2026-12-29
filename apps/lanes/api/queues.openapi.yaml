@@ -20,11 +20,17 @@ paths:
             type: string
       responses:
         '200':
-          description: The queue of this product. The field leaves holds the order, first to last.
+          description: The queue of this product. The field leaves holds the order, first to last, with each open leaf that the envoy has not ordered after the ordered leaves. The field missingLabels names each open leaf of the product that lacks a shape label or a rank label, with shape or rank as the missing thing.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Queue'
+                $ref: '#/components/schemas/QueueRead'
+        '400':
+          description: The product is not a slug of lower-case letters, digits and hyphens. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           description: The caller sent no valid token. The server returns the code unauthorized.
           content:
@@ -33,6 +39,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: The token lacks the read scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Lanes could not read the open leaves or the labels of the product from GitHub. The code is credential-absent, github-unavailable, not-enabled, too-many-blockers or issue-not-found.
           content:
             application/json:
               schema:
@@ -131,13 +143,13 @@ paths:
               $ref: '#/components/schemas/NextClaimRequest'
       responses:
         '200':
-          description: The same sandbox already holds an open claim, so the server returns that claim unchanged. The open claim may belong to another product. A repeat of an Idempotency-Key returns the first claim of that key, also after that claim ended; read `endedAt`.
+          description: The same holder already holds an open claim of this sandbox, so the server returns that claim unchanged. The open claim may belong to another product. The server does not check the product label of that open claim. A repeat of an Idempotency-Key returns the first claim of that key, also after that claim ended; read `endedAt`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Claim'
         '201':
-          description: The server granted the next leaf. The response is the claim record.
+          description: The server granted the next leaf after it skipped leaves without the label product-<product>. The response is the claim record. The label read and the claim insert are two steps, so a label change between them is a known limit.
           content:
             application/json:
               schema:
@@ -163,7 +175,7 @@ paths:
         '404':
           description: The flag lanes-weights is off, so the route is not served.
         '409':
-          description: It is not this product's turn, another claim holds the leaf, or the Idempotency-Key was already used for a different request. The code is not-your-turn with the field nextProduct (null when the product has no weight above zero or no eligible unclaimed leaf) and waitFor slot-free, the code leaf-already-claimed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves, or the code request-id-reused with a next step to send a new Idempotency-Key for a different product or sandbox.
+          description: It is not this product's turn, another claim holds the leaf, another holder holds the open claim of this sandbox, the chosen leaf no longer has the label product-<product> after the server selected it and before a new grant, or the Idempotency-Key was already used for a different request. The code is not-your-turn with the field nextProduct (null when the product has no weight above zero, has no eligible unclaimed leaf, or has no queued leaf with the label product-<product>, with a next step to set that label on the queued leaf) and waitFor slot-free, the code leaf-already-claimed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves, when another claim holds the leaf, the code leaf-already-claimed with a next step to use another sandbox with a new Idempotency-Key, or to ask that holder to give the claim back with POST /claims/{key}/give-back and then send the request again with a new Idempotency-Key, when another holder holds the open claim of this sandbox, because Lanes keeps this refusal for the Idempotency-Key, so the same key gets this 409 again after the give-back and the same key with another sandbox gets 409 request-id-reused, the code leaf-product-changed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips leaves without the label of the product, or the code request-id-reused with a next step to send a new Idempotency-Key for a different product or sandbox.
           content:
             application/json:
               schema:
@@ -303,6 +315,50 @@ components:
           type: integer
           minimum: 0
           description: The current version of the product's queue. Send this version in the body of PUT /queues/{product}. It is 0 for a product with no stored order, and it grows by 1 with each stored order.
+    QueueRead:
+      type: object
+      required:
+        - product
+        - leaves
+        - version
+        - missingLabels
+      properties:
+        product:
+          type: string
+          description: The slug of the product.
+        leaves:
+          type: array
+          description: The numbers of the leaf issues, first to last. The ordered leaves come first, then each open leaf that the envoy has not ordered.
+          items:
+            type: integer
+            minimum: 1
+        version:
+          type: integer
+          minimum: 0
+          description: The current version of the product's queue. Send this version in the body of PUT /queues/{product}. It is 0 for a product with no stored order, and it grows by 1 with each stored order.
+        missingLabels:
+          type: array
+          description: Each open leaf of the product that lacks a shape label or a rank label. An issue of the kind map, spec or tracking needs no rank label.
+          items:
+            $ref: '#/components/schemas/MissingLabel'
+    MissingLabel:
+      type: object
+      required:
+        - issue
+        - missing
+      properties:
+        issue:
+          type: integer
+          minimum: 1
+          description: The number of the open leaf.
+        missing:
+          type: array
+          description: The names of the missing labels. An issue can miss both shape and rank.
+          items:
+            type: string
+            enum:
+              - shape
+              - rank
     OrderQueueRequest:
       type: object
       required:
@@ -382,6 +438,7 @@ components:
             - version-stale
             - not-your-turn
             - leaf-already-claimed
+            - leaf-product-changed
             - request-id-reused
             - no-durable-store
             - not-enabled
@@ -407,7 +464,7 @@ components:
               type:
                 - string
                 - 'null'
-              description: The slug of the product whose turn it is. Null when the product has no weight above zero or no eligible unclaimed leaf.
+              description: The slug of the product whose turn it is. Null when the product has no weight above zero, has no eligible unclaimed leaf, or has no queued leaf with the label product-<product>.
             waitFor:
               type: string
               enum:
