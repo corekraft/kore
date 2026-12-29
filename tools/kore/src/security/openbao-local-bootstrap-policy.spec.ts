@@ -71,3 +71,13 @@ describe("the local bootstrap policy reads the kubernetes auth mount", () => {
     ]);
   });
 });
+
+describe("the local bootstrap policy reads and deletes its own policy", () => {
+  test("the bootstrap login gets exactly the read and delete capabilities on sys/policies/acl/bootstrap", async () => {
+    const policy = await bootstrapPolicyOf(localLoginPath);
+    expect(capabilitiesOf(policy, "sys/policies/acl/bootstrap")).toEqual([
+      "read",
+      "delete",
+    ]);
+  });
+});
