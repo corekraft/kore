@@ -42,6 +42,6 @@ The start conditions and the token settings of [A worker identity is a Grants re
 ## Consequences
 
 - The token settings are `grants.caller-tokens.issuer`, `grants.caller-tokens.jwk-set-uri` and `grants.caller-tokens.person-clients`. They replaced `grants.worker-identity.caller-tokens`, which no longer exists.
-- Grants refuses to start when `grants.worker-identity.enabled` or `grants.expiry.enabled` is true and `grants.caller-check.enabled` is false. It also refuses to start with the check on and an empty issuer or key set address. It refuses to start when `grants.caller-check.enabled` has a value other than `true` or `false`, ignoring letter case; a value with a space or an empty value refuses too. Each refusal names the setting to set.
+- Grants refuses to start when `grants.worker-identity.enabled` or `grants.expiry.enabled` is true and `grants.caller-check.enabled` is false. It also refuses to start with the check on and an empty issuer or key set address. It refuses to start when `grants.caller-check.enabled`, `grants.worker-identity.enabled` or `grants.expiry.enabled` has a value other than `true` or `false`, ignoring letter case; a value with a space or an empty value refuses too. Each such refusal names that property and its two values.
 - When Grants cannot read the key set, a call answers 503 with the fix to send it again. The cause is logged.
 - A call with no token, or a token that the key set does not sign, answers 401 with the header or the rule that failed.

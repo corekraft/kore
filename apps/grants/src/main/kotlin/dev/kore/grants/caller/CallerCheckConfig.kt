@@ -11,9 +11,9 @@ import org.springframework.core.env.Environment
 class CallerCheckConfig(private val settings: CallerTokenSettings, environment: Environment) {
     init {
         requireCallerCheckStart(
-            enabled = callerCheckEnabled(environment.getProperty(CALLER_CHECK_PROPERTY)),
+            enabled = readFlag(CALLER_CHECK_PROPERTY, environment.getProperty(CALLER_CHECK_PROPERTY)),
             settings = settings,
-            flagsOn = CALLER_CHECK_FLAGS.filter { environment.getProperty(it, Boolean::class.java, false) },
+            flagsOn = CALLER_CHECK_FLAGS.filter { readFlag(it, environment.getProperty(it)) },
         )
     }
 

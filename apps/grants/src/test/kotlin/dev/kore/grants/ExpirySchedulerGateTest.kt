@@ -2,6 +2,7 @@ package dev.kore.grants
 
 import dev.kore.grants.caller.CallerCheckConfig
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.postgresql.ds.PGSimpleDataSource
@@ -46,6 +47,49 @@ class ExpirySchedulerGateTest {
 
             assertTrue(messages.contains("grants.expiry.enabled"), messages)
             assertTrue(messages.contains("grants.caller-check.enabled"), messages)
+        }
+    }
+
+    @Test
+    fun `grants refuses to start with the expiry flag set to yes, and names the flag and its two values`() {
+        assertRefusedByFlag(value = "yes")
+    }
+
+    @Test
+    fun `grants refuses to start with the expiry flag set to abc, and names the flag and its two values`() {
+        assertRefusedByFlag(value = "abc")
+    }
+
+    @Test
+    fun `grants refuses to start with the expiry flag set to an empty value, and names the flag and its two values`() {
+        assertRefusedByFlag(value = "")
+    }
+
+    @Test
+    fun `grants starts with the expiry flag set to TRUE and the check on, and the expiry scheduler is present`() {
+        runner.withPropertyValues("grants.expiry.enabled=TRUE", *callerCheckOn).run { context ->
+            assertNull(context.startupFailure, "grants did not start with the expiry flag set to TRUE and the check on")
+            assertTrue(context.containsBean("expiryScheduler"))
+        }
+    }
+
+    @Test
+    fun `grants starts with the expiry flag set to false and the check off, and the expiry scheduler is absent`() {
+        runner.withPropertyValues("grants.expiry.enabled=false").run { context ->
+            assertNull(context.startupFailure, "grants did not start with the expiry flag set to false")
+            assertFalse(context.containsBean("expiryScheduler"))
+        }
+    }
+
+    private fun assertRefusedByFlag(value: String) {
+        runner.withPropertyValues("grants.expiry.enabled=$value", *callerCheckOn).run { context ->
+            val messages = generateSequence(checkNotNull(context.startupFailure) { "grants started with the expiry flag set to \"$value\"" }) { it.cause }
+                .mapNotNull { it.message }
+                .joinToString("\n")
+
+            assertTrue(messages.contains("grants.expiry.enabled"), messages)
+            assertTrue(messages.contains("true") && messages.contains("false"), messages)
+            assertFalse(messages.contains("\"$value\""), "the refusal must not echo the value the caller sent: $messages")
         }
     }
 }

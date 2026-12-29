@@ -4,8 +4,11 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import dev.kore.grants.worker.WorkerIdentityConfig
+import dev.kore.grants.worker.WorkerIdentityController
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.springframework.core.env.MapPropertySource
 
 private const val ISSUER = "https://keycloak.example/realms/platform"
@@ -108,20 +111,68 @@ class CallerCheckConfigTest {
         }
     }
 
-    private fun assertRefusedStart(value: String) {
+    private fun assertRefusedStart(value: String, property: String = CALLER_CHECK_PROPERTY) {
+        val flags = if (property == CALLER_CHECK_PROPERTY) {
+            mapOf(property to value)
+        } else {
+            mapOf(property to value, CALLER_CHECK_PROPERTY to "true")
+        }
         runner.withInitializer { context ->
-            context.environment.propertySources.addFirst(MapPropertySource("caller-check-flag", mapOf(CALLER_CHECK_PROPERTY to value)))
+            context.environment.propertySources.addFirst(MapPropertySource("flags-under-test", flags))
         }.withPropertyValues(
             "grants.caller-tokens.issuer=$ISSUER",
             "grants.caller-tokens.jwk-set-uri=$KEY_SET",
         ).run { context ->
-            val messages = generateSequence(checkNotNull(context.startupFailure) { "grants started with the check flag set to \"$value\"" }) { it.cause }
+            val messages = generateSequence(checkNotNull(context.startupFailure) { "grants started with $property set to \"$value\"" }) { it.cause }
                 .mapNotNull { it.message }
                 .joinToString("\n")
 
-            assertTrue(messages.contains("grants.caller-check.enabled"), messages)
+            assertTrue(messages.contains(property), messages)
             assertTrue(messages.contains("true") && messages.contains("false"), messages)
             assertFalse(messages.contains("\"$value\""), "the refusal must not echo the value the caller sent: $messages")
         }
+    }
+
+    private fun registeredBeanNames(properties: Map<String, String>): Set<String> =
+        AnnotationConfigApplicationContext().use { context ->
+            context.environment.propertySources.addFirst(MapPropertySource("flags-under-test", properties))
+            context.register(WorkerIdentityConfig::class.java, WorkerIdentityController::class.java)
+            context.beanDefinitionNames.toSet()
+        }
+
+    @Test
+    fun `grants refuses to start with the worker identity flag set to yes, and names the flag and its two values`() {
+        assertRefusedStart(value = "yes", property = WORKER_IDENTITY_PROPERTY)
+    }
+
+    @Test
+    fun `grants refuses to start with the worker identity flag set to abc, and names the flag and its two values`() {
+        assertRefusedStart(value = "abc", property = WORKER_IDENTITY_PROPERTY)
+    }
+
+    @Test
+    fun `grants refuses to start with the worker identity flag set to an empty value, and names the flag and its two values`() {
+        assertRefusedStart(value = "", property = WORKER_IDENTITY_PROPERTY)
+    }
+
+    @Test
+    fun `the worker identity routes are registered with the worker identity flag set to TRUE and the check on`() {
+        val names = registeredBeanNames(
+            mapOf(WORKER_IDENTITY_PROPERTY to "TRUE", CALLER_CHECK_PROPERTY to "true"),
+        )
+
+        assertTrue(names.contains("workerIdentityController"), names.toString())
+    }
+
+    @Test
+    fun `grants starts with the worker identity flag set to false, and the worker identity routes are absent`() {
+        runner.withPropertyValues("grants.worker-identity.enabled=false").run { context ->
+            assertNull(context.startupFailure, "grants did not start with the worker identity flag set to false")
+        }
+        val names = registeredBeanNames(
+            mapOf(WORKER_IDENTITY_PROPERTY to "false", CALLER_CHECK_PROPERTY to "false"),
+        )
+
+        assertFalse(names.contains("workerIdentityController"), names.toString())
     }
 }
