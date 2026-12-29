@@ -1,0 +1,105 @@
+package dev.kore.lanes.queues
+
+import dev.kore.lanes.api.ErrorBody
+import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.flags.isOn
+import dev.kore.lanes.security.BearerGate
+import dev.kore.lanes.security.GateVerdict
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RestController
+
+class EnvoyOf(private val envoys: Map<String, String>) {
+    fun envoyOf(product: String): String? = envoys[product]
+}
+
+@RestController
+class QueuesController(
+    private val board: QueueBoard,
+    private val envoys: EnvoyOf,
+    private val gate: BearerGate,
+    private val flags: FlagSource,
+) {
+    @PutMapping("/queues/{product}")
+    fun orderQueue(
+        @PathVariable product: String,
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestHeader(IDEMPOTENCY_KEY_HEADER, required = false) idempotencyKey: String?,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<*> {
+        if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+        val verdict = gate.check(authorization, ORDER_QUEUE_SCOPE)
+        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        val admitted = verdict as GateVerdict.Admitted
+        val envoy = envoys.envoyOf(product)
+        if (envoy == null || envoy != admitted.identity) return ResponseEntity.status(HttpStatus.FORBIDDEN).body(notEnvoy(product))
+        val key = try {
+            parseQueueIdempotencyKey(idempotencyKey)
+        } catch (refusal: QueueRefused) {
+            return ResponseEntity.badRequest().body(refusal.error)
+        }
+        val request = try {
+            parseOrderQueue(body)
+        } catch (refusal: QueueRefused) {
+            return ResponseEntity.badRequest().body(refusal.error)
+        }
+        return when (val outcome = board.orderQueue(key, product, request.leaves, request.reason, request.version)) {
+            is SetQueueOutcome.Written -> ResponseEntity.ok(outcome.queue)
+            is SetQueueOutcome.Unchanged -> ResponseEntity.ok(outcome.queue)
+            is SetQueueOutcome.Repeated -> ResponseEntity.ok(outcome.queue)
+            SetQueueOutcome.KeyReused -> ResponseEntity.badRequest().body(keyReused())
+            is SetQueueOutcome.StaleVersion ->
+                ResponseEntity.status(HttpStatus.CONFLICT).body(staleVersion(product, request.version, outcome.current))
+            is SetQueueOutcome.ForeignLeaf ->
+                ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                    .body(foreignLeaf(product, outcome.leaf, outcome.leafProduct))
+        }
+    }
+
+    @GetMapping("/queues/{product}")
+    fun readQueue(
+        @PathVariable product: String,
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+    ): ResponseEntity<*> {
+        if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+        val verdict = gate.check(authorization, READ_SCOPE)
+        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        return ResponseEntity.ok(board.readQueue(product))
+    }
+
+    private fun notEnvoy(product: String) = ErrorBody(
+        code = "forbidden",
+        message = "The caller is not the envoy of product `$product`. Only the caller that the setting `lanes.envoy-of.$product` names may order this queue.",
+        next = "Ask the owner of `$product` to name this caller in `lanes.envoy-of.$product` with the identity `<azp>/<sub>` of the token, or send the call with the token of the product's envoy.",
+    )
+
+    private fun foreignLeaf(product: String, leaf: Int, leafProduct: String) = ErrorBody(
+        code = "queue-foreign-leaf",
+        message = "Leaf $leaf has the label `product-$leafProduct`, so it belongs to product `$leafProduct`, not to `$product`. Lanes stored no order.",
+        next = "Remove leaf $leaf from this order, or send the order to the queue of `$leafProduct`.",
+    )
+
+    private fun staleVersion(product: String, sent: Long, current: Long) = ErrorBody(
+        code = "version-stale",
+        message = "The version $sent of the queue of $product is not the current version $current. Lanes stored no order.",
+        next = "Read GET /queues/$product, then send the order again with a new Idempotency-Key and the current version. A product with no stored order starts at version 0, and each stored order grows the version by 1.",
+    )
+
+    private fun keyReused() = ErrorBody(
+        code = "bad-request",
+        message = "Refused, key reused: the Idempotency-Key completed for another queue order. Lanes keeps the key of each order that it answered with 200, and keys and versions last only until a restart.",
+        next = "Send the order again with a new Idempotency-Key for a new order, or with the same product, leaves, reason and version as the first call.",
+    )
+
+    companion object {
+        const val FLAG = "lanes-weights"
+        const val ORDER_QUEUE_SCOPE = "order-queue"
+        const val READ_SCOPE = "read"
+    }
+}

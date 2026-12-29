@@ -46,11 +46,11 @@ class QueuesContractTest {
     }
 
     @Test
-    fun `names the two new error codes in the one error body`() {
+    fun `names the error codes of the queues contract in the one error body`() {
         assertThat(dig("components", "schemas", "Error", "required").asList())
             .containsExactlyInAnyOrder("code", "message", "next")
         assertThat(dig("components", "schemas", "Error", "properties", "code", "enum").asList())
-            .contains("queue-foreign-leaf", "not-your-turn")
+            .contains("queue-foreign-leaf", "not-your-turn", "version-stale")
     }
 
     @Test
@@ -61,15 +61,50 @@ class QueuesContractTest {
     }
 
     @Test
-    fun `takes the ordered leaves and a reason on PUT queues`() {
+    fun `takes the ordered leaves, a reason and the version it starts from on PUT queues`() {
         val body = dig("paths", "/queues/{product}", "put", "requestBody", "content", "application/json", "schema")
             .asMap()["\$ref"].toString()
         assertThat(body).isEqualTo("#/components/schemas/OrderQueueRequest")
         assertThat(dig("components", "schemas", "OrderQueueRequest", "required").asList())
-            .containsExactlyInAnyOrder("leaves", "reason")
+            .containsExactlyInAnyOrder("leaves", "reason", "version")
         val leaves = dig("components", "schemas", "OrderQueueRequest", "properties", "leaves").asMap()
         assertThat(leaves["type"]).isEqualTo("array")
         assertThat(leaves["items"].asMap()["type"]).isEqualTo("integer")
+        val version = dig("components", "schemas", "OrderQueueRequest", "properties", "version").asMap()
+        assertThat(version["type"]).isEqualTo("integer")
+        assertThat(version["minimum"]).isEqualTo(0)
+    }
+
+    @Test
+    fun `takes an Idempotency-Key header of 1 to 64 characters on PUT queues`() {
+        val header = operation("put", "/queues/{product}")["parameters"].asList()
+            .map { it.asMap() }
+            .single { it["name"] == "Idempotency-Key" }
+        assertThat(header["in"]).isEqualTo("header")
+        assertThat(header["required"]).isEqualTo(true)
+        assertThat(header["schema"].asMap()["minLength"]).isEqualTo(1)
+        assertThat(header["schema"].asMap()["maxLength"]).isEqualTo(64)
+        assertThat(header["description"].toString()).contains("keys and versions last only until a restart")
+    }
+
+    @Test
+    fun `says in the 200 answer that a repeat of a completed key writes nothing`() {
+        val response = operation("put", "/queues/{product}")["responses"].asMap()["200"].asMap()
+        assertThat(response["description"].toString()).contains("Idempotency-Key").contains("writes nothing")
+    }
+
+    @Test
+    fun `names the header and the reused-key cases in the 400 answer`() {
+        val response = operation("put", "/queues/{product}")["responses"].asMap()["400"].asMap()
+        assertThat(response["description"].toString()).contains("Idempotency-Key").contains("bad-request")
+        assertThat(response["description"].toString()).contains("completed for another order")
+    }
+
+    @Test
+    fun `answers 409 with the code version-stale when the version is not current`() {
+        val response = operation("put", "/queues/{product}")["responses"].asMap()["409"].asMap()
+        assertThat(response["description"].toString()).contains("version-stale")
+        assertThat(responseRef("put", "/queues/{product}", "409")).isEqualTo("#/components/schemas/Error")
     }
 
     @Test
