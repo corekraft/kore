@@ -24,7 +24,9 @@ import {
 
 test("with lanes-token-scopes on, the local render holds the two test clients of the Lanes audience, by clientId as their SPIFFE ids", async () => {
   assert.deepEqual(
-    clientDocuments(await render(flagOn)).map((document) => fieldOf(document, "clientId")).sort(),
+    clientDocuments(await render(flagOn))
+      .map((document) => fieldOf(document, "clientId"))
+      .sort((a, b) => String(a).localeCompare(String(b))),
     [
       "spiffe://cluster.local/ns/keycloak/sa/test-lanes-envoy",
       "spiffe://cluster.local/ns/keycloak/sa/test-lanes-session",
