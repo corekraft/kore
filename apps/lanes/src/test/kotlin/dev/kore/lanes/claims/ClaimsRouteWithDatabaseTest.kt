@@ -1,5 +1,9 @@
 package dev.kore.lanes.claims
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import dev.kore.lanes.migration.MigrationSettings
 import dev.kore.lanes.migration.POSTGRES_JDBC_SCHEME
 import dev.kore.lanes.migration.migrate
@@ -10,16 +14,21 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.sql.DriverManager
+import java.util.Base64
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.ApplicationContext
 import org.springframework.context.annotation.Import
 import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository
 import org.springframework.test.context.DynamicPropertySource
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
@@ -32,6 +41,9 @@ class ClaimsRouteWithDatabaseTest {
 
     @Autowired
     private lateinit var authorizer: FakeAuthorizer
+
+    @Autowired
+    private lateinit var context: ApplicationContext
 
     private val makeClaimToken = listOf("claims", "make-claim").joinToString("-")
 
@@ -55,6 +67,34 @@ class ClaimsRouteWithDatabaseTest {
         assertThat(repeat.body()).isEqualTo(first.body())
 
         verifyClaimInDatabase()
+    }
+
+    @Test
+    fun `a database starts no session without its table`() {
+        val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
+        val captured = ListAppender<ILoggingEvent>().apply { start() }
+        root.addAppender(captured)
+        try {
+            val sessionCookie =
+                Base64.getEncoder().encodeToString(UUID.randomUUID().toString().toByteArray())
+            val request =
+                HttpRequest.newBuilder(URI.create("http://localhost:$port/health"))
+                    .header("Cookie", "SESSION=$sessionCookie")
+                    .GET()
+                    .build()
+            val answer =
+                HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+
+            assertThat(answer.statusCode()).isLessThan(500)
+
+            context.getBeansOfType(JdbcIndexedSessionRepository::class.java).values.forEach {
+                it.cleanUpExpiredSessions()
+            }
+
+            assertThat(captured.list.filter { it.level == Level.ERROR }).isEmpty()
+        } finally {
+            root.detachAppender(captured)
+        }
     }
 
     @Test
