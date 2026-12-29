@@ -59,16 +59,20 @@ class ClaimsController(
         val existingClaimForLeafSandbox = store.list(ClaimFilter(open = true, leaf = request.leaf))
             .firstOrNull { it.sandbox == request.sandbox && it.role == role }
 
-        return when (val outcome = store.open(request.leaf, request.sandbox, role, key)) {
-            is ClaimOutcome.Done -> {
-                val statusCode = if (existingClaimForKey != null || existingClaimForLeafSandbox != null) HttpStatus.OK else HttpStatus.CREATED
-                ResponseEntity.status(statusCode).body(outcome.claim)
+        return try {
+            when (val outcome = store.open(request.leaf, request.sandbox, role, key)) {
+                is ClaimOutcome.Done -> {
+                    val statusCode = if (existingClaimForKey != null || existingClaimForLeafSandbox != null) HttpStatus.OK else HttpStatus.CREATED
+                    ResponseEntity.status(statusCode).body(outcome.claim)
+                }
+                is ClaimOutcome.Refused -> when (outcome.refusal) {
+                    ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(leafAlreadyClaimed())
+                    else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
+                }
             }
-            is ClaimOutcome.Refused -> when (outcome.refusal) {
-                ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(leafAlreadyClaimed())
-                else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
-            }
+        } catch (_: ClaimRequestIdReused) {
+            ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
         }
     }
 
@@ -167,7 +171,7 @@ class ClaimsController(
     private fun leafAlreadyClaimed() = ErrorBody(
         code = "leaf-already-claimed",
         message = "Another claim holds this leaf",
-        next = "Pick another leaf, or wait until the claim ends.",
+        next = "Pick another leaf. To try this leaf again after the claim ends, send a new Idempotency-Key.",
     )
 
     private fun noDurableStore() = ErrorBody(

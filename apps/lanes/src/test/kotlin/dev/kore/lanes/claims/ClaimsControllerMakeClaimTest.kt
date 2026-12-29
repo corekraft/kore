@@ -144,7 +144,7 @@ class ClaimsControllerMakeClaimTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("leaf-already-claimed")
-        assertThat(error.next).contains("Pick another leaf, or wait until the claim ends")
+        assertThat(error.next).contains("To try this leaf again after the claim ends, send a new Idempotency-Key")
     }
 
     @Test
