@@ -54,6 +54,7 @@ class QueuesContractTest {
                 "queue-foreign-leaf",
                 "not-your-turn",
                 "leaf-already-claimed",
+                "leaf-product-changed",
                 "request-id-reused",
                 "no-durable-store",
                 "version-stale",
@@ -189,6 +190,8 @@ class QueuesContractTest {
             .contains("not-your-turn")
             .contains("leaf-already-claimed")
             .contains("skips claimed leaves")
+            .contains("leaf-product-changed")
+            .contains("skips leaves without the label of the product")
             .contains("request-id-reused")
         val schema = conflict["content"].asMap()["application/json"].asMap()["schema"].asMap()
         assertThat(schema["anyOf"].asList().map { it.asMap()["\$ref"] })
