@@ -6,6 +6,17 @@ const val CALLER_CHECK_PROPERTY = "grants.caller-check.enabled"
 
 val CALLER_CHECK_FLAGS: List<String> = listOf("grants.worker-identity.enabled", "grants.expiry.enabled")
 
+fun callerCheckEnabled(value: String?): Boolean =
+    when {
+        value == null -> false
+        value.equals("true", ignoreCase = true) -> true
+        value.equals("false", ignoreCase = true) -> false
+        else -> throw IllegalArgumentException(
+            "Grants refuses to start: $CALLER_CHECK_PROPERTY must be `true` or `false`. " +
+                "Set $CALLER_CHECK_PROPERTY to `true` or to `false`, then start Grants again.",
+        )
+    }
+
 @ConfigurationProperties(prefix = "grants.caller-tokens")
 data class CallerTokenSettings(
     val issuer: String = "",
