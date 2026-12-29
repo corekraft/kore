@@ -56,9 +56,9 @@ class QueuesRouteTest {
         val read = get("/queues/queue-alpha", readToken)
 
         assertThat(order.statusCode()).isEqualTo(200)
-        assertThat(order.body()).isEqualTo("""{"product":"queue-alpha","leaves":[12,11]}""")
+        assertThat(order.body()).isEqualTo("""{"product":"queue-alpha","leaves":[12,11],"version":1}""")
         assertThat(read.statusCode()).isEqualTo(200)
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha","leaves":[12,11]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha","leaves":[12,11],"version":1}""")
     }
 
     @Test
@@ -68,7 +68,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(403)
         assertThat(refused.body()).contains("\"code\":\"forbidden\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-forbidden","leaves":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-forbidden","leaves":[],"version":0}""")
     }
 
     @Test
@@ -78,7 +78,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(422)
         assertThat(refused.body()).contains("\"code\":\"queue-foreign-leaf\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-foreign","leaves":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-foreign","leaves":[],"version":0}""")
     }
 
     @Test
@@ -90,7 +90,7 @@ class QueuesRouteTest {
         assertThat(first.statusCode()).isEqualTo(200)
         assertThat(stale.statusCode()).isEqualTo(409)
         assertThat(stale.body()).contains("\"code\":\"version-stale\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-stale","leaves":[12,11]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-stale","leaves":[12,11],"version":1}""")
     }
 
     @Test

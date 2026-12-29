@@ -129,7 +129,10 @@ class QueuesContractTest {
         assertThat(responseRef("get", "/queues/{product}", "200")).isEqualTo("#/components/schemas/Queue")
         assertThat(responseRef("put", "/queues/{product}", "200")).isEqualTo("#/components/schemas/Queue")
         assertThat(dig("components", "schemas", "Queue", "required").asList())
-            .containsExactlyInAnyOrder("product", "leaves")
+            .containsExactlyInAnyOrder("product", "leaves", "version")
+        val version = dig("components", "schemas", "Queue", "properties", "version").asMap()
+        assertThat(version["type"]).isEqualTo("integer")
+        assertThat(version["minimum"]).isEqualTo(0)
     }
 
     @Test

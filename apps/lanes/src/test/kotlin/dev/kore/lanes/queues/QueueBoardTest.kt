@@ -27,7 +27,7 @@ class QueueBoardTest {
     fun `orders the queue of a product at version 0 and reports the ordered leaves`() {
         val outcome = board.orderQueue("key-1", "alpha", listOf(12, 11), "order alpha", 0)
 
-        assertThat(outcome).isEqualTo(SetQueueOutcome.Written(ProductQueue("alpha", listOf(12, 11))))
+        assertThat(outcome).isEqualTo(SetQueueOutcome.Written(ProductQueue("alpha", listOf(12, 11), 1)))
         assertThat(store.entries()).containsExactly(QueueEntry("alpha", listOf(12, 11), "order alpha", key = "key-1", version = 0))
     }
 
@@ -37,7 +37,7 @@ class QueueBoardTest {
 
         val repeat = board.orderQueue("key-1", "alpha", listOf(12, 11), "order alpha", 0)
 
-        assertThat(repeat).isEqualTo(SetQueueOutcome.Repeated(ProductQueue("alpha", listOf(12, 11))))
+        assertThat(repeat).isEqualTo(SetQueueOutcome.Repeated(ProductQueue("alpha", listOf(12, 11), 1)))
         assertThat(store.entries()).hasSize(1)
     }
 
@@ -51,7 +51,48 @@ class QueueBoardTest {
 
     @Test
     fun `reports an empty queue when the product is not yet ordered`() {
-        assertThat(board.readQueue("alpha")).isEqualTo(ProductQueue("alpha", emptyList()))
+        assertThat(board.readQueue("alpha")).isEqualTo(ProductQueue("alpha", emptyList(), 0))
+    }
+
+    @Test
+    fun `gives the version on GET and stores an order that sends that version`() {
+        val authorizer = FakeAuthorizer()
+        authorizer.grant("token", "alpha-envoy/lead", setOf("order-queue", "read"))
+        val queuedController = QueuesController(
+            board = board,
+            envoys = EnvoyOf(mapOf("alpha" to "alpha-envoy/lead")),
+            gate = BearerGate(authorizer),
+            flags = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" },
+        )
+
+        val empty = queuedController.readQueue(product = "alpha", authorization = "Bearer token")
+        assertThat(empty.statusCode).isEqualTo(HttpStatus.OK)
+        val emptyQueue = empty.body as ProductQueue
+        assertThat(emptyQueue).isEqualTo(ProductQueue("alpha", emptyList(), 0))
+
+        val first = queuedController.orderQueue(
+            product = "alpha",
+            authorization = "Bearer token",
+            idempotencyKey = "key-1",
+            body = """{"leaves":[12,11],"reason":"order alpha","version":${emptyQueue.version}}""",
+        )
+        assertThat(first.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(first.body).isEqualTo(ProductQueue("alpha", listOf(12, 11), 1))
+
+        val read = queuedController.readQueue(product = "alpha", authorization = "Bearer token")
+        assertThat(read.statusCode).isEqualTo(HttpStatus.OK)
+        val current = read.body as ProductQueue
+        assertThat(current).isEqualTo(ProductQueue("alpha", listOf(12, 11), 1))
+
+        val second = queuedController.orderQueue(
+            product = "alpha",
+            authorization = "Bearer token",
+            idempotencyKey = "key-2",
+            body = """{"leaves":[11,12],"reason":"new order","version":${current.version}}""",
+        )
+        assertThat(second.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(second.body).isEqualTo(ProductQueue("alpha", listOf(11, 12), 2))
+        assertThat(store.entries().map { it.leaves }).containsExactly(listOf(12, 11), listOf(11, 12))
     }
 
     @Test
@@ -60,8 +101,8 @@ class QueueBoardTest {
         val unchanged = board.orderQueue("key-2", "alpha", listOf(12, 11), "order alpha", 1)
         val next = board.orderQueue("key-3", "alpha", listOf(11, 12), "new order", 1)
 
-        assertThat(unchanged).isEqualTo(SetQueueOutcome.Unchanged(ProductQueue("alpha", listOf(12, 11))))
-        assertThat(next).isEqualTo(SetQueueOutcome.Written(ProductQueue("alpha", listOf(11, 12))))
+        assertThat(unchanged).isEqualTo(SetQueueOutcome.Unchanged(ProductQueue("alpha", listOf(12, 11), 1)))
+        assertThat(next).isEqualTo(SetQueueOutcome.Written(ProductQueue("alpha", listOf(11, 12), 2)))
         assertThat(store.entries().count { it.changed }).isEqualTo(2)
     }
 
@@ -82,7 +123,7 @@ class QueueBoardTest {
 
         val late = board.orderQueue("key-1", "alpha", listOf(12, 11), "order alpha", 0)
 
-        assertThat(late).isEqualTo(SetQueueOutcome.Repeated(ProductQueue("alpha", listOf(12, 11))))
+        assertThat(late).isEqualTo(SetQueueOutcome.Repeated(ProductQueue("alpha", listOf(12, 11), 1)))
         assertThat(store.entries()).hasSize(2)
     }
 

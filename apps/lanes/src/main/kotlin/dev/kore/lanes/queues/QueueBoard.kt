@@ -3,6 +3,7 @@ package dev.kore.lanes.queues
 data class ProductQueue(
     val product: String,
     val leaves: List<Int>,
+    val version: Long,
 )
 
 sealed class SetQueueOutcome {
@@ -32,7 +33,12 @@ class QueueBoard(
         if (stored != null) {
             val sameCall = stored.product == product && stored.leaves == leaves && stored.reason == reason &&
                 stored.version == version
-            return if (sameCall) SetQueueOutcome.Repeated(ProductQueue(product, stored.leaves)) else SetQueueOutcome.KeyReused
+            return if (sameCall) {
+                val resultVersion = if (stored.changed) (stored.version ?: 0L) + 1 else (stored.version ?: 0L)
+                SetQueueOutcome.Repeated(ProductQueue(product, stored.leaves, resultVersion))
+            } else {
+                SetQueueOutcome.KeyReused
+            }
         }
         val current = entries.count { it.product == product && it.changed }.toLong()
         if (version != current) return SetQueueOutcome.StaleVersion(current)
@@ -48,17 +54,18 @@ class QueueBoard(
         val last = entries.lastOrNull { it.product == product && it.changed }
         if (last != null && last.leaves == leaves && last.reason == reason) {
             store.append(QueueEntry(product, leaves, reason, key, version, changed = false))
-            return SetQueueOutcome.Unchanged(ProductQueue(product, leaves))
+            return SetQueueOutcome.Unchanged(ProductQueue(product, leaves, version))
         }
         store.append(QueueEntry(product, leaves, reason, key, version))
-        return SetQueueOutcome.Written(ProductQueue(product, leaves))
+        return SetQueueOutcome.Written(ProductQueue(product, leaves, version + 1))
     }
 
     @Synchronized
     fun readQueue(product: String): ProductQueue = currentQueue(store.entries(), product)
 
     private fun currentQueue(entries: List<QueueEntry>, product: String): ProductQueue {
-        val last = entries.lastOrNull { it.product == product && it.changed }
-        return ProductQueue(product, last?.leaves ?: emptyList())
+        val changed = entries.filter { it.product == product && it.changed }
+        val last = changed.lastOrNull()
+        return ProductQueue(product, last?.leaves ?: emptyList(), changed.size.toLong())
     }
 }
