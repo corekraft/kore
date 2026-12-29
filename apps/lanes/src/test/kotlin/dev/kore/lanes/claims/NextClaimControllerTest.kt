@@ -703,42 +703,79 @@ class NextClaimControllerTest {
     }
 
     @Test
-    fun `answers 409 leaf-product-changed when leaf 9515 in the queue order lacks the label product-lanes`() {
+    fun `skips a queue-order leaf without the product label and answers not-your-turn when no labelled leaf is left`() {
         weights.append(WeightEntry("lanes", 3, "test"))
         port.hold(9515, state = IssueState.OPEN, labels = listOf("ready-for-agent"))
-        queueOrder.hold("lanes", listOf(9515))
+        port.hold(9516, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-lanes"))
+        port.hold(9517, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-lanes"))
+        queueOrder.hold("lanes", listOf(9515, 9516, 9517))
         val realStore = storeOn()
         wire()
         given(storeProvider.getIfUnique()).willReturn(realStore)
 
-        val response = controller.makeNextClaim(
+        val first = controller.makeNextClaim(
             "Bearer t",
             """{"product":"lanes","sandbox":"sbx-1"}""",
-            "key-leaf-label-missing",
+            "key-skip-label-missing",
         )
+        assertThat(first.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat((first.body as Claim).leaf).isEqualTo(9516)
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
-        val error = response.body as ErrorBody
-        assertThat(error.code).isEqualTo("leaf-product-changed")
-        assertThat(error.message).isEqualTo("Leaf 9515 no longer has the label product-lanes")
-        assertThat(error.next)
-            .isEqualTo(
-                "Call POST /next-claim again with a new Idempotency-Key. Lanes skips leaves without the label of the product.",
-            )
-        assertThat(realStore.list(ClaimFilter(open = true))).isEmpty()
-        assertThat(realStore.storedOutcomeByRequest("key-leaf-label-missing", "lanes", "sbx-1")).isNull()
+        val next = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-2"}""",
+            "key-skip-label-missing-next",
+        )
+        assertThat(next.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat((next.body as Claim).leaf).isEqualTo(9517)
+
+        val last = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-3"}""",
+            "key-skip-label-missing-last",
+        )
+        assertThat(last.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = last.body as NotYourTurnBody
+        assertThat(error.code).isEqualTo("not-your-turn")
+        assertThat(error.nextProduct).isNull()
+        assertThat(realStore.list(ClaimFilter(open = true)).map { it.leaf }).containsExactlyInAnyOrder(9516, 9517)
     }
 
     @Test
     fun `answers 409 request-id-reused when its Idempotency-Key belongs to another claim and the selected leaf lacks the product label`() {
         weights.append(WeightEntry("lanes", 3, "test"))
-        port.hold(9515, state = IssueState.OPEN, labels = listOf("ready-for-agent"))
         queueOrder.hold("lanes", listOf(9515))
+        val changingPort = mock(GitHubPort::class.java)
+        val labelled = IssueView(
+            number = 9515,
+            state = IssueState.OPEN,
+            labels = listOf("ready-for-agent", "product-lanes"),
+            assignees = emptyList(),
+            subIssueCount = 0,
+            openBlockers = emptyList(),
+        )
+        val unlabelled = labelled.copy(labels = listOf("ready-for-agent"))
+        given(changingPort.issue(9515))
+            .willReturn(GitHubResult.Done(labelled))
+            .willReturn(GitHubResult.Done(labelled))
+            .willReturn(GitHubResult.Done(unlabelled))
+        given(changingPort.openPullRequests()).willReturn(GitHubResult.Done(emptyList<PullRequestView>()))
         wire()
         given(store.byRequest("key-label-reused"))
             .willReturn(claim(key = "c-other", leaf = 12, sandbox = "sbx-1"))
+        val changingController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                queueOrder,
+                lastGrantTimes,
+                changingPort,
+                gate,
+                flagOn,
+            )
 
-        val response = controller.makeNextClaim(
+        val response = changingController.makeNextClaim(
             "Bearer t",
             """{"product":"lanes","sandbox":"sbx-1"}""",
             "key-label-reused",
@@ -753,7 +790,30 @@ class NextClaimControllerTest {
     }
 
     @Test
-    fun `answers 409 leaf-product-changed when leaf 9515 changes its product label after the first read`() {
+    fun `answers 200 with the stored claim when a concurrent copy stored its claim after the first stored lookup`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11))
+        wire()
+        val stored = claim(key = "key-concurrent-reuse", leaf = 11)
+        given(store.storedOutcomeByRequest("key-concurrent-reuse", "alpha", "sbx-1"))
+            .willReturn(null)
+            .willReturn(ClaimOutcome.Done(stored))
+        given(store.byRequest("key-concurrent-reuse"))
+            .willReturn(claim(key = "key-concurrent-reuse", leaf = 12, sandbox = "sbx-1"))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-concurrent-reuse",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).isEqualTo(stored)
+    }
+
+    @Test
+    fun `answers 409 leaf-product-changed when leaf 9515 changes its product label after the selection`() {
         weights.append(WeightEntry("lanes", 3, "test"))
         queueOrder.hold("lanes", listOf(9515))
         val changingPort = mock(GitHubPort::class.java)
@@ -767,6 +827,7 @@ class NextClaimControllerTest {
         )
         val unlabelled = labelled.copy(labels = listOf("ready-for-agent"))
         given(changingPort.issue(9515))
+            .willReturn(GitHubResult.Done(labelled))
             .willReturn(GitHubResult.Done(labelled))
             .willReturn(GitHubResult.Done(unlabelled))
         given(changingPort.openPullRequests()).willReturn(GitHubResult.Done(emptyList<PullRequestView>()))

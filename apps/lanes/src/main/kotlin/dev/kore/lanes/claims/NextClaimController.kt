@@ -145,7 +145,7 @@ class NextClaimController(
                 existingClaimForKey.sandbox != request.sandbox ||
                 existingClaimForKey.role != Role.WORKER)
         ) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+            return answerStoredAfterReuse(store, key, request.product, request.sandbox)
         }
         productLabelRefusal(leaf, request.product)?.let { return it }
         val opening = try {
@@ -173,7 +173,13 @@ class NextClaimController(
         for (leaf in candidates) {
             if (leaf in claimedLeaves) continue
             when (val result = eligibility(leaf, port)) {
-                is GitHubResult.Done -> if (result.value == "eligible") return FirstLeaf.Found(leaf)
+                is GitHubResult.Done -> if (result.value == "eligible") {
+                    when (val issue = port.issue(leaf)) {
+                        is GitHubResult.Refused -> return FirstLeaf.Refused(issue)
+                        is GitHubResult.Done ->
+                            if (issue.value.labels.contains("product-$product")) return FirstLeaf.Found(leaf)
+                    }
+                }
                 is GitHubResult.Refused -> return FirstLeaf.Refused(result)
             }
         }
