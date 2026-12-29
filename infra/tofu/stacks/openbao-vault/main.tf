@@ -9,6 +9,8 @@ locals {
   reader_service_account    = "kore-secret-reader"
   snapshot_namespace        = "kore-backup"
   snapshot_service_account  = "kore-backup-openbao-snapshot"
+  dump_signing_namespace    = "kore-backup"
+  dump_signing_service      = "kore-backup-daily"
 }
 
 ephemeral "vault_generic_secret" "target" {
@@ -107,6 +109,46 @@ resource "vault_kubernetes_auth_backend_role" "openbao_snapshot" {
   bound_service_account_namespaces = [local.snapshot_namespace]
   audience                         = "openbao"
   token_policies                   = [vault_policy.openbao_snapshot[0].name]
+  token_ttl                        = 60
+  token_max_ttl                    = 60
+  token_no_default_policy          = true
+  depends_on                       = [ephemeral.vault_generic_secret.target]
+}
+
+resource "vault_mount" "dump_signing" {
+  count       = var.database_backups ? 1 : 0
+  path        = "kore-backup-signing"
+  type        = "transit"
+  description = "Signs the SHA-256 digest of each database dump for the backup job. Its one key never leaves the store."
+  depends_on  = [ephemeral.vault_generic_secret.target]
+}
+
+resource "vault_transit_secret_backend_key" "dump_signing" {
+  count                  = var.database_backups ? 1 : 0
+  backend                = vault_mount.dump_signing[0].path
+  name                   = "backup-dump"
+  type                   = "ecdsa-p256"
+  exportable             = false
+  allow_plaintext_backup = false
+  deletion_allowed       = false
+  depends_on             = [ephemeral.vault_generic_secret.target]
+}
+
+resource "vault_policy" "dump_signing" {
+  count      = var.database_backups ? 1 : 0
+  name       = "kore-backup-dump-signing"
+  policy     = file("${path.module}/dump-signing-policy.hcl")
+  depends_on = [ephemeral.vault_generic_secret.target]
+}
+
+resource "vault_kubernetes_auth_backend_role" "dump_signing" {
+  count                            = var.database_backups ? 1 : 0
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "kore-backup-dump-signing"
+  bound_service_account_names      = [local.dump_signing_service]
+  bound_service_account_namespaces = [local.dump_signing_namespace]
+  audience                         = "openbao-backup-sign"
+  token_policies                   = [vault_policy.dump_signing[0].name]
   token_ttl                        = 60
   token_max_ttl                    = 60
   token_no_default_policy          = true

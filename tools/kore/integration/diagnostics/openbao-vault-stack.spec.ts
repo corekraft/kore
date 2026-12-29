@@ -195,7 +195,7 @@ test("the six OpenBao objects refuse destroy", () => {
   assert.equal([...main.matchAll(/prevent_destroy\s*=\s*true/g)].length, 6);
 });
 
-test("the target gate reads the cluster name through an ephemeral resource, and the eight OpenBao objects wait for that read", () => {
+test("the target gate reads the cluster name through an ephemeral resource, and the twelve OpenBao objects wait for that read", () => {
   assert.match(main, /ephemeral "vault_generic_secret" "target"/);
   assert.doesNotMatch(main, /data "vault_generic_secret"/);
   assert.doesNotMatch(main, /terraform_data/);
@@ -205,7 +205,7 @@ test("the target gate reads the cluster name through an ephemeral resource, and 
         /depends_on\s*=\s*\[ephemeral\.vault_generic_secret\.target\]/g,
       ),
     ].length,
-    8,
+    12,
   );
 });
 

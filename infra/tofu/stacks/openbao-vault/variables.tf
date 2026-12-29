@@ -13,3 +13,9 @@ variable "openbao_snapshots" {
   description = "The flag openbao-snapshots. While it is true, the stack holds the snapshot policy and the kore-openbao-snapshot role. The default is false, and the flag is off in every overlay."
   default     = false
 }
+
+variable "database_backups" {
+  type        = bool
+  description = "The flag database-backups. While it is true, the stack holds the signing mount, its one ecdsa-p256 key, the signing policy and the kore-backup-dump-signing role. The default is false, and the flag is off in every overlay."
+  default     = false
+}

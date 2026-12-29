@@ -13,11 +13,13 @@ export const nonprodName = "kore-nonprod";
 
 const stackFiles = [
   "main.tf",
+  "outputs.tf",
   "variables.tf",
   "versions.tf",
   ".terraform.lock.hcl",
   "kore-suborgs-policy.hcl.tftpl",
   "openbao-snapshot-policy.hcl",
+  "dump-signing-policy.hcl",
 ];
 const token = ["fake", "placeholder"].join("-");
 
