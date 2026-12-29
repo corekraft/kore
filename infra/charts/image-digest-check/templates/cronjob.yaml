@@ -1,0 +1,121 @@
+{{- if .Values.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: image-digest-check
+  namespace: {{ .Values.namespace }}
+  annotations: {"argocd.argoproj.io/sync-wave": "2"}
+data:
+  check.sh: |
+    #!/bin/sh
+    set -u
+    failed=0
+    NL=$(printf '\nx')
+    NL=${NL%x}
+    check() {
+      name=$1
+      ns=$2
+      selector=$3
+      container=$4
+      expected=$5
+      if [ -z "$expected" ]; then
+        echo "$name: the expected digest is empty; copy its digest from the source file named in the chart values"
+        failed=1
+        return
+      fi
+      jp="{range .items[*]}{.metadata.name}{\" \"}{.status.containerStatuses[?(@.name==\"$container\")].imageID}{\"\\n\"}{end}"
+      if ! pods=$(kubectl -n "$ns" get pods -l "$selector" -o jsonpath="$jp" 2>&1); then
+        echo "$name: kubectl cannot read the pods in $ns: $pods; check the Role and RoleBinding of image-digest-check in that namespace and the API server connection"
+        failed=1
+        return
+      fi
+      if [ -z "$pods" ]; then
+        echo "$name: no pod in $ns matches the label $selector; start a pod that runs the image, or turn the flag image-digest-check off"
+        failed=1
+        return
+      fi
+      IFS=$NL
+      for line in $pods; do
+        IFS=' '
+        set -- $line
+        pod=${1:-}
+        imageID=${2:-}
+        if [ -z "$pod" ]; then
+          continue
+        fi
+        if [ -z "$imageID" ]; then
+          echo "$name: pod $pod has no image ID for container $container yet; if the pod has no container named $container, check the container value of this check in the chart values; otherwise wait until the container starts"
+          failed=1
+          continue
+        fi
+        case "$imageID" in
+          *@sha256:*) digest=${imageID##*@} ;;
+          *)
+            echo "$name: pod $pod runs $imageID, which has no repository digest; the digest of the running image cannot be read; deploy the image by repository@sha256"
+            failed=1
+            continue
+            ;;
+        esac
+        if [ "$digest" != "$expected" ]; then
+          echo "$name: pod $pod runs $digest, but git names $expected; redeploy the workload with the listed image, or update the digest in the chart values and its source file if the new image is approved"
+          failed=1
+        else
+          echo "$name: pod $pod runs $digest, as git names"
+        fi
+      done
+      IFS=' '
+    }
+    {{- if .Values.checks }}
+    {{- range .Values.checks }}
+    check {{ .name | quote }} {{ .namespace | quote }} {{ .selector | quote }} {{ .container | quote }} {{ .digest | quote }}
+    {{- end }}
+    {{- else }}
+    echo "the list of checks is empty; list each image under checks in the chart values, with its namespace, selector, container, digest and source"
+    failed=1
+    {{- end }}
+    if [ "$failed" != 0 ]; then
+      echo "image-digest-check failed: a running digest differs, cannot be read, or has no pod; the image is named above"
+      exit 1
+    fi
+    echo "image-digest-check passed: each running digest equals the digest that git names"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: image-digest-check
+  namespace: {{ .Values.namespace }}
+  annotations: {"argocd.argoproj.io/sync-wave": "2"}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          serviceAccountName: image-digest-check
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: check
+              image: {{ .Values.kubectlImage | quote }}
+              command: ["/bin/sh", "/check/check.sh"]
+              volumeMounts:
+                - name: check
+                  mountPath: /check
+                  readOnly: true
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+          volumes:
+            - name: check
+              configMap:
+                name: image-digest-check
+{{- end }}

@@ -254,6 +254,7 @@
       "github-read-cache": false,
       "canary-prober": false,
       "signin-test-user-proof": false,
+      "image-digest-check": false,
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
