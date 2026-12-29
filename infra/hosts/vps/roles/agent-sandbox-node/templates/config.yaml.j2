@@ -1,7 +1,0 @@
-node-name: "{{ agent_sandbox_node_name }}"
-node-taint:
-  - "kore.dev/agent-sandbox=true:NoSchedule"
-node-label:
-  - "kore.dev/agent-sandbox=true"
-kubelet-arg:
-  - "system-reserved=memory={{ agent_sandbox_node_reserved_gib }}Gi"

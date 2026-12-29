@@ -11,6 +11,7 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.Executor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -61,8 +62,10 @@ class SandboxAdmissionTest {
     private val cluster = FakeSandboxCluster()
     private val admission = RecordingAdmission()
 
-    private fun service(of: SandboxCluster = cluster) =
-        SandboxService(of, settings, clock, CountingIds(), FakeArchivePort(), admission = admission)
+    private fun service(of: SandboxCluster = cluster) = SandboxService(
+        of, settings, clock, CountingIds(), FakeArchivePort(), admission = admission,
+        refills = Executor(Runnable::run),
+    )
 
     private fun request(requestKey: String? = "key-a", services: List<String> = emptyList()) =
         SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-1", false, requestKey, services)
@@ -98,6 +101,28 @@ class SandboxAdmissionTest {
         assertEquals("shape-too-large", refused.code)
         assertEquals(emptyList<SandboxRecord>(), cluster.list("factory"))
     }
+
+    private fun repeatOfAWaitingStartIsRefused(first: Boolean) {
+        val service = service()
+        admission.answer = Admission.Wait("the node is full")
+        assertThrows(SandboxWaiting::class.java) { service.start(request().copy(signIn = first)) }
+
+        assertThrows(SignInChanged::class.java) { service.start(request().copy(signIn = !first)) }
+        admission.answer = Admission.Start
+        assertThrows(SignInChanged::class.java) { service.start(request().copy(signIn = !first)) }
+
+        assertEquals(1, admission.asked.size)
+        assertEquals(emptyList<SandboxRecord>(), cluster.list("factory"))
+        assertEquals(first, service.start(request().copy(signIn = first)).signIn)
+    }
+
+    @Test
+    fun `a repeat that marks a waiting unmarked start is refused, each time`() =
+        repeatOfAWaitingStartIsRefused(first = false)
+
+    @Test
+    fun `a repeat that drops the mark of a waiting start is refused, each time`() =
+        repeatOfAWaitingStartIsRefused(first = true)
 
     @Test
     fun `a repeated start with one request key asks about the same sandbox`() {

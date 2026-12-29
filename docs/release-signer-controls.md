@@ -19,8 +19,13 @@ is the checklist for the part the repository cannot configure.
   `mise run test-hooks`, so by the `full.yml` static-checks job) fails when:
   - a workflow other than `release.yaml`, or a job other than `release`,
     `mirror`, `charts` and `charts-main`, requests `id-token: write` or
-    `packages: write`;
-  - any non-release workflow requests any write scope, except the one
+    `packages: write`, except the `images` job of `images.yml`,
+    `agent-runtime-images.yml` and `lanes-images.yml`: each may hold only
+    `id-token: write` and `packages: write`, calls `app-images.yml` at a full
+    40-hex commit SHA, and runs only on a push to `main`
+    ([Two named caller files each sign with one images job at a full commit](domains/images/decisions/0352-two-named-caller-files-sign-with-one-images-job-each.md));
+  - any non-release workflow requests any write scope, except the `images` job
+    of the three caller files named in the bullet above, and the one
     `failure-issue` job of `nightly.yml`, which may hold exactly `issues: write`,
     `actions: read` and `contents: read` and runs only on a main run ([Managed platform images from the mirror](domains/images/decisions/0044-managed-platform-images-from-the-mirror.md)),
     and the one `evidence` job of `evidence.yml`, which may hold exactly

@@ -8,8 +8,9 @@ import {
   type S3Credentials,
 } from "../cluster/index.js";
 import {
-  databaseTargetErrors,
   featureEnabled,
+  OWN_TARGET_DOCUMENT,
+  OWN_TARGET_TICKET,
   type Repository,
 } from "../config/index.js";
 import { withSecretsRedacted } from "../images/index.js";
@@ -65,29 +66,49 @@ export function parseBackupWriteDocument(input: string): S3Credentials {
   };
 }
 
-function secretOf(
-  environment: string,
-  declared: NonNullable<Repository["environment"]["backup"]>,
-  database: string | undefined,
-): string {
-  if (database === undefined) {
-    return declared.target.credentials.secret;
-  }
-  const own = declared.databaseTargets?.find(
+function databaseRefusal(repository: Repository, database: string): string {
+  const { environment } = repository;
+  const declares = (environment.backup?.databaseTargets ?? []).some(
     (entry) => entry.database === database,
   );
-  if (own === undefined) {
+  const remove = declares
+    ? `Remove the entry for ${database} from backup.databaseTargets in the ${environment.name} overlay. `
+    : "";
+  return `kore backup write-credential refuses --database ${database} in ${environment.name}. It read and applied nothing. No database gets its own backup target. Do not pipe this key. ${remove}This command applies only the write key of the shared target, and only for a vps target of kind interim. See ${OWN_TARGET_TICKET}.`;
+}
+
+function environmentRefusal(environment: string): string {
+  return `kore backup write-credential refuses ${environment}. It read and applied nothing. Do not pipe this key. This command applies the write key only for a vps target of kind interim. No command applies it for ${environment} yet. See ${OWN_TARGET_DOCUMENT}.`;
+}
+
+function kindRefusal(kind: string): string {
+  return `kore backup write-credential refuses vps. The backup target has kind ${kind}. The command read and applied nothing. Do not pipe this key, and do not change the kind to pass this check. This command applies the write key only for a vps target of kind interim. See ${OWN_TARGET_DOCUMENT}.`;
+}
+
+function interimSecretName(environment: Repository["environment"]): string {
+  const declared = environment.backup;
+  if (declared === undefined) {
     throw new Error(
-      `backup.databaseTargets in the ${environment} overlay names no ${database}, so nothing was read or applied; declare its bucket and Secret there first, or drop --database to write the credential of the shared target`,
+      `no backup.target is declared for ${environment.name}; declare it in the ${environment.name} overlay first`,
     );
   }
-  const errors = databaseTargetErrors(declared);
-  if (errors.length > 0) {
-    throw new Error(
-      `the ${environment} overlay is refused, so nothing was read or applied: ${errors.join("; ")}`,
-    );
+  if (declared.target.kind !== "interim") {
+    throw new Error(kindRefusal(declared.target.kind));
   }
-  return own.credentials.secret;
+  return declared.target.credentials.secret;
+}
+
+function refusalBeforeRead(
+  repository: Repository,
+  database: string | undefined,
+): string | undefined {
+  const { environment } = repository;
+  if (database !== undefined) {
+    return databaseRefusal(repository, database);
+  }
+  return environment.name === "vps"
+    ? undefined
+    : environmentRefusal(environment.name);
 }
 
 export async function writeBackupWriteCredential(
@@ -102,13 +123,11 @@ export async function writeBackupWriteCredential(
       `database-backups is off in ${environment.name}, so nothing was read or applied; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
     );
   }
-  const declared = environment.backup;
-  if (declared === undefined) {
-    throw new Error(
-      `no backup.target is declared for ${environment.name}; declare it in the ${environment.name} overlay first`,
-    );
+  const refusal = refusalBeforeRead(repository, database);
+  if (refusal !== undefined) {
+    throw new Error(refusal);
   }
-  const name = secretOf(environment.name, declared, database);
+  const name = interimSecretName(environment);
   const credentials = parseBackupWriteDocument(await readStdin());
   const namespace = backupJobNamespace;
   const target = [

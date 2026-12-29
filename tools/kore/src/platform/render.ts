@@ -19,6 +19,7 @@ import {
   manifestSource,
   withAbsoluteChart,
 } from "./helm.js";
+import { helmValuesInput } from "./helm-values-input.js";
 
 async function validateManifest(
   repository: Repository,
@@ -82,6 +83,7 @@ async function renderChart(
   options: RenderOptions,
 ): Promise<string> {
   const values = throwawayValues(component, options.throwawayAdminPassword);
+  const input = helmValuesInput(repository, component, values);
   const result = await runner.run(
     "helm",
     withAbsoluteChart(
@@ -95,7 +97,7 @@ async function renderChart(
       capture: true,
       cwd: repository.root,
       ...envOption(helmEnv(repository, component)),
-      ...(values === undefined ? {} : { input: values }),
+      ...(input === undefined ? {} : { input }),
     },
   );
   if (target) {
@@ -132,7 +134,10 @@ function skippedByRender(
   );
 }
 
-const flagDarkComponents = new Set<string>(["kore-platform-canary"]);
+const flagDarkComponents = new Set<string>([
+  "kore-platform-canary",
+  "kore-agent-runtime",
+]);
 
 function omittedFromRender(
   repository: Repository,

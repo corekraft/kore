@@ -11,6 +11,8 @@ Source: [`infra/plans/18-product-lanes.md` § Step 2](../../../../infra/plans/18
 
 Refines: [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md), in its section "Open for the owner"; the owner's answer is on [issue #2624](https://github.com/corekraft/kore/issues/2624), 2026-12-02. It reverses [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)'s "self-initialization is the only owner of OpenBao configuration" for the five objects named in the Decision, and nothing else.
 
+Refined by: [The OpenBao vault stack applies only to kore-nonprod, behind an ephemeral read of the cluster name](0384-the-openbao-vault-stack-applies-only-to-kore-nonprod-behind-an-ephemeral-read-of-the-cluster-name.md). That record names the target of the first apply, kore-nonprod, and the read that refuses any other target.
+
 ## Context
 
 [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) runs OpenBao's self-initialization once, and its "Open for the owner" section asks how a new suborg gets its OpenBao role and policy with no human approval. The recommendation there keeps self-initialization the only owner of OpenBao configuration: one Kubernetes-auth role and one templated policy, so that no per-suborg OpenBao object is created.
@@ -42,3 +44,39 @@ No `vault` provider stack exists yet: `infra/tofu/stacks` holds `cloudflare`, `m
 - The 2026-12-07 default in #2624 is withdrawn. The owner's explicit answer replaces it.
 - A plan that deletes or replaces the mount deletes every application secret stored under it, and a replaced auth method breaks every suborg's store until the plan finishes. The guards above stop a normal converge from doing either.
 - The `openbao-secret-provider` capability in [`CAPABILITIES.md`](../CAPABILITIES.md) records this ADR in its decided-by list.
+
+Refined by: [Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>/proof in it](0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it.md). That record adds the mount `kore-suborgs`, so the stack owns six objects, not five.
+
+Refined by: [The OpenBao stacks take an expected cluster name, kore-local or kore-nonprod, and make the snapshot policy and role in every run](0458-the-openbao-stacks-take-an-expected-cluster-name-kore-local-or-kore-nonprod-and-make-the-snapshot-policy-and-role-in-every-run.md). That record replaces the rule of the 2026-12-27 refinement below, that the stack holds the snapshot role only while the flag `openbao-snapshots` is on. The snapshot policy and role are made in every run.
+
+## Refinement, 2026-12-27: OpenBao reviews each login token with its own service account
+
+This refinement decides the token reviewer only. The switch of platform-secrets stays open in ticket [Switch platform-secrets to OpenBao on vps through a provider value behind a dark flag](https://github.com/corekraft/kore/issues/1595).
+
+### Decision
+
+- OpenBao reviews each login token with the token of its own pod service account.
+- The chart value `server.authDelegator.enabled` is true. The chart then binds that account to the cluster role `system:auth-delegator`.
+- The auth config sets no `token_reviewer_jwt`. `disable_local_ca_jwt` stays false.
+- No client account gets `system:auth-delegator`.
+
+### The snapshot role
+
+- Its name is `kore-openbao-snapshot`, on the auth mount `kubernetes`. Its policy has the same name.
+- The policy grants `read` on `sys/storage/raft/snapshot` and on no other path.
+- The role binds only the one service account of the snapshot job, in its namespace.
+- The stack holds the role only while the flag `openbao-snapshots` is on. The flag is off in each environment. Nobody applies the stack.
+
+### Why
+
+No long-life token then exists, and the OpenTofu state holds no token. OpenBao reads its short-lived token file again.
+
+A reader account with a long-life token puts that token in the state. A client token as its own reviewer needs the cluster role on each client account.
+
+### Price
+
+The service account of OpenBao can ask the cluster whether a token is valid. The cluster role also lets the account ask what a subject may do; it changes nothing. If OpenBao cannot read its own token file, each login fails.
+
+### Checked and not checked
+
+The source of OpenBao 2.7.3 shows this: with a CA set and no `token_reviewer_jwt`, OpenBao still uses its local token. Nobody ran a render or a live login. The pull request that changes the chart value shows with a render that no environment changes.

@@ -12,6 +12,7 @@ import {
 } from "./fail-fast.js";
 import {
   desiredFingerprint,
+  helmInputOption,
   helmReleaseArgs,
   type HelmRuntime,
 } from "./fingerprint.js";
@@ -34,7 +35,9 @@ import {
   errorMessage,
   externalDnsSecretVersion,
   helmReleaseStatus,
+  kubernetesApiAddressVersion,
   rolloutLabelArgs,
+  substrateSetupVersion,
 } from "./probe.js";
 import { waitFor } from "./readiness.js";
 import { upgradeRecovering } from "./upgrade-recovery.js";
@@ -42,17 +45,17 @@ import { upgradeRecovering } from "./upgrade-recovery.js";
 export { recoverUndeployedRelease } from "./upgrade-recovery.js";
 export type { ReconcileOptions } from "./fail-fast.js";
 
-async function helmRuntime(
+export async function helmRuntime(
   repository: Repository,
   runner: Runner,
   component: Component,
 ): Promise<HelmRuntime> {
-  const secretVersion = await externalDnsSecretVersion(
-    repository,
-    runner,
-    component,
-  );
-  return secretVersion === undefined ? {} : { secretVersion };
+  const read = [repository, runner, component] as const;
+  return {
+    secretVersion: await externalDnsSecretVersion(...read),
+    setupVersion: await substrateSetupVersion(...read),
+    apiAddressVersion: await kubernetesApiAddressVersion(...read),
+  };
 }
 
 async function applyComponent(
@@ -107,6 +110,7 @@ async function applyComponent(
             capture: false,
             cwd: repository.root,
             ...envOption(helmEnv(repository, component)),
+            ...helmInputOption(repository, component),
           },
         ),
       watch,

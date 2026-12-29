@@ -30,8 +30,8 @@ class ProbeRouteTest {
     @BeforeEach
     fun grantTheTokensOfEachTest() {
         authorizer.clear()
-        authorizer.grant(readToken, setOf("read"))
-        authorizer.grant(makeClaimToken, setOf("make-claim"))
+        authorizer.grant(readToken, "caller", setOf("read"))
+        authorizer.grant(makeClaimToken, "caller", setOf("make-claim"))
     }
 
     @Test

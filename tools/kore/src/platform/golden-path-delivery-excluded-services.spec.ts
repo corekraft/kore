@@ -11,6 +11,7 @@ import {
   listing,
   recordSpec,
   serviceName,
+  serviceRecordFilesAt,
 } from "./golden-path-delivery-app-migrations.js";
 import { excludedServiceValues } from "./golden-path-delivery-excluded-services.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
@@ -37,7 +38,18 @@ function excludedFor(name: string) {
   return excludedServiceValues(fakeRepository({ name }), runner, revision);
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  const actual =
+    await vi.importActual<typeof import("../config/index.js")>(
+      "../config/index.js",
+    );
+  vi.mocked(serviceRecordFilesAt).mockImplementation(
+    (repo, run, rev, environment) =>
+      actual.serviceRecordFiles(
+        (folder) => listing(repo, run, rev, folder),
+        environment,
+      ),
+  );
   vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(isLocalProvider).mockReturnValue(false);
   vi.mocked(committedEnvironment).mockImplementation(({ name }) => name);

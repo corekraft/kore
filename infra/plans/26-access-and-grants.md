@@ -100,8 +100,8 @@ Each step is built dark behind a flag and is turned on through the flag service 
 
 ### Step 6: SPIRE for callers outside the cluster
 
-- [ ] SPIRE issues identities to callers outside the cluster, such as kore-agents and the other cluster.
-- [ ] Client secrets for those callers are retired.
+- [ ] SPIRE issues identities to callers outside the cluster, such as kore-agents and the other cluster. **Deferred.** Owner-main decided no SPIRE server now, in [Decision: Where does the SPIRE server run? What is the name and owner of its discovery endpoint? Who owns each outside caller that holds a Keycloak client secret?](https://github.com/corekraft/kore/issues/7903). [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](https://github.com/corekraft/kore/blob/main/docs/domains/identity/decisions/0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md) records it. On 2026-12-23, a caller on kore-agent-runner met the reopen trigger, and owner-main accepted one temporary client secret for it, in kore-nonprod only. The next review is before the second lane moves to a sandbox.
+- [ ] Client secrets for those callers are retired. **Deferred.** No SPIRE server runs now. Owner-main decides what happens to the temporary client secret at the next review. See [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](https://github.com/corekraft/kore/blob/main/docs/domains/identity/decisions/0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md).
 
 ## What Stays Open
 

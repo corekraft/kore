@@ -1,0 +1,262 @@
+package dev.kore.lanes.claims
+
+import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.flags.isOn
+import java.sql.ResultSet
+import org.springframework.dao.DuplicateKeyException
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.RowMapper
+
+class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) {
+    fun open(leaf: Int, sandbox: String, role: Role, requestId: String): ClaimOutcome {
+        requireFlagOn()
+        require(requestId.isNotBlank()) {
+            "The request ID is blank. Send the same request ID on every retry of one open, and a new one for each new open."
+        }
+        require(requestId.length <= MAX_REQUEST_ID_LENGTH) {
+            "The request ID is longer than $MAX_REQUEST_ID_LENGTH characters. Send a shorter request ID for this open."
+        }
+        storedRequest(requestId)?.let { return replay(it, leaf, sandbox, role, requestId) }
+        return try {
+            val key =
+                jdbc.queryForObject(
+                    OPEN_AND_RECORD_SQL,
+                    String::class.java,
+                    leaf,
+                    leaf,
+                    sandbox,
+                    role.wire,
+                    requestId,
+                    requestId,
+                    leaf,
+                    sandbox,
+                    role.wire,
+                )!!
+            ClaimOutcome.Done(byKey(key)!!)
+        } catch (clash: DuplicateKeyException) {
+            val message = clash.message.orEmpty()
+            when {
+                message.contains(REQUEST_INDEX) || message.contains(REQUEST_RESULT_INDEX) -> {
+                    storedRequest(requestId)?.let { return replay(it, leaf, sandbox, role, requestId) }
+                    sameRequestOrThrow(byRequest(requestId) ?: throw clash, leaf, sandbox, role, requestId)
+                }
+                message.contains(LEAF_INDEX) -> {
+                    storedRequest(requestId)?.let { return replay(it, leaf, sandbox, role, requestId) }
+                    val outcome =
+                        sameOpenClaim(leaf, sandbox, role)?.let { ClaimOutcome.Done(it) }
+                            ?: ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED)
+                    storeResult(requestId, leaf, sandbox, role, outcome)
+                }
+                else -> throw clash
+            }
+        }
+    }
+
+    private fun storeResult(
+        requestId: String,
+        leaf: Int,
+        sandbox: String,
+        role: Role,
+        outcome: ClaimOutcome,
+    ): ClaimOutcome {
+        val inserted =
+            when (outcome) {
+                is ClaimOutcome.Done ->
+                    jdbc.update(
+                        INSERT_DONE_REQUEST_SQL,
+                        requestId,
+                        leaf,
+                        sandbox,
+                        role.wire,
+                        outcome.claim.key,
+                    )
+                is ClaimOutcome.Refused ->
+                    jdbc.update(
+                        INSERT_REFUSED_REQUEST_SQL,
+                        requestId,
+                        leaf,
+                        sandbox,
+                        role.wire,
+                        outcome.refusal.code,
+                    )
+            }
+        if (inserted == 1) return outcome
+        val stored = storedRequest(requestId)
+            ?: error("Claim request $requestId has no stored result after a repeat raced its store. Retry the open with the same request ID.")
+        return replay(stored, leaf, sandbox, role, requestId)
+    }
+
+    private fun storedRequest(requestId: String): StoredRequest? =
+        jdbc.query(
+            "SELECT leaf, sandbox, role, claim_key, refusal FROM claim_requests WHERE request_id = ?",
+            RowMapper { rs, _ ->
+                StoredRequest(
+                    leaf = rs.getInt("leaf"),
+                    sandbox = rs.getString("sandbox"),
+                    role = Role.entries.single { it.wire == rs.getString("role") },
+                    claimKey = rs.getString("claim_key"),
+                    refusal = rs.getString("refusal")?.let { code -> ClaimRefusal.entries.single { it.code == code } },
+                )
+            },
+            requestId,
+        ).singleOrNull()
+
+    private fun replay(stored: StoredRequest, leaf: Int, sandbox: String, role: Role, requestId: String): ClaimOutcome {
+        val same = stored.leaf == leaf && stored.sandbox == sandbox && stored.role == role
+        val claimKey = stored.claimKey
+        if (claimKey != null) {
+            if (!same) {
+                throw ClaimRequestIdReused(
+                    "Request ID $requestId already opened claim $claimKey for leaf ${stored.leaf}, sandbox ${stored.sandbox} " +
+                        "and role ${stored.role.wire}. This open asks for leaf $leaf, sandbox $sandbox and role ${role.wire}. " +
+                        "Send a new request ID for a new open."
+                )
+            }
+            return ClaimOutcome.Done(byKey(claimKey)!!)
+        }
+        val refusal = stored.refusal ?: error("Claim request $requestId has neither a claim nor a refusal. Read its claim_requests row.")
+        if (!same) {
+            throw ClaimRequestIdReused(
+                "Request ID $requestId already asked for leaf ${stored.leaf}, sandbox ${stored.sandbox} and role ${stored.role.wire}, " +
+                    "and was refused as ${refusal.code}. This open asks for leaf $leaf, sandbox $sandbox and role ${role.wire}. " +
+                    "Send a new request ID for a new open."
+            )
+        }
+        return ClaimOutcome.Refused(refusal)
+    }
+
+    private fun sameRequestOrThrow(stored: Claim, leaf: Int, sandbox: String, role: Role, requestId: String): ClaimOutcome.Done {
+        if (stored.leaf != leaf || stored.sandbox != sandbox || stored.role != role) {
+            throw ClaimRequestIdReused(
+                "Request ID $requestId already opened claim ${stored.key} for leaf ${stored.leaf}, sandbox ${stored.sandbox} " +
+                    "and role ${stored.role.wire}. This open asks for leaf $leaf, sandbox $sandbox and role ${role.wire}. " +
+                    "Send a new request ID for a new open."
+            )
+        }
+        return ClaimOutcome.Done(stored)
+    }
+
+    private fun sameOpenClaim(leaf: Int, sandbox: String, role: Role): Claim? =
+        list(ClaimFilter(open = true, leaf = leaf)).singleOrNull { it.sandbox == sandbox && it.role == role }
+
+    fun byRequest(requestId: String): Claim? {
+        requireFlagOn()
+        storedRequest(requestId)?.let { stored ->
+            return stored.claimKey?.let { byKey(it) }
+        }
+        return select(" AND o.request_id = ?", requestId).singleOrNull()
+    }
+
+    fun end(key: String, reason: EndReason): ClaimOutcome {
+        requireFlagOn()
+        val claim = byKey(key) ?: return ClaimOutcome.Refused(ClaimRefusal.CLAIM_NOT_FOUND)
+        if (claim.endedAt != null) return endedWith(claim, reason)
+        return try {
+            jdbc.update(END_SQL, reason.wire, key)
+            ClaimOutcome.Done(byKey(key)!!)
+        } catch (clash: DuplicateKeyException) {
+            if (!clash.message.orEmpty().contains(END_INDEX)) throw clash
+            endedWith(byKey(key)!!, reason)
+        }
+    }
+
+    private fun endedWith(ended: Claim, reason: EndReason): ClaimOutcome =
+        if (ended.endReason == reason) ClaimOutcome.Done(ended) else ClaimOutcome.Refused(ClaimRefusal.CLAIM_ALREADY_ENDED)
+
+    fun byKey(key: String): Claim? = select(" AND o.claim_key = ?", key).singleOrNull()
+
+    fun byLeaf(leaf: Int): List<Claim> = select(" AND o.leaf = ?", leaf)
+
+    fun list(filter: ClaimFilter = ClaimFilter()): List<Claim> {
+        val where = StringBuilder()
+        val args = mutableListOf<Any>()
+        filter.open?.let { where.append(if (it) " AND e.row_id IS NULL" else " AND e.row_id IS NOT NULL") }
+        filter.leaf?.let {
+            where.append(" AND o.leaf = ?")
+            args += it
+        }
+        return select(where.toString(), *args.toTypedArray())
+    }
+
+    private fun select(where: String, vararg args: Any): List<Claim> {
+        requireFlagOn()
+        return jdbc.query("$SELECT_SQL$where ORDER BY o.row_id", RowMapper { rs, _ -> toClaim(rs) }, *args)
+    }
+
+    private fun requireFlagOn() {
+        if (!isOn(CLAIMS_FLAG, flags)) throw ClaimsFlagOff()
+    }
+
+    private fun toClaim(rs: ResultSet): Claim =
+        Claim(
+            key = rs.getString("claim_key"),
+            leaf = rs.getInt("leaf"),
+            sandbox = rs.getString("sandbox"),
+            role = Role.entries.single { it.wire == rs.getString("role") },
+            startedAt = rs.getTimestamp("started_at").toInstant(),
+            endedAt = rs.getTimestamp("ended_at")?.toInstant(),
+            endReason = rs.getString("end_reason")?.let { wire -> EndReason.entries.single { it.wire == wire } },
+        )
+
+    private data class StoredRequest(
+        val leaf: Int,
+        val sandbox: String,
+        val role: Role,
+        val claimKey: String?,
+        val refusal: ClaimRefusal?,
+    )
+
+    private companion object {
+        const val CLAIMS_FLAG = "lanes-claims"
+        const val LEAF_INDEX = "claims_one_open_claim_per_leaf"
+        const val REQUEST_INDEX = "claims_one_open_row_per_request"
+        const val REQUEST_RESULT_INDEX = "claim_requests_pkey"
+        const val END_INDEX = "claims_one_end_row_per_key"
+        const val MAX_REQUEST_ID_LENGTH = 64
+
+        const val OPEN_AND_RECORD_SQL =
+            """
+            WITH opened AS (
+                INSERT INTO claims (kind, claim_key, leaf, generation, sandbox, role, request_id)
+                SELECT 'open', 'c-' || nextval('claim_key_seq'), CAST(? AS integer),
+                       (SELECT count(*) FROM claims WHERE kind = 'end' AND leaf = CAST(? AS integer)) + 1,
+                       CAST(? AS text), CAST(? AS text), CAST(? AS text)
+                RETURNING claim_key
+            )
+            INSERT INTO claim_requests (request_id, leaf, sandbox, role, claim_key)
+            SELECT CAST(? AS text), CAST(? AS integer), CAST(? AS text), CAST(? AS text), claim_key
+            FROM opened
+            RETURNING claim_key
+            """
+
+        const val INSERT_DONE_REQUEST_SQL =
+            """
+            INSERT INTO claim_requests (request_id, leaf, sandbox, role, claim_key)
+            VALUES (CAST(? AS text), CAST(? AS integer), CAST(? AS text), CAST(? AS text), CAST(? AS text))
+            ON CONFLICT (request_id) DO NOTHING
+            """
+
+        const val INSERT_REFUSED_REQUEST_SQL =
+            """
+            INSERT INTO claim_requests (request_id, leaf, sandbox, role, refusal)
+            VALUES (CAST(? AS text), CAST(? AS integer), CAST(? AS text), CAST(? AS text), CAST(? AS text))
+            ON CONFLICT (request_id) DO NOTHING
+            """
+
+        const val END_SQL =
+            """
+            INSERT INTO claims (kind, claim_key, leaf, reason)
+            SELECT 'end', claim_key, leaf, CAST(? AS text)
+            FROM claims WHERE kind = 'open' AND claim_key = ?
+            """
+
+        const val SELECT_SQL =
+            """
+            SELECT o.claim_key, o.leaf, o.sandbox, o.role,
+                   o.recorded_at AS started_at, e.recorded_at AS ended_at, e.reason AS end_reason
+            FROM claims o
+            LEFT JOIN claims e ON e.kind = 'end' AND e.claim_key = o.claim_key
+            WHERE o.kind = 'open'
+            """
+    }
+}

@@ -79,10 +79,13 @@ export function friction(events: LedgerEvent[], window: Span): Friction {
   };
 }
 
-const UPSTREAM_GATE_RULE = "judge-upstream-gate";
+const JUDGE_OWN_AUDIT_RULES = [
+  "judge-upstream-gate",
+  "judge-app-flag-refusals",
+];
 
-const isUpstreamAudit = (e: LedgerEvent): boolean =>
-  e.kind === "guard.audit" && e.label === UPSTREAM_GATE_RULE;
+const isJudgeOwnAudit = (e: LedgerEvent): boolean =>
+  e.kind === "guard.audit" && JUDGE_OWN_AUDIT_RULES.includes(e.label ?? "");
 
 const countOf = (own: LedgerEvent[], isKind: (e: LedgerEvent) => boolean) =>
   own.filter(isKind).length;
@@ -105,7 +108,7 @@ export function reworkMetrics(
     escalationsPerIdea: per((e) => e.kind === "escalation"),
     sendBacksPerIdea: per((e) => e.kind === "send-back"),
     frictionPerIdea: per(
-      (e) => sourceOf(e) !== undefined && !isUpstreamAudit(e),
+      (e) => sourceOf(e) !== undefined && !isJudgeOwnAudit(e),
     ),
     ...followUpMetrics(byIdea, window, trailingIdeas, maxIncrease),
   };

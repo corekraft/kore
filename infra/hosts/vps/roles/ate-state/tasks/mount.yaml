@@ -1,0 +1,43 @@
+- name: Check that a device is set
+  ansible.builtin.assert:
+    that: ate_state_device | length > 0
+    fail_msg: >-
+      ate_state_device is empty. Set ate_state_device to the path of the second disk in the inventory of
+      this host.
+
+- name: Read what the device is
+  ansible.builtin.command:
+    argv: [stat, -L, -c, "%F", --, "{{ ate_state_device }}"]
+  register: ate_state_kind
+  check_mode: false
+  changed_when: false
+  failed_when: false
+
+- name: Refuse anything but a block device
+  ansible.builtin.assert:
+    that: ate_state_kind.stdout == 'block special file'
+    fail_msg: >-
+      {{ ate_state_device }} is no block device on this host. Run `ansible-playbook --diff epyc.yaml
+      --limit kore-epyc` to attach the disk, or set ate_state_device to its path.
+  when: not (ansible_check_mode and ate_state_kind.rc != 0)
+
+- name: Check the disk and format it when it is empty
+  ansible.builtin.include_tasks: check.yaml
+  when: ate_state_kind.rc == 0
+
+- name: Install the mount unit
+  ansible.builtin.template:
+    src: var-lib-ate.mount.j2
+    dest: "{{ ate_state_unit_dir }}/{{ ate_state_unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Load the mount unit
+  ansible.builtin.include_tasks: reload.yaml
+  when: not ansible_check_mode
+
+- name: Mount the filesystem before k3s at each start
+  ansible.builtin.include_tasks: systemd.yaml
+  vars:
+    ate_state_unit_state: started

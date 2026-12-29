@@ -25,7 +25,8 @@ function jobKey(name: string, key: string): string | undefined {
   return new RegExp(`^    ${key}: (.+)$`, "m").exec(jobBlock(name))?.[1];
 }
 
-const mainGate = "github.ref == 'refs/heads/main' && github.event_name != 'schedule'";
+const mainGate =
+  "github.ref == 'refs/heads/main' && github.event_name != 'schedule'";
 
 it("makes the release-please job, which creates the tag, wait for the integration job", () => {
   expect(jobKey("release-please", "needs")).toBe("integration");
@@ -52,8 +53,8 @@ it("keeps release-please from running after a red integration job, never with al
 
 it("leaves a green main releasing as before: release-please keeps its main gate, and dispatch still follows it", () => {
   expect(jobKey("dispatch", "needs")).toBe("release-please");
-  expect(jobKey("dispatch", "if")).toContain(
-    "needs.release-please.outputs.release_created == 'true'",
+  expect(jobKey("dispatch", "if")).toBe(
+    "${{ !cancelled() && needs.release-please.outputs.release_created == 'true' }}",
   );
 });
 

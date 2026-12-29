@@ -1,9 +1,15 @@
 import { createHash } from "node:crypto";
 import {
+  applicationAdmissionDenyFlag,
   featureEnabled,
   isLocalProvider,
   type Repository,
 } from "../config/index.js";
+import {
+  backupJobNamespace,
+  databaseBackupsFlag,
+  freshnessNamespace,
+} from "../cluster/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { declaredGateParameters } from "./admission-gate-schema.js";
 
@@ -13,6 +19,7 @@ export const admissionGateName = "kore-application-admission";
 export const admissionGateFieldManager = "kore-bootstrap-gate";
 export const activationLabel = "platform.kore.dev/activation-generation";
 export const bootstrapGroup = "kore:bootstrap";
+export { applicationAdmissionDenyFlag };
 
 export const controllerIdentities = [
   "system:kube-controller-manager",
@@ -34,7 +41,7 @@ export interface AdmissionGate {
   kind: "KoreApplicationAdmission";
   metadata: { name: string };
   spec: {
-    enforcementAction: "dryrun";
+    enforcementAction: "dryrun" | "deny";
     match: { kinds: { apiGroups: string[]; kinds: string[] }[] };
     parameters: {
       generation: string;
@@ -64,6 +71,12 @@ export function platformGeneration(repository: Repository): string {
   return `g-${digest.slice(0, 12)}`;
 }
 
+function backupNamespaces(repository: Repository): string[] {
+  return featureEnabled(repository.environment, databaseBackupsFlag)
+    ? [backupJobNamespace, freshnessNamespace]
+    : [];
+}
+
 export function admissionGate(
   repository: Repository,
   state: "closed" | "open",
@@ -72,6 +85,7 @@ export function admissionGate(
     ...new Set([
       ...systemNamespaces,
       ...repository.catalog.components.map((component) => component.namespace),
+      ...backupNamespaces(repository),
     ]),
   ].sort();
   return {
@@ -79,7 +93,12 @@ export function admissionGate(
     kind: "KoreApplicationAdmission",
     metadata: { name: admissionGateName },
     spec: {
-      enforcementAction: "dryrun",
+      enforcementAction: featureEnabled(
+        repository.environment,
+        applicationAdmissionDenyFlag,
+      )
+        ? "deny"
+        : "dryrun",
       match: {
         kinds: [
           {

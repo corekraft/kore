@@ -10,6 +10,7 @@ import java.util.HexFormat
 import kotlin.random.Random
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -198,7 +199,7 @@ class GuestWriterTest {
         val guest = LocalGuest()
 
         val failure =
-            assertThrows(GuestWriteFailed::class.java) { GuestWriter(guest, settings()).write(target, payload(100)) }
+            assertThrows(GuestWriteFailed::class.java) { GuestWriter(guest, settings(), marked = false).write(target, payload(100)) }
 
         assertEquals(target, failure.target)
         assertEquals(listOf(0, 0), guest.stdinSizes)
@@ -216,7 +217,7 @@ class GuestWriterTest {
             }
 
         return assertThrows(GuestWriteFailed::class.java) {
-            GuestWriter(guest, settings()).write("/tmp/target", payload(1))
+            GuestWriter(guest, settings(), marked = false).write("/tmp/target", payload(1))
         }
     }
 
@@ -254,7 +255,7 @@ class GuestWriterTest {
 
         val failure =
             assertThrows(GuestWriteFailed::class.java) {
-                GuestWriter(guest, settings()).write("/tmp/target", payload(1))
+                GuestWriter(guest, settings(), marked = false).write("/tmp/target", payload(1))
             }
 
         val left = failure.suppressed.single() as GuestWriteLeftTemporaryFile
@@ -266,6 +267,69 @@ class GuestWriterTest {
         )
     }
 
+    @Test
+    fun `a failed write to a marked agent sandbox names the checks in the guest and no guest output`() {
+        val guest = object : GuestExec {
+            override fun run(command: List<String>, stdin: ByteArray) =
+                GuestExecResult(1, "made-up-marker rpc error: code = NoSuchCode\n")
+        }
+
+        val failure =
+            assertThrows(GuestWriteFailed::class.java) { GuestWriter(guest, settings()).write("/tmp/target", payload(1)) }
+
+        val left = failure.suppressed.single() as GuestWriteLeftTemporaryFile
+        assertTrue("guest-write-failed" in failure.message.orEmpty(), failure.message)
+        assertTrue("guest-temp-file-left" in left.message.orEmpty(), left.message)
+        assertTrue("`sh`, `cp`, `cat`, `wc`, `sha256sum` and `mv`" in failure.message.orEmpty(), failure.message)
+        assertTrue("is writable" in left.message.orEmpty(), left.message)
+        for (text in listOf(failure.message.orEmpty(), left.message.orEmpty())) {
+            assertFalse("made-up-marker" in text || "NoSuchCode" in text, text)
+        }
+    }
+
+    @Test
+    fun `a failed write to a marked agent sandbox names no guest output in its errors`() {
+        val guest = object : GuestExec {
+            override fun run(command: List<String>, stdin: ByteArray) = GuestExecResult(1, "made-up-guest-output\n")
+        }
+
+        val failure =
+            assertThrows(GuestWriteFailed::class.java) { GuestWriter(guest, settings()).write("/tmp/target", payload(1)) }
+
+        val left = failure.suppressed.single() as GuestWriteLeftTemporaryFile
+        assertFalse("made-up-guest-output" in failure.message.orEmpty(), failure.message)
+        assertFalse("made-up-guest-output" in left.message.orEmpty(), left.message)
+    }
+
+    @Test
+    fun `a check of a marked agent sandbox that cannot be read names no guest output`() {
+        val guest = object : GuestExec {
+            override fun run(command: List<String>, stdin: ByteArray) = GuestExecResult(0, "made-up-guest-output\n")
+        }
+
+        val failure = assertThrows(GuestWriteCheckUnreadable::class.java) {
+            GuestWriter(guest, settings()).write("/tmp/target", payload(1))
+        }
+
+        assertTrue("guest-check-unreadable" in failure.message.orEmpty(), failure.message)
+        assertFalse("made-up-guest-output" in failure.message.orEmpty(), failure.message)
+    }
+
+    @Test
+    fun `the guest output of an unmarked write is cut at 300 characters in its error`() {
+        val long = "x".repeat(1000)
+        val guest = object : GuestExec {
+            override fun run(command: List<String>, stdin: ByteArray) = GuestExecResult(1, long)
+        }
+
+        val failure = assertThrows(GuestWriteFailed::class.java) {
+            GuestWriter(guest, settings(), marked = false).write("/tmp/target", payload(1))
+        }
+
+        assertTrue("x".repeat(300) + "." in failure.message.orEmpty(), failure.message)
+        assertFalse("x".repeat(301) in failure.message.orEmpty(), failure.message)
+    }
+
     private fun assertUnreadableCheck(output: String, shown: String) {
         val guest =
             object : GuestExec {
@@ -274,7 +338,7 @@ class GuestWriterTest {
 
         val failure =
             assertThrows(GuestWriteCheckUnreadable::class.java) {
-                GuestWriter(guest, settings()).write("/tmp/target", payload(1))
+                GuestWriter(guest, settings(), marked = false).write("/tmp/target", payload(1))
             }
 
         assertEquals("/tmp/target", failure.target)

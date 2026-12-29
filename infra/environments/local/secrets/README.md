@@ -5,8 +5,7 @@ The token persists outside the cluster at `.kore/state/environments/<environment
 with owner-only file permissions, so it survives a local prune and is reused on
 the next setup. Keep `.kore/` private and out of backups or shared artifacts.
 
-Optional additional local secrets may be supplied as `*.enc.yaml` SOPS
-documents. Never pass plaintext values through Helm.
+Never pass plaintext values through Helm.
 
 Local documents are encrypted to the local age recipients in `.sops.yaml`, which
 are separate from any managed environment's. Each machine that runs
@@ -22,6 +21,6 @@ again. The identity stays on the machine that owns it. On macOS, sops looks for 
 `XDG_CONFIG_HOME` says otherwise, so export
 `SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt` if the key lives there.
 `sops-canary.enc.yaml` holds no real secret; it proves the encrypted path on
-every `local up`. Create or change documents only through `sops`:
+every `local up`. No new encrypted secret enters git ([Application secrets never enter git, not even encrypted](../../../../docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md)). Change the listed document only through `sops`:
 
-    sops infra/environments/local/secrets/<name>.enc.yaml
+    sops infra/environments/local/secrets/sops-canary.enc.yaml

@@ -46,3 +46,11 @@ the procedure must change files, never the cluster.
 
 No committed constraint is promoted by this change (audit before enforce). The
 orchestrator decides after the live run passes. The round trip has not run live.
+
+## Refinement 2026-12-27
+
+This refinement replaces the earlier sentence "the change is a pull request, and `kore platform up` applies it."
+
+Where Argo CD owns the constraint, `kore platform up` does not apply the constraint file. The change is a pull request that merges to `main`. The chart publish makes a new chart that holds the constraint. A new platform chart lock names its digest. `kore platform up` with that lock moves the chart digest in the Argo CD Application, and Argo CD syncs it.
+
+Where `platform-argocd-delivery` is off, `kore platform up` still applies the constraint file. The route is in [Where Argo CD owns the constraint](../../../operations/policy-changes.md#where-argo-cd-owns-the-constraint). No run has shown this route yet.

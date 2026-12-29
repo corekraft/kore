@@ -1,86 +1,47 @@
-import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { parseAllDocuments } from "yaml";
+import { parse } from "yaml";
 import { findRoot } from "../../src/config/index.js";
+import {
+  allow,
+  https,
+  inCluster,
+  mesh,
+  policy,
+  serviceRules,
+  type EgressRule,
+} from "./agent-runtime-network-support.js";
 
-const run = promisify(execFile);
-const enabled = ["--set", "sandboxNetwork.enabled=true"];
-
-interface EgressRule {
-  to?: Record<string, unknown>[];
-  ports?: { protocol: string; port: number }[];
-}
-
-interface NetworkPolicy {
-  kind: string;
-  metadata: { name: string; namespace: string };
-  spec: {
-    podSelector: unknown;
-    policyTypes: string[];
-    ingress?: unknown[];
-    egress?: EgressRule[];
-  };
-}
-
-const dnsRule: EgressRule = {
-  to: [
-    {
-      namespaceSelector: {
-        matchLabels: { "kubernetes.io/metadata.name": "kube-system" },
-      },
-      podSelector: { matchLabels: { "k8s-app": "kube-dns" } },
-    },
-  ],
-  ports: [
-    { protocol: "UDP", port: 53 },
-    { protocol: "TCP", port: 53 },
-  ],
-};
-
-async function policies(...args: string[]): Promise<NetworkPolicy[]> {
-  const root = await findRoot();
-  const { stdout } = await run("helm", [
-    "template",
-    "agent-runtime",
-    join(root, "apps/agent-runtime/charts/workload"),
-    ...args,
-  ]);
-  return parseAllDocuments(stdout)
-    .map((document) => document.toJS() as NetworkPolicy | null)
-    .filter(
-      (manifest): manifest is NetworkPolicy =>
-        manifest?.kind === "NetworkPolicy",
-    );
-}
-
-async function policy(...args: string[]): Promise<NetworkPolicy> {
-  const found = await policies(...enabled, ...args);
-  expect(found, "the chart renders exactly one NetworkPolicy").toHaveLength(1);
-  return found[0]!;
-}
-
-function allow(...entries: unknown[]): string[] {
-  return ["--set-json", `egressAllow=${JSON.stringify(entries)}`];
-}
-
-test("the chart renders a NetworkPolicy that selects the pods with the label kore.dev/sandbox and has the policyTypes Ingress and Egress", async () => {
+test("the chart renders a NetworkPolicy for the pod of the service, for ingress and egress, with no setting", async () => {
   const rendered = await policy();
-  expect(rendered.metadata).toMatchObject({
-    name: "agent-sandbox-default-deny",
-    namespace: "agent-sandboxes",
-  });
+  expect(rendered.metadata).toEqual({ name: "agent-runtime" });
   expect(rendered.spec.podSelector).toEqual({
-    matchExpressions: [{ key: "kore.dev/sandbox", operator: "Exists" }],
+    matchLabels: { "app.kubernetes.io/name": "agent-runtime" },
   });
   expect(rendered.spec.policyTypes).toEqual(["Ingress", "Egress"]);
 });
 
-test("the policy has no ingress rule and, by default, no egress rule except DNS to kube-dns on port 53", async () => {
+test("the service takes calls from the internal gateway only, and the health probes of its node", async () => {
+  const gateway = inCluster(
+    "kore-system",
+    { "gateway.networking.k8s.io/gateway-name": "kore-gateway" },
+    8080,
+    mesh,
+  );
   const { spec } = await policy();
-  expect(spec.ingress).toBeUndefined();
-  expect(spec.egress).toEqual([dnsRule]);
+  expect(spec.ingress).toEqual([
+    { from: gateway.to, ports: gateway.ports },
+    {
+      from: [{ ipBlock: { cidr: "169.254.7.127/32" } }],
+      ports: [{ protocol: "TCP", port: 8080 }],
+    },
+  ]);
+});
+
+test("by default the service sends traffic to DNS, the Keycloak keys, telemetry, the Substrate API and atenet-router only", async () => {
+  const { spec } = await policy();
+  expect(spec.egress).toEqual(serviceRules);
 });
 
 test("no rule of the policy is empty or allows all", async () => {
@@ -116,10 +77,7 @@ test("no rule of the policy is empty or allows all", async () => {
   ];
   await Promise.all(
     openEntries.map((entry) =>
-      expect(
-        policy(...allow(entry)),
-        JSON.stringify(entry),
-      ).rejects.toThrow(
+      expect(policy(...allow(entry)), JSON.stringify(entry)).rejects.toThrow(
         /Name a selector with matchLabels or a CIDR that is not \/0 in each peer of to, and one port with no endPort in each item of ports/,
       ),
     ),
@@ -138,10 +96,50 @@ test("a value in egressAllow in values.yaml adds one egress rule for each entry"
     },
   ];
   const { spec } = await policy(...allow(...entries));
-  expect(spec.egress).toEqual([dnsRule, ...entries]);
+  expect(spec.egress).toEqual([...serviceRules, ...entries]);
 });
 
-test("with the default values the chart renders no NetworkPolicy from sandbox-network.yaml", async () => {
-  expect(await policies()).toEqual([]);
-  expect(await policies(...enabled)).toHaveLength(1);
+async function nonprodValues(...extra: string[]): Promise<string[]> {
+  const root = await findRoot();
+  return [
+    "--values",
+    join(root, "infra/environments/nonprod/values/agent-runtime.yaml"),
+    "--values",
+    join(root, "infra/environments/nonprod/flags/agent-runtime.json"),
+    ...extra,
+  ];
+}
+
+test("with the ticket-work flag off, the service sends traffic to the default rules only, though the nonprod values hold a GitHub range", async () => {
+  const { spec } = await policy(
+    ...(await nonprodValues(
+      "--set-json",
+      'flags={"agent-runtime.ticket-work":false}',
+    )),
+  );
+  expect(spec.egress).toEqual(serviceRules);
+});
+
+test("with the ticket-work flag on in the nonprod flag file, the service sends traffic on port 443 to the one GitHub range that holds both hosts", async () => {
+  const { spec } = await policy(...(await nonprodValues()));
+  expect(spec.egress).toEqual([
+    ...serviceRules,
+    { to: [{ ipBlock: { cidr: "140.82.112.0/20" } }], ports: https },
+  ]);
+});
+
+test("the nonprod values hold the date of the read of the GitHub api list and that one range", async () => {
+  const values = parse(
+    await readFile(
+      join(
+        await findRoot(),
+        "infra/environments/nonprod/values/agent-runtime.yaml",
+      ),
+      "utf8",
+    ),
+  );
+  expect(values.githubEgress).toEqual({
+    read: "2026-12-26",
+    ranges: ["140.82.112.0/20"],
+  });
 });

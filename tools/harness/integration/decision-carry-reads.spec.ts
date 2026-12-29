@@ -31,7 +31,9 @@ describe("the carried round, for several decisions and a chain, reads the supers
 
     const answers = [];
     for (const issue of decisions) {
-      answers.push(await carriedOfPort(context, REPO, ledger)(issue));
+      answers.push(
+        await carriedOfPort(context, REPO, ledger, false, undefined)(issue),
+      );
     }
 
     expect(answers).toEqual(decisions.map(() => ({ value: undefined })));

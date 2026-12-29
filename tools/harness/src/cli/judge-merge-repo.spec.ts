@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalText, summary } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
 import { CLOCK, reportOf, ROOT } from "./judge-command-support.js";
+import { launchedJudge } from "./judge-launched-support.js";
 import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
 import {
@@ -74,6 +75,7 @@ function contextOf(options: Record<string, string>) {
       clock: CLOCK,
       stdout,
       stderr,
+      ...launchedJudge(),
     },
     options,
     false,

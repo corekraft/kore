@@ -1,6 +1,7 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CliDeps } from "./command.js";
+import { CommandError } from "./errors.js";
 
 export async function mainRoot(
   deps: Pick<CliDeps, "root" | "env" | "cwd" | "runner">,
@@ -18,6 +19,11 @@ export async function mainRoot(
     ["rev-parse", "--path-format=absolute", "--git-common-dir"],
     { cwd: checkout },
   );
+  if (git.code === 124) {
+    throw new CommandError(
+      `git did not answer in time, so the main checkout is not known. Run \`git -C ${checkout} rev-parse --git-common-dir\` to see why, or set KORE_ROOT to the root of the main checkout.`,
+    );
+  }
   const common = git.stdout.trim();
   return git.code === 0 && common !== "" ? dirname(common) : undefined;
 }

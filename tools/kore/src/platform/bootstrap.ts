@@ -12,6 +12,7 @@ import {
   ClusterUnavailableError,
   clusterUp,
   refuseGate,
+  refuseNonLoopbackPorts,
 } from "../cluster/index.js";
 import { ensureLocalSigningPublicKey } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -36,12 +37,14 @@ async function ensureCluster(
   }
   try {
     await assertRunningK3dMatchesOverlay(repository, runner);
+    await refuseNonLoopbackPorts(repository.environment, runner);
     await assertExpectedCluster(repository, runner);
   } catch (error) {
     if (!(error instanceof ClusterUnavailableError)) {
       throw error;
     }
     await clusterUp(repository, runner);
+    await refuseNonLoopbackPorts(repository.environment, runner);
   }
 }
 
@@ -62,6 +65,7 @@ export interface BootstrapOptions {
   refuseLiveHold?: boolean | undefined;
   onHost?: boolean | undefined;
   removeAlertDelivery?: boolean | undefined;
+  afterClusterCheck?: ((repository: Repository) => Promise<void>) | undefined;
 }
 
 export async function bootstrapControllers(
@@ -76,6 +80,7 @@ export async function bootstrapControllers(
     refuseGate("recover");
   }
   await ensureCluster(repository, runner);
+  await options.afterClusterCheck?.(repository);
   if (options.refuseLiveHold === true) {
     await refuseWhileHoldLive(repository, runner);
   }

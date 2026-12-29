@@ -195,3 +195,18 @@ describe("ProcessRunner: an inherited start", () => {
     });
   });
 });
+
+describe("ProcessRunner: a binary output", () => {
+  it("gives the raw bytes of stdout as base64, so that no byte is lost", async () => {
+    const done = new ProcessRunner().run("cat", [], { binary: true });
+    child.stdout.emit("data", Buffer.from([0, 255]));
+    child.stdout.emit("data", Buffer.from([195]));
+    child.emit("close", 0);
+
+    expect(await done).toEqual({
+      stdout: Buffer.from([0, 255, 195]).toString("base64"),
+      stderr: "",
+      code: 0,
+    });
+  });
+});

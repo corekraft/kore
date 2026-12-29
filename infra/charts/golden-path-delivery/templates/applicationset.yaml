@@ -5,7 +5,7 @@
 {{- $pullSecret := .Values.appImagePullSecret }}
 {{- $pullSecretRef := "" }}
 {{- range $service, $components := .Values.appImages }}
-{{- $frontendRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $components.frontend $frontendRef }}
+{{- $frontendRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service ($components.frontend | default "") $frontendRef }}
 {{- $bffRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $components.bff $bffRef }}
 {{- $pullSecretRef = printf "{{ if eq .metadata.name %q }}%s{{ else }}%s{{ end }}" $service $pullSecret $pullSecretRef }}
 {{- end }}
@@ -36,9 +36,24 @@
 {{- if and .Values.serviceListenerSets (not (and .Values.ingress .Values.ingress.internalDomain .Values.ingress.internalGateway .Values.ingress.internalGateway.name .Values.ingress.internalGateway.namespace)) }}
 {{- fail "serviceListenerSets needs ingress.internalDomain and ingress.internalGateway with a name and a namespace: kore passes them while service-listener-sets is on, and each route and ListenerSet is named from them" }}
 {{- end }}
+{{- if and .Values.environmentRecordsPath (eq .Values.environment "prod") }}
+{{- fail "environmentRecordsPath is refused for prod: prod reads only infra/services. Remove environmentRecordsPath, or render local or nonprod." }}
+{{- end }}
+{{- if and .Values.environmentRecordsPath (not .Values.serviceRecords) }}
+{{- fail "environmentRecordsPath needs serviceRecords: the records Application applies the records of the environment's folder only with serviceRecords. Turn serviceRecords on, or remove environmentRecordsPath." }}
+{{- end }}
+{{- if and .Values.environmentRecordsPath .Values.suborgTenancy }}
+{{- fail "environmentRecordsPath needs suborgTenancy off: the suborg records come from each suborg's own folder, which environmentRecordsPath does not reach. Turn suborgTenancy off, or remove environmentRecordsPath." }}
+{{- end }}
 {{- $excluded := .Values.excludedServices | default list }}
+{{- range (.Values.heldServices | default list) }}
+{{- $excluded = append $excluded . }}
+{{- end }}
 {{- if not .Values.undercurrentDelivery }}
 {{- $excluded = append $excluded "undercurrent" }}
+{{- end }}
+{{- if not .Values.flagServiceDelivery }}
+{{- $excluded = append $excluded "flag-service" }}
 {{- end }}
 {{- $services := printf "infra/environments/%s/services" .Values.environment }}
 apiVersion: argoproj.io/v1alpha1
@@ -67,6 +82,9 @@ spec:
         revision: {{ .Values.revision | quote }}
         files:
           - path: {{ .Values.registrationsPath | quote }}
+{{- if .Values.environmentRecordsPath }}
+          - path: {{ printf "%s/*.yaml" .Values.environmentRecordsPath | quote }}
+{{- end }}
 {{- if $excluded }}
       selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [{{ join ", " $excluded }}]}]}
 {{- end }}
@@ -102,8 +120,13 @@ spec:
           parameters:
             - name: service
               value: '{{`{{ .metadata.name }}`}}'
+            {{- if .Values.componentDeclarations }}
+            - name: '{{`{{ if and (hasKey .spec "components") (not (hasKey .spec.components "frontend")) }}hasFrontend{{ else }}frontend.image{{ end }}`}}'
+              value: "{{`{{ if and (hasKey .spec \"components\") (not (hasKey .spec.components \"frontend\")) }}false{{ else }}`}}{{ $frontendRef | quote | trimAll "\"" }}{{`{{ end }}`}}"
+            {{- else }}
             - name: frontend.image
               value: {{ $frontendRef | quote }}
+            {{- end }}
             - name: bff.image
               value: {{ $bffRef | quote }}
             {{- if .Values.appDelivery }}
@@ -143,6 +166,20 @@ spec:
             {{- if .Values.goldenPathExternalFrontend }}
             - name: features.golden-path-external-frontend
               value: "true"
+            {{- end }}
+            {{- if .Values.goldenPathIngressLimit }}
+            - name: features.golden-path-ingress-limit
+              value: "true"
+            {{- with (.Values.ingress | default dict).databaseOperator }}
+            - name: ingress.databaseOperator.namespace
+              value: {{ .namespace | quote }}
+            - name: ingress.databaseOperator.podLabel
+              value: {{ .podLabel | quote }}
+            {{- end }}
+            {{- with (.Values.ingress | default dict).meshProbeCIDR }}
+            - name: ingress.meshProbeCIDR
+              value: {{ . | quote }}
+            {{- end }}
             {{- end }}
             {{- if .Values.goldenPathSessionClaimPruneGuard }}
             - name: features.golden-path-session-claim-prune-guard

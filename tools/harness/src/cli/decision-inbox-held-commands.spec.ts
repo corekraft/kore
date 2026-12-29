@@ -42,7 +42,10 @@ vi.mock("../decision/index.js", () => ({
   runDecisionInbox: vi.fn(),
 }));
 vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
-vi.mock("../ledger/index.js", () => ({ ghJson: vi.fn() }));
+vi.mock("../ledger/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ledger/index.js")>()),
+  ghJson: vi.fn(),
+}));
 vi.mock("./decision-carry.js", () => ({ carriedOfPort: vi.fn() }));
 vi.mock("./decision-two-way-digest-reads.js", () => ({
   readDigestSource: vi.fn(),

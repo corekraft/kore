@@ -32,6 +32,8 @@ import tools.jackson.databind.node.ObjectNode
 
 private const val ROUTE = "/api/cockpit/snapshot"
 private const val FLAG_ON = """{"undercurrent.cockpit-snapshot":true}"""
+private const val FLAGS_WITH_FEATURES =
+    """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-feature-cells":true}"""
 private const val OBSERVED = "2026-12-16T10:00:00Z"
 private const val LATER = "2026-12-16T12:00:00Z"
 private const val POSTED = "2026-12-16T12:05:00Z"
@@ -247,6 +249,11 @@ private fun goalThatFillsTheCap(): String =
 private fun snapshotOf(records: List<LatestRecord>): JsonNode =
     MAPPER.readTree(perform(FakeLatestView(records)).response.contentAsString)
 
+private fun featuresOf(records: List<LatestRecord>): JsonNode {
+    val body = perform(FakeLatestView(records), FLAGS_WITH_FEATURES).response.contentAsString
+    return MAPPER.readTree(body)
+}
+
 private fun perform(
     view: LatestView?,
     flagState: String? = FLAG_ON,
@@ -289,6 +296,28 @@ class SnapshotRouteTest :
                     remove("asOf")
                     remove("silent")
                 } shouldBe MAPPER.readTree(laneBody("agent-runtime"))
+            }
+
+            it("leaves a stored registration report out of lanes and keeps a hand-posted lane") {
+                val registration =
+                    latest(
+                        11,
+                        "registration/lane/undercurrent",
+                        "lane",
+                        """{"schemaVersion":1,"kind":"lane","product":"undercurrent",""" +
+                            """"observedAt":"2026-12-23T06:00:00Z"}""",
+                        LATER,
+                    )
+                val view =
+                    FakeLatestView(
+                        listOf(PLAN_RECORD, registration, laneRecord(7, "undercurrent-lead")),
+                        blockHeartbeats = heartbeats("undercurrent-lead" to "2026-12-16T11:45:00Z"),
+                    )
+
+                val lanes = lanesAnswer(view).get("lanes")
+
+                lanes.toList().map { it.get("name").asString() } shouldBe
+                    listOf("undercurrent-lead")
             }
 
             it("calls a lane silent from 30 minutes after its last post, and not before") {
@@ -1115,5 +1144,160 @@ class JdbcLatestViewTest :
                     factory.get("main") shouldBe body.get("main")
                 }
             }
+
+            describe("GET /api/cockpit/snapshot with the product and service records") {
+                val undercurrentProduct =
+                    """{"slug":"undercurrent","name":"Undercurrent: the factory view",""" +
+                        """"domains":["undercurrent","kore-api","factory"],"lane":null}"""
+                val flaggerProduct =
+                    """{"slug":"flagger","name":"Flagger","domains":["app-flags"],""" +
+                        """"lane":{"working":4,"blocked":1,"spendTodayUsd":12.4,"asOf":"2026-12-16T08:55:00Z"}}"""
+
+                it("answers the products sorted by slug") {
+                    val answer =
+                        snapshotOf(
+                            listOf(
+                                PLAN_RECORD,
+                                latest(
+                                    11,
+                                    "undercurrent:product:undercurrent",
+                                    "product",
+                                    undercurrentProduct,
+                                ),
+                                latest(12, "flagger:product:flagger", "product", flaggerProduct),
+                            )
+                        )
+
+                    answer.get("products") shouldBe
+                        MAPPER.readTree("[$flaggerProduct,$undercurrentProduct]")
+                }
+
+                it("gives a service the domain of its service record, and keeps a null domain") {
+                    val answer =
+                        snapshotOf(
+                            listOf(
+                                PLAN_RECORD,
+                                latest(2, IDEA, "idea", IDEA_BODY),
+                                latest(3, OTHER_IDEA, "idea", IDEA_BODY),
+                                latest(
+                                    13,
+                                    "undercurrent:service:undercurrent",
+                                    "service",
+                                    """{"name":"undercurrent","domain":"undercurrent"}""",
+                                ),
+                                latest(
+                                    14,
+                                    "delivery-probe:service:delivery-probe",
+                                    "service",
+                                    """{"name":"delivery-probe","domain":null}""",
+                                ),
+                            )
+                        )
+
+                    answer.service("undercurrent").get("domain").asString() shouldBe "undercurrent"
+                    answer.service("delivery-probe").get("domain").isNull shouldBe true
+                }
+
+                it("answers no products key when no product record exists") {
+                    snapshotOf(listOf(PLAN_RECORD)).has("products") shouldBe false
+                }
+
+                it("answers no domain key for a service with no service record") {
+                    snapshotOf(listOf(PLAN_RECORD, latest(2, IDEA, "idea", IDEA_BODY)))
+                        .service("undercurrent")
+                        .has("domain") shouldBe false
+                }
+            }
+        }
+
+        describe("the features of a snapshot") {
+            it("gives a flag with activation records in two environments one feature") {
+                val answer =
+                    featuresOf(
+                        listOf(PLAN_RECORD, FLAG_RECORD, NONPROD_ACTIVATION, PROD_ACTIVATION)
+                    )
+
+                SchemaCheck.check(answer).shouldBeEmpty()
+                answer.service("undercurrent").get("features") shouldBe
+                    MAPPER.readTree(
+                        """[{"name":"read-route","group":"cockpit","cells":{""" +
+                            """"nonprod":{"cell":"active","since":"2026-12-16","reason":null},""" +
+                            """"prod":{"cell":"not-proven","since":null,""" +
+                            """"reason":"test unclear"}},""" +
+                            """"asOf":"$LATER","subjectKey":"$READ_ROUTE_FLAG_KEY",""" +
+                            """"lastChange":null,"aliases":[]}]"""
+                    )
+            }
+
+            it("leaves out a flag that has no activation record") {
+                val answer = featuresOf(listOf(PLAN_RECORD, FLAG_RECORD))
+
+                answer.service("undercurrent").get("features").size() shouldBe 0
+            }
+
+            it("builds no feature while the feature cells flag is off") {
+                val answer = snapshotOf(listOf(PLAN_RECORD, FLAG_RECORD, NONPROD_ACTIVATION))
+
+                answer.service("undercurrent").get("features").size() shouldBe 0
+            }
+
+            it("counts an activation record in generatedAt with the feature cells flag off") {
+                val answer = snapshotOf(listOf(PLAN_RECORD, FLAG_RECORD, NONPROD_ACTIVATION))
+
+                answer.get("generatedAt").asString() shouldBe LATER
+            }
+
+            it("takes the newest activation record of each environment for the cell") {
+                val answer =
+                    featuresOf(
+                        listOf(PLAN_RECORD, FLAG_RECORD, NONPROD_ACTIVATION, OLD_NONPROD_ACTIVATION)
+                    )
+
+                val feature = answer.service("undercurrent").get("features").single()
+                feature.get("cells").size() shouldBe 1
+                feature.get("cells").get("nonprod").get("cell").asString() shouldBe "active"
+            }
         }
     })
+
+private const val READ_ROUTE_FLAG_KEY = "undercurrent:flag:01JZ8Q3K5M7N9P2R4T6V8W0X2G"
+private const val NONPROD_KEY = "undercurrent:activation:01JZ8Q3K5M7N9P2R4T6V8W0X2H"
+private const val PROD_KEY = "undercurrent:activation:01JZ8Q3K5M7N9P2R4T6V8W0X2J"
+private const val OLD_NONPROD_KEY = "undercurrent:activation:01JZ8Q3K5M7N9P2R4T6V8W0X2K"
+
+private val FLAG_RECORD =
+    latest(
+        10,
+        READ_ROUTE_FLAG_KEY,
+        "flag",
+        """{"name":"read-route","group":"cockpit","subjectKey":"$READ_ROUTE_FLAG_KEY",""" +
+            """"lastChange":null,"aliases":[]}""",
+    )
+
+private val NONPROD_ACTIVATION =
+    latest(
+        11,
+        NONPROD_KEY,
+        "activation",
+        """{"service":"undercurrent","feature":"read-route","env":"nonprod","cell":"active",""" +
+            """"since":"2026-12-16","reason":null}""",
+        LATER,
+    )
+
+private val PROD_ACTIVATION =
+    latest(
+        12,
+        PROD_KEY,
+        "activation",
+        """{"service":"undercurrent","feature":"read-route","env":"prod","cell":"not-proven",""" +
+            """"since":null,"reason":"test unclear"}""",
+    )
+
+private val OLD_NONPROD_ACTIVATION =
+    latest(
+        13,
+        OLD_NONPROD_KEY,
+        "activation",
+        """{"service":"undercurrent","feature":"read-route","env":"nonprod","cell":"off",""" +
+            """"since":null,"reason":null}""",
+    )

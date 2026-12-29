@@ -1,4 +1,4 @@
-import { UPSTREAM_RULE } from "../judge/index.js";
+import { APP_FLAG_RULE, UPSTREAM_RULE } from "../judge/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Runner } from "../runtime/index.js";
 import { factoryFigures } from "./retro-audit-factory.js";
@@ -7,6 +7,7 @@ export const JUDGE_RULES: readonly string[] = [
   "judge-charter-review",
   "judge-loop-challenge",
   UPSTREAM_RULE,
+  APP_FLAG_RULE,
 ];
 
 export interface PrState {

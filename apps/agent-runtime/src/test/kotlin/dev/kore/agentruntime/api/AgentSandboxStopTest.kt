@@ -41,8 +41,8 @@ class AgentSandboxStopTest {
                 .refuses(
                     409,
                     "ARCHIVE_NOT_CONFIRMED",
-                    "blocked: archive not confirmed for sbx-1; the agent sandbox stays until it is; " +
-                        "fix the archive and run stop again (archive: the archive store is down)",
+                    "blocked: archive not confirmed for sbx-1, because the archive store did not confirm it; " +
+                        "the agent sandbox stays until it is; fix the archive and run stop again",
                     retry = true,
                 )
         }

@@ -45,6 +45,7 @@ export type { Report };
 export interface PrecheckOptions {
   app?: boolean;
   upstreamGate?: "audit" | "enforce";
+  appFlagRefusals?: "audit" | "enforce";
   ownerStop?: () => Promise<string | undefined>;
   readWriter?: ReadWriter | undefined;
 }
@@ -258,6 +259,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
       view: { ...view, activation: { context, stop: options.ownerStop } },
       files,
       mode: options.upstreamGate,
+      appFlagRefusals: options.appFlagRefusals,
     }),
     declaration,
     files,

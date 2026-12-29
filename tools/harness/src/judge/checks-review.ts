@@ -6,7 +6,7 @@ import { verdictHeads } from "./verdict-carry.js";
 
 export interface ReviewComment {
   body: string;
-  author: string;
+  author?: string | undefined;
   createdAt: string;
 }
 

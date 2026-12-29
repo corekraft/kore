@@ -1,5 +1,6 @@
 import { JudgeError } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
+import { noTestOf } from "./no-test.js";
 import type { Run } from "./section.js";
 
 export const EVIDENCE_STATUS = "kore/evidence";
@@ -15,8 +16,15 @@ export interface StatusInput {
   digest: string;
 }
 
-export function stateOf(runs: readonly Run[]): EvidenceState {
-  return runs.every((run) => run.code === 0) ? "success" : "failure";
+export function stateOf(
+  runs: readonly Run[],
+  failOnNoTest?: readonly Run[],
+): EvidenceState {
+  const passed =
+    runs.every((run) => run.code === 0) &&
+    (failOnNoTest === undefined ||
+      [...runs, ...failOnNoTest].every((run) => noTestOf(run) === undefined));
+  return passed ? "success" : "failure";
 }
 
 export async function postEvidenceStatus(

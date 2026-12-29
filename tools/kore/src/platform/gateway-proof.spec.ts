@@ -18,6 +18,7 @@ const options = {
   storeName: "platform-secrets",
   source: { key: "reference-app", property: "API_TOKEN" },
   target: { secret: "proof-target", key: "PROOF_KEY" },
+  sharedGateway: false,
 };
 
 function get(value: unknown, path: string): unknown {
@@ -31,6 +32,28 @@ function get(value: unknown, path: string): unknown {
 const manifests = () => proofManifests(options);
 const ofKind = (kind: string): Json =>
   manifests().find((doc) => doc.kind === kind) as Json;
+
+const namespaceLabels = (sharedGateway: boolean): Record<string, string> =>
+  get(
+    proofManifests({ ...options, sharedGateway }).find(
+      (doc) => doc.kind === "Namespace",
+    ) as Json,
+    "metadata.labels",
+  ) as Record<string, string>;
+
+test("the proof namespace carries the shared Gateway label with the value true while platform-shared-gateway is on", () => {
+  assert.equal(
+    namespaceLabels(true)["platform.kore.dev/shared-gateway"],
+    "true",
+  );
+});
+
+test("the proof namespace carries no shared Gateway label while platform-shared-gateway is off", () => {
+  assert.equal(
+    namespaceLabels(false)["platform.kore.dev/shared-gateway"],
+    undefined,
+  );
+});
 
 test("the proof route attaches to the infrastructure Gateway, never creating one", () => {
   assert.ok(!manifests().some((doc) => doc.kind === "Gateway"));

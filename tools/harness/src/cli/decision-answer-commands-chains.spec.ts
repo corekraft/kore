@@ -33,6 +33,7 @@ const FLAGS = {
   twoWayOn: true,
   readingOn: false,
   chains: { listOfKind: vi.fn() },
+  trust: undefined,
 };
 
 beforeEach(() => {

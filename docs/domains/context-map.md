@@ -26,6 +26,7 @@ owns:
     "tools/harness/package-lock.json",
     "docs/index.md",
     "docs/decisions/**",
+    "docs/products/**",
     "docs/domains/context-map.md",
     "docs/domains/terms-with-two-meanings.md",
     "docs/domains/shared-domain-terms-operator-portal-to-kore-cli.md",

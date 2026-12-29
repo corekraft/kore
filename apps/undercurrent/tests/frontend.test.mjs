@@ -458,6 +458,13 @@ test('the frontend test script runs Vitest once, so the check never waits in wat
   assert.equal(frontendPackage().scripts.test, 'vitest run');
 });
 
+test('npm test starts no browser, because the layout test has its own script', () => {
+  const { scripts } = frontendPackage();
+  assert.equal(scripts.pretest, undefined);
+  assert.equal(scripts['test:layout'], 'vitest run --dir layout --reporter=verbose');
+  assert.match(read(join(frontendDir, 'vite.config.ts')), /exclude: \[\.\.\.configDefaults\.exclude, 'layout'\]/);
+});
+
 test('the frontend lint script allows no warning, so an ESLint warning fails the check', () => {
   assert.match(frontendPackage().scripts.lint, /(^|\s)--max-warnings 0(\s|$)/);
 });

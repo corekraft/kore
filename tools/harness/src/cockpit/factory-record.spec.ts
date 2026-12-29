@@ -16,13 +16,19 @@ vi.mock("./factory-sources.js", () => ({
 const AT = "2026-03-04T10:00:00.000Z";
 const REPO = "https://github.com/corekraft/kore";
 
+const OLD_FULL = "2026-03-01T09:00:00Z";
+const NEW_PUSH = "2026-03-04T09:30:00Z";
+const LATER = "2026-03-05T09:30:00Z";
+
 const run = (
   databaseId: number,
   conclusion: string | null = "success",
+  updatedAt: string = AT,
 ): MainRun => ({
   databaseId,
   status: conclusion === null ? "in_progress" : "completed",
   conclusion,
+  updatedAt,
 });
 
 const WAITING = {
@@ -43,6 +49,8 @@ const PARTS: FactoryParts = {
     headSha: "1c0bde3f".repeat(5),
     fullRuns: [run(11, "failure"), run(21)],
     pushRuns: [run(22)],
+    state: "green",
+    causes: [],
   },
   envs: { nonprod: "unknown", prod: "up" },
   latestRelease: { tagName: "v9.8.0", publishedAt: "2026-03-03T21:00:00Z" },
@@ -87,6 +95,8 @@ const EXPECTED = {
     pushRun: "22",
     fullRunUrl: `${REPO}/actions/runs/21`,
     pushRunUrl: `${REPO}/actions/runs/22`,
+    fullRunCompletedAt: AT,
+    pushRunCompletedAt: AT,
     headSha: "1c0bde3f",
     checkedAt: AT,
   },
@@ -114,34 +124,22 @@ beforeEach(() => {
 });
 
 describe("main in the factory record", () => {
-  it.each([
-    ["green", [], [run(2)]],
-    ["red", [run(1, "failure")], [run(2)]],
-    ["unknown", [], [run(2, "cancelled")]],
-    ["green", [], [run(2), run(3, "cancelled")]],
-    ["green", [], [run(2), run(3, "skipped")]],
-    ["green", [run(1, "cancelled")], [run(2)]],
-    ["red", [], [run(2, "failure"), run(3, "cancelled")]],
-    ["red", [run(1, "failure"), run(4, "cancelled")], [run(2)]],
-    ["red", [run(1, "failure"), run(4, "skipped")], [run(2)]],
-    ["red", [], [run(2, "timed_out"), run(3, "cancelled")]],
-    ["red", [], [run(2, "startup_failure"), run(3, "skipped")]],
-    ["green", [run(1, null)], [run(2)]],
-    ["green", [], [run(2), run(3, null)]],
-    ["red", [], [run(2, "failure"), run(3, null)]],
-    ["red", [run(1, "failure"), run(4, null)], [run(2)]],
-    ["unknown", [run(1)], []],
-    ["unknown", [], [run(3, null)]],
-    ["unknown", [], [run(2, "skipped")]],
-  ])("says main is %s for full %j and push %j", (state, fullRuns, pushRuns) => {
-    const main = { headSha: "a".repeat(40), fullRuns, pushRuns };
+  it.each(["green", "red", "unknown"] as const)(
+    "says main is %s as it was read, with a failed full run that keeps its link",
+    (state) => {
+      const main = { ...PARTS.main, state, fullRuns: [run(11, "failure")] };
 
-    expect(built({ main }).record.main.state).toBe(state);
-  });
+      expect(built({ main }).record.main).toMatchObject({
+        state,
+        fullRun: "11",
+        fullRunUrl: `${REPO}/actions/runs/11`,
+      });
+    },
+  );
 
   it("links the newest completed run of each check while a newer one runs", () => {
     const main = {
-      headSha: "a".repeat(40),
+      ...PARTS.main,
       fullRuns: [run(31), run(51, null), run(41)],
       pushRuns: [run(62, null), run(52), run(42)],
     };
@@ -156,7 +154,7 @@ describe("main in the factory record", () => {
 
   it("links the newest run with a verdict, not a newer cancelled or skipped one", () => {
     const main = {
-      headSha: "a".repeat(40),
+      ...PARTS.main,
       fullRuns: [run(41), run(51, "cancelled"), run(61, "skipped")],
       pushRuns: [run(62, "skipped"), run(52, "failure"), run(72, "cancelled")],
     };
@@ -171,7 +169,7 @@ describe("main in the factory record", () => {
 
   it("links no run when each completed run is cancelled or skipped", () => {
     const main = {
-      headSha: "a".repeat(40),
+      ...PARTS.main,
       fullRuns: [run(41, "cancelled")],
       pushRuns: [run(52, "skipped")],
     };
@@ -181,6 +179,36 @@ describe("main in the factory record", () => {
       pushRun: null,
       fullRunUrl: null,
       pushRunUrl: null,
+    });
+  });
+});
+
+describe("the completion time of each run in main", () => {
+  it("dates an old full run beside a new push run, each by its own completion time", () => {
+    const main = {
+      ...PARTS.main,
+      headSha: "a".repeat(40),
+      fullRuns: [run(41, "success", OLD_FULL)],
+      pushRuns: [run(52, "success", NEW_PUSH)],
+    };
+
+    expect(built({ main }).record.main).toMatchObject({
+      fullRunCompletedAt: OLD_FULL,
+      pushRunCompletedAt: NEW_PUSH,
+    });
+  });
+
+  it("dates the linked run, not a newer cancelled or skipped one", () => {
+    const main = {
+      ...PARTS.main,
+      headSha: "a".repeat(40),
+      fullRuns: [run(41, "success", OLD_FULL), run(51, "cancelled", LATER)],
+      pushRuns: [run(52, "success", NEW_PUSH), run(62, "skipped", LATER)],
+    };
+
+    expect(built({ main }).record.main).toMatchObject({
+      fullRunCompletedAt: OLD_FULL,
+      pushRunCompletedAt: NEW_PUSH,
     });
   });
 });
@@ -215,7 +243,8 @@ describe("the factory record", () => {
   });
 
   it("sends null for a run, a head and a release that it does not know", () => {
-    const main = { headSha: null, fullRuns: [], pushRuns: [] };
+    const none = { headSha: null, fullRuns: [], pushRuns: [] };
+    const main = { ...none, state: "unknown" as const, causes: [] };
 
     const { record } = built({ main, latestRelease: null });
 
@@ -226,6 +255,8 @@ describe("the factory record", () => {
       pushRun: null,
       fullRunUrl: null,
       pushRunUrl: null,
+      fullRunCompletedAt: null,
+      pushRunCompletedAt: null,
       headSha: null,
     });
   });

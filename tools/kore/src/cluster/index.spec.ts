@@ -17,6 +17,7 @@ import {
   assertRunningK3dMatchesOverlay,
   k3dClusterInfo,
 } from "./k3d-cluster.js";
+import { refuseNonLoopbackPorts } from "./k3d-loopback.js";
 import { restoreRetainedData } from "./restore.js";
 import { purgeRetainedResources, retainedResources } from "./retained.js";
 
@@ -67,12 +68,14 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "isR2Endpoint",
     "k3dClusterInfo",
     "newestVerifiedExport",
+    "openbaoClient",
     "pruneBackups",
     "purgeRetainedResources",
     "r2BackupLock",
     "readFreshness",
     "recordRestoreDrill",
     "refuseGate",
+    "refuseNonLoopbackPorts",
     "restorable",
     "restorableBackup",
     "restoreFromTarget",
@@ -81,6 +84,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "runBackup",
     "runCanaryProbe",
     "runOnDemandBackup",
+    "runOpenBaoSnapshot",
     "runWeeklyRestoreDrill",
     "s3ObjectAdmin",
     "s3ObjectStore",
@@ -104,6 +108,7 @@ test("each cluster barrel entry is the function or class its module exports", ()
   expect(cluster.exportRetainedData).toBe(exportRetainedData);
   expect(cluster.hasVerifiedExport).toBe(hasVerifiedExport);
   expect(cluster.k3dClusterInfo).toBe(k3dClusterInfo);
+  expect(cluster.refuseNonLoopbackPorts).toBe(refuseNonLoopbackPorts);
   expect(cluster.newestVerifiedExport).toBe(newestVerifiedExport);
   expect(cluster.restoreRetainedData).toBe(restoreRetainedData);
   expect(cluster.retainedResources).toBe(retainedResources);

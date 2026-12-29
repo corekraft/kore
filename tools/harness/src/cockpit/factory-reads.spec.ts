@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { factoryPartsOf, type FactoryReadInput } from "./factory-reads.js";
 import { hasVerdict } from "./factory-record.js";
+import { mainStateOf } from "./main-reading.js";
 
 vi.mock("./factory-record.js", () => ({ hasVerdict: vi.fn() }));
+vi.mock("./main-reading.js", () => ({ mainStateOf: vi.fn() }));
 vi.mock("./lane-publish.js", () => ({
   hcFailure: (action: string) => `hc could not ${action}`,
 }));
@@ -37,13 +39,19 @@ const ANSWER = {
   },
 };
 
-const PUSH = { databaseId: 22, status: "completed", conclusion: "success" };
+const PUSH = {
+  databaseId: 22,
+  status: "completed",
+  conclusion: "success",
+  updatedAt: "2026-03-04T09:30:00Z",
+};
 const TERMINALS = [{ id: "t1", state: "live" as const, labels: {}, cwd: "/" }];
 
 const FULL_OF_OLDER_COMMIT = {
   databaseId: 11,
   status: "completed",
   conclusion: "success",
+  updatedAt: "2026-03-01T09:00:00Z",
   headSha: "9ade7a11".repeat(5),
 };
 
@@ -66,6 +74,9 @@ const newestCancelled = (count: number) =>
   }));
 
 beforeEach(() => {
+  vi.mocked(mainStateOf)
+    .mockReset()
+    .mockResolvedValue({ state: "red", causes: ["gh cannot."] });
   vi.mocked(hasVerdict).mockImplementation(
     (run) => run.conclusion === "success",
   );
@@ -74,6 +85,7 @@ beforeEach(() => {
 interface Fake {
   fullRuns?: (typeof FULL_OF_OLDER_COMMIT)[];
   failing?: "graphql" | "full.yml" | "check.yml";
+  silent?: string;
   terminalError?: { message: string };
   answer?: () => Promise<Response>;
 }
@@ -85,17 +97,20 @@ function reading(fake: Fake = {}) {
   const urls: string[] = [];
   const slept: number[] = [];
   const limits: boolean[] = [];
+  const timeouts: (number | undefined)[] = [];
   const input: FactoryReadInput = {
     runner: {
-      run: async (command, args) => {
+      run: async (command, args, options) => {
         calls.push([command, ...args]);
+        timeouts.push(options?.timeoutMs);
         const source = args[0] === "api" ? "graphql" : args[5]!;
         const stdout = {
           graphql: JSON.stringify(ANSWER),
           "full.yml": JSON.stringify(listed(fake.fullRuns ?? [], args)),
           "check.yml": JSON.stringify(listed([PUSH], args)),
         }[source]!;
-        const code = fake.failing === source ? 1 : 0;
+        const failed = fake.failing === source ? 1 : 0;
+        const code = fake.silent === source ? 124 : failed;
         return { code, stdout, stderr: "HTTP 502\n" };
       },
     },
@@ -115,8 +130,10 @@ function reading(fake: Fake = {}) {
       return (fake.answer ?? up)();
     },
     localHost: "kore-agent-runner",
+    root: "/repo",
   };
-  return { run: () => factoryPartsOf(input), calls, urls, slept, limits };
+  const run = () => factoryPartsOf(input);
+  return { run, calls, urls, slept, limits, timeouts };
 }
 
 describe("the parts of the factory record", () => {
@@ -125,7 +142,13 @@ describe("the parts of the factory record", () => {
 
     expect(await reader.run()).toEqual({
       observedAt: NOW,
-      main: { headSha: HEAD, fullRuns: [], pushRuns: [PUSH] },
+      main: {
+        headSha: HEAD,
+        state: "red",
+        causes: ["gh cannot."],
+        fullRuns: [],
+        pushRuns: [PUSH],
+      },
       envs: { nonprod: "up", prod: "up" },
       latestRelease: RELEASE,
       waiting: [item("issues", 7), item("pull", 9)],
@@ -138,6 +161,11 @@ describe("the parts of the factory record", () => {
       terminals: TERMINALS,
       localHost: "kore-agent-runner",
     });
+    expect(mainStateOf).toHaveBeenCalledWith(
+      expect.objectContaining({ root: "/repo" }),
+      "corekraft/kore",
+      HEAD,
+    );
     expect(reader.urls).toEqual([NONPROD, PROD]);
     expect(reader.slept).toEqual([2000, 2000]);
     expect(reader.limits).toEqual([true, true]);
@@ -156,7 +184,7 @@ describe("the parts of the factory record", () => {
     expect(runs.map((call) => call.join(" "))).toEqual(
       ["full.yml", "check.yml --event push"].map(
         (workflow) =>
-          `gh run list --repo corekraft/kore --workflow ${workflow} --branch main --status completed --limit 20 --json databaseId,status,conclusion`,
+          `gh run list --repo corekraft/kore --workflow ${workflow} --branch main --status completed --limit 20 --json databaseId,status,conclusion,updatedAt`,
       ),
     );
   });
@@ -221,5 +249,44 @@ describe("a source of the factory record", () => {
     ],
   ])("stop when a source fails: %j", async (fake, line) => {
     expect(await reading(fake).run()).toBe(line);
+  });
+});
+
+describe("a gh call of the factory record that does not answer", () => {
+  it("has 60 seconds", async () => {
+    const reader = reading();
+
+    await reader.run();
+
+    expect(reader.timeouts).toEqual([60_000, 60_000, 60_000]);
+  });
+
+  it.each([
+    [
+      "graphql",
+      "gh did not answer in 60 seconds, so the GitHub query for the factory record has no result. Run `gh auth status`, then run the command again.",
+    ],
+    [
+      "full.yml",
+      "gh did not answer in 60 seconds, so the full.yml runs of main are not known. Run `gh auth status`, then run the command again.",
+    ],
+    [
+      "check.yml",
+      "gh did not answer in 60 seconds, so the check.yml runs of main are not known. Run `gh auth status`, then run the command again.",
+    ],
+  ])("is named with its fix: %s", async (silent, line) => {
+    expect(await reading({ silent }).run()).toBe(line);
+  });
+});
+
+describe("the reading of main", () => {
+  it("runs its commands, those of the merge gate too, with 60 seconds each", async () => {
+    const reader = reading();
+
+    await reader.run();
+    const [main] = vi.mocked(mainStateOf).mock.calls[0]!;
+    await main.runner.run("gh", ["api", "graphql"]);
+
+    expect(reader.timeouts.at(-1)).toBe(60_000);
   });
 });

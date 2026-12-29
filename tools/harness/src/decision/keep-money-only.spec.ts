@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { matchedBy } from "./matcher.js";
+import { matchedByParts } from "./matcher.js";
 import { moneyScreenHolds } from "./money-screen.js";
 import {
   advisorTakesNoDefault,
@@ -8,7 +8,7 @@ import {
 } from "./no-default-advisor.js";
 import { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 
-vi.mock("./matcher.js", () => ({ matchedBy: vi.fn() }));
+vi.mock("./matcher.js", () => ({ matchedByParts: vi.fn() }));
 vi.mock("./money-screen.js", () => ({ moneyScreenHolds: vi.fn() }));
 vi.mock("./reserved.js", async (importOriginal) => ({
   RESERVED_CATEGORIES: [
@@ -21,7 +21,7 @@ vi.mock("./reserved.js", async (importOriginal) => ({
 const SCREENED = "the screened text";
 const brief = (text: string, category = "other-reserved") => ({
   category,
-  text,
+  parts: { question: "", other: [text] },
   screened: SCREENED,
   moneyOnly: true,
 });
@@ -40,10 +40,13 @@ describe("ownerKeeps with decision-keep-money-only on", () => {
   });
 
   it("keeps a brief that the charter matcher names, such as a hard limit or a secret path", () => {
-    vi.mocked(matchedBy).mockReturnValue("secret-path");
+    vi.mocked(matchedByParts).mockReturnValue("secret-path");
 
     expect(ownerKeeps(brief("Which store?"))).toBe(true);
-    expect(matchedBy).toHaveBeenCalledWith("Which store?", true);
+    expect(matchedByParts).toHaveBeenCalledWith(
+      { question: "", other: ["Which store?"] },
+      true,
+    );
   });
 
   it("keeps a brief that the external-and-spend pattern matches, although an earlier category matches it too", () => {
@@ -126,6 +129,6 @@ describe("releasedByMoneyOnly", () => {
     expect(
       releasedByMoneyOnly({ ...brief("Which token?"), moneyOnly: false }),
     ).toBe(false);
-    expect(matchedBy).not.toHaveBeenCalled();
+    expect(matchedByParts).not.toHaveBeenCalled();
   });
 });

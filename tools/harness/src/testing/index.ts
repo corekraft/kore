@@ -31,6 +31,7 @@ export {
   bash,
   blocked,
   decide,
+  decideFrom,
   edit,
   read,
   root,

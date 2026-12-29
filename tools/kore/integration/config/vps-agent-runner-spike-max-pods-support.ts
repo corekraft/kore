@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 import { findRoot } from "../../src/config/index.js";
 
 export const FLAG = "agent_runner_spike_max_pods";
@@ -11,11 +11,22 @@ export const REMOVE = `${FLAG}_remove`;
 
 const ROLE = "infra/hosts/vps/roles/agent-runner-spike";
 const RESTART = "Restart k3s of the agent runner spike";
+const NODE_STATE = ["config.yaml.d", "capacity", "restarts"];
 const scratch: string[] = [];
+const limited: string[] = [];
 
-export async function removeScratch(): Promise<void> {
-  for (const dir of scratch.splice(0)) {
+async function removeAll(dirs: string[]): Promise<void> {
+  for (const dir of dirs.splice(0)) {
     await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
+export const removeScratch = () => removeAll(scratch);
+export const removeLimited = () => removeAll(limited);
+
+async function copyNodeState(from: string, to: string): Promise<void> {
+  for (const name of NODE_STATE) {
+    await fs.cp(join(from, name), join(to, name), { recursive: true });
   }
 }
 
@@ -59,6 +70,13 @@ async function copyRole(paths: Paths, binary: string): Promise<void> {
   }
 }
 
+async function keepPodLimitTasks(paths: Paths): Promise<void> {
+  const file = join(paths.role, "tasks/main.yaml");
+  const tasks = parse(await fs.readFile(file, "utf8")) as unknown[];
+  const podLimit = tasks.filter((task) => JSON.stringify(task).includes(FLAG));
+  await fs.writeFile(file, stringify(podLimit));
+}
+
 async function fakeNode(paths: Paths, k3sInstalled: boolean): Promise<void> {
   const answer = k3sInstalled ? `cat ${paths.capacity}` : "exit 127";
   await fs.writeFile(paths.capacity, "110");
@@ -97,11 +115,13 @@ async function converge(
 ): Promise<{ readonly code: number; readonly output: string }> {
   const extra = JSON.stringify({
     agent_runner_spike_max_pods_dir: paths.config,
+    ansible_python_interpreter: "{{ ansible_playbook_python }}",
     ...vars,
   });
   const args = ["-i", "localhost,", "-c", "local", paths.play, "-e", extra];
   const env = {
     ...process.env,
+    ANSIBLE_PIPELINING: "True",
     ANSIBLE_ROLES_PATH: paths.roles,
     PATH: `${paths.bin}:${process.env["PATH"] ?? ""}`,
   };
@@ -133,15 +153,33 @@ async function dropInsIn(config: string): Promise<Record<string, unknown>> {
 
 interface Host {
   readonly k3sInstalled?: boolean;
+  readonly wholeRole?: boolean;
+  readonly from?: string;
 }
 
-export async function host({ k3sInstalled = true }: Host = {}) {
+export async function host({
+  k3sInstalled = true,
+  wholeRole = false,
+  from,
+}: Host = {}) {
   const dir = await fs.mkdtemp(join(tmpdir(), "max-pods-"));
   scratch.push(dir);
   const paths = pathsOf(dir);
   await copyRole(paths, join(paths.bin, k3sInstalled ? "k3s" : "absent"));
+  if (!wholeRole) {
+    await keepPodLimitTasks(paths);
+  }
   await fakeNode(paths, k3sInstalled);
+  if (from) {
+    await copyNodeState(from, dir);
+  }
   return {
+    keep: async () => {
+      const kept = await fs.mkdtemp(join(tmpdir(), "max-pods-limited-"));
+      limited.push(kept);
+      await copyNodeState(dir, kept);
+      return kept;
+    },
     run: (
       vars: Readonly<Record<string, unknown>> = {},
       options: Options = {},

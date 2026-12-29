@@ -1,5 +1,5 @@
 import type { FileSystem } from "../runtime/index.js";
-import type { Fetch } from "./ingest.js";
+import { ingestUrlOf, type Fetch } from "./ingest.js";
 import type { Outcome } from "./publish.js";
 import { checkSnapshot } from "./snapshot-check.js";
 import { classifyUptime, type UptimeState } from "./uptime.js";
@@ -141,12 +141,11 @@ export async function postUptimeOf(
   if (!read.ok) {
     return read;
   }
-  const url = env.COCKPIT_INGEST_URL;
-  if (!url) {
-    return refuse(
-      "COCKPIT_INGEST_URL is not set. Set it to the Undercurrent ingest address, then run the command again. Nothing is posted.",
-    );
+  const address = ingestUrlOf(env);
+  if (!address.ok) {
+    return refuse(address.problem);
   }
+  const url = address.url;
   const token = env.COCKPIT_INGEST_TOKEN;
   if (!token) {
     return refuse(

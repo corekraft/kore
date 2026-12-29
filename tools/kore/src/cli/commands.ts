@@ -24,6 +24,7 @@ import {
   evalCommand,
   imagesCommand,
   n1Command,
+  ticketResultCommand,
 } from "./commands-delivery.js";
 import {
   doctorCommand,
@@ -31,7 +32,12 @@ import {
   validateCommand,
 } from "./commands-read.js";
 import type { CommandSpec } from "./context.js";
-import { serviceCommand } from "./commands-product.js";
+import {
+  consentStopCommand,
+  serviceCommand,
+  ticketWorkCloseCommand,
+  ticketWorkCommand,
+} from "./commands-product.js";
 
 export { usage } from "./usage.js";
 
@@ -99,6 +105,13 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["images", { mutations: ["lock", "copy-app"], run: imagesCommand }],
   ["app-secret", { mutations: [], noAction: true, run: appSecretCommand }],
   ["service", { mutations: [], run: serviceCommand }],
+  ["ticket-result", { mutations: [], run: ticketResultCommand }],
+  ["ticket-work", { mutations: [], noAction: true, run: ticketWorkCommand }],
+  ["consent-stop", { mutations: [], noAction: true, run: consentStopCommand }],
+  [
+    "ticket-work-close",
+    { mutations: [], noAction: true, run: ticketWorkCloseCommand },
+  ],
 ]);
 
 export function isMutating(

@@ -6,8 +6,10 @@ import dev.kore.agentruntime.sandbox.SandboxView
 data class Caller(val id: String, val suborg: String, val steers: Set<String>)
 
 object Visibility {
-    fun canSee(caller: Caller, view: SandboxView): Boolean =
-        view.suborg == caller.suborg && (view.holder == caller.id || view.id in caller.steers)
+    fun canSee(caller: Caller, view: SandboxView): Boolean = canSee(caller, view.suborg, view.holder, view.id)
+
+    fun canSee(caller: Caller, suborg: String, holder: String?, id: String): Boolean =
+        suborg == caller.suborg && (holder == caller.id || id in caller.steers)
 
     fun filter(caller: Caller, views: List<SandboxView>): List<SandboxView> = views.filter { canSee(caller, it) }
 

@@ -1,8 +1,11 @@
 import base64
+import contextlib
+import io
 import json
 import os
 import socket
 import stat
+import subprocess
 import tempfile
 import threading
 import time
@@ -18,7 +21,8 @@ import ws
 FAKE_HC = """#!/bin/sh
 case "$1" in
   exec) while [ "$1" != -- ]; do shift; done; shift; exec "$@" ;;
-  get) [ "$2" != hung ] || exec sleep 30; [ -f "$HC_STATE/$2" ] ;;
+  get) [ "$2" != hung ] || exec sleep 30; if [ -f "$HC_STATE/$2.finished" ]; then printf '{"name":"%s","state":"finished"}\n' "$2"; elif [ -f "$HC_STATE/$2" ]; then printf '{"name":"%s","state":"live"}\n' "$2"; else printf '{"error":{"kind":"not_found","message":"no terminal"}}\n' >&2; exit 3; fi ;;
+  rm) echo "$2" >> "$HC_STATE/removed"; rm -f "$HC_STATE/$2" "$HC_STATE/$2.finished"; printf '{"removed":"%s"}\n' "$2" ;;
   stop|kill) rm -f "$HC_STATE/$2" ;;
   run) [ "$6" != broken ] || { echo "no hc server" >&2; exit 1; }; echo "$*" >> "$HC_STATE/runs"; touch "$HC_STATE/$6" ;;
   attach) echo $$ > "$HC_STATE/attached"; [ "$2" != stubborn ] || trap "" HUP; stty size; stty -echo; read line; echo "got:$line in $2"; read line; stty size ;;
@@ -113,6 +117,34 @@ class RelayTest(unittest.TestCase):
                 return
         self.fail("the relay still reads from a slow client")
 
+    def above_the_limit(self):
+        self.limit(CONNECTIONS=1)
+        self.serve()
+        holder = socket.create_connection(self.server.server_address, timeout=5)
+        self.addCleanup(holder.close)
+        caller = socket.create_connection(self.server.server_address, timeout=5)
+        self.addCleanup(caller.close)
+        return caller
+
+    def assert_the_whole_refusal(self, stream):
+        with stream.makefile("rb") as reader:
+            head, _, body = reader.read().partition(b"\r\n\r\n")
+        self.assertIn(b" 503 ", head)
+        self.assertIn(b"Content-Length: %d\r\n" % len(body), head)
+        self.assertEqual("The relay serves 1 connections at one time. Close one, then try again.", json.loads(body)["error"])
+
+    def assert_cut_off_while_it_sends(self, stream, data, pause):
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                stream.sendall(data)
+            except TimeoutError:
+                break
+            except OSError:
+                return
+            time.sleep(pause)
+        self.fail("the relay still reads from a refused caller")
+
     def command(self, command):
         return self.post(json.dumps({"command": command}).encode())
 
@@ -178,6 +210,27 @@ class RelayTest(unittest.TestCase):
             connection.close()
         with open(os.path.join(self.state.name, "runs")) as file:
             self.assertEqual(1, len(file.readlines()))
+
+    def test_starts_terminal_main_in_the_work_folder_and_each_other_one_where_it_is(self):
+        with mock.patch.dict(os.environ, {"HOME": self.state.name}):
+            for name in ("main", "proof"):
+                connection = connect(self.base + "/terminal?name=" + name)
+                self.read_until(connection, b"\n")
+                connection.close()
+        with open(os.path.join(self.state.name, "runs")) as file:
+            main, other = file.read().splitlines()
+        folder = os.path.join(os.path.realpath(self.state.name), "work")
+        self.assertIn("--name main --cwd %s -- bash" % folder, main)
+        self.assertTrue(os.path.isdir(folder))
+        self.assertNotIn("--cwd", other)
+
+    def test_opens_no_terminal_main_when_it_cannot_make_the_work_folder(self):
+        with mock.patch.dict(os.environ, {"HOME": self.hc}), self.assertRaises(ValueError) as refused:
+            connect(self.base + "/terminal?name=main")
+        self.assertIn("~/work is not a folder", str(refused.exception))
+        self.assertIn("Remove the file in its place, then call again", str(refused.exception))
+        self.assertNotIn("hc did not start a shell", str(refused.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.state.name, "runs")))
 
     def test_refuses_a_terminal_that_it_cannot_open_and_says_why(self):
         for name, why in (("--help", "Send a name"), ("broken", "no hc server")):
@@ -272,6 +325,73 @@ class RelayTest(unittest.TestCase):
                 self.assertLess(time.monotonic(), deadline, busy)
                 time.sleep(0.05)
 
+    def test_gives_the_whole_refusal_to_a_caller_that_sends_its_body_after_a_pause(self):
+        caller = self.above_the_limit()
+        caller.sendall(b"POST /commands HTTP/1.1\r\nHost: x\r\nContent-Length: 19\r\n\r\n")
+        time.sleep(0.3)
+        caller.sendall(b'{"command":')
+        time.sleep(0.3)
+        caller.sendall(b' "true"}')
+        self.assert_the_whole_refusal(caller)
+
+    def test_gives_the_whole_refusal_to_a_caller_that_sends_the_largest_work(self):
+        caller = self.above_the_limit()
+        head = b"PUT /work/1 HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n" % relay.WORK_LIMIT
+        caller.sendall(head + bytes(relay.WORK_LIMIT))
+        self.assert_the_whole_refusal(caller)
+
+    def test_refuses_a_close_of_a_run_that_is_not_open_with_404_and_the_next_step(self):
+        request = urllib.request.Request(self.base + "/work/8519/close", data=b"", method="POST")
+        with self.assertRaises(urllib.request.HTTPError) as refused:
+            urllib.request.urlopen(request)
+        self.assertEqual(404, refused.exception.code)
+        self.assertIn("holds no open run of number 8519", refused.exception.read().decode())
+
+    def test_answers_the_next_caller_while_a_refused_one_sends_nothing(self):
+        self.limit(DRAIN_SECONDS=30)
+        self.above_the_limit()
+        with socket.create_connection(self.server.server_address, timeout=5) as following:
+            self.assert_the_whole_refusal(following)
+
+    def test_stops_reading_a_refused_caller_after_a_short_time(self):
+        self.limit(DRAIN_SECONDS=0.5)
+        self.assert_cut_off_while_it_sends(self.above_the_limit(), b"x", 0.05)
+
+    def test_stops_reading_a_refused_caller_after_a_limit_of_bytes(self):
+        self.limit(DRAIN_SECONDS=30, DRAIN_LIMIT=1000)
+        self.assert_cut_off_while_it_sends(self.above_the_limit(), bytes(65536), 0)
+
+    def test_waits_for_no_more_refused_clients_than_it_serves_connections(self):
+        self.limit(DRAIN_SECONDS=30)
+        self.above_the_limit()
+        with socket.create_connection(self.server.server_address, timeout=5) as following:
+            self.assert_cut_off_while_it_sends(following, b"x", 0.05)
+
+    def test_gives_the_503_answer_to_a_caller_above_the_limit_that_sends_nothing(self):
+        caller = self.above_the_limit()
+        self.assert_the_whole_refusal(caller)
+
+    def test_drains_the_next_refused_caller_after_a_refusal_ends_and_gives_it_the_whole_refusal(self):
+        self.limit(DRAIN_SECONDS=0.5)
+        self.assert_the_whole_refusal(self.above_the_limit())
+        deadline = time.monotonic() + 5
+        while True:
+            caller = socket.create_connection(self.server.server_address, timeout=5)
+            try:
+                caller.sendall(b"POST /commands HTTP/1.1\r\nHost: x\r\nContent-Length: 19\r\n\r\n")
+                time.sleep(0.1)
+                caller.sendall(b'{"command":')
+                time.sleep(0.1)
+                caller.sendall(b' "true"}')
+                self.assert_the_whole_refusal(caller)
+                return
+            except (OSError, AssertionError):
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.05)
+            finally:
+                caller.close()
+
     def test_cuts_the_output_above_the_limit_and_marks_the_cut(self):
         self.limit(OUTPUT_LIMIT=1000)
         answer = self.command("head -c 3000000 /dev/zero | tr '\\0' a; printf short >&2")
@@ -293,13 +413,191 @@ class RelayTest(unittest.TestCase):
             connect(self.base + "/terminal?name=hung")
         self.assertIn("no answer in 0.5 seconds", str(refused.exception))
 
+    def test_an_uncaught_error_after_a_command_prints_none_of_its_output(self):
+        printed = io.StringIO()
+        failure = OSError("the answer could not be written")
+        with mock.patch.object(relay.json, "dumps", side_effect=failure), contextlib.redirect_stderr(printed):
+            with self.assertRaises(OSError):
+                self.post(b'{"command": "echo made-up-value"}')
+            deadline = time.monotonic() + 5
+            while "could not be written" not in printed.getvalue() and time.monotonic() < deadline:
+                time.sleep(0.05)
+        self.assertIn("the answer could not be written", printed.getvalue())
+        self.assertNotIn("made-up-value", printed.getvalue())
+
+    def test_refuses_terminal_main_with_the_cause_and_starts_no_shell_when_the_work_folder_is_blocked(self):
+        blocked = os.path.join(self.state.name, "not-a-folder")
+        open(blocked, "w").close()
+        with mock.patch.dict(os.environ, {"HOME": blocked}), self.assertRaises(ValueError) as refused:
+            connect(self.base + "/terminal?name=main")
+        self.assertIn("Not a directory", str(refused.exception))
+        self.assertIn("Remove the file in its place", str(refused.exception))
+        self.assertNotIn("hc did not start a shell", str(refused.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.state.name, "runs")))
+
+    def test_gives_a_new_shell_when_the_terminal_finished_and_attaches_to_it(self):
+        first = connect(self.base + "/terminal?name=proof")
+        self.read_until(first, b"\n")
+        first.close()
+        open(os.path.join(self.state.name, "proof.finished"), "w").close()
+        connection = self.open_terminal()
+        connection.send(ws.BINARY, b"hello\n")
+        self.read_until(connection, b"got:hello in proof")
+        line = "run --bg --no-parent --no-notify --name proof -- bash"
+        with open(os.path.join(self.state.name, "runs")) as file:
+            self.assertEqual([line, line], file.read().splitlines())
+        with open(os.path.join(self.state.name, "removed")) as file:
+            self.assertEqual(["proof"], file.read().splitlines())
+
+    def test_attaches_to_a_live_terminal_without_removing_or_starting_it_again(self):
+        self.open_terminal()
+        self.open_terminal()
+        with open(os.path.join(self.state.name, "runs")) as file:
+            self.assertEqual(1, len(file.read().splitlines()))
+        self.assertFalse(os.path.exists(os.path.join(self.state.name, "removed")))
+
+
+def hc_get(name, state):
+    return subprocess.CompletedProcess([], 0, stdout=json.dumps({"name": name, "state": state}).encode(), stderr=b"")
+
+
+def hc_missing(name):
+    text = json.dumps({"error": {"kind": "not_found", "message": 'no terminal "%s"' % name}})
+    return subprocess.CompletedProcess([], 3, stdout=b"", stderr=text.encode())
+
+
+def hc_answer(code=0, stderr=b""):
+    return subprocess.CompletedProcess([], code, stdout=b"", stderr=stderr)
+
+
+class StartTest(unittest.TestCase):
+    def setUp(self):
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.home = home.name
+        patch = mock.patch.dict(os.environ, {"HOME": self.home})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def ensure(self, name, *answers):
+        with mock.patch.object(relay.subprocess, "run", side_effect=list(answers)) as run:
+            failure = relay.Relay.__new__(relay.Relay).ensure(name)
+        return failure, [call.args[0] for call in run.call_args_list]
+
+    def start(self, name):
+        return self.ensure(name, hc_missing(name), hc_answer())
+
+    def test_starts_terminal_main_in_the_work_folder_and_each_other_one_where_it_is(self):
+        folder = os.path.join(os.path.realpath(self.home), "work")
+        failure, main = self.start("main")
+        _, other = self.start("proof")
+        self.assertIsNone(failure)
+        self.assertEqual(
+            ["hc", "run", "--bg", "--no-parent", "--no-notify", "--name", "main", "--cwd", folder, "--", "bash"],
+            main[1],
+        )
+        self.assertEqual(["hc", "run", "--bg", "--no-parent", "--no-notify", "--name", "proof", "--", "bash"], other[1])
+        self.assertTrue(os.path.isdir(folder))
+
+    def test_opens_no_terminal_main_when_it_cannot_make_the_work_folder_and_says_how_to_fix_it(self):
+        blocked = os.path.join(self.home, "not-a-folder")
+        open(blocked, "w").close()
+        with mock.patch.dict(os.environ, {"HOME": blocked}), mock.patch.object(relay.subprocess, "run", side_effect=[hc_missing("main")]) as run:
+            with self.assertRaises(relay.WorkFolderError) as refused:
+                relay.Relay.__new__(relay.Relay).ensure("main")
+        self.assertIn("Not a directory", str(refused.exception))
+        self.assertIn("Remove the file in its place", str(refused.exception))
+        self.assertEqual(1, run.call_count)
+
+    def test_says_to_check_the_permissions_when_the_work_folder_is_denied(self):
+        denied = mock.patch.object(relay.os, "makedirs", side_effect=PermissionError("denied"))
+        with denied, mock.patch.object(relay.subprocess, "run", side_effect=[hc_missing("main")]) as run:
+            with self.assertRaises(relay.WorkFolderError) as refused:
+                relay.Relay.__new__(relay.Relay).ensure("main")
+        self.assertIn("Check its permissions", str(refused.exception))
+        self.assertEqual(1, run.call_count)
+
+    def test_keeps_a_live_terminal_attached_and_starts_no_shell(self):
+        failure, calls = self.ensure("main", hc_get("main", "live"))
+        self.assertIsNone(failure)
+        self.assertEqual([["hc", "get", "main", "--json"]], calls)
+
+    def test_removes_a_finished_terminal_and_starts_a_new_shell_in_the_work_folder(self):
+        folder = os.path.join(os.path.realpath(self.home), "work")
+        failure, calls = self.ensure("main", hc_get("main", "finished"), hc_answer(), hc_answer())
+        self.assertIsNone(failure)
+        self.assertEqual(
+            [
+                ["hc", "get", "main", "--json"],
+                ["hc", "rm", "main"],
+                ["hc", "run", "--bg", "--no-parent", "--no-notify", "--name", "main", "--cwd", folder, "--", "bash"],
+            ],
+            calls,
+        )
+        self.assertTrue(os.path.isdir(folder))
+
+    def test_removes_a_finished_terminal_of_another_name_and_starts_it_where_it_was(self):
+        failure, calls = self.ensure("proof", hc_get("proof", "finished"), hc_answer(), hc_answer())
+        self.assertIsNone(failure)
+        self.assertEqual(
+            [
+                ["hc", "get", "proof", "--json"],
+                ["hc", "rm", "proof"],
+                ["hc", "run", "--bg", "--no-parent", "--no-notify", "--name", "proof", "--", "bash"],
+            ],
+            calls,
+        )
+
+    def test_refuses_a_finished_terminal_that_cannot_be_removed_and_starts_no_shell(self):
+        failure, calls = self.ensure("main", hc_get("main", "finished"), hc_answer(1, b'{"error":{"message":"busy"}}'))
+        self.assertEqual(
+            'the finished terminal main cannot be removed: {"error":{"message":"busy"}}. Run hc rm main in the actor, then call again.',
+            failure,
+        )
+        self.assertEqual([["hc", "get", "main", "--json"], ["hc", "rm", "main"]], calls)
+
+    def refusal(self, answer):
+        with mock.patch.object(relay.subprocess, "run", side_effect=[answer]) as run:
+            with self.assertRaises(relay.UnreadableState) as refused:
+                relay.Relay.__new__(relay.Relay).ensure("main")
+        self.assertEqual([["hc", "get", "main", "--json"]], [call.args[0] for call in run.call_args_list])
+        return str(refused.exception)
+
+    def test_says_that_hc_get_failed_and_the_next_step_when_hc_exits_with_an_error(self):
+        answer = subprocess.CompletedProcess([], 1, stdout=b"", stderr=b'{"error":{"kind":"io","message":"x"}}')
+        self.assertEqual(
+            "hc get main --json failed. Run hc get main --json in the actor, fix what it reports, then call again.",
+            self.refusal(answer),
+        )
+
+    def test_says_that_the_answer_is_not_json_and_the_next_step_when_hc_get_prints_no_object(self):
+        self.assertEqual(
+            "hc get main --json did not print a JSON object. Run hc get main --json in the actor and check its output, then call again.",
+            self.refusal(subprocess.CompletedProcess([], 0, stdout=b"not json", stderr=b"")),
+        )
+
+    def test_says_that_the_state_is_unknown_and_the_next_step_when_hc_get_prints_a_state_it_does_not_know(self):
+        self.assertEqual(
+            "hc get main --json printed a state that the relay does not know. The relay knows live and finished. Run hc get main --json in the actor, fix the terminal, then call again.",
+            self.refusal(hc_get("main", "paused")),
+        )
+
+    def test_checks_the_work_folder_before_it_removes_a_finished_terminal_main(self):
+        blocked = os.path.join(self.home, "not-a-folder")
+        open(blocked, "w").close()
+        with mock.patch.dict(os.environ, {"HOME": blocked}), mock.patch.object(relay.subprocess, "run", side_effect=[hc_get("main", "finished")]) as run:
+            with self.assertRaises(relay.WorkFolderError) as refused:
+                relay.Relay.__new__(relay.Relay).ensure("main")
+        self.assertIn("Remove the file in its place, then call again", str(refused.exception))
+        self.assertEqual(1, run.call_count)
+
 
 class ImageTest(unittest.TestCase):
     def test_starts_the_hc_server_and_the_relay_with_no_git_identity(self):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "Dockerfile")) as file:
             image = file.read()
         self.assertIn('CMD ["sh", "-c", "hc server start && exec python3 /usr/local/lib/kore/relay.py"]', image)
-        self.assertIn("git config --global --unset user.name && git config --global --unset user.email", image)
+        self.assertNotIn("git config --global user.", image)
 
 
 if __name__ == "__main__":

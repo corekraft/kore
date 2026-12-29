@@ -59,6 +59,14 @@ class LaneRecordCheckTest :
                     listOf("/colour")
             }
 
+            it("gives only the place of an unknown field with the text check flag on") {
+                val record = lane("lane-agent-runtime")
+                record.firstWriter().put("colour", "red")
+
+                LaneRecordCheck.check(record, placesOnly = true) shouldContainExactly
+                    listOf("/writers/0/<unknown-field>")
+            }
+
             it("names the field goal when its text is one character over the limit") {
                 LaneRecordCheck.check(lane("refused-lane-long-text")) shouldContainExactly
                     listOf("/goal")

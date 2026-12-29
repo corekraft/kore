@@ -19,7 +19,14 @@ const gatedOffReleases = [
   "kore-event-push-target",
   "kore-service-probes",
   "kore-canary-prober",
+  "kore-image-digest-check",
   "kore-agent-sandbox-runtime-classes",
+  "kore-agent-substrate-pools",
+  "kore-agent-substrate-signer",
+  "kore-agent-substrate-crds",
+  "kore-agent-substrate",
+  "kore-agent-runtime",
+  "kore-agent-runtime-certificate",
   "external-dns",
   "openbao",
   "metrics-server",
@@ -46,6 +53,7 @@ const gatedOffReleases = [
   "kore-pvc-ownership-templates",
   "kore-pvc-ownership",
   "kore-otlp-route",
+  "kore-signin-test-user",
 ];
 
 export function gatedOffReleaseAbsent(

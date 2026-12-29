@@ -9,7 +9,7 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on kore-nonprod makes and ends a claim through the API"],
+        "criteria": ["a live run on kore-nonprod makes and ends a claim through the API", "Not on in any environment before [feat(lanes): store each completed claim request, so a late repeat gets the stored result](https://github.com/corekraft/kore/issues/8601) is on main."],
         "soakHours": 24
       }
     },
@@ -33,7 +33,7 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on kore-nonprod gives a free slot to the product with the largest gap"],
+        "criteria": ["a live run on kore-nonprod gives a free slot to the product with the largest gap", "Not on in any environment before [feat(lanes): keep weights, audit entries and events in the database of Lanes](https://github.com/corekraft/kore/issues/8624): retry keys and versions live only until a restart.", "Not on in any environment before a durable queue store holds the queue orders, their retry keys and their versions, as [The queue orders, their retry keys and their versions live in memory until a durable queue store holds them](https://github.com/corekraft/kore/blob/main/docs/domains/lanes/decisions/0471-the-queue-orders-their-retry-keys-and-their-versions-live-in-memory-until-a-durable-queue-store-holds-them.md) records."],
         "soakHours": 24
       }
     },

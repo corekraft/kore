@@ -1,0 +1,11 @@
+{{- range $file := list "generated/role.yaml" "ate-api-server.yaml" "ate-controller.yaml" "atelet.yaml" "atenet-router.yaml" }}
+{{- range $source := splitList "\n---\n" ($.Files.Get (printf "upstream/manifests/ate-install/%s" $file)) }}
+{{- $object := fromYaml $source }}
+{{- if has $object.kind (list "Role" "ClusterRole" "RoleBinding" "ClusterRoleBinding") }}
+{{- if not (and (eq $object.kind "ClusterRole") (has $object.metadata.name (list "ate-controller" "atelet"))) }}
+---
+{{ toYaml $object }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

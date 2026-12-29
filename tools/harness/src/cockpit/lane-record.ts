@@ -1,4 +1,5 @@
 import type { Terminal } from "../terminal/index.js";
+import { brokenRulesOf, groupOf, isSlug } from "./text-rules.js";
 
 export const LANE = "undercurrent";
 export const LEAD = "undercurrent-lead";
@@ -8,12 +9,8 @@ const LIST_LIMIT = 10;
 const HOUR_MS = 3_600_000;
 const SECTION = "## Cockpit";
 const NOTE_LIMIT = 5;
-const LANE_NAME = /^[a-z0-9-]{1,40}$/;
 const LINE_HELP =
   "is not a Cockpit line. Write `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:`, `Writer <terminal name>` or `Pull #<n> waits on <lane>`.";
-
-const PRIVATE_PATH =
-  /(^|[\s"'`(=:])(~|\.{0,2})\/[\w.-]|[\w.-]+\/[\w.-]+\/|[\w-]+\/[\w-]+\.[a-z]{1,5}\b/;
 
 export interface Cockpit {
   goal: string;
@@ -68,8 +65,8 @@ function limitProblem({ blockers, asks, waits }: Cockpit): string | undefined {
     return `is one blocker or ask too many. A lane record holds at most ${NOTE_LIMIT} of each. Remove the line.`;
   }
   const lanes = [...asks.map((ask) => ask.to), ...waits.values()];
-  if (!lanes.every((lane) => lane === null || LANE_NAME.test(lane))) {
-    return "names no lane. Write a lane name of a to z, 0 to 9 and `-`, at most 40 characters, such as `owner-main`.";
+  if (!lanes.every((lane) => lane === null || isSlug(lane))) {
+    return "names no lane. Write a lane name of a to z, 0 to 9 and `-`, at most 40 characters, with no run of 20 or more hex characters, such as `owner-main`.";
   }
   return undefined;
 }
@@ -234,24 +231,36 @@ export interface LaneParts {
   writers: Awaited<ReturnType<typeof writersOf>>;
 }
 
+export function sentTextOf(text: string): string {
+  const chars = Array.from(text);
+  if (chars.length <= TEXT_LIMIT) {
+    return text;
+  }
+  const oneMore = chars.slice(0, TEXT_LIMIT + 1).join("");
+  const kept = oneMore.replace(/\S*$/u, "").trimEnd();
+  return kept === "" ? "text not shown" : kept;
+}
+
 export function laneRecordOf(parts: LaneParts) {
   const { cockpit } = parts;
-  const cut = (text: string) => Array.from(text).slice(0, TEXT_LIMIT).join("");
   return {
     schemaVersion: 1,
     observedAt: parts.observedAt,
     name: LANE,
-    goal: cut(cockpit.goal),
-    now: cut(cockpit.now),
+    goal: sentTextOf(cockpit.goal),
+    now: sentTextOf(cockpit.now),
     lastActivityAt: parts.lastActivityAt,
     blockers: cockpit.blockers.map((each) => ({
       ...each,
-      text: cut(each.text),
+      text: sentTextOf(each.text),
     })),
-    asks: cockpit.asks.map((each) => ({ ...each, text: cut(each.text) })),
+    asks: cockpit.asks.map((each) => ({
+      ...each,
+      text: sentTextOf(each.text),
+    })),
     pulls: parts.pulls
       .slice(0, LIST_LIMIT)
-      .map((each) => ({ ...each, title: cut(each.title) })),
+      .map((each) => ({ ...each, title: sentTextOf(each.title) })),
     writers: parts.writers.slice(0, LIST_LIMIT),
     bench: [],
   };
@@ -292,6 +301,6 @@ export function freeTextsOf({
   ];
 }
 
-export function holdsPathOrAddress(text: string): boolean {
-  return text.includes("@") || PRIVATE_PATH.test(text);
+export function refusedGroupsOf(text: string): Set<string> {
+  return new Set(brokenRulesOf(text, "lane").map(groupOf));
 }

@@ -2,7 +2,7 @@ import type { BriefResult, DecisionBrief } from "./brief.js";
 import type { DefaultInput, DefaultOutcome } from "./default-rule-types.js";
 import { repliesSince } from "./default-replies.js";
 import { screenedFor, screenHold, screenOn } from "./default-screen.js";
-import { matchedText } from "./matched-text.js";
+import { matchedParts } from "./matched-text.js";
 import { briefDigest, parseVerdict } from "./markers.js";
 import {
   advisorTakesNoDefault,
@@ -117,7 +117,7 @@ function gateOf(
 ): NoDefaultGate {
   return {
     on,
-    text: matchedText(input.body, brief.brief, true),
+    parts: matchedParts(input.body, brief.brief, true),
     screened: screenedFor(input, brief, currentOf(input)),
     ...(input.moneyOnlyOn === true && input.charterOn === true
       ? { moneyOnly: true }

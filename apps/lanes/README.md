@@ -26,6 +26,32 @@ The service follows the decision [Run the BFF on the JVM with the Java agent and
 |---|---|---|---|
 | GET | `/health` | none | 200 with the body `{"status":"ok"}` |
 | GET | `/probe/read` | bearer token with the scope `read` | 200 with the body `{"status":"ok"}`; 401 with the code `unauthorized` when the token is missing or unknown; 403 with the code `forbidden` when the token lacks `read`; 404 while the flag `lanes-claims` is off |
+| GET | `/events/stream?product=<slug>` | bearer token with the scope `read`; the header `Last-Event-ID` is optional | 200 as a stream of server-sent events, one per slot-free, wake or state-too-old event of the product after `Last-Event-ID`, each with its id; 400 with the code `bad-request` when the product is missing or not a slug, or `Last-Event-ID` is not a whole number of zero or more; 401 with the code `unauthorized`; 403 with the code `forbidden` when the token lacks `read`; 404 while the flag `lanes-weights` is off |
+| GET | `/queues/{product}` | bearer token with the scope `read` | 200 with the queue of the product in the fields `product`, `leaves` and `version`, and with the empty list and version 0 when no order is stored; 401 without a token; 403 without the scope; 404 while the flag `lanes-weights` is off |
+| PUT | `/queues/{product}` | bearer token with the scope `order-queue`, and the `Idempotency-Key` header | 200 with the stored order in the fields `product`, `leaves` and `version`; 400 with the code `bad-request` when the `Idempotency-Key` header or the body is refused, or when the `Idempotency-Key` already completed for another order; 401 without a token; 403 with the code `forbidden` when the token lacks `order-queue` or the caller is not the envoy of the product; 404 while the flag `lanes-weights` is off; 409 with the code `version-stale` when the version is not current; 422 with the code `queue-foreign-leaf` when a leaf belongs to another product; 503 with the code `not-enabled` when the flag `lanes-claims` is off, or with the code `credential-absent`, `github-unavailable`, `too-many-blockers` or `issue-not-found` when Lanes cannot read the product label of a leaf |
+| GET | `/lanes` | a signed-in session | 200 with the title, the product names and one line per product, with five stations and a dot for each request; 302 to `/login` with no session; 404 while the flag `lanes-view` is off, with or without a session |
+| GET | `/lanes/{product}` | a signed-in session | 200 with the page of the product; 404 with the code `product-unknown` when the catalog does not hold the product; 302 to `/login` with no session; 404 while the flag `lanes-view` is off, with or without a session |
+| POST | `/requests` | bearer token with the scope `write-request-state` | 201 with the new request in the state `received`; 200 with the same request for a repeat of the same source link, and no new row; 400 with the code `bad-request` when the body is refused; 401 without a token; 403 without the scope; 404 while the flag `lanes-requests` is off |
+| GET | `/requests` | bearer token with the scope `read` | 200 with the requests, narrowed by the query parameters `product` and `state`; 400 with the code `bad-request` when a filter is refused; 401 without a token; 403 without the scope; 404 while the flag `lanes-requests` is off |
+| GET | `/requests/{key}` | bearer token with the scope `read` | 200 with the request; 404 with the code `request-not-found` when no request has the key; 401 without a token; 403 without the scope; 404 while the flag `lanes-requests` is off |
+| GET | `/claims` | bearer token with the scope `read` | 200 with the claims in the field `claims`, narrowed by the query parameters `open`, `leaf` and `product`; with `leaf`, the list is newest first; 400 with the code `bad-request` when a filter is refused; 401 without a token; 403 without the scope; 404 while the flag `lanes-claims` is off; 503 with the code `no-durable-store` when the claim store is not available, or with the port's code when GitHub does not give the issues |
+| GET | `/claims/{key}` | bearer token with the scope `read` | 200 with the claim; 401 without a token; 403 without the scope; 404 with the code `claim-not-found` when no claim has the key, or while the flag `lanes-claims` is off; 503 with the code `no-durable-store` when the claim store is not available |
+| POST | `/claims` | bearer token with the scope `make-claim`, and the `Idempotency-Key` header | 201 when created; 200 when repeating the same `Idempotency-Key` and `leaf`, `sandbox`, `role`; 400 with the code `bad-request` when the body or the `Idempotency-Key` header is refused; 401 without a token; 403 without the scope; 404 while the flag `lanes-claims` is off; 409 with the code `leaf-already-claimed` when another claim holds this leaf, or with the code `request-id-reused` when this `Idempotency-Key` was already used for a different request; 503 with the code `no-durable-store` when the claim store is not available |
+| POST | `/claims/{key}/give-back` | bearer token with the scope `make-claim` | 200 with the claim; 400 with the code `bad-request` when the body is refused; 401 without a token; 403 without the scope; 404 with the code `claim-not-found` when no claim has the key, or while the flag `lanes-claims` is off; 409 with the code `claim-already-ended` when the claim already ended with a different reason |
+| GET | `/pull-requests/linked-issues` | bearer token with the scope `read` | 200 with the field `pullRequests`, the open pull requests with the issues they link; the query `product=<slug>` keeps only the pull requests that link an issue with the label `product-<slug>`; 401 with the code `unauthorized` when the token is missing or unknown; 403 with the code `forbidden` when the token lacks `read`; 404 while the flag `lanes-claims` is off; 503 with the port's code when GitHub does not give the pull requests |
+
+The requests live in memory, and the digest history is empty. A restart loses every request and starts each product's counter again at 1, so a repeat of a source link after a restart creates a new request with a key that was already used. The flag `lanes-requests` must stay off until a durable store holds the requests and the digest history.
+
+The product names come from the keys of the current weights, so a product whose weight is zero stays listed. The weights live in memory, so the names are gone after a restart until a weight is set again. The redirect leads to `/login`, which no route serves yet: the sign-in client waits for an answer from Identity. The lines come from GitHub issues with the label `lanes:request` that `GitHubRequestSource` reads while the flag `lanes-view` is on.
+
+## Platform token validation
+
+The service accepts bearer tokens from the realm platform. The tokens must be signed by the platform and hold the scopes that each route requires. The service validates each token with the settings `LANES_PLATFORM_ISSUER` and `LANES_PLATFORM_JWK_SET_URI`:
+
+- `LANES_PLATFORM_ISSUER`: the issuer name in the token. The service refuses each token when this setting is empty.
+- `LANES_PLATFORM_JWK_SET_URI`: the URL of the JSON Web Key Set that the issuer publishes. The service uses this URL to fetch the keys that signed the token and check the signature. The service refuses each token when this setting is empty or the URL is unreachable.
+
+The service also refuses a token that lacks an expiry claim, an `azp` claim (the client), or a `sub` claim (the subject), or when the token's audience does not hold `lanes`. The token's scope claim holds the scopes that this token grants.
 
 ## GitHub credential
 
@@ -36,7 +62,19 @@ The service reads the credential `lanes-github` at start-up. The chart injects i
 
 While the flag `lanes-claims` is off, the service answers from the fake GitHub port and reads no credential. The port is chosen on the first call made while the flag is on: the real GitHub adapter when the credential is present, otherwise a port that refuses every GitHub call with the code `credential-absent`. The refusal names the reference `lanes-github` and the variable, and holds no value. The choice holds until the service restarts. A missing credential also writes one log line with the same names. A configured file that cannot be read stops the start-up.
 
-Every other route is denied until a later ticket permits it. The route `/probe/read` is a placeholder that the claims routes replace.
+A route that this table does not list is denied until a later ticket permits it. The route `/probe/read` is a placeholder that the claims routes replace.
+
+## Database configuration
+
+The service stores claims in a PostgreSQL database when the property `spring.datasource.url` is set. The database connection requires three properties: `spring.datasource.url`, `spring.datasource.username` and `spring.datasource.password`. When these are not set, the service starts without a durable store; the route `/claims` returns 404 when the flag is off, and 503 when the flag is on. The migrate command creates the database schema. Its class is `dev.kore.lanes.migration.MigrateKt`, in `apps/lanes/src/main/kotlin/dev/kore/lanes/migration/Migrate.kt`.
+
+## App flags
+
+The platform mounts the state of the service's flags at `/etc/kore/flags`, as the file `flags.json`. The setting `lanes.flags.state-file` names the path, which defaults to `/etc/kore/flags/flags.json`. The file is one JSON object of flag name to boolean, such as `{"lanes-claims": true}`. A flag is on only when the file sets it to `true` and the flag manifest declares it. The service re-reads the file at most every 30 seconds, so a change takes effect with no restart.
+
+A missing or unreadable file, or a file that is not a JSON object, reads every flag off. A value that is not a JSON boolean reads only its own flag off. Each cause writes one log line that names the file and the fix.
+
+The state file of the app is `infra/environments/<env>/flags/lanes.json`. The activation path of the platform writes it, and so does the decider, through a pull request that the judge merges. Do not write it by hand on a platform. To set or correct a flag, ask the decider. When Lanes cannot read the file, check the `/etc/kore/flags` mount, which the platform renders from that file. On a local run only, write the file at its path yourself ([An app declares its flags and the platform holds their state](../../docs/domains/app-flags/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)).
 
 ## Layout
 

@@ -1,12 +1,16 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   applyChartCredential,
+  ensureArgocdRegistryTrust,
   ensureRegistryAuth,
   ensureRegistryTrust,
 } from "../images/index.js";
 import { waitForApiserverReady } from "./apiserver-ready.js";
 import { bootstrapComponent } from "./bootstrap-component.js";
-import { enrollSharedGatewayRoute } from "./enrollment.js";
+import {
+  enrollSharedGatewayRoute,
+  ensureServiceNamespace,
+} from "./enrollment.js";
 import { waitForGatekeeperAdmission } from "./gatekeeper-admission.js";
 import {
   fakeComponent,
@@ -54,6 +58,9 @@ beforeEach(() => {
     order.push("chart-credential");
     return true;
   });
+  vi.mocked(ensureArgocdRegistryTrust).mockImplementation(
+    async () => void order.push("argocd-registry-trust"),
+  );
   vi.mocked(ensurePortalSecrets).mockImplementation(async () => {
     order.push("portal-secrets");
   });
@@ -70,6 +77,9 @@ beforeEach(() => {
   vi.mocked(reconcileIfNeeded).mockImplementation(async (_r, _n, c) => {
     order.push(`reconcile:${c.name}`);
   });
+  vi.mocked(ensureServiceNamespace).mockImplementation(
+    record("service-namespace"),
+  );
 });
 
 test("a component after Gatekeeper is applied only once Gatekeeper's webhook answers", async () => {
@@ -108,6 +118,47 @@ test("the Argo CD registry credential is applied right after Argo CD is installe
   ]);
 });
 
+test("with argocd-registry-trust on, Argo CD trusts the registry CA after its chart and credential", async () => {
+  const trusting = fakeRepository({
+    features: {
+      "platform-argocd-delivery": true,
+      "argocd-registry-trust": true,
+    },
+  });
+  await bootstrapComponent(
+    trusting,
+    fakeRunner().runner,
+    fakeComponent({ name: "argocd" }),
+    false,
+  );
+  expect(order).toEqual([
+    "reconcile:argocd",
+    "chart-credential",
+    "argocd-registry-trust",
+  ]);
+  expect(ensureArgocdRegistryTrust).toHaveBeenCalledWith(
+    trusting,
+    expect.anything(),
+  );
+});
+
+test("with argocd-registry-trust off, the Argo CD step makes no registry trust call", async () => {
+  const untrusting = fakeRepository({
+    features: {
+      "platform-argocd-delivery": true,
+      "argocd-registry-trust": false,
+    },
+  });
+  await bootstrapComponent(
+    untrusting,
+    fakeRunner().runner,
+    fakeComponent({ name: "argocd" }),
+    false,
+  );
+  expect(order).toEqual(["reconcile:argocd", "chart-credential"]);
+  expect(ensureArgocdRegistryTrust).not.toHaveBeenCalled();
+});
+
 test("the portal Secrets are streamed right after the Keycloak operator creates its namespace", async () => {
   expect(await steps("keycloak-operator")).toEqual([
     "await-apiserver:keycloak-operator",
@@ -138,6 +189,13 @@ test("a metrics-server ClusterRole owned by the k3s add-on stops the release bef
     "owned by the k3s add-on",
   );
   expect(reconcileIfNeeded).not.toHaveBeenCalled();
+});
+
+test("the namespace of the agent runtime service is there before Substrate is installed, which writes the actor template into it", async () => {
+  expect(await steps("kore-agent-substrate")).toEqual([
+    "service-namespace",
+    "reconcile:kore-agent-substrate",
+  ]);
 });
 
 test("an ordinary component is reconciled with no secret or trust step", async () => {

@@ -44,6 +44,7 @@ export {
   fetchNewestMainChartLock,
 } from "./chart-lock-fetch.js";
 export type { MainChartLock, NewestMainChartLock } from "./chart-lock-fetch.js";
+export { fetchLocalStartLocks } from "./local-start-locks.js";
 export {
   shadowDigestPullRequest,
   writeDigestPullRequestFile,
@@ -64,7 +65,7 @@ export {
   platformGeneration,
   readAdmissionGate,
 } from "./admission-gate.js";
-export { imageInventoryStatusName } from "./image-inventory.js";
+export { classifyImage, imageInventoryStatusName } from "./image-inventory.js";
 export type { ImageInventory, InventoriedImage } from "./image-inventory.js";
 export { waitForHTTPRoute } from "./readiness-gateway.js";
 export { activationLabel, admissionGate } from "./admission-gate.js";
@@ -76,6 +77,7 @@ export {
   helmUpgradeArgs,
   withAbsoluteChart,
 } from "./helm.js";
+export { helmValuesInput } from "./helm-values-input.js";
 export { capacityWarningPercent } from "./capacity-status.js";
 export { routeHostErrors } from "./route-hosts.js";
 export type { GatewayRef } from "./route-hosts.js";

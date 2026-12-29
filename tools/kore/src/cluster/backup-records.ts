@@ -8,6 +8,8 @@ export const dailyBackupCronJob = "kore-backup-daily";
 
 export const openbaoSnapshotCronJob = "kore-backup-openbao-snapshot";
 
+export const openbaoSnapshotRole = "kore-openbao-snapshot";
+
 export const weeklyRestoreDrillCronJob = "kore-backup-weekly-restore-drill";
 
 export const freshnessNamespace = "kore-backup-freshness";
@@ -33,6 +35,19 @@ export interface FreshnessRecord {
   uploadDigest?: string;
   uploadSizeBytes?: number;
   drillStatus?: DrillStatus;
+}
+
+export function isBackupRecord(value: unknown): value is FreshnessRecord {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const fields = value as Record<string, unknown>;
+  return (
+    typeof fields["database"] === "string" &&
+    typeof fields["manifestDigest"] === "string" &&
+    typeof fields["sizeBytes"] === "number" &&
+    typeof fields["time"] === "string"
+  );
 }
 
 export type RestorableVerdict =

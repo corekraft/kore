@@ -385,6 +385,7 @@ oci_digests() {
 download_digests() {
   local dir
   dir="$(mktemp -d "${TMPDIR:-/tmp}/app-images-digests.XXXXXX")"
+  trap "rm -rf -- $(printf '%q' "$dir")" EXIT
   gh run download "$RUN_ID" --repo "$REPO" --name oci-images --dir "$dir" \
     || fail "run $RUN_URL: gh could not download the artifact oci-images, so no image digest was printed. Fix: $BUILD_ONLY_GUIDE"
   oci_digests "$dir" "$RUN_URL"

@@ -116,7 +116,15 @@
             "mutatingwebhookconfiguration/gatekeeper-mutating-webhook-configuration",
             "validatingwebhookconfiguration/gatekeeper-validating-webhook-configuration"
           ],
-        "values": ["infra/environments/common/values/gatekeeper.yaml"]
+        "values":
+          [
+            "infra/environments/common/values/gatekeeper.yaml",
+            "infra/environments/common/values/gatekeeper-admission-deny.yaml"
+          ],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/gatekeeper-admission-deny.yaml": "application-admission-deny"
+          }
       },
       {
         "name": "policy-controller",
@@ -231,6 +239,7 @@
       },
       {
         "name": "argocd",
+        "displayName": "Delivery (Argo CD)",
         "phase": "core",
         "namespace": "argocd",
         "kind": "helm",
@@ -622,6 +631,44 @@
         "readiness": ["deployment/canary-log-reader"]
       },
       {
+        "name": "kore-signin-test-user",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "kore-signin-test",
+        "kind": "local-chart",
+        "chart": "infra/charts/signin-test-user",
+        "version": "local",
+        "featureFlag": "signin-test-user-proof",
+        "values": ["infra/environments/common/values/signin-test-user.yaml"],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/signin-test-user.yaml": "signin-test-user-proof"
+          },
+        "ownsCRDs": [],
+        "dependencies": ["gatekeeper", "crossplane", "keycloak-provider"],
+        "timeout": "5m",
+        "readiness": ["configmap/signin-check-user"]
+      },
+      {
+        "name": "kore-image-digest-check",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "kore-image-check",
+        "kind": "local-chart",
+        "chart": "infra/charts/image-digest-check",
+        "version": "local",
+        "featureFlag": "image-digest-check",
+        "values": ["infra/environments/common/values/image-digest-check.yaml"],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/image-digest-check.yaml": "image-digest-check"
+          },
+        "ownsCRDs": [],
+        "dependencies": ["opa-authorizer"],
+        "timeout": "3m",
+        "readiness": ["configmap/image-digest-check"]
+      },
+      {
         "name": "kore-agent-sandbox-runtime-classes",
         "phase": "configuration",
         "owner": "argocd",
@@ -706,6 +753,7 @@
       },
       {
         "name": "grafana",
+        "displayName": "Dashboards (Grafana)",
         "phase": "observability",
         "namespace": "observability",
         "kind": "helm",
@@ -787,6 +835,89 @@
         "readiness": ["clusterrole/crossplane-postgresql-composition"]
       },
       {
+        "name": "kore-agent-substrate-pools",
+        "phase": "core",
+        "namespace": "podcertificate-controller-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-pools",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml": "agent-substrate"
+          },
+        "layersFilteredByValuesFlags": true,
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "5m",
+        "readiness": ["configmap/substrate-pools-script"]
+      },
+      {
+        "name": "kore-agent-substrate-signer",
+        "phase": "core",
+        "namespace": "podcertificate-controller-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-signer",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml": "agent-substrate"
+          },
+        "layersFilteredByValuesFlags": true,
+        "ownsCRDs": [],
+        "dependencies": ["kore-agent-substrate-pools"],
+        "timeout": "5m",
+        "readiness": ["deployment/podcertificate-controller"]
+      },
+      {
+        "name": "kore-agent-substrate-crds",
+        "phase": "core",
+        "namespace": "ate-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-crds",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": ["sandboxconfigs.ate.dev", "workerpools.ate.dev"],
+        "dependencies": ["kore-agent-substrate-pools"],
+        "timeout": "5m",
+        "readiness": ["crd/workerpools.ate.dev", "crd/sandboxconfigs.ate.dev"]
+      },
+      {
+        "name": "kore-agent-substrate",
+        "phase": "core",
+        "namespace": "ate-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate.yaml": "agent-substrate"
+          },
+        "layersFilteredByValuesFlags": true,
+        "ownsCRDs": [],
+        "dependencies":
+          [
+            "kore-agent-substrate-crds",
+            "kore-agent-substrate-signer",
+            "kore-storage"
+          ],
+        "timeout": "5m",
+        "readiness":
+          [
+            "sandboxconfig/gvisor-default",
+            "deployment/ate-api-server",
+            "deployment/ate-controller",
+            "deployment/atenet-router",
+            "deployment/atenet-egress",
+            "daemonset/atelet",
+            "statefulset/ate-golden-store",
+            "statefulset/postgres",
+            "agent-sandbox-workers:deployment/agent-runtime"
+          ]
+      },
+      {
         "name": "kore-crossplane-functions",
         "phase": "core",
         "namespace": "crossplane-system",
@@ -850,6 +981,7 @@
       },
       {
         "name": "kore-platform-keycloak",
+        "displayName": "Identity (Keycloak)",
         "phase": "configuration",
         "namespace": "keycloak",
         "kind": "local-chart",
@@ -914,6 +1046,7 @@
       },
       {
         "name": "kore-platform-backstage",
+        "displayName": "Backstage",
         "phase": "configuration",
         "namespace": "backstage",
         "kind": "local-chart",
@@ -1277,6 +1410,7 @@
       },
       {
         "name": "openbao",
+        "displayName": "Secrets store (OpenBao)",
         "phase": "configuration",
         "namespace": "openbao",
         "kind": "helm",
@@ -1287,11 +1421,18 @@
         "ownsCRDs": [],
         "dependencies": ["kore-storage"],
         "timeout": "10m",
-        "values": ["infra/environments/common/values/openbao.yaml"],
+        "values":
+          [
+            "infra/environments/common/values/openbao.yaml",
+            "infra/environments/common/values/openbao-auth-delegator.yaml"
+          ],
         "valuesFlags":
           {
-            "infra/environments/common/values/openbao-memory-seal.yaml": "openbao"
+            "infra/environments/common/values/openbao-memory-seal.yaml": "openbao",
+            "infra/environments/common/values/openbao-auth-delegator.yaml": "openbao",
+            "infra/environments/nonprod/values/openbao-server-config.yaml": "openbao"
           },
+        "layersFilteredByValuesFlags": true,
         "readiness": ["statefulset/openbao"]
       },
       {
@@ -1352,12 +1493,54 @@
           [
             "clusterimagepolicy.policy.sigstore.dev/kore-platform-images",
             "clusterimagepolicy.policy.sigstore.dev/kore-upstream-images",
-            "clusterimagepolicy.policy.sigstore.dev/kore-template-images"
+            "clusterimagepolicy.policy.sigstore.dev/kore-template-images",
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime",
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime-mirror"
           ],
         "readinessFlags":
           {
-            "clusterimagepolicy.policy.sigstore.dev/kore-template-images": "golden-path-template-admission"
+            "clusterimagepolicy.policy.sigstore.dev/kore-template-images": "golden-path-template-admission",
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime": "agent-runtime-service",
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime-mirror": "agent-runtime-service"
+          },
+        "readinessOffFlags":
+          {
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime-mirror": "local-app-admission"
           }
+      },
+      {
+        "name": "kore-agent-runtime-certificate",
+        "phase": "configuration",
+        "namespace": "agent-runtime--nonprod",
+        "kind": "local-chart",
+        "chart": "infra/charts/agent-runtime-certificate",
+        "version": "local",
+        "featureFlag": "agent-runtime-service",
+        "ownsCRDs": [],
+        "dependencies": ["kore-agent-substrate", "kore-local-tls"],
+        "timeout": "5m",
+        "readiness": ["certificate/agent-runtime-tls"]
+      },
+      {
+        "name": "kore-agent-runtime",
+        "displayName": "Agent runtime",
+        "phase": "configuration",
+        "namespace": "agent-runtime--nonprod",
+        "kind": "local-chart",
+        "chart": "apps/agent-runtime/charts/workload",
+        "version": "local",
+        "featureFlag": "agent-runtime-service",
+        "ownsCRDs": [],
+        "dependencies": [
+          "kore-agent-runtime-certificate",
+          "kore-agent-substrate",
+          "kore-image-policy",
+          "kore-local-tls",
+          "kore-storage"
+        ],
+        "timeout": "5m",
+        "values": ["infra/environments/common/values/agent-runtime.yaml"],
+        "readiness": ["certificate/agent-runtime-tls", "deployment/agent-runtime"]
       },
       {
         "name": "kore-platform-config",

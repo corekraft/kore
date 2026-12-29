@@ -151,6 +151,27 @@ describe("harness cockpit publish --dry-run prints the snapshot of each service 
   });
 });
 
+const NO_SNAPSHOT_NOTICE =
+  "No snapshot is printed; reword that text in the plan, then run the command again.\n";
+
+const REFUSED_SECRETS: [string, string, string[]][] = [
+  [
+    "a private path",
+    "/home/agent/notes",
+    [
+      `refused: $.plans[0].steps[0].title breaks the rule home-path. Remove the file path that starts at a home folder. ${NO_SNAPSHOT_NOTICE}`,
+      `refused: $.plans[0].steps[0].title breaks the rule path-start. Reword a word that starts with /. ${NO_SNAPSHOT_NOTICE}`,
+    ],
+  ],
+  [
+    "key material",
+    "-----BEGIN OPENSSH PRIVATE KEY-----",
+    [
+      `refused: $.plans[0].steps[0].title breaks the rule token-fragment. Remove the token prefix or the key header. ${NO_SNAPSHOT_NOTICE}`,
+    ],
+  ],
+];
+
 describe("harness cockpit publish --dry-run refuses to print what the redaction check or the contract refuses", () => {
   it("exits 1, prints no snapshot and names the path when a plan holds a token", async () => {
     const { found } = publishWith({
@@ -163,16 +184,13 @@ describe("harness cockpit publish --dry-run refuses to print what the redaction 
     expect({ code, out: found.out(), err: found.err() }).toEqual({
       code: 1,
       out: "",
-      err: "refused: $.plans[0].steps[0].title holds a token, a key or a private path. No snapshot is printed; remove it from the plan and run the command again.\n",
+      err: "refused: $.plans[0].steps[0].title breaks the rule token-fragment. Remove the token prefix or the key header. No snapshot is printed; reword that text in the plan, then run the command again.\n",
     });
   });
 
-  it.each([
-    ["a private path", "/home/agent/notes"],
-    ["key material", "-----BEGIN OPENSSH PRIVATE KEY-----"],
-  ])(
-    "exits 1, prints no snapshot and names the path when a plan holds %s",
-    async (_label, secret) => {
+  it.each(REFUSED_SECRETS)(
+    "exits 1, prints no snapshot and names each broken rule when a plan holds %s",
+    async (_label, secret, lines) => {
       const { found } = publishWith({
         [CATALOG_PATH]: "undercurrent 24-undercurrent-cockpit.md\n",
         [PLAN_PATH]: PLAN.replace("Add the probe", secret),
@@ -183,7 +201,7 @@ describe("harness cockpit publish --dry-run refuses to print what the redaction 
       expect({ code, out: found.out(), err: found.err() }).toEqual({
         code: 1,
         out: "",
-        err: "refused: $.plans[0].steps[0].title holds a token, a key or a private path. No snapshot is printed; remove it from the plan and run the command again.\n",
+        err: lines.join(""),
       });
     },
   );
@@ -191,7 +209,10 @@ describe("harness cockpit publish --dry-run refuses to print what the redaction 
   it("exits 1, prints no snapshot and names the field when a title is over 80 characters", async () => {
     const { found } = publishWith({
       [CATALOG_PATH]: "undercurrent 24-undercurrent-cockpit.md\n",
-      [PLAN_PATH]: PLAN.replace("Step 0: Add the probe", "x".repeat(81)),
+      [PLAN_PATH]: PLAN.replace(
+        "Step 0: Add the probe",
+        `${"word ".repeat(16)}x`,
+      ),
     });
 
     const code = await cockpitCommands["publish"]!.run(found.context);

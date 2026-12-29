@@ -2,28 +2,45 @@ import type { FileSystem } from "../runtime/index.js";
 import { PlanBlockError, type PlanBlockInput } from "./plan-block.js";
 import type { UptimeCheck } from "./uptime-tiles.js";
 import { readPlanCatalog, serviceNamesOf } from "./plan-catalog.js";
-import { postSnapshotOf, requestOidcTokenOf, type Fetch } from "./ingest.js";
-import { sizeLinesOf } from "./post-size.js";
-import type { MandateRow } from "./mandates.js";
 import {
+  ingestUrlOf,
+  postSnapshotOf,
+  requestOidcTokenOf,
+  type Fetch,
+} from "./ingest.js";
+import { sizeLinesOf } from "./post-size.js";
+import {
+  commitLineOf,
+  platformServicesOf,
+  type PlatformSource,
+} from "./platform-services.js";
+import {
+  brokenRuleLinesOf,
   buildSnapshot,
   SnapshotRefusal,
   type CockpitSnapshot,
+  type SnapshotInput,
 } from "./snapshot-builder.js";
 
 export type PlanInput = PlanBlockInput;
 
 export type Outcome =
   | { ok: true; stdout: string; stderr?: string[] }
-  | { ok: false; stderr: string[] };
+  | { ok: false; stderr: string[]; maybeDispatched?: true };
 
 const PRINTED_NOTICE =
-  "No snapshot is printed; remove it from the plan and run the command again.";
+  "No snapshot is printed; reword that text in the plan, then run the command again.";
 const POSTED_NOTICE =
-  "Nothing is posted; remove it from the plan and run the command again.";
+  "Nothing is posted; reword that text in the plan, then run the command again.";
 
 type SnapshotRead =
-  { ok: true; snapshot: CockpitSnapshot } | { ok: false; stderr: string[] };
+  | {
+      ok: true;
+      snapshot: CockpitSnapshot;
+      leftOut: string[];
+      serviceCount: number;
+    }
+  | { ok: false; stderr: string[] };
 
 type PlanRead =
   { ok: true; plans: PlanInput[] } | { ok: false; stderr: string[] };
@@ -68,27 +85,43 @@ interface SnapshotOptions {
   observedAt: string;
   notice: string;
   uptime: UptimeCheck | undefined;
-  mandates: MandateRow[] | undefined;
+  mandates: SnapshotInput["mandates"];
+  platform: PlatformSource | undefined;
 }
 
 async function snapshotOf(options: SnapshotOptions): Promise<SnapshotRead> {
-  const { fs, root, observedAt, notice, uptime, mandates } = options;
+  const { fs, root, observedAt, notice, uptime, mandates, platform } = options;
   const read = await readPlans(fs, root);
   if (!read.ok) {
     return read;
   }
+  const leftOut: string[] = [];
+  const platformRead = await platformServicesOf(platform, root);
+  if (!platformRead.ok && platformRead.notice !== undefined) {
+    leftOut.push(`${platformRead.notice}\n`);
+  }
   try {
+    const platformLine = platformRead.ok
+      ? commitLineOf(platformRead.commit, observedAt)
+      : undefined;
+    const snapshot = buildSnapshot({
+      observedAt,
+      plans: read.plans,
+      uptime:
+        uptime === undefined
+          ? undefined
+          : { environment: uptime.environment, field: uptime.field },
+      mandates,
+      platformServices: platformRead.ok ? platformRead.services : undefined,
+      platformLine,
+      onLeftOut: (line) => leftOut.push(line),
+    });
+    const commitLineCount = platformLine === undefined ? 0 : 1;
     return {
       ok: true,
-      snapshot: buildSnapshot({
-        observedAt,
-        plans: read.plans,
-        uptime:
-          uptime === undefined
-            ? undefined
-            : { environment: uptime.environment, field: uptime.field },
-        mandates,
-      }),
+      leftOut,
+      snapshot,
+      serviceCount: snapshot.services.length - commitLineCount,
     };
   } catch (error) {
     if (error instanceof PlanBlockError) {
@@ -105,10 +138,12 @@ function refusalLines(refusal: SnapshotRefusal, notice: string): string[] {
   if (refusal.secretPaths.length === 0) {
     return refusal.schemaProblems.map((problem) => `${problem}\n`);
   }
-  return refusal.secretPaths.map(
-    (path) =>
-      `refused: ${path} holds a token, a key or a private path. ${notice}\n`,
-  );
+  return brokenRuleLinesOf(refusal.brokenRules, notice);
+}
+
+export interface SnapshotExtras {
+  mandates?: SnapshotInput["mandates"];
+  platform?: PlatformSource | undefined;
 }
 
 export async function dryRunOf(
@@ -116,7 +151,7 @@ export async function dryRunOf(
   root: string,
   observedAt: string,
   uptime?: UptimeCheck,
-  mandates?: MandateRow[],
+  extras: SnapshotExtras = {},
 ): Promise<Outcome> {
   const read = await snapshotOf({
     fs,
@@ -124,12 +159,13 @@ export async function dryRunOf(
     observedAt,
     notice: PRINTED_NOTICE,
     uptime,
-    mandates,
+    mandates: extras.mandates,
+    platform: extras.platform,
   });
   if (!read.ok) {
     return read;
   }
-  const notice = problemLinesOf(uptime);
+  const notice = [...read.leftOut, ...problemLinesOf(uptime)];
   const stdout = `${JSON.stringify(read.snapshot, null, 2)}\n`;
   return notice.length > 0
     ? { ok: true, stdout, stderr: notice }
@@ -147,7 +183,8 @@ export interface PublishInput {
   env: Readonly<Record<string, string | undefined>>;
   fetch: Fetch;
   uptime?: UptimeCheck | undefined;
-  mandates?: MandateRow[] | undefined;
+  mandates?: SnapshotInput["mandates"];
+  platform?: PlatformSource | undefined;
 }
 
 export async function publishOf(
@@ -161,7 +198,8 @@ export async function publishOf(
 }
 
 export async function publishInputOf(input: PublishInput): Promise<Outcome> {
-  const { fs, root, observedAt, env, fetch, uptime, mandates } = input;
+  const { fs, root, observedAt, env, fetch, uptime, mandates, platform } =
+    input;
   const read = await snapshotOf({
     fs,
     root,
@@ -169,11 +207,12 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
     notice: POSTED_NOTICE,
     uptime,
     mandates,
+    platform,
   });
   if (!read.ok) {
     return read;
   }
-  const { snapshot } = read;
+  const { snapshot, leftOut, serviceCount } = read;
   if (snapshot.plans.length === 0) {
     return {
       ok: false,
@@ -192,15 +231,11 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
       ),
     };
   }
-  const url = env.COCKPIT_INGEST_URL;
-  if (!url) {
-    return {
-      ok: false,
-      stderr: [
-        "COCKPIT_INGEST_URL is not set. Set it to the Undercurrent ingest address, then run the command again.\n",
-      ],
-    };
+  const address = ingestUrlOf(env);
+  if (!address.ok) {
+    return { ok: false, stderr: [`${address.problem}\n`] };
   }
+  const url = address.url;
   const token = await requestOidcTokenOf(env, fetch);
   if (!token.ok) {
     return { ok: false, stderr: [`${token.problem}\n`] };
@@ -215,10 +250,9 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
   if (!posted.ok) {
     return { ok: false, stderr: [`${posted.problem}\n`] };
   }
-  const count = snapshot.services.length;
   return {
     ok: true,
-    stdout: `Posted the snapshot of ${count} service${count === 1 ? "" : "s"} to Undercurrent (status ${posted.status}).\n`,
-    stderr: [...sizeLinesOf(body), ...problemLinesOf(uptime)],
+    stdout: `Posted the snapshot of ${serviceCount} service${serviceCount === 1 ? "" : "s"} to Undercurrent (status ${posted.status}).\n`,
+    stderr: [...leftOut, ...sizeLinesOf(body), ...problemLinesOf(uptime)],
   };
 }

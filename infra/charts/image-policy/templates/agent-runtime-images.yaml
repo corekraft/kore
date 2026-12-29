@@ -1,0 +1,59 @@
+{{- if and (index (.Values.features | default dict) "agent-runtime-service") (not (index (.Values.features | default dict) "local-app-admission")) }}
+{{- $signers := .Values.trust.agentRuntimeMirrorSubjects }}
+{{- if not $signers }}
+{{- fail "trust.agentRuntimeMirrorSubjects must name the app image workflow that signed the agent-runtime service image while the flag agent-runtime-service is on. Set it in the values overlay of kore-image-policy, or turn the flag off." }}
+{{- end }}
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: kore-app-agent-runtime
+  labels: {app.kubernetes.io/managed-by: Helm}
+spec:
+  mode: enforce
+  images:
+    - glob: "ghcr.io/corekraft/agent-runtime/**"
+  authorities:
+    - name: app-image-workflow
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          {{- range required "trust.appSubjects must name the app image workflow while the flag agent-runtime-service is on. Set it in the values overlay of kore-image-policy, or turn the flag off." .Values.trust.appSubjects }}
+          - issuer: {{ $.Values.trust.issuer | quote }}
+            subject: {{ . | quote }}
+          {{- end }}
+      ctlog:
+        url: https://rekor.sigstore.dev
+      {{- with .Values.trust.signaturePullSecret }}
+      source:
+        - signaturePullSecrets:
+            - name: {{ . | quote }}
+      {{- end }}
+---
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: kore-app-agent-runtime-mirror
+  labels: {app.kubernetes.io/managed-by: Helm}
+spec:
+  mode: enforce
+  images:
+    - glob: {{ printf "%s/agent-runtime-service@**" (required "platform.mirror.repository is required while the flag agent-runtime-service is on; kore passes it from environment.platformMirror." .Values.platform.mirror.repository) | quote }}
+    - glob: {{ printf "%s/agent-runtime-service:**" .Values.platform.mirror.repository | quote }}
+  authorities:
+    - name: app-image-workflow
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          {{- range $signers }}
+          - issuer: {{ $.Values.trust.issuer | quote }}
+            subject: {{ . | quote }}
+          {{- end }}
+      ctlog:
+        url: https://rekor.sigstore.dev
+      source:
+        - oci: "ghcr.io/corekraft/agent-runtime/service"
+          {{- with .Values.trust.signaturePullSecret }}
+          signaturePullSecrets:
+            - name: {{ . | quote }}
+          {{- end }}
+{{- end }}

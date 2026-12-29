@@ -1,10 +1,15 @@
 package dev.kore.lanes.github
 
 class FakeGitHubPort : GitHubPort {
-    private class Held(var view: IssueView, val parent: Int?)
+    private class Held(var view: IssueView, val parent: Int?, val title: String)
+
+    private class HeldPullRequest(val number: Int, val title: String, val linkedIssues: List<Int>)
 
     private val held = mutableMapOf<Int, Held>()
+    private val heldPullRequests = mutableListOf<HeldPullRequest>()
     private val recorded = mutableListOf<GitHubCall>()
+    private var refuseOpenPullRequests = false
+    private var refuseIssueCode: String? = null
 
     val calls: List<GitHubCall>
         get() = recorded.toList()
@@ -17,12 +22,64 @@ class FakeGitHubPort : GitHubPort {
         subIssueCount: Int = 0,
         openBlockers: List<Int> = emptyList(),
         parent: Int? = null,
+        title: String = "Issue $number",
     ) {
-        held[number] = Held(IssueView(number, state, labels, assignees, subIssueCount, openBlockers), parent)
+        held[number] = Held(IssueView(number, state, labels, assignees, subIssueCount, openBlockers), parent, title)
     }
 
-    override fun issue(number: Int): GitHubResult<IssueView> =
-        held[number]?.let { GitHubResult.Done(it.view) } ?: notHeld(number)
+    fun holdPullRequest(number: Int, title: String, linkedIssues: List<Int>) {
+        heldPullRequests += HeldPullRequest(number, title, linkedIssues)
+    }
+
+    fun refuseOpenPullRequests() {
+        refuseOpenPullRequests = true
+    }
+
+    fun refuseIssue(code: String) {
+        refuseIssueCode = code
+    }
+
+    fun reset() {
+        held.clear()
+        refuseIssueCode = null
+    }
+
+    override fun openPullRequests(): GitHubResult<List<PullRequestView>> {
+        if (refuseOpenPullRequests) {
+            return GitHubResult.Refused(
+                code = "pull-requests-refused",
+                message = "The test called refuseOpenPullRequests. Remove that call to read the pull requests.",
+            )
+        }
+        return GitHubResult.Done(
+            heldPullRequests.map { pullRequest ->
+                PullRequestView(
+                    number = pullRequest.number,
+                    title = pullRequest.title,
+                    link = "https://github.com/corekraft/kore/pull/${pullRequest.number}",
+                    issues = pullRequest.linkedIssues.mapNotNull { linkedIssue(it) },
+                )
+            },
+        )
+    }
+
+    private fun linkedIssue(number: Int): LinkedIssue? =
+        held[number]?.let { LinkedIssue(number, it.title, "https://github.com/corekraft/kore/issues/$number", it.view.labels) }
+
+    override fun issue(number: Int): GitHubResult<IssueView> {
+        refuseIssueCode?.let { code ->
+            return GitHubResult.Refused(
+                code = code,
+                message = "The test called refuseIssue($code). Remove that call to read the issue.",
+            )
+        }
+        return held[number]?.let { entry ->
+            val filteredBlockers = entry.view.openBlockers.filter { blocker ->
+                held[blocker]?.view?.state != IssueState.CLOSED
+            }
+            GitHubResult.Done(entry.view.copy(openBlockers = filteredBlockers))
+        } ?: notHeld(number)
+    }
 
     override fun parent(number: Int): GitHubResult<Int?> =
         held[number]?.let { GitHubResult.Done(it.parent) } ?: notHeld(number)
@@ -44,6 +101,17 @@ class FakeGitHubPort : GitHubPort {
 
     override fun closePullRequest(number: Int): GitHubResult<Unit> =
         write(number) { recorded += GitHubCall.ClosePullRequest(number) }
+
+    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> {
+        val productLabel = "product-$productSlug"
+        val leaves = held.values
+            .filter { it.view.state == IssueState.OPEN }
+            .filter { productLabel in it.view.labels }
+            .filter { it.view.subIssueCount == 0 }
+            .map { it.view.number }
+            .sorted()
+        return GitHubResult.Done(leaves)
+    }
 
     private inline fun write(number: Int, change: (Held) -> Unit): GitHubResult<Unit> {
         val entry = held[number] ?: return notHeld(number)

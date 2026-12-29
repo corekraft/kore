@@ -349,8 +349,25 @@ function ruleOf(selector: string): string {
 }
 
 function valueOf(block: string, name: string): string | undefined {
-  return new RegExp(`(?:^|[\\s{;])${name}: ([^;]+);`).exec(block)?.[1];
+  const label = `${name}: `;
+  for (let at = block.indexOf(label); at >= 0; at = block.indexOf(label, at + 1)) {
+    const start = at + label.length;
+    const end = block.indexOf(';', start);
+    if (end < 0) return undefined;
+    const opensDeclaration = at === 0 || /[\s{;]/.test(block.charAt(at - 1));
+    if (opensDeclaration && end > start) return block.slice(start, end);
+  }
+  return undefined;
 }
+
+test('reads a value only from a declaration with exactly that name', () => {
+  expect(valueOf('{ color: red; }', 'color')).toBe('red');
+  expect(valueOf('border-color: blue; color: red;', 'color')).toBe('red');
+  expect(valueOf('border-color: blue;', 'color')).toBeUndefined();
+  expect(valueOf('color:red;', 'color')).toBeUndefined();
+  expect(valueOf('color: ;', 'color')).toBeUndefined();
+  expect(valueOf('color: red', 'color')).toBeUndefined();
+});
 
 const LIGHT_THEME = ruleOf(':root:has(.cockpit-screen)');
 const DARK_THEME = CSS.slice(CSS.indexOf('@media (prefers-color-scheme: dark)'), CSS.indexOf('body:has(.cockpit-screen)'));

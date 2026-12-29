@@ -2,7 +2,7 @@
 status: accepted
 summary: No merge lands while a push run of the check workflow on main has failed and no clear answers it; a later green push run clears nothing.
 date: 2026-12-12
-last-verified: 2026-12-12
+last-verified: 2026-12-24
 ---
 
 # ADR 0267: A merge waits while main is red, and only a rerun or a repair pull request clears the red state
@@ -58,3 +58,9 @@ Three paths land a pull request, and each one runs `runMerge` in [judge-merge-co
 The first live read of the gate, after [the gate refusing a merge while a push run of main is red](https://github.com/corekraft/kore/pull/5109) had merged, showed two wrong reasons for red. A first attempt that was still running held every merge that followed it. Five failed push runs of that day stayed red with no clear, because their fixes landed without a `Repairs:` line. The ticket [The red-main gate counts a running first attempt as red and has no way to clear old failed runs](https://github.com/corekraft/kore/issues/5189) records both.
 
 This refinement changes item 1, so that only a rerun that is still running is red while it runs. It builds clear C in item 2, so that a passed full run dispatched on main, at or after a failed commit, clears the failed run. The owner clear, clear D, is still not built.
+
+## Refinement, 2026-12-24: queue merge lands through `landMerge`
+
+`harness queue merge` now lands each pull request through `landMerge`, and no longer through `mergeCommand.run`. `landMerge` calls `runMerge`, so `runMerge` stays the one place that all three paths call.
+
+Refined by [The judge commands and queue merge check the role of their session](0402-the-judge-commands-and-queue-merge-check-the-role-of-their-session.md). It adds a role check in `runMerge`, before the squash or the release merge.

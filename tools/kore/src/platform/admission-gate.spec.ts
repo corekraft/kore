@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled, isLocalProvider } from "../config/index.js";
 import { declaredGateParameters } from "./admission-gate-schema.js";
 import {
+  applicationAdmissionDenyFlag,
   admissionGate,
   admissionGateResource,
   admissionGateStatus,
@@ -38,7 +39,10 @@ const absent = commandFailure(
 
 beforeEach(() => {
   vi.mocked(isLocalProvider).mockReturnValue(false);
-  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) =>
+      flag !== "database-backups" && flag !== applicationAdmissionDenyFlag,
+  );
   vi.mocked(declaredGateParameters).mockResolvedValue(undefined);
 });
 
@@ -85,6 +89,58 @@ test("the gate is dryrun, matches the application kinds, and lists every platfor
     "kube-system",
     "registry-ns",
   ]);
+});
+
+test("while database-backups is off, the gate lists the same platform namespaces as main and names no backup namespace", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+
+  const names = admissionGate(repository, "closed").spec.parameters
+    .platformNamespaces;
+
+  expect(JSON.stringify(names)).toBe(
+    JSON.stringify([
+      "kube-node-lease",
+      "kube-public",
+      "kube-system",
+      "registry-ns",
+    ]),
+  );
+});
+
+test("while database-backups is on, the gate also lists the backup job namespace and the freshness namespace", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "database-backups",
+  );
+
+  const names = admissionGate(repository, "closed").spec.parameters
+    .platformNamespaces;
+
+  expect(names).toEqual([
+    "kore-backup",
+    "kore-backup-freshness",
+    "kube-node-lease",
+    "kube-public",
+    "kube-system",
+    "registry-ns",
+  ]);
+});
+
+test("the gate denies application workloads while application-admission-deny is on", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === applicationAdmissionDenyFlag,
+  );
+
+  expect(admissionGate(repository, "closed").spec.enforcementAction).toBe(
+    "deny",
+  );
+});
+
+test("the gate stays dryrun while application-admission-deny is off, the default in every overlay", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+
+  expect(admissionGate(repository, "closed").spec.enforcementAction).toBe(
+    "dryrun",
+  );
 });
 
 test("the gate names the controllers that keep admitted workloads running while it is closed", () => {

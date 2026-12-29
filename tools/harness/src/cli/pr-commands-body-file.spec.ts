@@ -7,7 +7,8 @@ import { renderedDeclaration } from "./pr-open-declaration.js";
 import { gatedBody } from "./pr-open-prepare.js";
 import { fixture, REQUIRED, refusedWith } from "./pr-open-support.js";
 
-vi.mock("../judge/index.js", () => ({
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../judge/index.js")>()),
   UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeError extends Error {},
   NONE: "none",

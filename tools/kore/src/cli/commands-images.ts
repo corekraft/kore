@@ -48,7 +48,7 @@ async function lockCommand(context: CommandContext): Promise<number> {
   const request = {
     service: requiredFlag(parsed, "service", "lock"),
     commit: requiredFlag(parsed, "commit", "lock"),
-    frontend: requiredFlag(parsed, "frontend", "lock"),
+    frontend: stringFlag(parsed, "frontend"),
     bff: requiredFlag(parsed, "bff", "lock"),
     source: requiredFlag(parsed, "source", "lock"),
   };
@@ -124,6 +124,6 @@ export async function imagesCommand(context: CommandContext): Promise<number> {
     return await verifyReleaseCommand(context);
   }
   throw new Error(
-    `images takes the action lock, copy-app or verify-release, not ${context.action ?? "none"}; run kore images lock --environment <name> --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> --source <folder>, kore images copy-app --environment <name> --service <name>, or kore images verify-release <file> --environment <name>`,
+    `images takes the action lock, copy-app or verify-release, not ${context.action ?? "none"}; run kore images lock --environment <name> --service <name> --commit <40 hex> [--frontend sha256:<hex>] --bff sha256:<hex> --source <folder>, kore images copy-app --environment <name> --service <name>, or kore images verify-release <file> --environment <name>`,
   );
 }

@@ -4,7 +4,7 @@ import {
   PAUSED_LABEL,
 } from "./answer-labels.js";
 import type { DecisionBrief } from "./brief.js";
-import { matchedText } from "./matched-text.js";
+import { matchedParts } from "./matched-text.js";
 import { screenedText } from "./money-screen.js";
 import type { DoubtGate, NoDefaultGate } from "./two-way-route.js";
 
@@ -37,7 +37,7 @@ function noDefaultGateOf(
   return on === true
     ? {
         on: !heldByOwner(decision),
-        text: matchedText(decision.body, brief.brief, true),
+        parts: matchedParts(decision.body, brief.brief, true),
         screened: screenedText(decision.body, brief.brief, readAllOptions),
         ...(moneyOnly ? { moneyOnly } : {}),
       }
@@ -54,7 +54,7 @@ function doubtGateOf(
   return on === true
     ? {
         on: !heldByOwner(decision),
-        text: matchedText(decision.body, brief.brief, true),
+        parts: matchedParts(decision.body, brief.brief, true),
         screened: screenedText(decision.body, brief.brief, readAllOptions),
         ...(moneyOnly ? { moneyOnly } : {}),
       }

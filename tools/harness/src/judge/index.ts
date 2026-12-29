@@ -86,12 +86,21 @@ export {
   type ReleasePull,
 } from "./release-gate.js";
 export { RELEASE_BRANCH } from "./release-origin.js";
+export {
+  closingReferencesIn,
+  withoutClosingWords,
+} from "./release-closing-words.js";
 export { releaseProofOn } from "./release-proof-flag.js";
 export {
   UPSTREAM_RULE,
   upstreamGateModeOf,
   type UpstreamMode,
 } from "./upstream-gate.js";
+export {
+  APP_FLAG_RULE,
+  appFlagRefusalModeOf,
+  type AppFlagRefusalMode,
+} from "./feature-gates.js";
 export {
   authorCheck,
   type AuthorCategory,
@@ -102,10 +111,12 @@ export { findingsFrom } from "./review-findings.js";
 export { postReview, type ReviewPosted } from "./review-post.js";
 export { ruleLabels } from "./review-rules.js";
 export { reviewBody } from "./review-verdict.js";
+export { reviewRunLine, type ReviewRunLine } from "./review-run-line.js";
 export { verdictHeads, type VerdictHeadsInput } from "./verdict-carry.js";
 export {
   MAX_REVIEW_RUNS,
   ReviewRun,
+  type BundleCheck,
   type ReviewPorts,
   type ReviewRunResult,
 } from "./review-run.js";
@@ -136,7 +147,20 @@ export {
   type SampledMerge,
   type SampleReview,
 } from "./light-sample-run.js";
-export { hasSentBack, sendBackBody, sentBackAt } from "./send-back.js";
+export {
+  hasSentBack,
+  ignoredSendBackLine,
+  sendBackBody,
+  sentBackAt,
+} from "./send-back.js";
+export {
+  ignoredVerdictLine,
+  trustOf,
+  trustedPrComments,
+  type AuthoredBody,
+  type JudgeTrust,
+} from "./trusted-comments.js";
+export { parsePrComments } from "./pr-comments.js";
 export {
   recordSendBackEvent,
   sendBackLabel,
@@ -224,3 +248,4 @@ export { runQueue, type QueuePorts, type QueueReport } from "./queue-run.js";
 export { mainRedGate, type GateOutcome } from "./main-red-gate.js";
 export { readMainRed, type MainRedRead } from "./main-red-read.js";
 export { fixOf, MAIN_RED_RULE, redSummaryOf, type RedRun } from "./main-red.js";
+export { requireJudge, type JudgeAct } from "./caller.js";

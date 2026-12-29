@@ -62,7 +62,7 @@ beforeEach(() => {
   vi.mocked(absentLedgerCopyCredential).mockResolvedValue(undefined);
   vi.mocked(ledgerCopyCredentials).mockResolvedValue(WRITE);
   vi.mocked(exportRecipients).mockResolvedValue(RECIPIENTS);
-  vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn() });
+  vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn(), list: vi.fn() });
   vi.mocked(s3ObjectAdmin).mockReturnValue({
     list: vi.fn(async () => []),
     remove: vi.fn(),

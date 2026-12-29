@@ -11,6 +11,25 @@ const FLAG = "ingress-agentgateway";
 const BODY =
   "Safety pattern: activation\nDecision: https://github.com/corekraft/kore/issues/4978#issuecomment-7649384978";
 
+const RECORDS = "infra/activations.yaml";
+
+const recordsFile = (): ChangedFile =>
+  ({ path: RECORDS, status: "modified", deleted: false }) as ChangedFile;
+
+const recordsPair = (...environments: string[]) =>
+  ({
+    path: RECORDS,
+    before: { activations: [] },
+    after: {
+      activations: environments.map((environment) => ({
+        flag: FLAG,
+        environment,
+        activatedAt: "2026-12-23T10:00:00.000Z",
+        proof: "0100",
+      })),
+    },
+  }) as NonNullable<ActivationInput["records"]>;
+
 const path = (environment: string) =>
   `infra/environments/${environment}/environment.yaml`;
 
@@ -36,18 +55,24 @@ const outcomesWith = (text: string) => {
   return { list: vi.fn(async () => [record]), source: vi.fn(async () => text) };
 };
 
-const input = (overrides: Partial<ActivationInput> = {}): ActivationInput => ({
-  files: [file("prod")],
-  body: BODY,
-  overlays: [pair("prod", true)],
-  requires: vi.fn(async () => []),
-  outcomes: outcomesWith(greenNonprodRun("kore-nonprod")),
-  clearance: vi.fn(async () => false),
-  nonprodAccepted: vi.fn(async () => true),
-  stop: vi.fn(async () => undefined),
-  comment: vi.fn(async () => "a decision"),
-  ...overrides,
-});
+const input = (overrides: Partial<ActivationInput> = {}): ActivationInput => {
+  const overlays = overrides.overlays ?? [pair("prod", true)];
+  return {
+    files: [file("prod"), recordsFile()],
+    body: BODY,
+    overlays,
+    environments: async () =>
+      overlays.map(({ environment }) => ({ environment })),
+    records: recordsPair("prod"),
+    requires: vi.fn(async () => []),
+    outcomes: outcomesWith(greenNonprodRun("kore-nonprod")),
+    clearance: vi.fn(async () => false),
+    nonprodAccepted: vi.fn(async () => true),
+    stop: vi.fn(async () => undefined),
+    comment: vi.fn(async () => "a decision"),
+    ...overrides,
+  };
+};
 
 describe("activationCheck refuses a flip in prod from a green run on nonprod while nonprod-clears-prod is off", () => {
   it("refuses with only the refusal it gives without the nonprod clearance", async () => {
@@ -72,18 +97,18 @@ describe("activationCheck accepts a flip in prod from a green run on nonprod", (
     ]);
   });
 
-  it("passes one pull request that flips nonprod and prod together", async () => {
+  it("refuses one pull request that flips nonprod and prod together, since a production activation holds one turn-on", async () => {
     const result = await activationCheck(
       input({
-        files: [file("nonprod"), file("prod")],
+        files: [file("nonprod"), file("prod"), recordsFile()],
         overlays: [pair("nonprod", false), pair("prod", true)],
+        records: recordsPair("prod"),
         outcomes: outcomesWith(greenNonprodRun("nonprod")),
       }),
     );
-    expect(result.refusals).toEqual([]);
-    expect(result.flips.map((flip) => flip.environment)).toEqual([
-      "nonprod",
-      "prod",
-    ]);
+    expect(result.flips).toEqual([]);
+    expect(result.refusals.join(" ")).toContain(
+      "a production activation holds one turn-on; this PR turns on 2",
+    );
   });
 });

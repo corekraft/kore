@@ -6,8 +6,8 @@ import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { decisionRoute } from "./two-way-route.js";
 
 vi.mock("./brief.js", () => ({ parseBrief: vi.fn() }));
-vi.mock("./matched-text.js", () => ({ matchedText: vi.fn(() => "text") }));
-vi.mock("./matcher.js", () => ({ matchedBy: vi.fn(() => undefined) }));
+vi.mock("./matched-text.js", () => ({ matchedParts: vi.fn(() => "text") }));
+vi.mock("./matcher.js", () => ({ matchedByParts: vi.fn(() => undefined) }));
 vi.mock("./markers.js", () => ({
   briefDigest: vi.fn(),
   parseVerdict: vi.fn(),

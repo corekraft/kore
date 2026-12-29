@@ -2,7 +2,7 @@ import { IdeaRepository } from "../idea/index.js";
 import type { Clock, FileSystem } from "../runtime/index.js";
 import { UNRECORDED_WINDOWS, type ProofSources } from "./app-windows.js";
 import { auditProof } from "./audit-proof.js";
-import { measuringRule } from "./measurement.js";
+import { proofMeasuringRule } from "./measurement.js";
 import { proofEnvironments } from "./proof-names-switch.js";
 import { readOverlays } from "./read-overlays.js";
 
@@ -34,7 +34,7 @@ export async function proofAudit(
 ): Promise<ProofAudit> {
   const repo = new IdeaRepository(fs, clock, base);
   const audit: ProofAudit = { unproven: [], waived: [], measuring: [] };
-  const measures = await measuringRule(fs, base);
+  const measures = await proofMeasuringRule(fs, base);
   const overlays = await readOverlays(fs, base);
   const platform = new Set(overlays.flatMap((o) => Object.keys(o.features)));
   const sources: ProofSources = {

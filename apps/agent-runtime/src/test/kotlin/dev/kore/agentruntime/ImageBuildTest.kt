@@ -16,19 +16,23 @@ class ImageBuildTest {
     }
 
     @Test
-    fun `the service declares one public image named service that Jib builds from the app folder`() {
-        val image = images().single()
+    fun `the app declares two public images, the service that Jib builds and the agent sandbox from its Dockerfile`() {
+        val declared =
+            JsonMapper.builder().build().readTree(
+                """
+                [
+                  {"name": "service", "builder": "jib", "context": ".", "visibility": "public", "carriesPlan": false},
+                  {"name": "agent-sandbox", "context": "image", "dockerfile": "image/Dockerfile", "visibility": "public", "carriesPlan": false}
+                ]
+                """,
+            )
 
-        assertEquals("service", image.path("name").asString())
-        assertEquals("jib", image.path("builder").asString())
-        assertEquals(".", image.path("context").asString())
-        assertEquals("public", image.path("visibility").asString())
-        assertEquals(false, image.path("carriesPlan").asBoolean(true))
+        assertEquals(declared.values().toList(), images())
     }
 
     @Test
-    fun `the context of the image holds an executable gradlew, its wrapper and the build file`() {
-        val context = Path.of(images().single().path("context").asString())
+    fun `the context of the service image holds an executable gradlew, its wrapper and the build file`() {
+        val context = Path.of(images().single { it.path("name").asString() == "service" }.path("context").asString())
 
         assertTrue(Files.isExecutable(context.resolve("gradlew")), "Add an executable gradlew to apps/agent-runtime.")
         listOf("build.gradle.kts", "gradle/wrapper/gradle-wrapper.jar", "gradle/wrapper/gradle-wrapper.properties")

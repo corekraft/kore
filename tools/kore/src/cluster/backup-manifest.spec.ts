@@ -79,3 +79,31 @@ test("text that is not a complete backup manifest is refused, so nothing is decr
     );
   }
 });
+
+test("a manifest with no compression field is a plain backup, as every backup written so far is", () => {
+  const manifest = parseBackupManifest(
+    JSON.stringify(buildBackupManifest(input)),
+    "vps/pg-main/backup.json",
+  );
+  expect(manifest.compression).toBeUndefined();
+});
+
+test("a manifest that names gzip parses with compression gzip", () => {
+  const text = JSON.stringify({
+    ...buildBackupManifest(input),
+    compression: "gzip",
+  });
+  expect(parseBackupManifest(text, "vps/pg-main/backup.json").compression).toBe(
+    "gzip",
+  );
+});
+
+test("a manifest that names a compression this tool cannot read is refused, and the error names that value", () => {
+  const text = JSON.stringify({
+    ...buildBackupManifest(input),
+    compression: "zstd",
+  });
+  expect(() => parseBackupManifest(text, "vps/pg-main/backup.json")).toThrow(
+    /compression "zstd" that this tool cannot read.*nothing was decrypted/,
+  );
+});

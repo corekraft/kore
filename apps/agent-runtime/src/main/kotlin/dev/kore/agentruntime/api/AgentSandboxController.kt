@@ -1,15 +1,44 @@
 package dev.kore.agentruntime.api
 
+import com.fasterxml.jackson.annotation.JsonInclude
+import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
+import dev.kore.agentruntime.consent.ConsentOff
+import dev.kore.agentruntime.consent.ConsentWork
+import dev.kore.agentruntime.consent.NotAClient
+import dev.kore.agentruntime.consent.StateReadsOnlyByClient
+import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.SUBSTRATE
+import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.flags.TICKET_WORK_LANES
+import dev.kore.agentruntime.flags.TICKET_WORK_PATHS
+import dev.kore.agentruntime.flags.START_WITH_WORK
+import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
+import dev.kore.agentruntime.sandbox.SandboxFiles
+import dev.kore.agentruntime.sandbox.StartFileRefused
+import dev.kore.agentruntime.work.SandboxRefusesWork
+import dev.kore.agentruntime.work.TicketSources
+import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
+import dev.kore.agentruntime.sandbox.EndedSandbox
+import dev.kore.agentruntime.sandbox.Notice
+import dev.kore.agentruntime.sandbox.RunCall
+import dev.kore.agentruntime.sandbox.RunState
+import dev.kore.agentruntime.sandbox.RunStatus
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
+import dev.kore.agentruntime.work.WorkNotStarted
 import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import java.time.Instant
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -32,22 +61,92 @@ data class StartRequest(
     val services: List<String?> = emptyList(),
     val preset: String? = null,
     val shape: WorkloadShape? = null,
+    val signIn: Boolean = false,
+    val work: Map<String, Any?>? = null,
 )
 
-data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
+data class SandboxList(
+    val suborg: String,
+    val sandboxes: List<SandboxView>,
+    val notices: List<Notice>,
+    val ended: List<EndedSandbox>,
+    val archiveNote: String? = null,
+)
+
+data class MarkedSandbox(val id: String, val signIn: Boolean, val state: SandboxState)
+
+data class EndedMark(val id: String, val signedOut: Boolean, val endedAt: Instant)
+
+data class OwnerNotices(
+    val suborg: String,
+    val sandboxes: List<MarkedSandbox>,
+    val notices: List<Notice>,
+    val ended: List<EndedMark>,
+)
 
 data class CommandRequest(val command: String)
 
-data class SandboxRunState(val id: String, val runState: String)
+data class SandboxRunState(val id: String, val runState: RunState, val runVersion: Long)
+
+data class WorkAnswer(
+    val ticket: Int,
+    val state: String,
+    val code: String?,
+    val digest: String?,
+    @JsonInclude(JsonInclude.Include.NON_NULL) val path: String? = null,
+)
+
+data class RunCallRequest(val requestId: String? = null, val runVersion: Long? = null)
+
+private class NamedClient(val consent: ConsentWork, val client: Caller)
+
+class PersonNotAllowed : RuntimeException(
+    "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
+        "Send each other call with the token of an agent client.",
+)
+
+class PersonRefused(reason: String) : RuntimeException(reason)
 
 class NotTheHolder(id: String) :
     RuntimeException(
-        "Only the holder of the agent sandbox $id runs commands in it. " +
-            "Ask the holder to run the command, or start an agent sandbox that you hold.",
+        "Only the holder of the agent sandbox $id runs commands and opens terminals in it. " +
+            "Ask the holder, or start an agent sandbox that you hold.",
     )
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
+private const val MISSING_REQUEST_ID = "The field requestId is missing or empty. Send a new requestId for each call, such as a UUID."
+private const val SOCKET_KEY_HEADER = "Sec-WebSocket-Key"
+private const val FLAG_OFF =
+    "blocked: a marked agent sandbox would keep its records unfiltered, because an archive or results adapter is set " +
+        "and the flag agent-runtime.credential-filter is off for this suborg. " +
+        "Ask the owner of agent-runtime to turn the flag on, then send the start again."
+private const val NO_FILTER =
+    "blocked: a marked agent sandbox would keep its records unmasked, because an archive or results adapter is set " +
+        "and this service has no credential filter. No flag opens this start. " +
+        "Ask the owner of agent-runtime to change the service, then send the start again."
+private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
+private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
+private val SHA256 = Regex("[0-9a-f]{64}")
+
+private fun HttpServletRequest.lists(header: String, token: String) =
+    getHeaders(header).asSequence().flatMap { it.split(',') }.any { it.trim().equals(token, ignoreCase = true) }
+
+private fun requireWebSocket(request: HttpServletRequest, key: String?): String {
+    val wrong = when {
+        !request.lists("Upgrade", "websocket") -> "Upgrade"
+        !request.lists("Connection", "upgrade") -> "Connection"
+        request.getHeader("Sec-WebSocket-Version") != "13" -> "Sec-WebSocket-Version"
+        key == null || !SOCKET_KEY.matches(key) -> SOCKET_KEY_HEADER
+        else -> return requireNotNull(key)
+    }
+    throw FieldInvalid(
+        wrong,
+        "This path opens a terminal over a websocket, and the header $wrong is missing or wrong. Send a " +
+            "websocket upgrade request: Upgrade: websocket, Connection: Upgrade, Sec-WebSocket-Version: 13 " +
+            "and $SOCKET_KEY_HEADER.",
+    )
+}
 
 @RestController
 @RequestMapping("/api/v1/agent-sandboxes")
@@ -55,6 +154,9 @@ class AgentSandboxController(
     private val service: SandboxService,
     private val callers: CallerResolver,
     private val flags: FlagSource,
+    private val tickets: TicketWork? = null,
+    private val consent: ConsentWork? = null,
+    private val sources: TicketSources? = null,
 ) {
     @GetMapping
     fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
@@ -65,35 +167,68 @@ class AgentSandboxController(
             )
         }
         requireLabelValue("suborg", suborg)
-        return SandboxList(suborg, Visibility.filter(callers.resolve(request), service.list(suborg)))
+        val caller = callers.resolve(request)
+        val notices = service.notices(suborg) { holder, id -> Visibility.canSee(caller, suborg, holder, id) }
+        val ended = service.ended(suborg).filter { Visibility.canSee(caller, suborg, it.holder, it.id) }
+        val sandboxes = Visibility.filter(caller, service.list(suborg))
+        return SandboxList(suborg, sandboxes, notices, ended, service.archiveNote)
+    }
+
+    @GetMapping("/owner-notices")
+    fun ownerNotices(request: HttpServletRequest): OwnerNotices {
+        val suborg = callers.resolve(request).suborg
+        return OwnerNotices(
+            suborg,
+            service.list(suborg).filter { it.signIn }.map { MarkedSandbox(it.id, it.signIn, it.state) },
+            service.notices(suborg),
+            service.ended(suborg).map { EndedMark(it.id, it.signedOut, it.endedAt) },
+        )
     }
 
     @GetMapping("/{id}")
-    fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView {
-        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
-        val caller = callers.resolve(request)
-        return service.get(id) { Visibility.require(caller, it) }
-    }
+    fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView =
+        if (isThePerson(request)) marked(id) else seen(id, request)
 
     @DeleteMapping("/{id}")
     fun stop(@PathVariable id: String, request: HttpServletRequest): SandboxView {
-        get(id, request)
+        seen(id, request)
         return service.stop(id)
     }
 
     @PostMapping("/{id}/suspend")
-    fun suspend(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
-        get(id, request)
-        service.suspend(id)
-        return SandboxRunState(id, "SUSPENDED")
+    fun suspend(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: RunCallRequest?,
+        request: HttpServletRequest,
+    ): SandboxRunState {
+        seen(id, request)
+        val call = body?.toRunCall() ?: run {
+            service.checkSuspend(id)
+            throw FieldInvalid("body", NOT_A_RUN_CALL)
+        }
+        return runStateOf(service.suspend(id, call))
     }
 
     @PostMapping("/{id}/resume")
-    fun resume(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
-        get(id, request)
-        service.resume(id)
-        return SandboxRunState(id, "RUNNING")
+    fun resume(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: RunCallRequest?,
+        request: HttpServletRequest,
+    ): SandboxRunState {
+        seen(id, request)
+        val call = body?.toRunCall() ?: run {
+            service.checkResume(id)
+            throw FieldInvalid("body", NOT_A_RUN_CALL)
+        }
+        return runStateOf(service.resume(id, call))
     }
+
+    private fun runStateOf(status: RunStatus) = SandboxRunState(status.id, status.runState, status.runVersion)
+
+    private fun RunCallRequest.toRunCall(): RunCall = RunCall(
+        requestId?.takeIf { it.isNotBlank() } ?: throw FieldInvalid("requestId", MISSING_REQUEST_ID),
+        runVersion ?: throw FieldInvalid("runVersion", "The field runVersion is missing. Send the runVersion that get gives."),
+    )
 
     @PostMapping("/{id}/commands")
     fun run(
@@ -101,11 +236,274 @@ class AgentSandboxController(
         @RequestBody body: CommandRequest,
         request: HttpServletRequest,
     ): CommandResult {
-        if (get(id, request).holder != callers.resolve(request).id) throw NotTheHolder(id)
+        requireHolder(id, request)
         if (body.command.isBlank()) {
             throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
         }
         return service.runCommand(id, body.command)
+    }
+
+    @GetMapping("/{id}/terminal")
+    fun terminal(
+        @PathVariable id: String,
+        @RequestParam(defaultValue = "main") name: String,
+        @RequestParam(defaultValue = "24") rows: Int,
+        @RequestParam(defaultValue = "80") cols: Int,
+        @RequestHeader(SOCKET_KEY_HEADER, required = false) key: String?,
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
+        val person = isThePerson(request)
+        if (!person) requireHolder(id, request)
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person)
+        val socketKey = requireWebSocket(request, key)
+        if (!TERMINAL_NAME.matches(name)) {
+            throw FieldInvalid(
+                "name",
+                "The query parameter name is not valid. Send a name of 1 to 63 letters, digits, - and _ " +
+                    "that starts with a letter or a digit.",
+            )
+        }
+        val terminal =
+            if (person) {
+                service.openPersonTerminal(id, name, socketKey, rows, cols)
+            } else {
+                service.openTerminal(id, name, socketKey, rows, cols)
+            }
+        runCatching {
+            response.status = HttpServletResponse.SC_SWITCHING_PROTOCOLS
+            response.setHeader("Upgrade", "websocket")
+            response.setHeader("Connection", "Upgrade")
+            response.setHeader("Sec-WebSocket-Accept", terminal.accept)
+            request.upgrade(TerminalUpgrade::class.java).carry(terminal, "terminal $name of the agent sandbox $id")
+        }.onFailure { terminal.close() }.getOrThrow()
+    }
+
+    private fun requireHolder(id: String, request: HttpServletRequest): SandboxView {
+        val caller = callers.resolve(request)
+        val sandbox = visible(id, caller)
+        if (sandbox.holder != caller.id) {
+            service.requireUnmarked(sandbox)
+            throw NotTheHolder(id)
+        }
+        return sandbox
+    }
+
+    @PostMapping("/{id}/work")
+    fun work(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: Map<String, Any?>?,
+        @RequestHeader(REQUEST_KEY_HEADER, required = false) requestKey: String?,
+        request: HttpServletRequest,
+    ): WorkAnswer {
+        namedClient(request)?.let { return giveUnderConsent(it, id, body, requestKey) }
+        if (!isThePerson(request)) {
+            if (consent != null) throw NotAClient()
+            val sandbox = requireHolder(id, request)
+            service.requireUnmarked(sandbox)
+            throw NotMarkedForAPerson(id)
+        }
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        val sandbox = service.get(id, person = true)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
+        val ticket = ticketOf(body)
+        val source = tickets ?: throw WorkOff()
+        service.countAsWork(id)
+        val status = source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg))
+        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
+    }
+
+    @GetMapping("/{id}/work")
+    fun workState(
+        @PathVariable id: String,
+        @RequestParam(required = false) ticket: Int?,
+        request: HttpServletRequest,
+    ): WorkAnswer {
+        val named = namedClient(request) ?: throw StateReadsOnlyByClient(id)
+        requireConsentOn(named.client.suborg)
+        val sandbox = namedSandbox(named.consent, id)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        val source = tickets ?: throw WorkOff()
+        val number = ticket ?: throw FieldInvalid(
+            "ticket",
+            "The query parameter ticket is missing. Call GET /api/v1/agent-sandboxes/<id>/work?ticket=<number>, such as ?ticket=1234.",
+        )
+        named.consent.requireGiven(number, heldBySandbox = source.currentTicket(id) == number)
+        val status = source.state(id, number)
+        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
+    }
+
+    @GetMapping("/{id}/work/result")
+    fun workResult(
+        @PathVariable id: String,
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
+        namedClient(request)?.let { return resultUnderConsent(it, id, response) }
+        if (!isThePerson(request)) {
+            if (consent != null) throw NotAClient()
+            val sandbox = requireHolder(id, request)
+            service.requireUnmarked(sandbox)
+            throw NotMarkedForAPerson(id)
+        }
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        val sandbox = service.get(id, person = true)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
+        val source = tickets ?: throw WorkOff()
+        val result = source.resultBytes(id)
+        response.contentType = "application/json"
+        response.outputStream.write(result)
+        response.outputStream.flush()
+    }
+
+    private fun namedClient(request: HttpServletRequest): NamedClient? {
+        val consent = consent ?: return null
+        if (isThePerson(request)) return null
+        val client = callers.resolve(request)
+        return if (consent.names(client.id)) NamedClient(consent, client) else null
+    }
+
+    private fun giveUnderConsent(
+        named: NamedClient,
+        id: String,
+        body: Map<String, Any?>?,
+        requestKey: String?,
+    ): WorkAnswer {
+        requireConsentOn(named.client.suborg)
+        val ticket = ticketOf(body, extra = setOf("sha256"))
+        val sum = sumOf(body)
+        val key = requestKey ?: throw FieldInvalid(
+            REQUEST_KEY_HEADER,
+            "The header $REQUEST_KEY_HEADER is missing. Send a new key for each new ticket, and the same key to repeat a give.",
+        )
+        val sandbox = namedSandbox(named.consent, id)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
+        val source = tickets ?: throw WorkOff()
+        val status = named.consent.give(key, named.client.id, ticket, sum) { hook, admit ->
+            source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg), admit) {
+                hook()
+                service.countAsWork(id)
+            }
+        }
+        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
+    }
+
+    private fun resultUnderConsent(named: NamedClient, id: String, response: HttpServletResponse) {
+        requireConsentOn(named.client.suborg)
+        val sandbox = namedSandbox(named.consent, id)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        val source = tickets ?: throw WorkOff()
+        named.consent.requireGiven(source.currentTicket(id) ?: throw WorkNotStarted(), heldBySandbox = true)
+        val result = source.resultBytes(id)
+        response.contentType = "application/json"
+        response.outputStream.write(result)
+        response.outputStream.flush()
+    }
+
+    private fun namedSandbox(consent: ConsentWork, id: String): SandboxView {
+        consent.requireRunning()
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        consent.requireSandbox(id)
+        val sandbox = service.get(id, person = true)
+        consent.requireHolder(id, sandbox.holder)
+        return sandbox
+    }
+
+    private fun requireConsentOn(suborg: String) {
+        if (!runCatching { flags.isOn(TICKET_WORK_LANES, suborg) }.getOrDefault(false)) throw ConsentOff()
+    }
+
+    private fun startWithWorkOn(suborg: String): Boolean =
+        runCatching { flags.isOn(START_WITH_WORK, suborg) }.getOrDefault(false)
+
+    private fun filesOf(work: StartWork): SandboxFiles {
+        val source = sources
+            ?: throw FieldInvalid(
+                "work",
+                "The service cannot read tickets, so no agent sandbox starts with work. Send the start without work.",
+            )
+        val ticket = source.read(work.ticket)
+        try {
+            return SandboxFiles("${ticket.title}\n\n${ticket.body}", work.brief, work.state)
+        } catch (refused: StartFileRefused) {
+            throw FieldInvalid(refused.field, refused.message.orEmpty())
+        }
+    }
+
+    @PostMapping("/{id}/work/close")
+    fun closeWork(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: Map<String, Any?>?,
+        request: HttpServletRequest,
+    ): WorkAnswer {
+        val sandbox = requireCloser(id, request)
+        val ticket = ticketOf(body)
+        val status = (tickets ?: throw WorkOff()).close(id, ticket, ticketPathsOn(sandbox.suborg))
+        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest)
+    }
+
+    private fun requireCloser(id: String, request: HttpServletRequest): SandboxView {
+        if (!isThePerson(request)) {
+            val sandbox = requireHolder(id, request)
+            service.requireUnmarked(sandbox)
+            throw NotMarkedForAPerson(id)
+        }
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        val sandbox = service.get(id, person = true)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        if (!ticketRepeatOn(sandbox.suborg)) throw WorkCloseOff()
+        if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
+        return sandbox
+    }
+
+    private fun ticketWorkOn(suborg: String): Boolean =
+        runCatching { flags.isOn(TICKET_WORK, suborg) }.getOrDefault(false)
+
+    private fun ticketPathsOn(suborg: String): Boolean =
+        runCatching { flags.isOn(TICKET_WORK_PATHS, suborg) }.getOrDefault(false)
+
+    private fun ticketRepeatOn(suborg: String): Boolean =
+        runCatching { flags.isOn(TICKET_WORK_REPEAT, suborg) }.getOrDefault(false)
+
+    private fun sumOf(body: Map<String, Any?>?): String {
+        val sum = body?.get("sha256")
+        if (sum !is String || !SHA256.matches(sum)) {
+            throw FieldInvalid(
+                "sha256",
+                "The field sha256 is missing or not a lower-case hexadecimal SHA-256. Send the SHA-256 of the title, one newline " +
+                    "and the body of the ticket, such as {\"ticket\": 1234, \"sha256\": \"<64 lower-case hex characters>\"}.",
+            )
+        }
+        return sum
+    }
+
+    private fun ticketOf(body: Map<String, Any?>?, extra: Set<String> = emptySet()): Int {
+        if (body == null) {
+            throw FieldInvalid("body", "The body is missing. Send a JSON object with the field ticket, such as {\"ticket\": 1234}.")
+        }
+        val allowed = listOf("ticket") + extra
+        body.keys.firstOrNull { it !in allowed }?.let { field ->
+            val examples = mapOf("ticket" to "1234", "sha256" to "\"<64 lower-case hex characters>\"")
+            val fields = if (allowed.size == 1) "field" else "fields"
+            val example = allowed.joinToString(", ") { "\"$it\": ${examples.getValue(it)}" }
+            throw FieldInvalid(
+                field,
+                "The body holds the field $field, which this route does not take. " +
+                    "Send only the $fields ${allowed.joinToString(" and ")}, such as {$example}.",
+            )
+        }
+        val ticket = body["ticket"]
+        if (ticket !is Int || ticket < 1) {
+            throw FieldInvalid(
+                "ticket",
+                "The field ticket is missing or not a positive whole number. Send a whole number from 1 up, " +
+                    "such as {\"ticket\": 1234}.",
+            )
+        }
+        return ticket
     }
 
     @PostMapping
@@ -143,6 +541,16 @@ class AgentSandboxController(
             )
         }
         if (body.holder != caller.id) throw HolderForbidden(body.holder, caller.id)
+        val work = body.work?.let { raw ->
+            if (body.signIn) {
+                throw FieldInvalid(
+                    "work",
+                    "The start takes work only with signIn false. A marked agent sandbox takes its ticket through " +
+                        "POST /{id}/work. Send the start with signIn false, or leave work out.",
+                )
+            }
+            StartWork.of(raw)
+        }
         val result = service.startReporting(
             SandboxRequest(
                 body.suborg,
@@ -155,10 +563,51 @@ class AgentSandboxController(
                 services,
                 body.preset,
                 body.shape,
+                body.signIn,
             ),
-        ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
+            compareFields = { ticketWorkOn(body.suborg) },
+            canSee = { Visibility.canSee(caller, it) },
+            readFiles = { work?.let { filesOf(it) } },
+            requireStartsOn = {
+                if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()
+                if (!service.servesStarts) {
+                    throw StartsOff(
+                        SUBSTRATE,
+                        "The flag $SUBSTRATE was off when the service started, so no agent sandbox starts. " +
+                            "Ask the owner of agent-runtime to turn it on and restart the service.",
+                    )
+                }
+                if (work != null && !startWithWorkOn(body.suborg)) {
+                    throw FieldInvalid(
+                        "work",
+                        "The flag $START_WITH_WORK is off, so a start with work is refused and no agent sandbox starts. " +
+                            "Send the start without work, or ask the owner of agent-runtime to turn the flag on, then send the start again.",
+                    )
+                }
+                if (body.signIn && service.archiveOrResultsSet) {
+                    if (!service.filterWired) throw SandboxActionUnavailable(NO_FILTER)
+                    if (!flags.isOn(CREDENTIAL_FILTER, body.suborg)) throw SandboxActionUnavailable(FLAG_OFF)
+                }
+            },
+        )
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
+    }
+
+    private fun seen(id: String, request: HttpServletRequest): SandboxView =
+        visible(id, callers.resolve(request))
+
+    private fun isThePerson(request: HttpServletRequest): Boolean =
+        callers.isPerson(request).also { if (it) request.nameThePerson() }
+
+    private fun marked(id: String): SandboxView {
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        return service.get(id, person = true).also { if (!it.signIn) throw NotMarkedForAPerson(id) }
+    }
+
+    private fun visible(id: String, caller: Caller): SandboxView {
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
+        return service.get(id) { Visibility.require(caller, it) }
     }
 
     private fun requireLabelValue(field: String, value: String) {

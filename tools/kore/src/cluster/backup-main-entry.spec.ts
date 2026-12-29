@@ -77,9 +77,25 @@ function evidencePath(): string {
 }
 
 function repositoryWithFlag(on: boolean): Repository {
+  const base = fakeRepository({ features: { "database-backups": on } });
   return {
-    ...fakeRepository({ features: { "database-backups": on } }),
+    ...base,
     root,
+    environment: {
+      ...base.environment,
+      backup: {
+        target: {
+          endpoint: "https://s3.example.test",
+          bucket: "kore-backups",
+          region: "auto",
+          pathStyle: true,
+          kind: "off-host",
+          credentials: { secret: "backup-write" },
+        },
+        retention: { daily: 14 },
+        schedule: "03:30",
+      },
+    },
   } as Repository;
 }
 
@@ -214,7 +230,7 @@ test("with database-backups off, the weekly drill entry refuses as not built, re
   await expect(readFile(evidencePath(), "utf8")).rejects.toThrow("ENOENT");
 });
 
-test("a backup run and an unbuilt mode load neither the drill wiring nor the drill", async () => {
+test("a backup run and a refused openbao-snapshot run load neither the drill wiring nor the drill", async () => {
   vi.resetModules();
   wiringLoads.mockClear();
   drillLoads.mockClear();
@@ -229,7 +245,7 @@ test("a backup run and an unbuilt mode load neither the drill wiring nor the dri
       runner,
       now: NOW,
     }),
-  ).rejects.toThrow("is not built yet");
+  ).rejects.toThrow("--openbao-snapshots is required");
 
   expect(wiringLoads).not.toHaveBeenCalled();
   expect(drillLoads).not.toHaveBeenCalled();

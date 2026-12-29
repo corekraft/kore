@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import * as authorCheckUnit from "./author-check.js";
+import * as caller from "./caller.js";
 import * as charterFlag from "./charter-flag.js";
 import * as charterGather from "./charter-gather.js";
 import * as checklist from "./checklist.js";
@@ -34,6 +35,7 @@ import * as selfChangeFlag from "./self-change-flag.js";
 import * as sendBack from "./send-back.js";
 
 vi.mock("./author-check.js");
+vi.mock("./caller.js");
 vi.mock("./charter-flag.js");
 vi.mock("./charter-gather.js");
 vi.mock("./checklist.js");
@@ -65,6 +67,7 @@ vi.mock("./send-back.js");
 const EXPORTED: readonly string[] = [
   "ACTIVATION",
   "ACTIVATION_FLAG",
+  "APP_FLAG_RULE",
   "BranchReview",
   "CHALLENGE_VERDICTS",
   "CI_JOB",
@@ -103,6 +106,7 @@ const EXPORTED: readonly string[] = [
   "activationOn",
   "activeReleaseRun",
   "apiFor",
+  "appFlagRefusalModeOf",
   "applyChecklist",
   "approvalFor",
   "approvalText",
@@ -122,6 +126,7 @@ const EXPORTED: readonly string[] = [
   "classifyLightPath",
   "cliBuilt",
   "closingReferences",
+  "closingReferencesIn",
   "commentRecordsOf",
   "diffStat",
   "findingsFrom",
@@ -139,6 +144,8 @@ const EXPORTED: readonly string[] = [
   "hasSentBack",
   "headOutcomes",
   "hostnameClaims",
+  "ignoredSendBackLine",
+  "ignoredVerdictLine",
   "isLightPullRequest",
   "job",
   "judgeHostOf",
@@ -160,6 +167,7 @@ const EXPORTED: readonly string[] = [
   "parseCandidates",
   "parseDeclaration",
   "parseLabels",
+  "parsePrComments",
   "patternCheckOf",
   "patternNoneOn",
   "postReview",
@@ -178,8 +186,10 @@ const EXPORTED: readonly string[] = [
   "releaseContentProof",
   "releaseProofOn",
   "renderPrBody",
+  "requireJudge",
   "reviewBody",
   "reviewCheck",
+  "reviewRunLine",
   "reviewerBrief",
   "reviewersFor",
   "ruleLabels",
@@ -196,9 +206,12 @@ const EXPORTED: readonly string[] = [
   "summary",
   "trailFromRecord",
   "trailOf",
+  "trustOf",
+  "trustedPrComments",
   "upstreamGateModeOf",
   "verdictHeads",
   "withLightReview",
+  "withoutClosingWords",
 ];
 
 it("the judge barrel exposes exactly the names its callers import", () => {
@@ -233,6 +246,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.RELEASE_LABEL).toBe(releaseGate.RELEASE_LABEL);
   expect(judge.RELEASE_BRANCH).toBe(releaseOrigin.RELEASE_BRANCH);
   expect(judge.releaseProofOn).toBe(releaseProofFlag.releaseProofOn);
+  expect(judge.requireJudge).toBe(caller.requireJudge);
   expect(judge.readPrDiff).toBe(prDiff.readPrDiff);
   expect(judge.summary).toBe(precheckSummary.summary);
   expect(judge.findingsFrom).toBe(reviewFindings.findingsFrom);

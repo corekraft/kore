@@ -145,15 +145,15 @@ test("each confidential client names its secret by clientSecretSecretRef, and th
   assert.equal(/^kind: Secret$/m.test(rendered), false);
 });
 
-test("each flag service client orphans its Keycloak client on delete and is never pruned by Argo, so a revert re-adopts it", async () => {
+test("each flag service client keeps the orphan rule of its Keycloak client and is never pruned by Argo, so a revert re-adopts it", async () => {
   const documents = clientDocuments(await render(enabled));
   assert.equal(documents.length, 4);
   for (const document of documents) {
     const clientId = clientIdOf(document);
     assert.match(
       document,
-      /^  deletionPolicy: Orphan$/m,
-      `${clientId} keeps its Keycloak client when its Crossplane object is deleted`,
+      /^  managementPolicies: \["Observe", "Create", "Update", "LateInitialize"\]$/m,
+      `${clientId} keeps the orphan rule`,
     );
     assert.match(
       document,
@@ -177,7 +177,9 @@ test("the chart values list the four flag service clients as namedClients return
     [...requests].sort((a, b) => (a.name < b.name ? -1 : 1)),
   );
   assert.deepEqual(
-    Object.fromEntries(listed.map(({ name, credential }) => [name, credential])),
+    Object.fromEntries(
+      listed.map(({ name, credential }) => [name, credential]),
+    ),
     {
       "flags-cli": "device-code",
       "flags-hold-mirror": "client-secret",

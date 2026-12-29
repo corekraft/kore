@@ -2,7 +2,7 @@
 status: accepted
 summary: An application image deploys only when the platform workflow, pinned by commit SHA in the application's repository, signed it and its three attestations (eval result, flags, migration plan); admission trusts an exact list of those workflow identities, which revises "The image trust authority"'s tag-only subjects, and the image is built to a private GHCR package and copied by digest into the cluster registry.
 date: 2026-12-02
-last-verified: 2026-12-02
+last-verified: 2026-12-28
 ---
 
 # ADR 0170: App images are trusted by the platform workflow's identity and three attestations
@@ -10,6 +10,8 @@ last-verified: 2026-12-02
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 12 and 14 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478)
 
 Refines: [The image trust authority](0028-image-trust-authority.md) (who may sign), [Managed platform images from the mirror](0044-managed-platform-images-from-the-mirror.md) (the mirror mechanism)
+
+Refined by: [A second signature rule covers the service image in the platform mirror and starts in enforce](../../agent-runtime/decisions/0420-a-second-signature-rule-covers-the-service-image-in-the-platform-mirror-and-starts-in-enforce.md) (the service image in the platform mirror has its own list of trusted signers).
 
 ## Status
 
@@ -80,3 +82,7 @@ Isolating a hostile tenant's build is parked as a later decision.
 - The copy is a pinned `crane copy` through the [The controller reaches a managed registry through a forward over the tailnet](0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md) tailnet forward, run
   from `kore-agents` (the owner decided this); [The controller reaches a managed registry through a forward over the tailnet](0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)'s open push transport is
   closed for app images by it.
+
+## kore-local
+
+[kore-local starts Agent Substrate and agent-runtime by itself](../../agent-runtime/decisions/0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md) lets kore-local trust one more exact subject. That subject is the app images workflow at an exact 40-character commit SHA, beside the local key. Record `The local app signer list is read by the lock and the delivery, and admission stays unchanged` adds the local list of those commits for the lock and the delivery, in [`feat(images): the image lock on kore-local accepts the platform app image signer`](https://github.com/corekraft/kore/pull/9541). The subject list has no wildcard, regular expression or branch ref. An unsigned image stays refused.

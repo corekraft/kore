@@ -51,6 +51,7 @@ tasks.test {
 
 tasks.processResources {
     from("flags.yaml")
+    from("migrations") { into("db/migration") }
 }
 
 val graalvmBase =
@@ -191,3 +192,4 @@ jib {
 
 tasks.named("jib") { dependsOn(stageExtras) }
 tasks.named("jibDockerBuild") { dependsOn(stageExtras) }
+tasks.named("jibBuildTar") { dependsOn(stageExtras) }

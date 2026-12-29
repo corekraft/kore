@@ -1,8 +1,11 @@
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import {
+  chart,
   keylessTrust,
   named,
   records,
@@ -182,16 +185,80 @@ test("the catalog declares app-image-trust for every environment, with no prereq
   );
 });
 
-test("every overlay keeps app-image-trust off and trusts no app subject", async () => {
+test("every overlay keeps app-image-trust off", async () => {
   for (const name of environments) {
     const environment = (await committed(
       `infra/environments/${name}/environment.yaml`,
     )) as { features: Record<string, boolean> };
     assert.equal(environment.features["app-image-trust"], false, name);
+  }
+});
+
+const localOverlay = join(
+  root,
+  "infra/environments/local/values/image-policy.yaml",
+);
+const localAppSigner =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc";
+
+const localValues = async (): Promise<Record<string, unknown>> =>
+  JSON.parse(await readFile(localOverlay, "utf8"));
+
+test("only the local overlay names an app signer, the one exact commit in appSigners", async () => {
+  assert.deepEqual((await localValues()).appSigners, {
+    trust: {
+      type: "keyless",
+      issuer: "https://token.actions.githubusercontent.com",
+      subjects: [localAppSigner],
+    },
+  });
+  assert.doesNotMatch(await readFile(localOverlay, "utf8"), /appSubjects/);
+  for (const name of ["vps", "managed-example"]) {
     const values = await readFile(
       join(root, `infra/environments/${name}/values/image-policy.yaml`),
       "utf8",
     );
-    assert.doesNotMatch(values, /appSubjects|app-images\.yml/);
+    assert.doesNotMatch(values, /appSubjects|appSigners|app-images\.yml/, name);
+  }
+  for (const name of ["nonprod", "prod"]) {
+    const values = await readFile(
+      join(root, `infra/environments/${name}/values/image-policy.yaml`),
+      "utf8",
+    );
+    assert.doesNotMatch(values, /appSigners/, name);
   }
 });
+
+const renderLocal = (file: string, on: boolean): string =>
+  execFileSync(
+    "helm",
+    [
+      "template",
+      "kore-image-policy",
+      chart,
+      "-f",
+      file,
+      "--set-string",
+      "platform.registry.address=registry.example:5000",
+      "--set",
+      `features.app-image-trust=${on}`,
+      ...records([]),
+    ],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  );
+
+test.each([true, false])(
+  "the admission render of local, with app-image-trust %s, is the same to the byte with and without appSigners",
+  async (on) => {
+    const withoutSigners = await localValues();
+    delete withoutSigners.appSigners;
+    const file = join(
+      await mkdtemp(join(tmpdir(), "app-signer-render-")),
+      "image-policy.json",
+    );
+    await writeFile(file, JSON.stringify(withoutSigners));
+    const rendered = renderLocal(localOverlay, on);
+    assert.match(rendered, /name: kore-platform-images/);
+    assert.equal(rendered, renderLocal(file, on));
+  },
+);

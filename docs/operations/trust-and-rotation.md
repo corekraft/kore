@@ -5,18 +5,19 @@ Commands are written as `kore ...` (see the [operator guide](../guides/operator.
 
 ## Trust roots
 
-| Root                                 | Owner and location                                                                                                                                             | Lifetime                                               |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Image signing key (local)            | `kore-system/kore-local-signing-key` Secret; public half in `cosign-system/kore-local-signing-pub`                                                             | the cluster ([signing and keys](signing-and-keys.md))  |
-| Release signing identity (managed)   | `trust.subjects` in the environment's `image-policy` values                                                                                                    | per release tag                                        |
-| Release signing identity (templates) | `templates.trust.subjects` in the environment's `image-policy` values (its own authority, [Namespaces delivered from git are enrolled in image admission by their creator](../domains/images/decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md))                                                            | per release tag                                        |
-| App images workflow identity         | `trust.appSubjects` in the environment's `image-policy` values; trusted only while `app-image-trust` is on, and only by the app image policies                 | per app workflow commit                                |
-| Registry CA and serving certificate  | cert-manager objects in `kore-registry` (`oci-registry-ca`, `oci-registry-tls`); public CA copied to `cosign-system/kore-registry-ca` and the node's `certs.d` | ten years (`tls.duration` in the `oci-registry` chart) |
-| Gateway certificate (local)          | cert-manager `Certificate/kore-local`, issued by the local ClusterIssuer from the mkcert CA                                                                    | cert-manager defaults                                  |
-| mkcert CA (host)                     | installed by `kore trust install --environment local` into the host trust store                                                                                | mkcert default; removed with `mkcert -uninstall`       |
-| Registry push and read credentials   | `kore-registry/oci-registry-credentials` and `oci-registry-auth`; pull Secret `kore-registry-read` per enrolled namespace                                      | until rotated                                          |
-| SOPS age recipient                   | `.sops.yaml`; the identity stays on the developer's machine                                                                                                    | until changed                                          |
-| Workload identity                    | Kubernetes ServiceAccounts mapped to Istio SPIFFE principals                                                                                                   | per ServiceAccount                                     |
+| Root                                   | Owner and location                                                                                                                                                                                                                                                                              | Lifetime                                               |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Image signing key (local)              | `kore-system/kore-local-signing-key` Secret; public half in `cosign-system/kore-local-signing-pub`                                                                                                                                                                                              | the cluster ([signing and keys](signing-and-keys.md))  |
+| Release signing identity (managed)     | `trust.subjects` in the environment's `image-policy` values                                                                                                                                                                                                                                     | per release tag                                        |
+| Release signing identity (templates)   | `templates.trust.subjects` in the environment's `image-policy` values (its own authority, [Namespaces delivered from git are enrolled in image admission by their creator](../domains/images/decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md)) | per release tag                                        |
+| App images workflow identity           | `appSigners.trust.subjects` in the local `image-policy` values, read by the lock and the delivery on local while `app-image-trust` is on, and by local admission only while `local-app-admission` is on; `trust.appSubjects` in the other environments' `image-policy` values                   | per app workflow commit                                |
+| Service image signer (platform mirror) | `trust.agentRuntimeMirrorSubjects` in the nonprod `image-policy` values; read only by `kore-app-agent-runtime-mirror`, and only while `agent-runtime-service` is on                                                                                                                             | per app workflow commit                                |
+| Registry CA and serving certificate    | cert-manager objects in `kore-registry` (`oci-registry-ca`, `oci-registry-tls`); public CA copied to `cosign-system/kore-registry-ca` and the node's `certs.d`                                                                                                                                  | ten years (`tls.duration` in the `oci-registry` chart) |
+| Gateway certificate (local)            | cert-manager `Certificate/kore-local`, issued by the local ClusterIssuer from the mkcert CA                                                                                                                                                                                                     | cert-manager defaults                                  |
+| mkcert CA (host)                       | installed by `kore trust install --environment local` into the host trust store                                                                                                                                                                                                                 | mkcert default; removed with `mkcert -uninstall`       |
+| Registry push and read credentials     | `kore-registry/oci-registry-credentials` and `oci-registry-auth`; pull Secret `kore-registry-read` per enrolled namespace                                                                                                                                                                       | until rotated                                          |
+| SOPS age recipient                     | `.sops.yaml`; the identity stays on the developer's machine                                                                                                                                                                                                                                     | until changed                                          |
+| Workload identity                      | Kubernetes ServiceAccounts mapped to Istio SPIFFE principals                                                                                                                                                                                                                                    | per ServiceAccount                                     |
 
 ## Registry credentials
 
@@ -28,17 +29,32 @@ external registry, whose credentials belong to its provider.
 
 ## App images workflow identity
 
-The images caller (`.github/workflows/images.yml`) pins `app-images.yml` by its
-full commit, and the certificate subject of a signature names that commit. So
-the nonprod and prod `image-policy` values must list the commit in
-`trust.appSubjects` before the caller's pin moves to it. Move the pin in two
-steps:
+Two callers pin `app-images.yml` by its full commit: `.github/workflows/images.yml`
+and `.github/workflows/agent-runtime-images.yml`. The certificate subject of a
+signature names that commit. So the nonprod and prod `image-policy` values must
+list the commit in `trust.appSubjects` before a caller's pin moves to it. On
+local, the lock and the delivery read `appSigners.trust.subjects` instead, and
+so does local admission while `local-app-admission` is on. The local list must
+name the commit before a caller's pin moves to it too.
+
+The service image in the platform mirror has a second list,
+`trust.agentRuntimeMirrorSubjects`. Its rule `kore-app-agent-runtime-mirror`
+reads the signature at the original repository. The rule renders only while the
+flag `agent-runtime-service` is on, so only the nonprod `image-policy` values
+set the list today. Prod gets the list in the change that turns the flag on.
+The two lists move in the same change: a new commit goes into both lists before
+a caller's pin moves to it.
+
+Move the pin in two steps:
 
 1. Add the new commit to `trust.appSubjects` in the nonprod and prod
-   `image-policy` values. Keep every older commit in the list.
-2. Move the pin in `.github/workflows/images.yml` to the same commit.
+   `image-policy` values, to `trust.agentRuntimeMirrorSubjects` in the
+   nonprod values, and to `appSigners.trust.subjects` in the local
+   `image-policy` values. Keep every older commit in each list.
+2. Move the pin in `.github/workflows/images.yml` and in
+   `.github/workflows/agent-runtime-images.yml` to the same commit.
 
-The list does not shrink in this step. A signature made by an older commit
+The lists do not shrink in this step. A signature made by an older commit
 still names its subject, so it still verifies only while that subject stays
 listed.
 

@@ -1,0 +1,11 @@
+- name: Render the worktree prune service of the agent runner
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../roles/agents-housekeeping/defaults/main.yaml
+  tasks:
+    - name: Render the worktree prune service
+      ansible.builtin.template:
+        src: ../roles/agents-housekeeping/templates/kore-worktree-prune.service.j2
+        dest: "{{ service_out }}"
+        mode: "0644"

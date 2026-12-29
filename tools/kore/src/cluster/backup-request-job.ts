@@ -9,6 +9,7 @@ import {
   jobNameOf,
   type JobSummary,
   Refusal,
+  type StartedRun,
   requestLabel,
   runLabel,
 } from "./backup-request.js";
@@ -186,13 +187,13 @@ async function clearFinishedJob(
   request: ApiRequest,
   item: BackupRequestObject,
   path: string,
-): Promise<string | undefined> {
+): Promise<StartedRun | undefined> {
   const existing = await readJob(request, path);
   if (existing === undefined) {
     return undefined;
   }
   if (isOwnRun(item, existing)) {
-    return existing.metadata.name;
+    return { job: existing.metadata.name, uid: existing.metadata.uid };
   }
   if (isActive(existing)) {
     const holder =
@@ -223,10 +224,19 @@ async function clearFinishedJob(
   return undefined;
 }
 
+function createdUID(response: ApiResponse): string | undefined {
+  try {
+    const uid = (JSON.parse(response.body) as JobSummary).metadata?.uid;
+    return typeof uid === "string" && uid !== "" ? uid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function startBackupRun(
   request: ApiRequest,
   item: BackupRequestObject,
-): Promise<string> {
+): Promise<StartedRun> {
   const { namespace, name } = item.metadata;
   const job = jobNameOf(item);
   const path = `${jobsPath}/${job}`;
@@ -249,11 +259,11 @@ export async function startBackupRun(
   });
   if (response.status !== 409) {
     expectOk(response, `starting the backup job ${job}`);
-    return job;
+    return { job, uid: createdUID(response), created: true };
   }
   const holder = await readJob(request, path);
   if (holder !== undefined && isOwnRun(item, holder)) {
-    return job;
+    return { job, uid: holder.metadata.uid };
   }
   const holderName =
     holder?.metadata.labels?.[requestLabel] ?? "named on no label";

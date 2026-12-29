@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  activationProofWithRunGate,
+  pickActivationProof,
   flagRequires,
   readOverlay,
   withFlagOn,
@@ -24,7 +24,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   readManifestText: vi.fn(() => Promise.resolve('{"flags":[]}')),
   parseManifest: vi.fn(() => []),
-  activationProofWithRunGate: vi.fn(),
+  pickActivationProof: vi.fn(),
   assertMayTurnOn: vi.fn(),
   flagRequires: vi.fn().mockResolvedValue([]),
   proofEnvironments: vi.fn(
@@ -64,7 +64,7 @@ const overlayWith = (features: Record<string, boolean>) => ({
 
 beforeEach(() => {
   vi.mocked(flagRequires).mockResolvedValue([]);
-  vi.mocked(activationProofWithRunGate).mockResolvedValue({
+  vi.mocked(pickActivationProof).mockResolvedValue({
     proof: PROOF,
     refused: [],
   });
@@ -83,7 +83,7 @@ describe("flag activate refuses judge-pattern-none until a replay passes", () =>
     expect(await command().run(context)).toBe(FAILED);
     expect(err()).toContain("pull request 2 adds new behaviour");
     expect(writeFile).not.toHaveBeenCalled();
-    expect(activationProofWithRunGate).not.toHaveBeenCalled();
+    expect(pickActivationProof).not.toHaveBeenCalled();
   });
 
   it("turns the flag on once the replay has passed and the proof stands", async () => {

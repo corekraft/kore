@@ -20,6 +20,7 @@ private const val RECORDS_OFF =
     "The ingest is on and the records flag is off, so nothing is stored. " +
         "Turn on $RECORDS_FLAG."
 private const val AS_OF = "asOf"
+private const val CARDS_FIELD = "cards"
 private val MAPPER = JsonMapper.builder().build()
 private val PLAN_FIELDS = listOf("service", "purpose", "source")
 private val STEP_FIELDS =
@@ -71,6 +72,13 @@ class SnapshotRecordAppender(
                 }
             }
             for (plan in post.json.get("plans")) appendPlan(handle, plan, posted)
+            for (product in post.json.path("products")) appendProduct(handle, product, posted)
+            for (service in post.json.get("services")) {
+                if (service.has("domain")) appendServiceDomain(handle, service, posted)
+            }
+            if (PLATFORM_CARDS_FLAG in flags.onNames()) {
+                appendPlatformCards(handle, post.json, posted)
+            }
             val mandates = post.json.get("mandates")
             if (mandates == null) {
                 clearMandates(handle, posted)
@@ -100,16 +108,35 @@ class SnapshotRecordAppender(
         handle: Handle,
         posted: Posted,
     ) {
+        clearSubject(handle, MANDATES_KEY, SubjectKind.MANDATES, posted)
+    }
+
+    private fun appendPlatformCards(
+        handle: Handle,
+        post: JsonNode,
+        posted: Posted,
+    ) {
+        val cards = PlatformCards.storedOf(post)
+        if (cards.isEmpty()) {
+            clearSubject(handle, PLATFORM_CARDS_KEY, SubjectKind.PLATFORM_CARDS, posted)
+            return
+        }
+        val list = MAPPER.createArrayNode()
+        cards.forEach { list.add(it) }
+        val body = MAPPER.createObjectNode().set(CARDS_FIELD, list)
+        appendSubject(handle, PLATFORM_CARDS_KEY, body, SubjectKind.PLATFORM_CARDS, posted)
+    }
+
+    private fun clearSubject(
+        handle: Handle,
+        subjectKey: String,
+        kind: SubjectKind,
+        posted: Posted,
+    ) {
         val stored =
-            handle.createQuery(NEWEST_RECORD).bind("subjectKey", MANDATES_KEY).mapToMap().findOne()
+            handle.createQuery(NEWEST_RECORD).bind("subjectKey", subjectKey).mapToMap().findOne()
         if (stored.isPresent) {
-            appendSubject(
-                handle,
-                MANDATES_KEY,
-                MAPPER.createObjectNode(),
-                SubjectKind.MANDATES,
-                posted,
-            )
+            appendSubject(handle, subjectKey, MAPPER.createObjectNode(), kind, posted)
         }
     }
 
@@ -120,6 +147,32 @@ class SnapshotRecordAppender(
     ) {
         val body = MAPPER.createObjectNode().set("mandates", mandates)
         appendSubject(handle, MANDATES_KEY, body, SubjectKind.MANDATES, posted)
+    }
+
+    private fun appendProduct(
+        handle: Handle,
+        product: JsonNode,
+        posted: Posted,
+    ) {
+        val slug = product.get("slug").asString()
+        appendSubject(
+            handle,
+            "$slug:product:$slug",
+            (product as ObjectNode).deepCopy(),
+            SubjectKind.PRODUCT,
+            posted,
+        )
+    }
+
+    private fun appendServiceDomain(
+        handle: Handle,
+        service: JsonNode,
+        posted: Posted,
+    ) {
+        val name = service.get("name").asString()
+        val body = MAPPER.createObjectNode().put("name", name)
+        body.set("domain", service.get("domain"))
+        appendSubject(handle, "$name:service:$name", body, SubjectKind.SERVICE, posted)
     }
 
     private fun appendPlan(

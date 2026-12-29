@@ -18,6 +18,7 @@ const MAIN_READ = [
     "-H",
     "Accept: application/vnd.github.raw+json",
   ],
+  { timeoutMs: 60_000 },
 ];
 const flags = (value: unknown) =>
   JSON.stringify({ flags: { "undercurrent.cockpit-lane-publish": value } });
@@ -29,6 +30,10 @@ interface Fake {
   flagFile?: string | null;
   main?: string;
   mainError?: string;
+  mainSilent?: boolean;
+  lastActivityAt?: string;
+  staleMs?: number;
+  record?: object;
 }
 
 const answer = (stdout: string, stderr?: string) => ({
@@ -40,16 +45,25 @@ const answer = (stdout: string, stderr?: string) => ({
 function posting(fake: Fake = {}) {
   vi.mocked(checkedLaneRecordOf).mockResolvedValue({
     ok: true,
-    record: RECORD as never,
+    record: (fake.record ??
+      (fake.lastActivityAt === undefined
+        ? RECORD
+        : { ...RECORD, lastActivityAt: fake.lastActivityAt })) as never,
+    notices: [],
   });
   const { flagFile = flags(true), main = flags(true) } = fake;
   const files = new Map(fake.last === undefined ? [] : [[STAMP, fake.last]]);
   if (flagFile !== null) {
     files.set(FLAGS, flagFile);
   }
-  const run = vi.fn(async (_command: string, args: readonly string[]) =>
-    args[0] === "api" ? answer(main, fake.mainError) : answer("", fake.gh),
-  );
+  const run = vi.fn(async (_command: string, args: readonly string[]) => {
+    if (args[0] !== "api") {
+      return answer("", fake.gh);
+    }
+    return fake.mainSilent === true
+      ? { code: 124, stdout: "", stderr: "timed out" }
+      : answer(main, fake.mainError);
+  });
   const sleep = vi.fn(async () => undefined);
   const input = {
     fs: {
@@ -74,6 +88,7 @@ function posting(fake: Fake = {}) {
     env: { HOME: "/host" },
     root: "/repo",
     dryRun: fake.dryRun ?? false,
+    staleMs: fake.staleMs,
   } as unknown as LanePublishInput;
   const dispatches = () =>
     run.mock.calls.filter(([, args]) => args[0] === "workflow");
@@ -89,6 +104,22 @@ describe("posting the lane record", () => {
       stdout: `${JSON.stringify(RECORD, null, 2)}\n`,
     });
     expect(lane.run).not.toHaveBeenCalled();
+  });
+
+  it("says which title it replaced, on a dry run and on a post", async () => {
+    for (const dryRun of [true, false]) {
+      const lane = posting({ dryRun });
+      vi.mocked(checkedLaneRecordOf).mockResolvedValue({
+        ok: true,
+        record: RECORD as never,
+        notices: ["replaced\n"],
+      });
+
+      expect(await lane.publish()).toMatchObject({
+        ok: true,
+        stderr: ["replaced\n"],
+      });
+    }
   });
 
   it("posts nothing when the record is refused", async () => {
@@ -142,7 +173,7 @@ describe("the flag that gates the lane post", () => {
     expect(await lane.publish()).toEqual({
       ok: false,
       stderr: [
-        `Nothing is dispatched: ${FLAGS} does not set undercurrent.cockpit-lane-publish to true, or the file is missing or is not JSON. To turn the post on, first record a proof of the post. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml. A dry run prints the record while the flag is off.\n`,
+        `Nothing is dispatched: ${FLAGS} does not set undercurrent.cockpit-lane-publish to true, or the file is missing or is not JSON. Do not post while the flag is off or the file cannot be read. A flag goes on only after its proof is recorded: merge one change that sets it to true in that file and adds its entry, with that proof, to infra/activations.yaml.\n`,
       ],
     });
     expect(lane.run).not.toHaveBeenCalled();
@@ -156,14 +187,40 @@ describe("the flag that gates the lane post", () => {
   });
 });
 
-describe("a lane post that is refused", () => {
-  it("refuses a second post within 10 minutes", async () => {
-    const lane = posting({ last: "2026-03-04T09:51:00.000Z" });
+describe("a lane row whose last activity is old", () => {
+  it("refuses a row whose last activity is 30 minutes old", async () => {
+    const lane = posting({
+      lastActivityAt: "2026-03-04T09:30:00.000Z",
+      staleMs: 1_800_000,
+    });
 
     expect(await lane.publish()).toEqual({
       ok: false,
       stderr: [
-        "The last lane post was at 2026-03-04T09:51:00.000Z. A lane posts at most once in 10 minutes. Run the command again after 2026-03-04T10:01:00.000Z.\n",
+        "Nothing is dispatched: the last activity of the lane, 2026-03-04T09:30:00.000Z, is 30 minutes old or older, so the post is withheld and the screen marks the row silent. If the lane is active, update undercurrent-lead.state or handoff/undercurrent-lead.md, then run the command again.\n",
+      ],
+    });
+    expect(lane.dispatches()).toEqual([]);
+  });
+
+  it("posts a row whose last activity is 29 minutes old", async () => {
+    const lane = posting({
+      lastActivityAt: "2026-03-04T09:31:00.000Z",
+      staleMs: 1_800_000,
+    });
+
+    expect((await lane.publish()).ok).toBe(true);
+  });
+});
+
+describe("a lane post that is refused", () => {
+  it("refuses a second post within 4 minutes", async () => {
+    const lane = posting({ last: "2026-03-04T09:57:00.000Z" });
+
+    expect(await lane.publish()).toEqual({
+      ok: false,
+      stderr: [
+        "The last lane post was at 2026-03-04T09:57:00.000Z. A lane posts at most once in 4 minutes. Run the command again after 2026-03-04T10:01:00.000Z.\n",
       ],
     });
     expect(lane.dispatches()).toEqual([]);
@@ -177,7 +234,7 @@ describe("a lane post that is refused", () => {
       expect(await lane.publish()).toEqual({
         ok: false,
         stderr: [
-          `Nothing is dispatched: ${STAMP} holds no time, so the age of the last lane post is not known. If the last post is more than 10 minutes old, delete the file and run the command again.\n`,
+          `Nothing is dispatched: ${STAMP} holds no time, so the age of the last lane post is not known. If the last post is more than 4 minutes old, delete the file and run the command again.\n`,
         ],
       });
       expect(lane.dispatches()).toEqual([]);
@@ -190,7 +247,7 @@ describe("a lane post that is refused", () => {
     expect(await lane.publish()).toEqual({
       ok: false,
       stderr: [
-        "gh did not dispatch cockpit-lane-post.yml: not signed in. Run `gh auth status`, then run the command again.\n",
+        "gh did not dispatch cockpit-lane-post.yml: not signed in. Run the command again after you fix that cause. If gh says that it is not signed in, run `gh auth status`.\n",
       ],
     });
     expect(lane.files.has(STAMP)).toBe(false);
@@ -230,4 +287,47 @@ describe("the flag on main", () => {
     });
     expect(lane.dispatches()).toEqual([]);
   });
+});
+
+describe("a read of the flag on main that does not answer", () => {
+  it("is named with its fix, and nothing is dispatched", async () => {
+    const lane = posting({ mainSilent: true });
+
+    expect(await lane.publish()).toEqual({
+      ok: false,
+      stderr: [
+        `Nothing is dispatched: gh did not answer in 60 seconds, so ${FLAG_PATH} on main is not read. Run \`gh auth status\`, then run the command again.\n`,
+      ],
+    });
+    expect(lane.run.mock.calls).toHaveLength(1);
+  });
+});
+
+const bytes = (record: object) => Buffer.byteLength(JSON.stringify(record));
+const sized = (size: number) => ({
+  ...RECORD,
+  pad: "x".repeat(size - bytes({ ...RECORD, pad: "" })),
+});
+
+describe("the size of a lane record", () => {
+  it("dispatches a record of 6144 bytes", async () => {
+    const lane = posting({ record: sized(6144) });
+
+    expect((await lane.publish()).ok).toBe(true);
+  });
+
+  it.each([sized(6145), { ...RECORD, pad: "é".repeat(3100) }])(
+    "refuses a record above 6144 bytes before the dispatch, with its fix",
+    async (record) => {
+      const lane = posting({ record });
+
+      expect(await lane.publish()).toEqual({
+        ok: false,
+        stderr: [
+          `Nothing is dispatched: the lane record is ${bytes(record)} bytes, and a lane record is at most 6144 bytes. Read what is long with \`harness cockpit lane-publish --dry-run\`, shorten the Cockpit lines in handoff/undercurrent-lead.md or the pull request titles, then run the command again.\n`,
+        ],
+      });
+      expect(lane.dispatches()).toEqual([]);
+    },
+  );
 });

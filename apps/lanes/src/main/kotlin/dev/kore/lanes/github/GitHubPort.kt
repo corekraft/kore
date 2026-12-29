@@ -12,7 +12,15 @@ interface GitHubPort {
     fun comment(number: Int, text: String): GitHubResult<Unit>
 
     fun closePullRequest(number: Int): GitHubResult<Unit>
+
+    fun openPullRequests(): GitHubResult<List<PullRequestView>>
+
+    fun openLeaves(productSlug: String): GitHubResult<List<Int>>
 }
+
+data class PullRequestView(val number: Int, val title: String, val link: String, val issues: List<LinkedIssue>)
+
+data class LinkedIssue(val number: Int, val title: String, val link: String, val labels: List<String>)
 
 enum class IssueState { OPEN, CLOSED }
 

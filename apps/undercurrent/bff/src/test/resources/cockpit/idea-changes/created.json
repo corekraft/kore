@@ -1,0 +1,6 @@
+{
+  "source": {"file": "ideas/change-feed.md", "version": "8f1c2a4"},
+  "next": {"observedAt": "2026-12-23T08:00:00Z", "services": [{"name": "undercurrent", "ideas": [{"subjectKey": "undercurrent:idea:01JCHANGEFEED00000000001", "title": "Show the change feed", "goal": "Show what changed in each source version.", "aliases": [{"kind": "ideafile", "name": "ideas/change-feed.md"}], "state": "queued"}]}]},
+  "latest": [],
+  "expect": [{"kind": "created", "subjectKey": "undercurrent:idea:01JCHANGEFEED00000000001", "successorKey": null, "before": null, "after": {"title": "Show the change feed", "goal": "Show what changed in each source version.", "state": "queued"}, "sourceLink": "https://github.com/corekraft/kore/blob/8f1c2a4/ideas/change-feed.md", "observedAt": "2026-12-23T08:00:00Z"}]
+}

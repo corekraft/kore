@@ -14,6 +14,7 @@ import {
   type Component,
   type Repository,
 } from "../config/index.js";
+import { flagFileValues } from "./agent-runtime-flag-file.js";
 import { chartArchiveTarget } from "./chart-archive.js";
 import { cachedChartTarget, usesChartCache } from "./helm-cache-target.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
@@ -63,6 +64,18 @@ const gatewayClassKeys: Record<string, string | undefined> = {
   "kore-platform-backstage": "gatewayClassName",
 };
 
+function constraintAdmissionArgs(delivery: {
+  pvcOwnership?: true;
+  signinTestUserGuard?: true;
+}): string[] {
+  return [
+    ...(delivery.pvcOwnership === true ? ["--set", "pvcOwnership=true"] : []),
+    ...(delivery.signinTestUserGuard === true
+      ? ["--set", "signinTestUserGuard=true"]
+      : []),
+  ];
+}
+
 function chartDeliveryArgs(
   repository: Repository,
   component: Component,
@@ -95,7 +108,7 @@ function chartDeliveryArgs(
     ...(delivery.workloadDefaults === true
       ? ["--set", "workloadDefaults=true"]
       : []),
-    ...(delivery.pvcOwnership === true ? ["--set", "pvcOwnership=true"] : []),
+    ...constraintAdmissionArgs(delivery),
     ...(delivery.listenerSetHostnameOwnership === true
       ? ["--set", "listenerSetHostnameOwnership=true"]
       : []),
@@ -116,18 +129,13 @@ function chartDeliveryArgs(
     ...(delivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),
-    ...(delivery.releaseValues === undefined
-      ? []
-      : [
-          "--set-json",
-          `releaseValues=${JSON.stringify(delivery.releaseValues)}`,
-        ]),
     ...(delivery.releaseOrder === undefined
       ? []
       : [
           "--set-json",
           `releaseOrder=${JSON.stringify(delivery.releaseOrder)}`,
         ]),
+    ...(delivery.releaseValues === undefined ? [] : ["--values", "-"]),
   ];
 }
 
@@ -151,6 +159,9 @@ function chartSelectionArgs(
   }
   for (const values of componentValues(repository, component)) {
     args.push("--values", absolute(repository, values));
+  }
+  for (const values of flagFileValues(repository, component.name)) {
+    args.push("--values", values);
   }
   if (registryConsumers.includes(component.name)) {
     args.push(...registryHelmArgs(repository.environment, component.name));
@@ -242,6 +253,10 @@ export function helmTemplateArgs(
   stdinValues = false,
   options?: { chartCache?: string | undefined },
 ): string[] {
+  const releaseValues =
+    component.name === "kore-config-delivery"
+      ? repository.chartDelivery?.releaseValues
+      : undefined;
   return [
     "template",
     component.name,
@@ -255,7 +270,7 @@ export function helmTemplateArgs(
     "--namespace",
     component.namespace,
     "--include-crds",
-    ...(stdinValues ? ["--values", "-"] : []),
+    ...(stdinValues && releaseValues === undefined ? ["--values", "-"] : []),
     ...chartSelectionArgs(repository, component, options),
   ];
 }

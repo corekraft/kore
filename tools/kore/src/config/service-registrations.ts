@@ -7,10 +7,11 @@ import {
   platformPortalFlag,
 } from "./features.js";
 import { platformPlan } from "./platform-domain.js";
+import { serviceRecordFilesIn } from "./service-record-reader.js";
 import type { Environment } from "./types.js";
 import { parseRecord } from "./yaml-record.js";
 
-export const serviceRegistrationsDirectory = "infra/services";
+export { serviceRegistrationsDirectory } from "./service-record-reader.js";
 
 const environmentServicesDirectory = (environment: string): string =>
   `infra/environments/${environment}/services`;
@@ -111,13 +112,10 @@ async function entriesOf(
 
 async function legacyRegistrations(
   root: string,
+  environment?: string,
 ): Promise<Map<string, Registration>> {
   const owners = new Map<string, Registration>();
-  for (const entry of await entriesOf(
-    `${root}/${serviceRegistrationsDirectory}`,
-    (file) => file.endsWith(".yaml"),
-  )) {
-    const relative = `${serviceRegistrationsDirectory}/${entry}`;
+  for (const relative of await serviceRecordFilesIn(root, environment)) {
     const record = await registrationRecord(root, relative);
     const owner = owners.get(record.name);
     if (owner !== undefined) {
@@ -160,7 +158,7 @@ export async function loadServiceRecords(
   environment: string,
 ): Promise<ServiceRecord[]> {
   const registrations = new Map<string, Registration>(
-    await legacyRegistrations(root),
+    await legacyRegistrations(root, environment),
   );
   for (const [name, registration] of await environmentRegistrations(
     root,

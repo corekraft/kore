@@ -46,8 +46,16 @@ describe("baseOverlays reads each environment overlay at the merge base", () => 
       ["local", "vps"],
     );
     expect(await baseOverlays(api, REPO, BASE, HEAD)).toEqual([
-      { environment: "local", features: { read: "local-base-text" } },
-      { environment: "vps", features: { read: "vps-base-text" } },
+      {
+        environment: "local",
+        features: { read: "local-base-text" },
+        production: false,
+      },
+      {
+        environment: "vps",
+        features: { read: "vps-base-text" },
+        production: false,
+      },
     ]);
     const reads = api.mock.calls.filter(
       ([args]) => !args.some((a) => a.includes("/compare/")),
@@ -73,7 +81,14 @@ describe("baseOverlays reads each environment overlay at the merge base", () => 
     vi.mocked(featuresOf).mockReturnValue(null);
     const api = fakeApi({ [LOCAL]: "not json" }, ["local"]);
     expect(await baseOverlays(api, REPO, BASE, HEAD)).toEqual([
-      { environment: "local", features: null },
+      { environment: "local", features: null, production: false },
+    ]);
+  });
+
+  it("marks an overlay production when its base text says production is true", async () => {
+    const api = fakeApi({ [VPS]: '"production": true' }, ["vps"]);
+    expect(await baseOverlays(api, REPO, BASE, HEAD)).toEqual([
+      expect.objectContaining({ environment: "vps", production: true }),
     ]);
   });
 

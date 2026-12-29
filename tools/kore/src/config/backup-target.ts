@@ -3,6 +3,11 @@ import {
   databaseTargetErrors,
   databaseTargetsSchema,
 } from "./backup-database-targets.js";
+import { featureEnabled } from "./features.js";
+import {
+  OWN_TARGET_DOCUMENT,
+  OWN_TARGET_TICKET,
+} from "./own-target-refusal.js";
 import { schemaErrors, type SchemaNode } from "./schema-subset.js";
 import { isAgeRecipient, PLACEHOLDER_RECIPIENT } from "./sops-recipients.js";
 import type { Environment, Repository } from "./types.js";
@@ -85,7 +90,7 @@ export const backupSchema: SchemaNode = {
     retention: {
       type: "object",
       required: ["daily"],
-      properties: { daily: { type: "integer", const: 14 } },
+      properties: { daily: { type: "integer" } },
     },
     schedule: { type: "string", pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
   },
@@ -223,6 +228,51 @@ function jobInputErrors(repository: Repository): string[] {
   return errors;
 }
 
+function ownTargetErrors(environment: Environment, listed: unknown): string[] {
+  if (
+    !featureEnabled(environment, "database-backups") ||
+    !Array.isArray(listed)
+  ) {
+    return [];
+  }
+  return listed.map((entry: unknown, index: number) => {
+    const name =
+      typeof entry === "object" &&
+      entry !== null &&
+      "database" in entry &&
+      typeof entry.database === "string"
+        ? entry.database
+        : "a database";
+    return `backup.databaseTargets[${index}] names ${name}, which database-backups refuses: no database may have its own backup target, since that path is refused for good; ${OWN_TARGET_TICKET} names the ticket that refuses it; remove the entry; ${OWN_TARGET_DOCUMENT} says why`;
+  });
+}
+
+const PRODUCTION_DAILY_COPIES = 14;
+const NONPROD_DAILY_COPIES = 3;
+
+function retentionErrors(
+  declared: BackupDeclaration,
+  environmentName: string,
+): string[] {
+  const daily = declared.retention?.daily;
+  if (daily === undefined) {
+    return [];
+  }
+  const allowed =
+    daily === PRODUCTION_DAILY_COPIES ||
+    (daily === NONPROD_DAILY_COPIES && environmentName === "nonprod");
+  if (allowed) {
+    return [];
+  }
+  const fix =
+    environmentName === "nonprod"
+      ? NONPROD_DAILY_COPIES
+      : PRODUCTION_DAILY_COPIES;
+  return [
+    `backup.retention.daily must be ${PRODUCTION_DAILY_COPIES}, or ${NONPROD_DAILY_COPIES} in the nonprod overlay only; got ${daily} in ${environmentName}; set it to ${fix}`,
+  ];
+}
+
 export function backupTargetErrors(repository: Repository): string[] {
   const { environment } = repository;
   const declared = environment.backup;
@@ -231,11 +281,13 @@ export function backupTargetErrors(repository: Repository): string[] {
   }
   return [
     ...schemaErrors(backupSchema, declared, "backup"),
+    ...retentionErrors(declared, environment.name),
     ...credentialNameErrors(
       declared.target?.credentials?.secret,
       "backup.target.credentials.secret",
     ),
     ...databaseTargetErrors(declared),
+    ...ownTargetErrors(environment, declared.databaseTargets),
     ...offHostErrors(declared, environment.platform?.domain),
     ...recipientErrors(environment, repository.sopsRecipients),
     ...jobInputErrors(repository),

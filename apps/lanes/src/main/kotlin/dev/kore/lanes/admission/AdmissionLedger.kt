@@ -13,9 +13,15 @@ sealed interface Admission {
     data class Wait(val reason: FullLimit) : Admission
 }
 
-class ShapeConflict(message: String) : RuntimeException(message)
+class ShapeConflict(message: String, val heldAttempt: Int, val highestRefusedAttempt: Int) : RuntimeException(message) {
+    val latestAttempt: Int get() = maxOf(heldAttempt, highestRefusedAttempt)
+}
 
 class ShapeTooLarge(message: String) : RuntimeException(message)
+
+class StaleAttempt(sandboxId: String, attempt: Int, val latest: Int) : RuntimeException(
+    "Lanes already saw attempt $latest of sandbox `$sandboxId`, so it refuses attempt $attempt.",
+)
 
 class AdmissionLedger(
     private val nodeCpuMillis: Int,
@@ -36,34 +42,53 @@ class AdmissionLedger(
     private val running = LinkedHashMap<String, Shape>()
     private val waiting = LinkedHashMap<String, Shape>()
     private val lastGrants = HashMap<String, Instant>()
+    private val latestAttempts = HashMap<String, Int>()
+    private val refusedAttempts = HashMap<String, Int>()
     private var grants = 0L
 
     @Synchronized
     fun admit(
         sandboxId: String,
+        attempt: Int,
         product: String,
         cpuMillis: Int,
         memoryMiB: Int,
         lane: String = "",
         services: List<String> = emptyList(),
     ): Admission {
+        val latest = latestAttempts[sandboxId]
         val shape = Shape(product, cpuMillis, memoryMiB, lane, services.sorted())
         val held = running[sandboxId] ?: waiting[sandboxId]
+        if (latest != null && (attempt < latest || (attempt == latest && held == null))) {
+            throw StaleAttempt(sandboxId, attempt, latest)
+        }
         if (held == null) {
             refuseIfNeverFits(sandboxId, shape)
             waiting[sandboxId] = shape
         } else if (held != shape) {
+            val heldAttempt = checkNotNull(latest)
+            val highestRefusedAttempt = maxOf(attempt, refusedAttempts[sandboxId] ?: attempt)
+            refusedAttempts[sandboxId] = highestRefusedAttempt
+            val latestAttempt = maxOf(heldAttempt, highestRefusedAttempt)
             throw ShapeConflict(
                 "Sandbox `$sandboxId` is held with product `${held.product}`, lane `${held.lane}`, " +
                     "${held.cpuMillis} millicpu, ${held.memoryMiB} MiB and services ${held.services}. " +
-                    "Call release(\"$sandboxId\") first, or use another sandbox id.",
+                    "Call release(\"$sandboxId\", $heldAttempt) first, then send the call with an attempt above " +
+                    "$latestAttempt, or use another sandbox id.",
+                heldAttempt,
+                highestRefusedAttempt,
             )
         }
+        latestAttempts[sandboxId] = attempt
         return answerFor(sandboxId, startWaiters())
     }
 
     @Synchronized
-    fun release(sandboxId: String) {
+    fun release(sandboxId: String, attempt: Int) {
+        val latest = latestAttempts[sandboxId]
+        if (latest != null && attempt < latest) return
+        val refused = refusedAttempts.remove(sandboxId) ?: attempt
+        latestAttempts[sandboxId] = maxOf(attempt, refused)
         running.remove(sandboxId)
         waiting.remove(sandboxId)
         startWaiters()

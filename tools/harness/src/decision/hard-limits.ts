@@ -22,15 +22,37 @@ export const HARD_LIMITS: readonly HardLimit[] = [
   },
 ];
 
-export function hardLimit(text: string): string | undefined {
+const TAKEN_OUT_PHRASES =
+  /(?<!\w)(?:asks for no paid service|while hold all stands|Under hold all,|when hold all began|start time of hold all)(?!\w)/g;
+
+const PARAGRAPH_BREAK = /(\n[ \t\r]*\n)/;
+
+function withoutTakenOutPhrases(text: string): string {
+  return text
+    .split(PARAGRAPH_BREAK)
+    .map((paragraph) =>
+      paragraph.includes("?")
+        ? paragraph
+        : paragraph.replace(TAKEN_OUT_PHRASES, " "),
+    )
+    .join("");
+}
+
+export function hardLimit(
+  text: string,
+  isQuestion: boolean,
+): string | undefined {
+  const read =
+    isQuestion && !text.includes("?") ? text : withoutTakenOutPhrases(text);
+
   return HARD_LIMITS.find((entry) =>
-    entry.patterns.some((pattern) => pattern.test(text)),
+    entry.patterns.some((pattern) => pattern.test(read)),
   )?.limit;
 }
 
 export function namesHardLimit(category: string): boolean {
   return (
     HARD_LIMITS.some((entry) => entry.limit === category) ||
-    hardLimit(category) !== undefined
+    hardLimit(category, false) !== undefined
   );
 }

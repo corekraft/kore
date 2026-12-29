@@ -1,14 +1,17 @@
 import type { CommandContext, FileSystem } from "../runtime/index.js";
 import {
-  activationProofWithRunGate,
   assertMayTurnOn,
   clearanceAccepted,
-  clearanceProof,
   FlagError,
   flagRequires,
+  LOCAL_ENVIRONMENT,
   nonprodClearanceAccepted,
+  parseManifest,
   parseReleaseLock,
+  pickActivationProof,
   proofEnvironments,
+  readManifestText,
+  readOverlay,
   type ActivationProof,
   type Overlay,
   type ReleaseLock,
@@ -76,6 +79,50 @@ export async function assertReplayed(
   }
 }
 
+const NOT_APPLICABLE_FLAG = "flag-activate-refuses-not-applicable";
+
+async function notApplicableRefused(
+  fs: FileSystem,
+  base: string,
+  overlay: Overlay,
+): Promise<boolean> {
+  if (overlay.environment === LOCAL_ENVIRONMENT) {
+    return overlay.features[NOT_APPLICABLE_FLAG] === true;
+  }
+  const local = await readOverlay(fs, base, LOCAL_ENVIRONMENT);
+  return local.features[NOT_APPLICABLE_FLAG] === true;
+}
+
+async function assertApplicable(
+  fs: FileSystem,
+  base: string,
+  overlay: Overlay,
+  flag: string,
+): Promise<void> {
+  const entry = parseManifest(await readManifestText(fs, base)).find(
+    (candidate) => candidate.name === flag,
+  );
+  if (entry === undefined) {
+    return;
+  }
+  const environment = overlay.environment;
+  const marked = entry.notApplicable.includes(environment);
+  const listed = entry.applies.includes(environment);
+  if (!marked && listed) {
+    return;
+  }
+  if (!(await notApplicableRefused(fs, base, overlay))) {
+    return;
+  }
+  const reason = entry.reason === undefined ? "" : ` (${entry.reason})`;
+  const detail = marked
+    ? `marks ${flag} not applicable to ${environment}${reason}`
+    : `lists ${entry.applies.join(", ") || "no environment"} in applies, not ${environment}`;
+  throw new FlagError(
+    `${flag} is not applicable to ${environment}: infra/catalog/flags.yaml ${detail}, so ${overlay.path} is unchanged. Pass a flag that applies to ${environment}, or check the flag name, then rerun.`,
+  );
+}
+
 export async function assertCanTurnOn(
   fs: FileSystem,
   base: string,
@@ -84,6 +131,7 @@ export async function assertCanTurnOn(
 ): Promise<void> {
   assertMayTurnOn(overlay, flag, await flagRequires(fs, base, flag));
   await assertReplayed(fs, base, flag);
+  await assertApplicable(fs, base, overlay, flag);
 }
 
 export interface ActivationAsk {
@@ -102,22 +150,10 @@ export async function activationFor(
   const { flag, environment, overlay, release } = ask;
   const repo = new IdeaRepository(deps.fs, deps.clock, base);
   const outcomeEnvironment = await proofEnvironments(deps.fs, base, overlay);
-  const production = overlay.production === true;
-  const found = await activationProofWithRunGate(
-    repo,
-    flag,
-    outcomeEnvironment,
-    {
-      release,
-      production,
-      nonprodAccepted: () => nonprodClearanceAccepted(deps.fs, base),
-    },
-  );
-  if (found.proof !== undefined) {
-    return found;
-  }
-  const cleared = await clearanceProof(repo, flag, environment, () =>
-    clearanceAccepted(deps.fs, base),
-  );
-  return { proof: cleared, refused: found.refused };
+  return pickActivationProof(repo, flag, outcomeEnvironment, environment, {
+    release,
+    production: overlay.production === true,
+    nonprodAccepted: () => nonprodClearanceAccepted(deps.fs, base),
+    clearance: () => clearanceAccepted(deps.fs, base),
+  });
 }

@@ -6,8 +6,20 @@ import { managedCluster } from "./managed-cluster.js";
 import { registryPlan } from "./registry-address.js";
 import type { Repository } from "./types.js";
 
+const loaded = new Map<string, ReturnType<typeof loadRepository>>();
+function repositoryNamed(name: string): ReturnType<typeof loadRepository> {
+  let repository = loaded.get(name);
+  if (repository === undefined) {
+    repository = loadRepository(name);
+    loaded.set(name, repository);
+  }
+  return repository;
+}
+let managedBase: ReturnType<typeof loadManagedLocal> | undefined;
+const managedLocal = () => (managedBase ??= loadManagedLocal());
+
 async function withAddress(name: string, address: string): Promise<Repository> {
-  const base = await loadRepository(name);
+  const base = await repositoryNamed(name);
   return {
     ...base,
     environment: { ...base.environment, registry: { address } },
@@ -15,7 +27,7 @@ async function withAddress(name: string, address: string): Promise<Repository> {
 }
 
 test("local declares one registry address and derives the Service pin from it", async () => {
-  const repository = await loadRepository("local");
+  const repository = await repositoryNamed("local");
   assert.equal(repository.environment.registry.address, "10.96.0.50:5000");
   assert.deepEqual(registryPlan(repository.environment), {
     address: "10.96.0.50:5000",
@@ -26,14 +38,14 @@ test("local declares one registry address and derives the Service pin from it", 
 });
 
 test("a hostname address derives no Service pin", async () => {
-  const repository = await loadRepository("managed-example");
+  const repository = await repositoryNamed("managed-example");
   const plan = registryPlan(repository.environment);
   assert.equal(plan.address, "registry.example.internal");
   assert.equal(plan.clusterIP, undefined);
 });
 
 test("an address outside the service range is rejected with the fix", async () => {
-  const managed = await loadManagedLocal();
+  const managed = await managedLocal();
   await assert.rejects(
     validateRepository({
       ...managed,
@@ -60,7 +72,7 @@ test("a malformed address is rejected", async () => {
 });
 
 test("an in-cluster IP address needs a declared service range", async () => {
-  const base = await loadManagedLocal();
+  const base = await managedLocal();
   const { serviceCidr: _drop, ...cluster } = managedCluster(base.environment);
   await assert.rejects(
     validateRepository({
@@ -78,7 +90,7 @@ test("a hostname address needs no service range", async () => {
 });
 
 test("values files that hardcode the registry are rejected", async () => {
-  const base = await loadManagedLocal();
+  const base = await managedLocal();
   for (const [component, values, pattern] of [
     [
       "oci-registry",

@@ -1,5 +1,8 @@
 import {
   appDeliveryFlag,
+  backupRequestHookFlag,
+  committedEnvironment,
+  environmentRecordsFolder,
   featureEnabled,
   goldenPathDatabasesFlag,
   platformPlan,
@@ -24,7 +27,8 @@ export function migrationHookValues(repository: Repository): {
   const features = repository.environment.features;
   return features?.[goldenPathDatabasesFlag] === true &&
     features?.[appDeliveryFlag] === true &&
-    features?.["database-backups"] === true
+    features?.["database-backups"] === true &&
+    features?.[backupRequestHookFlag] === true
     ? { migrationHook: true }
     : {};
 }
@@ -120,4 +124,16 @@ export function followRevisionValues(repository: Repository): {
     );
   }
   return { followProof: proofFlag };
+}
+
+const environmentRecordsStageFlag = "environment-records-stage";
+
+export function environmentRecordsValues(
+  environment: Pick<Environment, "name" | "provider" | "features">,
+): { environmentRecordsPath?: string } {
+  if (environment.features?.[environmentRecordsStageFlag] !== true) {
+    return {};
+  }
+  const folder = environmentRecordsFolder(committedEnvironment(environment));
+  return folder === undefined ? {} : { environmentRecordsPath: folder };
 }

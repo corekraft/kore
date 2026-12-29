@@ -3,7 +3,11 @@ provider "vault" {
 }
 
 locals {
-  kore_nonprod_cluster_name = "kore-nonprod"
+  service_account_name      = "credential-provider"
+  service_account_namespace = "kore-credential-provider"
+  policy_name               = "kore-credential-provider"
+  role_name                 = "kore-credential-provider"
+  kubernetes_auth_mount     = "kubernetes"
 }
 
 resource "terraform_data" "apply_gate" {
@@ -11,11 +15,11 @@ resource "terraform_data" "apply_gate" {
 
   input = {
     suborgs                   = var.suborgs
-    policy_name               = var.policy_name
-    role_name                 = var.role_name
-    kubernetes_auth_mount     = var.kubernetes_auth_mount
-    service_account_name      = var.service_account_name
-    service_account_namespace = var.service_account_namespace
+    policy_name               = local.policy_name
+    role_name                 = local.role_name
+    kubernetes_auth_mount     = local.kubernetes_auth_mount
+    service_account_name      = local.service_account_name
+    service_account_namespace = local.service_account_namespace
   }
 }
 
@@ -25,14 +29,14 @@ data "vault_generic_secret" "target" {
 
   lifecycle {
     postcondition {
-      condition     = try(jsondecode(self.data_json).cluster_name, "") == local.kore_nonprod_cluster_name
-      error_message = "This stack applies only to kore-nonprod. The OpenBao that the stack reaches reports the cluster name \"${nonsensitive(try(jsondecode(self.data_json).cluster_name, ""))}\", where the name must be \"${local.kore_nonprod_cluster_name}\". The stack reads that name through the same client that writes, so the name checked is the name of the OpenBao that the writes reach. Only the nonprod server config sets that name, and the config must be merged before the first start of the nonprod OpenBao: an OpenBao that started earlier can keep its old name, so initialising it does not help. The wiring is the issue titled \"Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag\", https://github.com/corekraft/kore/issues/6645. Set vault_address to the OpenBao of kore-nonprod, and clear VAULT_AGENT_ADDR and the other VAULT_ connection variables. Never set it to prod: prod has no approval for this role."
+      condition     = try(jsondecode(self.data_json).cluster_name, "") == var.expected_cluster_name
+      error_message = "This stack applies only to the cluster that expected_cluster_name names. The OpenBao that the stack reaches reports the cluster name \"${nonsensitive(try(jsondecode(self.data_json).cluster_name, ""))}\", where the name must be \"${var.expected_cluster_name}\". The stack reads that name through the same client that writes, so the name checked is the name of the OpenBao that the writes reach. Set vault_address to the OpenBao of the cluster that expected_cluster_name names, \"${var.expected_cluster_name}\", and clear VAULT_AGENT_ADDR and the other VAULT_ connection variables. Never set it to prod: prod has no approval for this role.${var.expected_cluster_name == "kore-nonprod" ? " Only the nonprod server config sets that name, and the config must be merged before the first start of the nonprod OpenBao: an OpenBao that started earlier can keep its old name, so initialising it does not help. The wiring is the issue titled \"Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag\", https://github.com/corekraft/kore/issues/6645." : ""}${var.expected_cluster_name == "kore-local" ? " The server config of the local OpenBao must set cluster_name = \"kore-local\" before its first start. An OpenBao that started earlier can keep its old name, so initialising it does not help." : ""}"
     }
   }
 }
 
 resource "vault_policy" "credential_provider" {
-  name       = var.policy_name
+  name       = local.policy_name
   policy     = templatefile("${path.module}/policy.hcl.tftpl", { suborgs = var.suborgs })
   depends_on = [data.vault_generic_secret.target]
 
@@ -42,10 +46,10 @@ resource "vault_policy" "credential_provider" {
 }
 
 resource "vault_kubernetes_auth_backend_role" "credential_provider" {
-  backend                          = var.kubernetes_auth_mount
-  role_name                        = var.role_name
-  bound_service_account_names      = [var.service_account_name]
-  bound_service_account_namespaces = [var.service_account_namespace]
+  backend                          = local.kubernetes_auth_mount
+  role_name                        = local.role_name
+  bound_service_account_names      = [local.service_account_name]
+  bound_service_account_namespaces = [local.service_account_namespace]
   audience                         = "openbao"
   token_policies                   = [vault_policy.credential_provider.name]
   token_ttl                        = 60

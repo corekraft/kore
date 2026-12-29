@@ -24,7 +24,7 @@ function commentOf(row: Row): PrComment {
     : {};
   return {
     body: textOf(row["body"]),
-    author: textOf(user["login"]),
+    author: "user" in row ? textOf(user["login"]) : undefined,
     type: textOf(user["type"]) || undefined,
     appSlug: textOf(app["slug"]) || undefined,
     createdAt: textOf(row["created_at"]),

@@ -3,7 +3,6 @@ import { parseArgs } from "node:util";
 export interface ClientInputs {
   namespace: string;
   name: string;
-  clusters: string[];
 }
 
 const dnsLabel = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
@@ -15,13 +14,12 @@ function parseFlags(argv: readonly string[]) {
       options: {
         namespace: { type: "string" },
         request: { type: "string" },
-        clusters: { type: "string" },
       },
       strict: true,
     }).values;
   } catch (error) {
     throw new Error(
-      `${error instanceof Error ? error.message : String(error)}. The client takes --namespace, --request and --clusters: pass only those flags, or set KORE_BACKUP_NAMESPACE, KORE_BACKUP_REQUEST and KORE_BACKUP_CLUSTERS instead.`,
+      `${error instanceof Error ? error.message : String(error)}. The client takes --namespace and --request: pass only those flags, or set KORE_BACKUP_NAMESPACE and KORE_BACKUP_REQUEST instead. A request names no cluster, so remove --clusters and KORE_BACKUP_CLUSTERS.`,
     );
   }
 }
@@ -58,22 +56,7 @@ export function clientInputs(
     "--request",
     "KORE_BACKUP_REQUEST",
   );
-  const list =
-    values.clusters ??
-    env["KORE_BACKUP_CLUSTERS"] ??
-    refuse(
-      "No clusters given. Pass --clusters or set KORE_BACKUP_CLUSTERS to a comma-separated list of cluster names.",
-    );
-  const clusters = list
-    .split(",")
-    .map((cluster) => cluster.trim())
-    .filter((cluster) => cluster !== "");
-  if (clusters.length === 0) {
-    refuse(
-      "No clusters given. Pass --clusters or set KORE_BACKUP_CLUSTERS to a comma-separated list of cluster names.",
-    );
-  }
-  return { namespace, name, clusters };
+  return { namespace, name };
 }
 
 function refuse(message: string): never {

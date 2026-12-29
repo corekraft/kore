@@ -59,7 +59,7 @@ function commentRecord(comment: PrComment): CommentRecord {
   return {
     body: comment.body,
     createdAt: comment.createdAt,
-    author: { login: comment.author, type: comment.type ?? "" },
+    author: { login: comment.author ?? "", type: comment.type ?? "" },
   };
 }
 

@@ -3,6 +3,7 @@ import {
   factoryDryRunOf,
   type FactoryCheckInput,
 } from "./factory-publish.js";
+import { withNotices } from "./held-titles.js";
 import { dispatchedOf, FACTORY_POST, type PostInput } from "./lane-post.js";
 import type { Outcome } from "./publish.js";
 
@@ -16,7 +17,9 @@ export async function factoryPublishOf(
     return factoryDryRunOf(input);
   }
   const checked = await checkedFactoryRecordOf(input);
-  return checked.ok
-    ? dispatchedOf(input, checked.record, FACTORY_POST)
-    : checked;
+  if (!checked.ok) {
+    return checked;
+  }
+  const sent = await dispatchedOf(input, checked.record, FACTORY_POST);
+  return withNotices(sent, checked.notices);
 }

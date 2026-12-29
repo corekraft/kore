@@ -40,15 +40,22 @@ The owner agreed the tiering on 2026-12-01.
 - `.claude/agents/challenger.md`, rule 1, defines a one-way door and a two-way
   door.
 
-Start the lead from the repository root with this command.
+Start the lead from the repository root, in a long-lived hc terminal, with this
+command. The command writes the launch record of the lead. The lead is a child
+of that terminal. The lead ends when the program of that terminal ends.
 
 ```sh
-hc run --bg --name plan19-lead --cwd "$PWD" env KORE_ROLE=product-lead KORE_AGENT=plan19-lead KORE_MODEL=claude-sonnet-5-5 CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000 claude --agent product-lead --model claude-sonnet-5-5 --effort high 'Work plan 19 (infra/plans/19-capability-tiers.md) across all products.'
+node skills/bin/harness.mjs session spawn --role product-lead --name plan19-lead --model claude-sonnet-5-5 --effort high --brief 'Work plan 19 (infra/plans/19-capability-tiers.md) across all products.'
 ```
 
-The start command sets the auto-compact window to 150000 tokens. The value
-is an absolute token count. This value overrides `/autocompact`, `--autocompact` and
-`autoCompactWindow`.
+The plan wants an auto-compact window of 150000 tokens for the lead. The value
+is an absolute token count. This value overrides `/autocompact`, `--autocompact`
+and `autoCompactWindow`.
+
+`session spawn` does not pass `CLAUDE_CODE_AUTO_COMPACT_WINDOW` to the new
+terminal. Thus this command does not give the lead that window. The ticket
+[Set the auto compact window in harness session exec only for leads, grillers, answerers and judges](https://github.com/corekraft/kore/issues/6901)
+is open. It sets 250000 tokens for a lead, not 150000 tokens.
 
 ### Overrides of the `product-lead` definition
 
@@ -469,8 +476,7 @@ names, run `queue merge` on the approved pull request. Only the judge merges
 - Start when: each verdict says two-way.
 - Do: start an advisor on the brief with the command below. The advisor
   records the decision with `decision make`.
-  `decision-default-on-silence` is on in local. Thus `decision default` closes
-  a due two-way decision on its recommendation after 24 hours of owner silence.
+  `decision-default-on-silence` is off in local until `marker-known-authors` is on, so `decision default` only audits and closes no due two-way decision.
 
   ```sh
   node skills/bin/harness.mjs session spawn --role advisor --name <word>-advisor --idea <brief> --brief 'Decide brief #<brief>. Record the decision with decision make.'

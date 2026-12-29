@@ -51,10 +51,11 @@ function renderedByMain(
   environment: Repository["environment"],
   components: readonly Component[],
 ): Component[] {
+  const flagDark = ["kore-platform-canary", "kore-agent-runtime"];
   return components.filter(
     (component) =>
       !(
-        component.name === "kore-platform-canary" &&
+        flagDark.includes(component.name) &&
         componentGatedOff(environment, component)
       ),
   );

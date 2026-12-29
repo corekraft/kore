@@ -1,0 +1,139 @@
+{{- if include "platform-substrate.setupListed" . }}
+{{- $name := .Values.setup.app }}
+{{- $namespace := .Values.setup.namespace }}
+{{- $repository := "ghcr.io/corekraft/agent-runtime/service" }}
+{{- $allowed := compact (list $repository .Values.setup.mirror) }}
+{{- if not (and (regexMatch "@sha256:[0-9a-f]{64}$" .Values.setup.image) (has (first (splitList "@" .Values.setup.image)) $allowed)) }}
+{{- fail (printf "apiServer.bootstrapOwners names the setup Job, and setup.image is %q. Set setup.image to %s@sha256:<digest>, or name the repository of its mirror in setup.mirror." .Values.setup.image $repository) }}
+{{- end }}
+{{- $node := index .Values.images "substrate-setup" }}
+{{- $confined := dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "capabilities" (dict "drop" (list "ALL")) }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}
+rules:
+- apiGroups:
+  - certificates.k8s.io
+  resources:
+  - clustertrustbundles
+  verbs:
+  - list
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}
+subjects:
+- kind: ServiceAccount
+  namespace: {{ $namespace }}
+  name: {{ $name }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-script
+  namespace: {{ $namespace }}
+data:
+{{- range $path, $_ := .Files.Glob "files/setup/*.mjs" }}
+  {{ base $path }}: |
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+    helm.sh/hook-output-log-policy: hook-failed
+spec:
+  backoffLimit: 5
+  activeDeadlineSeconds: 240
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: true
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: kubectl-ate
+        image: {{ .Values.setup.image }}
+        command: ["cp", "/app/bin/kubectl-ate", "/tools/kubectl-ate"]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 128Mi
+        securityContext:
+          {{- toYaml $confined | nindent 10 }}
+        volumeMounts:
+        - name: tools
+          mountPath: /tools
+      containers:
+      - name: setup
+        image: {{ printf "%s:%s@%s" $node.repository $node.tag $node.digest }}
+        args: ["/script/main.mjs", "agent-runtime"]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        securityContext:
+          {{- toYaml $confined | nindent 10 }}
+        volumeMounts:
+        - name: script
+          mountPath: /script
+          readOnly: true
+        - name: setup
+          mountPath: /setup
+          readOnly: true
+        - name: tools
+          mountPath: /tools
+          readOnly: true
+        - name: token
+          mountPath: /var/run/secrets/ate
+          readOnly: true
+        - name: work
+          mountPath: /work
+      volumes:
+      - name: script
+        configMap:
+          name: {{ $name }}-script
+      - name: setup
+        configMap:
+          name: substrate-setup
+      - name: tools
+        emptyDir: {}
+      - name: work
+        emptyDir: {}
+      - name: token
+        projected:
+          sources:
+          - serviceAccountToken:
+              audience: api.{{ .Release.Namespace }}.svc
+              expirationSeconds: 600
+              path: token
+{{- end }}

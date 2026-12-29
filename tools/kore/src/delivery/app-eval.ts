@@ -12,7 +12,11 @@ import {
   type CarrierInput,
   type CarrierResult,
 } from "./migration-carrier.js";
-import { checkPattern, parsedManifest } from "./pattern-check.js";
+import {
+  checkPattern,
+  parsedManifest,
+  turnOnFailures,
+} from "./pattern-check.js";
 import {
   plaintextFailures,
   type PlaintextScanInput,
@@ -86,6 +90,7 @@ export async function evaluateApp(
   ];
   const warnings = [
     ...candidate.warnings,
+    ...checked.warnings,
     ...(flags.manifest === undefined
       ? []
       : expiryWarnings(flags.manifest.flags, input.today)),
@@ -130,6 +135,10 @@ export async function safetyPatternFailures(
   source: AppSource,
   input: Pick<EvalInput, "identitySource">,
 ): Promise<string[]> {
+  const turnOns = await turnOnFailures(source);
+  if (turnOns.length > 0) {
+    return turnOns;
+  }
   const flags = await readManifest(source);
   const checked = await checkPattern(
     source,

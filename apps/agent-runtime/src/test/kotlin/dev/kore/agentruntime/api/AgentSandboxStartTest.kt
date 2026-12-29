@@ -2,16 +2,29 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
+import dev.kore.agentruntime.cluster.RecordingKubernetesApi
+import dev.kore.agentruntime.consent.ConsentWork
+import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.work.TicketSources
+import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
+import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.CredentialFilter
+import dev.kore.agentruntime.sandbox.FakeCredentialFilter
+import dev.kore.agentruntime.sandbox.NoResults
+import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -38,9 +51,10 @@ import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 
-private val settings = AgentRuntimeSettings(
+private fun settings(suspendEnabled: Boolean) = AgentRuntimeSettings(
     sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(2, 4), AgentRuntimeSettings.Dimensions(4, 8)),
     warmPool = 0,
     quotas = mapOf("factory" to 5, "full" to 0),
@@ -49,26 +63,40 @@ private val settings = AgentRuntimeSettings(
     links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
     kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/tmp/token-file"),
     pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
+    suspendEnabled = suspendEnabled,
 )
 
 class Api(val mvc: MockMvc, val service: SandboxService)
 
 fun withApi(
-    flags: FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API },
+    flags: FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API || flag == CREDENTIAL_FILTER },
     caller: Caller = Caller("session-1", "factory", emptySet()),
     archive: ArchivePort = ArchivePort { ArchiveResult.Failed("no archive adapter is set") },
     admission: AdmissionPort? = null,
     identity: WorkerIdentityPort? = null,
     cluster: SandboxCluster = FakeSandboxCluster(),
     clock: Clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC),
+    notices: ServiceHistory = ServiceHistory(),
+    callers: CallerResolver = CallerResolver { caller },
+    suspendEnabled: Boolean = false,
+    results: ResultsPort? = null,
+    credentialFilter: CredentialFilter = FakeCredentialFilter,
+    tickets: TicketWork? = null,
+    consent: ConsentWork? = null,
+    sources: TicketSources? = null,
     check: Api.() -> Unit,
 ) {
     var issued = 0
     val ids = object : SandboxIds {
         override fun next() = "sbx-${++issued}"
     }
-    val service = SandboxService(cluster, settings, clock, ids, archive, admission = admission, identity = identity)
-    WebApplicationContextRunner()
+    val configured = settings(suspendEnabled)
+    val service = SandboxService(
+        cluster, configured, clock, ids, archive, admission = admission, identity = identity, history = notices,
+        results = results ?: NoResults,
+        credentialFilter = credentialFilter,
+    )
+    val runner = WebApplicationContextRunner()
         .withConfiguration(
             AutoConfigurations.of(
                 JacksonAutoConfiguration::class.java,
@@ -77,13 +105,24 @@ fun withApi(
             ),
         )
         .withBean(SandboxService::class.java, Supplier { service })
-        .withBean(CallerResolver::class.java, Supplier { CallerResolver { caller } })
+        .withBean(CallerResolver::class.java, Supplier { callers })
         .withBean(FlagSource::class.java, Supplier { flags })
-        .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
-        .run { context -> Api(MockMvcBuilders.webAppContextSetup(context).build(), service).check() }
+        .withUserConfiguration(AgentSandboxController::class.java, ConsentController::class.java, ApiErrors::class.java)
+    val withTickets = tickets?.let { runner.withBean(TicketWork::class.java, Supplier { it }) } ?: runner
+    val withConsent = consent?.let { withTickets.withBean(ConsentWork::class.java, Supplier { it }) } ?: withTickets
+    val withSources = sources?.let { withConsent.withBean(TicketSources::class.java, Supplier { it }) } ?: withConsent
+    withSources
+        .run { context ->
+            val mvc = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters<DefaultMockMvcBuilder>(PersonRefusalAudit(callers))
+                .build()
+            Api(mvc, service).check()
+        }
 }
 
 val off = FlagSource { _, _ -> false }
+
+val ticketWorkFlags = FlagSource { flag, _ -> flag == SANDBOX_API || flag == CREDENTIAL_FILTER || flag == TICKET_WORK }
 
 fun startBody(suborg: String = "factory", holder: String = "session-1", lane: String = "a6") =
     """{"suborg":"$suborg","lane":"$lane","product":"agent-runtime","idea":"sandboxes","holder":"$holder","live":false}"""
@@ -152,6 +191,12 @@ class AgentSandboxStartTest {
         }
 
     @Test
+    fun `with the flag off and no archive adapter, a start still answers 404 STARTS_OFF`() =
+        withApi(flags = off, archive = NoArchiveAdapter) {
+            start().andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("STARTS_OFF"))
+        }
+
+    @Test
     fun `with the flag off, a start answers 404 with the code STARTS_OFF and creates nothing`() = withApi(flags = off) {
         start().refuses(
             404,
@@ -175,6 +220,25 @@ class AgentSandboxStartTest {
 
             assertEquals(1, service.list("factory").size)
         }
+    }
+
+    @Test
+    fun `with Substrate off, a start for a caller that has the flag answers STARTS_OFF and creates no pod`() {
+        val kubernetes = RecordingKubernetesApi()
+        val pods = "/api/v1/namespaces/agent-sandboxes/pods?labelSelector=kore.dev%2Fsuborg%3Dfactory"
+        kubernetes.answers["GET $pods"] = mapOf("items" to emptyList<Any>())
+
+        withApi(cluster = KubernetesSandboxCluster(kubernetes, settings(false))) {
+            start().refuses(
+                404,
+                "STARTS_OFF",
+                "The flag agent-runtime.substrate was off when the service started, so no agent sandbox starts. " +
+                    "Ask the owner of agent-runtime to turn it on and restart the service. " +
+                    "You can still get, list and stop agent sandboxes.",
+            ).andExpect(jsonPath("\$.detail.flag").value("agent-runtime.substrate"))
+        }
+
+        assertEquals(emptyList<String>(), kubernetes.calls.filter { it.verb != "GET" }.map { it.verb })
     }
 
     @Test
@@ -224,6 +288,47 @@ class AgentSandboxStartTest {
     }
 
     @Test
+    fun `with ticket work on, a repeat that changes the lane answers 409 that names the lane`() =
+        withApi(flags = ticketWorkFlags) {
+            start(requestKey = "key-a").andExpect(status().isCreated)
+
+            start(startBody(lane = "a7"), requestKey = "key-a").refuses(
+                409,
+                "REQUEST_KEY_CONFLICT",
+                "blocked: an earlier start with this Idempotency-Key has another lane; " +
+                    "send the first request again unchanged, or send a new Idempotency-Key",
+            )
+
+            assertEquals(1, service.list("factory").size)
+        }
+
+    @Test
+    fun `with ticket work on, a caller who cannot see the sandbox gets the hidden answer, not a conflict`() =
+        withApi(flags = ticketWorkFlags) {
+            service.start(SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-2", false, "key-b"))
+
+            start(startBody(lane = "a7"), requestKey = "key-b").refuses(
+                404,
+                "SANDBOX_NOT_FOUND",
+                "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. " +
+                    "Send a new Idempotency-Key.",
+            )
+
+            assertEquals(1, service.list("factory").size)
+        }
+
+    @Test
+    fun `with ticket work off, a repeat that changes the lane gives the stored agent sandbox`() = withApi {
+        start(requestKey = "key-a").andExpect(status().isCreated)
+
+        start(startBody(lane = "a7"), requestKey = "key-a")
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.id").value("sbx-1"))
+
+        assertEquals(1, service.list("factory").size)
+    }
+
+    @Test
     fun `a start above the quota answers 429 with the code QUOTA_EXCEEDED and the message of QuotaExceeded`() =
         withApi(caller = Caller("session-1", "full", emptySet())) {
             start(startBody(suborg = "full"))
@@ -245,8 +350,8 @@ class AgentSandboxStartTest {
                 400,
                 "FIELD_INVALID",
                 "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
-                    "idea and holder, and the boolean live. The list services, the string preset and the object " +
-                    "shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null.",
+                    "idea and holder, and the boolean live. The boolean signIn, the list services, the string preset " +
+                    "and the object shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null.",
             )
         val rule = "Send 1 to 63 characters of letters, digits, -, _ and ., that start and end with a letter or a digit."
         start(requestKey = "-bad")

@@ -74,8 +74,8 @@ if printf '%s\n' "$staged" |
   related="$(printf '%s\n' "$plan" | sed 1d)"
   case "$(printf '%s\n' "$plan" | sed -n 1p)" in
   full)
-    (cd "$repo_root/tools/kore" && pinned node "$repo_root/tools/kore/.husky/test-lock.mjs" npm run test:unit --silent) || {
-      echo "pre-commit: unit tests failed; run 'npm run test:unit' in tools/kore and fix them" >&2
+    (cd "$repo_root/tools/kore" && KORE_TEST_WORKERS="${KORE_TEST_WORKERS:-4}" pinned node "$repo_root/tools/kore/.husky/test-lock.mjs" npm run test:unit --silent) || {
+      echo "pre-commit: unit tests failed; run 'KORE_TEST_WORKERS=${KORE_TEST_WORKERS:-4} npm run test:unit' in tools/kore and fix them" >&2
       exit 1
     }
     ;;

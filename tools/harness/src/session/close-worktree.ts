@@ -15,10 +15,19 @@ export interface PrunedWorktree {
   sha: string;
 }
 
+export type UncheckedVerdict = { verdict: "unchecked"; reason: string };
+
 export type WorktreeVerdict =
-  { verdict: "would remove" } | { verdict: "kept"; reason: string };
+  | { verdict: "would remove" }
+  | { verdict: "kept"; reason: string }
+  | UncheckedVerdict;
 
 const kept = (reason: string): WorktreeVerdict => ({ verdict: "kept", reason });
+
+const unchecked = (reason: string): UncheckedVerdict => ({
+  verdict: "unchecked",
+  reason,
+});
 
 interface LiveAt {
   id: string;
@@ -118,7 +127,7 @@ async function classifyWorktree(
     return kept(`${entry.path} has no branch, so no merged PR can name it.`);
   }
   if ("blind" in live) {
-    return kept(
+    return unchecked(
       `${entry.path} cannot be checked for a live hc terminal: ${live.blind.cause} ${live.blind.fix}`,
     );
   }

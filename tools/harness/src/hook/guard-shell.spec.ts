@@ -6,9 +6,9 @@ import {
   firstPositional,
   hasFlag,
   isKore,
-  rawSegments,
   rawWords,
   scriptOf,
+  splitOpenSegments,
   shellText,
   splitSegments,
 } from "./guard-shell.js";
@@ -101,89 +101,113 @@ describe("shellText", () => {
     expect(shellText("ls -la")).toBe("ls -la");
     expect(shellText("cat <<EOF")).toBe("cat <<EOF");
   });
-});
 
-describe("rawWords", () => {
-  it("notes an unquoted glob and an unquoted leading =, but not a quoted glob", () => {
-    expect(rawWords("echo *.ts 'a*' =x")).toEqual([
-      { text: "echo", glob: false, equals: false },
-      { text: "*.ts", glob: true, equals: false },
-      { text: "a*", glob: false, equals: false },
-      { text: "=x", glob: false, equals: true },
-    ]);
-  });
-
-  it("keeps a special parameter such as $? as one word", () => {
-    expect(rawWords("echo $?")).toEqual([
-      { text: "echo", glob: false, equals: false },
-      { text: "$?", glob: false, equals: false },
-    ]);
-  });
-
-  it("keeps a glob inside an ANSI-C $'...' word quoted, past an escaped apostrophe", () => {
-    expect(rawWords("echo $'it\\'s *.lock'")).toEqual([
-      { text: "echo", glob: false, equals: false },
-      { text: "it's *.lock", glob: false, equals: false },
-    ]);
-  });
-
-  it("still notes a glob that follows an ANSI-C $'...' word outside its quotes", () => {
-    expect(rawWords("echo $'done' *.lock")).toEqual([
-      { text: "echo", glob: false, equals: false },
-      { text: "done", glob: false, equals: false },
-      { text: "*.lock", glob: true, equals: false },
-    ]);
-  });
-});
-
-describe("rawSegments", () => {
-  it("groups raw words by the segment they belong to", () => {
-    const texts = rawSegments("a | b; c").map((segment) =>
-      segment.map((word) => word.text),
+  it("cuts a command at a newline that is not a line join", () => {
+    expect(shellText("cat <<EOF \\\n&& gh pr merge 1\nbody\nEOF")).toBe(
+      "cat <<EOF \\\n&& gh pr merge 1",
     );
-    expect(texts).toEqual([["a"], ["b"], ["c"]]);
+  });
+
+  it("keeps the heredoc line whole when its body ends a line with a backslash", () => {
+    expect(shellText("cat <<EOF\nbody \\\nrm -rf /\nEOF")).toBe("cat <<EOF");
   });
 });
 
 describe("shell escapes and edge cases", () => {
-  it("keeps an escaped quote inside double quotes, and an escaped glob outside them as text", () => {
+  it("keeps an escaped quote inside double quotes as one word", () => {
     expect(splitSegments('echo "a\\"b"')).toEqual([["echo", 'a"b']]);
-    expect(rawWords('"a\\"b"')).toEqual([
-      { text: 'a"b', glob: false, equals: false },
-    ]);
-    expect(rawWords("a\\*")).toEqual([
-      { text: "a*", glob: false, equals: false },
-    ]);
   });
 
-  it("reads a trailing backslash as nothing, and a lone = followed by a space as plain text", () => {
-    expect(rawWords("a\\")).toEqual([
-      { text: "a", glob: false, equals: false },
-    ]);
-    expect(rawWords("a = b")).toEqual([
-      { text: "a", glob: false, equals: false },
-      { text: "=", glob: false, equals: false },
-      { text: "b", glob: false, equals: false },
-    ]);
-  });
-
-  it("finds no qualifier at the very start of a command", () => {
-    expect(execGlobQualifier("(e:x)")).toBeUndefined();
+  it("finds a glob qualifier whose parenthesis follows a line join", () => {
+    expect(execGlobQualifier("ls *\\\n(e:'rm -rf /':)")).toBe(
+      "*(e:'rm -rf /':)",
+    );
   });
 });
 
-describe("execGlobQualifier", () => {
-  it("finds a glob qualifier that evaluates a string, e:'...':", () => {
-    expect(execGlobQualifier("ls *(e:'rm -rf /':)")).toBe("*(e:'rm -rf /':)");
+describe("a line that continues on the next line", () => {
+  it("judges a continued line as the same command on one line", () => {
+    expect(splitSegments("git \\\npush origin main")).toEqual(
+      splitSegments("git push origin main"),
+    );
   });
 
-  it("finds a glob qualifier that calls a function, +name", () => {
-    expect(execGlobQualifier("ls *(+func)")).toBe("*(+func)");
+  it("joins a word that is broken inside it, as the shell does", () => {
+    expect(splitSegments("git pu\\\nsh origin main")).toEqual([
+      ["git", "push", "origin", "main"],
+    ]);
   });
 
-  it("ignores a substitution, and a qualifier inside quotes", () => {
-    expect(execGlobQualifier("echo $(whoami)")).toBeUndefined();
-    expect(execGlobQualifier("echo 'x(e:1)'")).toBeUndefined();
+  it("judges gh pr merge broken between its words and inside a word", () => {
+    expect(splitSegments("gh pr \\\nmerge 1 --squash")).toEqual([
+      ["gh", "pr", "merge", "1", "--squash"],
+    ]);
+    expect(splitSegments("gh pr me\\\nrge 1 --squash")).toEqual([
+      ["gh", "pr", "merge", "1", "--squash"],
+    ]);
+  });
+
+  it("judges a harness judge command broken between its words and inside a word", () => {
+    expect(
+      splitSegments("node skills/bin/harness.mjs judge \\\nmerge 1"),
+    ).toEqual([["node", "skills/bin/harness.mjs", "judge", "merge", "1"]]);
+    expect(
+      splitSegments("node skills/bin/harness.mjs jud\\\nge approve 1"),
+    ).toEqual([["node", "skills/bin/harness.mjs", "judge", "approve", "1"]]);
+  });
+
+  it("joins a break inside double quotes, and reads a glob broken across lines as a glob", () => {
+    expect(splitSegments('git "pu\\\nsh" origin main')).toEqual([
+      ["git", "push", "origin", "main"],
+    ]);
+    expect(rawWords('"pu\\\nsh"')).toEqual([
+      { text: "push", glob: false, equals: false },
+    ]);
+    expect(rawWords("ls *\\\n.ts")).toEqual([
+      { text: "ls", glob: false, equals: false },
+      { text: "*.ts", glob: true, equals: false },
+    ]);
+  });
+
+  it("keeps the backslash and the newline inside single quotes", () => {
+    expect(splitSegments("echo 'a\\\nb'")).toEqual([["echo", "a\\\nb"]]);
+    expect(rawWords("echo 'a\\\nb'")).toEqual([
+      { text: "echo", glob: false, equals: false },
+      { text: "a\\\nb", glob: false, equals: false },
+    ]);
+  });
+
+  it("keeps the backslash and the newline inside an ANSI-C $'...' word", () => {
+    expect(rawWords("echo $'a\\\nb'")).toEqual([
+      { text: "echo", glob: false, equals: false },
+      { text: "a\\\nb", glob: false, equals: false },
+    ]);
+  });
+});
+
+describe("a line that continues: commands and redirects", () => {
+  it("judges a break right after a word as the word ending at the separator", () => {
+    expect(splitSegments("git push\\\n; rm x")).toEqual([
+      ["git", "push"],
+      ["rm", "x"],
+    ]);
+  });
+
+  it("judges a normal long read command over two lines as one command", () => {
+    expect(
+      splitSegments("git log --oneline \\\n  --max-count=5 -- docs/index.md"),
+    ).toEqual([
+      ["git", "log", "--oneline", "--max-count=5", "--", "docs/index.md"],
+    ]);
+  });
+
+  it("judges a redirect that a break splits from its target as the one-line redirect", () => {
+    expect(splitSegments("echo x\\\n>file")).toEqual(
+      splitSegments("echo x>file"),
+    );
+    expect(splitSegments("echo 2>\\\n&1 | cat")).toEqual(
+      splitSegments("echo 2>&1 | cat"),
+    );
   });
 });
 
@@ -196,5 +220,46 @@ describe("scriptOf", () => {
   it("returns the joined line that eval runs, and nothing for another command", () => {
     expect(scriptOf(["eval", "a", "b"])).toBe("a b");
     expect(scriptOf(["git", "status"])).toBeUndefined();
+  });
+});
+
+describe("splitOpenSegments marks the words an unquoted expansion character opens", () => {
+  const openOf = (command: string) => splitOpenSegments(command)[0]?.open;
+
+  it("opens a word with an unquoted star, question mark, bracket or dollar", () => {
+    expect(openOf("rm *.ts")).toEqual([false, true]);
+    expect(openOf("rm a?b")).toEqual([false, true]);
+    expect(openOf("rm [x]")).toEqual([false, true]);
+    expect(openOf("rm $X")).toEqual([false, true]);
+  });
+
+  it("opens a word with a double-quoted dollar or backtick, which still expands", () => {
+    expect(openOf('echo "$HOME"')).toEqual([false, true]);
+    expect(openOf("echo `date`")).toEqual([false, true]);
+  });
+
+  it("opens a tilde at the start of a word, or after the name of an assignment", () => {
+    expect(openOf("rm ~/x")).toEqual([false, true]);
+    expect(openOf("cp x of=~/out")).toEqual([false, false, true]);
+    expect(openOf("run PATH=a:~/bin")).toEqual([false, true]);
+  });
+
+  it("keeps a tilde closed when it follows a word that is not an assignment", () => {
+    expect(openOf("echo a~b")).toEqual([false, false]);
+    expect(openOf("echo x:~")).toEqual([false, false]);
+  });
+
+  it("keeps a single-quoted or escaped expansion character closed", () => {
+    expect(openOf("grep 'a.*b' f")).toEqual([false, false, false]);
+    expect(openOf("echo '$HOME'")).toEqual([false, false]);
+    expect(openOf('grep "a*b" f')).toEqual([false, false, false]);
+    expect(openOf("echo \\*")).toEqual([false, false]);
+  });
+
+  it("keeps the words the splitter returns the same as before", () => {
+    expect(splitOpenSegments("cd x && rm *.ts").map((s) => s.words)).toEqual([
+      ["cd", "x"],
+      ["rm", "*.ts"],
+    ]);
   });
 });

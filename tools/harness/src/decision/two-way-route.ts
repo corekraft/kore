@@ -1,4 +1,5 @@
 import { advisorTakesDoubt, DOUBT_ADVISOR_REASON } from "./doubt-to-advisor.js";
+import type { MatchParts } from "./matcher.js";
 import { moneyScreenReason } from "./money-screen.js";
 import {
   advisorTakesNoDefault,
@@ -29,14 +30,14 @@ export interface GatedRoute {
 
 export interface NoDefaultGate {
   readonly on: boolean;
-  readonly text: string;
+  readonly parts: MatchParts;
   readonly screened: string;
   readonly moneyOnly?: boolean;
 }
 
 export interface DoubtGate {
   readonly on: boolean;
-  readonly text: string;
+  readonly parts: MatchParts;
   readonly screened: string;
   readonly moneyOnly?: boolean;
 }
@@ -63,7 +64,7 @@ function noDefaultToAdvisor(input: RouteInput, gate: NoDefaultGate): boolean {
       on: gate.on,
       category: brief.brief.category,
       noDefault: brief.brief.default.kind === "none",
-      text: gate.text,
+      parts: gate.parts,
       screened: withChallengerText(input, gate.screened),
       ...(gate.moneyOnly === true ? { moneyOnly: true } : {}),
       zeroCostOn: input.zeroCostOn === true,
@@ -79,7 +80,7 @@ function newlyReleased(input: RouteInput, gate: NoDefaultGate): boolean {
     !("missing" in brief) &&
     releasedByMoneyOnly({
       category: brief.brief.category,
-      text: gate.text,
+      parts: gate.parts,
       screened: withChallengerText(input, gate.screened),
       moneyOnly: true,
       zeroCostOn: input.zeroCostOn === true,
@@ -96,7 +97,7 @@ function doubtToAdvisor(input: RouteInput, gate: DoubtGate): boolean {
     charterOn: input.charterOn === true,
     readable,
     category: readable ? brief.brief.category : "",
-    text: gate.text,
+    parts: gate.parts,
     screened: withChallengerText(input, gate.screened),
     ...(gate.moneyOnly === true ? { moneyOnly: true } : {}),
     zeroCostOn: input.zeroCostOn === true,

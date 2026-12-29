@@ -5,6 +5,7 @@ import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
 import { guardSelfChange } from "./judge-self-change.js";
 import {
+  APP_FLAG_RULE,
   JudgeError,
   UPSTREAM_RULE,
   applyChecklist,
@@ -17,8 +18,8 @@ import {
 export { checklistModes } from "./judge-modes.js";
 import {
   checklistModes,
+  precheckModes,
   precheckReaders,
-  upstreamGateMode,
 } from "./judge-modes.js";
 
 export const FAILED = 1;
@@ -115,7 +116,7 @@ export async function checkedPrecheck(...args: CheckedArgs): Promise<Report> {
   }
   const owner = await charterOwnerOf(context, repo);
   const read = await precheck(context, root, repo, pr, reviewers, {
-    upstreamGate: await upstreamGateMode(context),
+    ...(await precheckModes(context)),
     ...precheckReaders(context),
   });
   const report = await withEvidence(
@@ -138,17 +139,15 @@ async function recordAudits(
   ledger: Ledger,
   report: Report,
 ): Promise<void> {
-  const failing = [
-    ...new Set([
-      ...(report.audited ?? [])
-        .map(({ rule }) => rule)
-        .filter((rule) => !TRACKED.includes(rule)),
-      ...(report.audits ?? [])
-        .map(({ item }) => item)
-        .filter((item) => item === UPSTREAM_RULE),
-    ]),
-  ];
-  if (failing.length === 0 || report.head === undefined) {
+  const failing = new Set([
+    ...(report.audited ?? [])
+      .map(({ rule }) => rule)
+      .filter((rule) => !TRACKED.includes(rule)),
+    ...(report.audits ?? [])
+      .map(({ item }) => item.split("/")[0] ?? item)
+      .filter((rule) => [UPSTREAM_RULE, APP_FLAG_RULE].includes(rule)),
+  ]);
+  if (failing.size === 0 || report.head === undefined) {
     return;
   }
   const logged = new Set(

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { backedUpDatabases } from "./database-backup.js";
-import { backupFacts } from "./backup-facts.js";
+import { backupFacts, backupGaps } from "./backup-facts.js";
 import { serviceHasData } from "./service-data.js";
 
 vi.mock("./service-data.js", () => ({ serviceHasData: vi.fn(() => false) }));
@@ -70,4 +70,44 @@ test("with no service records the facts carry the kind and no services, and neit
   });
   expect(serviceHasData).not.toHaveBeenCalled();
   expect(backedUpDatabases).not.toHaveBeenCalled();
+});
+
+test("a record that sets backup true on a database the facts do not hold is a gap, naming the service and the database", () => {
+  const records = [
+    {
+      name: "leads",
+      manifest: { spec: { databases: [{ name: "leads-db", backup: true }] } },
+    },
+  ];
+  const gaps = backupGaps(records, {
+    targetKind: "interim",
+    services: { leads: { hasData: true, backedUpDatabases: [] } },
+  });
+  expect(gaps).toEqual([
+    expect.stringContaining(
+      "the backup facts do not hold database leads-db of service leads",
+    ),
+  ]);
+});
+
+test("a database the facts hold, or one whose record sets no backup true, is no gap", () => {
+  const records = [
+    {
+      name: "leads",
+      manifest: {
+        spec: {
+          databases: [
+            { name: "leads-db", backup: true },
+            { name: "reports-db", backup: false },
+          ],
+        },
+      },
+    },
+  ];
+  expect(
+    backupGaps(records, {
+      targetKind: "interim",
+      services: { leads: { hasData: true, backedUpDatabases: ["leads-db"] } },
+    }),
+  ).toEqual([]);
 });

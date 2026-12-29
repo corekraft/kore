@@ -198,6 +198,7 @@ describe("judge precheck reads the overlay's features object", () => {
       ],
       flagPresentAndOff: true,
       upstreamMode: "audit",
+      productionTurnOn: { result: "pass" },
     });
   });
 

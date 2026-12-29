@@ -7,11 +7,12 @@ import type { UptimeField } from "./uptime-publish.js";
 import type { UptimeCheck } from "./uptime-tiles.js";
 
 const NOW = "2026-12-17T10:00:30.000Z";
-const INGEST_URL = "https://undercurrent.example/api/cockpit/snapshots";
+const INGEST_URL =
+  "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshots";
 const OIDC_ENV = {
   ACTIONS_ID_TOKEN_REQUEST_URL: "https://runner.example/oidc?x=1",
   ACTIONS_ID_TOKEN_REQUEST_TOKEN: "request-token",
-  COCKPIT_INGEST_URL: INGEST_URL,
+  COCKPIT_TARGET: "nonprod",
 };
 const PLAN =
   "## Purpose\n\nShow the cockpit.\n\n### Step 0: Add the probe\n\n- [ ] [Open](https://github.com/corekraft/kore/issues/5002)\n";

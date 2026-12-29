@@ -1,12 +1,12 @@
 import { join } from "node:path";
 import {
   parseRecord,
-  serviceRegistrationsDirectory,
   servicesDirectory,
   type Component,
   type Repository,
 } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
+import { serviceRecordFilesAt } from "./golden-path-delivery-app-migrations.js";
 import { git } from "./kore-repository.js";
 
 type TemplateImages = Record<string, { image: string; digest: string }>;
@@ -106,19 +106,32 @@ async function serviceRecord(
   };
 }
 
-function specFiles(repository: Repository) {
+async function specFiles(
+  repository: Repository,
+  runner: Runner,
+  revision: string,
+): Promise<string[]> {
   const golden = repository.goldenPathDelivery;
   if (golden?.suborgTenancy) {
-    return {
-      directory: servicesDirectory(golden.environment),
-      isSpec: (file: string) =>
-        file.endsWith(".json") && !file.endsWith(".release.json"),
-    };
+    const listing = await git(repository, runner, [
+      "ls-tree",
+      "--name-only",
+      revision,
+      "--",
+      `${servicesDirectory(golden.environment)}/`,
+    ]);
+    return listing
+      .split("\n")
+      .filter(
+        (file) => file.endsWith(".json") && !file.endsWith(".release.json"),
+      );
   }
-  return {
-    directory: serviceRegistrationsDirectory,
-    isSpec: (file: string) => file.endsWith(".yaml"),
-  };
+  return serviceRecordFilesAt(
+    repository,
+    runner,
+    revision,
+    repository.environment.name,
+  );
 }
 
 export async function serviceRecords(
@@ -126,19 +139,9 @@ export async function serviceRecords(
   runner: Runner,
   revision: string,
 ): Promise<ServiceRecord[]> {
-  const { directory, isSpec } = specFiles(repository);
-  const listing = await git(repository, runner, [
-    "ls-tree",
-    "--name-only",
-    revision,
-    "--",
-    `${directory}/`,
-  ]);
   const records: ServiceRecord[] = [];
-  for (const file of listing.split("\n")) {
-    if (isSpec(file)) {
-      records.push(await serviceRecord(repository, runner, revision, file));
-    }
+  for (const file of await specFiles(repository, runner, revision)) {
+    records.push(await serviceRecord(repository, runner, revision, file));
   }
   return records;
 }
@@ -197,7 +200,7 @@ export async function refuseUnacceptedDatabases(
       }
       const stderr = error.result.stderr.trim();
       const backup = stderr.includes("migration.backup.command")
-        ? " Delivery does not pass migration.backup.command yet, so remove spec.migration from the record, or keep one of the three flags off, until the backup command exists."
+        ? " Delivery does not pass migration.backup.command yet, so remove spec.migration from the record, or keep one of golden-path-databases, app-delivery, database-backups or backup-request-hook off, until the backup command exists."
         : "";
       refused.push(
         `${record.file}: the workload chart does not accept the record's databases or migration, so the sync of ${record.name} would fail; fix the record, commit and rerun: ${stderr}${backup}`,

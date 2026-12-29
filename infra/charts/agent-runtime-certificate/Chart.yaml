@@ -1,0 +1,6 @@
+apiVersion: v2
+name: agent-runtime-certificate
+description: Issues the certificate of the agent runtime service from the platform issuer, while agent-runtime-service is on
+type: application
+version: 0.1.0
+appVersion: 0.1.0

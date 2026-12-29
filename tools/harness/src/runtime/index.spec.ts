@@ -11,6 +11,7 @@ import * as links from "./links.js";
 import * as lineStream from "./line-stream.js";
 import * as ids from "./ids.js";
 import * as mainRoot from "./main-root.js";
+import * as processTable from "./process-table.js";
 import * as repository from "./repository.js";
 import * as root from "./root.js";
 import * as runner from "./runner.js";
@@ -27,6 +28,7 @@ vi.mock("./host-root.js");
 vi.mock("./host-load.js");
 vi.mock("./ids.js");
 vi.mock("./main-root.js");
+vi.mock("./process-table.js");
 vi.mock("./repository.js");
 vi.mock("./root.js");
 vi.mock("./runner.js");
@@ -50,6 +52,7 @@ it("exposes exactly the runtime entry points", () => {
     "nodeArchiveFiles",
     "nodeFileSystem",
     "nodeLinks",
+    "processTable",
     "readPower",
     "readRepository",
     "readStdin",
@@ -69,6 +72,7 @@ it("re-exports each entry point from the unit that defines it, unchanged", () =>
   expect(runtime.systemIds).toBe(ids.systemIds);
   expect(runtime.nodeFileSystem).toBe(filesystem.nodeFileSystem);
   expect(runtime.nodeLinks).toBe(links.nodeLinks);
+  expect(runtime.processTable).toBe(processTable.processTable);
   expect(runtime.ProcessRunner).toBe(runner.ProcessRunner);
   expect(runtime.GitLocationCache).toBe(gitLocationCache.GitLocationCache);
   expect(runtime.ProcessLineStream).toBe(lineStream.ProcessLineStream);

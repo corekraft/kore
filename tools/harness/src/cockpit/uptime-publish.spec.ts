@@ -5,8 +5,11 @@ import { dryRunUptimeOf, postUptimeOf } from "./uptime-publish.js";
 const LOG_DIR = "/var/lib/undercurrent/nonprod";
 const OBSERVED_AT = "2026-12-17T10:00:30.000Z";
 const DAY = "2026-12-17";
+const NONPROD_INGEST =
+  "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshots";
+const OLD_INGEST = "https://ingest.example.test/cockpit/snapshot";
 const INGEST = {
-  COCKPIT_INGEST_URL: "https://undercurrent.example/ingest",
+  COCKPIT_TARGET: "nonprod",
   COCKPIT_INGEST_TOKEN: "ingest-token",
 };
 
@@ -147,7 +150,7 @@ describe("postUptimeOf posts the uptime field with the ingest credential", () =>
     });
     const [url, init] = fetch.mock.calls[0]!;
     const body = init?.body;
-    expect(url).toBe(INGEST.COCKPIT_INGEST_URL);
+    expect(url).toBe(NONPROD_INGEST);
     expect(init?.headers).toMatchObject({
       authorization: "Bearer ingest-token",
     });
@@ -155,6 +158,29 @@ describe("postUptimeOf posts the uptime field with the ingest credential", () =>
       service: "undercurrent",
       uptime: { nonprod: { state: "up", strip: [], worstDay: null } },
     });
+  });
+});
+
+describe("postUptimeOf posts to COCKPIT_INGEST_URL when only that variable is set", () => {
+  it("posts the field to the address of COCKPIT_INGEST_URL and reports the status", async () => {
+    const fetch = fetchReturning(202);
+
+    const outcome = await postUptimeOf(
+      fileSystemWith(GOOD_DAY),
+      LOG_DIR,
+      OBSERVED_AT,
+      {
+        COCKPIT_INGEST_URL: OLD_INGEST,
+        COCKPIT_INGEST_TOKEN: INGEST.COCKPIT_INGEST_TOKEN,
+      },
+      fetch,
+    );
+
+    expect(outcome).toEqual({
+      ok: true,
+      stdout: expect.stringContaining("status 202"),
+    });
+    expect(fetch.mock.calls[0]![0]).toBe(OLD_INGEST);
   });
 });
 
@@ -166,7 +192,7 @@ describe("postUptimeOf refuses to post without its settings, and reports a faile
       fileSystemWith(GOOD_DAY),
       LOG_DIR,
       OBSERVED_AT,
-      { COCKPIT_INGEST_URL: INGEST.COCKPIT_INGEST_URL },
+      { COCKPIT_TARGET: INGEST.COCKPIT_TARGET },
       fetch,
     );
 
@@ -174,7 +200,7 @@ describe("postUptimeOf refuses to post without its settings, and reports a faile
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("refuses to post when COCKPIT_INGEST_URL is not set, names it, and makes no request", async () => {
+  it("refuses to post when neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set, names the target to set, and makes no request", async () => {
     const fetch = fetchReturning(202);
 
     const outcome = await postUptimeOf(
@@ -185,7 +211,27 @@ describe("postUptimeOf refuses to post without its settings, and reports a faile
       fetch,
     );
 
-    expect(stderrOf(outcome)).toContain("COCKPIT_INGEST_URL is not set");
+    expect(stderrOf(outcome)).toContain(
+      "Set COCKPIT_TARGET to nonprod or prod",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses to post when COCKPIT_TARGET is not a target, names it, and makes no request", async () => {
+    const fetch = fetchReturning(202);
+
+    const outcome = await postUptimeOf(
+      fileSystemWith(GOOD_DAY),
+      LOG_DIR,
+      OBSERVED_AT,
+      {
+        COCKPIT_TARGET: "staging",
+        COCKPIT_INGEST_TOKEN: INGEST.COCKPIT_INGEST_TOKEN,
+      },
+      fetch,
+    );
+
+    expect(stderrOf(outcome)).toContain('COCKPIT_TARGET is "staging"');
     expect(fetch).not.toHaveBeenCalled();
   });
 

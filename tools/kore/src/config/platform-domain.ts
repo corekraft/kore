@@ -210,6 +210,19 @@ function keycloakHostArgs(
     : [];
 }
 
+function callerIssuerArgs(
+  environment: Environment,
+  component: string,
+  env: NodeJS.ProcessEnv,
+): string[] {
+  return component === "kore-agent-runtime"
+    ? [
+        "--set-string",
+        `callerTokens.issuer=https://${keycloakHostname(environment, env)}/realms/platform`,
+      ]
+    : [];
+}
+
 function databaseRoutesArgs(
   environment: Environment,
   component: string,
@@ -283,6 +296,7 @@ export function platformHelmArgs(
   const shared = [
     ...backstageHostArgs(environment, component, env),
     ...keycloakHostArgs(environment, component, env),
+    ...callerIssuerArgs(environment, component, env),
     ...platformFlagArgs(environment, component),
     ...zoneArgs(environment, component, env),
     ...sharedGatewayArgs(environment, component, plan),

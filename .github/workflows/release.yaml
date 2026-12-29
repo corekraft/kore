@@ -42,6 +42,7 @@ jobs:
     concurrency:
       group: release-please
       cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       issues: write
@@ -55,10 +56,29 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+      - name: Check out the repository for the closing-words step
+        if: always()
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install mise for the closing-words step
+        if: always()
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node
+          cache: false
+      - name: Remove the closing words from the open release pull request
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+          RELEASE_PR: ${{ steps.release.outputs.prs_created == 'true' && steps.release.outputs.pr || '' }}
+        run: mise run release-closing-words
 
   dispatch:
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    if: ${{ !cancelled() && needs.release-please.outputs.release_created == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -71,6 +91,29 @@ jobs:
       - name: Run the signing workflow at the new tag
         run: gh workflow run release.yaml --ref "refs/tags/$TAG"
 
+  release-checks:
+    needs: release-please
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release-checks
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Start the checks of the open release pull request on its head
+        run: bash .github/scripts/start-release-checks.sh
+
   guard:
     if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
@@ -78,6 +121,7 @@ jobs:
     concurrency:
       group: release-tag-guard
       cancel-in-progress: false
+      queue: max
     permissions:
       actions: write
       contents: read
@@ -475,28 +519,34 @@ jobs:
           # A repeated name would overwrite a mirrored copy and collapse a lock entry.
           repeated="$(jq -r .name approved.ndjson | sort | uniq -d)"
           [ -z "$repeated" ] || { echo "duplicate mirror name: $repeated" >&2; exit 1; }
+          jq -c '.images[] | select(.next != null) | {ref: .next.image, name: .name, provenance: .next.evidence.provenance, next: true}' infra/catalog/approved-images.yaml >> approved.ndjson
           mkdir entries
           warm_tuf="$(mktemp -d)"
           trap 'rm -rf "$warm_tuf"' EXIT
           TUF_ROOT="$warm_tuf" mise exec -- cosign initialize
           verify_with_retry() {
-            local name="$1" tuf_root="$2" err_file="$3" first_error
+            local label="$1" tuf_root="$2" err_file="$3" first_error
             shift 3
             if TUF_ROOT="$tuf_root" mise exec -- cosign verify "$@" > /dev/null 2> "$err_file"; then
               return 0
             fi
             first_error="$(grep -m1 . "$err_file" || true)"
-            echo "$name: cosign verify failed, retrying once in ${COSIGN_VERIFY_RETRY_SECONDS:-10} seconds. First error: $first_error"
+            echo "$label: cosign verify failed, retrying once in ${COSIGN_VERIFY_RETRY_SECONDS:-10} seconds. First error: $first_error"
             sleep "${COSIGN_VERIFY_RETRY_SECONDS:-10}"
             TUF_ROOT="$tuf_root" mise exec -- cosign verify "$@" > /dev/null
           }
+          label_of() {
+            jq -r '"\(.name) \(.ref | split("@")[1]) (\(if .next == true then "next" else "approved" end))"' <<< "$1"
+          }
           mirror_one() {
             local index="$1" seed="$2"
-            local ref name digest upstream pulled upstream_issuer upstream_identity provenance copied tagged tuf_root verify_err
+            local ref name label digest upstream pulled upstream_issuer upstream_identity provenance copied tagged tag tuf_root verify_err
             ref="$(jq -r .ref <<< "$seed")"
             name="$(jq -r .name <<< "$seed")"
+            label="$(label_of "$seed")"
             digest="${ref##*@}"
             upstream="${ref%@*}"
+            if [ "$(jq -r '.next // false' <<< "$seed")" = true ]; then tag="$TAG-next"; else tag="$TAG"; fi
             job_dir="$(mktemp -d)"
             trap 'rm -rf "$job_dir"' EXIT
             tuf_root="$job_dir/tuf"
@@ -505,13 +555,13 @@ jobs:
             # Pull by the recorded digest; a different digest is a hard failure.
             pulled="$(mise exec -- crane digest "$ref")"
             if [ "$pulled" != "$digest" ]; then
-              echo "$name: upstream returned $pulled, catalog records $digest" >&2
+              echo "$label: upstream returned $pulled, catalog records $digest" >&2
               exit 1
             fi
             if [ "$(jq -r .provenance.signed <<< "$seed")" = "true" ]; then
               upstream_issuer="$(jq -r .provenance.issuer <<< "$seed")"
               upstream_identity="$(jq -r .provenance.identity <<< "$seed")"
-              verify_with_retry "$name" "$tuf_root" "$verify_err" \
+              verify_with_retry "$label" "$tuf_root" "$verify_err" \
                 --certificate-identity "$upstream_identity" \
                 --certificate-oidc-issuer "$upstream_issuer" \
                 "$ref"
@@ -525,17 +575,17 @@ jobs:
             # stays bit-identical.
             CRANE="mise exec -- crane" .github/scripts/link-mirror-package.sh "$MIRROR/$name"
             if mise exec -- crane manifest "$MIRROR/$name@$digest" > /dev/null 2>&1; then
-              mise exec -- crane tag "$MIRROR/$name@$digest" "$TAG"
-              tagged="$(mise exec -- crane digest "$MIRROR/$name:$TAG")"
+              mise exec -- crane tag "$MIRROR/$name@$digest" "$tag"
+              tagged="$(mise exec -- crane digest "$MIRROR/$name:$tag")"
               if [ "$tagged" != "$digest" ]; then
-                echo "$name: mirror digest $tagged differs from upstream $digest" >&2
+                echo "$label: mirror digest $tagged differs from upstream $digest" >&2
                 exit 1
               fi
             else
-              mise exec -- crane copy "$ref" "$MIRROR/$name:$TAG"
-              copied="$(mise exec -- crane digest "$MIRROR/$name:$TAG")"
+              mise exec -- crane copy "$ref" "$MIRROR/$name:$tag"
+              copied="$(mise exec -- crane digest "$MIRROR/$name:$tag")"
               if [ "$copied" != "$digest" ]; then
-                echo "$name: mirror digest $copied differs from upstream $digest" >&2
+                echo "$label: mirror digest $copied differs from upstream $digest" >&2
                 exit 1
               fi
             fi
@@ -547,7 +597,7 @@ jobs:
             fi
             echo "$name: after cosign sign $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo "$name: before cosign verify $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            verify_with_retry "$name" "$tuf_root" "$verify_err" \
+            verify_with_retry "$label" "$tuf_root" "$verify_err" \
               --certificate-identity "$IDENTITY" \
               --certificate-oidc-issuer "$ISSUER" \
               "$MIRROR/$name@$digest"
@@ -558,29 +608,32 @@ jobs:
           }
           mapfile -t seeds < approved.ndjson
           running_pids=()
-          running_names=()
+          running_labels=()
           failed_code=0
           reap_oldest() {
             local code=0
             wait "${running_pids[0]}" || code=$?
             if [ "$code" -ne 0 ]; then
-              echo "${running_names[0]}: mirror failed with exit $code. Fix that image, then rerun the release. Images already started still finish." >&2
+              echo "${running_labels[0]}: mirror failed with exit $code. Fix that image, then rerun the release. Images already started still finish." >&2
               [ "$failed_code" -ne 0 ] || failed_code="$code"
             fi
             running_pids=("${running_pids[@]:1}")
-            running_names=("${running_names[@]:1}")
+            running_labels=("${running_labels[@]:1}")
           }
           for index in "${!seeds[@]}"; do
             while [ "${#running_pids[@]}" -ge 8 ]; do reap_oldest; done
             [ "$failed_code" -eq 0 ] || break
             mirror_one "$index" "${seeds[$index]}" &
             running_pids+=("$!")
-            running_names+=("$(jq -r .name <<< "${seeds[$index]}")")
+            running_labels+=("$(label_of "${seeds[$index]}")")
           done
           while [ "${#running_pids[@]}" -gt 0 ]; do reap_oldest; done
           [ "$failed_code" -eq 0 ] || exit "$failed_code"
           : > entries.ndjson
-          for index in "${!seeds[@]}"; do cat "entries/$index.ndjson" >> entries.ndjson; done
+          for index in "${!seeds[@]}"; do
+            if [ "$(jq -r '.next // false' <<< "${seeds[$index]}")" = true ]; then continue; fi
+            cat "entries/$index.ndjson" >> entries.ndjson
+          done
       - name: Write the platform image lock
         run: |
           jq -s --arg signer "$IDENTITY" \

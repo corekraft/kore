@@ -65,20 +65,18 @@ const notFound = (kind: string, name: string): Reply => ({
 describe("exists", () => {
   it("reports an object the cluster holds as present", async () => {
     const { runner } = fakeCluster(
-      kube(() => ({ stdout: "namespace/kore-suborg-proof-one\n" })),
+      kube(() => ({ stdout: "namespace/proof-one\n" })),
     );
-    expect(
-      await exists(scopeFor(runner), "namespace", "kore-suborg-proof-one"),
-    ).toBe(true);
+    expect(await exists(scopeFor(runner), "namespace", "proof-one")).toBe(true);
   });
 
   it("reports an object the cluster says is not found as absent, not as an error", async () => {
     const { runner } = fakeCluster(
-      kube(() => notFound("namespaces", "kore-suborg-proof-three")),
+      kube(() => notFound("namespaces", "proof-three")),
     );
-    expect(
-      await exists(scopeFor(runner), "namespace", "kore-suborg-proof-three"),
-    ).toBe(false);
+    expect(await exists(scopeFor(runner), "namespace", "proof-three")).toBe(
+      false,
+    );
   });
 
   it("fails with the cause and a remedy when the cluster cannot be reached", async () => {
@@ -89,14 +87,8 @@ describe("exists", () => {
           "The connection to the server 127.0.0.1:6443 was refused - did you specify the right host or port?",
       })),
     );
-    const failure = exists(
-      scopeFor(runner),
-      "namespace",
-      "kore-suborg-proof-one",
-    );
-    await expect(failure).rejects.toThrow(
-      /get namespace kore-suborg-proof-one failed/,
-    );
+    const failure = exists(scopeFor(runner), "namespace", "proof-one");
+    await expect(failure).rejects.toThrow(/get namespace proof-one failed/);
     await expect(failure).rejects.toThrow(/was refused/);
     await expect(failure).rejects.toThrow(/kube context/);
     await expect(failure).rejects.toThrow(/run the proof again/);

@@ -5,6 +5,7 @@ import {
   registryTailnetForwardFlag,
   trustedAppSubjects,
 } from "../config/index.js";
+import { componentRefusal } from "./app-image-components.js";
 import { prepareAppImageCopy } from "./app-image-copy-data.js";
 import { readAppImageLock, type AppImageService } from "./app-image-lock.js";
 import { appImageReference } from "./app-image-reference.js";
@@ -13,6 +14,7 @@ import { tailnetForwardApplies } from "./registry.js";
 import { readServiceSourceRepository } from "./service-source-repository.js";
 
 vi.mock("../config/index.js");
+vi.mock("./app-image-components.js");
 vi.mock("./registry.js");
 vi.mock("./app-image-lock.js");
 vi.mock("./app-image-reference.js");
@@ -58,6 +60,7 @@ beforeEach(() => {
     file: "record.yaml",
     repository: "github.com/corekraft/board",
     signingRepository: "github.com/corekraft/kore",
+    declaresFrontend: true,
   });
   vi.mocked(appImageReference)
     .mockReturnValueOnce("reference/")
@@ -151,10 +154,59 @@ test("refuses a copy when the app image lock is missing", async () => {
 
   await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
     refusal(
-      "The app image lock of local has no entry for the service board. To fix: run kore images lock for the service, then copy again",
+      "The app image lock of local has no entry for the service board. To fix: run kore images lock --source <folder> for the service, then copy again",
     ),
   );
   expect(readServiceSourceRepository).not.toHaveBeenCalled();
+});
+
+test("refuses a copy with the refusal componentRefusal gives for the entry and its record, before it builds any reference", async () => {
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: {
+      board: {
+        commit: entry.commit,
+        components: { bff: entry.components.bff },
+      },
+    },
+  });
+  vi.mocked(componentRefusal).mockReturnValue(
+    "app image lock of board has no frontend digest, refused by the record",
+  );
+
+  await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
+    "app image lock of board has no frontend digest, refused by the record",
+  );
+  expect(componentRefusal).toHaveBeenCalledWith(
+    service,
+    expect.objectContaining({ file: "record.yaml" }),
+    expect.objectContaining({ commit: entry.commit }),
+  );
+  expect(appImageReference).not.toHaveBeenCalled();
+});
+
+test("a bff-only entry that its record accepts gives references with the bff alone and no frontend key", async () => {
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: {
+      board: {
+        commit: entry.commit,
+        components: { bff: entry.components.bff },
+      },
+    },
+  });
+  vi.mocked(componentRefusal).mockReturnValue(undefined);
+  vi.mocked(appImageReference).mockReset();
+  vi.mocked(appImageReference).mockImplementation(
+    (_repository, component) => component.repository,
+  );
+
+  const copy = await prepareAppImageCopy(fakeRepository(), service);
+
+  expect(copy.references).toStrictEqual({
+    bff: "ghcr.io/corekraft/board/api",
+  });
+  expect(appImageReference).toHaveBeenCalledTimes(1);
 });
 
 test("refuses a copy when the lock has no entry for the service", async () => {
@@ -165,7 +217,7 @@ test("refuses a copy when the lock has no entry for the service", async () => {
 
   await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
     refusal(
-      "The app image lock of local has no entry for the service board. To fix: run kore images lock for the service, then copy again",
+      "The app image lock of local has no entry for the service board. To fix: run kore images lock --source <folder> for the service, then copy again",
     ),
   );
   expect(readServiceSourceRepository).not.toHaveBeenCalled();

@@ -1,0 +1,19 @@
+- name: Read whether the mount unit is installed
+  ansible.builtin.stat:
+    path: "{{ ate_state_unit_dir }}/{{ ate_state_unit }}"
+  register: ate_state_installed
+
+- name: Unmount the state filesystem
+  ansible.builtin.include_tasks: systemd.yaml
+  vars:
+    ate_state_unit_state: stopped
+  when: ate_state_installed.stat.exists
+
+- name: Delete the mount unit
+  ansible.builtin.file:
+    path: "{{ ate_state_unit_dir }}/{{ ate_state_unit }}"
+    state: absent
+
+- name: Forget the mount unit
+  ansible.builtin.include_tasks: reload.yaml
+  when: not ansible_check_mode

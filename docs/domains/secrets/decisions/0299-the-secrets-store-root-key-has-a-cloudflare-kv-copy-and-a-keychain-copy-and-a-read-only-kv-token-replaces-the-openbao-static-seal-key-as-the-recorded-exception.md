@@ -2,7 +2,7 @@
 status: proposed
 summary: The secrets store root key has two copies, one in Cloudflare KV and one in the owner's keychain, and a read-only KV token replaces the OpenBao static seal key as the recorded exception to no plaintext on disk.
 date: 2026-12-17
-last-verified: 2026-12-17
+last-verified: 2026-12-27
 ---
 
 # ADR 0299: The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception
@@ -54,6 +54,7 @@ The Cloudflare account already exists. This record adds no new spend.
   - It never sits in git, a Helm chart, a log or a report.
   - The owner rotates and revokes the token once a year. The owner rotates by hand. The owner makes a new token, places it in the root-only file, and then revokes the old token. The owner does the same at once on a suspected exposure.
   - The token is the recorded exception, in place of the OpenBao static seal key.
+- **One root key for each environment.** kore-nonprod has its own root key. That key is never the root key of prod. Each environment also has its own KV namespace and its own read token. So the read token of kore-nonprod cannot read the root key of prod.
 - **The key in memory only.** At boot, the host reads the root key from the KV namespace with the read token. It writes the key to a memory-only file, a file on a tmpfs. OpenBao reads the key from that file to unseal. After OpenBao unseals, the host deletes the file. The root key never rests on disk.
 - **How a rebuilt host gets the key.** The owner places the read token in the root-only file on the rebuilt host. The host then reads the root key from the KV namespace at boot, as described above. If the host cannot read the KV copy, the owner hands the keychain copy to the host by hand, in the same memory-only way. No agent takes part in either path.
 - **Limit.** Whoever holds the read token can read the root key from KV. A compromise of the host reads the token, and so the root key. The exception protects against a stolen data volume or a stolen snapshot, as the seal key did. It gives no protection against a host compromise. The key no longer sits on disk, so a leaked key file on disk is no longer a risk.
@@ -72,6 +73,7 @@ The Cloudflare account already exists. This record adds no new spend.
 - This record does not decide which component manages the root-only token file, the boot read and the memory-only file. The owner places the token by hand, as the owner steps say.
 - No check detects that the two copies of the root key differ. No owner step covers such a check yet.
 - This record does not compare alternatives. The owner chose the two copies on 2026-12-17.
+- The owner steps below run once for each environment, with a new root key each time.
 
 ## Owner steps
 

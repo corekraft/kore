@@ -205,6 +205,24 @@ describe("the judge rules include the upstream gate, whose row counts its would-
   });
 });
 
+describe("the judge rules include the app flag refusal rule, whose row counts its would-refuse warnings", () => {
+  it("counts a would-refuse warning of the app flag refusal rule in its own row", async () => {
+    const figures = await windowFigures(
+      [judge("guard.audit", "judge-app-flag-refusals", 42, "abc1234", WARN)],
+      SINCE,
+      reader({ 42: { state: "OPEN" } }),
+    );
+
+    expect(judgeRow(figures, "judge-app-flag-refusals")).toEqual({
+      rule: "judge-app-flag-refusals",
+      warnings: 1,
+      heeded: 0,
+      overridden: 0,
+      unresolved: 1,
+    });
+  });
+});
+
 describe("windowFigures lists the factory-budget row last, from the factory figures", () => {
   it("hands the factory figures the same ledger events and window start, and returns their row", async () => {
     const events = [judge("guard.audit", CHARTER, 42, "abc1234", WARN)];

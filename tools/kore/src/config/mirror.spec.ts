@@ -66,6 +66,21 @@ test("a rewrite that repeats a digest must equal the approved digest", () => {
   assert.match(errors[0]!, /alpha.*digest.*differs/);
 });
 
+test("a pin to the next digest of an image is refused, because the pin may name only the approved digest", () => {
+  assert.deepEqual(
+    run(
+      [
+        {
+          alpha: { image: { repository: `${MIRROR}/alpha`, tag: `1.0@${B}` } },
+        },
+      ],
+      {},
+      [approved("alpha", A)],
+    ),
+    [`alpha: rewrite digest ${B} differs from the approved digest ${A}`],
+  );
+});
+
 test("a rewrite that names only the repository passes and leaves the digest to its one owner", () => {
   assert.deepEqual(
     run([

@@ -9,7 +9,9 @@ import {
   loadImageTrustValues,
   loadJSON,
   loadK3sHostPin,
+  loadOpenBaoSealKeyId,
   loadRegistryComponentValues,
+  loadSandboxEgressHosts,
   loadSopsRecipients,
   loadSuborgNames,
   withBackstageAfterConfig,
@@ -136,7 +138,13 @@ export async function loadRepository(
     serviceRecords,
     foreignNames: await loadForeignNames(root, environment),
     backupFacts: await loadBackupFacts(root, environment),
+    openbaoSealKeyId: await loadOpenBaoSealKeyId(
+      root,
+      environment,
+      catalog.components.find(({ name }) => name === "openbao"),
+    ),
     sopsRecipients: await loadSopsRecipients(root, environmentName),
+    sandboxEgressHosts: await loadSandboxEgressHosts(root, environment),
     suborgs: await loadSuborgNames(
       root,
       environment,

@@ -1,0 +1,19 @@
+- name: Check the options of the state filesystem
+  ansible.builtin.assert:
+    that:
+      - not (ate_state_volume | bool and ate_state_remove | bool)
+    fail_msg: >-
+      Both ate_state_volume and ate_state_remove are true. Set ate_state_volume to false to remove the
+      filesystem, or set ate_state_remove to false to make it.
+
+- name: Remove the state filesystem
+  ansible.builtin.include_tasks: remove.yaml
+  when: ate_state_remove | bool
+
+- name: Lock the directory under the state filesystem
+  ansible.builtin.include_tasks: lock.yaml
+  when: not (ate_state_remove | bool)
+
+- name: Mount the state filesystem
+  ansible.builtin.include_tasks: mount.yaml
+  when: ate_state_volume | bool

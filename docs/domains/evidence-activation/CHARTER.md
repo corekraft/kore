@@ -99,8 +99,9 @@ exception.
     [An owner waiver recorded in an outcome counts as proof for a flag](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md).
 - **Local measurement.** This route applies in local, while
   `flag-activate-measurement` is on in the local overlay. There,
-  `harness flag activate` also activates a declared harness flag under the
-  measurement proof, with no recorded outcome. Decided by
+  `harness flag activate` also activates a declared harness, feature or
+  environment flag under the measurement proof, with no recorded outcome.
+  Decided by
   [Local turns a harness flag on to measure it](decisions/0256-local-turns-a-harness-flag-on-to-measure-it.md).
 - **The loop activates a flag itself.** Inside the owner's charter, the loop
   runs `harness flag activate` after a confirmed outcome. In a production
@@ -134,6 +135,7 @@ exception.
   - This rule applies while `flag-retire-local` is on in the local overlay.
     When it is off, the soak rule applies. Decided by
     [A feature flag retires after it soaks on in every environment it applies to](decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md).
+- **Flags from the flag file of agent-runtime.** These flags have no stages. Each change that turns one on names the recorded run of the environment before. Decided by [agent-runtime can take flag states from an optional file](../agent-runtime/decisions/0404-agent-runtime-can-take-flag-states-from-an-optional-file.md).
 
 ## Activation, by environment
 

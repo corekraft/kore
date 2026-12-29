@@ -3,3 +3,4 @@ database:
   compatibilityVersion: 17
 issuer: kore-local-ca
 keycloakWait: false
+startupProbe: false

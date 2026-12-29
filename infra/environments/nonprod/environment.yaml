@@ -13,7 +13,7 @@
       "containerRuntime": "containerd",
       "serviceCidr": "10.43.0.0/16",
       "cpus": 12,
-      "memoryMB": 24576,
+      "memoryMB": 32768,
       "diskSize": "60g"
     },
   "registry": { "address": "10.43.0.50:5000" },
@@ -54,21 +54,38 @@
     },
   "features":
     {
+      "environment-records-stage": false,
+      "agent-runtime-images": false,
+      "credential-provider": false,
+      "secret-reference-kind": false,
+      "egress-credential-provider": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
+      "application-admission-deny": false,
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
+      "secrets-api-test-client": false,
+      "flag-service-gateway-route": false,
       "grants-service": false,
       "acme-dns01": true,
       "acme-dns01-token-check": false,
       "acme-issuers": true,
       "argocd-core-sync-waves": false,
+      "argocd-registry-trust": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "agent-runtime-service": true,
       "agent-sandbox-runtime-classes": false,
+      "image-digest-check": false,
+      "agent-substrate": true,
+      "agent-runtime-operator-client": true,
+      "agent-nonprod-lane-client": false,
+      "agent-runtime-owner-client": true,
+      "lanes-token-scopes": false,
+      "lanes-service-client": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
@@ -82,12 +99,14 @@
       "managed-empty-target-check": false,
       "openbao": false,
       "secrets-api": false,
+      "secrets-api-made-up-values": false,
       "otlp-route": false,
       "platform-argocd-delivery": true,
       "platform-dns-fixed-service": true,
       "platform-hostname-ownership": false,
       "platform-organization-service-apis": true,
       "platform-portal": true,
+      "backstage-startup-probe": false,
       "portal-staged-install": true,
       "policy-inventory": false,
       "pvc-ownership-admission": false,
@@ -118,6 +137,8 @@
       "kore-cockpit-mandates": true,
       "local-up-skip-without-identity": false,
       "undercurrent-images": true,
+      "lanes-images": false,
+      "lanes-delivery": false,
       "signin-test-user-proof": false,
       "golden-path-databases": true,
       "in-cluster-ca": true,
@@ -139,12 +160,12 @@
         {
           "kind": "off-host",
           "endpoint": "https://s3.example.com",
-          "bucket": "kore-backups",
+          "bucket": "kore-backups-nonprod",
           "region": "auto",
           "pathStyle": true,
           "credentials": { "secret": "backup-write" }
         },
-      "retention": { "daily": 14 },
+      "retention": { "daily": 3 },
       "schedule": "09:00"
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
@@ -161,8 +182,25 @@
     },
   "componentValues":
     {
+      "kore-agent-runtime":
+        ["infra/environments/nonprod/values/agent-runtime.yaml"],
+      "kore-agent-substrate":
+        [
+          "infra/environments/nonprod/values/agent-substrate.yaml",
+          "infra/environments/nonprod/values/mirror/agent-substrate.yaml"
+        ],
+      "kore-agent-substrate-pools":
+        ["infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml"],
+      "kore-agent-substrate-signer":
+        [
+          "infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml"
+        ],
       "kore-local-tls":
         ["infra/environments/nonprod/values/kore-local-tls.yaml"],
+      "kore-signin-test-user":
+        ["infra/environments/nonprod/values/signin-test-user.yaml"],
+      "kore-platform-keycloak":
+        ["infra/environments/nonprod/values/platform-keycloak.yaml"],
       "kore-image-policy":
         ["infra/environments/nonprod/values/image-policy.yaml"],
       "kore-storage":

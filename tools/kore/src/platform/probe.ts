@@ -3,7 +3,9 @@ import { readinessGatedOff } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
 export { externalDnsSecretVersion } from "./external-dns-token.js";
+export { kubernetesApiAddressVersion } from "./kubernetes-api-address-version.js";
 export { rolloutLabelArgs } from "./rollout-label.js";
+export { substrateSetupVersion } from "./substrate-setup-version.js";
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

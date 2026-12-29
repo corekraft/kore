@@ -15,6 +15,7 @@ export const KNOWN_GUARD_RULES: readonly string[] = [
   "idea-outcome",
   "image-digest",
   "no-verify",
+  "process-kill",
   "role-no-merge",
   "role-worktree",
   "secret-path",

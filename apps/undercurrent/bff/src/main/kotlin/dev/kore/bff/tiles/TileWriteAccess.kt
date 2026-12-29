@@ -25,6 +25,8 @@ fun writeRefusal(
     when {
         signin is SigninSettings.Disabled -> null
         signedIn -> headerRefusal(signin, signedIn, writeHeader)
-        tile.x == PROBE_COORDINATE && tile.y == PROBE_COORDINATE -> null
+        isProbe(tile) -> null
         else -> HttpStatus.UNAUTHORIZED
     }
+
+fun isProbe(tile: Tile): Boolean = tile.x == PROBE_COORDINATE && tile.y == PROBE_COORDINATE

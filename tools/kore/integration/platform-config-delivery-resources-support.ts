@@ -13,6 +13,7 @@ const run = promisify(execFile);
 export const namespacedKinds = new Set([
   "apps/Deployment",
   "batch/CronJob",
+  "batch/Job",
   "/ConfigMap",
   "/PersistentVolumeClaim",
   "/Service",

@@ -48,6 +48,7 @@
   notify: Reload systemd-networkd
 
 - name: Create the agent account without sudo
+  tags: [t3-code]
   register: agents_account
   ansible.builtin.user:
     name: "{{ agents_user }}"
@@ -214,6 +215,125 @@
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
 
+- name: Let the agent's user services run without a login
+  ansible.builtin.command: loginctl enable-linger {{ agents_user }}
+  args:
+    creates: "/var/lib/systemd/linger/{{ agents_user }}"
+
+- name: Read the installed t3 version
+  tags: [t3-code]
+  ansible.builtin.command:
+    argv:
+      - "/home/{{ agents_user }}/.local/bin/t3"
+      - --version
+  become: true
+  become_user: "{{ agents_user }}"
+  environment:
+    HOME: "/home/{{ agents_user }}"
+  register: agents_t3_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: agents_t3_enabled | bool
+
+- name: Download the pinned t3
+  tags: [t3-code]
+  register: agents_t3_download
+  ansible.builtin.get_url:
+    url: "https://github.com/pingdotgg/t3code/releases/download/v{{ agents_t3_version }}/t3-{{ agents_t3_version }}-linux-x64.tar.gz"
+    dest: "/var/cache/t3-{{ agents_t3_version }}-linux-x64.tar.gz"
+    checksum: "sha256:{{ agents_t3_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - agents_t3_enabled | bool
+    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
+
+- name: Create the agent's t3 directory
+  tags: [t3-code]
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.t3"
+    state: directory
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0700"
+  when: agents_t3_enabled | bool
+
+- name: Create the t3 runtime versions directory
+  tags: [t3-code]
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}"
+    state: directory
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+  when:
+    - agents_t3_enabled | bool
+    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
+
+- name: Unpack the pinned t3 into its runtime version directory
+  tags: [t3-code]
+  ansible.builtin.unarchive:
+    src: "/var/cache/t3-{{ agents_t3_version }}-linux-x64.tar.gz"
+    dest: "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}"
+    remote_src: true
+    extra_opts:
+      - --strip-components=1
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+  register: agents_t3_unpack
+  when:
+    - agents_t3_enabled | bool
+    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
+    - not (ansible_check_mode and agents_t3_download.changed)
+
+- name: Write the t3 install-complete marker
+  tags: [t3-code]
+  ansible.builtin.copy:
+    dest: "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}/.install-complete"
+    content: "{{ agents_t3_version }}\n"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0644"
+  when:
+    - agents_t3_enabled | bool
+    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
+    - not (ansible_check_mode and agents_t3_download.changed)
+
+- name: Point the t3 launcher at the pinned runtime
+  tags: [t3-code]
+  ansible.builtin.file:
+    src: "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}/t3"
+    dest: "/home/{{ agents_user }}/.local/bin/t3"
+    state: link
+    force: true
+    follow: false
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+  when:
+    - agents_t3_enabled | bool
+    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
+    - not (ansible_check_mode and agents_t3_download.changed)
+
+- name: Install the t3 user service
+  tags: [t3-code]
+  ansible.builtin.command:
+    argv:
+      - "/home/{{ agents_user }}/.local/bin/t3"
+      - service
+      - install
+  become: true
+  become_user: "{{ agents_user }}"
+  environment:
+    HOME: "/home/{{ agents_user }}"
+    XDG_RUNTIME_DIR: "/run/user/{{ agents_account.uid }}"
+  register: agents_t3_service
+  changed_when: "'already installed' not in (agents_t3_service.stdout ~ agents_t3_service.stderr)"
+  when:
+    - agents_t3_enabled | bool
+    - not ansible_check_mode
+
 - name: Download the pinned bd
   register: agents_beads_download
   ansible.builtin.get_url:
@@ -307,11 +427,6 @@
     group: "{{ agents_user }}"
     mode: "0600"
   when: not ansible_check_mode
-
-- name: Let the agent's user services run without a login
-  ansible.builtin.command: loginctl enable-linger {{ agents_user }}
-  args:
-    creates: "/var/lib/systemd/linger/{{ agents_user }}"
 
 - name: Create the agent's Claude Code directory
   ansible.builtin.file:

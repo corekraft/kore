@@ -21,7 +21,13 @@ const LEDGER = { listOfKind: vi.fn() };
 const SUPERSEDED = vi.fn();
 
 function port() {
-  return carriedOfPort(contextWith({ runner: {} }, {}, false), REPO, LEDGER);
+  return carriedOfPort(
+    contextWith({ runner: {} }, {}, false),
+    REPO,
+    LEDGER,
+    false,
+    undefined,
+  );
 }
 
 function ports() {
@@ -57,6 +63,7 @@ describe("carriedOfPort", () => {
       REPO,
       LEDGER,
       true,
+      undefined,
     )(10);
 
     expect(carriedRound).toHaveBeenCalledWith(expect.anything(), 10, true);

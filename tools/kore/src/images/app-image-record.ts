@@ -11,13 +11,15 @@ function componentImage(source: string, component: string, digest: string) {
 export function appImageRecord(
   source: string,
   commit: string,
-  frontend: string,
+  frontend: string | undefined,
   bff: string,
 ): AppImageService {
   return {
     commit,
     components: {
-      frontend: componentImage(source, "frontend", frontend),
+      ...(frontend === undefined
+        ? {}
+        : { frontend: componentImage(source, "frontend", frontend) }),
       bff: componentImage(source, "bff", bff),
     },
   };

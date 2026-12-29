@@ -62,7 +62,7 @@ describe("harness cockpit uptime --dry-run prints the uptime field of the log fo
 
 const INGEST_ENV = {
   COCKPIT_LOG_DIR: LOG_DIR,
-  COCKPIT_INGEST_URL: "https://undercurrent.example/ingest",
+  COCKPIT_TARGET: "nonprod",
   COCKPIT_INGEST_TOKEN: "ingest-token",
 };
 
@@ -98,7 +98,9 @@ describe("harness cockpit uptime posts the uptime field only when COCKPIT_PUBLIS
     expect(found.out()).toContain("status 202");
     const [url, init] = fetch.mock.calls[0]!;
     const body = init?.body;
-    expect(url).toBe(INGEST_ENV.COCKPIT_INGEST_URL);
+    expect(url).toBe(
+      "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshots",
+    );
     expect(typeof body === "string" ? JSON.parse(body) : null).toMatchObject({
       service: "undercurrent",
       uptime: { nonprod: { state: "up" } },

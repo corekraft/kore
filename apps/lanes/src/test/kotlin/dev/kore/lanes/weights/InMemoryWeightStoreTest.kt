@@ -27,6 +27,15 @@ class InMemoryWeightStoreTest {
     }
 
     @Test
+    fun `reports the latest change as the current weight, not an entry marked as no change`() {
+        store.append(WeightEntry("alpha", 3, "first"))
+        store.append(WeightEntry("alpha", 5, "second"))
+        store.append(WeightEntry("alpha", 3, "stale", key = "key-1", version = 2, changed = false))
+
+        assertThat(store.currentWeights()).isEqualTo(mapOf("alpha" to 5L))
+    }
+
+    @Test
     fun `reports no current weight before any weight is appended`() {
         assertThat(store.currentWeights()).isEmpty()
     }

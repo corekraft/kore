@@ -70,7 +70,7 @@ describe("requestBackupAndWait", () => {
     expect(created?.path).toBe(listPath);
     expect(created?.body).toMatchObject({
       metadata: { name, namespace },
-      spec: { clusters: ["auth-cluster"] },
+      spec: {},
     });
   });
 });

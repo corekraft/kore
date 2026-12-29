@@ -1,0 +1,18 @@
+templates/signer.yaml derives from manifests/ate-install/pod-certificate-controller.yaml of
+https://github.com/agent-substrate/substrate at v1.1.0, commit 16a64bfcacc70d0c151d3a4be810fe87632f34a5.
+Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0:
+http://www.apache.org/licenses/LICENSE-2.0
+
+Changes: the image comes from values.yaml, pinned by digest, the container has a memory limit, and the Namespace object
+and the comments are removed. The ClusterRole names each signer
+as <domain>/identity, where upstream permits sign and attest for each name of the domain.
+It permits update of a ClusterTrustBundle only for the three bundles that the signer keeps,
+<domain>:identity:primary-bundle, and it permits no delete, because the code deletes none.
+The create of a ClusterTrustBundle has no name limit: Kubernetes cannot limit create by name.
+
+templates/network-policy.yaml is ours. No pod can connect to a pod of the namespace. Each pod of
+it connects to the cluster DNS, and to port 6443 to any address, not only to the API server:
+Kore keeps no address of a node in git, so apiServer.cidrs in values.yaml holds 0.0.0.0/0. An
+environment that names the address there narrows the rule. The signer and the Job of the signing
+key pools need the API: without it, no certificate is signed and Substrate stops at its next
+renewal.

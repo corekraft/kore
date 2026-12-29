@@ -86,6 +86,10 @@ https-standard
 {{- printf "keycloak.%s" (trimPrefix "*." (required "set gateway.platformHostname, or render through kore, which derives it from the environment's platform field" .Values.gateway.platformHostname)) -}}
 {{- end -}}
 
+{{- define "platform-config.flagServiceHostname" -}}
+{{- printf "flags.%s" (trimPrefix "*." (required "set gateway.platformHostname, or render through kore, which derives it from the environment's platform field" .Values.gateway.platformHostname)) -}}
+{{- end -}}
+
 {{- define "platform-config.registryHostname" -}}
 {{- printf "registry.%s" (trimPrefix "*." (required "set gateway.platformHostname, or render through kore, which derives it from the environment's platform field" .Values.gateway.platformHostname)) -}}
 {{- end -}}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "kind": "agent",
+  "role": "builder",
+  "lane": "agent-runtime",
+  "product": "undercurrent",
+  "workItem": {
+    "link": "http://10.0.0.5:8080/issues/1",
+    "capability": "undercurrent/product-card"
+  }
+}

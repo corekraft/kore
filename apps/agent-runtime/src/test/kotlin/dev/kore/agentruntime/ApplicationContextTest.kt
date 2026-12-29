@@ -2,6 +2,7 @@ package dev.kore.agentruntime
 
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
@@ -20,6 +21,11 @@ class ApplicationContextTest {
     @Test
     fun `the application context starts`() {
         assertNotNull(context.getBean(Application::class.java))
+    }
+
+    @Test
+    fun `the service as it ships suspends no agent sandbox`() {
+        assertFalse(context.getBean(AgentRuntimeSettings::class.java).suspendEnabled)
     }
 
     @Test

@@ -1,0 +1,3 @@
+metadata:
+  finalizers:
+    - sandboxconfig.ate.dev/workerpool-protection

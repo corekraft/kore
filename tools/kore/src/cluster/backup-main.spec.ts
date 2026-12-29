@@ -64,7 +64,7 @@ beforeEach(() => {
     credentials: CREDENTIALS,
     kind: "interim",
   });
-  vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn() });
+  vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn(), list: vi.fn() });
   vi.mocked(runBackup).mockResolvedValue(OUTCOME);
 });
 
@@ -138,11 +138,11 @@ test("an unknown flag is refused rather than ignored", async () => {
   await expect(program([...argv, "--purge"])).rejects.toThrow(/Unknown option/);
 });
 
-test("the openbao-snapshot mode refuses before anything runs, naming openbao-snapshots and #1659", async () => {
+test("the openbao-snapshot mode with no openbao-snapshots value refuses before anything runs, and names the flag", async () => {
   await expect(
     program([...argv, "--mode", "openbao-snapshot"]),
   ).rejects.toThrow(
-    "kore-backup --mode openbao-snapshot is not built yet: it is gated by the flag openbao-snapshots and built by #1659, so it refuses until then",
+    "--openbao-snapshots is required: the chart hands the openbao-snapshots flag state to the job, so a run with no value refuses before anything is read",
   );
   expect(backupConfigFromEnv).not.toHaveBeenCalled();
   expect(runBackup).not.toHaveBeenCalled();

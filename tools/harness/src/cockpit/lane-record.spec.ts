@@ -115,13 +115,14 @@ describe("the Cockpit section of a handoff file", () => {
   const tooMany =
     "is one blocker or ask too many. A lane record holds at most 5 of each. Remove the line.";
   const noLane =
-    "names no lane. Write a lane name of a to z, 0 to 9 and `-`, at most 40 characters, such as `owner-main`.";
+    "names no lane. Write a lane name of a to z, 0 to 9 and `-`, at most 40 characters, with no run of 20 or more hex characters, such as `owner-main`.";
 
   it.each([
     [Array<string>(6).fill("Blocker: x"), 7, tooMany],
     [Array<string>(6).fill("Ask lane-b: x"), 7, tooMany],
     [["Ask Lane_B: x"], 2, noLane],
     [["Pull #1 waits on Lane_B"], 2, noLane],
+    [[`Ask lane-${"0f".repeat(10)}: x`], 2, noLane],
   ])("refuses %j, which the record cannot hold", (lines, at, problem) => {
     expect(cockpit("## Cockpit", ...lines)).toBe(
       `Line ${at} of /lanes/handoff.md ${problem}`,
@@ -175,40 +176,80 @@ describe("the pulls of the lane", () => {
   });
 });
 
+async function recordWith(text: string) {
+  const found = await writers();
+  return lane.laneRecordOf({
+    observedAt: AT.toISOString(),
+    lastActivityAt: AT.toISOString(),
+    cockpit: {
+      goal: text,
+      now: text,
+      blockers: [{ text, sinceHours: null }],
+      asks: [{ text, to: "lane-b" }],
+      waits: new Map(),
+      writers: new Set(),
+    },
+    pulls: [...PULLS, ...PULLS, ...PULLS, ...PULLS].map((pull) => ({
+      ...pull,
+      title: text,
+    })),
+    writers: [...found, ...found, ...found],
+  });
+}
+
+const textsOf = (record: Awaited<ReturnType<typeof recordWith>>) => [
+  record.goal,
+  record.now,
+  record.blockers[0]?.text,
+  record.asks[0]?.text,
+  record.pulls[9]?.title,
+];
+
+const LINK = "https://github.com/corekraft/kore/pull/11";
+
 describe("the lane record", () => {
-  it("is the record of the lane undercurrent, with each text cut to 80 characters and each list capped", async () => {
-    const long = "x".repeat(90);
-    const found = await writers();
+  it("is the record of the lane undercurrent, with each long text cut to whole words and each list capped", async () => {
+    const record = await recordWith("word ".repeat(20));
+    const sent = "word ".repeat(16).trim();
 
-    const record = lane.laneRecordOf({
-      observedAt: AT.toISOString(),
-      lastActivityAt: AT.toISOString(),
-      cockpit: {
-        goal: long,
-        now: long,
-        blockers: [{ text: long, sinceHours: null }],
-        asks: [{ text: long, to: "lane-b" }],
-        waits: new Map(),
-        writers: new Set(),
-      },
-      pulls: [...PULLS, ...PULLS, ...PULLS, ...PULLS].map((pull) => ({
-        ...pull,
-        title: long,
-      })),
-      writers: [...found, ...found, ...found],
-    });
-
-    expect([
-      record.goal,
-      record.now,
-      record.blockers[0]?.text,
-      record.asks[0]?.text,
-      record.pulls[9]?.title,
-    ]).toEqual(Array<string>(5).fill("x".repeat(80)));
+    expect(textsOf(record)).toEqual(Array<string>(5).fill(sent));
     expect([record.name, record.pulls.length, record.writers.length]).toEqual([
       "undercurrent",
       10,
       10,
     ]);
+  });
+});
+
+describe("the lane that the record is posted for", () => {
+  it("is undercurrent, whatever lanes its handoff file and pulls name", () => {
+    const record = lane.laneRecordOf({
+      observedAt: AT.toISOString(),
+      lastActivityAt: AT.toISOString(),
+      cockpit: {
+        ...PARSED,
+        goal: "the goal of lane-b",
+        writers: new Set(["lane-b"]),
+      },
+      pulls: PULLS,
+      writers: [],
+    });
+
+    expect(record.name).toBe("undercurrent");
+  });
+});
+
+const FIFTEEN = "word ".repeat(15);
+
+describe("the text that is sent in place of a long one", () => {
+  it.each([
+    ["x".repeat(80), "x".repeat(80)],
+    [`${FIFTEEN}abcdefghij`, FIFTEEN.trim()],
+    [`${FIFTEEN}words more`, `${FIFTEEN}words`],
+    [`${FIFTEEN}word and more`, `${FIFTEEN}word`],
+    [`${"word ".repeat(9)}${LINK}`, "word ".repeat(9).trim()],
+    ["x".repeat(81), "text not shown"],
+  ])("sends %j as %j, which ends at a whole word", (text, sent) => {
+    expect(lane.sentTextOf(text)).toBe(sent);
   });
 });

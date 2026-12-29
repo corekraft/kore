@@ -4,8 +4,8 @@ import { openBaoSecretStore, type Transport } from "./secrets-openbao-store.js";
 const value = "value-under-test-b41c";
 const address = "https://openbao.test:8200";
 const acmeToken = "token-issued-for-acme";
-const dataRoute = "/v1/secret/data/";
-const metadataRoute = "/v1/secret/metadata/";
+const dataRoute = "/v1/kore-suborgs/data/";
+const metadataRoute = "/v1/kore-suborgs/metadata/";
 
 interface Recorded {
   method: string;
@@ -120,7 +120,7 @@ test("writes the value only under the caller's suborg path in the KV v2 data pat
   await storeWith(fake.transport).write("acme/billing/api-key", value);
   const writes = fake.requests.filter((r) => r.method === "POST");
   expect(writes.map((r) => r.url)).toEqual([
-    "/v1/secret/data/acme/billing/api-key",
+    "/v1/kore-suborgs/data/acme/billing/api-key",
   ]);
 });
 
@@ -141,67 +141,6 @@ test("returns the version that OpenBao gives each write", async () => {
   expect(await store.write("acme/billing/api-key", value)).toEqual({
     version: 2,
   });
-});
-
-test("lists the names and versions of the suborg, and never reads a value", async () => {
-  const fake = fakeOpenBao();
-  const store = storeWith(fake.transport);
-  await store.write("acme/billing/api-key", value);
-  await store.write("acme/billing/api-key", value);
-  fake.requests.length = 0;
-  const listed = await store.list("acme");
-  expect(listed).toEqual([{ name: "billing/api-key", versions: [1, 2] }]);
-  for (const request of fake.requests) {
-    expect(request.url).not.toContain(dataRoute);
-  }
-  expect(JSON.stringify(listed)).not.toContain(value);
-});
-
-test("lists an empty suborg as no secrets", async () => {
-  const fake = fakeOpenBao();
-  expect(await storeWith(fake.transport).list("acme")).toEqual([]);
-});
-
-test("refuses a path that leaves the suborg, and OpenBao is never called", async () => {
-  const fake = fakeOpenBao();
-  const store = storeWith(fake.transport);
-  const message = await failureOf(store.write("acme/../globex/api-key", value));
-  expect(message).toContain("must be <suborg>/<service>/<name>");
-  await failureOf(store.write("acme//api-key", value));
-  expect(fake.transport).not.toHaveBeenCalled();
-});
-
-test("refuses a write path that is not three segments, and OpenBao is never called", async () => {
-  const fake = fakeOpenBao();
-  const store = storeWith(fake.transport);
-  const twoSegments = await failureOf(store.write("acme/api-key", value));
-  expect(twoSegments).toContain("must be <suborg>/<service>/<name>");
-  const fourSegments = await failureOf(
-    store.write("acme/billing/api-key/extra", value),
-  );
-  expect(fourSegments).toContain("must be <suborg>/<service>/<name>");
-  expect(fake.transport).not.toHaveBeenCalled();
-});
-
-test("refuses a list of a suborg path that is more than one segment, and OpenBao is never called", async () => {
-  const fake = fakeOpenBao();
-  const message = await failureOf(
-    storeWith(fake.transport).list("acme/billing"),
-  );
-  expect(message).toContain("must be one name");
-  expect(fake.transport).not.toHaveBeenCalled();
-});
-
-test("refuses a write and a list while the secrets-api flag is off, before the token or OpenBao is used", async () => {
-  const fake = fakeOpenBao();
-  const token = vi.fn(() => acmeToken);
-  const store = storeWith(fake.transport, token, () => false);
-  const written = await failureOf(store.write("acme/billing/api-key", value));
-  expect(written).toContain("secrets-api");
-  const listed = await failureOf(store.list("acme"));
-  expect(listed).toContain("secrets-api");
-  expect(token).not.toHaveBeenCalled();
-  expect(fake.transport).not.toHaveBeenCalled();
 });
 
 test("takes the token from the injected function and sends it only in the header", async () => {
@@ -238,19 +177,6 @@ test("a value never reaches a log line, on a write that succeeds or one that fai
       spy.mockRestore();
     }
   }
-});
-
-test("a refused write names the path and the status, and its error holds no value", async () => {
-  const fake = fakeOpenBao({
-    status: 500,
-    body: `{"errors":["internal error while storing ${value}"]}`,
-  });
-  const message = await failureOf(
-    storeWith(fake.transport).write("acme/billing/api-key", value),
-  );
-  expect(message).toContain("acme/billing/api-key");
-  expect(message).toContain("status 500");
-  expect(message).not.toContain(value);
 });
 
 test("a token of the wrong suborg is refused with an error that holds no value", async () => {

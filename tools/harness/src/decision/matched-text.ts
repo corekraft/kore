@@ -1,4 +1,5 @@
 import { BRIEF_FIELDS, type DecisionBrief } from "./brief.js";
+import type { MatchParts } from "./matcher.js";
 
 const OPTIONS = /^### Options[ \t]*\n([\s\S]*?)(?=\n### |$(?![\s\S]))/m;
 
@@ -26,16 +27,32 @@ function mainOptionsOf(body: string): string {
   return OPTIONS.exec(body.replace(/\r\n/g, "\n"))?.[1]?.trim() ?? "";
 }
 
+export function matchedParts(
+  body: string,
+  brief: Pick<DecisionBrief, "question" | "recommendation">,
+  charterOn: boolean,
+  readAllOptions = false,
+): MatchParts {
+  if (!charterOn) {
+    return { question: brief.question, other: [brief.recommendation] };
+  }
+  const options = readAllOptions ? optionsOf(body) : mainOptionsOf(body);
+  return {
+    question: brief.question,
+    other:
+      options === "" ? [brief.recommendation] : [brief.recommendation, options],
+  };
+}
+
+export function joinedText({ question, other }: MatchParts): string {
+  return `${question}\n${other.join("\n")}`;
+}
+
 export function matchedText(
   body: string,
   brief: Pick<DecisionBrief, "question" | "recommendation">,
   charterOn: boolean,
   readAllOptions = false,
 ): string {
-  const asked = `${brief.question}\n${brief.recommendation}`;
-  if (!charterOn) {
-    return asked;
-  }
-  const options = readAllOptions ? optionsOf(body) : mainOptionsOf(body);
-  return `${asked}\n${options}`;
+  return joinedText(matchedParts(body, brief, charterOn, readAllOptions));
 }

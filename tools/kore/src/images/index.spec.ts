@@ -15,6 +15,7 @@ import * as localSigner from "./local-signer.js";
 import * as registryService from "./registry-service.js";
 import * as chartCredential from "./chart-credential.js";
 import * as registryAuth from "./registry-auth.js";
+import * as argocdRegistryTrust from "./argocd-registry-trust.js";
 import * as registryTls from "./registry-tls.js";
 import * as k3dRegistryTrust from "./k3d-registry-trust.js";
 import * as registryClient from "./registry-client.js";
@@ -29,6 +30,7 @@ import * as appImageLock from "./app-image-lock.js";
 import * as appImageReferenceModule from "./app-image-reference.js";
 import * as appImageVerify from "./app-image-verify.js";
 import * as releaseVerify from "./release-verify.js";
+import * as appImageComponents from "./app-image-components.js";
 import * as serviceSourceRepository from "./service-source-repository.js";
 import * as appImageLocking from "./app-image-locking.js";
 import * as appImageCopy from "./app-image-copy.js";
@@ -48,6 +50,7 @@ vi.mock("./registry-service.js");
 vi.mock("./chart-credential.js");
 vi.mock("./registry-auth.js");
 vi.mock("./registry-tls.js");
+vi.mock("./argocd-registry-trust.js");
 vi.mock("./k3d-registry-trust.js");
 vi.mock("./registry-client.js");
 vi.mock("./registry-copy.js");
@@ -98,6 +101,7 @@ test("the images barrel exposes exactly the public surface, each name from the m
     registryPullSecretName: registryAuth.registryPullSecretName,
     withSecretsRedacted: registryAuth.withSecretsRedacted,
     ensureRegistryTrust: registryTls.ensureRegistryTrust,
+    ensureArgocdRegistryTrust: argocdRegistryTrust.ensureArgocdRegistryTrust,
     loadRegistryCa: registryTls.loadRegistryCa,
     registryTrustProblem: registryTls.registryTrustProblem,
     k3dTrustDirectory: k3dRegistryTrust.k3dTrustDirectory,
@@ -118,11 +122,13 @@ test("the images barrel exposes exactly the public surface, each name from the m
     readAppImageLock: appImageLock.readAppImageLock,
     writeAppImageService: appImageLock.writeAppImageService,
     removeAppImageLock: appImageLock.removeAppImageLock,
+    appImageComponentNames: appImageLock.appImageComponentNames,
     appImageReference: appImageReferenceModule.appImageReference,
     verifyAppImageService: appImageVerify.verifyAppImageService,
     verifyRelease: releaseVerify.verifyRelease,
     readServiceSourceRepository:
       serviceSourceRepository.readServiceSourceRepository,
+    componentRefusal: appImageComponents.componentRefusal,
     lockAppImage: appImageLocking.lockAppImage,
     copyAppImageService: appImageCopy.copyAppImageService,
   };

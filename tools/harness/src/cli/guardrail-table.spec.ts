@@ -15,7 +15,8 @@ vi.mock("../idea/index.js", () => ({
   IdeaRepository: vi.fn(),
   IdeaError: class IdeaError extends Error {},
 }));
-vi.mock("../judge/index.js", () => ({
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../judge/index.js")>()),
   UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeError extends Error {},
 }));

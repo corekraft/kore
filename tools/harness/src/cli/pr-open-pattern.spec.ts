@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { patternCheckOf } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { upstreamGateMode } from "./judge-modes.js";
+import { precheckModes } from "./judge-modes.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
 
 vi.mock("../judge/index.js", () => ({
   patternCheckOf: vi.fn(),
 }));
 vi.mock("./judge-modes.js", () => ({
-  upstreamGateMode: vi.fn(),
+  precheckModes: vi.fn(),
 }));
 
 const runner = { run: vi.fn() };
@@ -20,8 +20,11 @@ const context = {
 beforeEach(() => {
   vi.mocked(patternCheckOf).mockReset();
   vi.mocked(patternCheckOf).mockResolvedValue({ status: "passes" });
-  vi.mocked(upstreamGateMode).mockReset();
-  vi.mocked(upstreamGateMode).mockResolvedValue("enforce");
+  vi.mocked(precheckModes).mockReset();
+  vi.mocked(precheckModes).mockResolvedValue({
+    upstreamGate: "enforce",
+    appFlagRefusals: "audit",
+  });
 });
 
 describe("checkPattern hands the judge's check the runner, the environment and the diff's root and repository", () => {
@@ -34,6 +37,7 @@ describe("checkPattern hands the judge's check the runner, the environment and t
       repo: "corekraft/kore",
       pattern: "dark-launched",
       upstreamGate: "audit",
+      appFlagRefusals: "audit",
     });
   });
 
@@ -51,12 +55,15 @@ describe("checkPattern hands the judge's check the runner, the environment and t
   });
 });
 
-describe("checkPattern reads the upstream-gate mode only for a feature-flagged declaration", () => {
-  it("passes the inventory's mode to the judge for a feature-flagged declaration", async () => {
+describe("checkPattern reads the guardrail modes only for a feature-flagged declaration", () => {
+  it("passes the inventory's modes to the judge for a feature-flagged declaration", async () => {
     await checkPattern(context, "/repo", "corekraft/kore", "feature-flagged");
-    expect(upstreamGateMode).toHaveBeenCalledWith(context);
+    expect(precheckModes).toHaveBeenCalledWith(context);
     expect(patternCheckOf).toHaveBeenCalledWith(
-      expect.objectContaining({ upstreamGate: "enforce" }),
+      expect.objectContaining({
+        upstreamGate: "enforce",
+        appFlagRefusals: "audit",
+      }),
     );
   });
 
@@ -67,7 +74,7 @@ describe("checkPattern reads the upstream-gate mode only for a feature-flagged d
       "corekraft/kore",
       "branch-by-abstraction",
     );
-    expect(upstreamGateMode).not.toHaveBeenCalled();
+    expect(precheckModes).not.toHaveBeenCalled();
   });
 });
 

@@ -343,8 +343,8 @@ provider of #1595 lands, the store reads through the `kubernetes` provider.
 
 A `provider` value on the store switches each suborg's store from `kubernetes`
 to OpenBao behind the same name. The pinned OpenTofu `vault` config owns the
-`kore-suborgs` role, its templated policy, the `secret/` mount and the auth
-method they sit on, as [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
+`kore-suborgs` role, its templated policy, the `kore-suborgs/` KV mount, the
+`secret/` mount and the auth method they sit on, as [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
 decides. The flag named here, `openbao-secret-provider`, is a new
 dark flag that #1595 declares in `infra/catalog/flags.yaml`; it is not in the
 catalog yet.
@@ -355,7 +355,9 @@ catalog yet.
   included), and
   [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
   (accepted on #2624, 2026-12-02), which answers that section for the role,
-  the policy, the mount and the auth method.
+  the policy, the mount and the auth method, and
+  [Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>/proof in it](decisions/0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it.md#decision),
+  which adds the `kore-suborgs/` mount.
 - **Flag:** `openbao-secret-provider` (new, not yet declared).
 - **Products:** Secrets itself; Suborgs, whose stores switch; Suborg sandbox.
 - **Items:** #1594 (the decision, brief #2272, live spec in PR #2128), still
@@ -437,6 +439,15 @@ accepted ADR or a closed `shape:decision` item decides all of what it rests on;
 both ADRs are accepted now, so the status command writes its rung.
 
 - **`snapshot-reader-role`**: an OpenBao role bound to the snapshot job's
-  ServiceAccount that only reads the Raft snapshot. [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) and [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md). Flag
-  `openbao-snapshots`. Products: secrets, data-protection, rebuild-the-box.
+  ServiceAccount that only reads the Raft snapshot. [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) and [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md).
+  The stack `openbao-vault` makes this role in every run. The flag
+  `openbao-snapshots` turns on the snapshot job only; it does not gate the
+  role. Products: secrets, data-protection, rebuild-the-box.
   Items: #2569.
+- **`secrets-api`**: the secrets API server, which verifies a Keycloak token,
+  logs in to OpenBao per suborg with its own identity, and serves the write,
+  list and DELETE routes. It rests on the proposed ADR
+  [The secrets API verifies a Keycloak token and logs in to OpenBao per suborg with its own identity](decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md).
+  It enters the list above once that ADR is accepted. Flag: `secrets-api`, off in
+  every overlay. Products: secrets, with requests to the owners of the image and
+  the overlay wiring. Items: [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369) and [request(secrets): the secret of an agent client reaches the namespace keycloak from the Secrets API](https://github.com/corekraft/kore/issues/8512).

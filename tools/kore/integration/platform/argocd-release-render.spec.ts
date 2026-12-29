@@ -3,11 +3,11 @@ import { execFile } from "node:child_process";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { test } from "vitest";
 import {
   enabledComponents,
   loadRepository,
+  openbaoSnapshotsFlag,
   platformArgocdDeliveryFlag,
   releaseOwner,
   type ApprovedImageManifest,
@@ -17,6 +17,7 @@ import {
 import {
   composeChartDelivery,
   helmTemplateArgs,
+  helmValuesInput,
   withAbsoluteChart,
 } from "../../src/platform/index.js";
 
@@ -65,8 +66,9 @@ interface Application {
 const issuerNotYetDeliveredFlag = "external-gateway-static-listener";
 
 const profiles: Record<string, (flag: string) => boolean> = {
-  [`all flags on except ${issuerNotYetDeliveredFlag}, whose issuer the chart delivery path does not carry yet`]:
-    (flag) => flag !== issuerNotYetDeliveredFlag,
+  [`all flags on except ${issuerNotYetDeliveredFlag}, whose issuer the chart delivery path does not carry yet, and openbao-snapshots, which needs an egress list that no overlay declares yet`]:
+    (flag) =>
+      flag !== issuerNotYetDeliveredFlag && flag !== openbaoSnapshotsFlag,
   "all flags off except platform-argocd-delivery": (flag) =>
     flag === platformArgocdDeliveryFlag,
 };
@@ -144,11 +146,17 @@ async function renderedBy(
   component: Component,
   args: string[],
 ): Promise<string> {
-  const { stdout } = await promisify(execFile)(
-    "helm",
-    withAbsoluteChart(repository, component, args),
-  );
-  return stdout;
+  const input = helmValuesInput(repository, component);
+  return await new Promise<string>((resolve, reject) => {
+    const child = execFile(
+      "helm",
+      withAbsoluteChart(repository, component, args),
+      { maxBuffer: 256 * 1024 * 1024 },
+      (error, stdout, stderr) =>
+        error ? reject(new Error(`${error.message}\n${stderr}`)) : resolve(stdout),
+    );
+    child.stdin?.end(input);
+  });
 }
 
 for (const [profile, on] of Object.entries(profiles)) {
