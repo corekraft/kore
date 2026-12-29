@@ -90,6 +90,16 @@ capabilities:
       environments: {},
     },
     {
+      id: openbao-kv-root-key-seal,
+      title: "The root key has a cloud copy in Cloudflare KV and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception",
+      status: decided,
+      flag: openbao,
+      products: [secrets, host-node, rebuild-the-box],
+      items: [6621],
+      decided-by: [299],
+      environments: {},
+    },
+    {
       id: suborg-secret-store,
       title: "Each suborg has one ClusterSecretStore that reads its own source namespace kore-suborg-<name>, with suborg names capped at 51 characters while the flag is on",
       status: decided,
@@ -160,9 +170,9 @@ from its evidence, never by hand
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
-The first six below, and the eight vps OpenBao and secret-store capabilities
-after them, are decided by accepted ADRs. The eight rest on [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md), [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md),
-which the owner accepted on #2588 on 2026-11-30. Their built work is
+The first six below, and the nine vps OpenBao and secret-store capabilities
+after them, are decided by accepted ADRs. Eight of those rest on [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md), [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md),
+which the owner accepted on #2588 on 2026-11-30. [The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception](decisions/0299-the-secrets-store-root-key-has-a-cloudflare-kv-copy-and-a-keychain-copy-and-a-read-only-kv-token-replaces-the-openbao-static-seal-key-as-the-recorded-exception.md), decided on 2026-12-17, decides the root key seal, which is decided and not yet built. Their built work is
 recorded in each entry, but the status command counts only `shape:impl` items
 toward `built`, so each reads `decided` until such an item merges.
 
@@ -320,6 +330,21 @@ key's off-box copy are the owner's.
 - **Products:** Secrets itself; Host node, which places the key; Rebuild the box.
 - **Items:** #1591 (built, with no `shape:impl` label, so it reads `decided`
   for now); #1603, the live proof, still open.
+- **Environments:** none activated.
+
+## openbao-kv-root-key-seal
+
+The root key has a cloud copy in Cloudflare KV and a keychain copy, and a
+read-only KV token replaces the OpenBao static seal key as the recorded
+exception. This capability is decided and not yet built. The boot step that
+reads the root key from KV into a memory-only file at host boot is [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621).
+
+- **Decided by**
+  [The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception](decisions/0299-the-secrets-store-root-key-has-a-cloudflare-kv-copy-and-a-keychain-copy-and-a-read-only-kv-token-replaces-the-openbao-static-seal-key-as-the-recorded-exception.md#decision)
+  (decided on 2026-12-17).
+- **Flag:** `openbao`.
+- **Products:** Secrets itself; Host node; Rebuild the box.
+- **Items:** [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621), not built yet.
 - **Environments:** none activated.
 
 ## suborg-secret-store

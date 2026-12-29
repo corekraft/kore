@@ -36,7 +36,8 @@ key that unlocks the store. Another kind is a key that a recorded exception
 allows on one host. Its decision names where the key is, who can read it and how it rotates. The recorded exceptions
 are:
 
-- [The OpenBao static seal key is a recorded exception to no plaintext on disk](../../domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+- [The OpenBao static seal key is a recorded exception to no plaintext on disk](../../domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md). This exception holds until the boot step that replaces the static seal key is live ([Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621)).
+- [The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception](../../domains/secrets/decisions/0299-the-secrets-store-root-key-has-a-cloudflare-kv-copy-and-a-keychain-copy-and-a-read-only-kv-token-replaces-the-openbao-static-seal-key-as-the-recorded-exception.md)
 - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](../../domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
 - [Application secrets never enter git, not even encrypted](../../domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md), which names these exceptions:
   - The SeaweedFS S3 write identity on kore-vps.

@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The secrets store root key has two copies, one in Cloudflare KV and one in the owner's keychain, and a read-only KV token replaces the OpenBao static seal key as the recorded exception to no plaintext on disk.
 date: 2026-12-17
-last-verified: 2026-12-27
+last-verified: 2026-12-29
 ---
 
 # ADR 0299: The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception
