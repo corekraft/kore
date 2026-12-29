@@ -2,6 +2,7 @@ import type { Component, Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { applyProbePatches } from "./patches.js";
 import { helmTemplateArgs, withAbsoluteChart } from "./helm.js";
+import { helmValuesInput } from "./helm-values-input.js";
 
 function withoutPostRenderer(args: string[]): string[] {
   const at = args.indexOf("--post-renderer");
@@ -17,6 +18,7 @@ export async function patchFailure(
     return undefined;
   }
   try {
+    const input = helmValuesInput(repository, component);
     const { stdout } = await runner.run(
       "helm",
       withAbsoluteChart(
@@ -24,7 +26,11 @@ export async function patchFailure(
         component,
         withoutPostRenderer(helmTemplateArgs(repository, component)),
       ),
-      { capture: true, cwd: repository.root },
+      {
+        capture: true,
+        cwd: repository.root,
+        ...(input === undefined ? {} : { input }),
+      },
     );
     if (stdout.trim() === "") {
       return undefined;
