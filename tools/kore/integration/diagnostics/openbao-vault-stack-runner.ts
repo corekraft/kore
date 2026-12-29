@@ -18,6 +18,8 @@ const stackFiles = [
   ".terraform.lock.hcl",
   "kore-suborgs-policy.hcl.tftpl",
   "openbao-snapshot-policy.hcl",
+  "signin-test-job-policy.hcl",
+  "signin-test-sweeper-policy.hcl",
 ];
 const token = ["fake", "placeholder"].join("-");
 

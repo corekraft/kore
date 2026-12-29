@@ -80,3 +80,35 @@ The service account of OpenBao can ask the cluster whether a token is valid. The
 ### Checked and not checked
 
 The source of OpenBao 2.7.3 shows this: with a CA set and no `token_reviewer_jwt`, OpenBao still uses its local token. Nobody ran a render or a live login. The pull request that changes the chart value shows with a render that no environment changes.
+
+## Refinement, 2026-12-28: the sign-in test roles and the token self rights
+
+This refinement adds objects to the stack for the sign-in test user. It does not change the owner split in the Decision above.
+
+### Decision
+
+- The stack holds two sign-in test policies and two Kubernetes-auth roles. Each role binds one ServiceAccount in the namespace `kore-signin-test`, takes the audience `openbao`, gives tokens that live 60 seconds with no default policy, and takes its own policy only:
+  - The role `kore-signin-test-job` binds the ServiceAccount `signin-test-job` and takes the policy `kore-signin-test-job`. The policy creates, updates and reads `secret/data/kore-signin-test/signin-test-password`, and deletes `secret/metadata/kore-signin-test/signin-test-password`.
+  - The role `kore-signin-test-sweeper` binds the ServiceAccount `signin-test-sweeper` and takes the policy `kore-signin-test-sweeper`. The policy deletes `secret/metadata/kore-signin-test/signin-test-password` and nothing else.
+- Both sign-in policies and the `kore-suborgs` policy grant the token self rights: `auth/token/lookup-self` with `read`, and `auth/token/revoke-self` with `update`. A caller can read and revoke only its own token.
+- The reason for the sign-in roles is that the job writes the sign-in test password and the sweeper deletes its metadata. The reason for the token self rights on `kore-suborgs` is that External Secrets looks up and revokes its own token.
+- Both sign-in roles set `token_no_default_policy = true`, so their tokens carry no `default` policy. For that reason each sign-in policy grants `lookup-self` and `revoke-self` itself.
+- The sign-in test job and the sign-in test sweeper will use these roles. Today the password is a Kubernetes Secret named `signin-test-password` in the namespace `kore-signin-test`. The job creates it, and the sweeper deletes it.
+
+### Exception: the sign-in test job writes its first value straight into the store
+
+The sign-in test job writes the sign-in test password straight into the store, not through the secrets API. The check on a first value sits in the secrets API, so this write skips that check. The write is a recorded exception to [Application secrets never enter git, not even encrypted](0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md). Until the store runs in an environment, the Kubernetes Secret of today is also a recorded exception to [Secrets live only in the store](../../../principles/platform/secrets-live-in-the-store.md).
+
+The exception has four limits:
+
+- (a) One path and one value. The job makes the value itself, at the path `secret/data/kore-signin-test/signin-test-password`. It is for one test person, for at most 30 minutes.
+- (b) No person and no other service writes to that path. The stack's policies grant no other caller a write there. `kore-signin-test-job` is the job's own policy and creates, updates and reads the path. `kore-signin-test-sweeper` deletes the path's metadata and writes no value. `kore-suborgs` reads only below `kore-suborgs/`. `secrets-api-<suborg>` writes only below `kore-suborgs/`, and a suborg name may not start with `kore-`. `kore-openbao-snapshot` reads only the raft snapshot. The operator token that applies the stack can still write this path. No policy of the stack can stop that.
+- (c) Until the backup proof stands, as [restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md) requires, the value begins with `made-up-`. A test of the job proves it.
+- (d) The job keeps the Kubernetes Secret `signin-test-password` of today until the store runs in that environment.
+
+Limits (c) and (d) are later work in the chart. This record changes no chart.
+
+### Consequences
+
+- The four sign-in objects have no `prevent_destroy`, so a plan may delete or replace them. The delete and replace check covers the six objects that have it, as the stack's README states.
+- No flag turns the sign-in objects on, and nothing applies them.
