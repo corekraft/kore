@@ -516,6 +516,13 @@
         "applies": ["local"]
       },
       {
+        "name": "secrets-api-test-client",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "The two Keycloak test clients exist only in kore-local and kore-nonprod. They must never exist in prod, so the flag does not apply to vps, managed-example or prod."
+      },
+      {
         "name": "shadow-migration",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -546,6 +553,12 @@
         "applies": ["local", "vps", "nonprod", "prod"],
         "requires": ["app-delivery", "golden-path-databases"],
         "gates": ["apps/grants/**"]
+      },
+      {
+        "name": "credential-provider",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "gates": ["apps/credential-provider/**"]
       },
       {
         "name": "app-delivery-bump-checklist",
@@ -922,6 +935,11 @@
       },
       {
         "name": "agent-runner-prune-finds-hc",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
+      {
+        "name": "t3-code",
         "kind": "feature",
         "applies": ["prod"]
       },

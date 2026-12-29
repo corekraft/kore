@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,8 +9,8 @@ import {
   helmTemplateArgs,
   withAbsoluteChart,
 } from "./helm.js";
+import { helmValuesInput } from "./helm-values-input.js";
 
-const run = promisify(execFile);
 const maxBuffer = 256 * 1024 * 1024;
 
 const schedulingKeys = [
@@ -71,16 +70,20 @@ export async function renderChart(
       await rm(directory, { recursive: true, force: true });
     }
   }
-  const { stdout } = await run(
-    "helm",
-    withAbsoluteChart(
-      repository,
-      component,
-      helmTemplateArgs(repository, component),
-    ),
-    { maxBuffer, ...envOption(helmEnv(repository, component)) },
-  );
-  return stdout;
+  const input = helmValuesInput(repository, component);
+  return await new Promise<string>((resolve, reject) => {
+    const child = execFile(
+      "helm",
+      withAbsoluteChart(
+        repository,
+        component,
+        helmTemplateArgs(repository, component),
+      ),
+      { maxBuffer, ...envOption(helmEnv(repository, component)) },
+      (error, stdout) => (error ? reject(error) : resolve(stdout)),
+    );
+    child.stdin?.end(input);
+  });
 }
 
 export async function yamlDocuments(yaml: string): Promise<unknown[]> {
