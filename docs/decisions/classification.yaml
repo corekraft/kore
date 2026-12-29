@@ -1692,6 +1692,11 @@
       "home": "platform",
       "why": "Decides the platform services that the cockpit shows and the repository variable that names their commit, across the platform and the cockpit.",
     },
+  "0451":
+    {
+      "home": "lanes",
+      "why": "Streams the events of one product as server-sent events that resume by Last-Event-ID, and keeps them in memory until the database of Lanes lands.",
+    },
   "0461":
     {
       "home": "identity",
