@@ -3,6 +3,7 @@ package dev.kore.lanes.claims
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.lane_records.LaneRecordStore
 import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -31,4 +32,7 @@ class ClaimsDatabaseConfiguration {
 
     @Bean
     fun claimStore(jdbc: JdbcTemplate, flags: FlagSource): ClaimStore = ClaimStore(jdbc, flags)
+
+    @Bean
+    fun laneRecordStore(jdbc: JdbcTemplate, flags: FlagSource): LaneRecordStore = LaneRecordStore(jdbc, flags)
 }
