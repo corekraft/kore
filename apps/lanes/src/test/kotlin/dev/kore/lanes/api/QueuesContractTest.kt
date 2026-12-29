@@ -192,6 +192,8 @@ class QueuesContractTest {
             .contains("skips claimed leaves")
             .contains("another holder holds the open claim of this sandbox")
             .contains("give-back")
+            .contains("new Idempotency-Key")
+            .contains("after the give-back")
             .contains("leaf-product-changed")
             .contains("skips leaves without the label of the product")
             .contains("request-id-reused")

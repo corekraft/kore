@@ -197,8 +197,10 @@ class NextClaimControllerTest {
         assertThat(error.message).isEqualTo("Another holder holds the open claim of sandbox `sbx-1`")
         assertThat(error.next)
             .isEqualTo(
-                "Use another sandbox, or ask that holder to give the claim back with " +
-                    "`POST /claims/{key}/give-back`.",
+                "Use another sandbox with a new Idempotency-Key, or ask that holder to give the claim back with " +
+                    "`POST /claims/{key}/give-back` and then send the request again with a new Idempotency-Key. " +
+                    "Lanes keeps this refusal for the Idempotency-Key, so the same key gets this 409 again after the give-back, " +
+                    "and the same key with another sandbox gets 409 request-id-reused.",
             )
         verify(store).recordLeafAlreadyClaimed(
             11,

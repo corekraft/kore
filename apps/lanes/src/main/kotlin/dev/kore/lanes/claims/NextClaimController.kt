@@ -369,7 +369,10 @@ class NextClaimController(
     private fun sandboxHeldByAnother(sandbox: String) = ErrorBody(
         code = "leaf-already-claimed",
         message = "Another holder holds the open claim of sandbox `$sandbox`",
-        next = "Use another sandbox, or ask that holder to give the claim back with `POST /claims/{key}/give-back`.",
+        next = "Use another sandbox with a new Idempotency-Key, or ask that holder to give the claim back with " +
+            "`POST /claims/{key}/give-back` and then send the request again with a new Idempotency-Key. " +
+            "Lanes keeps this refusal for the Idempotency-Key, so the same key gets this 409 again after the give-back, " +
+            "and the same key with another sandbox gets 409 request-id-reused.",
     )
 
     private fun claimsFlagOff() = ErrorBody(
