@@ -479,6 +479,30 @@ async function nodeImage(): Promise<string> {
   return id;
 }
 
+async function standinAccepts(): Promise<boolean> {
+  const probe = [
+    'const net = require("node:net");',
+    'const socket = net.connect(443, "127.0.0.1", () => { socket.end(); process.exit(0); });',
+    'socket.on("error", () => process.exit(1));',
+    "setTimeout(() => process.exit(1), 2000);",
+  ].join(" ");
+  return run("docker", ["exec", cluster.standin, "node", "-e", probe])
+    .then(() => true)
+    .catch(() => false);
+}
+
+async function waitStandin(): Promise<void> {
+  const accepted = await until(
+    async () => ((await standinAccepts()) ? true : undefined),
+    60_000,
+  );
+  if (accepted === undefined) {
+    throw new Error(
+      `The token-review stand-in did not accept a connection on 127.0.0.1:443. Its lines, without any token:\n${await logLines(cluster.standin)}`,
+    );
+  }
+}
+
 async function prepareFiles(config: string): Promise<void> {
   await mkdir(join(cluster.dir, "seal"), { recursive: true });
   await mkdir(join(cluster.dir, "data"), { recursive: true });
@@ -568,11 +592,13 @@ async function startStore(): Promise<void> {
     "node",
     "/standin/server.js",
   ]);
+  await waitStandin();
 }
 
 async function restartStore(): Promise<StepResult> {
   await run("docker", ["restart", cluster.container]);
   await run("docker", ["restart", cluster.standin]);
+  await waitStandin();
   cluster.address = await addressOf(cluster.container);
   const opened = await until(
     async () => ((await storeHealthy()) ? true : undefined),
