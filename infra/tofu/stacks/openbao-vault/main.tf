@@ -121,6 +121,10 @@ resource "vault_mount" "dump_signing" {
   type        = "transit"
   description = "Signs the SHA-256 digest of each database dump for the backup job. Its one key never leaves the store."
   depends_on  = [ephemeral.vault_generic_secret.target]
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "vault_transit_secret_backend_key" "dump_signing" {
@@ -132,6 +136,10 @@ resource "vault_transit_secret_backend_key" "dump_signing" {
   allow_plaintext_backup = false
   deletion_allowed       = false
   depends_on             = [ephemeral.vault_generic_secret.target]
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "vault_policy" "dump_signing" {

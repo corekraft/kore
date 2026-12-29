@@ -2,7 +2,7 @@
 status: accepted
 summary: The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount, the Kubernetes auth method and its backend config, beside the kore-suborgs role and templated policy, which reverses "Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg"'s self-initialization-only ownership for those objects.
 date: 2026-12-02
-last-verified: 2026-12-02
+last-verified: 2026-12-29
 ---
 
 # ADR 0207: The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy
@@ -78,3 +78,33 @@ The service account of OpenBao can ask the cluster whether a token is valid. The
 ### Checked and not checked
 
 The source of OpenBao 2.7.3 shows this: with a CA set and no `token_reviewer_jwt`, OpenBao still uses its local token. Nobody ran a render or a live login. The pull request that changes the chart value shows with a render that no environment changes.
+
+## Refinement, 2026-12-29: the stack holds the signing objects of the database backup job
+
+This refinement widens the stack scope of this record to the signing objects of the database backup job. It changes no other decision here.
+
+### Context
+
+The backup job signs the SHA-256 digest of each database dump with a key that the store holds, so that a restore can check the dump. The signing objects sit in the same stack, beside the objects of the Decision above. This record did not name them, so its stack scope did not cover them. The stack's README lists them now.
+
+### Decision
+
+- While the flag `database-backups` is true, the stack holds five signing objects:
+  - the transit mount `kore-backup-signing`;
+  - its one key `backup-dump`, of type ecdsa-p256, never exported, with no plaintext backup and no deletion;
+  - the policy `kore-backup-dump-signing`, which grants `update` on the `sha2-256` sign path of that key and on no other path;
+  - the role `kore-backup-dump-signing` on the Kubernetes auth mount, which binds only the service account `kore-backup-daily` in the namespace `kore-backup`, with the audience `openbao-backup-sign`;
+  - the output `dump_signing_public_keys`, which lists the public key of every key version, sorted. It holds no secret.
+- The signing mount and its key carry `prevent_destroy`. A plan that turns the flag from true to false fails before any write. The operator keeps the flag true. Retiring the key is a separate decision, and a flag change does not make it.
+
+### Reason
+
+A restore accepts a signature that one listed key verifies, and git holds that list. A key that a flag change could delete would take every signed dump with it. Protecting the mount and the key keeps that from happening, and the output lets git hold the public keys, which are not secrets.
+
+### Price
+
+A stack that is turned off cannot retire the key. The retirement needs its own decision, and it is not part of this stack.
+
+### Checked and not checked
+
+The offline tests render the objects. On 2026-12-29 a throwaway OpenBao container of the pinned image `quay.io/openbao/openbao:2.7.3`, at its pinned digest, held the signing objects. With the flag on, an apply created them and a second plan showed no change. With the flag off, a plan and an apply were both refused before any write, and the role, the policy, the mount and the key stayed. The store refused the delete of the key, because its `deletion_allowed` is false. The plan named the signing mount, not the key, so the key's own `prevent_destroy` was not reached in that run. The container was not a cluster, and no check ran against kore-nonprod.

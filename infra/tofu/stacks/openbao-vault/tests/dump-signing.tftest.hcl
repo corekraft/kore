@@ -35,7 +35,7 @@ run "database_backups_on_holds_one_key_that_never_leaves_the_store" {
   }
 }
 
-run "database_backups_on_policy_permits_only_the_prehashed_sha256_signature" {
+run "database_backups_on_policy_permits_only_the_sha2_256_sign_path" {
   command = plan
 
   variables {

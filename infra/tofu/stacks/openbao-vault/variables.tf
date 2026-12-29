@@ -16,6 +16,6 @@ variable "openbao_snapshots" {
 
 variable "database_backups" {
   type        = bool
-  description = "The flag database-backups. While it is true, the stack holds the signing mount, its one ecdsa-p256 key, the signing policy and the kore-backup-dump-signing role. The default is false, and the flag is off in every overlay."
+  description = "The flag database-backups. While it is true, the stack holds the signing mount, its one ecdsa-p256 key, the signing policy and the kore-backup-dump-signing role. The default is false, and the flag is off in every overlay. After the flag was true, a plan with it false fails before any write, because the signing mount and its key have prevent_destroy, and the plan names the signing mount. OpenBao also refuses to delete the key. Nothing is removed. Keep the flag true. To retire the key, the owner decides in a new decision record; setting this flag false does not retire it."
   default     = false
 }
