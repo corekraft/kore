@@ -21,6 +21,11 @@ export const proofNodeContainer = "k3d-kore-local-server-0";
 export const proofContext = "k3d-kore-local";
 export const proofSuborg = "proof";
 export const otherSuborg = "other";
+export const proofDeployments = [
+  "openbao",
+  "proof-client",
+  "secrets-api",
+] as const;
 export const proofService = "billing";
 export const proofSecretName = "api-key";
 export const proofSecretPath = `${proofService}/${proofSecretName}`;

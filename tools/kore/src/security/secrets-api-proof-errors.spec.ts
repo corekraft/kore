@@ -43,6 +43,29 @@ function answered(stdout: string): RunResult {
   return { stdout, stderr: "", code: 0 };
 }
 
+function runnerForLeftoverBinding(): Runner {
+  return {
+    async run(command, args) {
+      if (
+        command === "kubectl" &&
+        args[2] === "get" &&
+        args[3] === "namespace"
+      ) {
+        return {
+          stdout: "",
+          stderr:
+            'Error from server (NotFound): namespaces "secrets-api-proof" not found',
+          code: 1,
+        };
+      }
+      if (command === "kubectl" && args[3] === "clusterrolebinding") {
+        return answered("clusterrolebinding/b0\n");
+      }
+      return answered("");
+    },
+  };
+}
+
 function namespaceWith(labels: Record<string, string>): RunResult {
   return answered(
     JSON.stringify({ metadata: { name: "secrets-api-proof", labels } }),
@@ -79,12 +102,24 @@ describe("the errors of the secrets API proof name the next command", () => {
 
   test("refuses to remove a stopped run's labelled objects unless the live lock is held, and names the command that holds it", async () => {
     vi.stubEnv("KORE_RUN_LIVE", "");
-    const cluster = clusterAnswering(
-      namespaceWith({ "app.kubernetes.io/part-of": "secrets-api-proof" }),
-    );
-    await expect(preflight(cluster, names, clean)).rejects.toThrow(
-      "mise run secrets-api-proof",
-    );
+    await expect(
+      preflight(new ProofCluster(runnerForLeftoverBinding()), names, clean),
+    ).rejects.toThrow("mise run secrets-api-proof");
+  });
+
+  test("tells the reader to ask the lead in the refusal of a namespace that exists, and names no namespace delete", async () => {
+    const labels = [{}, { "app.kubernetes.io/part-of": "secrets-api-proof" }];
+    for (const value of labels) {
+      const cluster = clusterAnswering(namespaceWith(value));
+      const message = await preflight(cluster, names, clean).then(
+        () => "",
+        (error: unknown) =>
+          error instanceof Error ? error.message : String(error),
+      );
+      expect(message).toMatch(/ask the lead/i);
+      expect(message).not.toMatch(/delete namespace/i);
+      expect(message).not.toMatch(/delete it/i);
+    }
   });
 
   test("gives the caller's own next step in the error of a failed call, and no generic cluster check", () => {

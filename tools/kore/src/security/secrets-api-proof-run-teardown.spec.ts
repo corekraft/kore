@@ -77,7 +77,7 @@ describe("the cleanup of the secrets API proof, when a namespace without the pro
         report: () => {},
         runId,
       }),
-    ).rejects.toThrow(/does not carry the label/);
+    ).rejects.toThrow(/create the namespace secrets-api-proof/);
     expect(
       double.calls.filter((line) => line.includes("delete namespace")),
     ).toEqual([]);
