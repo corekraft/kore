@@ -30,6 +30,25 @@ class GrantsSettingsTest {
     }
 
     @Test
+    fun `reads the CA file of Grants from the environment`() {
+        val settings = GrantsSettings.from(
+            mapOf(
+                GrantsSettings.URL to "https://credential-grants.kore-credential-provider.svc:8080",
+                GrantsSettings.CA_FILE to "/run/grants.ca/ca.crt",
+            ),
+        )
+
+        assertEquals(Path.of("/run/grants.ca/ca.crt"), settings.caFile)
+    }
+
+    @Test
+    fun `has no CA file when the environment names none`() {
+        val settings = GrantsSettings.from(mapOf(GrantsSettings.URL to "https://credential-grants:8080"))
+
+        assertNull(settings.caFile)
+    }
+
+    @Test
     fun `refuses a missing address and names the variable to set`() {
         val failure = assertThrows(IllegalArgumentException::class.java) { GrantsSettings.from(emptyMap()) }
 

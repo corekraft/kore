@@ -25,6 +25,7 @@ The chart of [the credential provider lives in its own small Kotlin app that ide
 8. The chart sets no client SPIFFE ID, so the provider uses its default.
 9. The image is taken from a digest in the values, under the repository `kore/credential-provider`. No publish list names it.
 10. The chart names no mesh resource.
+11. With `credentialProvider.grantsCaConfigMap` set, the chart mounts the key `ca.crt` of that ConfigMap read-only at `/run/grants.ca` and sets `KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE` to `/run/grants.ca/ca.crt`. The provider then checks the certificate of Grants against that CA only, and keeps the check of the host name. With the value empty, the chart adds no Grants CA file, no mount and no volume.
 
 ## Consequences
 

@@ -1,9 +1,20 @@
 package dev.kore.credentialprovider
 
+import com.sun.net.httpserver.HttpsConfigurator
+import com.sun.net.httpserver.HttpsServer
+import java.net.InetSocketAddress
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.KeyFactory
+import java.security.KeyStore
+import java.security.spec.PKCS8EncodedKeySpec
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
 
 internal const val ATESPACE = "atespace-one"
 internal const val URI = "ate-secret://kore/acme/payments"
@@ -63,3 +74,39 @@ internal fun providerOver(
     lines: MutableList<String>,
     now: Instant = NOW,
 ) = CredentialProvider(grants, store, ATESPACE, Clock.fixed(now, ZoneOffset.UTC)) { lines.add(it) }
+
+internal class HttpsStandIn(
+    bundle: Path,
+    bind: InetSocketAddress = InetSocketAddress("127.0.0.1", 0),
+    body: String = "",
+) : AutoCloseable {
+    private val server = HttpsServer.create(bind, 0)
+    val port: Int
+        get() = server.address.port
+
+    init {
+        val blocks = pemBlocks(Files.readString(bundle))
+        val certificate = certificateOf(blocks.single { it.first == "CERTIFICATE" }.second)
+        val key = KeyFactory.getInstance("EC")
+            .generatePrivate(PKCS8EncodedKeySpec(blocks.single { it.first == "PRIVATE KEY" }.second))
+        val keys = KeyStore.getInstance("PKCS12").apply {
+            load(null, null)
+            setKeyEntry("server", key, CharArray(0), arrayOf(certificate))
+        }
+        val factory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+            .apply { init(keys, CharArray(0)) }
+        val context = SSLContext.getInstance("TLS").apply { init(factory.keyManagers, null, null) }
+        server.httpsConfigurator = HttpsConfigurator(context)
+        val bytes = body.toByteArray(StandardCharsets.UTF_8)
+        server.createContext("/") { exchange ->
+            exchange.sendResponseHeaders(200, if (bytes.isEmpty()) -1 else bytes.size.toLong())
+            if (bytes.isNotEmpty()) exchange.responseBody.use { it.write(bytes) }
+            exchange.close()
+        }
+        server.start()
+    }
+
+    override fun close() {
+        server.stop(0)
+    }
+}

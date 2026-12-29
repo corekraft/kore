@@ -9,6 +9,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.charset.StandardCharsets
+import java.nio.file.Path
 import java.time.Duration
 import java.io.IOException
 import java.time.Instant
@@ -16,20 +17,29 @@ import java.time.format.DateTimeParseException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLParameters
 
 class GrantsFailure(message: String, fix: String) : PortFailure(message, fix, message)
 
-internal fun grantsHttpClient(): HttpClient = HttpClient.newBuilder()
-    .followRedirects(HttpClient.Redirect.NEVER)
-    .connectTimeout(Duration.ofSeconds(2))
-    .proxy(HttpClient.Builder.NO_PROXY)
-    .build()
+internal fun grantsHttpClient(caFile: Path? = null): HttpClient {
+    val builder = HttpClient.newBuilder()
+        .followRedirects(HttpClient.Redirect.NEVER)
+        .connectTimeout(Duration.ofSeconds(2))
+        .proxy(HttpClient.Builder.NO_PROXY)
+    caFile?.let {
+        builder.sslContext(trustingOnly(it, "Grants", GrantsSettings.CA_FILE, ::GrantsFailure))
+        builder.sslParameters(SSLParameters().apply { endpointIdentificationAlgorithm = "HTTPS" })
+    }
+    return builder.build()
+}
 
 class GrantsWorkerGrants(
     private val baseUrl: URI,
     private val bearerToken: () -> String? = { null },
     private val limit: Duration = TIMEOUT,
-    private val http: HttpClient = grantsHttpClient(),
+    private val caFile: Path? = null,
+    private val http: HttpClient = grantsHttpClient(caFile),
 ) : WorkerGrants {
     private val mapper = ObjectMapper()
 
@@ -82,6 +92,12 @@ class GrantsWorkerGrants(
             )
         } catch (failed: ExecutionException) {
             val cause = failed.cause ?: failed
+            if (cause is SSLException && caFile != null) {
+                throw GrantsFailure(
+                    "the TLS connection to Grants failed its trust check",
+                    "Set ${GrantsSettings.CA_FILE} to the PEM file of the CA that signed Grants, then start the provider again.",
+                )
+            }
             if (cause !is IOException) throw cause
             throw GrantsFailure(
                 "Grants could not be reached",

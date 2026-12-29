@@ -2,8 +2,6 @@ package dev.kore.credentialprovider
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.sun.net.httpserver.HttpServer
-import com.sun.net.httpserver.HttpsConfigurator
-import com.sun.net.httpserver.HttpsServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -18,17 +16,12 @@ import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
-import java.security.KeyFactory
-import java.security.KeyStore
-import java.security.spec.PKCS8EncodedKeySpec
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.KeyManagerFactory
-import javax.net.ssl.SSLContext
 
 class OpenBaoSecretStoreTest {
     @TempDir
@@ -425,36 +418,6 @@ class OpenBaoSecretStoreTest {
 
         assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(2))
         assertTrue(failure.message.orEmpty().contains("did not answer within the time limit"))
-    }
-}
-
-private class HttpsStandIn(bundle: Path) : AutoCloseable {
-    private val server = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    val port: Int
-        get() = server.address.port
-
-    init {
-        val blocks = pemBlocks(Files.readString(bundle))
-        val certificate = certificateOf(blocks.single { it.first == "CERTIFICATE" }.second)
-        val key = KeyFactory.getInstance("EC")
-            .generatePrivate(PKCS8EncodedKeySpec(blocks.single { it.first == "PRIVATE KEY" }.second))
-        val keys = KeyStore.getInstance("PKCS12").apply {
-            load(null, null)
-            setKeyEntry("server", key, CharArray(0), arrayOf(certificate))
-        }
-        val factory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
-            .apply { init(keys, CharArray(0)) }
-        val context = SSLContext.getInstance("TLS").apply { init(factory.keyManagers, null, null) }
-        server.httpsConfigurator = HttpsConfigurator(context)
-        server.createContext("/") { exchange ->
-            exchange.sendResponseHeaders(200, -1)
-            exchange.close()
-        }
-        server.start()
-    }
-
-    override fun close() {
-        server.stop(0)
     }
 }
 

@@ -7,9 +7,11 @@ import io.netty.handler.ssl.ClientAuth
 import io.netty.handler.ssl.SslContext
 import io.netty.handler.ssl.SslContextBuilder
 import io.netty.handler.ssl.SslProvider
+import java.io.IOException
 import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.GeneralSecurityException
 import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.Principal
@@ -24,6 +26,7 @@ import javax.net.ssl.KeyManager
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.KeyManagerFactorySpi
 import javax.net.ssl.ManagerFactoryParameters
+import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLSessionContext
 import javax.net.ssl.TrustManager
@@ -221,6 +224,32 @@ private fun privateKeyOf(der: ByteArray): PrivateKey {
         if (key != null) return key
     }
     throw IllegalStateException("the TLS key is neither EC nor RSA in PKCS 8 form. Write the key as a PRIVATE KEY block.")
+}
+
+internal fun trustingOnly(
+    caFile: Path,
+    owner: String,
+    setting: String,
+    failure: (message: String, fix: String) -> PortFailure,
+): SSLContext {
+    fun refused(reason: String) = failure(reason, "Set $setting to a readable PEM file of the $owner CA, then start the provider again.")
+    val pem = try {
+        Files.readString(caFile)
+    } catch (unreadable: IOException) {
+        throw refused("the $owner CA file cannot be read")
+    }
+    val certificates = try {
+        pemBlocks(pem).filter { it.first == "CERTIFICATE" }.map { certificateOf(it.second) }
+    } catch (malformed: IllegalArgumentException) {
+        throw refused("the $owner CA file holds a block that is not base64")
+    } catch (unparsable: GeneralSecurityException) {
+        throw refused("the $owner CA file holds a certificate that cannot be read")
+    }
+    if (certificates.isEmpty()) throw refused("the $owner CA file holds no certificate")
+    val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
+    certificates.forEachIndexed { index, certificate -> store.setCertificateEntry("ca-$index", certificate) }
+    val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
+    return SSLContext.getInstance("TLS").apply { init(null, factory.trustManagers, null) }
 }
 
 private fun keyManagerFactory(manager: KeyManager): KeyManagerFactory =

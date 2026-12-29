@@ -1,120 +1,15 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { test } from "vitest";
-import { parseAllDocuments } from "yaml";
-import { featureEnabled, findRoot, loadRepository } from "../../src/config/index.js";
-import { ProcessRunner } from "../../src/runtime/index.js";
-
-const chartPath = "apps/credential-provider/charts/workload";
-const name = "credential-provider";
-const digest = `sha256:${"a".repeat(64)}`;
-const madeUpValues: Record<string, string> = {
-  "credentialProvider.atespace": "ate-local-proof",
-  "credentialProvider.grantsUrl": "https://credential-grants.kore-credential-provider.svc:8080",
-  "credentialProvider.openBaoAddress": "https://openbao.kore-credential-provider.svc:8200",
-  "image.digest": digest,
-};
-
-interface Metadata {
-  name: string;
-  namespace?: string;
-  labels?: Record<string, string>;
-}
-
-interface EnvVar {
-  name: string;
-  value: string;
-}
-
-interface Container {
-  image: string;
-  ports: { name: string; containerPort: number }[];
-  env: EnvVar[];
-  securityContext: Record<string, unknown>;
-}
-
-interface Volume {
-  name: string;
-  projected?: { sources: unknown[] };
-  configMap?: unknown;
-}
-
-interface PodSpec {
-  automountServiceAccountToken: boolean;
-  securityContext: Record<string, unknown>;
-  containers: Container[];
-  volumes: Volume[];
-}
-
-interface Deployment {
-  kind: "Deployment";
-  metadata: Metadata;
-  spec: { template: { metadata: { labels: Record<string, string> }; spec: PodSpec } };
-}
-
-interface Service {
-  kind: "Service";
-  metadata: Metadata;
-  spec: {
-    selector: Record<string, string>;
-    ports: { name: string; port: number; targetPort: string; protocol: string }[];
-  };
-}
-
-interface ServiceAccount {
-  kind: "ServiceAccount";
-  metadata: Metadata;
-  automountServiceAccountToken?: boolean;
-}
-
-type Resource = Deployment | Service | ServiceAccount;
-
-async function render(
-  flagOn: boolean,
-  values: Record<string, string> = madeUpValues,
-): Promise<Resource[]> {
-  const args = [
-    "template",
-    name,
-    join(await findRoot(), chartPath),
-    "--namespace",
-    "kore-credential-provider",
-  ];
-  if (flagOn) {
-    args.push("--set", `features.${name}=true`);
-  }
-  for (const [key, value] of Object.entries(values)) {
-    args.push("--set-string", `${key}=${value}`);
-  }
-  const { stdout } = await new ProcessRunner().run("helm", args, { capture: true });
-  return parseAllDocuments(stdout)
-    .map((document) => document.toJS() as Resource | null)
-    .filter((document): document is Resource => document !== null);
-}
-
-function oneOf<Kind extends Resource["kind"]>(
-  documents: Resource[],
-  kind: Kind,
-): Extract<Resource, { kind: Kind }> {
-  const found = documents.filter(
-    (document): document is Extract<Resource, { kind: Kind }> => document.kind === kind,
-  );
-  assert.equal(found.length, 1, `the chart renders one ${kind}`);
-  return found[0]!;
-}
-
-function envOf(deployment: Deployment): Record<string, string> {
-  const container = deployment.spec.template.spec.containers[0]!;
-  return Object.fromEntries(container.env.map((variable) => [variable.name, variable.value]));
-}
-
-function volumeNamed(deployment: Deployment, volume: string): Volume {
-  const found = deployment.spec.template.spec.volumes.find(
-    (candidate) => candidate.name === volume,
-  );
-  assert.ok(found, `the Deployment has the volume ${volume}`);
-  return found;
-}
+import { featureEnabled, loadRepository } from "../../src/config/index.js";
+import {
+  digest,
+  envOf,
+  madeUpValues,
+  name,
+  oneOf,
+  render,
+  volumeNamed,
+} from "./credential-provider-chart-support.js";
 
 test("with the credential-provider flag off, the chart renders no object, even with no values set", async () => {
   assert.deepEqual(await render(false, {}), []);
@@ -245,6 +140,37 @@ test("the Deployment checks OpenBao's certificate against the CA file of the val
     name: "openbao-ca",
     items: [{ key: "ca.crt", path: "ca.crt" }],
   });
+});
+
+test("with no Grants CA ConfigMap named, the Deployment sets no Grants CA file and mounts no Grants CA volume", async () => {
+  const deployment = oneOf(await render(true), "Deployment");
+  const container = deployment.spec.template.spec.containers[0]!;
+  assert.equal(envOf(deployment).KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE, undefined);
+  assert.equal(
+    deployment.spec.template.spec.volumes.some((volume) => volume.name === "grants-ca"),
+    false,
+  );
+  assert.equal(
+    (container.volumeMounts ?? []).some((mount) => mount.name === "grants-ca"),
+    false,
+  );
+});
+
+test("with a Grants CA ConfigMap named, the Deployment mounts its key ca.crt read-only and sets the Grants CA file to it", async () => {
+  const deployment = oneOf(
+    await render(true, { ...madeUpValues, "credentialProvider.grantsCaConfigMap": "kore-local-ca" }),
+    "Deployment",
+  );
+  const container = deployment.spec.template.spec.containers[0]!;
+  assert.equal(envOf(deployment).KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE, "/run/grants.ca/ca.crt");
+  assert.deepEqual(volumeNamed(deployment, "grants-ca").configMap, {
+    name: "kore-local-ca",
+    items: [{ key: "ca.crt", path: "ca.crt" }],
+  });
+  assert.deepEqual(
+    (container.volumeMounts ?? []).find((mount) => mount.name === "grants-ca"),
+    { name: "grants-ca", mountPath: "/run/grants.ca", readOnly: true },
+  );
 });
 
 test("the local profile may set openbao.allowHttp, which lets the provider reach OpenBao over plain http for the proof", async () => {

@@ -6,11 +6,18 @@ fun main() {
         println("credential provider is off: ${ProviderSettings.ENABLED} is not true, so no server starts")
         return
     }
-    val grants = settings.grants!!.workerGrants()
+    val grants = grantsOf(settings.grants!!)
     val store = openBaoStoreOf(settings.openBao!!)
     val server = checkNotNull(startIfEnabled(settings, grants, store, writeLine = ::println))
     server.awaitTermination()
 }
+
+internal fun grantsOf(settings: GrantsSettings): WorkerGrants =
+    try {
+        settings.workerGrants()
+    } catch (failure: GrantsFailure) {
+        throw IllegalStateException("${failure.message}. ${failure.fix.orEmpty()}", failure)
+    }
 
 internal fun openBaoStoreOf(settings: OpenBaoSettings): SecretStore =
     try {

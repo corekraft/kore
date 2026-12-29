@@ -9,5 +9,6 @@ credentialProvider:
   grantsUrl: ""
   openBaoAddress: ""
   openBaoCaConfigMap: openbao-ca
+  grantsCaConfigMap: ""
 openbao:
   allowHttp: false
