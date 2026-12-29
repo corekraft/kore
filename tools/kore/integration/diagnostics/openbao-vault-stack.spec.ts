@@ -276,12 +276,13 @@ test("the stack holds no token, reviewer JWT or password", () => {
   );
 });
 
-test("the offline tests refuse a target that reports another name, no name or no data, and pass the policy and role runs", async () => {
+test("the offline tests apply to a target that reports kore-local, refuse a target that reports another name, no name or no data, and pass the policy and role runs", async () => {
   const servers = [
     await startFakeOpenBao(18630, nonprodName),
     await startFakeOpenBao(18631, "prod-openbao"),
     await startFakeOpenBao(18632, nonprodName),
     await startFakeOpenBao(18633, nonprodName),
+    await startFakeOpenBao(18635, "kore-local"),
   ];
   const [, , noName, noData] = servers;
   if (noName) {
