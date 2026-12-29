@@ -873,6 +873,7 @@
       {
         "name": "agent-runtime-sandbox-reports",
         "kind": "feature",
+        "pending": true,
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
