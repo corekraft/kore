@@ -31,6 +31,8 @@ The service follows the decision [Run the BFF on the JVM with the Java agent and
 | POST | `/requests` | bearer token with the scope `write-request-state` | 201 with the new request in the state `received`; 200 with the same request for a repeat of the same source link, and no new row; 400 with the code `bad-request` when the body is refused; 401 without a token; 403 without the scope; 404 while the flag `lanes-requests` is off |
 | GET | `/requests` | bearer token with the scope `read` | 200 with the requests, narrowed by the query parameters `product` and `state`; 400 with the code `bad-request` when a filter is refused; 401 without a token; 403 without the scope; 404 while the flag `lanes-requests` is off |
 | GET | `/requests/{key}` | bearer token with the scope `read` | 200 with the request; 404 with the code `request-not-found` when no request has the key; 401 without a token; 403 without the scope; 404 while the flag `lanes-requests` is off |
+| GET | `/claims` | bearer token with the scope `read` | 200 with the claims in the field `claims`, narrowed by the query parameters `open`, `leaf` and `product`; with `leaf`, the list is newest first; 400 with the code `bad-request` when a filter is refused; 401 without a token; 403 without the scope; 404 while the flag `lanes-claims` is off; 503 with the code `no-durable-store` when the claim store is not available, or with the port's code when GitHub does not give the issues |
+| GET | `/claims/{key}` | bearer token with the scope `read` | 200 with the claim; 401 without a token; 403 without the scope; 404 with the code `claim-not-found` when no claim has the key, or while the flag `lanes-claims` is off; 503 with the code `no-durable-store` when the claim store is not available |
 | POST | `/claims` | bearer token with the scope `make-claim`, and the `Idempotency-Key` header | 201 when created; 200 when repeating the same `Idempotency-Key` and `leaf`, `sandbox`, `role`; 400 with the code `bad-request` when the body or the `Idempotency-Key` header is refused; 401 without a token; 403 without the scope; 404 while the flag `lanes-claims` is off; 409 with the code `leaf-already-claimed` when another claim holds this leaf, or with the code `request-id-reused` when this `Idempotency-Key` opened a different claim; 503 with the code `no-durable-store` when the claim store is not available |
 | POST | `/claims/{key}/give-back` | bearer token with the scope `make-claim` | 200 with the claim; 400 with the code `bad-request` when the body is refused; 401 without a token; 403 without the scope; 404 with the code `claim-not-found` when no claim has the key, or while the flag `lanes-claims` is off; 409 with the code `claim-already-ended` when the claim already ended with a different reason |
 | GET | `/pull-requests/linked-issues` | bearer token with the scope `read` | 200 with the field `pullRequests`, the open pull requests with the issues they link; the query `product=<slug>` keeps only the pull requests that link an issue with the label `product-<slug>`; 401 with the code `unauthorized` when the token is missing or unknown; 403 with the code `forbidden` when the token lacks `read`; 404 while the flag `lanes-claims` is off; 503 with the port's code when GitHub does not give the pull requests |
@@ -38,6 +40,15 @@ The service follows the decision [Run the BFF on the JVM with the Java agent and
 The requests live in memory, and the digest history is empty. A restart loses every request and starts each product's counter again at 1, so a repeat of a source link after a restart creates a new request with a key that was already used. The flag `lanes-requests` must stay off until a durable store holds the requests and the digest history.
 
 The product names come from the keys of the current weights, so a product whose weight is zero stays listed. The weights live in memory, so the names are gone after a restart until a weight is set again. The redirect leads to `/login`, which no route serves yet: the sign-in client waits for an answer from Identity. The lines come from GitHub issues with the label `lanes:request` that `GitHubRequestSource` reads while the flag `lanes-view` is on.
+
+## Platform token validation
+
+The service accepts bearer tokens from the realm platform. The tokens must be signed by the platform and hold the scopes that each route requires. The service validates each token with the settings `LANES_PLATFORM_ISSUER` and `LANES_PLATFORM_JWK_SET_URI`:
+
+- `LANES_PLATFORM_ISSUER`: the issuer name in the token. The service refuses each token when this setting is empty.
+- `LANES_PLATFORM_JWK_SET_URI`: the URL of the JSON Web Key Set that the issuer publishes. The service uses this URL to fetch the keys that signed the token and check the signature. The service refuses each token when this setting is empty or the URL is unreachable.
+
+The service also refuses a token that lacks an expiry claim, an `azp` claim (the client), or a `sub` claim (the subject), or when the token's audience does not hold `lanes`. The token's scope claim holds the scopes that this token grants.
 
 ## GitHub credential
 
@@ -48,7 +59,7 @@ The service reads the credential `lanes-github` at start-up. The chart injects i
 
 While the flag `lanes-claims` is off, the service answers from the fake GitHub port and reads no credential. The port is chosen on the first call made while the flag is on: the real GitHub adapter when the credential is present, otherwise a port that refuses every GitHub call with the code `credential-absent`. The refusal names the reference `lanes-github` and the variable, and holds no value. The choice holds until the service restarts. A missing credential also writes one log line with the same names. A configured file that cannot be read stops the start-up.
 
-Every other route is denied until a later ticket permits it. The route `/probe/read` is a placeholder that the claims routes replace.
+A route that this table does not list is denied until a later ticket permits it. The route `/probe/read` is a placeholder that the claims routes replace.
 
 ## Database configuration
 

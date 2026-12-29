@@ -23,3 +23,6 @@ lanes:
     node-memory-mib: 21280
   undercurrent:
     token-file: /var/run/secrets/undercurrent/token
+  platform:
+    issuer: ""
+    jwk-set-uri: ""

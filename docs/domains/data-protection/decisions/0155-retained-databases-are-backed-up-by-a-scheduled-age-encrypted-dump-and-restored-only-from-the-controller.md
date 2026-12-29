@@ -132,3 +132,11 @@ An OpenBao snapshot uses the same manifest shape and the same age encryption wit
 An older snapshot restores only into an OpenBao whose current_key_id is the sealKeyId of the snapshot. Nobody deletes an old seal key while a snapshot with its sealKeyId exists. Secrets decides the rotation and the custody of an old key. No rotation happens before that decision.
 
 Dated note, 2026-12-24: kore-nonprod keeps 3 days, not 14. Its copies will sit in `kore-backups-nonprod`, a required later change, with a 2-day lock and a 3-day end. Prod keeps the newest 14 daily backups, with a 13-day lock and a 14-day end. The rule for nonprod is in [`The backup write key is a recorded exception to secrets living only in the store`](0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md). The owner gave no reason for the 3 days. The cost is in [`Refinement, 2026-12-24: kore-nonprod has its own bucket`](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md#refinement-2026-12-24-kore-nonprod-has-its-own-bucket) of [`The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14`](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md).
+
+## Refinement, 2026-12-28: the OpenBao snapshot starts after the daily job's deadline
+
+The OpenBao snapshot job starts at the start time of the daily backup job plus `backupJobs.deadlineSeconds`, in whole minutes rounded up, and wraps at midnight. The daily job is stopped at its deadline, so the snapshot starts after that job has ended. This refines the bullet "One dump at a time": the concurrency policy `Forbid` holds only within one CronJob, and the start offset keeps the two jobs apart.
+
+The reason is that no queue is built across the two jobs. The offset keeps them apart in the normal case.
+
+The limit is that a daily run which starts late, for example after its scheduled minute, can still overlap the snapshot. The offset does not hold then.

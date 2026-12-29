@@ -87,6 +87,14 @@ run = "node tools/kore/.husky/test-related.mjs"
 description = "Run the unit spec of the static frontend template's flag reader with node:test: no dependency, no browser, no cluster"
 run = "node --test templates/static-frontend/test/flags.spec.js"
 
+[tasks.test-integration-backup-openbao-snapshot]
+description = "Run the integration spec of the OpenBao snapshot job with a scripted runner and a scripted OpenBao: the snapshot is encrypted to age as bytes, the object is stored, then the manifest, then the freshness record. No cluster, no OpenBao and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/backup-openbao-snapshot.spec.ts"
+
+[tasks.test-image-kore-backup-openbao-snapshot]
+description = "Build the kore-backup image from this worktree, then run its Docker spec of the openbao-snapshot mode against a fake OpenBao and a fake backup target on host networking: the image logs in with the projected token, stores the age-encrypted snapshot and its manifest, and stops at the freshness record. Needs Docker, Linux host networking and no cluster"
+run = "KORE_CHECK_KORE_BACKUP_IMAGE=1 npm --prefix tools/kore run test:integration -- integration/images/kore-backup-openbao-snapshot.docker.spec.ts"
+
 [tasks.test-integration-alpine-pins]
 description = "Run the config spec of the Alpine packages of the static frontend template: the packages at their pinned versions, root for the apk line alone, the base image's user after it, and no apk upgrade. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/static-template.spec.ts"
@@ -601,7 +609,7 @@ run = "bash infra/hosts/vps/test/seaweedfs-write-identity.sh"
 
 [tasks.test-integration-application-admission-deny]
 description = "Run the integration spec of the application-admission-deny flag alone: the flag applies to every overlay and is off in each, the Gatekeeper webhook reads the deny values only while the flag is on, and those values fail closed and exempt every platform namespace. No cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/application-admission-deny-flag.spec.ts"
+run = "npm --prefix tools/kore run test:integration -- integration/config/application-admission-deny-flag.spec.ts integration/config/application-admission-deny-rules.spec.ts"
 
 [tasks.test-integration-vps-seaweedfs]
 description = "Run the integration spec of the SeaweedFS interim backup target alone: its pin, its bridge-only listener, the interim kind and the flag gate. No host and no Incus"
@@ -755,9 +763,17 @@ run = "mise install trufflehog && mise exec -- npm --prefix tools/kore run test:
 description = "Run the scanner spec alone: the pinned TruffleHog runs each secret scan's options on a scratch folder, a scratch repository and the publish text, and a local listener records that no scan sends a verification request to the control detector's endpoint. The npm script sets KORE_CHECK_SCANNER_OPTIONS=1, so a missing scanner fails. Runs in the scan job of check.yml after npm ci"
 run = "npm --prefix tools/kore run test:scanner-options"
 
+[tasks.test-integration-lanes-images-contract]
+description = "Check that every image apps/lanes lists in images.json is named frontend or bff, the components the app image lock knows"
+run = "npm --prefix tools/kore run test:integration -- integration/images/lanes-images-contract.spec.ts"
+
 [tasks.test-integration-harness]
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
 run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration"
+
+[tasks.test-integration-quick-checks-branch-git]
+description = "Run the quick checks' branch spec on a real git repository in a scratch folder under .kore/tmp: a branch that conflicts with origin/main is refused and the conflicted file is named, and a branch that is only behind origin/main passes. Real git, no cluster, no network"
+run = "npm --prefix tools/harness run test:integration -- integration/quick-checks/quick-checks-branch-git.spec.ts"
 
 [tasks.test-integration-tofu-stack]
 description = "Run the spec of the OpenTofu stacks: each stack pins OpenTofu and its providers, declares no backend, and carries no credential material beyond the one operator token line that the credential-provider stack allows."

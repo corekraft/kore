@@ -1,6 +1,8 @@
 import {
   describeMissingFacts,
   firstValueMissing,
+  madeUpNameRefusal,
+  madeUpWritePasses,
   type FirstValueFactsPort,
 } from "./secrets-first-value-gate.js";
 import { SECRETS_API_FLAG } from "./secrets-openbao-store.js";
@@ -52,6 +54,7 @@ export interface SecretsDependencies {
   store: SecretDeleteStore;
   log: (line: string) => void;
   flagOn: () => boolean;
+  madeUpValues?: (() => boolean) | undefined;
   firstValue: FirstValueFactsPort;
   restorableBackup: RestorableBackupPort;
 }
@@ -135,8 +138,17 @@ async function writeSecret(
         'The body must be JSON with a non-empty `value` string, such as {"value":"..."}. Send the value in the request body, never in the URL.',
     });
   }
+  const madeUpRefused = madeUpNameRefusal(name, value);
+  if (madeUpRefused !== undefined) {
+    return reply(deps, request, 400, { error: madeUpRefused }, value);
+  }
   const missing = await firstValueMissing(deps.firstValue);
-  if (missing.length > 0) {
+  const madeUpPasses = madeUpWritePasses(
+    name,
+    value,
+    deps.madeUpValues?.() === true,
+  );
+  if (missing.length > 0 && !madeUpPasses) {
     return reply(
       deps,
       request,

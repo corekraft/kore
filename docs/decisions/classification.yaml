@@ -1702,4 +1702,14 @@
       "home": "app-flags",
       "why": "Moves the database claim of the flag service to Step 10 of its plan, once a restore proof exists, for the app-flags domain.",
     },
+  "0465":
+    {
+      "home": "secrets",
+      "why": "Records the model gateway key of pi as a recorded exception to secrets living only in the store, on kore-agent-runner until 2027-01-31, which only the secrets domain decides.",
+    },
+  "0466":
+    {
+      "home": "identity",
+      "why": "Sets how Grants names the caller of each route from its bearer token, behind a flag that is off, which the identity domain owns.",
+    },
 }
