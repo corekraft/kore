@@ -48,10 +48,12 @@ vi.mock("../sender/index.js", () => ({
   signedBody: vi.fn(),
   withoutSender: vi.fn((body: string) => body),
 }));
-vi.mock("../marker-author/index.js", () => ({
+vi.mock("../marker-author/index.js", async () => ({
+  ...(await vi.importActual<typeof import("../marker-author/trust.js")>(
+    "../marker-author/trust.js",
+  )),
   markerAuthorsOn: vi.fn(),
   ownerTrustOf: vi.fn(),
-  trustedAuthor: vi.fn(() => false),
 }));
 vi.mock("../ledger/index.js", async () => ({
   ...(await vi.importActual<typeof import("../ledger/schema-send-back.js")>(
@@ -63,9 +65,7 @@ vi.mock("../ledger/index.js", async () => ({
 }));
 vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
 vi.mock("../flow/index.js", async () => ({
-  ...(await vi.importActual<typeof import("../flow/cost.js")>(
-    "../flow/cost.js",
-  )),
+  ...((await vi.importActual("../flow/cost.js")) as Record<string, unknown>),
 }));
 vi.mock("./judge-shared.js", () => ({
   failed: vi.fn(),
