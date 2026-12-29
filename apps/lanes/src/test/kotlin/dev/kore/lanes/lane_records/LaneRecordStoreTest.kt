@@ -47,6 +47,20 @@ class LaneRecordStoreTest {
     }
 
     @Test
+    fun `a second store reads the last state that a session wrote`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val first = LaneRecordStore(jdbc, flagOn)
+        val second = LaneRecordStore(jdbc, flagOn)
+        val product = "next-session-product"
+
+        first.setState(product, "first state")
+        first.setState(product, "last state")
+        val record = second.read(product)
+
+        assertThat(record?.state).isEqualTo("last state")
+    }
+
+    @Test
     fun `updates the brief of an existing record`() {
         val store = storeOn()
         val product = "update-product"

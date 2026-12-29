@@ -32,6 +32,7 @@ class LaneRecordsController(
     ): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         gateOf(authorization, READ_SCOPE, product)?.let { return it }
+        productRefusal(product)?.let { return it }
 
         val store = storeProvider.getIfAvailable() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
             .body(
@@ -70,6 +71,7 @@ class LaneRecordsController(
     ): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         gateOf(authorization, WRITE_SCOPE, product)?.let { return it }
+        productRefusal(product)?.let { return it }
 
         val store = storeProvider.getIfAvailable() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
             .body(
@@ -154,6 +156,19 @@ class LaneRecordsController(
         return if (verdict is GateVerdict.Refused) ResponseEntity.status(verdict.status).body(verdict.error) else null
     }
 
+    private fun productRefusal(product: String): ResponseEntity<*>? =
+        if (slugPattern.matches(product)) {
+            null
+        } else {
+            ResponseEntity.badRequest().body(
+                ErrorBody(
+                    code = "bad-request",
+                    message = "The product is not a slug. Send a lower-case slug such as `lanes`.",
+                    next = "Send the request again with a product slug such as `lanes`.",
+                )
+            )
+        }
+
     private fun parseUpdateRequest(body: String?): UpdateRequest {
         if (body.isNullOrBlank()) return UpdateRequest(null, null)
         val node = try {
@@ -221,6 +236,8 @@ data class UpdateRequest(
     val brief: String?,
     val state: String?,
 )
+
+private val slugPattern = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
 
 private fun tools.jackson.databind.JsonNode.textOf(field: String): String? =
     get(field)?.takeIf { it.isString }?.asString()
