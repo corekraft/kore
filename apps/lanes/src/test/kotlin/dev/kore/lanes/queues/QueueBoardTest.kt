@@ -2,6 +2,7 @@ package dev.kore.lanes.queues
 
 import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.security.BearerGate
@@ -60,6 +61,12 @@ class QueueBoardTest {
         authorizer.grant("token", "alpha-envoy/lead", setOf("order-queue", "read"))
         val queuedController = QueuesController(
             board = board,
+            queueView = QueueView(
+                object : QueueOrder {
+                    override fun orderedLeaves(product: String): List<Int> = board.readQueue(product).leaves
+                },
+                FakeGitHubPort(),
+            ),
             envoys = EnvoyOf(mapOf("alpha" to "alpha-envoy/lead")),
             gate = BearerGate(authorizer),
             flags = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" },
@@ -67,8 +74,8 @@ class QueueBoardTest {
 
         val empty = queuedController.readQueue(product = "alpha", authorization = "Bearer token")
         assertThat(empty.statusCode).isEqualTo(HttpStatus.OK)
-        val emptyQueue = empty.body as ProductQueue
-        assertThat(emptyQueue).isEqualTo(ProductQueue("alpha", emptyList(), 0))
+        val emptyQueue = empty.body as QueueReadResponse
+        assertThat(emptyQueue).isEqualTo(QueueReadResponse("alpha", emptyList(), 0, emptyList()))
 
         val first = queuedController.orderQueue(
             product = "alpha",
@@ -81,8 +88,8 @@ class QueueBoardTest {
 
         val read = queuedController.readQueue(product = "alpha", authorization = "Bearer token")
         assertThat(read.statusCode).isEqualTo(HttpStatus.OK)
-        val current = read.body as ProductQueue
-        assertThat(current).isEqualTo(ProductQueue("alpha", listOf(12, 11), 1))
+        val current = read.body as QueueReadResponse
+        assertThat(current).isEqualTo(QueueReadResponse("alpha", listOf(12, 11), 1, emptyList()))
 
         val second = queuedController.orderQueue(
             product = "alpha",
@@ -333,6 +340,12 @@ class QueueBoardTest {
         authorizer.grant("token", "alpha-envoy/lead", setOf("order-queue"))
         return QueuesController(
             board = queueBoard,
+            queueView = QueueView(
+                object : QueueOrder {
+                    override fun orderedLeaves(product: String): List<Int> = queueBoard.readQueue(product).leaves
+                },
+                FakeGitHubPort(),
+            ),
             envoys = EnvoyOf(mapOf("alpha" to "alpha-envoy/lead")),
             gate = BearerGate(authorizer),
             flags = flags,

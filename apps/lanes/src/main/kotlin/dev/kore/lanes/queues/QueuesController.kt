@@ -3,6 +3,8 @@ package dev.kore.lanes.queues
 import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
+import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.githubRefusalBody
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import org.slf4j.LoggerFactory
@@ -20,9 +22,17 @@ class EnvoyOf(private val envoys: Map<String, String>) {
     fun envoyOf(product: String): String? = envoys[product]
 }
 
+data class QueueReadResponse(
+    val product: String,
+    val leaves: List<Int>,
+    val version: Long,
+    val missingLabels: List<MissingLabel>,
+)
+
 @RestController
 class QueuesController(
     private val board: QueueBoard,
+    private val queueView: QueueView,
     private val envoys: EnvoyOf,
     private val gate: BearerGate,
     private val flags: FlagSource,
@@ -85,7 +95,27 @@ class QueuesController(
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, READ_SCOPE)
         if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
-        return ResponseEntity.ok(board.readQueue(product))
+        if (!isOn(CLAIMS_FLAG, flags)) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(claimsOffForRead())
+        }
+        if (!SLUG.matches(product)) {
+            return ResponseEntity.badRequest().body(badProduct(product))
+        }
+        val stored = board.readQueue(product)
+        return when (val result = queueView.read(product, orderedLeaves = stored.leaves)) {
+            is GitHubResult.Done ->
+                ResponseEntity.ok(
+                    QueueReadResponse(
+                        product = result.value.product,
+                        leaves = result.value.leaves,
+                        version = stored.version,
+                        missingLabels = result.value.missingLabels,
+                    ),
+                )
+            is GitHubResult.Refused ->
+                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(githubRefusalBody(result, leafNext = ::queueReadNextStep))
+        }
     }
 
     private fun notEnvoy(product: String) = ErrorBody(
@@ -104,6 +134,18 @@ class QueuesController(
         code = "not-enabled",
         message = "Lanes could not read the product labels of the leaves because the flag lanes-claims is off, so it stored no order. Its proof is a live run on kore-nonprod that makes and ends a claim through the API.",
         next = "Turn on the flag lanes-claims. It turns on only after its proof is recorded, through `harness flag activate`. Then send the order again.",
+    )
+
+    private fun claimsOffForRead() = ErrorBody(
+        code = "not-enabled",
+        message = "Lanes could not read the open leaves and labels of the product because the flag lanes-claims is off.",
+        next = "Turn on the flag lanes-claims through `harness flag activate` after its proof is recorded. Then call this route again.",
+    )
+
+    private fun badProduct(product: String) = ErrorBody(
+        code = "bad-request",
+        message = "The product `$product` is not a slug. A slug holds lower-case letters, digits and hyphens, such as alpha.",
+        next = "Send the product as a slug of lower-case letters, digits and hyphens, for example `/queues/alpha`.",
     )
 
     private fun unreadableLeaf(leaf: Int, code: String) = ErrorBody(
@@ -161,5 +203,13 @@ class QueuesController(
         const val CLAIMS_FLAG = "lanes-claims"
         const val ORDER_QUEUE_SCOPE = "order-queue"
         const val READ_SCOPE = "read"
+        private val SLUG = Regex("[a-z0-9]+(-[a-z0-9]+)*")
     }
 }
+
+fun queueReadNextStep(leaf: Int?): String =
+    if (leaf == null) {
+        "Call this route again. If it fails again, check that the lanes-github credential can read the issue."
+    } else {
+        "Call this route again. If it fails again, check that the lanes-github credential can read issue $leaf."
+    }
