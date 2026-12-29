@@ -177,19 +177,25 @@ test.each([
   expect(appliedTo()).toEqual([namespace]);
 });
 
-test("keeps the undercurrent record only while undercurrent delivery is on, because its namespace is never created otherwise", async () => {
-  serves(record("undercurrent", "kore"));
-  await applyGoldenPathPullSecrets(
-    delivering({ "app-delivery": true }, { undercurrentDelivery: false }),
-    fakeRunner().runner,
-  );
-  expect(appliedTo()).toEqual([]);
-  await applyGoldenPathPullSecrets(
-    delivering({ "app-delivery": true }, { undercurrentDelivery: true }),
-    fakeRunner().runner,
-  );
-  expect(appliedTo()).toEqual(["undercurrent--local"]);
-});
+test.each([
+  ["undercurrent", "undercurrentDelivery"],
+  ["flag-service", "flagServiceDelivery"],
+])(
+  "keeps the %s record only while %s is on, because its namespace is never created otherwise",
+  async (service, flag) => {
+    serves(record(service, "kore"));
+    await applyGoldenPathPullSecrets(
+      delivering({ "app-delivery": true }, { [flag]: false }),
+      fakeRunner().runner,
+    );
+    expect(appliedTo()).toEqual([]);
+    await applyGoldenPathPullSecrets(
+      delivering({ "app-delivery": true }, { [flag]: true }),
+      fakeRunner().runner,
+    );
+    expect(appliedTo()).toEqual([`${service}--local`]);
+  },
+);
 
 test("drops the undercurrent record when undercurrentDelivery is unset on the golden values", async () => {
   serves(record("undercurrent", "kore"));

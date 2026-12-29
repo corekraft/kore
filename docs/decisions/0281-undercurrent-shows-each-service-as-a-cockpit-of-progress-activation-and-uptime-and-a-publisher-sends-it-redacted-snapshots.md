@@ -10,7 +10,7 @@ last-verified: 2026-12-16
 
 Amended by: [A cockpit subject has one opaque key that the BFF mints once, and its records are append-only](0282-a-cockpit-subject-has-one-opaque-key-that-the-bff-mints-once-and-its-records-are-append-only.md). It replaces the change kind list and settles the points on keys, aliases, records and schema versions that this decision left open. The rest of this decision stays in force.
 
-Refined by: [The harness cockpit check is stricter than the ingest check, and one title or link does not stop a post](0401-the-harness-cockpit-check-is-stricter-than-the-ingest-check-and-one-title-or-link-does-not-stop-a-post.md)
+Refined by: [The harness cockpit check is stricter than the ingest check, and one title or link does not stop a post](0401-the-harness-cockpit-check-is-stricter-than-the-ingest-check-and-one-title-or-link-does-not-stop-a-post.md), [Undercurrent adds a card for each platform service at the deployed commit, and one repository variable names that commit](0449-undercurrent-adds-a-card-for-each-platform-service-at-the-deployed-commit-and-one-repository-variable-names-that-commit.md)
 
 ## Context
 

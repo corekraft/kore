@@ -6,6 +6,7 @@ import {
   composeChartDelivery,
   composeGoldenPathDelivery,
   composeSuborgDelivery,
+  fetchLocalStartLocks,
   fetchMainChartLock,
   fetchNewestMainChartLock,
   upChartLockDrift,
@@ -122,18 +123,21 @@ export async function composeLocalDelivery(
   runner: Runner,
 ): Promise<Repository> {
   const { repository, parsed } = context;
-  const chartLock = stringFlag(parsed, "platform-chart-lock");
-  const charts = await composeChartDelivery(repository, chartLock);
+  const locks = await fetchLocalStartLocks(repository, runner, {
+    chartLock: stringFlag(parsed, "platform-chart-lock"),
+    templateLock: stringFlag(parsed, "platform-template-lock"),
+  });
+  const charts = await composeChartDelivery(repository, locks.chartLock);
   await checkChartLockFreshness(
     repository,
     runner,
-    chartLock,
+    locks.chartLock,
     boolFlag(parsed, "require-fresh-lock"),
   );
   const golden = await composeGoldenPathDelivery(
     charts,
     runner,
-    stringFlag(parsed, "platform-template-lock"),
+    locks.templateLock,
   );
   return await composeSuborgDelivery(golden, runner);
 }

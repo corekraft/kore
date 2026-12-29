@@ -192,7 +192,7 @@ test("only kore-nonprod turns Agent Substrate on", async () => {
   }
 });
 
-test.each(["local", "managed-example", "prod", "vps"])(
+test.each(["managed-example", "prod", "vps"])(
   "refuses the flag turned on in %s, and names the exception that it lacks",
   async (name) => {
     const repository = await loadRepository(name);
@@ -204,7 +204,7 @@ test.each(["local", "managed-example", "prod", "vps"])(
       },
     };
     await expect(validateRepository(on)).rejects.toThrow(
-      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (this mark stays for each environment but kore-nonprod, because the two records that permit their keys as secrets-store exceptions, ${signingKeys} and ${storeKeys}, cover only kore-nonprod and one local proof cluster); keep it off there`,
+      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (this mark stays for each environment but kore-nonprod and the kore-local cluster, because the two records that permit their keys as secrets-store exceptions, ${signingKeys} and ${storeKeys}, cover only kore-nonprod and the kore-local cluster. Each record has a kore-local section. The start is in kore-local starts Agent Substrate and agent-runtime by itself (${records}/0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md)); keep it off there`,
     );
   },
 );

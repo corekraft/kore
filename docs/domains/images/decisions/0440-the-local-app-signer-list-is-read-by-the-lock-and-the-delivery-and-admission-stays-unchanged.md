@@ -30,5 +30,5 @@ The local lock and delivery need to verify an app image without changing what ad
 
 ## Consequences
 
-- kore-local has a second list of app signers, read by the lock and the delivery only.
+- kore-local has a second list of app signers, read by the lock and the delivery. While the flag `local-app-admission` is on, local admission reads it too; that admission is decided in [kore-local starts Agent Substrate and agent-runtime by itself](../../agent-runtime/decisions/0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md).
 - Each new app images workflow commit must be added to that list before a caller's pin moves to it, in the same change as the pin.

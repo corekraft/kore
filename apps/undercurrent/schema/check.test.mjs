@@ -16,13 +16,13 @@ const LANE_RECORD_FIELDS = ['schemaVersion', 'observedAt', 'name', 'goal', 'now'
 const FACTORY_RECORD_FIELDS = ['schemaVersion', 'observedAt', 'main', 'envs', 'release', 'owner', 'totals'];
 
 const LAYOUT = {
-  root: ['changes', 'factory', 'generatedAt', 'laneSubjects', 'lanes', 'lanesLeftOut', 'mandates', 'observedAt', 'plans', 'products', 'schemaVersion', 'services'],
+  root: ['cardsLeftOut', 'changes', 'factory', 'generatedAt', 'laneSubjects', 'laneSubjectsLeftOut', 'lanes', 'lanesLeftOut', 'mandates', 'observedAt', 'plans', 'products', 'sandboxes', 'schemaVersion', 'services'],
   mandate: ['name', 'label', 'tickets', 'openPulls', 'oldestOpenPullHours', 'lastMergedAt', 'release'],
   plan: ['service', 'purpose', 'source', 'steps'],
   planSource: ['file', 'version'],
   planStep: ['alias', 'title', 'state', 'blockedCause', 'replaces', 'subjectKey', 'lastChange', 'link', 'proofLink'],
   change: ['subjectKey', 'kind', 'before', 'after', 'observedAt'],
-  service: ['name', 'domain', 'ideas', 'features', 'uptime'],
+  service: ['name', 'domain', 'platform', 'ideas', 'features', 'uptime'],
   idea: ['title', 'flag', 'stage', 'state', 'blocked', 'moneyAsk', 'asOf', 'subjectKey', 'lastChange', 'goal', 'aliases', 'fileGone', 'replaces'],
   blocked: ['cause', 'sinceHours'],
   feature: ['name', 'group', 'cells', 'asOf', 'subjectKey', 'lastChange', 'aliases'],
@@ -1360,6 +1360,16 @@ test('refuses a lanesLeftOut of zero, a fraction, a text or null', () => {
     const errors = checkSnapshot(schema, withLanes((snapshot) => { snapshot.lanesLeftOut = value; }));
     assert.equal(errorsAt(errors, '.lanesLeftOut').length >= 1, true, `${value} was accepted`);
   }
+});
+
+test('accepts laneSubjectsLeftOut as a whole number of 1 or more, and refuses zero or a text', () => {
+  const withSubjects = (value) => withLanes((snapshot) => { snapshot.laneSubjectsLeftOut = value; });
+  assert.deepEqual(checkSnapshot(schema, withSubjects(2)), []);
+  for (const value of [0, 1.5, '3', null]) {
+    const errors = checkSnapshot(schema, withSubjects(value));
+    assert.equal(errorsAt(errors, '.laneSubjectsLeftOut').length >= 1, true, `${value} was accepted`);
+  }
+  assert.equal(schema.required.includes('laneSubjectsLeftOut'), false);
 });
 
 test('names the snapshot-with-lanes fixture and the lanes block in the README', () => {

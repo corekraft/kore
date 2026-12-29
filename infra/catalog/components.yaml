@@ -116,7 +116,15 @@
             "mutatingwebhookconfiguration/gatekeeper-mutating-webhook-configuration",
             "validatingwebhookconfiguration/gatekeeper-validating-webhook-configuration"
           ],
-        "values": ["infra/environments/common/values/gatekeeper.yaml"]
+        "values":
+          [
+            "infra/environments/common/values/gatekeeper.yaml",
+            "infra/environments/common/values/gatekeeper-admission-deny.yaml"
+          ],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/gatekeeper-admission-deny.yaml": "application-admission-deny"
+          }
       },
       {
         "name": "policy-controller",
@@ -231,6 +239,7 @@
       },
       {
         "name": "argocd",
+        "displayName": "Delivery (Argo CD)",
         "phase": "core",
         "namespace": "argocd",
         "kind": "helm",
@@ -641,6 +650,25 @@
         "readiness": ["configmap/signin-check-user"]
       },
       {
+        "name": "kore-image-digest-check",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "kore-image-check",
+        "kind": "local-chart",
+        "chart": "infra/charts/image-digest-check",
+        "version": "local",
+        "featureFlag": "image-digest-check",
+        "values": ["infra/environments/common/values/image-digest-check.yaml"],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/image-digest-check.yaml": "image-digest-check"
+          },
+        "ownsCRDs": [],
+        "dependencies": ["opa-authorizer"],
+        "timeout": "3m",
+        "readiness": ["configmap/image-digest-check"]
+      },
+      {
         "name": "kore-agent-sandbox-runtime-classes",
         "phase": "configuration",
         "owner": "argocd",
@@ -725,6 +753,7 @@
       },
       {
         "name": "grafana",
+        "displayName": "Dashboards (Grafana)",
         "phase": "observability",
         "namespace": "observability",
         "kind": "helm",
@@ -952,6 +981,7 @@
       },
       {
         "name": "kore-platform-keycloak",
+        "displayName": "Identity (Keycloak)",
         "phase": "configuration",
         "namespace": "keycloak",
         "kind": "local-chart",
@@ -1016,6 +1046,7 @@
       },
       {
         "name": "kore-platform-backstage",
+        "displayName": "Backstage",
         "phase": "configuration",
         "namespace": "backstage",
         "kind": "local-chart",
@@ -1379,6 +1410,7 @@
       },
       {
         "name": "openbao",
+        "displayName": "Secrets store (OpenBao)",
         "phase": "configuration",
         "namespace": "openbao",
         "kind": "helm",
@@ -1470,6 +1502,10 @@
             "clusterimagepolicy.policy.sigstore.dev/kore-template-images": "golden-path-template-admission",
             "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime": "agent-runtime-service",
             "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime-mirror": "agent-runtime-service"
+          },
+        "readinessOffFlags":
+          {
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime-mirror": "local-app-admission"
           }
       },
       {
@@ -1487,6 +1523,7 @@
       },
       {
         "name": "kore-agent-runtime",
+        "displayName": "Agent runtime",
         "phase": "configuration",
         "namespace": "agent-runtime--nonprod",
         "kind": "local-chart",

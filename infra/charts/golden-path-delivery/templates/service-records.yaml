@@ -24,6 +24,9 @@ spec:
 {{- if not .Values.undercurrentDelivery }}
 {{- $held = append $held "undercurrent" }}
 {{- end }}
+{{- if not .Values.flagServiceDelivery }}
+{{- $held = append $held "flag-service" }}
+{{- end }}
 {{- $suffix := ".yaml" }}
 {{- $patterns := list }}
 {{- if .Values.suborgTenancy }}
@@ -42,4 +45,41 @@ spec:
     automated:
       prune: false
       selfHeal: true
+{{- if .Values.environmentRecordsPath }}
+{{- $stageHeld := .Values.heldServices | default list }}
+{{- if not .Values.undercurrentDelivery }}
+{{- $stageHeld = append $stageHeld "undercurrent" }}
+{{- end }}
+{{- if not .Values.flagServiceDelivery }}
+{{- $stageHeld = append $stageHeld "flag-service" }}
+{{- end }}
+{{- $stageExclude := list }}
+{{- range $stageHeld }}
+{{- $stageExclude = append $stageExclude (printf "%s.yaml" .) }}
+{{- end }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: environment-service-records
+  namespace: {{ .Values.namespace }}
+spec:
+  project: {{ .Values.project | quote }}
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.revision | quote }}
+    path: {{ .Values.environmentRecordsPath | quote }}
+    directory:
+      recurse: false
+      include: "*.yaml"
+{{- if $stageExclude }}
+      exclude: {{ if eq (len $stageExclude) 1 }}{{ index $stageExclude 0 | quote }}{{ else }}{{ printf "{%s}" (join "," $stageExclude) | quote }}{{ end }}
+{{- end }}
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+{{- end }}
 {{- end }}

@@ -4,7 +4,7 @@ import { laneRowsOf, type BenchRow, type LaneRow } from './lane-rows';
 import { Stamp } from './Stamp';
 import type { Lane, LanePull } from './verdict';
 
-function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }) {
+export function Fact({ name, children }: { readonly name: string; readonly children: ReactNode }) {
   return (
     <div className="lane-fact">
       <span className="lane-fact-name">{name}</span>

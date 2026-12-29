@@ -4,7 +4,7 @@ export const TOKEN_SERVICE = "kore-api-tokens";
 
 export const RESERVED_PREFIX = "kore-";
 
-export const reservedServiceRefusal = `That service name starts with ${RESERVED_PREFIX}, which the platform reserves for API tokens. Write the secret under another service name, such as billing, then retry.`;
+export const reservedServiceRefusal = `That service name starts with ${RESERVED_PREFIX}, which the platform reserves for API tokens. Use another service name for the secret, such as billing, then retry.`;
 
 export function isReservedName(name: string): boolean {
   return name.startsWith(RESERVED_PREFIX);

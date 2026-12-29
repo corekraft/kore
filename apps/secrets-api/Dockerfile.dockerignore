@@ -1,0 +1,6 @@
+**
+!apps/secrets-api/package.json
+!apps/secrets-api/tsconfig.json
+!tools/kore/package.json
+!tools/kore/package-lock.json
+!tools/kore/src/security/**

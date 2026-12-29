@@ -22,6 +22,13 @@ export const TRUST_VOLUMES = [
   `${TRUST}/registries.yaml:/etc/rancher/k3s/registries.yaml@all`,
 ];
 
+export const SUBSTRATE_VOLUMES = [
+  "--volume",
+  "k3d-kore-local-ate:/var/lib/ate@all",
+  "--volume",
+  "k3d-kore-local-atelet:/var/lib/atelet@all",
+];
+
 export function createArgs(
   volumes: readonly string[] = TRUST_VOLUMES,
   extraK3sArgs: readonly string[] = [],
@@ -50,6 +57,7 @@ export function createArgs(
     "--api-port",
     "127.0.0.1:random",
     ...volumes,
+    ...SUBSTRATE_VOLUMES,
     "--kubeconfig-update-default=true",
     "--kubeconfig-switch-context=false",
     "--wait",

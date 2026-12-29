@@ -114,6 +114,8 @@ test("validation reports malformed version sections and missing sections", async
       "unknown environment component values: external-dns",
       "unknown environment component values: grafana",
       "unknown environment component values: istio-cni",
+      "unknown environment component values: kore-agent-runtime",
+      "unknown environment component values: kore-agent-substrate",
       "unknown environment component values: kore-image-policy",
       "unknown environment component values: kore-local-tls",
       "unknown environment component values: kore-platform-config",

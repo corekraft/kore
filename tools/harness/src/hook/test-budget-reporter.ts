@@ -17,9 +17,15 @@ export interface ModuleLike {
   children: { allTests(): Iterable<TestCaseLike> };
 }
 
+export interface ShardRecord {
+  index: number;
+  count: number;
+}
+
 export interface BudgetReporterOptions {
   outputFile: string;
   workers: number;
+  shard?: ShardRecord;
   write: (path: string, text: string) => void;
   remove: (path: string) => void;
   now: () => number;
@@ -28,6 +34,7 @@ export interface BudgetReporterOptions {
 export interface BudgetReport {
   runMs: number;
   workers?: number;
+  shard?: ShardRecord;
   files: { name: string; ms: number; tests: { name: string; ms: number }[] }[];
 }
 
@@ -45,6 +52,9 @@ export class BudgetReporter implements Reporter {
     const report: BudgetReport = {
       runMs: this.options.now() - this.started,
       workers: this.options.workers,
+      ...(this.options.shard === undefined
+        ? {}
+        : { shard: this.options.shard }),
       files: modules.map((module) => {
         const d = module.diagnostic();
         return {

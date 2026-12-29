@@ -79,6 +79,7 @@ export async function unpackResult(
   try {
     for (const [index, item] of body.files.entries()) {
       await refuseUnsafePlace(directory, item, index);
+      refuseIgnoreMark(item, index);
     }
     await place(directory, body.files);
     await scanWritten(runner, directory, body.files);
@@ -110,6 +111,16 @@ async function refuseUnsafePlace(
         `Refused file ${index + 1}: it deletes a file that base does not hold. Remove the entry, or name a file that base holds.`,
       );
     }
+  }
+}
+
+const IGNORE_MARK = "trufflehog:ignore";
+
+function refuseIgnoreMark(item: Item, index: number): void {
+  if ("content" in item && item.content.includes(IGNORE_MARK)) {
+    throw new Error(
+      `Written file number ${index + 1} of the result holds an ignore mark, and the scan reads every line of each written file, so the result was not unpacked; remove the mark from the file, make a new result, then rerun kore ticket-result unpack.`,
+    );
   }
 }
 

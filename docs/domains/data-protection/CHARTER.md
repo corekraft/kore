@@ -10,6 +10,7 @@ owns:
     "infra/catalog/recovery.yaml",
     "infra/catalog/schemas/recovery.schema.json",
     "images/kore-backup/**",
+    "infra/observability/config/templates/backup-alert-rules.yaml",
     "tools/kore/src/cluster/backup-*",
     "tools/kore/src/cluster/export*",
     "tools/kore/src/cluster/restore*",
@@ -196,8 +197,10 @@ Commands).
 - **Host and node** runs the interim target, a pinned SeaweedFS in its own
   Incus container on the host (#1668).
 - **Signals and alerts** owns the one notify-only alert path and its contract;
-  the backup alerts follow that contract from recording rules this domain owns
-  (#1665).
+  the backup alerts follow that contract from Grafana-managed rules and their
+  own Prometheus data source, which this domain owns, under the exception that
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
+  records (#1665).
 - **Name serving** and the Gateway decisions own the external Gateway check.
   This domain only computes the two facts it reads: the target kind and
   whether a service has data (`config/backup-facts*`, #1656). The template that
@@ -301,6 +304,8 @@ start from the context map, which gives this domain the `cluster/backup-*` and
   `tools/kore/src/testing/data-export.fixtures*`: the export fixtures.
 - `images/kore-backup/**`, `infra/catalog/recovery.yaml` with its schema,
   `docs/operations/backups.md` and the recovery kit list.
+- `infra/observability/config/templates/backup-alert-rules.yaml`: the backup
+  alert rules and their data source.
 - The integration specs for each of these, and
   `tools/*/integration/contracts/data-protection/**`, the contract tests this
   domain writes as a requester

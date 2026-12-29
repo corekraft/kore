@@ -1,0 +1,20 @@
+{{- if .Values.enabled }}
+{{- if .Values.checkSchedule }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: signin-check-schedule
+  namespace: {{ .Values.namespace }}
+  annotations: {"argocd.argoproj.io/sync-wave": "3"}
+spec:
+  schedule: {{ .Values.checkSchedule | quote }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      template:
+        spec:
+{{- include "signin-check.pod" (dict "root" . "lanes" true) | nindent 10 }}
+{{- end }}
+{{- end }}

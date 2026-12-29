@@ -219,3 +219,31 @@ test('the list renders the undercurrent card and its current step from the real 
   expect(card?.querySelector('[aria-current="step"]')?.textContent).toContain('Research and decisions');
   expect(container.querySelector('.summary-now-text')?.textContent).toBe('Now: Research and decisions');
 });
+
+const PLATFORM_COMMIT_CARD: Service = {
+  name: 'Platform as declared at commit d4e9e2cc, read 12-16 12:05Z',
+  platform: true,
+  ideas: [],
+  features: [],
+  uptime: {},
+};
+
+test('the list shows a platform card that no plan names, with its commit line, from a served answer', () => {
+  const served: Snapshot = {
+    ...ANSWER_PLAN_UNDERCURRENT,
+    services: [...ANSWER_PLAN_UNDERCURRENT.services, PLATFORM_COMMIT_CARD],
+  };
+
+  const container = renderList(served);
+
+  expect(container.querySelector(`[data-service="${PLATFORM_COMMIT_CARD.name}"]`)).not.toBeNull();
+  expect(container.textContent).toContain(PLATFORM_COMMIT_CARD.name);
+});
+
+test('the list shows one line for the cards that the snapshot left out, and none when it left out no card', () => {
+  const left = renderList({ ...ALL_WELL, cardsLeftOut: 3 });
+  expect(left.querySelector('.card-missing')?.textContent).toBe('3 services not shown');
+  cleanup();
+  const none = renderList(ALL_WELL);
+  expect(none.querySelector('.card-missing')).toBeNull();
+});

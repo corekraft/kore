@@ -13,7 +13,25 @@ permissions:
   contents: read
 
 jobs:
-  unit-kore:
+  pin-main:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.main.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Record the commit of origin/main that the harness jobs merge
+        id: main
+        run: |
+          echo "commit=$(git rev-parse origin/main)" >> "$GITHUB_OUTPUT"
+
+  unit-kore-shard-1:
+    needs: [pin-main]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -21,16 +39,28 @@ jobs:
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       KORE_TEST_WORKERS: ${{ inputs.test_workers || '4' }}
+      KORE_UNIT_SHARD: "1/2"
+      KORE_UNIT_REPORT: test-results/unit-1.json
+    outputs:
+      main-commit: ${{ steps.main.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Record the main commit this job tests
+        id: main
+        env:
+          MAIN: ${{ needs.pin-main.outputs.commit }}
+        run: |
+          echo "commit=$(git rev-parse --verify "$MAIN^{commit}")" >> "$GITHUB_OUTPUT"
       - name: Merge origin/main into the branch
+        env:
+          MAIN: ${{ needs.pin-main.outputs.commit }}
         run: |
           git config user.name full-workflow
           git config user.email full-workflow@users.noreply.github.com
-          if git merge --no-edit --no-ff origin/main; then
+          if git merge --no-edit --no-ff "$MAIN"; then
             exit 0
           fi
           conflicts="$(git diff --name-only --diff-filter=U)"
@@ -69,10 +99,106 @@ jobs:
         run: npm ci --prefix tools/harness
       - name: Build harness bundle
         run: mise run harness-build
-      - name: Kore and reference app unit tests
-        run: mise run test-kore
+      - name: Kore unit tests, shard 1 of 2
+        run: mise run test-kore-shard
+      - name: Keep the shard's unit report and blobs for the merge job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unit-kore-shard-1
+          overwrite: true
+          path: |
+            tools/kore/test-results/unit-1.json
+            tools/kore/test-results/blob/
+          if-no-files-found: ignore
+          retention-days: 1
 
-  unit-harness:
+  unit-kore-shard-2:
+    needs: [pin-main]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: ${{ inputs.test_workers || '4' }}
+      KORE_UNIT_SHARD: "2/2"
+      KORE_UNIT_REPORT: test-results/unit-2.json
+    outputs:
+      main-commit: ${{ steps.main.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Record the main commit this job tests
+        id: main
+        env:
+          MAIN: ${{ needs.pin-main.outputs.commit }}
+        run: |
+          echo "commit=$(git rev-parse --verify "$MAIN^{commit}")" >> "$GITHUB_OUTPUT"
+      - name: Merge origin/main into the branch
+        env:
+          MAIN: ${{ needs.pin-main.outputs.commit }}
+        run: |
+          git config user.name full-workflow
+          git config user.email full-workflow@users.noreply.github.com
+          if git merge --no-edit --no-ff "$MAIN"; then
+            exit 0
+          fi
+          conflicts="$(git diff --name-only --diff-filter=U)"
+          if [ -z "$conflicts" ]; then
+            echo "::error::The merge of origin/main into the branch failed, and git lists no conflicted file. Run git merge origin/main in a checkout of the branch to see its cause."
+            exit 1
+          fi
+          echo "::error::The branch conflicts with main. This run tests the branch merged with origin/main, and the merge fails on these files:"
+          printf '%s\n' "$conflicts" | sed 's/^/  /'
+          echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
+          git merge --abort
+          exit 1
+      - name: Cut the clone back to the depth integration.yml checks out
+        run: |
+          echo "The merge above needed history, and persist-credentials is false, so no later step can fetch it. The steps after this one see the clone that integration.yml checks out: one commit, with no history before it."
+          branch="$(git symbolic-ref --short -q HEAD || true)"
+          if [ -z "$branch" ]; then
+            echo "::error::This run is detached, so it has no branch to cut the clone back to. Dispatch full.yml on a branch, with gh workflow run full.yml --ref <branch>."
+            exit 1
+          fi
+          scratch="$(mktemp -d)"
+          git clone -q --depth=1 --branch "$branch" "file://$PWD" "$scratch/shallow"
+          url="$(git config --get remote.origin.url)"
+          rm -rf .git
+          mv "$scratch/shallow/.git" .git
+          git remote set-url origin "$url"
+          rm -rf "$scratch"
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm age
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Kore unit tests, shard 2 of 2
+        run: mise run test-kore-shard
+      - name: Keep the shard's unit report and blobs for the merge job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unit-kore-shard-2
+          overwrite: true
+          path: |
+            tools/kore/test-results/unit-2.json
+            tools/kore/test-results/blob/
+          if-no-files-found: ignore
+          retention-days: 1
+
+  unit-kore:
+    needs: [pin-main, unit-kore-shard-1, unit-kore-shard-2]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -85,11 +211,103 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Record the main commit this job tests
+        id: main
+        env:
+          MAIN: ${{ needs.pin-main.outputs.commit }}
+        run: |
+          echo "commit=$(git rev-parse --verify "$MAIN^{commit}")" >> "$GITHUB_OUTPUT"
       - name: Merge origin/main into the branch
+        env:
+          MAIN: ${{ needs.pin-main.outputs.commit }}
         run: |
           git config user.name full-workflow
           git config user.email full-workflow@users.noreply.github.com
-          if git merge --no-edit --no-ff origin/main; then
+          if git merge --no-edit --no-ff "$MAIN"; then
+            exit 0
+          fi
+          conflicts="$(git diff --name-only --diff-filter=U)"
+          if [ -z "$conflicts" ]; then
+            echo "::error::The merge of origin/main into the branch failed, and git lists no conflicted file. Run git merge origin/main in a checkout of the branch to see its cause."
+            exit 1
+          fi
+          echo "::error::The branch conflicts with main. This run tests the branch merged with origin/main, and the merge fails on these files:"
+          printf '%s\n' "$conflicts" | sed 's/^/  /'
+          echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
+          git merge --abort
+          exit 1
+      - name: Cut the clone back to the depth integration.yml checks out
+        run: |
+          echo "The merge above needed history, and persist-credentials is false, so no later step can fetch it. The steps after this one see the clone that integration.yml checks out: one commit, with no history before it."
+          branch="$(git symbolic-ref --short -q HEAD || true)"
+          if [ -z "$branch" ]; then
+            echo "::error::This run is detached, so it has no branch to cut the clone back to. Dispatch full.yml on a branch, with gh workflow run full.yml --ref <branch>."
+            exit 1
+          fi
+          scratch="$(mktemp -d)"
+          git clone -q --depth=1 --branch "$branch" "file://$PWD" "$scratch/shallow"
+          url="$(git config --get remote.origin.url)"
+          rm -rf .git
+          mv "$scratch/shallow/.git" .git
+          git remote set-url origin "$url"
+          rm -rf "$scratch"
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm age
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Download the kore shards' unit reports and blobs
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: unit-kore-shard-*
+          path: tools/kore/test-results
+          merge-multiple: true
+      - name: Check the kore shard jobs
+        env:
+          UNIT_SHARD_JOBS: ${{ toJSON(needs) }}
+          UNIT_SHARD_MAIN: ${{ steps.main.outputs.commit }}
+        run: mise run test-kore-jobs
+      - name: Merge the kore unit coverage, and run the reference app tests
+        run: mise run test-kore-merge
+
+  unit-harness-shard-1:
+    needs: [pin-main]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: ${{ inputs.test_workers || '4' }}
+      KORE_UNIT_SHARD: "1/2"
+      KORE_UNIT_REPORT: test-results/unit-1.json
+    outputs:
+      main-commit: ${{ steps.main.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Record the main commit this job tests
+        id: main
+        env:
+          MAIN: ${{ needs.pin-main.outputs.commit }}
+        run: |
+          echo "commit=$(git rev-parse --verify "$MAIN^{commit}")" >> "$GITHUB_OUTPUT"
+      - name: Merge origin/main into the branch
+        env:
+          MAIN: ${{ needs.pin-main.outputs.commit }}
+        run: |
+          git config user.name full-workflow
+          git config user.email full-workflow@users.noreply.github.com
+          if git merge --no-edit --no-ff "$MAIN"; then
             exit 0
           fi
           conflicts="$(git diff --name-only --diff-filter=U)"
@@ -128,8 +346,181 @@ jobs:
         run: npm ci --prefix tools/harness
       - name: Build harness bundle
         run: mise run harness-build
-      - name: Harness unit tests
-        run: mise run harness-test
+      - name: Harness unit tests, shard 1 of 2
+        run: mise run harness-test-shard
+      - name: Keep the shard's unit report and blobs for the merge job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unit-harness-shard-1
+          overwrite: true
+          path: |
+            tools/harness/test-results/unit-1.json
+            tools/harness/test-results/blob/
+          if-no-files-found: ignore
+          retention-days: 1
+
+  unit-harness-shard-2:
+    needs: [pin-main]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: ${{ inputs.test_workers || '4' }}
+      KORE_UNIT_SHARD: "2/2"
+      KORE_UNIT_REPORT: test-results/unit-2.json
+    outputs:
+      main-commit: ${{ steps.main.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Record the main commit this job tests
+        id: main
+        env:
+          MAIN: ${{ needs.pin-main.outputs.commit }}
+        run: |
+          echo "commit=$(git rev-parse --verify "$MAIN^{commit}")" >> "$GITHUB_OUTPUT"
+      - name: Merge origin/main into the branch
+        env:
+          MAIN: ${{ needs.pin-main.outputs.commit }}
+        run: |
+          git config user.name full-workflow
+          git config user.email full-workflow@users.noreply.github.com
+          if git merge --no-edit --no-ff "$MAIN"; then
+            exit 0
+          fi
+          conflicts="$(git diff --name-only --diff-filter=U)"
+          if [ -z "$conflicts" ]; then
+            echo "::error::The merge of origin/main into the branch failed, and git lists no conflicted file. Run git merge origin/main in a checkout of the branch to see its cause."
+            exit 1
+          fi
+          echo "::error::The branch conflicts with main. This run tests the branch merged with origin/main, and the merge fails on these files:"
+          printf '%s\n' "$conflicts" | sed 's/^/  /'
+          echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
+          git merge --abort
+          exit 1
+      - name: Cut the clone back to the depth integration.yml checks out
+        run: |
+          echo "The merge above needed history, and persist-credentials is false, so no later step can fetch it. The steps after this one see the clone that integration.yml checks out: one commit, with no history before it."
+          branch="$(git symbolic-ref --short -q HEAD || true)"
+          if [ -z "$branch" ]; then
+            echo "::error::This run is detached, so it has no branch to cut the clone back to. Dispatch full.yml on a branch, with gh workflow run full.yml --ref <branch>."
+            exit 1
+          fi
+          scratch="$(mktemp -d)"
+          git clone -q --depth=1 --branch "$branch" "file://$PWD" "$scratch/shallow"
+          url="$(git config --get remote.origin.url)"
+          rm -rf .git
+          mv "$scratch/shallow/.git" .git
+          git remote set-url origin "$url"
+          rm -rf "$scratch"
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Harness unit tests, shard 2 of 2
+        run: mise run harness-test-shard
+      - name: Keep the shard's unit report and blobs for the merge job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unit-harness-shard-2
+          overwrite: true
+          path: |
+            tools/harness/test-results/unit-2.json
+            tools/harness/test-results/blob/
+          if-no-files-found: ignore
+          retention-days: 1
+
+  unit-harness-merge:
+    needs: [pin-main, unit-harness-shard-1, unit-harness-shard-2]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: ${{ inputs.test_workers || '4' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Record the main commit this job tests
+        id: main
+        env:
+          MAIN: ${{ needs.pin-main.outputs.commit }}
+        run: |
+          echo "commit=$(git rev-parse --verify "$MAIN^{commit}")" >> "$GITHUB_OUTPUT"
+      - name: Merge origin/main into the branch
+        env:
+          MAIN: ${{ needs.pin-main.outputs.commit }}
+        run: |
+          git config user.name full-workflow
+          git config user.email full-workflow@users.noreply.github.com
+          if git merge --no-edit --no-ff "$MAIN"; then
+            exit 0
+          fi
+          conflicts="$(git diff --name-only --diff-filter=U)"
+          if [ -z "$conflicts" ]; then
+            echo "::error::The merge of origin/main into the branch failed, and git lists no conflicted file. Run git merge origin/main in a checkout of the branch to see its cause."
+            exit 1
+          fi
+          echo "::error::The branch conflicts with main. This run tests the branch merged with origin/main, and the merge fails on these files:"
+          printf '%s\n' "$conflicts" | sed 's/^/  /'
+          echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
+          git merge --abort
+          exit 1
+      - name: Cut the clone back to the depth integration.yml checks out
+        run: |
+          echo "The merge above needed history, and persist-credentials is false, so no later step can fetch it. The steps after this one see the clone that integration.yml checks out: one commit, with no history before it."
+          branch="$(git symbolic-ref --short -q HEAD || true)"
+          if [ -z "$branch" ]; then
+            echo "::error::This run is detached, so it has no branch to cut the clone back to. Dispatch full.yml on a branch, with gh workflow run full.yml --ref <branch>."
+            exit 1
+          fi
+          scratch="$(mktemp -d)"
+          git clone -q --depth=1 --branch "$branch" "file://$PWD" "$scratch/shallow"
+          url="$(git config --get remote.origin.url)"
+          rm -rf .git
+          mv "$scratch/shallow/.git" .git
+          git remote set-url origin "$url"
+          rm -rf "$scratch"
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Download the shards' unit reports and blobs
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: unit-harness-shard-*
+          path: tools/harness/test-results
+          merge-multiple: true
+      - name: Check the shards and merge their coverage
+        env:
+          UNIT_SHARD_JOBS: ${{ toJSON(needs) }}
+          UNIT_SHARD_MAIN: ${{ steps.main.outputs.commit }}
+        run: mise run harness-test-merge
 
   static-checks:
     runs-on: ubuntu-latest
@@ -364,7 +755,16 @@ jobs:
           echo "Counted from apps/agent-runtime/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
 
   full:
-    needs: [unit-kore, unit-harness, static-checks, flag-service]
+    needs:
+      - pin-main
+      - unit-kore-shard-1
+      - unit-kore-shard-2
+      - unit-kore
+      - unit-harness-shard-1
+      - unit-harness-shard-2
+      - unit-harness-merge
+      - static-checks
+      - flag-service
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -375,7 +775,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
-          failed="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"' <<<"$NEEDS")"
+          failed="$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")"
           if [ -n "$failed" ]; then
             echo "These jobs did not pass; open each one for its failing step:"
             echo "$failed"
