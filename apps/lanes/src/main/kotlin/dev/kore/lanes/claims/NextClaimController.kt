@@ -191,7 +191,7 @@ class NextClaimController(
         } catch (syntax: JacksonException) {
             throw NextClaimRefused(badRequestBody("Body is not valid JSON"))
         }
-        if (!node.isObject) throw NextClaimRefused(badRequestBody("Body is not a JSON object"))
+        if (node == null || !node.isObject) throw NextClaimRefused(badRequestBody("Body is not a JSON object"))
 
         val productNode = node.get("product")
         if (productNode == null || !productNode.isString || productNode.asString().isBlank()) {

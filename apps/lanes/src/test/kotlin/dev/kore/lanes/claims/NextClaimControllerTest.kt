@@ -475,6 +475,20 @@ class NextClaimControllerTest {
     }
 
     @Test
+    fun `answers 400 with bad-request when the body is only spaces and stores no claim`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Admitted("test-user"))
+
+        val response = controller.makeNextClaim("Bearer t", "   ", "key-body-spaces")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.message).isEqualTo("Body is not a JSON object")
+        verifyNoInteractions(store, openClaims)
+    }
+
+    @Test
     fun `answers 400 when the Idempotency-Key header is missing`() {
         wire()
 
