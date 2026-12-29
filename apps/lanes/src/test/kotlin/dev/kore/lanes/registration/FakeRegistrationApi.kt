@@ -17,7 +17,7 @@ import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.databind.json.JsonMapper
 
-enum class FakeMode { STORES_WHAT_IT_GETS, DROPS_SPEND_CENTS, CHANGES_A_STATION, READS_AS_HTML, REFUSES_THE_BODY, FAILS_ON_SERVER }
+enum class FakeMode { STORES_WHAT_IT_GETS, DROPS_SPEND_CENTS, CHANGES_A_STATION, READS_AS_HTML, REFUSES_THE_BODY, REFUSES_THE_PRODUCT, FAILS_ON_SERVER }
 
 class FakeRegistrationApi(private val mode: FakeMode, private val trusted: RegistrationKeys) : AutoCloseable {
     private val mapper: ObjectMapper = JsonMapper.builder().build()
@@ -49,6 +49,8 @@ class FakeRegistrationApi(private val mode: FakeMode, private val trusted: Regis
             !isTrusted(authorization) -> 401 to """{"error":"token not trusted by the served key set"}"""
             method == "POST" && path == SUBJECTS_PATH && mode == FakeMode.REFUSES_THE_BODY ->
                 422 to """{"error":"field spendCents is not allowed"}"""
+            method == "POST" && path == SUBJECTS_PATH && mode == FakeMode.REFUSES_THE_PRODUCT ->
+                403 to """{"rule":"product-not-allowed"}"""
             method == "POST" && path == SUBJECTS_PATH && mode == FakeMode.FAILS_ON_SERVER ->
                 500 to """{"error":"internal error"}"""
             method == "POST" && path == SUBJECTS_PATH -> {

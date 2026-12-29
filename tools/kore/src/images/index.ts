@@ -5,6 +5,7 @@ export {
   removeAppImageLock,
   writeAppImageService,
 } from "./app-image-lock.js";
+export { appImageComponentNames } from "./app-image-lock.js";
 export type {
   AppImageComponent,
   AppImageLock,

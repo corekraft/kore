@@ -122,6 +122,7 @@ test("the images barrel exposes exactly the public surface, each name from the m
     readAppImageLock: appImageLock.readAppImageLock,
     writeAppImageService: appImageLock.writeAppImageService,
     removeAppImageLock: appImageLock.removeAppImageLock,
+    appImageComponentNames: appImageLock.appImageComponentNames,
     appImageReference: appImageReferenceModule.appImageReference,
     verifyAppImageService: appImageVerify.verifyAppImageService,
     verifyRelease: releaseVerify.verifyRelease,

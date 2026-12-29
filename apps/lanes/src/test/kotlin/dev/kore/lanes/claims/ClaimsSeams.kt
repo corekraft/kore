@@ -1,0 +1,40 @@
+package dev.kore.lanes.claims
+
+import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.github.FakeGitHubPort
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
+
+@TestConfiguration(proxyBeanMethods = false)
+class ClaimsFlagOnSeam {
+    @Bean
+    @Primary
+    fun claimsFlagOn(): FlagSource = { flagName -> flagName == "lanes-claims" }
+}
+
+@TestConfiguration(proxyBeanMethods = false)
+class ClaimsFlagOffSeam {
+    @Bean
+    @Primary
+    fun claimsFlagOff(): FlagSource = { flagName -> flagName != "lanes-claims" }
+}
+
+@TestConfiguration(proxyBeanMethods = false)
+class ClaimsStoreSeam {
+    private val jdbc = ClaimsDatabase.migratedJdbc()
+
+    @Bean
+    fun claimStore(): ClaimStore = ClaimStore(jdbc) { flagName -> flagName == "lanes-claims" }
+
+    @Bean
+    fun testJdbc(): org.springframework.jdbc.core.JdbcTemplate = jdbc
+}
+
+@TestConfiguration(proxyBeanMethods = false)
+class FakeGitHubPortSeam {
+    @Bean
+    @Primary
+    fun fakeGitHubPort(): FakeGitHubPort = FakeGitHubPort()
+}
+

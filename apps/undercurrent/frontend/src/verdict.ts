@@ -93,6 +93,7 @@ export interface Service {
   ideas: Idea[];
   features: Feature[];
   uptime: Partial<Record<string, Uptime>>;
+  platform?: boolean;
 }
 
 export type SnapshotSource = 'live' | 'file';
@@ -168,6 +169,61 @@ export interface Lane {
   silent: boolean;
 }
 
+export interface SubjectRequest {
+  key: string;
+  title: string;
+  link: string;
+  station: 'received' | 'grilling' | 'specced' | 'delivering' | 'live';
+  spendCents: number | null;
+  currency: string | null;
+  band: 'normal' | 'late' | 'old' | 'unknown';
+  sign: 'ok' | 'late' | 'old' | '?';
+}
+
+export interface SubjectItem {
+  title: string;
+  link: string;
+}
+
+export interface SubjectBlocker extends SubjectItem {
+  blockerLink: string;
+  blockerProduct: string;
+}
+
+export interface SubjectList<Item> {
+  total: number;
+  items: Item[];
+}
+
+export interface LaneSubject {
+  schemaVersion: number;
+  kind: 'lane';
+  product: string;
+  observedAt: string;
+  stations: { received: number; grilling: number; specced: number; delivering: number; live: number };
+  requests: SubjectRequest[];
+  fieldsReadAt?: string;
+  currentWork?: SubjectList<SubjectItem>;
+  blockers?: SubjectList<SubjectBlocker>;
+  asks?: SubjectList<SubjectItem>;
+  pullRequests?: SubjectList<SubjectItem>;
+}
+
+export interface SandboxItem {
+  product: string;
+  lane: string;
+  sandbox: string;
+  state: string;
+  link: string;
+  observedAt: string;
+  stale: boolean;
+}
+
+export interface SandboxBlock {
+  total: number;
+  items: SandboxItem[];
+}
+
 export type FactoryMainState = 'green' | 'red' | 'unknown';
 export type FactoryEnvironmentState = 'up' | 'down' | 'unknown';
 
@@ -233,6 +289,10 @@ export interface Snapshot {
   mandates?: Mandate[];
   lanes?: Lane[];
   lanesLeftOut?: number;
+  cardsLeftOut?: number;
+  laneSubjects?: LaneSubject[];
+  laneSubjectsLeftOut?: number;
+  sandboxes?: SandboxBlock;
   factory?: Factory;
   products?: Product[];
 }
@@ -314,17 +374,22 @@ function pickVerdict(items: LookFirstItem[], serviceCount: number): Verdict {
   return 'All well';
 }
 
+function isPlatformCard(service: Service): boolean {
+  return service.platform === true;
+}
+
 function serviceItems(service: Service, snapshot: Snapshot, now: Date): LookFirstItem[] {
+  const card = isPlatformCard(service);
   return [
-    ...ideaItems(service, now),
-    ...planItems(service, snapshot, now),
-    ...featureItems(service, now),
-    ...uptimeItems(service, now),
+    ...ideaItems(service, now, card),
+    ...planItems(service, snapshot, now, card),
+    ...featureItems(service, now, card),
+    ...uptimeItems(service, now, card),
   ];
 }
 
-function ideaItems(service: Service, now: Date): LookFirstItem[] {
-  if (service.ideas.length === 0) return [stale(service, 'ideas are missing')];
+function ideaItems(service: Service, now: Date, card: boolean): LookFirstItem[] {
+  if (service.ideas.length === 0) return card ? [] : [stale(service, 'ideas are missing')];
   const fresh = service.ideas.filter((idea) => !isStale(idea.asOf, PROMISED_AGE_MINUTES.ideas, now));
   const items = fresh.flatMap((idea) => [
     ...(idea.blocked === null
@@ -335,9 +400,9 @@ function ideaItems(service: Service, now: Date): LookFirstItem[] {
   return fresh.length < service.ideas.length ? [...items, stale(service, 'ideas are stale')] : items;
 }
 
-function planItems(service: Service, snapshot: Snapshot, now: Date): LookFirstItem[] {
+function planItems(service: Service, snapshot: Snapshot, now: Date, card: boolean): LookFirstItem[] {
   const plan = planOf(snapshot, service);
-  if (plan === undefined) return [stale(service, 'plan is missing')];
+  if (plan === undefined) return card ? [] : [stale(service, 'plan is missing')];
   if (isStale(snapshot.observedAt, PROMISED_AGE_MINUTES.plan, now)) return [stale(service, 'plan is stale')];
   if (plan.steps.length === 0) return [stale(service, 'plan has no steps')];
   return plan.steps
@@ -349,12 +414,12 @@ function causeSuffix(cause: string | null): string {
   return cause === null ? '' : `: ${cause}`;
 }
 
-function featureItems(service: Service, now: Date): LookFirstItem[] {
-  if (service.features.length === 0) return [stale(service, 'features are missing')];
+function featureItems(service: Service, now: Date, card: boolean): LookFirstItem[] {
+  if (service.features.length === 0) return card ? [] : [stale(service, 'features are missing')];
   const fresh = service.features.filter((feature) => !isStale(feature.asOf, PROMISED_AGE_MINUTES.features, now));
   const items = fresh.flatMap((feature) => {
     const cell = feature.cells[PROD_ENVIRONMENT];
-    if (cell === undefined) return [stale(service, `${feature.name} has no cell for ${PROD_ENVIRONMENT}`)];
+    if (cell === undefined) return card ? [] : [stale(service, `${feature.name} has no cell for ${PROD_ENVIRONMENT}`)];
     if (cell.cell !== 'not-proven') return [];
     const reason = cell.reason === null ? '' : ` (${cell.reason})`;
     return [item('not-proven', service, `${feature.name} is not proven on ${PROD_ENVIRONMENT}${reason}`)];
@@ -362,20 +427,29 @@ function featureItems(service: Service, now: Date): LookFirstItem[] {
   return fresh.length < service.features.length ? [...items, stale(service, 'features are stale')] : items;
 }
 
-function uptimeItems(service: Service, now: Date): LookFirstItem[] {
+function uptimeItems(service: Service, now: Date, card: boolean): LookFirstItem[] {
   const items: LookFirstItem[] = [];
   const missing: string[] = [];
-  if (service.uptime[PROD_ENVIRONMENT] === undefined) items.push(stale(service, `uptime has no reading for ${PROD_ENVIRONMENT}`));
+  if (service.uptime[PROD_ENVIRONMENT] === undefined && !card) {
+    items.push(stale(service, `uptime has no reading for ${PROD_ENVIRONMENT}`));
+  }
   for (const [environment, reading] of Object.entries(service.uptime)) {
     if (reading === undefined) continue;
-    if (isStale(reading.asOf, PROMISED_AGE_MINUTES.uptime, now) || reading.state === 'unknown' || reading.state === 'not-measured') {
+    if (card && isUnmeasured(reading)) continue;
+    if (isStale(reading.asOf, PROMISED_AGE_MINUTES.uptime, now) || isUnmeasured(reading)) {
       missing.push(environment);
     } else if (reading.state === 'down' && environment === PROD_ENVIRONMENT) {
       items.push(item('outage', service, `${environment} is down now`));
     }
   }
-  if (missing.length > 0) items.push(stale(service, `uptime is stale, unknown or not measured on ${missing.join(', ')}`));
+  if (missing.length > 0) {
+    items.push(stale(service, `uptime is stale, unknown or not measured on ${missing.join(', ')}`));
+  }
   return items;
+}
+
+function isUnmeasured(reading: Uptime): boolean {
+  return reading.state === 'unknown' || reading.state === 'not-measured';
 }
 
 function isNotMeasured(service: Service): boolean {

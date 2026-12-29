@@ -75,20 +75,20 @@ test("with serviceRecords on the ApplicationSet sets no CreateNamespace, because
   assert.match(set, /prune: true/);
 });
 
-test("with undercurrentDelivery off the ApplicationSet selects every record except undercurrent, so the golden-path-example delivery still renders and the Undercurrent record is held", async () => {
+test("with undercurrentDelivery and flagServiceDelivery off the ApplicationSet selects every record except undercurrent and flag-service, so the golden-path-example delivery still renders and both Service records are held", async () => {
   const set = applicationSet(await delivery());
   assert.match(
     set,
-    /selector: \{matchExpressions: \[\{key: metadata\.name, operator: NotIn, values: \[undercurrent\]\}\]\}/,
+    /selector: \{matchExpressions: \[\{key: metadata\.name, operator: NotIn, values: \[undercurrent, flag-service\]\}\]\}/,
   );
 });
 
-test("with undercurrentDelivery off the records Application excludes the undercurrent file, so the Service record is held in both places", async () => {
+test("with undercurrentDelivery and flagServiceDelivery off the records Application excludes both record files, so each Service record is held in both places", async () => {
   const apps = applications(await delivery("--set", "serviceRecords=true"));
   assert.equal(apps.length, 1);
   assert.match(
     apps[0]!,
-    /include: "\*\.yaml"\n\s+exclude: "undercurrent\.yaml"/,
+    /include: "\*\.yaml"\n\s+exclude: "\{undercurrent\.yaml,flag-service\.yaml\}"/,
   );
 });
 
@@ -99,13 +99,44 @@ test("with undercurrentDelivery on neither the ApplicationSet nor the records Ap
     "--set",
     "undercurrentDelivery=true",
   );
-  assert.doesNotMatch(applicationSet(docs), /NotIn/);
+  assert.doesNotMatch(applicationSet(docs), /values: \[[^\]]*undercurrent/);
   const apps = applications(docs);
   assert.equal(apps.length, 1);
   assert.doesNotMatch(apps[0]!, /undercurrent\.yaml/);
 });
 
-test("with suborgTenancy and undercurrentDelivery off the records Application excludes the undercurrent record file, so the Service record is held in git's suborg layout too", async () => {
+test("with flagServiceDelivery off the records Application holds the flag service record file while undercurrentDelivery is on", async () => {
+  const apps = applications(
+    await delivery(
+      "--set",
+      "serviceRecords=true",
+      "--set",
+      "undercurrentDelivery=true",
+    ),
+  );
+  assert.equal(apps.length, 1);
+  assert.match(
+    apps[0]!,
+    /include: "\*\.yaml"\n\s+exclude: "flag-service\.yaml"/,
+  );
+});
+
+test("with flagServiceDelivery on neither the ApplicationSet nor the records Application filters out the flag service record", async () => {
+  const docs = await delivery(
+    "--set",
+    "serviceRecords=true",
+    "--set",
+    "undercurrentDelivery=true",
+    "--set",
+    "flagServiceDelivery=true",
+  );
+  assert.doesNotMatch(applicationSet(docs), /values: \[[^\]]*flag-service/);
+  const apps = applications(docs);
+  assert.equal(apps.length, 1);
+  assert.doesNotMatch(apps[0]!, /flag-service\.yaml/);
+});
+
+test("with suborgTenancy and undercurrentDelivery and flagServiceDelivery off the records Application excludes the undercurrent and flag service record files, so both Service records are held in git's suborg layout too", async () => {
   const apps = applications(
     await delivery(
       "--set",
@@ -115,7 +146,63 @@ test("with suborgTenancy and undercurrentDelivery off the records Application ex
     ),
   );
   assert.equal(apps.length, 1);
+  assert.match(
+    apps[0]!,
+    /exclude: "\{\*\.release\.json,undercurrent\.json,flag-service\.json\}"/,
+  );
+});
+
+test("with suborgTenancy and undercurrentDelivery on and flagServiceDelivery off the records Application excludes the flag service record file, and keeps undercurrent", async () => {
+  const apps = applications(
+    await delivery(
+      "--set",
+      "serviceRecords=true",
+      "--set",
+      "suborgTenancy=true",
+      "--set",
+      "undercurrentDelivery=true",
+    ),
+  );
+  assert.equal(apps.length, 1);
+  assert.match(apps[0]!, /exclude: "\{\*\.release\.json,flag-service\.json\}"/);
+});
+
+test("with suborgTenancy and flagServiceDelivery on and undercurrentDelivery off the records Application excludes the undercurrent record file, and keeps the flag service record", async () => {
+  const apps = applications(
+    await delivery(
+      "--set",
+      "serviceRecords=true",
+      "--set",
+      "suborgTenancy=true",
+      "--set",
+      "flagServiceDelivery=true",
+    ),
+  );
+  assert.equal(apps.length, 1);
   assert.match(apps[0]!, /exclude: "\{\*\.release\.json,undercurrent\.json\}"/);
+});
+
+test("with flagServiceDelivery on and undercurrentDelivery off the ApplicationSet selects every record except undercurrent, so the flag service record is not held back", async () => {
+  const set = applicationSet(
+    await delivery("--set", "flagServiceDelivery=true"),
+  );
+  assert.match(
+    set,
+    /selector: \{matchExpressions: \[\{key: metadata\.name, operator: NotIn, values: \[undercurrent\]\}\]\}/,
+  );
+});
+
+test("with flagServiceDelivery on and undercurrentDelivery off the records Application excludes only the undercurrent record file", async () => {
+  const apps = applications(
+    await delivery(
+      "--set",
+      "serviceRecords=true",
+      "--set",
+      "flagServiceDelivery=true",
+    ),
+  );
+  assert.equal(apps.length, 1);
+  assert.match(apps[0]!, /include: "\*\.yaml"\n\s+exclude: "undercurrent\.yaml"/);
 });
 
 test("with suborgTenancy and undercurrentDelivery on the records Application keeps the undercurrent record file", async () => {
@@ -127,6 +214,8 @@ test("with suborgTenancy and undercurrentDelivery on the records Application kee
       "suborgTenancy=true",
       "--set",
       "undercurrentDelivery=true",
+      "--set",
+      "flagServiceDelivery=true",
     ),
   );
   assert.equal(apps.length, 1);

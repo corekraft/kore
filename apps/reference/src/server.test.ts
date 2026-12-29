@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { startFakePostgres } from "./testing/fake-postgres.ts";
+import { fetchWithin, stopChild } from "./testing/bounded-wait.ts";
 
 async function availablePort(): Promise<number> {
   const probe = createServer();
@@ -48,7 +49,7 @@ test("frontend preserves an upstream authorization denial status", async () => {
     let response: Response | undefined;
     for (let attempt = 0; attempt < 50; attempt++) {
       try {
-        response = await fetch(`http://127.0.0.1:${port}/api/protected`, {
+        response = await fetchWithin(`http://127.0.0.1:${port}/api/protected`, {
           headers: { "x-kore-role": "developer" },
         });
         break;
@@ -61,15 +62,14 @@ test("frontend preserves an upstream authorization denial status", async () => {
     assert.deepEqual(await response.json(), { error: "upstream request denied" });
     assert.deepEqual(forwardedRoles, ["viewer"]);
 
-    const authenticated = await fetch(`http://127.0.0.1:${port}/api/protected`, {
+    const authenticated = await fetchWithin(`http://127.0.0.1:${port}/api/protected`, {
       headers: { authorization: "Bearer test-token", "x-kore-role": "viewer" },
     });
     assert.equal(authenticated.status, 200);
     assert.deepEqual(await authenticated.json(), { role: "developer" });
     assert.deepEqual(forwardedRoles, ["viewer", "developer"]);
   } finally {
-    app.kill("SIGTERM");
-    await new Promise<void>((resolve) => app.once("exit", () => resolve()));
+    await stopChild(app);
     await new Promise<void>((resolve, reject) => api.close((error) => error ? reject(error) : resolve()));
   }
 });
@@ -105,7 +105,7 @@ test("one request emits correlated OTLP traces, logs, and metrics", async () => 
     let response: Response | undefined;
     for (let attempt = 0; attempt < 50; attempt++) {
       try {
-        response = await fetch(`http://127.0.0.1:${port}/api`, {
+        response = await fetchWithin(`http://127.0.0.1:${port}/api`, {
           headers: { traceparent: "00-12345678901234567890123456789012-1234567890123456-01" },
         });
         break;
@@ -134,8 +134,7 @@ test("one request emits correlated OTLP traces, logs, and metrics", async () => 
       assert.ok(attributes.some(({ key, value }) => key === "http.route" && value.stringValue === "/api"));
     }
   } finally {
-    app.kill("SIGTERM");
-    await new Promise<void>((resolve) => app.once("exit", () => resolve()));
+    await stopChild(app);
     await new Promise<void>((resolve, reject) => collector.close((error) => error ? reject(error) : resolve()));
   }
 });
@@ -147,9 +146,9 @@ async function startApp(env: Record<string, string>): Promise<{ port: number; st
     stdio: "ignore",
   });
   for (let attempt = 0; attempt < 100; attempt++) {
-    try { await fetch(`http://127.0.0.1:${port}/livez`); break; } catch { await new Promise((resolve) => setTimeout(resolve, 50)); }
+    try { await fetchWithin(`http://127.0.0.1:${port}/livez`); break; } catch { await new Promise((resolve) => setTimeout(resolve, 50)); }
   }
-  return { port, stop: async () => { app.kill("SIGTERM"); await new Promise<void>((resolve) => app.once("exit", () => resolve())); } };
+  return { port, stop: () => stopChild(app) };
 }
 
 const databaseEnv = (port: number, password: string | undefined) => ({
@@ -161,7 +160,7 @@ test("readiness authenticates to the database and runs a query", async () => {
   const database = await startFakePostgres({ user: "app", password: "pw", database: "app" });
   const app = await startApp(databaseEnv(database.port, "pw"));
   try {
-    const response = await fetch(`http://127.0.0.1:${app.port}/readyz`);
+    const response = await fetchWithin(`http://127.0.0.1:${app.port}/readyz`);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { ready: true });
     assert.deepEqual(database.queries, ["SELECT 1"]);
@@ -172,10 +171,10 @@ test("readiness fails when the database accepts TCP but rejects the credentials"
   const database = await startFakePostgres({ user: "app", password: "pw", database: "app" });
   const app = await startApp(databaseEnv(database.port, "wrong"));
   try {
-    const response = await fetch(`http://127.0.0.1:${app.port}/readyz`);
+    const response = await fetchWithin(`http://127.0.0.1:${app.port}/readyz`);
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { ready: false });
-    const api = await fetch(`http://127.0.0.1:${app.port}/api`);
+    const api = await fetchWithin(`http://127.0.0.1:${app.port}/api`);
     assert.equal(((await api.json()) as { database: boolean }).database, false);
     assert.deepEqual(database.queries, []);
   } finally { await app.stop(); await database.close(); }
@@ -185,7 +184,7 @@ test("readiness fails when no password is injected", async () => {
   const database = await startFakePostgres({ user: "app", password: "pw", database: "app" });
   const app = await startApp(databaseEnv(database.port, undefined));
   try {
-    assert.equal((await fetch(`http://127.0.0.1:${app.port}/readyz`)).status, 503);
+    assert.equal((await fetchWithin(`http://127.0.0.1:${app.port}/readyz`)).status, 503);
   } finally { await app.stop(); await database.close(); }
 });
 

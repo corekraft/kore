@@ -5,6 +5,7 @@ import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.github.LinkedIssuesController
 import dev.kore.lanes.probe.ProbeController
 import dev.kore.lanes.view.LanesPagesController
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -35,9 +36,14 @@ class SecurityConfiguration {
                 it.ignoringRequestMatchers(
                     "/weights",
                     "/weights/*",
+                    "/queues",
+                    "/queues/*",
                     "/requests",
                     "/requests/*",
                     "/admissions/*",
+                    "/events/stream",
+                    "/claims",
+                    "/claims/*/give-back",
                     "/lanes/*/record",
                 )
             }
@@ -56,21 +62,33 @@ class SecurityConfiguration {
                     ProbeController.PATH,
                     "/weights",
                     "/weights/*",
+                    "/queues",
+                    "/queues/*",
                     "/requests",
                     "/requests/*",
                     "/admissions/*",
+                    "/events/stream",
+                    "/claims",
+                    "/claims/*/give-back",
                     "/lanes/*/record",
                     LinkedIssuesController.PATH,
                     "/actuator/health",
                     "/actuator/health/readiness",
                     "/actuator/health/liveness",
-                ).permitAll().anyRequest().denyAll()
+                ).permitAll()
+                it.requestMatchers(HttpMethod.GET, "/claims", "/claims/*").permitAll()
+                it.anyRequest().denyAll()
             }
             .build()
     }
 
     @Bean
-    fun authorizer(): Authorizer = Authorizer { null }
+    fun authorizer(
+        @Value("\${lanes.platform.issuer:}")
+        issuer: String,
+        @Value("\${lanes.platform.jwk-set-uri:}")
+        jwkSetUri: String,
+    ): Authorizer = PlatformTokenAuthorizer(issuer, jwkSetUri)
 
     companion object {
         const val SIGN_IN_PATH = "/login"

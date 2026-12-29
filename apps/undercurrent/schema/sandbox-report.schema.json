@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Undercurrent sandbox report",
+  "description": "The body that an agent sandbox posts to the registration API of Undercurrent: its product, its lane, its name, its state and the work item it holds. A text holds no path, no email, no token and no owner name. A document is at most 16 KiB. Unknown fields are refused. SandboxReportCheck has the same rules.",
+  "x-maxFileBytes": 16384,
+  "x-schemaFile": "schema/sandbox-report.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "observedAt", "product", "lane", "sandbox", "state", "workItem"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "enum": [1] },
+    "kind": { "type": "string", "enum": ["sandbox"] },
+    "observedAt": { "$ref": "#/$defs/utcDateTime" },
+    "product": { "$ref": "#/$defs/slug" },
+    "lane": { "$ref": "#/$defs/slug" },
+    "sandbox": { "$ref": "#/$defs/slug" },
+    "state": {
+      "type": "string",
+      "enum": ["working", "waiting", "checked", "refused", "failed", "suspended", "ended"]
+    },
+    "workItem": { "$ref": "#/$defs/workItem" }
+  },
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^(?![a-z0-9-]*[0-9a-f]{20})[a-z0-9-]{1,40}$"
+    },
+    "utcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "link": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/(corekraft/kore)/(issues|pull)/[0-9]+$"
+    },
+    "workItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["link"],
+      "properties": {
+        "link": { "$ref": "#/$defs/link" }
+      }
+    }
+  }
+}

@@ -21,14 +21,14 @@ interface Operation {
 }
 
 interface Document {
-  paths: Record<string, Partial<Record<"get" | "put", Operation>>>;
+  paths: Record<string, Partial<Record<"get" | "put" | "delete", Operation>>>;
   components: {
     securitySchemes: Record<string, { type: string; scheme: string }>;
     schemas: Record<string, Schema>;
   };
 }
 
-type Method = "get" | "put";
+type Method = "get" | "put" | "delete";
 
 const writePath = "/v1/suborgs/{suborg}/secrets/{service}/{name}";
 const listPath = "/v1/suborgs/{suborg}/secrets";
@@ -98,13 +98,28 @@ function fieldNamesOf(
   });
 }
 
-test("declares exactly the write route and the list route of the secrets API", async () => {
+test("declares exactly the write route, the delete on it, and the list route of the secrets API", async () => {
   const document = await loadDocument();
   expect(Object.keys(document.paths).sort()).toEqual(
     [listPath, writePath].sort(),
   );
-  expect(Object.keys(document.paths[writePath] ?? {})).toEqual(["put"]);
+  expect(Object.keys(document.paths[writePath] ?? {}).sort()).toEqual([
+    "delete",
+    "put",
+  ]);
   expect(Object.keys(document.paths[listPath] ?? {})).toEqual(["get"]);
+});
+
+test("documents the delete with an If-Match header that names the current version, and the answers 412 and 428", async () => {
+  const document = await loadDocument();
+  const operation = operationOf(document, writePath, "delete");
+  const places = (operation.parameters ?? []).map(
+    (parameter) => `${parameter.in}:${parameter.name}`,
+  );
+  expect(places).toContain("header:If-Match");
+  expect(Object.keys(operation.responses)).toEqual(
+    expect.arrayContaining(["200", "400", "403", "409", "412", "428", "502"]),
+  );
 });
 
 test("takes the PUT value only in a JSON request body, with no query parameter", async () => {
@@ -141,6 +156,12 @@ test("states the reserved kore- prefix in the service parameter and in the 400 t
   );
   expect(service?.description).toContain("starts with kore-");
   expect(put.responses["400"]?.description).toContain("starts with kore-");
+});
+
+test("states the reserved kore- service refusal as a 400 of the delete on the write route", async () => {
+  const document = await loadDocument();
+  const remove = operationOf(document, writePath, "delete");
+  expect(remove.responses["400"]?.description).toContain("starts with kore-");
 });
 
 test("states the reserved kore- suborg refusal as a 400 of the write route and of the list route", async () => {

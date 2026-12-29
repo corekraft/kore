@@ -16,6 +16,14 @@ describe("the release checks help record", () => {
     }
   });
 
+  it("is the fallback for the job release-checks of the release workflow, and says when to use it", () => {
+    expect(releaseChecksHelp.purpose).toContain("the fallback");
+    expect(releaseChecksHelp.when).toContain("As the fallback");
+    expect(releaseChecksHelp.when).toContain(
+      "the job release-checks of the release workflow did not start those checks",
+    );
+  });
+
   it("applies to a release-please pull request that has passed the release proof and has no checks yet", () => {
     expect(releaseChecksHelp.when).toContain("release-please--branches--main");
     expect(releaseChecksHelp.when).toContain(

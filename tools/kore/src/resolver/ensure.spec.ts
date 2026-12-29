@@ -66,7 +66,7 @@ test("an out-of-date file is updated through the same install", async () => {
   expect(installResolver).toHaveBeenCalledTimes(1);
 });
 
-test("with no terminal there is no prompt and no install; the result names the next step", async () => {
+test("with no terminal there is no prompt and no install; the result says a start is complete without the file", async () => {
   const { runner, run } = fakeRunner();
 
   const result = await ensureResolver(
@@ -81,7 +81,7 @@ test("with no terminal there is no prompt and no install; the result names the n
   expect(result).toEqual({
     status: "skipped",
     path: target.path,
-    next: `no terminal to ask on, so ${target.path} was not installed; run kore dns install --environment local in a terminal to make ${target.zone} names resolve`,
+    next: `no terminal to ask on, so ${target.path} was not installed; a start without a terminal is complete without it. Only to make ${target.zone} names resolve on this machine, run kore dns install --environment local in a terminal`,
   });
   expect(installResolver).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();

@@ -116,7 +116,15 @@
             "mutatingwebhookconfiguration/gatekeeper-mutating-webhook-configuration",
             "validatingwebhookconfiguration/gatekeeper-validating-webhook-configuration"
           ],
-        "values": ["infra/environments/common/values/gatekeeper.yaml"]
+        "values":
+          [
+            "infra/environments/common/values/gatekeeper.yaml",
+            "infra/environments/common/values/gatekeeper-admission-deny.yaml"
+          ],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/gatekeeper-admission-deny.yaml": "application-admission-deny"
+          }
       },
       {
         "name": "policy-controller",
@@ -640,6 +648,25 @@
         "dependencies": ["gatekeeper", "crossplane", "keycloak-provider"],
         "timeout": "5m",
         "readiness": ["configmap/signin-check-user"]
+      },
+      {
+        "name": "kore-image-digest-check",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "kore-image-check",
+        "kind": "local-chart",
+        "chart": "infra/charts/image-digest-check",
+        "version": "local",
+        "featureFlag": "image-digest-check",
+        "values": ["infra/environments/common/values/image-digest-check.yaml"],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/image-digest-check.yaml": "image-digest-check"
+          },
+        "ownsCRDs": [],
+        "dependencies": ["opa-authorizer"],
+        "timeout": "3m",
+        "readiness": ["configmap/image-digest-check"]
       },
       {
         "name": "kore-agent-sandbox-runtime-classes",
@@ -1475,6 +1502,10 @@
             "clusterimagepolicy.policy.sigstore.dev/kore-template-images": "golden-path-template-admission",
             "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime": "agent-runtime-service",
             "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime-mirror": "agent-runtime-service"
+          },
+        "readinessOffFlags":
+          {
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime-mirror": "local-app-admission"
           }
       },
       {

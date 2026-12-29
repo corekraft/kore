@@ -77,8 +77,4 @@ class WeightBoard(
     }
 
     private fun ratio(part: Long, total: Long): Double = if (total == 0L) 0.0 else part.toDouble() / total
-
-    companion object {
-        const val CALLER = "set-weight"
-    }
 }

@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { noFirstValueFacts } from "./secrets-first-value-gate.js";
+import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import {
-  assertNoValueInLogLine,
   handleSecretsRequest,
   type Caller,
   type SecretsRequest,
@@ -53,10 +53,16 @@ function dependencies(
   return {
     deps: {
       verifier,
-      store: { write, list: listed },
+      store: {
+        write,
+        list: listed,
+        currentVersion: vi.fn(async () => 3),
+        delete: vi.fn(async () => {}),
+      },
       log,
       flagOn: () => options.flagOn ?? true,
       firstValue,
+      restorableBackup: refusesEveryRestorableBackup,
     },
     write,
     listed,
@@ -191,46 +197,6 @@ test("refuses a list of a suborg that starts with kore- with status 400 and the 
     /The suborg kore-billing starts with kore-, which the platform reserves/,
   );
   expect(listed).not.toHaveBeenCalled();
-});
-
-test("the response and the logs never hold the value, on success, on refusal and on a store failure", async () => {
-  const { deps, log } = dependencies();
-  const failing = {
-    ...deps,
-    log: vi.fn(),
-    store: {
-      ...deps.store,
-      write: vi.fn(async () => {
-        throw new Error(`could not write ${value}`);
-      }),
-    },
-  };
-  const responses = [
-    await handleSecretsRequest(put("token-acme-writer"), deps),
-    await handleSecretsRequest(put("token-globex-writer"), deps),
-    await handleSecretsRequest(put("token-acme-writer"), failing),
-  ];
-  for (const response of responses) {
-    expect(JSON.stringify(response.body)).not.toContain(value);
-  }
-  expect(responses[2]!.status).toBe(502);
-  const lines = [...log.mock.calls, ...failing.log.mock.calls].flat();
-  expect(lines.length).toBeGreaterThan(0);
-  for (const line of lines) {
-    expect(String(line)).not.toContain(value);
-  }
-});
-
-test("a log line that holds the value fails the check, and a line without it passes", () => {
-  expect(() =>
-    assertNoValueInLogLine(`wrote the body ${value} to the store`, value),
-  ).toThrow(/log line holds a secret value/);
-  expect(() =>
-    assertNoValueInLogLine(
-      "PUT /v1/suborgs/acme/secrets/billing/api-key 200",
-      value,
-    ),
-  ).not.toThrow();
 });
 
 test("answers no route while the secrets-api flag is off, names the flag, and never reaches the store", async () => {

@@ -22,6 +22,36 @@ class OpenApiFileTest {
         assertEquals("startAgentSandbox", start().path("operationId").asString())
     }
 
+    private fun refusalOf(path: String, method: String): String =
+        file.path("paths").path(path).path(method).path("responses").path("403").path("description").asString()
+
+    @Test
+    fun `the 403 of the give names each cause that the consent refuses it for`() {
+        val text = refusalOf("/api/v1/agent-sandboxes/{id}/work", "post")
+
+        listOf(
+            "not started yet",
+            "has ended",
+            "ticket limit",
+            "request id was used",
+            "count file",
+            "stop file",
+            "held by the sandbox but was not given under the consent",
+        ).forEach { cause ->
+            assertTrue(text.contains(cause), "The 403 of the give does not name the cause '$cause': $text")
+        }
+    }
+
+    @Test
+    fun `the 403 of the state and of the result name the unreadable stop file and count file`() {
+        listOf(
+            refusalOf("/api/v1/agent-sandboxes/{id}/work", "get"),
+            refusalOf("/api/v1/agent-sandboxes/{id}/work/result", "get"),
+        ).forEach { text ->
+            assertTrue(text.contains("stop file") && text.contains("count file"), "The 403 does not name the stop and count files: $text")
+        }
+    }
+
     private fun schema(name: String): JsonNode = file.path("components").path("schemas").path(name)
 
     private fun names(node: JsonNode): List<String> = node.values().map { it.asString() }
@@ -53,6 +83,15 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the answer 502 of the start names FILES_NOT_WRITTEN and says what retry means for it`() {
+        val description = start().path("responses").path("502").path("description").asString()
+
+        assertTrue("FILES_NOT_WRITTEN" in description, "The answer 502 does not name FILES_NOT_WRITTEN: $description")
+        assertTrue("retry is true" in description, "The answer 502 does not say when retry is true: $description")
+        assertTrue("retry is false" in description, "The answer 502 does not say when retry is false: $description")
+    }
+
+    @Test
     fun `the route POST work of a marked agent sandbox answers four fields and an optional path, and takes the ticket only`() {
         val route = file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")
         val request = route.path("requestBody").path("content").path("application/json").path("schema")
@@ -80,6 +119,16 @@ class OpenApiFileTest {
                 .path("responses").path("409").path("description").asString()
 
         assertTrue("WORK_REFUSED" in description, description)
+    }
+
+    @Test
+    fun `the state route GET work lists the answers 410 SANDBOX_EXPIRED, and 502 WORK_RELAY and ACTION_FAILED`() {
+        val responses = file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("get").path("responses")
+
+        assertTrue("410" in responses.propertyNames(), "The state route lists no answer 410: ${responses.propertyNames()}")
+        assertTrue("SANDBOX_EXPIRED" in responses.path("410").path("description").asString(), "The answer 410 does not name SANDBOX_EXPIRED.")
+        val relay = responses.path("502").path("description").asString()
+        assertTrue("WORK_RELAY" in relay && "ACTION_FAILED" in relay, "The answer 502 does not name WORK_RELAY and ACTION_FAILED: $relay")
     }
 
     @Test
@@ -161,13 +210,16 @@ class OpenApiFileTest {
                 "post $one/resume",
                 "post $one/commands",
                 "post $one/work",
+                "get $one/work",
                 "post $one/work/close",
                 "get $one/work/result",
                 "get $one/terminal",
                 "get /api/v1/agent-sandboxes/owner-notices",
+                "post /api/v1/consents/{number}/stop",
             ),
             answers.keys,
         )
+        assertEquals(listOf("200", "400", "401", "403", "404", "409", "410", "500", "502", "503"), answers["get $one/work"])
         assertEquals(
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "500", "502", "503"),
             answers["post $one/work"],
@@ -256,7 +308,7 @@ class OpenApiFileTest {
     fun `each route lists the answer 401 CALLER_UNKNOWN`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(12, routes.size)
+        assertEquals(14, routes.size)
         routes.forEach {
             val description = it.path("responses").path("401").path("description").asString("")
             assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")
@@ -267,7 +319,7 @@ class OpenApiFileTest {
     fun `each route lists the answer 503 KEY_SET_TIMEOUT, which exists only with the key set time limit on`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(12, routes.size)
+        assertEquals(14, routes.size)
         routes.forEach {
             val description = it.path("responses").path("503").path("description").asString("")
             assertTrue("KEY_SET_TIMEOUT" in description, "${it.path("operationId").asString()} lists no 503")

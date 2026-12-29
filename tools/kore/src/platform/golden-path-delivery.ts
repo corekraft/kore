@@ -22,11 +22,13 @@ import type { Runner } from "../runtime/index.js";
 import {
   appImageGhcrPullValues,
   appImageValues,
+  componentDeclarationValues,
   composeAppImageLock,
 } from "./golden-path-delivery-app-references.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import {
   derivedValues,
+  environmentRecordsValues,
   followRevisionValues,
   migrationHookValues,
   recordOrganizationHostValues,
@@ -277,6 +279,7 @@ export async function composeGoldenPathDelivery(
       environment: committedEnvironment(repository.environment),
       templateImages: templates,
       ...appImageValues(appImageLock),
+      ...componentDeclarationValues(repository),
       ingress: ingressValues(repository),
       ...serviceListenerSetsValues(repository),
       sharedGateway:
@@ -290,6 +293,7 @@ export async function composeGoldenPathDelivery(
       ...migrationHookValues(repository),
       ...dynamicDdlCredentialValues(repository),
       ...(await serviceRecordGateValues(repository)),
+      ...environmentRecordsValues(repository.environment),
       ...appDeliveryValues(repository),
       ...appImageGhcrPullValues(repository),
       ...suborgTenancyValues(repository),
