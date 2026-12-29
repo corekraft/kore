@@ -72,7 +72,7 @@ paths:
         - name: Idempotency-Key
           in: header
           required: true
-          description: A unique key for this claim request. Use the same key to repeat a request; a new key for a claim that the same role holds returns that claim with 200.
+          description: A unique key for this claim request. Use the same key with the same holder to repeat a request; a new key for a claim that the same holder holds on this leaf and role returns that claim with 200.
           schema:
             type: string
             maxLength: 64
@@ -84,7 +84,7 @@ paths:
               $ref: '#/components/schemas/MakeClaimRequest'
       responses:
         '200':
-          description: The same role already holds the open claim on this leaf, so the server returns that claim unchanged.
+          description: The same Idempotency-Key and the same holder repeat the claim, or the same holder already holds the open claim on this leaf and role. The server returns the existing claim and starts no second sandbox.
           content:
             application/json:
               schema:
@@ -114,13 +114,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Another claim holds this leaf, or this Idempotency-Key was already used for a different request. The code is leaf-already-claimed or request-id-reused.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '503':
-          description: The claim store is not available, or GitHub did not give the leaf or its pull requests. The code is no-durable-store or the GitHub refusal code.
+          description: Another claim holds this leaf, this Idempotency-Key was already used by the same holder for a different request or by another holder, or agent-runtime had a key conflict. The code is leaf-already-claimed, request-id-reused or sandbox-key-conflict.
           content:
             application/json:
               schema:
@@ -131,6 +125,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LeafNotEligibleError'
+        '502':
+          description: agent-runtime refused the sandbox ask. The code is sandbox-waiting, sandbox-token-refused, sandbox-starts-off, sandbox-action-failed, sandbox-ask-refused, sandbox-ask-failed, sandbox-ask-unavailable or sandbox-ask-bad-answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The claim store is not available, GitHub did not give the leaf or its pull requests, or the agent-runtime token of the Lanes service client is absent. The code is no-durable-store, the GitHub refusal code or credential-absent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /pull-requests/linked-issues:
     get:
       operationId: listLinkedIssues
@@ -400,6 +406,7 @@ components:
           $ref: '#/components/schemas/EndReason'
     MakeClaimRequest:
       type: object
+      description: The body has leaf and role. The holder is the identity of the admitted caller. A stored outcome matches only for the same holder. Another holder cannot replay the key or get the open claim of the leaf.
       required:
         - leaf
         - role
@@ -461,6 +468,15 @@ components:
             - github-unavailable
             - too-many-blockers
             - issue-not-found
+            - sandbox-waiting
+            - sandbox-token-refused
+            - sandbox-key-conflict
+            - sandbox-starts-off
+            - sandbox-action-failed
+            - sandbox-ask-refused
+            - sandbox-ask-failed
+            - sandbox-ask-unavailable
+            - sandbox-ask-bad-answer
         message:
           type: string
           description: What went wrong.

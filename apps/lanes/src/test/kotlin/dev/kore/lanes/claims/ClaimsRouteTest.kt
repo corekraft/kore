@@ -4,6 +4,7 @@ import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.github.IssueState
 import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.queues.QueueBoard
+import dev.kore.lanes.sandboxask.FakeSandboxAskPort
 import dev.kore.lanes.security.FakeAuthorizer
 import dev.kore.lanes.weights.WeightEntry
 import dev.kore.lanes.weights.WeightStore
@@ -50,6 +51,9 @@ class ClaimsRouteTest {
     @Autowired
     private lateinit var queueBoard: QueueBoard
 
+    @Autowired
+    private lateinit var sandboxAsk: FakeSandboxAskPort
+
     private val makeClaimToken = listOf("claims", "make-claim").joinToString("-")
     private val readToken = listOf("claims", "read").joinToString("-")
 
@@ -91,17 +95,59 @@ class ClaimsRouteTest {
     }
 
     @Test
-    fun `answers 200 for the same role with the same leaf and a new key`() {
+    fun `answers 200 for the same holder on the same leaf and role with a new key and starts no second sandbox`() {
         val body = createBody(leaf = 2, sandbox = "test-sandbox-1", role = "worker")
         val firstKey = "test-key-first"
         val secondKey = "test-key-second"
 
         val first = call("POST", "/claims", makeClaimToken, body, firstKey)
         assertThat(first.statusCode()).isEqualTo(201)
+        val sandboxesAfterFirst = sandboxAsk.sandboxes.size
 
         val second = call("POST", "/claims", makeClaimToken, body, secondKey)
         assertThat(second.statusCode()).isEqualTo(200)
         assertThat(second.body()).isEqualTo(first.body())
+        assertThat(sandboxAsk.sandboxes).hasSize(sandboxesAfterFirst)
+    }
+
+    @Test
+    fun `answers 409 request-id-reused when another holder sends the same key`() {
+        val otherToken = listOf("claims", "other-holder").joinToString("-")
+        authorizer.grant(otherToken, "other-holder", setOf("make-claim"))
+        val body = createBody(leaf = 6, sandbox = "test-sandbox-6", role = "worker")
+        val key = "test-key-other-holder"
+
+        val first = call("POST", "/claims", makeClaimToken, body, key)
+        assertThat(first.statusCode()).isEqualTo(201)
+        val claimKey = extractClaimKey(first.body())
+        val sandboxesAfterFirst = sandboxAsk.sandboxes.size
+
+        val other = call("POST", "/claims", otherToken, body, key)
+
+        assertThat(other.statusCode()).isEqualTo(409)
+        assertThat(other.body()).contains("\"code\":\"request-id-reused\"")
+        assertThat(other.body()).doesNotContain(claimKey)
+        assertThat(sandboxAsk.sandboxes).hasSize(sandboxesAfterFirst)
+    }
+
+    @Test
+    fun `answers 409 leaf-already-claimed and no claim or sandbox id to another holder on the same leaf and role`() {
+        val otherToken = listOf("claims", "other-holder").joinToString("-")
+        authorizer.grant(otherToken, "other-holder", setOf("make-claim"))
+        val body = createBody(leaf = 7, sandbox = "test-sandbox-7", role = "worker")
+
+        val first = call("POST", "/claims", makeClaimToken, body, "test-key-holder-one")
+        assertThat(first.statusCode()).isEqualTo(201)
+        val claimKey = extractClaimKey(first.body())
+        val sandboxesAfterFirst = sandboxAsk.sandboxes.size
+
+        val other = call("POST", "/claims", otherToken, body, "test-key-holder-two")
+
+        assertThat(other.statusCode()).isEqualTo(409)
+        assertThat(other.body()).contains("\"code\":\"leaf-already-claimed\"")
+        assertThat(other.body()).doesNotContain(claimKey)
+        assertThat(other.body()).doesNotContain("sbx-")
+        assertThat(sandboxAsk.sandboxes).hasSize(sandboxesAfterFirst)
     }
 
     @Test
@@ -664,8 +710,8 @@ class ClaimsRouteTest {
 
     @Test
     fun `replays a stored refusal after the leaf is closed`() {
-        store.open(11, "sbx-holder", Role.WORKER, "holder-key-11")
-        store.open(11, "sbx-refused", Role.WORKER, "refused-key")
+        store.open(11, "sbx-holder", Role.WORKER, "holder-key-11", "caller")
+        store.open(11, "sbx-refused", Role.WORKER, "refused-key", "caller")
         github.hold(number = 11, state = IssueState.CLOSED)
         val refusedBody = createBody(leaf = 11, sandbox = "test-sandbox-2", role = "worker")
 

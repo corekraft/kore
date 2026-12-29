@@ -10,8 +10,12 @@ import org.springframework.context.annotation.Configuration
 @Configuration(proxyBeanMethods = false)
 class SandboxAskConfiguration {
     @Bean
+    fun agentRuntimeCallerSource(): AgentRuntimeCallerSource = AbsentAgentRuntimeCallerSource()
+
+    @Bean
     fun sandboxAskPort(
         flags: FlagSource,
+        callerSource: AgentRuntimeCallerSource,
         @Value("\${lanes.agent-runtime.base-url:}") baseUrl: String,
         @Value("\${lanes.sandbox-ask.connect-timeout:2s}") connectTimeout: Duration,
         @Value("\${lanes.sandbox-ask.request-timeout:10s}") requestTimeout: Duration,
@@ -24,6 +28,7 @@ class SandboxAskConfiguration {
                 log = log::info,
                 connectTimeout = connectTimeout,
                 requestTimeout = requestTimeout,
+                callerSource = callerSource,
             )
         return selector.select()
     }

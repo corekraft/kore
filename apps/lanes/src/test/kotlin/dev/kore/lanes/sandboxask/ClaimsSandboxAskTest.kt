@@ -44,7 +44,7 @@ class ClaimsSandboxAskTest {
         given(store.byRequest("claim-request-1")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 31))).willReturn(emptyList())
         given(store.nextClaimKey()).willReturn("c-101")
-        given(store.openWithKey(31, "sbx-1", Role.WORKER, "claim-request-1", "c-101"))
+        given(store.openWithKey(31, "sbx-1", Role.WORKER, "claim-request-1", "c-101", "caller"))
             .willReturn(ClaimOutcome.Done(claim))
 
         val response = ClaimsController(storeProvider, gate, flagOn, github, port)
@@ -55,8 +55,6 @@ class ClaimsSandboxAskTest {
         assertThat(port.asks).hasSize(1)
         val ask = port.asks.single()
         assertThat(ask.key).isEqualTo("lanes-claim-046a3a9c38a0573cddaac0a7fae27d9600c2c913dced9daa")
-        assertThat(ask.request.holder).isEqualTo("caller")
-        assertThat(ask.request.suborg).isEqualTo("factory")
         assertThat(ask.request.lane).isEqualTo("lanes")
         assertThat(ask.request.product).isEqualTo("lanes")
         assertThat(ask.request.idea).isEqualTo("leaf-31")
@@ -68,12 +66,12 @@ class ClaimsSandboxAskTest {
         given(storeProvider.getIfUnique()).willReturn(store)
         given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Admitted("caller"))
         val claim = claim("sbx-1")
-        given(store.storedOutcome("claim-request-1", 31, Role.WORKER, null))
+        given(store.storedOutcome("claim-request-1", 31, Role.WORKER, "caller"))
             .willReturn(null, ClaimOutcome.Done(claim))
         given(store.byRequest("claim-request-1")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 31))).willReturn(emptyList())
         given(store.nextClaimKey()).willReturn("c-101")
-        given(store.openWithKey(31, "sbx-1", Role.WORKER, "claim-request-1", "c-101"))
+        given(store.openWithKey(31, "sbx-1", Role.WORKER, "claim-request-1", "c-101", "caller"))
             .willReturn(ClaimOutcome.Done(claim))
         val controller = ClaimsController(storeProvider, gate, flagOn, github, port)
 
@@ -105,5 +103,6 @@ class ClaimsSandboxAskTest {
             startedAt = Instant.parse("2026-01-01T00:00:00Z"),
             endedAt = null,
             endReason = null,
+            holder = "caller",
         )
 }

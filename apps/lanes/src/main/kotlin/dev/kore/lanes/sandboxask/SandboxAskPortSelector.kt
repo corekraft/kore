@@ -11,12 +11,14 @@ class SandboxAskPortSelector(
     private val log: (String) -> Unit,
     private val connectTimeout: Duration,
     private val requestTimeout: Duration,
+    private val callerSource: AgentRuntimeCallerSource = AbsentAgentRuntimeCallerSource(),
     private val portFor: (baseUrl: String, connectTimeout: Duration, requestTimeout: Duration) -> SandboxAskPort =
         { url, connect, request ->
             SandboxAskRestClient(
                 url,
                 HttpClient.newBuilder().connectTimeout(connect).build(),
                 request,
+                callerSource,
             )
         },
 ) {

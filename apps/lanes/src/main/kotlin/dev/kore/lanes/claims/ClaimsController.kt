@@ -16,7 +16,6 @@ import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import dev.kore.lanes.wayfinder.eligibility
 import java.security.MessageDigest
-import java.util.concurrent.locks.ReentrantLock
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -46,10 +45,9 @@ class ClaimsController(
     private val flags: FlagSource,
     private val port: GitHubPort,
     private val sandboxAsk: SandboxAskPort = FakeSandboxAskPort(),
+    private val locks: ClaimLocks = ClaimLocks(),
 ) {
     private val mapper = JsonMapper.builder().build()
-    private val leafLocks = Array(LOCK_STRIPES) { ReentrantLock() }
-    private val keyLocks = Array(LOCK_STRIPES) { ReentrantLock() }
 
     @GetMapping("/claims/{key}")
     fun getClaim(
@@ -168,8 +166,8 @@ class ClaimsController(
             return ResponseEntity.badRequest().body(invalidIdempotencyKey())
         }
 
-        val leafLock = leafLocks[Math.floorMod(request.leaf, LOCK_STRIPES)]
-        val keyLock = keyLocks[Math.floorMod(key.hashCode(), LOCK_STRIPES)]
+        val leafLock = locks.lockLeaf(request.leaf)
+        val keyLock = locks.lockKey(key)
         leafLock.lock()
         keyLock.lock()
         try {
@@ -188,7 +186,7 @@ class ClaimsController(
         caller: String,
     ): ResponseEntity<*> {
         val storedOutcome = try {
-            store.storedOutcome(key, request.leaf, role, null)
+            store.storedOutcome(key, request.leaf, role, caller)
         } catch (_: ClaimRequestIdReused) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
         }
@@ -205,6 +203,9 @@ class ClaimsController(
 
         val existingClaimForKey = store.byRequest(key)
         if (existingClaimForKey != null) {
+            if (existingClaimForKey.holder != caller) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+            }
             if (existingClaimForKey.leaf == request.leaf && existingClaimForKey.role == role) {
                 return ResponseEntity.ok(existingClaimForKey)
             }
@@ -212,10 +213,10 @@ class ClaimsController(
         }
 
         val existingOpenClaims = store.list(ClaimFilter(open = true, leaf = request.leaf))
-        val existingOpenClaim = existingOpenClaims.firstOrNull { it.role == role }
+        val existingOpenClaim = existingOpenClaims.firstOrNull { it.role == role && it.holder == caller }
         if (existingOpenClaim != null) {
             return try {
-                when (val outcome = store.open(request.leaf, existingOpenClaim.sandbox, role, key)) {
+                when (val outcome = store.open(request.leaf, existingOpenClaim.sandbox, role, key, caller)) {
                     is ClaimOutcome.Done -> ResponseEntity.ok(outcome.claim)
                     is ClaimOutcome.Refused -> ResponseEntity.status(HttpStatus.CONFLICT).body(leafAlreadyClaimed())
                 }
@@ -243,32 +244,34 @@ class ClaimsController(
         val askKey = derivedAskKey(request, role, key, caller)
         val ask =
             SandboxAskRequest(
-                suborg = SUBORG,
                 lane = LANE,
                 product = PRODUCT,
                 idea = "leaf-${request.leaf}",
-                holder = caller,
                 live = LIVE,
             )
         val sandbox = when (val answer = sandboxAsk.ask(askKey, ask)) {
             is SandboxAskResult.Done -> answer.sandbox
             is SandboxAskResult.Refused ->
-                return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(sandboxRefused(answer))
+                return ResponseEntity.status(sandboxRefusedStatus(answer)).body(sandboxRefused(answer))
         }
 
         return try {
-            when (val outcome = store.openWithKey(request.leaf, sandbox, role, key, claimKey)) {
+            when (val outcome = store.openWithKey(request.leaf, sandbox, role, key, claimKey, caller)) {
                 is ClaimOutcome.Done -> {
                     val statusCode = if (outcome.claim.key == claimKey) HttpStatus.CREATED else HttpStatus.OK
                     ResponseEntity.status(statusCode).body(outcome.claim)
                 }
-                is ClaimOutcome.Refused -> when (outcome.refusal) {
-                    ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
-                        .body(leafAlreadyClaimed())
-                    else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
+                is ClaimOutcome.Refused -> {
+                    sandboxAsk.release(sandbox)
+                    when (outcome.refusal) {
+                        ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
+                            .body(leafAlreadyClaimed())
+                        else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
+                    }
                 }
             }
         } catch (_: ClaimRequestIdReused) {
+            sandboxAsk.release(sandbox)
             ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
         }
     }
@@ -385,12 +388,11 @@ class ClaimsController(
     private fun sandboxRefused(refusal: SandboxAskResult.Refused) = ErrorBody(
         code = refusal.code,
         message = refusal.message,
-        next = if (refusal.code == REQUEST_KEY_CONFLICT) {
-            "Send the claim again with a new Idempotency-Key."
-        } else {
-            "Check the agent-runtime base URL and the service, then send the claim again with the same Idempotency-Key."
-        },
+        next = refusal.next,
     )
+
+    private fun sandboxRefusedStatus(refusal: SandboxAskResult.Refused): HttpStatus =
+        if (refusal.code == "credential-absent") HttpStatus.SERVICE_UNAVAILABLE else HttpStatus.BAD_GATEWAY
 
     private fun derivedAskKey(request: MakeClaimRequest, role: Role, key: String, caller: String): String {
         val canonical = listOf(
@@ -490,9 +492,7 @@ class ClaimsController(
         const val LANE = "lanes"
         const val PRODUCT = "lanes"
         const val LIVE = false
-        const val REQUEST_KEY_CONFLICT = "REQUEST_KEY_CONFLICT"
         const val ASK_KEY_PREFIX = "lanes-claim-"
         const val ASK_KEY_HEX_LENGTH = 48
-        const val LOCK_STRIPES = 64
     }
 }

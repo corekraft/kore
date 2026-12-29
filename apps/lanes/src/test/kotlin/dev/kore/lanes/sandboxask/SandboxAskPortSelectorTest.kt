@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 class SandboxAskPortSelectorTest {
     private val flagOn: FlagSource = { flagName -> flagName == "lanes-claims" }
     private val flagOff: FlagSource = { false }
-    private val ask = SandboxAskRequest("factory", "lanes", "lanes", "leaf-31", "caller", false)
+    private val ask = SandboxAskRequest("lanes", "lanes", "leaf-31", false)
     private val connectTimeout = Duration.ofSeconds(2)
     private val requestTimeout = Duration.ofSeconds(10)
 

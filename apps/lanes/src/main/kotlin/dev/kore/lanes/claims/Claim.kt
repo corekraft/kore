@@ -1,5 +1,6 @@
 package dev.kore.lanes.claims
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonValue
 import java.time.Instant
 
@@ -35,6 +36,7 @@ data class Claim(
     val startedAt: Instant,
     val endedAt: Instant?,
     val endReason: EndReason?,
+    @get:JsonIgnore val holder: String? = null,
 )
 
 sealed interface ClaimOutcome {

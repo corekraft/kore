@@ -12,10 +12,11 @@ import tools.jackson.databind.json.JsonMapper
 class SandboxAskContractTest {
     private val document: JsonNode = JsonMapper.builder().build().readTree(contractFile.readText())
     private val schema: JsonNode = document.path("components").path("schemas").path("StartRequest")
+    private val callerSource = FakeAgentRuntimeCallerSource("runtime-token", "caller", "factory")
 
     @Test
     fun `builds POST api v1 agent-sandboxes with the derived Idempotency-Key`() {
-        val request = client().buildRequest(DERIVED_KEY, askRequest())
+        val request = client().buildRequest(DERIVED_KEY, askRequest(), callerSource.caller())
         val idempotencyKey = request.headers().firstValue("Idempotency-Key").orElseThrow()
         val idempotencySchema = document.path("paths").path("/api/v1/agent-sandboxes").path("post")
             .path("parameters").first { it.path("name").asString() == "Idempotency-Key" }.path("schema")
@@ -30,8 +31,19 @@ class SandboxAskContractTest {
     }
 
     @Test
+    fun `sends the bearer token, holder and suborg from the caller source`() {
+        val caller = callerSource.caller()
+        val request = client().buildRequest(DERIVED_KEY, askRequest(), caller)
+        val body = bodyOf(request)
+
+        assertThat(request.headers().firstValue("Authorization")).hasValue("Bearer ${caller.bearer}")
+        assertThat(body.path("holder").asString()).isEqualTo(caller.callerId)
+        assertThat(body.path("suborg").asString()).isEqualTo(caller.suborg)
+    }
+
+    @Test
     fun `builds a body that agrees with StartRequest of the published agent-runtime contract`() {
-        val body = bodyOf(client().buildRequest(DERIVED_KEY, askRequest()))
+        val body = bodyOf(client().buildRequest(DERIVED_KEY, askRequest(), callerSource.caller()))
         val properties = schema.path("properties").properties().map { it.key }.toSet()
         val required = schema.path("required").values().map { it.asString() }.toSet()
 
@@ -43,7 +55,8 @@ class SandboxAskContractTest {
 
     @Test
     fun `sends no work and no signIn and uses LabelValue text for the four labels`() {
-        val body = bodyOf(client().buildRequest(DERIVED_KEY, askRequest()))
+        val caller = callerSource.caller()
+        val body = bodyOf(client().buildRequest(DERIVED_KEY, askRequest(), caller))
         val label = Regex(document.path("components").path("schemas").path("LabelValue").path("pattern").asString())
 
         assertThat(body.has("work")).isFalse()
@@ -51,20 +64,23 @@ class SandboxAskContractTest {
         listOf("suborg", "lane", "product", "idea").forEach { field ->
             assertThat(label.matches(body.path(field).asString())).describedAs(field).isTrue()
         }
-        assertThat(body.path("holder").asString()).isEqualTo("caller")
+        assertThat(body.path("holder").asString()).isEqualTo(caller.callerId)
         assertThat(body.path("live").isBoolean).isTrue()
     }
 
     private fun client() =
-        SandboxAskRestClient("http://agent-runtime.test", mock(HttpClient::class.java), Duration.ofSeconds(10))
+        SandboxAskRestClient(
+            "http://agent-runtime.test",
+            mock(HttpClient::class.java),
+            Duration.ofSeconds(10),
+            callerSource,
+        )
 
     private fun askRequest() =
         SandboxAskRequest(
-            suborg = "factory",
             lane = "lanes",
             product = "lanes",
             idea = "leaf-31",
-            holder = "caller",
             live = false,
         )
 

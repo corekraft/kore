@@ -10,6 +10,7 @@ import dev.kore.lanes.sandboxask.FakeSandboxAskPort
 import dev.kore.lanes.sandboxask.SandboxAskPort
 import dev.kore.lanes.sandboxask.SandboxAskRequest
 import dev.kore.lanes.sandboxask.SandboxAskResult
+import dev.kore.lanes.sandboxask.SandboxReleaseResult
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import java.time.Instant
@@ -99,7 +100,7 @@ class ClaimsControllerMakeClaimTest {
         given(store.byRequest("idempotency-key-1")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
         given(store.nextClaimKey()).willReturn("c-101")
-        given(store.openWithKey(11, "sbx-1", Role.WORKER, "idempotency-key-1", "c-101"))
+        given(store.openWithKey(11, "sbx-1", Role.WORKER, "idempotency-key-1", "c-101", "test-user"))
             .willReturn(ClaimOutcome.Done(claim))
 
         val response = controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
@@ -109,11 +110,9 @@ class ClaimsControllerMakeClaimTest {
         assertThat(sandboxAsk.asks).hasSize(1)
         val ask = sandboxAsk.asks.single()
         assertThat(ask.key).isEqualTo("lanes-claim-3829712fcb58d0cb480ac1165468cb888b71eed321a43ad9")
-        assertThat(ask.request.suborg).isEqualTo("factory")
         assertThat(ask.request.lane).isEqualTo("lanes")
         assertThat(ask.request.product).isEqualTo("lanes")
         assertThat(ask.request.idea).isEqualTo("leaf-11")
-        assertThat(ask.request.holder).isEqualTo("test-user")
         assertThat(ask.request.live).isFalse()
     }
 
@@ -122,12 +121,12 @@ class ClaimsControllerMakeClaimTest {
         given(storeProvider.getIfUnique()).willReturn(store)
         admit()
         val claim = claim()
-        given(store.storedOutcome("idempotency-key-1", 11, Role.WORKER, null))
+        given(store.storedOutcome("idempotency-key-1", 11, Role.WORKER, "test-user"))
             .willReturn(null, ClaimOutcome.Done(claim))
         given(store.byRequest("idempotency-key-1")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
         given(store.nextClaimKey()).willReturn("c-101")
-        given(store.openWithKey(11, "sbx-1", Role.WORKER, "idempotency-key-1", "c-101"))
+        given(store.openWithKey(11, "sbx-1", Role.WORKER, "idempotency-key-1", "c-101", "test-user"))
             .willReturn(ClaimOutcome.Done(claim))
 
         val first = controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
@@ -145,7 +144,7 @@ class ClaimsControllerMakeClaimTest {
         given(storeProvider.getIfUnique()).willReturn(store)
         admit()
         val claim = claim()
-        given(store.storedOutcome("idempotency-key-1", 11, Role.WORKER, null))
+        given(store.storedOutcome("idempotency-key-1", 11, Role.WORKER, "test-user"))
             .willReturn(ClaimOutcome.Done(claim))
         port.hold(number = 11, state = IssueState.CLOSED)
 
@@ -154,8 +153,8 @@ class ClaimsControllerMakeClaimTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isEqualTo(claim)
         assertThat(sandboxAsk.asks).isEmpty()
-        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
-        verify(store, never()).openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString())
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), any())
+        verify(store, never()).openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), anyString())
     }
 
     @Test
@@ -165,7 +164,7 @@ class ClaimsControllerMakeClaimTest {
         val claim = claim()
         given(store.byRequest("idempotency-key-2")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(listOf(claim))
-        given(store.open(11, "sbx-1", Role.WORKER, "idempotency-key-2")).willReturn(ClaimOutcome.Done(claim))
+        given(store.open(11, "sbx-1", Role.WORKER, "idempotency-key-2", "test-user")).willReturn(ClaimOutcome.Done(claim))
         port.hold(number = 11, state = IssueState.CLOSED)
 
         val response = controller().makeClaim("Bearer t", validBody, "idempotency-key-2")
@@ -173,7 +172,8 @@ class ClaimsControllerMakeClaimTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isEqualTo(claim)
         assertThat(sandboxAsk.asks).isEmpty()
-        verify(store).open(11, "sbx-1", Role.WORKER, "idempotency-key-2")
+        assertThat(sandboxAsk.sandboxes).isEmpty()
+        verify(store).open(11, "sbx-1", Role.WORKER, "idempotency-key-2", "test-user")
     }
 
     @Test
@@ -196,7 +196,7 @@ class ClaimsControllerMakeClaimTest {
     fun `returns 409 with code request-id-reused when the stored request names another leaf or role`() {
         given(storeProvider.getIfUnique()).willReturn(store)
         admit()
-        given(store.storedOutcome("idempotency-key-1", 11, Role.WORKER, null))
+        given(store.storedOutcome("idempotency-key-1", 11, Role.WORKER, "test-user"))
             .willThrow(ClaimRequestIdReused("Request ID idempotency-key-1 already asked for leaf 12 and role envoy."))
 
         val response = controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
@@ -233,8 +233,8 @@ class ClaimsControllerMakeClaimTest {
         assertThat(error.reason).isEqualTo("has-open-blocker")
         assertThat(error.next).isEqualTo("Wait until the blocker closes.")
         assertThat(sandboxAsk.asks).isEmpty()
-        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
-        verify(store, never()).openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString())
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), any())
+        verify(store, never()).openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), anyString())
     }
 
     @Test
@@ -277,8 +277,8 @@ class ClaimsControllerMakeClaimTest {
             assertThat(error.next).isEqualTo(case.next)
         }
         assertThat(sandboxAsk.asks).isEmpty()
-        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
-        verify(store, never()).openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString())
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), any())
+        verify(store, never()).openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), anyString())
     }
 
     @Test
@@ -298,7 +298,7 @@ class ClaimsControllerMakeClaimTest {
             ),
         )
         admit()
-        given(store.storedOutcome("idempotency-key-refused", 11, Role.WORKER, null))
+        given(store.storedOutcome("idempotency-key-refused", 11, Role.WORKER, "test-user"))
             .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
 
         val response = controller(port = closedPort).makeClaim("Bearer t", validBody, "idempotency-key-refused")
@@ -341,18 +341,45 @@ class ClaimsControllerMakeClaimTest {
         given(store.byRequest("idempotency-key-1")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
         given(store.nextClaimKey()).willReturn("c-101")
-        sandboxAsk.refuse("starts-off", "agent-runtime starts no sandbox now.")
+        sandboxAsk.refuse(
+            "sandbox-ask-refused",
+            "agent-runtime refused the ask.",
+            "Fix the cause that agent-runtime names, then send the claim again with a new Idempotency-Key.",
+        )
 
         val response = controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
         val error = response.body as ErrorBody
-        assertThat(error.code).isEqualTo("starts-off")
-        assertThat(error.message).isEqualTo("agent-runtime starts no sandbox now.")
+        assertThat(error.code).isEqualTo("sandbox-ask-refused")
+        assertThat(error.message).isEqualTo("agent-runtime refused the ask.")
         assertThat(error.next)
-            .isEqualTo("Check the agent-runtime base URL and the service, then send the claim again with the same Idempotency-Key.")
-        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
-        verify(store, never()).openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString())
+            .isEqualTo("Fix the cause that agent-runtime names, then send the claim again with a new Idempotency-Key.")
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), any())
+        verify(store, never()).openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), anyString())
+    }
+
+    @Test
+    fun `answers 503 credential-absent and starts no sandbox or claim when the caller token is absent`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        given(store.byRequest("idempotency-key-1")).willReturn(null)
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
+        given(store.nextClaimKey()).willReturn("c-101")
+        sandboxAsk.refuse(
+            "credential-absent",
+            "The agent-runtime token of the Lanes service client is absent (ticket 9405).",
+            "Ask identity-lead for the Lanes service token, then send the claim again with the same Idempotency-Key.",
+        )
+
+        val response = controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("credential-absent")
+        assertThat(error.next).contains("identity-lead").contains("same Idempotency-Key")
+        assertThat(sandboxAsk.sandboxes).isEmpty()
+        verify(store, never()).openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), anyString())
     }
 
     @Test
@@ -372,8 +399,52 @@ class ClaimsControllerMakeClaimTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("sandbox-ask-unavailable")
-        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
-        verify(store, never()).openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString())
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), any())
+        verify(store, never()).openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), anyString())
+    }
+
+    @Test
+    fun `releases the started sandbox and answers 409 when another claim wins the leaf during the ask`() {
+        val realStore = ClaimStore(ClaimsDatabase.migratedJdbc(), { true })
+        given(storeProvider.getIfUnique()).willReturn(realStore)
+        admit()
+        val releasedIds = mutableListOf<String>()
+        val racingPort = object : SandboxAskPort {
+            override fun ask(key: String, request: SandboxAskRequest): SandboxAskResult {
+                realStore.open(11, "sbx-race", Role.WORKER, "race-key", "other-holder")
+                return SandboxAskResult.Done("sbx-1")
+            }
+
+            override fun release(sandboxId: String): SandboxReleaseResult {
+                releasedIds += sandboxId
+                return SandboxReleaseResult.Done
+            }
+        }
+
+        val response = controller(sandboxAsk = racingPort).makeClaim("Bearer t", validBody, "lost-race-key")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-already-claimed")
+        assertThat(releasedIds).containsExactly("sbx-1")
+    }
+
+    @Test
+    fun `releases the started sandbox and answers 409 request-id-reused when the key races another holder`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        given(store.byRequest("idempotency-key-1")).willReturn(null)
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
+        given(store.nextClaimKey()).willReturn("c-101")
+        given(store.openWithKey(11, "sbx-1", Role.WORKER, "idempotency-key-1", "c-101", "test-user"))
+            .willThrow(ClaimRequestIdReused("stored for another holder"))
+
+        val response = controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("request-id-reused")
+        assertThat(sandboxAsk.released).containsExactly("sbx-1")
     }
 
     @Test
@@ -381,13 +452,13 @@ class ClaimsControllerMakeClaimTest {
         given(storeProvider.getIfUnique()).willReturn(store)
         admit()
         val claim = claim(key = "c-102")
-        given(store.storedOutcome("idempotency-key-1", 11, Role.WORKER, null)).willReturn(null)
+        given(store.storedOutcome("idempotency-key-1", 11, Role.WORKER, "test-user")).willReturn(null)
         given(store.byRequest("idempotency-key-1")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
         given(store.nextClaimKey()).willReturn("c-101", "c-102")
-        given(store.openWithKey(11, "sbx-1", Role.WORKER, "idempotency-key-1", "c-102"))
+        given(store.openWithKey(11, "sbx-1", Role.WORKER, "idempotency-key-1", "c-102", "test-user"))
             .willReturn(ClaimOutcome.Done(claim))
-        sandboxAsk.refuse("starts-off", "agent-runtime starts no sandbox now.")
+        sandboxAsk.refuse("sandbox-starts-off", "agent-runtime starts no sandbox now.")
 
         val refused = controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
         sandboxAsk.allow()
@@ -412,9 +483,9 @@ class ClaimsControllerMakeClaimTest {
         given(store.byRequest("idempotency-key-retry")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
         given(store.nextClaimKey()).willReturn("c-101", "c-102")
-        given(store.openWithKey(11, "sbx-1", Role.WORKER, "idempotency-key-retry", "c-102"))
+        given(store.openWithKey(11, "sbx-1", Role.WORKER, "idempotency-key-retry", "c-102", "test-user"))
             .willReturn(ClaimOutcome.Done(claim))
-        sandboxAsk.refuse("starts-off", "agent-runtime starts no sandbox now.")
+        sandboxAsk.refuse("sandbox-starts-off", "agent-runtime starts no sandbox now.")
 
         val refused = controller().makeClaim("Bearer t", validBody, "idempotency-key-retry")
         sandboxAsk.allow()
@@ -439,7 +510,7 @@ class ClaimsControllerMakeClaimTest {
         given(store.byRequest(anyString())).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
         given(store.nextClaimKey()).willReturn("c-101", "c-102")
-        given(store.openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString()))
+        given(store.openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), anyString()))
             .willReturn(ClaimOutcome.Done(claim()), ClaimOutcome.Done(claim(key = "c-102")))
         val controller = controller()
 
@@ -459,7 +530,7 @@ class ClaimsControllerMakeClaimTest {
         given(store.byRequest(anyString())).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
         given(store.nextClaimKey()).willReturn("c-101", "c-102")
-        given(store.openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString()))
+        given(store.openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), anyString()))
             .willReturn(ClaimOutcome.Done(claim()), ClaimOutcome.Done(claim(key = "c-102")))
         val controller = controller()
 
@@ -473,20 +544,59 @@ class ClaimsControllerMakeClaimTest {
     }
 
     @Test
-    fun `gives the next text for a request key conflict and keeps the old text for other refusals`() {
+    fun `passes the refusal code, message and next of the sandbox ask into a 502 body`() {
         given(storeProvider.getIfUnique()).willReturn(store)
         admit()
         given(store.byRequest("idempotency-key-1")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
         given(store.nextClaimKey()).willReturn("c-101")
-        sandboxAsk.refuse("REQUEST_KEY_CONFLICT", "The sandbox of this key has ended.")
+        sandboxAsk.refuse(
+            "sandbox-key-conflict",
+            "The sandbox of this key has ended.",
+            "Send the claim again with a new Idempotency-Key.",
+        )
 
         val response = controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
         val error = response.body as ErrorBody
-        assertThat(error.code).isEqualTo("REQUEST_KEY_CONFLICT")
+        assertThat(error.code).isEqualTo("sandbox-key-conflict")
+        assertThat(error.message).isEqualTo("The sandbox of this key has ended.")
         assertThat(error.next).isEqualTo("Send the claim again with a new Idempotency-Key.")
+    }
+
+    @Test
+    fun `answers 409 request-id-reused and starts no sandbox when another holder sends the same key`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        given(store.storedOutcome("idempotency-key-1", 11, Role.WORKER, "test-user"))
+            .willThrow(ClaimRequestIdReused("stored for another holder"))
+
+        val response = controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("request-id-reused")
+        assertThat(sandboxAsk.asks).isEmpty()
+        assertThat(sandboxAsk.sandboxes).isEmpty()
+    }
+
+    @Test
+    fun `answers 409 leaf-already-claimed and returns no claim or sandbox to another holder on the same leaf and role`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        val otherClaim = claim().copy(holder = "other-holder")
+        given(store.byRequest("idempotency-key-2")).willReturn(null)
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(listOf(otherClaim))
+
+        val response = controller().makeClaim("Bearer t", validBody, "idempotency-key-2")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-already-claimed")
+        assertThat(error.next).contains("To try this leaf again after the claim ends, send a new Idempotency-Key")
+        assertThat(response.body.toString()).doesNotContain("c-101").doesNotContain("sbx-1")
+        assertThat(sandboxAsk.asks).isEmpty()
     }
 
     @Test
@@ -502,7 +612,7 @@ class ClaimsControllerMakeClaimTest {
         given(store.list(ClaimFilter(open = true, leaf = 1))).willReturn(emptyList())
         given(store.list(ClaimFilter(open = true, leaf = 2))).willReturn(emptyList())
         given(store.nextClaimKey()).willReturn("c-101")
-        given(store.openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString()))
+        given(store.openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), anyString()))
             .willAnswer { ClaimOutcome.Done(claim()) }
         val entered = CountDownLatch(2)
         val release = CountDownLatch(1)
@@ -552,17 +662,19 @@ class ClaimsControllerMakeClaimTest {
                 return SandboxAskResult.Done("sbx-1")
             }
         }
-        given(store.storedOutcome("key-a", 11, Role.WORKER, null)).willReturn(null)
-        given(store.storedOutcome("key-b", 11, Role.WORKER, null)).willReturn(null)
+        given(store.storedOutcome("key-a", 11, Role.WORKER, "test-user")).willReturn(null)
+        given(store.storedOutcome("key-b", 11, Role.WORKER, "test-user")).willReturn(null)
         given(store.byRequest("key-a")).willReturn(null)
         given(store.byRequest("key-b")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willAnswer { opened.toList() }
         given(store.nextClaimKey()).willAnswer { "c-101" }
-        given(store.openWithKey(11, "sbx-1", Role.WORKER, "key-a", "c-101")).willAnswer {
+        given(store.openWithKey(11, "sbx-1", Role.WORKER, "key-a", "c-101", "test-user")).willAnswer {
             opened.add(claim)
             ClaimOutcome.Done(claim)
         }
-        given(store.open(11, "sbx-1", Role.WORKER, "key-b")).willAnswer { ClaimOutcome.Done(opened.first()) }
+        given(store.open(11, "sbx-1", Role.WORKER, "key-b", "test-user")).willAnswer {
+            ClaimOutcome.Done(opened.first())
+        }
         val controller = controller(sandboxAsk = blockingAsk)
         val statuses = CopyOnWriteArrayList<HttpStatusCode>()
         val first = Thread { statuses.add(controller.makeClaim("Bearer t", validBody, "key-a").statusCode) }
@@ -603,13 +715,13 @@ class ClaimsControllerMakeClaimTest {
                 return SandboxAskResult.Done("sbx-1")
             }
         }
-        given(store.storedOutcome("key-same", 11, Role.WORKER, null)).willAnswer {
+        given(store.storedOutcome("key-same", 11, Role.WORKER, "test-user")).willAnswer {
             if (opened.isEmpty()) null else ClaimOutcome.Done(opened.first())
         }
         given(store.byRequest("key-same")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willAnswer { opened.toList() }
         given(store.nextClaimKey()).willAnswer { "c-101" }
-        given(store.openWithKey(11, "sbx-1", Role.WORKER, "key-same", "c-101")).willAnswer {
+        given(store.openWithKey(11, "sbx-1", Role.WORKER, "key-same", "c-101", "test-user")).willAnswer {
             opened.add(claim)
             ClaimOutcome.Done(claim)
         }
@@ -708,6 +820,7 @@ class ClaimsControllerMakeClaimTest {
             startedAt = Instant.parse("2026-01-01T00:00:00Z"),
             endedAt = null,
             endReason = null,
+            holder = "test-user",
         )
 
     private fun admit() {

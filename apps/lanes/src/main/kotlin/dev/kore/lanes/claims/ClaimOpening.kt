@@ -16,19 +16,23 @@ fun openClaim(
     sandbox: String,
     role: Role,
     requestId: String,
+    holder: String,
     product: String? = null,
 ): ClaimOpening {
     val existingClaimForKey = store.byRequest(requestId)
     if (existingClaimForKey != null &&
-        (existingClaimForKey.leaf != leaf || existingClaimForKey.sandbox != sandbox || existingClaimForKey.role != role)
+        (existingClaimForKey.leaf != leaf ||
+            existingClaimForKey.sandbox != sandbox ||
+            existingClaimForKey.role != role ||
+            existingClaimForKey.holder != holder)
     ) {
         return ClaimOpening.Refused(HttpStatus.CONFLICT, requestIdReused())
     }
 
     val existingClaimForLeafSandbox = store.list(ClaimFilter(open = true, leaf = leaf))
-        .firstOrNull { it.sandbox == sandbox && it.role == role }
+        .firstOrNull { it.sandbox == sandbox && it.role == role && it.holder == holder }
 
-    return when (val outcome = store.open(leaf, sandbox, role, requestId, product)) {
+    return when (val outcome = store.open(leaf, sandbox, role, requestId, holder, product)) {
         is ClaimOutcome.Done -> {
             val statusCode =
                 if (existingClaimForKey != null || existingClaimForLeafSandbox != null) HttpStatus.OK else HttpStatus.CREATED
