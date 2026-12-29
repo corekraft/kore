@@ -59,6 +59,9 @@ class QueuesController(
             is SetQueueOutcome.ForeignLeaf ->
                 ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
                     .body(foreignLeaf(product, outcome.leaf, outcome.leafProduct))
+            is SetQueueOutcome.LeafUnreadable ->
+                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(unreadableLeaf(outcome.leaf, outcome.code, outcome.message))
         }
     }
 
@@ -84,6 +87,18 @@ class QueuesController(
         message = "Leaf $leaf has the label `product-$leafProduct`, so it belongs to product `$leafProduct`, not to `$product`. Lanes stored no order.",
         next = "Remove leaf $leaf from this order, or send the order to the queue of `$leafProduct`.",
     )
+
+    private fun unreadableLeaf(leaf: Int, code: String, message: String) = ErrorBody(
+        code = code,
+        message = "Lanes could not read the product label of leaf $leaf, so it stored no order. $message",
+        next = nextStepOf(code),
+    )
+
+    private fun nextStepOf(code: String): String =
+        when (code) {
+            "credential-absent" -> "Set the credential lanes-github, restart the service, then send the order again."
+            else -> "Read the issue on GitHub until Lanes reads its product label, then send the order again."
+        }
 
     private fun staleVersion(product: String, sent: Long, current: Long) = ErrorBody(
         code = "version-stale",

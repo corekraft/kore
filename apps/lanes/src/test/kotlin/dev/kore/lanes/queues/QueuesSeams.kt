@@ -17,6 +17,6 @@ class QueueLeafProductsSeam {
     @Bean
     @Primary
     fun queueLeafProducts(): LeafProducts = LeafProducts { leaf ->
-        if (leaf == 21) "beta" else null
+        if (leaf == 21) LeafProduct.Labelled("beta") else LeafProduct.NoLabel
     }
 }

@@ -17,6 +17,8 @@ sealed class SetQueueOutcome {
     data class StaleVersion(val current: Long) : SetQueueOutcome()
 
     data class ForeignLeaf(val leaf: Int, val leafProduct: String) : SetQueueOutcome()
+
+    data class LeafUnreadable(val leaf: Int, val code: String, val message: String) : SetQueueOutcome()
 }
 
 class QueueBoard(
@@ -30,15 +32,19 @@ class QueueBoard(
         if (stored != null) {
             val sameCall = stored.product == product && stored.leaves == leaves && stored.reason == reason &&
                 stored.version == version
-            return if (sameCall) SetQueueOutcome.Repeated(currentQueue(entries, product)) else SetQueueOutcome.KeyReused
+            return if (sameCall) SetQueueOutcome.Repeated(ProductQueue(product, stored.leaves)) else SetQueueOutcome.KeyReused
         }
         val current = entries.count { it.product == product && it.changed }.toLong()
         if (version != current) return SetQueueOutcome.StaleVersion(current)
-        val foreign = leaves.firstNotNullOfOrNull { leaf ->
-            val leafProduct = leafProducts.productOf(leaf)
-            if (leafProduct != null && leafProduct != product) leaf to leafProduct else null
+        for (leaf in leaves) {
+            when (val leafProduct = leafProducts.productOf(leaf)) {
+                is LeafProduct.Labelled ->
+                    if (leafProduct.product != product) return SetQueueOutcome.ForeignLeaf(leaf, leafProduct.product)
+                is LeafProduct.Unreadable ->
+                    return SetQueueOutcome.LeafUnreadable(leaf, leafProduct.code, leafProduct.message)
+                LeafProduct.NoLabel -> Unit
+            }
         }
-        if (foreign != null) return SetQueueOutcome.ForeignLeaf(foreign.first, foreign.second)
         val last = entries.lastOrNull { it.product == product && it.changed }
         if (last != null && last.leaves == leaves && last.reason == reason) {
             store.append(QueueEntry(product, leaves, reason, key, version, changed = false))

@@ -1,0 +1,42 @@
+---
+status: accepted
+scope: domain
+summary: The queue orders of Lanes, their retry keys and their versions live in memory. The flag lanes-weights stays off until a durable queue store holds them.
+date: 2026-12-29
+last-verified: 2026-12-29
+---
+
+# The queue orders, their retry keys and their versions live in memory until a durable queue store holds them
+
+Source: [Lanes charter](../CHARTER.md#what-it-offers)
+
+## Context
+
+An envoy orders the queue of its product with a key and the version that the
+order starts from. The order, its key and its version sit in the queue store of
+Lanes. The wired queue store is in memory, so a restart drops them. A late
+order from before a restart can then arrive with version 0 and replace a newer
+order.
+
+## Decision
+
+- The queue orders, their retry keys and their versions live in memory. They
+  last only until a restart of Lanes.
+- The flag lanes-weights stays off in every environment until a durable queue
+  store holds the queue orders, their retry keys and their versions.
+- This record is the limit that the activation criteria of lanes-weights name.
+
+## Reason
+
+- A durable queue store is a separate change. This step ships the envoy order
+  with its contract, its refusals and its tests.
+- Keeping the flag off prevents a caller from relying on an order that a
+  restart drops, until the durable store removes the limit.
+
+## Consequences
+
+- Until a durable queue store holds them, a restart drops the queue orders,
+  their retry keys and their versions. A late order from before the restart can
+  start again at version 0.
+- The contract and the refusal of a reused key say that keys and versions last
+  only until a restart.
