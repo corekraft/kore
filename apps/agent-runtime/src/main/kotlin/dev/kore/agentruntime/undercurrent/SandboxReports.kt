@@ -128,6 +128,7 @@ class SandboxReports(
     private fun deliver(sandbox: String) {
         val report = synchronized(this) {
             val track = tracks[sandbox] ?: return
+            if (!flags.isOn(SANDBOX_REPORTS, track.suborg)) return
             if (track.accepted || track.inFlight || track.failed) return
             track.inFlight = true
             track.wanted

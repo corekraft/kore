@@ -171,6 +171,17 @@ class SandboxReportsTest {
     }
 
     @Test
+    fun `sends nothing when the flag goes off after a report is queued`() {
+        val sender = reports(runs = Executor { queued += it })
+        sender.observe(observed(ReportState.WORKING))
+
+        flagOn = false
+        queued.removeFirst().run()
+
+        assertTrue(route.sent.isEmpty())
+    }
+
+    @Test
     fun `a slow report does not delay the start that it reports`() {
         val sender = reports(runs = Executor { queued += it })
         sender.observe(observed(ReportState.WORKING))
