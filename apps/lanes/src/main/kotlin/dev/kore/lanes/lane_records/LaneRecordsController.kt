@@ -64,18 +64,23 @@ class LaneRecordsController(
 
         return try {
             if (body.isNullOrBlank()) {
-                ResponseEntity.ok(store.read(product))
-            } else {
-                val key = parseIdempotencyKey(idempotencyKey)
-                val request = parseUpdateRequest(body)
-                validateUpdateRequest(request)
-                when (val outcome = store.update(product, request.brief, request.state, request.version, key)) {
-                    is LaneRecordOutcome.Updated -> ResponseEntity.ok(outcome.record)
-                    is LaneRecordOutcome.Repeated -> ResponseEntity.ok(outcome.record)
-                    is LaneRecordOutcome.StaleVersion -> ResponseEntity.status(HttpStatus.CONFLICT)
-                        .body(staleVersion(product, request.version, outcome.current))
-                    LaneRecordOutcome.KeyReused -> ResponseEntity.badRequest().body(keyReused())
-                }
+                throw InvalidUpdateRequest(
+                    ErrorBody(
+                        code = "bad-request",
+                        message = "The body is empty or missing. Send brief or state with the field version.",
+                        next = "Send a JSON object with brief or state and the field version.",
+                    )
+                )
+            }
+            val key = parseIdempotencyKey(idempotencyKey)
+            val request = parseUpdateRequest(body)
+            validateUpdateRequest(request)
+            when (val outcome = store.update(product, request.brief, request.state, request.version, key)) {
+                is LaneRecordOutcome.Updated -> ResponseEntity.ok(outcome.record)
+                is LaneRecordOutcome.Repeated -> ResponseEntity.ok(outcome.record)
+                is LaneRecordOutcome.StaleVersion -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(staleVersion(product, request.version, outcome.current))
+                LaneRecordOutcome.KeyReused -> ResponseEntity.badRequest().body(keyReused())
             }
         } catch (e: InvalidUpdateRequest) {
             val status = if (e.error.code == "text-too-large") HttpStatus.PAYLOAD_TOO_LARGE else HttpStatus.BAD_REQUEST
@@ -243,7 +248,7 @@ class LaneRecordsController(
                 ErrorBody(
                     code = "bad-request",
                     message = "The brief is not a string. Send a JSON object with the fields brief and state.",
-                    next = "Send the request again with a JSON object.",
+                    next = "Send brief as a JSON string, or omit the field.",
                 )
             )
         }}
@@ -252,7 +257,7 @@ class LaneRecordsController(
                 ErrorBody(
                     code = "bad-request",
                     message = "The state is not a string. Send a JSON object with the fields brief and state.",
-                    next = "Send the request again with a JSON object.",
+                    next = "Send state as a JSON string, or omit the field.",
                 )
             )
         }}

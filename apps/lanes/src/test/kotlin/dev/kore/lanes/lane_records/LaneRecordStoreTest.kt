@@ -157,7 +157,7 @@ class LaneRecordStoreTest {
     }
 
     @Test
-    fun `answers a late repeat of a stored key as repeated while a newer brief stands, and writes nothing`() {
+    fun `answers a late repeat of a stored key as repeated with the record of its own call while a newer brief stands, and writes nothing`() {
         val store = storeOn()
         val product = "retry-late-key"
 
@@ -167,6 +167,9 @@ class LaneRecordStoreTest {
         val record = store.read(product)
 
         assertThat(lateRepeat).isInstanceOf(LaneRecordOutcome.Repeated::class.java)
+        val answered = lateRepeat as LaneRecordOutcome.Repeated
+        assertThat(answered.record?.brief).isEqualTo("old brief")
+        assertThat(answered.record?.version).isEqualTo(1)
         assertThat(record?.brief).isEqualTo("newer brief")
         assertThat(record?.version).isEqualTo(2)
     }

@@ -47,13 +47,13 @@ class LaneRecordStore(private val jdbc: JdbcTemplate, private val flags: FlagSou
         completedKeys[key]?.let { stored ->
             val sameCall = stored.product == product && stored.brief == brief && stored.state == state &&
                 stored.version == version
-            return if (sameCall) LaneRecordOutcome.Repeated(readLocked(product)) else LaneRecordOutcome.KeyReused
+            return if (sameCall) LaneRecordOutcome.Repeated(stored.record) else LaneRecordOutcome.KeyReused
         }
         if (brief == null && state == null) {
             val current = currentVersion(product)
             if (version != current) return LaneRecordOutcome.StaleVersion(current)
             val record = readLocked(product)
-            completedKeys[key] = CompletedUpdate(product, brief, state, version)
+            completedKeys[key] = CompletedUpdate(product, brief, state, version, record)
             return LaneRecordOutcome.Updated(record)
         }
         val updated = jdbc.query(
@@ -67,7 +67,7 @@ class LaneRecordStore(private val jdbc: JdbcTemplate, private val flags: FlagSou
             version,
         ).singleOrNull()
         if (updated == null) return LaneRecordOutcome.StaleVersion(currentVersion(product))
-        completedKeys[key] = CompletedUpdate(product, brief, state, version)
+        completedKeys[key] = CompletedUpdate(product, brief, state, version, updated)
         return LaneRecordOutcome.Updated(updated)
     }
 
@@ -103,6 +103,7 @@ class LaneRecordStore(private val jdbc: JdbcTemplate, private val flags: FlagSou
         val brief: String?,
         val state: String?,
         val version: Long,
+        val record: LaneRecord?,
     )
 
     private companion object {

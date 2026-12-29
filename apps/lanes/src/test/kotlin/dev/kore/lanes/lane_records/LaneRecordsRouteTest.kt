@@ -200,17 +200,68 @@ class LaneRecordsRouteTest {
     }
 
     @Test
-    fun `accepts an empty body for a write and returns the existing record`() {
+    fun `refuses an empty or missing body for a write and keeps the existing record`() {
         val body = """{"brief":"Initial","version":0}"""
         call("PUT", "/lanes/route-empty-write/record", writeToken, body)
 
         val emptyWrite = call("PUT", "/lanes/route-empty-write/record", writeToken, "")
         val nullWrite = call("PUT", "/lanes/route-empty-write/record", writeToken, null)
+        val read = call("GET", "/lanes/route-empty-write/record", readToken, null)
 
-        assertThat(emptyWrite.statusCode()).isEqualTo(200)
-        assertThat(emptyWrite.body()).contains("\"brief\":\"Initial\"")
-        assertThat(nullWrite.statusCode()).isEqualTo(200)
-        assertThat(nullWrite.body()).contains("\"brief\":\"Initial\"")
+        assertThat(emptyWrite.statusCode()).isEqualTo(400)
+        assertThat(emptyWrite.body()).contains("\"code\":\"bad-request\"", "empty or missing", "brief or state with the field version")
+        assertThat(nullWrite.statusCode()).isEqualTo(400)
+        assertThat(nullWrite.body()).contains("\"code\":\"bad-request\"", "empty or missing", "brief or state with the field version")
+        assertThat(read.body()).contains("\"brief\":\"Initial\"", "\"version\":1")
+    }
+
+    @Test
+    fun `refuses a reused Idempotency-Key with other content and keeps the record`() {
+        val key = UUID.randomUUID().toString()
+        call("PUT", "/lanes/route-key-reused-content/record", writeToken, """{"brief":"First brief","version":0}""", key)
+
+        val reused = call(
+            "PUT",
+            "/lanes/route-key-reused-content/record",
+            writeToken,
+            """{"brief":"Other brief","version":1}""",
+            key,
+        )
+        val read = call("GET", "/lanes/route-key-reused-content/record", readToken, null)
+
+        assertThat(reused.statusCode()).isEqualTo(400)
+        assertThat(reused.body()).contains("\"code\":\"bad-request\"", "key reused")
+        assertThat(read.body()).contains("\"brief\":\"First brief\"", "\"version\":1")
+    }
+
+    @Test
+    fun `refuses a write with no Idempotency-Key header and keeps the record`() {
+        call("PUT", "/lanes/route-missing-key/record", writeToken, """{"brief":"Initial","version":0}""")
+
+        val noKey = call("PUT", "/lanes/route-missing-key/record", writeToken, """{"brief":"Other","version":1}""", null)
+        val read = call("GET", "/lanes/route-missing-key/record", readToken, null)
+
+        assertThat(noKey.statusCode()).isEqualTo(400)
+        assertThat(noKey.body()).contains("\"code\":\"bad-request\"", "no Idempotency-Key header")
+        assertThat(read.body()).contains("\"brief\":\"Initial\"", "\"version\":1")
+    }
+
+    @Test
+    fun `refuses a write with an Idempotency-Key longer than 64 characters and keeps the record`() {
+        call("PUT", "/lanes/route-long-key/record", writeToken, """{"brief":"Initial","version":0}""")
+
+        val longKey = call(
+            "PUT",
+            "/lanes/route-long-key/record",
+            writeToken,
+            """{"brief":"Other","version":1}""",
+            "k".repeat(65),
+        )
+        val read = call("GET", "/lanes/route-long-key/record", readToken, null)
+
+        assertThat(longKey.statusCode()).isEqualTo(400)
+        assertThat(longKey.body()).contains("\"code\":\"bad-request\"", "longer than 64 characters")
+        assertThat(read.body()).contains("\"brief\":\"Initial\"", "\"version\":1")
     }
 
     @Test
@@ -251,7 +302,11 @@ class LaneRecordsRouteTest {
         val numberBrief = call("PUT", "/lanes/route-number-brief/record", writeToken, """{"brief":123}""")
 
         assertThat(numberBrief.statusCode()).isEqualTo(400)
-        assertThat(numberBrief.body()).contains("\"code\":\"bad-request\"", "not a string")
+        assertThat(numberBrief.body()).contains(
+            "\"code\":\"bad-request\"",
+            "not a string",
+            "Send brief as a JSON string, or omit the field.",
+        )
         val read = call("GET", "/lanes/route-number-brief/record", readToken, null)
         assertThat(read.statusCode()).isEqualTo(404)
         assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
@@ -262,7 +317,11 @@ class LaneRecordsRouteTest {
         val objectState = call("PUT", "/lanes/route-object-state/record", writeToken, """{"state":{"nested":"object"}}""")
 
         assertThat(objectState.statusCode()).isEqualTo(400)
-        assertThat(objectState.body()).contains("\"code\":\"bad-request\"", "not a string")
+        assertThat(objectState.body()).contains(
+            "\"code\":\"bad-request\"",
+            "not a string",
+            "Send state as a JSON string, or omit the field.",
+        )
         val read = call("GET", "/lanes/route-object-state/record", readToken, null)
         assertThat(read.statusCode()).isEqualTo(404)
         assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
