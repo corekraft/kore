@@ -56,6 +56,7 @@
     {
       "environment-records-stage": false,
       "agent-runtime-images": false,
+      "credential-provider": false,
       "secret-reference-kind": false,
       "egress-credential-provider": false,
       "render-skips-flag-off": false,
@@ -66,6 +67,7 @@
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
+      "secrets-api-test-client": false,
       "flag-service-gateway-route": false,
       "grants-service": false,
       "acme-dns01": true,

@@ -277,4 +277,4 @@ export {
   completeEntries,
   snapshotOf,
   tarOf,
-} from "./backup-openbao-snapshot.fixtures.js";
+} from "../cluster/backup-openbao-snapshot.fixtures.js";

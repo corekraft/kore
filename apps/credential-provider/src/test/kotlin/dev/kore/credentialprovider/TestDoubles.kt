@@ -25,7 +25,7 @@ internal fun identity(
     state = state,
 )
 
-internal fun freshSecret(): String = "value-${UUID.randomUUID()}"
+internal fun freshSecret(): String = "made-up-${UUID.randomUUID()}"
 
 internal class FakeGrants(vararg identities: Pair<String, WorkerIdentity>) : WorkerGrants {
     val identities = mutableMapOf(*identities)
