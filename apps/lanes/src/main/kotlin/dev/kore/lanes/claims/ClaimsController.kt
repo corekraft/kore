@@ -3,6 +3,9 @@ package dev.kore.lanes.claims
 import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
+import dev.kore.lanes.github.GitHubPort
+import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.IssueView
 import dev.kore.lanes.redaction.refusal
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
@@ -10,10 +13,12 @@ import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
@@ -24,8 +29,101 @@ class ClaimsController(
     private val storeProvider: ObjectProvider<ClaimStore>,
     private val gate: BearerGate,
     private val flags: FlagSource,
+    private val github: GitHubPort,
 ) {
     private val mapper = JsonMapper.builder().build()
+
+    @GetMapping("/claims/{key}")
+    fun getClaim(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @PathVariable key: String,
+    ): ResponseEntity<*> {
+        if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+
+        val verdict = gate.check(authorization, READ_SCOPE)
+        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+
+        val store = storeProvider.getIfUnique() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(noDurableStore())
+
+        val claim = store.byKey(key) ?: return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .body(claimNotFound())
+
+        return ResponseEntity.ok(claim)
+    }
+
+    @GetMapping("/claims")
+    fun listClaims(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestParam(required = false, name = "open") openParam: String?,
+        @RequestParam(required = false, name = "leaf") leafParam: String?,
+        @RequestParam(required = false) product: String?,
+    ): ResponseEntity<*> {
+        if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+
+        val verdict = gate.check(authorization, READ_SCOPE)
+        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+
+        val store = storeProvider.getIfUnique() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(noDurableStore())
+
+        val open = when (openParam) {
+            null -> null
+            "true" -> true
+            "false" -> false
+            else -> return ResponseEntity.badRequest().body(invalidOpenParameter())
+        }
+
+        val leaf = try {
+            leafParam?.toInt()
+        } catch (e: NumberFormatException) {
+            return ResponseEntity.badRequest().body(invalidLeafParameter())
+        }
+
+        val filter = ClaimFilter(open = open, leaf = leaf)
+        var claims = store.list(filter)
+
+        if (product != null) {
+            val filtered = mutableListOf<Claim>()
+            val leafCache = mutableMapOf<Int, GitHubResult<IssueView>>()
+            for (claim in claims) {
+                val issueResult = leafCache.getOrPut(claim.leaf) { github.issue(claim.leaf) }
+                when (issueResult) {
+                    is GitHubResult.Done -> {
+                        if (issueResult.value.labels.any { it == "product-$product" }) {
+                            filtered.add(claim)
+                        }
+                    }
+                    is GitHubResult.Refused -> {
+                        if (issueResult.code != "issue-not-found") {
+                            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(
+                                ErrorBody(
+                                    code = issueResult.code,
+                                    message = issueResult.message,
+                                    next = nextStepOf(issueResult.code),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+            claims = filtered
+        }
+
+        val sorted = if (leaf != null) claims.reversed() else claims
+
+        return ResponseEntity.ok(mapOf("claims" to sorted))
+    }
+
+    private fun nextStepOf(code: String): String =
+        when (code) {
+            "credential-absent" -> "Set the credential lanes-github, restart the service, then call this route again."
+            "github-unavailable" -> "GitHub did not answer the request. Retry this route later."
+            "not-enabled" -> "The flag lanes-claims is off. Turn it on through `harness flag activate` after its proof is recorded, then call this route again."
+            "too-many-blockers" -> "Shorten the blocker list of the issue on GitHub, then call this route again."
+            else -> "Read the issues on GitHub until Lanes reads them, then call this route again."
+        }
+
     @PostMapping("/claims")
     fun makeClaim(
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
@@ -182,6 +280,18 @@ class ClaimsController(
         next = "Check the claim key and try again.",
     )
 
+    private fun invalidLeafParameter() = ErrorBody(
+        code = "bad-request",
+        message = "Leaf must be an integer",
+        next = "Send the leaf query parameter as an integer.",
+    )
+
+    private fun invalidOpenParameter() = ErrorBody(
+        code = "bad-request",
+        message = "Open must be true or false",
+        next = "Send the open query parameter as true or false.",
+    )
+
     private fun claimAlreadyEnded() = ErrorBody(
         code = "claim-already-ended",
         message = "This claim already ended",
@@ -233,6 +343,7 @@ class ClaimsController(
 
     companion object {
         const val FLAG = "lanes-claims"
+        const val READ_SCOPE = "read"
         const val MAKE_CLAIM_SCOPE = "make-claim"
         const val IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
     }

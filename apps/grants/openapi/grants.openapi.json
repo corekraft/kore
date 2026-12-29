@@ -51,6 +51,14 @@
               }
             }
           },
+          "503": {
+            "description": "Grants could not read the key set of the realm, so it cannot check the token. Send the call again.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
           "403": {
             "description": "The caller may not request this grant.",
             "content": {
@@ -119,6 +127,14 @@
               }
             }
           },
+          "503": {
+            "description": "Grants could not read the key set of the realm, so it cannot check the token. Send the call again.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
           "403": {
             "description": "The caller may not list these grant requests.",
             "content": {
@@ -160,6 +176,14 @@
           },
           "401": {
             "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "503": {
+            "description": "Grants could not read the key set of the realm, so it cannot check the token. Send the call again.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -215,6 +239,14 @@
           },
           "401": {
             "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "503": {
+            "description": "Grants could not read the key set of the realm, so it cannot check the token. Send the call again.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -285,6 +317,14 @@
           },
           "401": {
             "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "503": {
+            "description": "Grants could not read the key set of the realm, so it cannot check the token. Send the call again.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -371,6 +411,14 @@
               }
             }
           },
+          "503": {
+            "description": "Grants could not read the key set of the realm, so it cannot check the token. Send the call again.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
           "403": {
             "description": "The caller may not list these grants.",
             "content": {
@@ -420,6 +468,14 @@
           },
           "401": {
             "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "503": {
+            "description": "Grants could not read the key set of the realm, so it cannot check the token. Send the call again.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -513,6 +569,14 @@
               }
             }
           },
+          "503": {
+            "description": "Grants could not read the key set of the realm, so it cannot check the token. Send the call again.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
           "403": {
             "description": "The caller may not set this approval policy.",
             "content": {
@@ -574,6 +638,14 @@
           },
           "401": {
             "description": "The call has no valid bearer token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "503": {
+            "description": "Grants could not read the key set of the realm, so it cannot check the token. Send the call again.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
