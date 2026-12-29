@@ -378,6 +378,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/openba
 description = "Run the suborg API token store against a scratch OpenBao of the pinned image in Docker, with made-up values: the subkeys read returns the key names of a token and no value, the request key is written in the same check-and-set write as the value, and the real server refuses a write at a stale version. Starts and stops its own container by id. Needs Docker"
 run = "KORE_CHECK_SUBORG_TOKEN_OPENBAO=1 npm --prefix tools/kore run test:integration -- integration/secrets/suborg-api-token-openbao.docker.spec.ts"
 
+[tasks.test-integration-dump-signing-openbao]
+description = "Run the dump signing key against a scratch OpenBao of the pinned image in Docker, with the stack's real policy and made-up values: the job identity signs a prehashed SHA-256 digest and the public key verifies it, the store refuses another identity, the store refuses an export of the private key, and the job identity refuses a rotation and a deletion. Starts and stops its own container by id. Needs Docker and openssl"
+run = "KORE_CHECK_DUMP_SIGNING_OPENBAO=1 npm --prefix tools/kore run test:integration -- integration/secrets/dump-signing-openbao.docker.spec.ts"
+
 [tasks.test-integration-openbao-catalog]
 description = "Run the integration spec of the OpenBao catalog declaration: the component declares its layers filtered by valuesFlags, and the nonprod server config is gated by the openbao flag. Reads the catalog, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-catalog-declaration.spec.ts"
