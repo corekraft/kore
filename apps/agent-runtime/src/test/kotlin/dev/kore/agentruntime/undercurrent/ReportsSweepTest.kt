@@ -276,6 +276,9 @@ class ReportsSweepTest {
             assertEquals(RelayFailed::class.java.name, warning.throwableProxy?.className)
             val other = route.sent.single { it.sandbox == "sbx-2" }
             assertEquals(ReportState.WORKING, other.state)
+            val first = route.sent.single { it.sandbox == "sbx-1" }
+            assertEquals(ReportState.WORKING, first.state)
+            assertEquals("https://github.com/corekraft/kore/issues/1234", first.workLink)
         } finally {
             logger.detachAppender(appender)
         }

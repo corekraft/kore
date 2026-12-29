@@ -81,7 +81,7 @@ class ExpirySweeper(
                 record.spec.id,
                 failed,
             )
-            null
+            work.storedStatus(record.spec.id)
         }
     }
 
