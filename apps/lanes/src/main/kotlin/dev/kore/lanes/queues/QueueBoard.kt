@@ -1,0 +1,71 @@
+package dev.kore.lanes.queues
+
+data class ProductQueue(
+    val product: String,
+    val leaves: List<Int>,
+    val version: Long,
+)
+
+sealed class SetQueueOutcome {
+    data class Written(val queue: ProductQueue) : SetQueueOutcome()
+
+    data class Unchanged(val queue: ProductQueue) : SetQueueOutcome()
+
+    data class Repeated(val queue: ProductQueue) : SetQueueOutcome()
+
+    object KeyReused : SetQueueOutcome()
+
+    data class StaleVersion(val current: Long) : SetQueueOutcome()
+
+    data class ForeignLeaf(val leaf: Int, val leafProduct: String) : SetQueueOutcome()
+
+    data class LeafUnreadable(val leaf: Int, val code: String, val message: String) : SetQueueOutcome()
+}
+
+class QueueBoard(
+    private val store: QueueStore,
+    private val leafProducts: LeafProducts,
+) {
+    @Synchronized
+    fun orderQueue(key: String, product: String, leaves: List<Int>, reason: String, version: Long): SetQueueOutcome {
+        val entries = store.entries()
+        val stored = entries.firstOrNull { it.key == key }
+        if (stored != null) {
+            val sameCall = stored.product == product && stored.leaves == leaves && stored.reason == reason &&
+                stored.version == version
+            return if (sameCall) {
+                val resultVersion = if (stored.changed) (stored.version ?: 0L) + 1 else (stored.version ?: 0L)
+                SetQueueOutcome.Repeated(ProductQueue(product, stored.leaves, resultVersion))
+            } else {
+                SetQueueOutcome.KeyReused
+            }
+        }
+        val current = entries.count { it.product == product && it.changed }.toLong()
+        if (version != current) return SetQueueOutcome.StaleVersion(current)
+        for (leaf in leaves) {
+            when (val leafProduct = leafProducts.productOf(leaf)) {
+                is LeafProduct.Labelled ->
+                    if (leafProduct.product != product) return SetQueueOutcome.ForeignLeaf(leaf, leafProduct.product)
+                is LeafProduct.Unreadable ->
+                    return SetQueueOutcome.LeafUnreadable(leaf, leafProduct.code, leafProduct.message)
+                LeafProduct.NoLabel -> Unit
+            }
+        }
+        val last = entries.lastOrNull { it.product == product && it.changed }
+        if (last != null && last.leaves == leaves && last.reason == reason) {
+            store.append(QueueEntry(product, leaves, reason, key, version, changed = false))
+            return SetQueueOutcome.Unchanged(ProductQueue(product, leaves, version))
+        }
+        store.append(QueueEntry(product, leaves, reason, key, version))
+        return SetQueueOutcome.Written(ProductQueue(product, leaves, version + 1))
+    }
+
+    @Synchronized
+    fun readQueue(product: String): ProductQueue = currentQueue(store.entries(), product)
+
+    private fun currentQueue(entries: List<QueueEntry>, product: String): ProductQueue {
+        val changed = entries.filter { it.product == product && it.changed }
+        val last = changed.lastOrNull()
+        return ProductQueue(product, last?.leaves ?: emptyList(), changed.size.toLong())
+    }
+}

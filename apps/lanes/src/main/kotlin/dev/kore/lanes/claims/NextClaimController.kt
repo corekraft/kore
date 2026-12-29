@@ -61,11 +61,11 @@ class NextClaimController(
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(claimsFlagOff())
         }
 
-        val store = storeProvider.getIfUnique() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-            .body(noDurableStore())
-
         val verdict = gate.check(authorization, MAKE_CLAIM_SCOPE)
         if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+
+        val store = storeProvider.getIfUnique() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(noDurableStore())
 
         val request = try {
             parseRequest(body)
@@ -116,7 +116,17 @@ class NextClaimController(
         val leaf = leafByProduct[request.product]
             ?: return ResponseEntity.status(HttpStatus.CONFLICT).body(notYourTurn(request.product, null))
         val requestId = "next-claim-${UUID.randomUUID()}"
-        return answerOf(openClaim(store, leaf, request.sandbox, Role.WORKER, requestId))
+        val opening = openClaim(store, leaf, request.sandbox, Role.WORKER, requestId)
+        if (opening is ClaimOpening.Refused && opening.error?.code == "leaf-already-claimed") {
+            // Two calls of one sandbox choose the same leaf from the same order, so the one open claim per leaf
+            // constraint grants one claim and refuses the other with leaf-already-claimed. That stops two open
+            // worker claims of one sandbox: the losing call reads the open claim of its sandbox once more and
+            // answers 200 with it.
+            val openClaimOfSandbox = store.list(ClaimFilter(open = true))
+                .firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
+            if (openClaimOfSandbox != null) return ResponseEntity.ok(openClaimOfSandbox)
+        }
+        return answerOf(opening)
     }
 
     private sealed interface FirstLeaf {

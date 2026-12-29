@@ -7,6 +7,10 @@ import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueState
 import dev.kore.lanes.queues.FakeQueueOrder
+import dev.kore.lanes.queues.InMemoryQueueStore
+import dev.kore.lanes.queues.LeafProduct
+import dev.kore.lanes.queues.LeafProducts
+import dev.kore.lanes.queues.QueueBoard
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import dev.kore.lanes.weights.FakeLastGrantTimes
@@ -60,6 +64,77 @@ class NextClaimControllerTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
         assertThat(response.body).isEqualTo(claim)
+    }
+
+    @Test
+    fun `POST next-claim gives leaf 12 first when the product queue stores 12 then 11`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        val board = QueueBoard(
+            InMemoryQueueStore(),
+            LeafProducts { leaf ->
+                when (leaf) {
+                    11, 12 -> LeafProduct.Labelled("alpha")
+                    else -> LeafProduct.NoLabel
+                }
+            },
+        )
+        board.orderQueue("order-1", "alpha", listOf(12, 11), "lead order", 0)
+        val wiredController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                NextClaimConfiguration().queueOrder(board),
+                lastGrantTimes,
+                port,
+                gate,
+                flagOn,
+            )
+        wire()
+        val claim = claim(key = "c-12", leaf = 12)
+        openAnswers(claim)
+
+        val response = wiredController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(response.body).isEqualTo(claim)
+    }
+
+    @Test
+    fun `answers 200 with the open claim of its sandbox when two calls race and the one open claim per leaf constraint refuses the second`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(12))
+        wire()
+        val winner = claim(key = "c-1", leaf = 12)
+        given(store.list(ClaimFilter(open = true)))
+            .willReturn(emptyList())
+            .willReturn(listOf(winner))
+        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString()))
+            .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+
+        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).isEqualTo(winner)
+    }
+
+    @Test
+    fun `checks the bearer gate before it answers no-durable-store`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        given(storeProvider.getIfUnique()).willReturn(null)
+        val error = ErrorBody(code = "forbidden", message = "m", next = "n")
+        given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
+
+        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(response.body).isEqualTo(error)
     }
 
     @Test
