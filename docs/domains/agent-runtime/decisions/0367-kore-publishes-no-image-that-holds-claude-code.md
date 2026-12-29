@@ -2,7 +2,7 @@
 status: accepted
 summary: Kore publishes no image that holds Claude Code, and the workflow of the agent-writer image refuses such an image before its push.
 date: 2026-12-23
-last-verified: 2026-12-23
+last-verified: 2026-12-29
 ---
 
 # ADR 0367: Kore publishes no image that holds Claude Code
@@ -11,9 +11,9 @@ Source: [`infra/plans/28-agent-runner-migration.md` § Stage 1](../../../../infr
 
 ## Context
 
-The image `ghcr.io/corekraft/agent-writer` is public and holds Claude Code.
-It also holds files that accept the prompts of Claude Code.
-The image of the agent sandbox in `apps/agent-runtime/image` uses it as its base.
+The image `ghcr.io/corekraft/agent-writer` was public and held Claude Code.
+It also held files that accept the prompts of Claude Code.
+The image of the agent sandbox in `apps/agent-runtime/image` used it as its base.
 A push of such an image gives a copy of Claude Code to each person who pulls it.
 
 ## Decision
@@ -27,8 +27,9 @@ owner-main ordered this on 2026-12-23, on the ticket [the agent-writer image hol
 
 ## Consequences
 
-- An image that Kore builds gives an agent sandbox no Claude Code.
-- How an agent sandbox gets Claude Code, when it needs it, is not decided.
+- The image of an agent sandbox holds no Claude Code. It starts from a pinned plain image.
+  [The image of an agent sandbox holds no Claude Code, and each sandbox gets the pinned release](0371-the-image-of-an-agent-sandbox-holds-no-claude-code-and-each-sandbox-gets-the-pinned-release.md)
+  gives each sandbox the pinned release.
+- `apps/agent-runtime/image/claude-release.json` names that release by its version and its sha256.
 - The check reads paths only. It does not find Claude Code under a different name.
-- The image of the agent sandbox stays on the old base until a later change moves its `FROM` line. No person pushes an image from that base.
 - This decision deletes no published image. The owner decides on that deletion.
