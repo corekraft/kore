@@ -1,6 +1,7 @@
 import type { Component, Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { envOption, helmEnv, withAbsoluteChart } from "./helm.js";
+import { helmValuesInput } from "./helm-values-input.js";
 import { desiredFingerprint, helmReleaseArgs } from "./fingerprint.js";
 import { helmRuntime } from "./reconcile.js";
 import type { WatchRuns } from "./substrate-watch.js";
@@ -23,6 +24,7 @@ export async function upgradeWithValues(
   const description = values.current
     ? desiredFingerprint(repository, component, runtime)
     : valuesDescription(values.text);
+  const input = helmValuesInput(repository, component);
   const run = (guarded: Runner) =>
     guarded.run(
       "helm",
@@ -37,6 +39,7 @@ export async function upgradeWithValues(
         capture: true,
         cwd: repository.root,
         ...envOption(helmEnv(repository, component)),
+        ...(input === undefined ? {} : { input }),
       },
     );
   if (watch === undefined) {
