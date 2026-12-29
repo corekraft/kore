@@ -8,6 +8,7 @@ import {
   manifestSource,
   withAbsoluteChart,
 } from "./helm.js";
+import { helmValuesInput } from "./helm-values-input.js";
 import { redactManifest } from "./render-redaction.js";
 import { platformRender } from "./render.js";
 import { composeSuborgDelivery } from "./suborg-delivery.js";
@@ -32,6 +33,7 @@ vi.mock("./helm.js", () => ({
   manifestSource: vi.fn(),
   withAbsoluteChart: vi.fn(),
 }));
+vi.mock("./helm-values-input.js", () => ({ helmValuesInput: vi.fn() }));
 vi.mock("./render-redaction.js", () => ({ redactManifest: vi.fn() }));
 vi.mock("./suborg-delivery.js", () => ({ composeSuborgDelivery: vi.fn() }));
 
@@ -58,6 +60,9 @@ beforeEach(() => {
     component.name,
     ...(stdin ? ["--values", "-"] : []),
   ]);
+  vi.mocked(helmValuesInput).mockImplementation(
+    (_repo, _component, extra) => extra,
+  );
   vi.mocked(withAbsoluteChart).mockImplementation((_repo, _component, args) => [
     ...args,
   ]);

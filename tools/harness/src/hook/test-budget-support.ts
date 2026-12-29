@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { CliDeps } from "../runtime/index.js";
+import type { CliDeps, RunOptions } from "../runtime/index.js";
 import type { BudgetReport } from "./test-budget-reporter.js";
 import type { HookContext, HookResult } from "./io.js";
 
@@ -42,6 +42,7 @@ export interface RerunAnswer {
 export interface World {
   files: Record<string, string>;
   rerun?: (args: readonly string[]) => RerunAnswer;
+  env?: Record<string, string | undefined>;
 }
 
 const OUTPUT_FLAG = "--outputFile=";
@@ -64,25 +65,27 @@ export function gitAnswer(args: readonly string[]) {
   return { code: 0, stderr: "", stdout: "" };
 }
 
-export function depsOf({ files, rerun }: World) {
+export function depsOf({ files, rerun, env }: World) {
   const out: string[] = [];
   const err: string[] = [];
-  const run = vi.fn(async (command: string, args: readonly string[]) => {
-    const output = args.find((arg) => arg.startsWith(OUTPUT_FLAG));
-    if (command !== "npx" || output === undefined || rerun === undefined) {
-      return gitAnswer(args);
-    }
-    const answer = rerun(args);
-    if (answer.json !== undefined) {
-      files[output.slice(OUTPUT_FLAG.length)] = answer.json;
-    }
-    return { code: answer.code, stderr: "", stdout: "" };
-  });
+  const run = vi.fn(
+    async (command: string, args: readonly string[], _options?: RunOptions) => {
+      const output = args.find((arg) => arg.startsWith(OUTPUT_FLAG));
+      if (command !== "npx" || output === undefined || rerun === undefined) {
+        return gitAnswer(args);
+      }
+      const answer = rerun(args);
+      if (answer.json !== undefined) {
+        files[output.slice(OUTPUT_FLAG.length)] = answer.json;
+      }
+      return { code: answer.code, stderr: "", stdout: "" };
+    },
+  );
   const deps: CliDeps = {
     runner: { run },
     clock: { now: vi.fn(notUsed), sleep: vi.fn(notUsed) },
     ids: { next: vi.fn(notUsed) },
-    env: {},
+    env: env ?? {},
     stdin: vi.fn(notUsed),
     root: vi.fn(async () => ROOT),
     fs: {
@@ -146,6 +149,7 @@ export async function runHook(
       [`${ROOT}/report.json`]: reportOf(specs, timing.runMs, timing.workers),
     },
     ...(world.rerun === undefined ? {} : { rerun: world.rerun }),
+    ...(world.env === undefined ? {} : { env: world.env }),
   });
   const result = await callHandler(handler, deps, {
     package: "tools/kore",

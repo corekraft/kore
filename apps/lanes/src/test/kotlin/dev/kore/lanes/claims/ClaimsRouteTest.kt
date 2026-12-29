@@ -16,7 +16,7 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class, ClaimsFlagOnSeam::class, ClaimsStoreSeam::class)
+@Import(FakeAuthorizerSeam::class, ClaimsFlagOnSeam::class, ClaimsStoreSeam::class, FakeGitHubPortSeam::class)
 class ClaimsRouteTest {
     @LocalServerPort
     private var port: Int = 0
@@ -27,12 +27,22 @@ class ClaimsRouteTest {
     @Autowired
     private lateinit var store: ClaimStore
 
+    @Autowired
+    private lateinit var github: dev.kore.lanes.github.FakeGitHubPort
+
+    @Autowired
+    private lateinit var testJdbc: org.springframework.jdbc.core.JdbcTemplate
+
     private val makeClaimToken = listOf("claims", "make-claim").joinToString("-")
+    private val readToken = listOf("claims", "read").joinToString("-")
 
     @BeforeEach
     fun grantTheTokensOfEachTest() {
         authorizer.clear()
         authorizer.grant(makeClaimToken, "caller", setOf("make-claim"))
+        authorizer.grant(readToken, "caller", setOf("read"))
+        github.reset()
+        testJdbc.update("DELETE FROM claims")
     }
 
     @Test
@@ -100,6 +110,29 @@ class ClaimsRouteTest {
         val response = call("POST", "/claims", null, body, key)
 
         assertThat(response.statusCode()).isEqualTo(401)
+
+        val bodyForOtherSandbox = createBody(leaf = 7, sandbox = "test-sandbox-7-other", role = "worker")
+        val newKey = "test-key-7-other"
+        val validResponse = call("POST", "/claims", makeClaimToken, bodyForOtherSandbox, newKey)
+
+        assertThat(validResponse.statusCode()).isEqualTo(201)
+    }
+
+    @Test
+    fun `answers 401 when the token is unknown to Lanes`() {
+        val body = createBody(leaf = 9, sandbox = "test-sandbox-11", role = "worker")
+        val key = "test-key-11"
+        val unknownToken = listOf("unknown", "token", "that", "does", "not", "exist").joinToString("-")
+
+        val response = call("POST", "/claims", unknownToken, body, key)
+
+        assertThat(response.statusCode()).isEqualTo(401)
+
+        val bodyForOtherSandbox = createBody(leaf = 9, sandbox = "test-sandbox-11-other", role = "worker")
+        val newKey = "test-key-11-other"
+        val validResponse = call("POST", "/claims", makeClaimToken, bodyForOtherSandbox, newKey)
+
+        assertThat(validResponse.statusCode()).isEqualTo(201)
     }
 
     @Test
@@ -328,6 +361,244 @@ class ClaimsRouteTest {
         assertThat(giveBackResponse.body()).contains("\"code\":\"claim-already-ended\"")
     }
 
+    @Test
+    fun `after two claims on leaves 11 and 12, GET claim-list with open=true lists both`() {
+        val body11 = createBody(leaf = 11, sandbox = "test-sandbox-11", role = "worker")
+        val body12 = createBody(leaf = 12, sandbox = "test-sandbox-12", role = "worker")
+
+        call("POST", "/claims", makeClaimToken, body11, "test-key-11-read")
+        call("POST", "/claims", makeClaimToken, body12, "test-key-12-read")
+
+        val list = call("GET", "/claims?open=true", readToken, "", "")
+
+        assertThat(list.statusCode()).isEqualTo(200)
+        assertThat(list.body()).contains("\"leaf\":11")
+        assertThat(list.body()).contains("\"leaf\":12")
+    }
+
+    @Test
+    fun `after claim on 11 is given back, GET claim-list with open=true lists only claim on 12`() {
+        val body11 = createBody(leaf = 11, sandbox = "test-sandbox-11", role = "worker")
+        val body12 = createBody(leaf = 12, sandbox = "test-sandbox-12", role = "worker")
+
+        val claim11 = call("POST", "/claims", makeClaimToken, body11, "test-key-11-giveback")
+        val claim12 = call("POST", "/claims", makeClaimToken, body12, "test-key-12-giveback")
+
+        val claimKey11 = extractClaimKey(claim11.body())
+        call("POST", "/claims/$claimKey11/give-back", makeClaimToken, """{"reason":"Done"}""", "")
+
+        val list = call("GET", "/claims?open=true", readToken, "", "")
+
+        assertThat(list.statusCode()).isEqualTo(200)
+        assertThat(list.body()).contains("\"leaf\":12")
+        assertThat(list.body()).doesNotContain("\"leaf\":11")
+    }
+
+    @Test
+    fun `GET claim-list with leaf filter lists the claim history newest first`() {
+        val body = createBody(leaf = 11, sandbox = "test-sandbox-11", role = "worker")
+
+        val claim1 = call("POST", "/claims", makeClaimToken, body, "test-key-11-history-1")
+        val claimKey1 = extractClaimKey(claim1.body())
+        call("POST", "/claims/$claimKey1/give-back", makeClaimToken, """{"reason":"Done"}""", "")
+
+        val claim2 = call("POST", "/claims", makeClaimToken, body, "test-key-11-history-2")
+        val claimKey2 = extractClaimKey(claim2.body())
+
+        val list = call("GET", "/claims?leaf=11", readToken, "", "")
+
+        assertThat(list.statusCode()).isEqualTo(200)
+        val body_text = list.body()
+        val firstClaimKey = body_text.indexOf("\"key\":\"" + claimKey2)
+        val secondClaimKey = body_text.indexOf("\"key\":\"" + claimKey1)
+        assertThat(firstClaimKey).isNotNegative()
+        assertThat(firstClaimKey).isLessThan(secondClaimKey)
+    }
+
+    @Test
+    fun `fake GitHub port with leaf 11 labeled product-alpha makes GET claim-list with product=alpha list claim on 11`() {
+        github.hold(1001, labels = listOf("product-alpha"))
+        github.hold(1002, labels = listOf("product-beta"))
+
+        val body11 = createBody(leaf = 1001, sandbox = "test-sandbox-1001", role = "worker")
+        val body12 = createBody(leaf = 1002, sandbox = "test-sandbox-1002", role = "worker")
+
+        call("POST", "/claims", makeClaimToken, body11, "test-key-1001-product")
+        call("POST", "/claims", makeClaimToken, body12, "test-key-1002-product")
+
+        val list = call("GET", "/claims?product=alpha", readToken, "", "")
+
+        assertThat(list.statusCode()).isEqualTo(200)
+        assertThat(list.body()).contains("\"leaf\":1001")
+        assertThat(list.body()).doesNotContain("\"leaf\":1002")
+    }
+
+    @Test
+    fun `GET claim by key returns 200 with the claim`() {
+        val body = createBody(leaf = 21, sandbox = "test-sandbox-21", role = "worker")
+        val created = call("POST", "/claims", makeClaimToken, body, "test-key-21-read")
+        assertThat(created.statusCode()).isEqualTo(201)
+        val claimKey = extractClaimKey(created.body())
+
+        val response = call("GET", "/claims/$claimKey", readToken, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        assertThat(response.body()).contains("\"key\":\"$claimKey\"")
+        assertThat(response.body()).contains("\"leaf\":21")
+        assertThat(response.body()).contains("\"sandbox\":\"test-sandbox-21\"")
+        assertThat(response.body()).contains("\"role\":\"worker\"")
+        assertThat(response.body()).contains("\"endedAt\":null")
+    }
+
+    @Test
+    fun `GET claim with make-claim only token returns 403`() {
+        val response = call("GET", "/claims/c-1", makeClaimToken, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(403)
+    }
+
+    @Test
+    fun `GET claim-list with make-claim only token returns 403`() {
+        val response = call("GET", "/claims", makeClaimToken, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(403)
+    }
+
+    @Test
+    fun `GET claim with unknown key returns 404 with claim-not-found`() {
+        val response = call("GET", "/claims/c-99999", readToken, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(404)
+        assertThat(response.body()).contains("\"code\":\"claim-not-found\"")
+    }
+
+    @Test
+    fun `GET claim without token returns 401`() {
+        val response = call("GET", "/claims/c-1", null, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(401)
+    }
+
+    @Test
+    fun `GET claim with unknown token returns 401`() {
+        val unknownToken = listOf("unknown", "token").joinToString("-")
+        val response = call("GET", "/claims/c-1", unknownToken, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(401)
+    }
+
+    @Test
+    fun `GET claim-list without token returns 401`() {
+        val response = call("GET", "/claims", null, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(401)
+    }
+
+    @Test
+    fun `GET claim-list with unknown token returns 401`() {
+        val unknownToken = listOf("unknown", "token").joinToString("-")
+        val response = call("GET", "/claims", unknownToken, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(401)
+    }
+
+    @Test
+    fun `GET claim-list with product filter that GitHub refuses returns 503 with GitHub error`() {
+        val body1 = createBody(leaf = 11, sandbox = "test-sandbox-11", role = "worker")
+        val body2 = createBody(leaf = 12, sandbox = "test-sandbox-12", role = "worker")
+        call("POST", "/claims", makeClaimToken, body1, "test-key-11-gh-refuse")
+        call("POST", "/claims", makeClaimToken, body2, "test-key-12-gh-refuse")
+
+        github.refuseIssue("credential-absent")
+
+        val list = call("GET", "/claims?product=alpha", readToken, "", "")
+
+        assertThat(list.statusCode()).isEqualTo(503)
+        assertThat(list.body()).contains("\"code\":\"credential-absent\"")
+    }
+
+    @Test
+    fun `GET claim-list with product filter when GitHub is unavailable returns 503 with a next step to retry later`() {
+        val body = createBody(leaf = 11, sandbox = "test-sandbox-11", role = "worker")
+        call("POST", "/claims", makeClaimToken, body, "test-key-11-gh-unavailable")
+
+        github.refuseIssue("github-unavailable")
+
+        val list = call("GET", "/claims?product=alpha", readToken, "", "")
+
+        assertThat(list.statusCode()).isEqualTo(503)
+        assertThat(list.body()).contains("\"code\":\"github-unavailable\"")
+        assertThat(list.body()).contains("\"next\":\"GitHub did not answer the request. Retry this route later.\"")
+    }
+
+    @Test
+    fun `GET claim-list with product filter when too-many-blockers returns 503 with a next step to shorten the blocker list`() {
+        val body = createBody(leaf = 11, sandbox = "test-sandbox-11", role = "worker")
+        call("POST", "/claims", makeClaimToken, body, "test-key-11-gh-blockers")
+
+        github.refuseIssue("too-many-blockers")
+
+        val list = call("GET", "/claims?product=alpha", readToken, "", "")
+
+        assertThat(list.statusCode()).isEqualTo(503)
+        assertThat(list.body()).contains("\"code\":\"too-many-blockers\"")
+        assertThat(list.body()).contains("\"next\":\"Shorten the blocker list of the issue on GitHub, then call this route again.\"")
+    }
+
+    @Test
+    fun `GET claim-list with product filter skips claim on unknown leaf and lists others`() {
+        val body1 = createBody(leaf = 11, sandbox = "test-sandbox-11", role = "worker")
+        val body2 = createBody(leaf = 12, sandbox = "test-sandbox-12", role = "worker")
+        call("POST", "/claims", makeClaimToken, body1, "test-key-11-unknown")
+        call("POST", "/claims", makeClaimToken, body2, "test-key-12-unknown")
+
+        github.hold(12, labels = listOf("product-alpha"))
+
+        val list = call("GET", "/claims?product=alpha", readToken, "", "")
+
+        assertThat(list.statusCode()).isEqualTo(200)
+        assertThat(list.body()).contains("\"leaf\":12")
+        assertThat(list.body()).doesNotContain("\"leaf\":11")
+    }
+
+    @Test
+    fun `GET claim-list with invalid leaf parameter returns 400 with bad-request`() {
+        val response = call("GET", "/claims?leaf=abc", readToken, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"")
+    }
+
+    @Test
+    fun `GET claim-list with invalid open parameter returns 400 with bad-request`() {
+        val response = call("GET", "/claims?open=maybe", readToken, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"")
+    }
+
+    @Test
+    fun `answers 400 when leaf is 0 or -1`() {
+        val zero = call(
+            "POST",
+            "/claims",
+            makeClaimToken,
+            createBody(leaf = 0, sandbox = "test-sandbox-zero", role = "worker"),
+            "test-key-leaf-zero",
+        )
+        val negative = call(
+            "POST",
+            "/claims",
+            makeClaimToken,
+            createBody(leaf = -1, sandbox = "test-sandbox-negative", role = "worker"),
+            "test-key-leaf-negative",
+        )
+
+        assertThat(zero.statusCode()).isEqualTo(400)
+        assertThat(zero.body()).contains("\"code\":\"bad-request\"")
+        assertThat(negative.statusCode()).isEqualTo(400)
+        assertThat(negative.body()).contains("\"code\":\"bad-request\"")
+    }
 
     private fun createBody(leaf: Int, sandbox: String, role: String) =
         """{"leaf":$leaf,"sandbox":"$sandbox","role":"$role"}"""

@@ -60,7 +60,7 @@ describe("quick checks skip a prunable worktree, which no longer has a checkout"
   const PRUNED =
     "worktree /repo\nHEAD 1111\nbranch refs/heads/main\n\nworktree /wt/gone\nHEAD 2222\nbranch refs/heads/gone-branch\nprunable gitdir file points to non-existent location\n";
 
-  it("refuses a --head that only a prunable worktree lists, and names git worktree prune before git worktree add", async () => {
+  it("refuses a --head that only a prunable worktree lists, and names the one stale entry to remove before git worktree add", async () => {
     const { context, run } = contextWith(
       [],
       {
@@ -78,9 +78,69 @@ describe("quick checks skip a prunable worktree, which no longer has a checkout"
       (error: unknown) => (error as Error).message,
     );
     expect(refusal).toContain(
-      "Run `git worktree prune`, then check it out with `git worktree add <dir> gone-branch`",
+      "The worktree at /wt/gone lists branch `gone-branch`, but it is prunable, so no checkout holds the branch. Run `git worktree remove /wt/gone` to drop that one stale entry, then `git worktree add <dir> gone-branch` to check the branch out",
     );
     expect(run.mock.calls.some(([, args]) => args[0] === "diff")).toBe(false);
+  });
+});
+
+describe("quick checks name no git worktree prune, which would drop the entries of other checkouts", () => {
+  const refusalOf = (
+    options: Record<string, string | boolean>,
+    results: Parameters<typeof contextWith>[1],
+    changed: string[],
+  ) =>
+    runQuickChecks(
+      contextWith(changed, results, [], options).context,
+      VALID_BODY,
+    ).then(
+      () => "",
+      (error: unknown) => (error as Error).message,
+    );
+
+  it("names no worktree prune in a refusal for a --head that no checkout holds", async () => {
+    const refusal = await refusalOf(
+      { head: "lost-branch" },
+      { "git worktree list --porcelain": WORKTREES },
+      [],
+    );
+    expect(refusal).toContain("git worktree add <dir> lost-branch");
+    expect(refusal).not.toContain("worktree prune");
+  });
+
+  it("names no worktree prune in a refusal for a prunable worktree, and names the one entry to remove", async () => {
+    const refusal = await refusalOf(
+      { head: "gone-branch" },
+      {
+        "git worktree list --porcelain": {
+          code: 0,
+          stdout:
+            "worktree /repo\nHEAD 1111\nbranch refs/heads/main\n\nworktree /wt/gone\nHEAD 2222\nbranch refs/heads/gone-branch\nprunable gitdir file points to non-existent location\n",
+          stderr: "",
+        },
+      },
+      [],
+    );
+    expect(refusal).toContain("git worktree remove /wt/gone");
+    expect(refusal).not.toContain("worktree prune");
+  });
+
+  it("names no worktree prune in a format refusal of a named --head", async () => {
+    const file = "tools/harness/src/cli/example.ts";
+    const refusal = await refusalOf(
+      { head: "other-branch" },
+      {
+        "git worktree list --porcelain": WORKTREES,
+        [`tools/kore/node_modules/.bin/prettier --check ${file}`]: {
+          code: 1,
+          stdout: "",
+          stderr: `[warn] ${file}`,
+        },
+      },
+      [file],
+    );
+    expect(refusal).toContain("mise run format");
+    expect(refusal).not.toContain("worktree prune");
   });
 });
 

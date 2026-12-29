@@ -149,6 +149,7 @@
       "postgresql-image-mirror": true,
       "overlay-mirror-values": true,
       "overlay-real-domain": false,
+      "t3-code": false,
       "overlay-real-domain-prod": true
     },
   "backup":
