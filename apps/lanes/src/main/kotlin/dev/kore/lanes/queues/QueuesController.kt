@@ -3,6 +3,8 @@ package dev.kore.lanes.queues
 import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
+import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.githubRefusalBody
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import org.slf4j.LoggerFactory
@@ -20,9 +22,17 @@ class EnvoyOf(private val envoys: Map<String, String>) {
     fun envoyOf(product: String): String? = envoys[product]
 }
 
+data class QueueReadResponse(
+    val product: String,
+    val leaves: List<Int>,
+    val version: Long,
+    val missingLabels: List<MissingLabel>,
+)
+
 @RestController
 class QueuesController(
     private val board: QueueBoard,
+    private val queueView: QueueView,
     private val envoys: EnvoyOf,
     private val gate: BearerGate,
     private val flags: FlagSource,
@@ -85,7 +95,20 @@ class QueuesController(
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, READ_SCOPE)
         if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
-        return ResponseEntity.ok(board.readQueue(product))
+        val stored = board.readQueue(product)
+        return when (val result = queueView.read(product)) {
+            is GitHubResult.Done ->
+                ResponseEntity.ok(
+                    QueueReadResponse(
+                        product = result.value.product,
+                        leaves = result.value.leaves,
+                        version = stored.version,
+                        missingLabels = result.value.missingLabels,
+                    ),
+                )
+            is GitHubResult.Refused ->
+                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusalBody(result))
+        }
     }
 
     private fun notEnvoy(product: String) = ErrorBody(

@@ -21,4 +21,14 @@ class QueuesConfiguration {
     @Bean
     fun queueBoard(store: QueueStore, leafProducts: LeafProducts): QueueBoard =
         QueueBoard(store, leafProducts)
+
+    @Bean
+    fun queueOrder(board: QueueBoard): QueueOrder =
+        object : QueueOrder {
+            override fun orderedLeaves(product: String): List<Int> = board.readQueue(product).leaves
+        }
+
+    @Bean
+    fun queueView(queueOrder: QueueOrder, gitHubPort: GitHubPort): QueueView =
+        QueueView(queueOrder, gitHubPort)
 }

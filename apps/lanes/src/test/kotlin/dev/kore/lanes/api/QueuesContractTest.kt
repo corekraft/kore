@@ -78,6 +78,14 @@ class QueuesContractTest {
     }
 
     @Test
+    fun `answers 503 when Lanes cannot read the open issues or the labels of the product`() {
+        assertThat(responseRef("get", "/queues/{product}", "503")).isEqualTo("#/components/schemas/Error")
+        val description = dig("paths", "/queues/{product}", "get", "responses", "503", "description").toString()
+        assertThat(description)
+            .contains("credential-absent", "github-unavailable", "too-many-blockers", "issue-not-found")
+    }
+
+    @Test
     fun `takes the ordered leaves, a reason and the version it starts from on PUT queues`() {
         val body = dig("paths", "/queues/{product}", "put", "requestBody", "content", "application/json", "schema")
             .asMap()["\$ref"].toString()
@@ -129,10 +137,24 @@ class QueuesContractTest {
         assertThat(responseRef("get", "/queues/{product}", "200")).isEqualTo("#/components/schemas/Queue")
         assertThat(responseRef("put", "/queues/{product}", "200")).isEqualTo("#/components/schemas/Queue")
         assertThat(dig("components", "schemas", "Queue", "required").asList())
-            .containsExactlyInAnyOrder("product", "leaves", "version")
+            .containsExactlyInAnyOrder("product", "leaves", "version", "missingLabels")
         val version = dig("components", "schemas", "Queue", "properties", "version").asMap()
         assertThat(version["type"]).isEqualTo("integer")
         assertThat(version["minimum"]).isEqualTo(0)
+    }
+
+    @Test
+    fun `names the missing labels of each open issue after the leaves`() {
+        val list = dig("components", "schemas", "Queue", "properties", "missingLabels").asMap()
+        assertThat(list["type"]).isEqualTo("array")
+        assertThat(list["items"].asMap()["\$ref"]).isEqualTo("#/components/schemas/MissingLabel")
+        assertThat(dig("components", "schemas", "MissingLabel", "required").asList())
+            .containsExactlyInAnyOrder("issue", "missing")
+        assertThat(dig("components", "schemas", "MissingLabel", "properties", "issue").asMap()["type"])
+            .isEqualTo("integer")
+        val missing = dig("components", "schemas", "MissingLabel", "properties", "missing").asMap()
+        assertThat(missing["type"]).isEqualTo("array")
+        assertThat(missing["items"].asMap()["enum"].asList()).containsExactly("shape", "rank")
     }
 
     @Test

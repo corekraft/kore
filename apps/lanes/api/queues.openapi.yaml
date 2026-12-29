@@ -20,7 +20,7 @@ paths:
             type: string
       responses:
         '200':
-          description: The queue of this product. The field leaves holds the order, first to last.
+          description: The queue of this product. The field leaves holds the order, first to last, with each open leaf that the envoy has not ordered after the ordered leaves. The field missingLabels names each open issue of the product that lacks a shape label or a rank label, with shape or rank as the missing thing.
           content:
             application/json:
               schema:
@@ -33,6 +33,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: The token lacks the read scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Lanes could not read the open issues or the labels of the product from GitHub. The code is credential-absent, github-unavailable, too-many-blockers or issue-not-found.
           content:
             application/json:
               schema:
@@ -264,13 +270,14 @@ components:
         - product
         - leaves
         - version
+        - missingLabels
       properties:
         product:
           type: string
           description: The slug of the product.
         leaves:
           type: array
-          description: The numbers of the leaf issues, first to last.
+          description: The numbers of the leaf issues, first to last. The ordered leaves come first, then each open leaf that the envoy has not ordered.
           items:
             type: integer
             minimum: 1
@@ -278,6 +285,29 @@ components:
           type: integer
           minimum: 0
           description: The current version of the product's queue. Send this version in the body of PUT /queues/{product}. It is 0 for a product with no stored order, and it grows by 1 with each stored order.
+        missingLabels:
+          type: array
+          description: Each open issue of the product that lacks a shape label or a rank label. An issue of the kind map, spec or tracking needs no rank label.
+          items:
+            $ref: '#/components/schemas/MissingLabel'
+    MissingLabel:
+      type: object
+      required:
+        - issue
+        - missing
+      properties:
+        issue:
+          type: integer
+          minimum: 1
+          description: The number of the open issue.
+        missing:
+          type: array
+          description: The names of the missing labels. An issue can miss both shape and rank.
+          items:
+            type: string
+            enum:
+              - shape
+              - rank
     OrderQueueRequest:
       type: object
       required:
