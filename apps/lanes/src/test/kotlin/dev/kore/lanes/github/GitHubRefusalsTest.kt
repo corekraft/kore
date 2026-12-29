@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 
 class GitHubRefusalsTest {
     @Test
-    fun `tells the caller of GET queues to call again and check the credential lanes-github when GitHub has no issue`() {
+    fun `tells the caller of GET queues to correct the leaf number when GitHub has no issue`() {
         val refusal = GitHubResult.Refused("issue-not-found", "GitHub has no issue 11.")
 
         val body = githubRefusalBody(refusal)
@@ -13,6 +13,44 @@ class GitHubRefusalsTest {
         assertThat(body.code).isEqualTo("issue-not-found")
         assertThat(body.message).isEqualTo("GitHub has no issue 11.")
         assertThat(body.next)
-            .isEqualTo("Call this route again. If it still fails, check that the credential lanes-github can read the issue that the message names.")
+            .isEqualTo("No issue has this leaf number. Correct the leaf number, then call this route again.")
+    }
+
+    @Test
+    fun `asks to shorten the blocker list when GitHub refuses with too-many-blockers`() {
+        val error = githubRefusalBody(GitHubResult.Refused("too-many-blockers", "m"))
+
+        assertThat(error.code).isEqualTo("too-many-blockers")
+        assertThat(error.next).isEqualTo("Shorten the blocker list of the issue on GitHub, then call this route again.")
+    }
+
+    @Test
+    fun `keeps the old issue-not-found next text when the caller passes no leafNext`() {
+        val error = githubRefusalBody(GitHubResult.Refused("issue-not-found", "m", leaf = 99))
+
+        assertThat(error.code).isEqualTo("issue-not-found")
+        assertThat(error.next).isEqualTo("No issue has this leaf number. Correct the leaf number, then call this route again.")
+    }
+
+    @Test
+    fun `uses the leafNext text with the leaf of the refusal`() {
+        val error = githubRefusalBody(GitHubResult.Refused("issue-not-found", "m", leaf = 99), leafNext = ::missingLeafNextStep)
+
+        assertThat(error.code).isEqualTo("issue-not-found")
+        assertThat(error.next)
+            .isEqualTo(
+                "Leaf 99 has no issue on GitHub. End its claim, or have the envoy remove it from the queue, then call this route again.",
+            )
+    }
+
+    @Test
+    fun `uses the leafNext text with no number when the refusal holds no leaf`() {
+        val error = githubRefusalBody(GitHubResult.Refused("issue-not-found", "m"), leafNext = ::missingLeafNextStep)
+
+        assertThat(error.code).isEqualTo("issue-not-found")
+        assertThat(error.next)
+            .isEqualTo(
+                "The leaf has no issue on GitHub. End its claim, or have the envoy remove it from the queue, then call this route again.",
+            )
     }
 }

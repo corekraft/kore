@@ -53,6 +53,9 @@ class QueuesContractTest {
             .contains(
                 "queue-foreign-leaf",
                 "not-your-turn",
+                "leaf-already-claimed",
+                "request-id-reused",
+                "no-durable-store",
                 "version-stale",
                 "credential-absent",
                 "github-unavailable",
@@ -168,13 +171,35 @@ class QueuesContractTest {
     }
 
     @Test
+    fun `takes an Idempotency-Key header of 1 to 64 characters on POST next-claim`() {
+        val header = operation("post", "/next-claim")["parameters"].asList()
+            .map { it.asMap() }
+            .single { it["name"] == "Idempotency-Key" }
+        assertThat(header["in"]).isEqualTo("header")
+        assertThat(header["required"]).isEqualTo(true)
+        assertThat(header["schema"].asMap()["minLength"]).isEqualTo(1)
+        assertThat(header["schema"].asMap()["maxLength"]).isEqualTo(64)
+        assertThat(header["description"].toString()).doesNotContain("restart")
+    }
+
+    @Test
     fun `refuses a next claim that is not this product's turn with 409 not-your-turn`() {
-        assertThat(responseRef("post", "/next-claim", "409")).isEqualTo("#/components/schemas/NotYourTurnError")
+        val conflict = operation("post", "/next-claim")["responses"].asMap()["409"].asMap()
+        assertThat(conflict["description"].toString())
+            .contains("not-your-turn")
+            .contains("leaf-already-claimed")
+            .contains("skips claimed leaves")
+            .contains("request-id-reused")
+        val schema = conflict["content"].asMap()["application/json"].asMap()["schema"].asMap()
+        assertThat(schema["anyOf"].asList().map { it.asMap()["\$ref"] })
+            .containsExactly("#/components/schemas/NotYourTurnError", "#/components/schemas/Error")
         val refusal = dig("components", "schemas", "NotYourTurnError", "allOf").asList()
         assertThat(refusal[0].asMap()["\$ref"]).isEqualTo("#/components/schemas/Error")
         val fields = refusal[1].asMap()
         assertThat(fields["required"].asList()).containsExactlyInAnyOrder("nextProduct", "waitFor")
         assertThat(fields["properties"].asMap()["waitFor"].asMap()["enum"].asList()).containsExactly("slot-free")
+        assertThat(fields["properties"].asMap()["nextProduct"].asMap()["type"].asList())
+            .containsExactlyInAnyOrder("string", "null")
     }
 
     @Test
@@ -182,6 +207,19 @@ class QueuesContractTest {
         assertThat(responseRef("post", "/next-claim", "201")).isEqualTo("#/components/schemas/Claim")
         assertThat(dig("components", "schemas", "Claim", "required").asList())
             .containsExactlyInAnyOrder("key", "leaf", "sandbox", "role", "startedAt", "endedAt", "endReason")
+    }
+
+    @Test
+    fun `answers next-claim with 200, 404 and 503`() {
+        val responses = operation("post", "/next-claim")["responses"].asMap()
+        assertThat(responses).containsKeys("200", "201", "404", "409", "503")
+        assertThat(responseRef("post", "/next-claim", "200")).isEqualTo("#/components/schemas/Claim")
+        assertThat(responseRef("post", "/next-claim", "503")).isEqualTo("#/components/schemas/Error")
+        assertThat(responses["404"].asMap()["description"].toString()).contains("lanes-weights")
+        assertThat(responses["503"].asMap()["description"].toString())
+            .contains("no-durable-store").contains("not-enabled").contains("GitHub")
+        assertThat(dig("components", "schemas", "Error", "properties", "code", "enum").asList())
+            .contains("leaf-already-claimed")
     }
 
     @Test

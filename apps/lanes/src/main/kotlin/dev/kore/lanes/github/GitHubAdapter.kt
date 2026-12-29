@@ -230,6 +230,7 @@ class GitHubAdapter(
         GitHubResult.Refused(
             code = "issue-not-found",
             message = "Issue $number is not on $repository. Check the number, and check that the credential can read $repository.",
+            leaf = number,
         )
 
     private fun claimsOff(): GitHubResult.Refused =

@@ -1,0 +1,675 @@
+package dev.kore.lanes.claims
+
+import dev.kore.lanes.api.ErrorBody
+import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.github.FakeGitHubPort
+import dev.kore.lanes.github.GitHubPort
+import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.IssueState
+import dev.kore.lanes.queues.FakeQueueOrder
+import dev.kore.lanes.queues.InMemoryQueueStore
+import dev.kore.lanes.queues.LeafProduct
+import dev.kore.lanes.queues.LeafProducts
+import dev.kore.lanes.queues.QueueBoard
+import dev.kore.lanes.queues.QueueOrder
+import dev.kore.lanes.security.BearerGate
+import dev.kore.lanes.security.GateVerdict
+import dev.kore.lanes.weights.FakeLastGrantTimes
+import dev.kore.lanes.weights.InMemoryWeightStore
+import dev.kore.lanes.weights.OpenClaimCounter
+import dev.kore.lanes.weights.WeightEntry
+import dev.kore.lanes.weights.WeightStore
+import java.time.Instant
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.anyInt
+import org.mockito.ArgumentMatchers.anyString
+import org.mockito.BDDMockito.given
+import org.mockito.Mockito.doAnswer
+import org.mockito.Mockito.doReturn
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.verifyNoInteractions
+import org.springframework.beans.factory.ObjectProvider
+import org.springframework.http.HttpStatus
+
+class NextClaimControllerTest {
+    private val storeProvider = mock(ObjectProvider::class.java) as ObjectProvider<ClaimStore>
+    private val store = mock(ClaimStore::class.java)
+    private val weights = InMemoryWeightStore()
+    private val openClaims = mock(OpenClaimCounter::class.java)
+    private val queueOrder = FakeQueueOrder()
+    private val lastGrantTimes = FakeLastGrantTimes()
+    private val port = FakeGitHubPort()
+    private val gate = mock(BearerGate::class.java)
+    private val flagOn: FlagSource = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" }
+    private val controller =
+        NextClaimController(storeProvider, weights, openClaims, queueOrder, lastGrantTimes, port, gate, flagOn)
+
+    @Test
+    fun `returns 201 and opens a claim on the first eligible leaf of the chosen product's queue`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        weights.append(WeightEntry("beta", 1, "test"))
+        port.hold(10, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"), openBlockers = listOf(15))
+        port.hold(15, state = IssueState.OPEN)
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(10, 11))
+        wire()
+        val claim = claim(key = "c-1", leaf = 11)
+        openAnswers(claim)
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-first-eligible",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(response.body).isEqualTo(claim)
+    }
+
+    @Test
+    fun `POST next-claim gives leaf 12 first when the product queue stores 12 then 11`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        val board = QueueBoard(
+            InMemoryQueueStore(),
+            LeafProducts { leaf ->
+                when (leaf) {
+                    11, 12 -> LeafProduct.Labelled("alpha")
+                    else -> LeafProduct.NoLabel
+                }
+            },
+        )
+        board.orderQueue("order-1", "alpha", listOf(12, 11), "lead order", 0)
+        val wiredController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                NextClaimConfiguration().queueOrder(board),
+                lastGrantTimes,
+                port,
+                gate,
+                flagOn,
+            )
+        wire()
+        val claim = claim(key = "c-12", leaf = 12)
+        openAnswers(claim)
+
+        val response = wiredController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-queue-order",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(response.body).isEqualTo(claim)
+    }
+
+    @Test
+    fun `answers 409 leaf-already-claimed to a repeat of its key after a race and 200 with the open claim of its sandbox for a new key`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        val realStore = storeOn()
+        val racingOrder = object : QueueOrder {
+            private var raced = false
+
+            override fun orderedLeaves(product: String): List<Int> {
+                if (!raced) {
+                    raced = true
+                    realStore.open(12, "sbx-2", Role.WORKER, "key-race-holder", "alpha")
+                    realStore.open(11, "sbx-1", Role.WORKER, "key-race-other", "alpha")
+                }
+                return listOf(12, 11)
+            }
+        }
+        wire()
+        given(storeProvider.getIfUnique()).willReturn(realStore)
+        val racingController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                racingOrder,
+                lastGrantTimes,
+                port,
+                gate,
+                flagOn,
+            )
+
+        val first = racingController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-race-refused",
+        )
+        assertThat(first.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat((first.body as ErrorBody).code).isEqualTo("leaf-already-claimed")
+
+        val second = racingController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-race-refused",
+        )
+        assertThat(second.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = second.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-already-claimed")
+        assertThat(error.message).isEqualTo("Another claim holds this leaf")
+        assertThat(error.next).isEqualTo("Call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves.")
+
+        val next = racingController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-race-new",
+        )
+        assertThat(next.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(next.body).isEqualTo(realStore.byRequest("key-race-other"))
+    }
+
+    @Test
+    fun `checks the bearer gate before it answers no-durable-store`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        given(storeProvider.getIfUnique()).willReturn(null)
+        val error = ErrorBody(code = "forbidden", message = "m", next = "n")
+        given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-forbidden-before-store",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(response.body).isEqualTo(error)
+    }
+
+    @Test
+    fun `returns 409 with not-your-turn and the next product when choose picks another product`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        weights.append(WeightEntry("beta", 1, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        wire()
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"beta","sandbox":"sbx-1"}""",
+            "key-not-your-turn",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as NotYourTurnBody
+        assertThat(error.code).isEqualTo("not-your-turn")
+        assertThat(error.nextProduct).isEqualTo("alpha")
+        assertThat(error.waitFor).isEqualTo("slot-free")
+    }
+
+    @Test
+    fun `returns the same open claim to a repeat from the same sandbox after a rerank`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11, 12))
+        wire()
+        val claim = claim(key = "c-1", leaf = 11)
+        openAnswers(claim)
+        val first = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-repeat-first",
+        )
+        assertThat(first.statusCode).isEqualTo(HttpStatus.CREATED)
+        queueOrder.hold("alpha", listOf(12, 11))
+        given(store.list(ClaimFilter(open = true))).willReturn(listOf(claim))
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(listOf(claim))
+
+        val repeat = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-repeat-second",
+        )
+
+        assertThat(repeat.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(repeat.body).isEqualTo(claim)
+    }
+
+    @Test
+    fun `takes the new top leaf for the next sandbox after a rerank`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11, 12))
+        wire()
+        val firstClaim = claim(key = "c-1", leaf = 11)
+        val secondClaim = claim(key = "c-2", leaf = 12, sandbox = "sbx-2")
+        openAnswers(firstClaim, secondClaim)
+        val first = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-rerank-first",
+        )
+        assertThat(first.statusCode).isEqualTo(HttpStatus.CREATED)
+        queueOrder.hold("alpha", listOf(12, 11))
+        given(store.list(ClaimFilter(open = true))).willReturn(listOf(firstClaim))
+
+        val next = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-2"}""",
+            "key-rerank-second",
+        )
+
+        assertThat(next.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(next.body).isEqualTo(secondClaim)
+    }
+
+    @Test
+    fun `takes the next leaf for a second sandbox without a rerank when the top leaf already holds an open claim`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11, 12))
+        wire()
+        val firstClaim = claim(key = "c-1", leaf = 11)
+        val secondClaim = claim(key = "c-2", leaf = 12, sandbox = "sbx-2")
+        openAnswers(firstClaim, secondClaim)
+        val first = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-next-leaf-first",
+        )
+        assertThat(first.statusCode).isEqualTo(HttpStatus.CREATED)
+        given(store.list(ClaimFilter(open = true))).willReturn(listOf(firstClaim))
+
+        val next = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-2"}""",
+            "key-next-leaf-second",
+        )
+
+        assertThat(next.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(next.body).isEqualTo(secondClaim)
+    }
+
+    @Test
+    fun `answers 409 not-your-turn with nextProduct null when every eligible leaf already holds an open claim`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11))
+        wire()
+        given(store.list(ClaimFilter(open = true))).willReturn(listOf(claim(key = "c-1", leaf = 11)))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-2"}""",
+            "key-no-free-slot",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as NotYourTurnBody
+        assertThat(error.code).isEqualTo("not-your-turn")
+        assertThat(error.nextProduct).isNull()
+        assertThat(error.message)
+            .contains("has no weight above zero")
+            .contains("has no eligible unclaimed leaf")
+        assertThat(error.next)
+            .contains("PUT /weights/{product}")
+            .contains("make a leaf of the product eligible")
+            .contains("slot-free")
+            .contains("POST /next-claim again")
+    }
+
+    @Test
+    fun `answers 503 with the refusal cause when the open claim count cannot read a claimed leaf`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        wire()
+        given(openClaims.openClaimsByProduct()).willReturn(
+            GitHubResult.Refused("github-unavailable", "GitHub did not answer."),
+        )
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-open-count-refused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("github-unavailable")
+        assertThat(error.message).isEqualTo("GitHub did not answer.")
+        assertThat(error.next)
+            .isEqualTo("Read the message. Do the fix that it names, then call this route again. If GitHub did not answer, retry later.")
+    }
+
+    @Test
+    fun `answers 503 with the code not-enabled and names lanes-claims while the lanes-claims flag is off`() {
+        val offClaimsController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                queueOrder,
+                lastGrantTimes,
+                port,
+                gate,
+            ) { flagName -> flagName == "lanes-weights" }
+
+        val response = offClaimsController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-claims-flag-off",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("not-enabled")
+        assertThat(error.message).contains("lanes-claims")
+        verifyNoInteractions(storeProvider, openClaims, gate)
+    }
+
+    @Test
+    fun `refuses a token without the make-claim scope and writes no claim`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11))
+        given(storeProvider.getIfUnique()).willReturn(store)
+        val error = ErrorBody(code = "forbidden", message = "m", next = "n")
+        given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-no-scope",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(response.body).isEqualTo(error)
+        verifyNoInteractions(store, openClaims)
+    }
+
+    @Test
+    fun `gives the next text of issue-not-found when GitHub cannot read a leaf`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        queueOrder.hold("alpha", listOf(99))
+        wire()
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-issue-not-found",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("issue-not-found")
+        assertThat(error.next)
+            .isEqualTo(
+                "Leaf 99 has no issue on GitHub. End its claim, or have the envoy remove it from the queue, then call this route again.",
+            )
+    }
+
+    @Test
+    fun `gives the next text of github-unavailable when GitHub is unavailable`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        queueOrder.hold("alpha", listOf(11))
+        val refusingPort = mock(GitHubPort::class.java)
+        given(refusingPort.issue(11)).willReturn(GitHubResult.Refused("github-unavailable", "GitHub is down."))
+        wire()
+        val refusingController =
+            NextClaimController(storeProvider, weights, openClaims, queueOrder, lastGrantTimes, refusingPort, gate, flagOn)
+
+        val response = refusingController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-github-unavailable",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("github-unavailable")
+        assertThat(error.next)
+            .isEqualTo("Read the message. Do the fix that it names, then call this route again. If GitHub did not answer, retry later.")
+    }
+
+    @Test
+    fun `returns 404 and writes nothing while the lanes-weights flag is off`() {
+        val offStoreProvider = mock(ObjectProvider::class.java) as ObjectProvider<ClaimStore>
+        val offWeights = mock(WeightStore::class.java)
+        val offOpenClaims = mock(OpenClaimCounter::class.java)
+        val offPort = mock(GitHubPort::class.java)
+        val offGate = mock(BearerGate::class.java)
+        val offController =
+            NextClaimController(
+                offStoreProvider,
+                offWeights,
+                offOpenClaims,
+                queueOrder,
+                lastGrantTimes,
+                offPort,
+                offGate,
+            ) { false }
+
+        val response = offController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-weights-flag-off",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        verifyNoInteractions(offStoreProvider, offWeights, offOpenClaims, offPort, offGate)
+    }
+
+    @Test
+    fun `answers 400 with bad-request when the body is only spaces and stores no claim`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Admitted("test-user"))
+
+        val response = controller.makeNextClaim("Bearer t", "   ", "key-body-spaces")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.message).isEqualTo("Body is not a JSON object")
+        verifyNoInteractions(store, openClaims)
+    }
+
+    @Test
+    fun `answers 400 when the Idempotency-Key header is missing`() {
+        wire()
+
+        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.message).isEqualTo("Idempotency-Key header is missing")
+        assertThat(error.next).isEqualTo("Send the Idempotency-Key header with a unique value for each new claim.")
+    }
+
+    @Test
+    fun `answers 400 when the Idempotency-Key is blank`() {
+        wire()
+
+        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""", "  ")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.message).isEqualTo("Idempotency-Key is blank or longer than 64 characters")
+        assertThat(error.next).isEqualTo("Send a non-empty Idempotency-Key with at most 64 characters.")
+    }
+
+    @Test
+    fun `answers 400 when the Idempotency-Key is longer than 64 characters`() {
+        wire()
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "k".repeat(65),
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.message).isEqualTo("Idempotency-Key is blank or longer than 64 characters")
+        assertThat(error.next).isEqualTo("Send a non-empty Idempotency-Key with at most 64 characters.")
+    }
+
+    @Test
+    fun `answers 200 with the stored claim when the stored result of its Idempotency-Key is a claim`() {
+        wire()
+        val claim = claim(key = "c-1", leaf = 11)
+        given(store.storedOutcomeByRequest("key-replay", "alpha", "sbx-1")).willReturn(ClaimOutcome.Done(claim))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-replay",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).isEqualTo(claim)
+    }
+
+    @Test
+    fun `answers 409 with the next-claim leaf-already-claimed next when the stored result of its Idempotency-Key is a refusal`() {
+        wire()
+        given(store.storedOutcomeByRequest("key-refused", "alpha", "sbx-1"))
+            .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-refused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-already-claimed")
+        assertThat(error.message).isEqualTo("Another claim holds this leaf")
+        assertThat(error.next).isEqualTo("Call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves.")
+    }
+
+    @Test
+    fun `answers 409 with request-id-reused when the stored result of its Idempotency-Key belongs to another sandbox`() {
+        wire()
+        given(store.storedOutcomeByRequest("key-reused", "alpha", "sbx-1"))
+            .willThrow(ClaimRequestIdReused("stored for another sandbox"))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-reused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("request-id-reused")
+        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request")
+        assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different product or sandbox.")
+    }
+
+    @Test
+    fun `answers 200 with the stored claim when a retry races the first call and openClaim reports request-id-reused`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11, 12))
+        wire()
+        val stored = claim(key = "key-retry-race", leaf = 11)
+        given(store.storedOutcomeByRequest("key-retry-race", "alpha", "sbx-1"))
+            .willReturn(null)
+            .willReturn(ClaimOutcome.Done(stored))
+        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any()))
+            .willThrow(ClaimRequestIdReused("stored for another leaf"))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-retry-race",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).isEqualTo(stored)
+    }
+
+    @Test
+    fun `answers 409 with request-id-reused when openClaim finds the Idempotency-Key used for another request`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11))
+        wire()
+        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any()))
+            .willThrow(ClaimRequestIdReused("stored for another leaf"))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-open-reused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("request-id-reused")
+        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request")
+        assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different product or sandbox.")
+    }
+
+    @Test
+    fun `answers 409 with the next-claim leaf-already-claimed next when openClaim refuses the leaf`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11))
+        wire()
+        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any()))
+            .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-open-refused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-already-claimed")
+        assertThat(error.message).isEqualTo("Another claim holds this leaf")
+        assertThat(error.next).isEqualTo("Call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves.")
+    }
+
+    private fun openAnswers(vararg claims: Claim) {
+        doAnswer { invocation ->
+            val leaf = invocation.getArgument<Int>(0)
+            val sandbox = invocation.getArgument<String>(1)
+            val role = invocation.getArgument<Role>(2)
+            val claim = claims.firstOrNull { it.leaf == leaf && it.sandbox == sandbox && it.role == role }
+            if (claim != null) ClaimOutcome.Done(claim)
+            else ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED)
+        }.`when`(store).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
+    }
+
+    private fun storeOn(): ClaimStore = ClaimStore(ClaimsDatabase.migratedJdbc(), flagOn)
+
+    private fun wire() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Admitted("test-user"))
+        given(store.list(ClaimFilter(open = true))).willReturn(emptyList())
+        given(store.list(ClaimFilter(open = true, leaf = 10))).willReturn(emptyList())
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
+        given(store.list(ClaimFilter(open = true, leaf = 12))).willReturn(emptyList())
+        doReturn(null).`when`(store).byRequest(anyString())
+        given(openClaims.openClaimsByProduct()).willReturn(GitHubResult.Done(emptyMap()))
+    }
+
+    private fun claim(key: String, leaf: Int, sandbox: String = "sbx-1") =
+        Claim(
+            key = key,
+            leaf = leaf,
+            sandbox = sandbox,
+            role = Role.WORKER,
+            startedAt = Instant.parse("2026-01-01T00:00:00Z"),
+            endedAt = null,
+            endReason = null,
+        )
+}

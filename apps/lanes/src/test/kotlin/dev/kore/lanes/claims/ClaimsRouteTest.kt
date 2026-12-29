@@ -1,7 +1,12 @@
 package dev.kore.lanes.claims
 
+import dev.kore.lanes.github.FakeGitHubPort
+import dev.kore.lanes.github.IssueState
 import dev.kore.lanes.probe.FakeAuthorizerSeam
+import dev.kore.lanes.queues.QueueBoard
 import dev.kore.lanes.security.FakeAuthorizer
+import dev.kore.lanes.weights.WeightEntry
+import dev.kore.lanes.weights.WeightStore
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -16,7 +21,7 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class, ClaimsFlagOnSeam::class, ClaimsStoreSeam::class, FakeGitHubPortSeam::class)
+@Import(FakeAuthorizerSeam::class, ClaimsAndWeightsFlagOnSeam::class, ClaimsStoreSeam::class, ClaimsGitHubSeam::class)
 class ClaimsRouteTest {
     @LocalServerPort
     private var port: Int = 0
@@ -28,10 +33,16 @@ class ClaimsRouteTest {
     private lateinit var store: ClaimStore
 
     @Autowired
-    private lateinit var github: dev.kore.lanes.github.FakeGitHubPort
+    private lateinit var github: FakeGitHubPort
 
     @Autowired
     private lateinit var testJdbc: org.springframework.jdbc.core.JdbcTemplate
+
+    @Autowired
+    private lateinit var weights: WeightStore
+
+    @Autowired
+    private lateinit var queueBoard: QueueBoard
 
     private val makeClaimToken = listOf("claims", "make-claim").joinToString("-")
     private val readToken = listOf("claims", "read").joinToString("-")
@@ -42,7 +53,21 @@ class ClaimsRouteTest {
         authorizer.grant(makeClaimToken, "caller", setOf("make-claim"))
         authorizer.grant(readToken, "caller", setOf("read"))
         github.reset()
+        holdEligibleLeaves()
+        weights.entries().map { it.product }.distinct().forEach { weights.append(WeightEntry(it, 0, "test reset")) }
         testJdbc.update("DELETE FROM claims")
+    }
+
+    private fun holdEligibleLeaves() {
+        (1..30).forEach { number ->
+            github.hold(
+                number = number,
+                state = IssueState.OPEN,
+                labels = listOf("ready-for-agent"),
+                subIssueCount = 0,
+                openBlockers = emptyList(),
+            )
+        }
     }
 
     @Test
@@ -417,8 +442,8 @@ class ClaimsRouteTest {
 
     @Test
     fun `fake GitHub port with leaf 11 labeled product-alpha makes GET claim-list with product=alpha list claim on 11`() {
-        github.hold(1001, labels = listOf("product-alpha"))
-        github.hold(1002, labels = listOf("product-beta"))
+        github.hold(1001, labels = listOf("product-alpha", "ready-for-agent"))
+        github.hold(1002, labels = listOf("product-beta", "ready-for-agent"))
 
         val body11 = createBody(leaf = 1001, sandbox = "test-sandbox-1001", role = "worker")
         val body12 = createBody(leaf = 1002, sandbox = "test-sandbox-1002", role = "worker")
@@ -598,6 +623,137 @@ class ClaimsRouteTest {
         assertThat(zero.body()).contains("\"code\":\"bad-request\"")
         assertThat(negative.statusCode()).isEqualTo(400)
         assertThat(negative.body()).contains("\"code\":\"bad-request\"")
+    }
+
+    @Test
+    fun `a new key for an open claim stores that claim, and a repeat after give-back returns the first claim`() {
+        val body = createBody(leaf = 1, sandbox = "test-sandbox-1", role = "worker")
+
+        val first = call("POST", "/claims", makeClaimToken, body, "repeat-key-1")
+        assertThat(first.statusCode()).isEqualTo(201)
+        val firstClaimKey = extractClaimKey(first.body())
+
+        val second = call("POST", "/claims", makeClaimToken, body, "repeat-key-2")
+        assertThat(second.statusCode()).isEqualTo(200)
+        assertThat(second.body()).isEqualTo(first.body())
+
+        val giveBack = call(
+            "POST",
+            "/claims/$firstClaimKey/give-back",
+            makeClaimToken,
+            """{"reason":"Worker is done"}""",
+            "",
+        )
+        assertThat(giveBack.statusCode()).isEqualTo(200)
+
+        val retry = call("POST", "/claims", makeClaimToken, body, "repeat-key-2")
+        assertThat(retry.statusCode()).isEqualTo(200)
+        assertThat(extractClaimKey(retry.body())).isEqualTo(firstClaimKey)
+
+        val open = call("GET", "/claims?open=true&leaf=1", readToken, "", "")
+        assertThat(open.statusCode()).isEqualTo(200)
+        assertThat(open.body()).doesNotContain("\"sandbox\":\"test-sandbox-1\"")
+        assertThat(open.body()).doesNotContain("\"key\":\"$firstClaimKey\"")
+    }
+
+    @Test
+    fun `replays a stored refused call after the leaf is closed`() {
+        val holderBody = createBody(leaf = 11, sandbox = "test-sandbox-1", role = "worker")
+        val holder = call("POST", "/claims", makeClaimToken, holderBody, "holder-key-11")
+        assertThat(holder.statusCode()).isEqualTo(201)
+
+        val refusedBody = createBody(leaf = 11, sandbox = "test-sandbox-2", role = "worker")
+        val refused = call("POST", "/claims", makeClaimToken, refusedBody, "refused-key")
+        assertThat(refused.statusCode()).isEqualTo(409)
+        assertThat(refused.body()).contains("\"code\":\"leaf-already-claimed\"")
+
+        github.hold(number = 11, state = IssueState.CLOSED)
+
+        val replayed = call("POST", "/claims", makeClaimToken, refusedBody, "refused-key")
+        assertThat(replayed.statusCode()).isEqualTo(409)
+        assertThat(replayed.body()).contains("\"code\":\"leaf-already-claimed\"")
+    }
+
+    @Test
+    fun `a repeat of the next-claim key after give-back answers 200 with the first claim and opens no new claim`() {
+        weights.append(WeightEntry("next-claim-product", 1, "test"))
+        queueBoard.orderQueue("next-claim-queue-order", "next-claim-product", listOf(1), "test", 0)
+        val body = """{"product":"next-claim-product","sandbox":"test-sandbox-next-claim"}"""
+        val key = "next-claim-key-1"
+
+        val first = call("POST", "/next-claim", makeClaimToken, body, key)
+        assertThat(first.statusCode()).isEqualTo(201)
+        val claimKey = extractClaimKey(first.body())
+
+        val giveBack = call(
+            "POST",
+            "/claims/$claimKey/give-back",
+            makeClaimToken,
+            """{"reason":"Worker is done"}""",
+            "",
+        )
+        assertThat(giveBack.statusCode()).isEqualTo(200)
+
+        val repeat = call("POST", "/next-claim", makeClaimToken, body, key)
+        assertThat(repeat.statusCode()).isEqualTo(200)
+        assertThat(extractClaimKey(repeat.body())).isEqualTo(claimKey)
+
+        val open = call("GET", "/claims?open=true&leaf=1", readToken, "", "")
+        assertThat(open.statusCode()).isEqualTo(200)
+        assertThat(open.body()).doesNotContain("\"sandbox\":\"test-sandbox-next-claim\"")
+    }
+
+    @Test
+    fun `a new next-claim key for an open claim stores that claim, and a repeat after give-back returns the first claim`() {
+        weights.append(WeightEntry("next-claim-open-product", 1, "test"))
+        queueBoard.orderQueue("next-claim-open-order", "next-claim-open-product", listOf(1), "test", 0)
+        val body = """{"product":"next-claim-open-product","sandbox":"test-sandbox-next-claim-open"}"""
+        val firstKey = "next-claim-open-key-a"
+        val secondKey = "next-claim-open-key-b"
+
+        val first = call("POST", "/next-claim", makeClaimToken, body, firstKey)
+        assertThat(first.statusCode()).isEqualTo(201)
+        val claimKey = extractClaimKey(first.body())
+
+        val second = call("POST", "/next-claim", makeClaimToken, body, secondKey)
+        assertThat(second.statusCode()).isEqualTo(200)
+        assertThat(second.body()).isEqualTo(first.body())
+
+        val giveBack = call(
+            "POST",
+            "/claims/$claimKey/give-back",
+            makeClaimToken,
+            """{"reason":"Worker is done"}""",
+            "",
+        )
+        assertThat(giveBack.statusCode()).isEqualTo(200)
+
+        val repeat = call("POST", "/next-claim", makeClaimToken, body, secondKey)
+        assertThat(repeat.statusCode()).isEqualTo(200)
+        assertThat(extractClaimKey(repeat.body())).isEqualTo(claimKey)
+
+        val open = call("GET", "/claims?open=true&leaf=1", readToken, "", "")
+        assertThat(open.statusCode()).isEqualTo(200)
+        assertThat(open.body()).doesNotContain("\"sandbox\":\"test-sandbox-next-claim-open\"")
+    }
+
+    @Test
+    fun `answers 409 request-id-reused when a next-claim key is used for another product`() {
+        weights.append(WeightEntry("next-claim-alpha", 2, "test"))
+        weights.append(WeightEntry("next-claim-beta", 1, "test"))
+        queueBoard.orderQueue("next-claim-alpha-order", "next-claim-alpha", listOf(1), "test", 0)
+        queueBoard.orderQueue("next-claim-beta-order", "next-claim-beta", listOf(2), "test", 0)
+        val sandbox = "test-sandbox-next-claim-product"
+        val alphaBody = """{"product":"next-claim-alpha","sandbox":"$sandbox"}"""
+        val betaBody = """{"product":"next-claim-beta","sandbox":"$sandbox"}"""
+        val key = "next-claim-product-key"
+
+        val first = call("POST", "/next-claim", makeClaimToken, alphaBody, key)
+        assertThat(first.statusCode()).isEqualTo(201)
+
+        val reused = call("POST", "/next-claim", makeClaimToken, betaBody, key)
+        assertThat(reused.statusCode()).isEqualTo(409)
+        assertThat(reused.body()).contains("\"code\":\"request-id-reused\"")
     }
 
     private fun createBody(leaf: Int, sandbox: String, role: String) =
