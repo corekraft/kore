@@ -1,5 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { assertChartDelivery, helmUpgradeArgs } from "./helm.js";
+import {
+  assertChartDelivery,
+  helmTemplateArgs,
+  helmUpgradeArgs,
+} from "./helm.js";
+import { helmValuesInput } from "./helm-values-input.js";
 import { configAnswers } from "./helm-support.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
 
@@ -68,14 +73,16 @@ test("kore-config-delivery is given the composed chart values as JSON, so no loc
   ]);
 });
 
-test("kore-config-delivery is handed each release's values-file text as JSON, so the Applications carry the environment values the Helm path gives", () => {
+test("kore-config-delivery takes each release's values-file text on stdin as JSON, so the Applications carry the environment values the Helm path gives", () => {
   const releaseValues = {
     "kore-local-tls": ["gateway:\n  port: 8443\n"],
   };
-  const args = helmUpgradeArgs(
-    { ...repository, chartDelivery: { ...delivery, releaseValues } },
-    fakeComponent({ name: "kore-config-delivery" }),
-  );
+  const composed = {
+    ...repository,
+    chartDelivery: { ...delivery, releaseValues },
+  };
+  const component = fakeComponent({ name: "kore-config-delivery" });
+  const args = helmUpgradeArgs(composed, component);
   expect(args.slice(-12)).toEqual([
     "--set-json",
     `charts=${JSON.stringify(delivery.charts)}`,
@@ -87,9 +94,33 @@ test("kore-config-delivery is handed each release's values-file text as JSON, so
     "platformDomain=kore.internal",
     "--set-string",
     "platformHostname=*.platform.kore.internal",
-    "--set-json",
-    `releaseValues=${JSON.stringify(releaseValues)}`,
+    "--values",
+    "-",
   ]);
+  expect(helmValuesInput(composed, component)).toBe(
+    JSON.stringify({ releaseValues }),
+  );
+});
+
+test("no helm argument holds the release values, for template or upgrade", () => {
+  const releaseValues = {
+    "kore-local-tls": [`gateway:\n  port: ${"8".repeat(4000)}\n`],
+  };
+  const composed = {
+    ...repository,
+    chartDelivery: { ...delivery, releaseValues },
+  };
+  const component = fakeComponent({ name: "kore-config-delivery" });
+  const template = helmTemplateArgs(composed, component);
+  const upgrade = helmUpgradeArgs(composed, component);
+  for (const args of [template, upgrade]) {
+    expect(args).not.toContainEqual(expect.stringMatching(/^releaseValues=/));
+    expect(args.join("\0")).not.toContain(releaseValues["kore-local-tls"]![0]!);
+    expect(args.slice(-2)).toEqual(["--values", "-"]);
+  }
+  expect(JSON.parse(helmValuesInput(composed, component)!)).toEqual({
+    releaseValues,
+  });
 });
 
 test("kore-config-delivery is handed the platform mirror as platformMirror only when the composed values carry one", () => {

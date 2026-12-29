@@ -42,7 +42,7 @@ No step stops the delete. If the last read or the sign-out fails, the notice say
 so. The service sends nothing to an agent sandbox that Substrate reports as
 suspended or crashed.
 
-A start with `signIn` true asks for no worker identity. The next rule is for a
+A start with `signIn` true asks for no worker identity. Exception: [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md). The next rule is for a
 marked agent sandbox that holds one.
 
 A revoke of the worker identity that fails does not stop the delete. The service

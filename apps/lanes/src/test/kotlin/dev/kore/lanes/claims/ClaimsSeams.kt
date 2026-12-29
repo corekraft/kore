@@ -24,15 +24,27 @@ class ClaimsFlagOffSeam {
 
 @TestConfiguration(proxyBeanMethods = false)
 class ClaimsStoreSeam {
+    private val jdbc = ClaimsDatabase.migratedJdbc()
+
     @Bean
-    fun claimStore(): ClaimStore = ClaimStore(ClaimsDatabase.migratedJdbc()) { flagName -> flagName == "lanes-claims" }
+    fun claimStore(): ClaimStore = ClaimStore(jdbc) { flagName -> flagName == "lanes-claims" }
+
+    @Bean
+    fun testJdbc(): org.springframework.jdbc.core.JdbcTemplate = jdbc
+}
+
+@TestConfiguration(proxyBeanMethods = false)
+class FakeGitHubPortSeam {
+    @Bean
+    @Primary
+    fun fakeGitHubPort(): FakeGitHubPort = FakeGitHubPort()
 }
 
 @TestConfiguration(proxyBeanMethods = false)
 class ClaimsGitHubSeam {
     @Bean
     @Primary
-    fun claimsFakeGitHubPort(): GitHubPort =
+    fun claimsFakeGitHubPort(): FakeGitHubPort =
         FakeGitHubPort().apply {
             (1..30).forEach { number ->
                 hold(

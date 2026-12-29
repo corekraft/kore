@@ -13,6 +13,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { absolute, externalDnsSecretVersionArgs } from "../config/index.js";
 import { argsFingerprint, desiredFingerprint } from "./fingerprint.js";
 import { helmUpgradeArgs } from "./helm.js";
+import { helmValuesInput } from "./helm-values-input.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
 
 vi.mock("node:crypto");
@@ -20,6 +21,7 @@ vi.mock("node:fs");
 vi.mock("node:path");
 vi.mock("../config/index.js");
 vi.mock("./helm.js");
+vi.mock("./helm-values-input.js");
 
 const prefix = "kore desired-state sha256:";
 
@@ -104,6 +106,26 @@ test("a --values file is hashed by its content, and a missing one is hashed as m
   ]);
 });
 
+test("a --values - is hashed by the stdin content, so changed release values change the fingerprint", () => {
+  vi.mocked(existsSync).mockReturnValue(false);
+  vi.mocked(readFileSync).mockReturnValue("values: one\n");
+  argsFingerprint(["--values", "-"], undefined, "releaseValues: one\n");
+  expect(chunks).toEqual([...part("values", "releaseValues: one\n")]);
+  chunks = [];
+  argsFingerprint(["--values", "-"], undefined, "releaseValues: two\n");
+  expect(chunks).toEqual([...part("values", "releaseValues: two\n")]);
+});
+
+test("the same values at a different file path hash the same, so a temporary path cannot change the fingerprint", () => {
+  vi.mocked(existsSync).mockReturnValue(true);
+  vi.mocked(readFileSync).mockReturnValue("replicas: 2\n");
+  argsFingerprint(["--values", "/one/values.yaml"]);
+  const first = [...chunks];
+  chunks = [];
+  argsFingerprint(["--values", "/two/other.yaml"]);
+  expect(chunks).toEqual(first);
+});
+
 test("a chart directory is hashed file by file, in sorted order, by path relative to the chart", () => {
   vi.mocked(existsSync).mockReturnValue(true);
   argsFingerprint([], "/charts/x");
@@ -160,6 +182,29 @@ test("a live token version is fingerprinted with the upgrade arguments, so a rot
     ...part("arg", "upgrade"),
     ...part("arg", "--set-string"),
     ...part("arg", "podAnnotations.marker=x"),
+  ]);
+});
+
+test("release values on stdin are fingerprinted by their content, so one changed value changes the desired fingerprint", () => {
+  const repository = fakeRepository();
+  const component = fakeComponent({ name: "kore-config-delivery" });
+  vi.mocked(helmUpgradeArgs).mockReturnValue([
+    "upgrade",
+    "kore-config-delivery",
+    "--values",
+    "-",
+  ]);
+  vi.mocked(helmValuesInput).mockReturnValue("releaseValues: one\n");
+  desiredFingerprint(repository, component);
+  const first = [...chunks];
+  chunks = [];
+  vi.mocked(helmValuesInput).mockReturnValue("releaseValues: two\n");
+  desiredFingerprint(repository, component);
+  expect(chunks).not.toEqual(first);
+  expect(chunks).toEqual([
+    ...part("arg", "upgrade"),
+    ...part("arg", "kore-config-delivery"),
+    ...part("values", "releaseValues: two\n"),
   ]);
 });
 
