@@ -54,6 +54,7 @@ class QueuesContractTest {
                 "queue-foreign-leaf",
                 "not-your-turn",
                 "leaf-already-claimed",
+                "request-id-reused",
                 "no-durable-store",
                 "version-stale",
                 "credential-absent",
@@ -138,9 +139,24 @@ class QueuesContractTest {
     }
 
     @Test
+    fun `takes an Idempotency-Key header of 1 to 64 characters on POST next-claim`() {
+        val header = operation("post", "/next-claim")["parameters"].asList()
+            .map { it.asMap() }
+            .single { it["name"] == "Idempotency-Key" }
+        assertThat(header["in"]).isEqualTo("header")
+        assertThat(header["required"]).isEqualTo(true)
+        assertThat(header["schema"].asMap()["minLength"]).isEqualTo(1)
+        assertThat(header["schema"].asMap()["maxLength"]).isEqualTo(64)
+    }
+
+    @Test
     fun `refuses a next claim that is not this product's turn with 409 not-your-turn`() {
         val conflict = operation("post", "/next-claim")["responses"].asMap()["409"].asMap()
-        assertThat(conflict["description"].toString()).contains("not-your-turn").contains("leaf-already-claimed")
+        assertThat(conflict["description"].toString())
+            .contains("not-your-turn")
+            .contains("leaf-already-claimed")
+            .contains("skips claimed leaves")
+            .contains("request-id-reused")
         val schema = conflict["content"].asMap()["application/json"].asMap()["schema"].asMap()
         assertThat(schema["anyOf"].asList().map { it.asMap()["\$ref"] })
             .containsExactly("#/components/schemas/NotYourTurnError", "#/components/schemas/Error")

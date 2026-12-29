@@ -114,6 +114,15 @@ paths:
       security:
         - oauth2:
             - make-claim
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A new key for each new claim, and the same key on each retry of that claim. Lanes keeps the key of each claim that it answered with 200 or 201, so a repeat gets the same stored result. Keys last only until a restart.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
       requestBody:
         required: true
         content:
@@ -134,7 +143,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Claim'
         '400':
-          description: The body is not a valid request. The code is bad-request.
+          description: The body is not a valid request, or the Idempotency-Key header is missing or invalid. The code is bad-request.
           content:
             application/json:
               schema:
@@ -154,7 +163,7 @@ paths:
         '404':
           description: The flag lanes-weights is off, so the route is not served.
         '409':
-          description: It is not this product's turn, or another claim holds the leaf. The code is not-your-turn with the field nextProduct (null when no product can take a slot) and waitFor slot-free, or the code leaf-already-claimed.
+          description: It is not this product's turn, another claim holds the leaf, or the Idempotency-Key was already used for a different request. The code is not-your-turn with the field nextProduct (null when no product can take a slot) and waitFor slot-free, the code leaf-already-claimed with a next step to call POST /next-claim again, which skips claimed leaves, or the code request-id-reused.
           content:
             application/json:
               schema:
@@ -373,6 +382,7 @@ components:
             - version-stale
             - not-your-turn
             - leaf-already-claimed
+            - request-id-reused
             - no-durable-store
             - not-enabled
             - credential-absent

@@ -263,7 +263,7 @@ class ClaimsContractTest {
             "unauthorized", "forbidden", "bad-request", "claim-not-found",
             "leaf-already-claimed", "claim-already-ended", "leaf-not-eligible",
             "request-id-reused", "no-durable-store",
-            "not-enabled", "credential-absent", "github-unavailable", "issue-not-found",
+            "not-enabled", "credential-absent", "github-unavailable", "too-many-blockers", "issue-not-found",
         )
         val ELIGIBILITY_REASONS = listOf(
             "issue-closed", "has-sub-issues", "has-open-blocker", "not-ready-for-agent",

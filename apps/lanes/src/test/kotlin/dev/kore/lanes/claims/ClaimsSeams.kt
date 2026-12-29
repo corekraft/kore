@@ -16,6 +16,14 @@ class ClaimsFlagOnSeam {
 }
 
 @TestConfiguration(proxyBeanMethods = false)
+class ClaimsAndWeightsFlagOnSeam {
+    @Bean
+    @Primary
+    fun claimsAndWeightsFlagOn(): FlagSource =
+        { flagName -> flagName == "lanes-claims" || flagName == "lanes-weights" }
+}
+
+@TestConfiguration(proxyBeanMethods = false)
 class ClaimsFlagOffSeam {
     @Bean
     @Primary

@@ -255,7 +255,8 @@ class ClaimsControllerMakeClaimTest {
         given(storeProvider.getIfUnique()).willReturn(store)
         val cases = listOf(
             "issue-not-found" to "No issue has this leaf number. Correct the leaf number, then call this route again.",
-            "github-unavailable" to "GitHub is unavailable. Retry later, then call this route again.",
+            "github-unavailable" to
+                "Read the message. Do the fix that it names, then call this route again. If GitHub did not answer, retry later.",
         )
         cases.forEach { (code, next) ->
             val refusingPort = mock(GitHubPort::class.java)

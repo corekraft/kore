@@ -60,6 +60,7 @@ class NextClaimControllerTest {
         val response = controller.makeNextClaim(
             "Bearer t",
             """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-first-eligible",
         )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
@@ -99,6 +100,7 @@ class NextClaimControllerTest {
         val response = wiredController.makeNextClaim(
             "Bearer t",
             """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-queue-order",
         )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
@@ -118,7 +120,11 @@ class NextClaimControllerTest {
         given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString()))
             .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
 
-        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-race",
+        )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isEqualTo(winner)
@@ -131,7 +137,11 @@ class NextClaimControllerTest {
         val error = ErrorBody(code = "forbidden", message = "m", next = "n")
         given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
 
-        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-forbidden-before-store",
+        )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
         assertThat(response.body).isEqualTo(error)
@@ -147,6 +157,7 @@ class NextClaimControllerTest {
         val response = controller.makeNextClaim(
             "Bearer t",
             """{"product":"beta","sandbox":"sbx-1"}""",
+            "key-not-your-turn",
         )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
@@ -165,12 +176,20 @@ class NextClaimControllerTest {
         wire()
         val claim = claim(key = "c-1", leaf = 11)
         openAnswers(claim)
-        val first = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+        val first = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-repeat-first",
+        )
         assertThat(first.statusCode).isEqualTo(HttpStatus.CREATED)
         queueOrder.hold("alpha", listOf(12, 11))
         given(store.list(ClaimFilter(open = true))).willReturn(listOf(claim))
 
-        val repeat = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+        val repeat = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-repeat-second",
+        )
 
         assertThat(repeat.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(repeat.body).isEqualTo(claim)
@@ -186,12 +205,20 @@ class NextClaimControllerTest {
         val firstClaim = claim(key = "c-1", leaf = 11)
         val secondClaim = claim(key = "c-2", leaf = 12, sandbox = "sbx-2")
         openAnswers(firstClaim, secondClaim)
-        val first = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+        val first = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-rerank-first",
+        )
         assertThat(first.statusCode).isEqualTo(HttpStatus.CREATED)
         queueOrder.hold("alpha", listOf(12, 11))
         given(store.list(ClaimFilter(open = true))).willReturn(listOf(firstClaim))
 
-        val next = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-2"}""")
+        val next = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-2"}""",
+            "key-rerank-second",
+        )
 
         assertThat(next.statusCode).isEqualTo(HttpStatus.CREATED)
         assertThat(next.body).isEqualTo(secondClaim)
@@ -207,11 +234,19 @@ class NextClaimControllerTest {
         val firstClaim = claim(key = "c-1", leaf = 11)
         val secondClaim = claim(key = "c-2", leaf = 12, sandbox = "sbx-2")
         openAnswers(firstClaim, secondClaim)
-        val first = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+        val first = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-next-leaf-first",
+        )
         assertThat(first.statusCode).isEqualTo(HttpStatus.CREATED)
         given(store.list(ClaimFilter(open = true))).willReturn(listOf(firstClaim))
 
-        val next = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-2"}""")
+        val next = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-2"}""",
+            "key-next-leaf-second",
+        )
 
         assertThat(next.statusCode).isEqualTo(HttpStatus.CREATED)
         assertThat(next.body).isEqualTo(secondClaim)
@@ -225,7 +260,11 @@ class NextClaimControllerTest {
         wire()
         given(store.list(ClaimFilter(open = true))).willReturn(listOf(claim(key = "c-1", leaf = 11)))
 
-        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-2"}""")
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-2"}""",
+            "key-no-free-slot",
+        )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         val error = response.body as NotYourTurnBody
@@ -241,13 +280,18 @@ class NextClaimControllerTest {
             GitHubResult.Refused("github-unavailable", "GitHub did not answer."),
         )
 
-        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-open-count-refused",
+        )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("github-unavailable")
         assertThat(error.message).isEqualTo("GitHub did not answer.")
-        assertThat(error.next).isEqualTo("GitHub is unavailable. Retry later, then call this route again.")
+        assertThat(error.next)
+            .isEqualTo("Read the message. Do the fix that it names, then call this route again. If GitHub did not answer, retry later.")
     }
 
     @Test
@@ -266,6 +310,7 @@ class NextClaimControllerTest {
         val response = offClaimsController.makeNextClaim(
             "Bearer t",
             """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-claims-flag-off",
         )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
@@ -284,7 +329,11 @@ class NextClaimControllerTest {
         val error = ErrorBody(code = "forbidden", message = "m", next = "n")
         given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
 
-        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-no-scope",
+        )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
         assertThat(response.body).isEqualTo(error)
@@ -297,7 +346,11 @@ class NextClaimControllerTest {
         queueOrder.hold("alpha", listOf(99))
         wire()
 
-        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-issue-not-found",
+        )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
         val error = response.body as ErrorBody
@@ -315,12 +368,17 @@ class NextClaimControllerTest {
         val refusingController =
             NextClaimController(storeProvider, weights, openClaims, queueOrder, lastGrantTimes, refusingPort, gate, flagOn)
 
-        val response = refusingController.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+        val response = refusingController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-github-unavailable",
+        )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("github-unavailable")
-        assertThat(error.next).isEqualTo("GitHub is unavailable. Retry later, then call this route again.")
+        assertThat(error.next)
+            .isEqualTo("Read the message. Do the fix that it names, then call this route again. If GitHub did not answer, retry later.")
     }
 
     @Test
@@ -344,10 +402,152 @@ class NextClaimControllerTest {
         val response = offController.makeNextClaim(
             "Bearer t",
             """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-weights-flag-off",
         )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         verifyNoInteractions(offStoreProvider, offWeights, offOpenClaims, offPort, offGate)
+    }
+
+    @Test
+    fun `answers 400 when the Idempotency-Key header is missing`() {
+        wire()
+
+        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.message).isEqualTo("Idempotency-Key header is missing")
+        assertThat(error.next).isEqualTo("Send the Idempotency-Key header with a unique value for each new claim.")
+    }
+
+    @Test
+    fun `answers 400 when the Idempotency-Key is blank`() {
+        wire()
+
+        val response = controller.makeNextClaim("Bearer t", """{"product":"alpha","sandbox":"sbx-1"}""", "  ")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.message).isEqualTo("Idempotency-Key is blank or longer than 64 characters")
+        assertThat(error.next).isEqualTo("Send a non-empty Idempotency-Key with at most 64 characters.")
+    }
+
+    @Test
+    fun `answers 400 when the Idempotency-Key is longer than 64 characters`() {
+        wire()
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "k".repeat(65),
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.message).isEqualTo("Idempotency-Key is blank or longer than 64 characters")
+        assertThat(error.next).isEqualTo("Send a non-empty Idempotency-Key with at most 64 characters.")
+    }
+
+    @Test
+    fun `answers 200 with the stored claim when the stored result of its Idempotency-Key is a claim`() {
+        wire()
+        val claim = claim(key = "c-1", leaf = 11)
+        given(store.storedOutcomeByRequest("key-replay", "sbx-1")).willReturn(ClaimOutcome.Done(claim))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-replay",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).isEqualTo(claim)
+    }
+
+    @Test
+    fun `answers 409 with the next-claim leaf-already-claimed next when the stored result of its Idempotency-Key is a refusal`() {
+        wire()
+        given(store.storedOutcomeByRequest("key-refused", "sbx-1"))
+            .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-refused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-already-claimed")
+        assertThat(error.message).isEqualTo("Another claim holds this leaf")
+        assertThat(error.next).isEqualTo("Call POST /next-claim again, which skips claimed leaves.")
+    }
+
+    @Test
+    fun `answers 409 with request-id-reused when the stored result of its Idempotency-Key belongs to another sandbox`() {
+        wire()
+        given(store.storedOutcomeByRequest("key-reused", "sbx-1"))
+            .willThrow(ClaimRequestIdReused("stored for another sandbox"))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-reused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("request-id-reused")
+        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request")
+        assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different leaf, sandbox, or role.")
+    }
+
+    @Test
+    fun `answers 409 with request-id-reused when openClaim finds the Idempotency-Key used for another request`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11))
+        wire()
+        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString()))
+            .willThrow(ClaimRequestIdReused("stored for another leaf"))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-open-reused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("request-id-reused")
+        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request")
+        assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different leaf, sandbox, or role.")
+    }
+
+    @Test
+    fun `answers 409 with the next-claim leaf-already-claimed next when openClaim refuses the leaf`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11))
+        wire()
+        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString()))
+            .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-open-refused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-already-claimed")
+        assertThat(error.message).isEqualTo("Another claim holds this leaf")
+        assertThat(error.next).isEqualTo("Call POST /next-claim again, which skips claimed leaves.")
     }
 
     private fun openAnswers(vararg claims: Claim) {

@@ -145,6 +145,23 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         return replay(stored, leaf, sandbox, role, requestId)
     }
 
+    fun storedOutcomeByRequest(requestId: String, sandbox: String): ClaimOutcome? {
+        requireFlagOn()
+        val stored = storedRequest(requestId) ?: return null
+        if (stored.sandbox != sandbox || stored.role != Role.WORKER) {
+            throw ClaimRequestIdReused(
+                "Request ID $requestId already asked for sandbox ${stored.sandbox} and role ${stored.role.wire}. " +
+                    "This call asks for sandbox $sandbox and role ${Role.WORKER.wire}. " +
+                    "Send a new request ID for a new claim."
+            )
+        }
+        stored.claimKey?.let { return ClaimOutcome.Done(byKey(it)!!) }
+        val refusal =
+            stored.refusal
+                ?: error("Claim request $requestId has neither a claim nor a refusal. Read its claim_requests row.")
+        return ClaimOutcome.Refused(refusal)
+    }
+
     fun byRequest(requestId: String): Claim? {
         requireFlagOn()
         storedRequest(requestId)?.let { stored ->

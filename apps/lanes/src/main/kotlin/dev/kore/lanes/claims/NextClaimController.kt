@@ -16,7 +16,6 @@ import dev.kore.lanes.weights.SlotProduct
 import dev.kore.lanes.weights.WeightStore
 import dev.kore.lanes.weights.choose
 import java.math.BigDecimal
-import java.util.UUID
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -55,6 +54,7 @@ class NextClaimController(
     fun makeNextClaim(
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
         @RequestBody(required = false) body: String?,
+        @RequestHeader(ClaimsController.IDEMPOTENCY_KEY_HEADER, required = false) idempotencyKey: String? = null,
     ): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         if (!isOn(CLAIMS_FLAG, flags)) {
@@ -71,6 +71,27 @@ class NextClaimController(
             parseRequest(body)
         } catch (refusal: NextClaimRefused) {
             return ResponseEntity.badRequest().body(refusal.error)
+        }
+
+        val key = idempotencyKey ?: return ResponseEntity.badRequest().body(missingIdempotencyKey())
+        if (key.isBlank() || key.length > 64) {
+            return ResponseEntity.badRequest().body(invalidIdempotencyKey())
+        }
+
+        val storedOutcome = try {
+            store.storedOutcomeByRequest(key, request.sandbox)
+        } catch (_: ClaimRequestIdReused) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        }
+        if (storedOutcome != null) {
+            return when (storedOutcome) {
+                is ClaimOutcome.Done -> ResponseEntity.ok(storedOutcome.claim)
+                is ClaimOutcome.Refused -> when (storedOutcome.refusal) {
+                    ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(nextClaimLeafAlreadyClaimed())
+                    else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
+                }
+            }
         }
 
         val openClaimRows = store.list(ClaimFilter(open = true))
@@ -115,8 +136,11 @@ class NextClaimController(
 
         val leaf = leafByProduct[request.product]
             ?: return ResponseEntity.status(HttpStatus.CONFLICT).body(notYourTurn(request.product, null))
-        val requestId = "next-claim-${UUID.randomUUID()}"
-        val opening = openClaim(store, leaf, request.sandbox, Role.WORKER, requestId)
+        val opening = try {
+            openClaim(store, leaf, request.sandbox, Role.WORKER, key)
+        } catch (_: ClaimRequestIdReused) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        }
         if (opening is ClaimOpening.Refused && opening.error?.code == "leaf-already-claimed") {
             // Two calls of one sandbox choose the same leaf from the same order, so the one open claim per leaf
             // constraint grants one claim and refuses the other with leaf-already-claimed. That stops two open
@@ -125,6 +149,10 @@ class NextClaimController(
             val openClaimOfSandbox = store.list(ClaimFilter(open = true))
                 .firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
             if (openClaimOfSandbox != null) return ResponseEntity.ok(openClaimOfSandbox)
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(nextClaimLeafAlreadyClaimed())
+        }
+        if (opening is ClaimOpening.Refused && opening.error?.code == "request-id-reused") {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
         }
         return answerOf(opening)
     }
@@ -189,6 +217,30 @@ class NextClaimController(
         code = "bad-request",
         message = reason,
         next = "Send a JSON body with product (non-empty string) and sandbox (non-empty string).",
+    )
+
+    private fun missingIdempotencyKey() = ErrorBody(
+        code = "bad-request",
+        message = "Idempotency-Key header is missing",
+        next = "Send the Idempotency-Key header with a unique value for each new claim.",
+    )
+
+    private fun invalidIdempotencyKey() = ErrorBody(
+        code = "bad-request",
+        message = "Idempotency-Key is blank or longer than 64 characters",
+        next = "Send a non-empty Idempotency-Key with at most 64 characters.",
+    )
+
+    private fun requestIdReused() = ErrorBody(
+        code = "request-id-reused",
+        message = "This Idempotency-Key was already used for a different request",
+        next = "Send a new Idempotency-Key for a different leaf, sandbox, or role.",
+    )
+
+    private fun nextClaimLeafAlreadyClaimed() = ErrorBody(
+        code = "leaf-already-claimed",
+        message = "Another claim holds this leaf",
+        next = "Call POST /next-claim again, which skips claimed leaves.",
     )
 
     private fun claimsFlagOff() = ErrorBody(

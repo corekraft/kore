@@ -68,4 +68,33 @@ class ClaimStoreStoredRequestTest {
             .hasMessageContaining("leaf 11")
         assertThat(store.list()).hasSize(1)
     }
+
+    @Test
+    fun `returns the stored claim or refusal of a next-claim request for the same sandbox and role worker`() {
+        val store = storeOn()
+        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-next-done") as ClaimOutcome.Done).claim
+        assertThat(store.storedOutcomeByRequest("req-next-done", "sbx-1")).isEqualTo(ClaimOutcome.Done(claim))
+
+        store.open(12, "sbx-2", Role.WORKER, "req-next-holder")
+        assertThat(store.open(12, "sbx-1", Role.WORKER, "req-next-refused"))
+            .isEqualTo(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+        assertThat(store.storedOutcomeByRequest("req-next-refused", "sbx-1"))
+            .isEqualTo(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+    }
+
+    @Test
+    fun `returns null for a next-claim request ID it never stored`() {
+        assertThat(storeOn().storedOutcomeByRequest("req-unknown", "sbx-1")).isNull()
+    }
+
+    @Test
+    fun `refuses a next-claim request ID it stored for another sandbox or a role other than worker`() {
+        val store = storeOn()
+        store.open(11, "sbx-1", Role.WORKER, "req-next-worker")
+        assertThatThrownBy { store.storedOutcomeByRequest("req-next-worker", "sbx-2") }
+            .isInstanceOf(ClaimRequestIdReused::class.java)
+        store.open(12, "sbx-1", Role.ENVOY, "req-next-envoy")
+        assertThatThrownBy { store.storedOutcomeByRequest("req-next-envoy", "sbx-1") }
+            .isInstanceOf(ClaimRequestIdReused::class.java)
+    }
 }

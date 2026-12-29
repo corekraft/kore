@@ -462,6 +462,7 @@ components:
             - not-enabled
             - credential-absent
             - github-unavailable
+            - too-many-blockers
             - issue-not-found
         message:
           type: string

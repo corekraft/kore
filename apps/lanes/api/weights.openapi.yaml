@@ -250,6 +250,10 @@ components:
             - reason-invalid
             - reason-refused
             - version-stale
+            - credential-absent
+            - github-unavailable
+            - too-many-blockers
+            - issue-not-found
         message:
           type: string
           description: What went wrong.

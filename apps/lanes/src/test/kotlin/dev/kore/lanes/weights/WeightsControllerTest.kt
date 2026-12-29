@@ -180,7 +180,8 @@ class WeightsControllerTest {
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("github-unavailable")
         assertThat(error.message).isEqualTo("GitHub is down.")
-        assertThat(error.next).isEqualTo("GitHub is unavailable. Retry later, then call this route again.")
+        assertThat(error.next)
+            .isEqualTo("Read the message. Do the fix that it names, then call this route again. If GitHub did not answer, retry later.")
     }
 
     private fun admit() {

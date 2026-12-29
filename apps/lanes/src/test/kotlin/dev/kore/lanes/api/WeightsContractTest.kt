@@ -231,6 +231,10 @@ class WeightsContractTest {
             "reason-invalid",
             "reason-refused",
             "version-stale",
+            "credential-absent",
+            "github-unavailable",
+            "too-many-blockers",
+            "issue-not-found",
         )
 
         fun loadContract(): Map<String, Any?> {
