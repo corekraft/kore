@@ -2,6 +2,7 @@ package dev.kore.lanes.sandboxask
 
 import java.net.http.HttpClient
 import java.net.http.HttpResponse
+import java.time.Duration
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
@@ -20,6 +21,13 @@ class SandboxAskRestClientTest {
         given(response.statusCode()).willReturn(status)
         given(response.body()).willReturn(body)
         given(http.send(any(), any<HttpResponse.BodyHandler<String>>())).willReturn(response)
+    }
+
+    @Test
+    fun `sets the request timeout to 120 seconds`() {
+        val request = client().buildRequest("c-42", ask)
+
+        assertThat(request.timeout()).hasValue(Duration.ofSeconds(120))
     }
 
     @Test

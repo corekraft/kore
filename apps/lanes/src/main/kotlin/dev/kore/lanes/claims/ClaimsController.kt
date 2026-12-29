@@ -15,6 +15,7 @@ import dev.kore.lanes.sandboxask.SandboxAskResult
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import dev.kore.lanes.wayfinder.eligibility
+import java.security.MessageDigest
 import java.util.concurrent.locks.ReentrantLock
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpHeaders
@@ -47,7 +48,8 @@ class ClaimsController(
     private val sandboxAsk: SandboxAskPort = FakeSandboxAskPort(),
 ) {
     private val mapper = JsonMapper.builder().build()
-    private val claimLocks = Array(LOCK_STRIPES) { ReentrantLock() }
+    private val leafLocks = Array(LOCK_STRIPES) { ReentrantLock() }
+    private val keyLocks = Array(LOCK_STRIPES) { ReentrantLock() }
 
     @GetMapping("/claims/{key}")
     fun getClaim(
@@ -166,8 +168,8 @@ class ClaimsController(
             return ResponseEntity.badRequest().body(invalidIdempotencyKey())
         }
 
-        val leafLock = claimLocks[Math.floorMod(request.leaf, LOCK_STRIPES)]
-        val keyLock = claimLocks[Math.floorMod(key.hashCode(), LOCK_STRIPES)]
+        val leafLock = leafLocks[Math.floorMod(request.leaf, LOCK_STRIPES)]
+        val keyLock = keyLocks[Math.floorMod(key.hashCode(), LOCK_STRIPES)]
         leafLock.lock()
         keyLock.lock()
         try {
@@ -238,6 +240,7 @@ class ClaimsController(
         }
 
         val claimKey = store.nextClaimKey()
+        val askKey = derivedAskKey(request, role, key, caller)
         val ask =
             SandboxAskRequest(
                 suborg = SUBORG,
@@ -247,7 +250,7 @@ class ClaimsController(
                 holder = caller,
                 live = false,
             )
-        val sandbox = when (val answer = sandboxAsk.ask(claimKey, ask)) {
+        val sandbox = when (val answer = sandboxAsk.ask(askKey, ask)) {
             is SandboxAskResult.Done -> answer.sandbox
             is SandboxAskResult.Refused ->
                 return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(sandboxRefused(answer))
@@ -382,8 +385,19 @@ class ClaimsController(
     private fun sandboxRefused(refusal: SandboxAskResult.Refused) = ErrorBody(
         code = refusal.code,
         message = refusal.message,
-        next = "Check the agent-runtime base URL and the service, then send the claim again with the same Idempotency-Key.",
+        next = if (refusal.code == REQUEST_KEY_CONFLICT) {
+            "Send the claim again with a new Idempotency-Key."
+        } else {
+            "Check the agent-runtime base URL and the service, then send the claim again with the same Idempotency-Key."
+        },
     )
+
+    private fun derivedAskKey(request: MakeClaimRequest, role: Role, key: String, caller: String): String {
+        val canonical = listOf(PRODUCT, request.leaf.toString(), role.wire, key, caller).joinToString("\n")
+        val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
+        val hex = digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        return ASK_KEY_PREFIX + hex.take(ASK_KEY_HEX_LENGTH)
+    }
 
     private fun noDurableStore() = ErrorBody(
         code = "no-durable-store",
@@ -466,6 +480,9 @@ class ClaimsController(
         const val SUBORG = "factory"
         const val LANE = "lanes"
         const val PRODUCT = "lanes"
+        const val REQUEST_KEY_CONFLICT = "REQUEST_KEY_CONFLICT"
+        const val ASK_KEY_PREFIX = "lanes-claim-"
+        const val ASK_KEY_HEX_LENGTH = 51
         const val LOCK_STRIPES = 64
     }
 }

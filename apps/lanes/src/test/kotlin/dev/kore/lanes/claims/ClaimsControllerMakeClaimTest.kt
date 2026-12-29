@@ -108,7 +108,7 @@ class ClaimsControllerMakeClaimTest {
         assertThat(response.body).isEqualTo(claim)
         assertThat(sandboxAsk.asks).hasSize(1)
         val ask = sandboxAsk.asks.single()
-        assertThat(ask.key).isEqualTo("c-101")
+        assertThat(ask.key).isEqualTo("lanes-claim-b404cc81195f3b0d836c7ae285bfdb16599b4419c084608926e")
         assertThat(ask.request.suborg).isEqualTo("factory")
         assertThat(ask.request.lane).isEqualTo("lanes")
         assertThat(ask.request.product).isEqualTo("lanes")
@@ -376,7 +376,103 @@ class ClaimsControllerMakeClaimTest {
         assertThat(retried.statusCode).isEqualTo(HttpStatus.CREATED)
         assertThat(retried.body).isEqualTo(claim)
         assertThat(sandboxAsk.asks).hasSize(2)
-        assertThat(sandboxAsk.asks.map { it.key }).containsExactly("c-101", "c-102")
+        assertThat(sandboxAsk.asks.map { it.key })
+            .containsExactly(
+                "lanes-claim-b404cc81195f3b0d836c7ae285bfdb16599b4419c084608926e",
+                "lanes-claim-b404cc81195f3b0d836c7ae285bfdb16599b4419c084608926e",
+            )
+    }
+
+    @Test
+    fun `sends the same agent-runtime idempotency key on a retry after a refusal`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        val claim = claim(key = "c-102")
+        given(store.byRequest("idempotency-key-retry")).willReturn(null)
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
+        given(store.nextClaimKey()).willReturn("c-101", "c-102")
+        given(store.openWithKey(11, "sbx-1", Role.WORKER, "idempotency-key-retry", "c-102"))
+            .willReturn(ClaimOutcome.Done(claim))
+        sandboxAsk.refuse("starts-off", "agent-runtime starts no sandbox now.")
+
+        val refused = controller().makeClaim("Bearer t", validBody, "idempotency-key-retry")
+        sandboxAsk.allow()
+        val retried = controller().makeClaim("Bearer t", validBody, "idempotency-key-retry")
+
+        assertThat(refused.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        assertThat(retried.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(sandboxAsk.asks).hasSize(2)
+        val firstKey = sandboxAsk.asks.first().key
+        val secondKey = sandboxAsk.asks.last().key
+        assertThat(secondKey).isEqualTo(firstKey)
+        assertThat(firstKey.length).isLessThanOrEqualTo(63)
+        assertThat(firstKey).matches("[A-Za-z0-9-]+")
+        assertThat(firstKey.first().toString()).matches("[A-Za-z0-9]")
+        assertThat(firstKey.last().toString()).matches("[A-Za-z0-9]")
+        assertThat(firstKey).startsWith("lanes-claim-")
+    }
+
+    @Test
+    fun `gives the next text for a request key conflict and keeps the old text for other refusals`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        given(store.byRequest("idempotency-key-1")).willReturn(null)
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
+        given(store.nextClaimKey()).willReturn("c-101")
+        sandboxAsk.refuse("REQUEST_KEY_CONFLICT", "The sandbox of this key has ended.")
+
+        val response = controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("REQUEST_KEY_CONFLICT")
+        assertThat(error.next).isEqualTo("Send the claim again with a new Idempotency-Key.")
+    }
+
+    @Test
+    fun `completes two interleaved requests with crossed leaf and key stripes`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        val keyForLeafOne = keyWithStripe(2)
+        val keyForLeafTwo = keyWithStripe(1)
+        assertThat(Math.floorMod(keyForLeafOne.hashCode(), 64)).isEqualTo(2)
+        assertThat(Math.floorMod(keyForLeafTwo.hashCode(), 64)).isEqualTo(1)
+        port.hold(number = 1, state = IssueState.OPEN, labels = listOf("ready-for-agent"))
+        port.hold(number = 2, state = IssueState.OPEN, labels = listOf("ready-for-agent"))
+        given(store.list(ClaimFilter(open = true, leaf = 1))).willReturn(emptyList())
+        given(store.list(ClaimFilter(open = true, leaf = 2))).willReturn(emptyList())
+        given(store.nextClaimKey()).willReturn("c-101")
+        given(store.openWithKey(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString()))
+            .willAnswer { ClaimOutcome.Done(claim()) }
+        val entered = CountDownLatch(2)
+        val release = CountDownLatch(1)
+        val blockingAsk = object : SandboxAskPort {
+            override fun ask(key: String, request: SandboxAskRequest): SandboxAskResult {
+                entered.countDown()
+                release.await(5, TimeUnit.SECONDS)
+                return SandboxAskResult.Done("sbx-1")
+            }
+        }
+        val controller = controller(sandboxAsk = blockingAsk)
+        val statuses = CopyOnWriteArrayList<HttpStatusCode>()
+        val first = Thread {
+            statuses.add(controller.makeClaim("Bearer t", """{"leaf":1,"role":"worker"}""", keyForLeafOne).statusCode)
+        }.apply { isDaemon = true }
+        val second = Thread {
+            statuses.add(controller.makeClaim("Bearer t", """{"leaf":2,"role":"worker"}""", keyForLeafTwo).statusCode)
+        }.apply { isDaemon = true }
+        try {
+            first.start()
+            second.start()
+            assertThat(entered.await(3, TimeUnit.SECONDS)).isTrue()
+        } finally {
+            release.countDown()
+            first.join(3000)
+            second.join(3000)
+        }
+        assertThat(first.isAlive).isFalse()
+        assertThat(second.isAlive).isFalse()
+        assertThat(statuses).containsExactlyInAnyOrder(HttpStatus.CREATED, HttpStatus.CREATED)
     }
 
     @Test
@@ -557,4 +653,8 @@ class ClaimsControllerMakeClaimTest {
     private fun admit() {
         given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Admitted("test-user"))
     }
+
+    private fun keyWithStripe(stripe: Int): String =
+        generateSequence(0) { it + 1 }.map { "stripe-key-$it" }
+            .first { Math.floorMod(it.hashCode(), 64) == stripe }
 }

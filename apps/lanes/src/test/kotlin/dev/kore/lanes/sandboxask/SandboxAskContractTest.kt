@@ -13,18 +13,23 @@ class SandboxAskContractTest {
     private val schema: JsonNode = document.path("components").path("schemas").path("StartRequest")
 
     @Test
-    fun `builds POST api v1 agent-sandboxes with the Idempotency-Key of the claim key`() {
-        val request = client().buildRequest(CLAIM_KEY, askRequest())
+    fun `builds POST api v1 agent-sandboxes with the derived Idempotency-Key`() {
+        val request = client().buildRequest(DERIVED_KEY, askRequest())
+        val idempotencyKey = request.headers().firstValue("Idempotency-Key").orElseThrow()
+        val idempotencySchema = document.path("paths").path("/api/v1/agent-sandboxes").path("post")
+            .path("parameters").first { it.path("name").asString() == "Idempotency-Key" }.path("schema")
 
         assertThat(request.method()).isEqualTo("POST")
         assertThat(request.uri().path).isEqualTo("/api/v1/agent-sandboxes")
-        assertThat(request.headers().firstValue("Idempotency-Key")).hasValue(CLAIM_KEY)
+        assertThat(idempotencyKey).isEqualTo(DERIVED_KEY)
+        assertThat(idempotencyKey.length).isLessThanOrEqualTo(idempotencySchema.path("maxLength").asInt())
+        assertThat(idempotencyKey).matches(idempotencySchema.path("pattern").asString())
         assertThat(request.headers().firstValue("Content-Type")).hasValue("application/json")
     }
 
     @Test
     fun `builds a body that agrees with StartRequest of the published agent-runtime contract`() {
-        val body = bodyOf(client().buildRequest(CLAIM_KEY, askRequest()))
+        val body = bodyOf(client().buildRequest(DERIVED_KEY, askRequest()))
         val properties = schema.path("properties").properties().map { it.key }.toSet()
         val required = schema.path("required").values().map { it.asString() }.toSet()
 
@@ -36,7 +41,7 @@ class SandboxAskContractTest {
 
     @Test
     fun `sends no work and no signIn and uses LabelValue text for the four labels`() {
-        val body = bodyOf(client().buildRequest(CLAIM_KEY, askRequest()))
+        val body = bodyOf(client().buildRequest(DERIVED_KEY, askRequest()))
         val label = Regex(document.path("components").path("schemas").path("LabelValue").path("pattern").asString())
 
         assertThat(body.has("work")).isFalse()
@@ -90,7 +95,7 @@ class SandboxAskContractTest {
     }
 
     private companion object {
-        const val CLAIM_KEY = "c-42"
+        const val DERIVED_KEY = "lanes-claim-ba64233196299ac3209e3f81cc302d3a3112b14b9d2f0c0b269"
         val contractFile: File by lazy {
             listOf(
                 File("../agent-runtime/openapi/agent-runtime.openapi.json"),
