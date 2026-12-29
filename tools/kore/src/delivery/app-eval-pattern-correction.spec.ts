@@ -8,9 +8,15 @@ import {
   CORRECTED_SHA,
   OTHER_SHA,
   TICKET,
+  UNDERCURRENT_PATHS,
+  UNDERCURRENT_SHA,
+  UNDERCURRENT_SUBJECT,
+  UNDERCURRENT_TEST,
+  UNDERCURRENT_TICKET,
   credentialFilter,
   plain,
   sourceOf,
+  undercurrentBuild,
 } from "./app-eval-pattern-correction.fixtures.js";
 
 vi.mock("./attestation.js");
@@ -140,4 +146,57 @@ test("a single-commit range applies the correction to the head commit by its ful
   expect(report.warnings).toEqual([
     `commit 4f7efd2 (feat: add the credential filter): safety pattern corrected from branch-by-abstraction to feature-flagged by correction ${TICKET}`,
   ]);
+});
+
+const undercurrentMessage = `${UNDERCURRENT_SUBJECT}\n\nSafety-pattern: no-behaviour-change\nRefs #5181\n`;
+const undercurrentWarning = `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): Identity-test supplied as ${UNDERCURRENT_TEST} by correction ${UNDERCURRENT_TICKET}`;
+
+test("a single commit alone applies the recorded Identity-test correction to the head commit, and the report names the correction and its ticket", async () => {
+  const source = sourceOf(
+    [],
+    {
+      sha: UNDERCURRENT_SHA,
+      message: undercurrentMessage,
+      flags: [],
+    },
+    UNDERCURRENT_PATHS,
+  );
+
+  const report = await evaluateApp(source, { ...input, identitySource: true });
+
+  expect(report.verdict).toBe("pass");
+  expect(report.warnings).toEqual([undercurrentWarning]);
+});
+
+test("a range of two commits applies the recorded Identity-test correction to the undercurrent commit, and the report names the correction and its ticket", async () => {
+  const source = sourceOf([undercurrentBuild(), plain], {
+    sha: plain.sha,
+    message: plain.message,
+    flags: ["leads.credential-filter"],
+  });
+
+  const report = await evaluateApp(source, { ...input, identitySource: true });
+
+  expect(report.verdict).toBe("pass");
+  expect(report.warnings).toEqual([undercurrentWarning]);
+});
+
+test("refuses the Identity-test correction for a single commit that already has an Identity-test trailer", async () => {
+  const source = sourceOf(
+    [],
+    {
+      sha: UNDERCURRENT_SHA,
+      message: `${UNDERCURRENT_SUBJECT}\n\nSafety-pattern: no-behaviour-change\nIdentity-test: ${UNDERCURRENT_TEST}\n`,
+      flags: [],
+    },
+    UNDERCURRENT_PATHS,
+  );
+
+  const report = await evaluateApp(source, { ...input, identitySource: true });
+
+  expect(report.verdict).toBe("fail");
+  expect(report.failures).toEqual([
+    `pattern correction ${UNDERCURRENT_SHA}: the commit already has an Identity-test trailer (${UNDERCURRENT_TEST}); remove the identityTest entry ${UNDERCURRENT_TICKET}`,
+  ]);
+  expect(report.warnings).toEqual([]);
 });
