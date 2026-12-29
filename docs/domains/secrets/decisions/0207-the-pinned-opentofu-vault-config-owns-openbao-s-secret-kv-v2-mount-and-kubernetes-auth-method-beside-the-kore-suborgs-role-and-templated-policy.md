@@ -98,6 +98,7 @@ This refinement adds objects to the stack for the sign-in test user. It does not
 ### Exception: the sign-in test job writes its first value straight into the store
 
 The sign-in test job writes the sign-in test password straight into the store, not through the secrets API. The check on a first value sits in the secrets API, so this write skips that check. The write is a recorded exception to [Application secrets never enter git, not even encrypted](0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md). Until the store runs in an environment, the Kubernetes Secret of today is also a recorded exception to [Secrets live only in the store](../../../principles/platform/secrets-live-in-the-store.md).
+Only the ServiceAccount `signin-test-job` and cluster administrators can read the Kubernetes Secret `signin-test-password`. Each run of the job makes a new value, and the job or the sweeper deletes the Secret.
 
 The exception has four limits:
 

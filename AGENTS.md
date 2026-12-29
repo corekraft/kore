@@ -13,7 +13,7 @@ Rules for working in this repository. Before a change, read the section index ea
 ## Secrets
 
 - No application secret enters git, not even encrypted. Application secrets enter the platform only through the secrets API of the Secrets product ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md)).
-- A secret value lives only in the secrets store ([Secrets live only in the secrets store](docs/principles/platform/secrets-live-in-the-store.md)). Twenty recorded exceptions apply. Their records name them:
+- A secret value lives only in the secrets store ([Secrets live only in the secrets store](docs/principles/platform/secrets-live-in-the-store.md)). Twenty-one recorded exceptions apply. Their records name them:
   - [The OpenBao static seal key is a recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
   - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
   - [Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md), which names the SeaweedFS identity
@@ -34,6 +34,7 @@ Rules for working in this repository. Before a change, read the section index ea
   - [The secret of the lane client may sit on the agent runner host until 2027-01-31](docs/domains/identity/decisions/0431-the-secret-of-the-lane-client-may-sit-on-the-agent-runner-host-until-2027-01-31.md) names its client secret as a recorded exception to secrets living only in the store
   - [The T3 Code home on kore-agent-runner is a recorded exception to secrets living only in the store](docs/domains/agent-runtime/decisions/0470-the-t3-code-home-on-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
   - [The model gateway key of pi may sit on the agent runner host until 2027-01-31](docs/domains/secrets/decisions/0465-the-model-gateway-key-of-pi-may-sit-on-the-agent-runner-host-until-2027-01-31.md) names its key as a recorded exception to secrets living only in the store
+  - [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](docs/domains/secrets/decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md)
 
   Any other plaintext secret on disk, and any other identity on the box, is a violation.
 
