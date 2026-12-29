@@ -113,8 +113,12 @@ class CallerRoutesTest {
     fun `an approver that made a request answers 403 when it decides the request`() {
         createRequest(DESK, bodyCaller = "grant-desk").andExpect(status().isCreated())
         val id = service.list(PROVIDER).single().id
+        val before = service.read(id)
 
         decide(id, "approve", DESK).andExpect(status().isForbidden())
+
+        assertEquals(before, service.read(id))
+        assertTrue(service.listGrants(PROVIDER, null).isEmpty())
     }
 
     @Test
@@ -139,21 +143,35 @@ class CallerRoutesTest {
     }
 
     @Test
-    fun `a decision by a caller that approves no provider answers 403 and changes nothing`() {
+    fun `a decision by a caller that is neither approver nor requester answers 404 as for an unknown id and changes nothing`() {
         val id = waitingRequest()
+        val unknown = UUID.randomUUID().toString()
+        val unknownBody = refusalBody(decide(unknown, "approve", OTHER_AGENT).andExpect(status().isNotFound()), unknown)
+        audit.clear()
         val before = service.read(id)
 
-        decide(id, "approve", OTHER_AGENT)
-            .andExpect(status().isForbidden())
+        val body = refusalBody(decide(id, "approve", OTHER_AGENT).andExpect(status().isNotFound()), id)
 
+        assertEquals(unknownBody, body)
         assertEquals(before, service.read(id))
+        assertTrue(service.listGrants(PROVIDER, null).isEmpty())
+        assertEquals(1, audit.size, audit.toString())
+        assertTrue(audit.single().contains("caller=agent-8"), audit.single())
+        assertTrue(audit.single().contains("request=$id"), audit.single())
+        assertTrue(audit.single().contains("cause=not approver, not requester"), audit.single())
     }
 
     @Test
     fun `a decision by the requester answers 403, though the requester is an approver`() {
         val id = waitingRequest(caller = "grant-desk")
+        val before = service.read(id)
 
-        decide(id, "approve", DESK).andExpect(status().isForbidden())
+        decide(id, "approve", DESK)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.fix").value(containsString("Ask another approver")))
+
+        assertEquals(before, service.read(id))
+        assertTrue(service.listGrants(PROVIDER, null).isEmpty())
     }
 
     @Test
@@ -175,14 +193,16 @@ class CallerRoutesTest {
     }
 
     @Test
-    fun `a revoke by a caller that is neither approver nor requester answers 403 and changes nothing`() {
+    fun `a revoke by a caller that is neither approver nor requester answers 404 as for an unknown id and changes nothing`() {
         val id = waitingRequest(caller = "agent-8")
         decide(id, "approve", REVIEWER).andExpect(status().isOk())
+        val unknown = UUID.randomUUID().toString()
+        val unknownBody = refusalBody(revoke(unknown, AGENT).andExpect(status().isNotFound()), unknown)
         val before = service.listGrants(PROVIDER, null).single()
 
-        revoke(id, AGENT)
-            .andExpect(status().isForbidden())
+        val body = refusalBody(revoke(id, AGENT).andExpect(status().isNotFound()), id)
 
+        assertEquals(unknownBody, body)
         assertEquals(before, service.listGrants(PROVIDER, null).single())
     }
 
@@ -199,14 +219,17 @@ class CallerRoutesTest {
     }
 
     @Test
-    fun `a refused revoke writes no audit line`() {
+    fun `a revoke by a caller that is neither approver nor requester writes one audit line that names the cause`() {
         val id = waitingRequest(caller = "agent-8")
         decide(id, "approve", REVIEWER).andExpect(status().isOk())
         audit.clear()
 
-        revoke(id, AGENT).andExpect(status().isForbidden())
+        revoke(id, AGENT).andExpect(status().isNotFound())
 
-        assertTrue(audit.isEmpty(), audit.toString())
+        assertEquals(1, audit.size, audit.toString())
+        assertTrue(audit.single().contains("caller=agent-7"), audit.single())
+        assertTrue(audit.single().contains("request=$id"), audit.single())
+        assertTrue(audit.single().contains("cause=not approver, not requester"), audit.single())
     }
 
     @Test
@@ -281,6 +304,9 @@ class CallerRoutesTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"reason":"left the team"}"""),
         )
+
+    private fun refusalBody(result: ResultActions, id: String): String =
+        result.andReturn().response.contentAsString.replace(id, "<id>")
 
     private fun read(serviceName: String, token: String): ResultActions =
         mockMvc.perform(

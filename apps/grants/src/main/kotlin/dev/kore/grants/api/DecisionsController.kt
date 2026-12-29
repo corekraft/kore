@@ -39,10 +39,14 @@ class DecisionsController(
         val decidedBy = decidedByOf(caller, body.decidedBy)
         val current = service.read(id)
         if (caller != null && !rights.mayDecide(caller, current.provider, current.caller)) {
+            if (caller.id != current.caller && !rights.isApprover(caller, current.provider)) {
+                recordOutsiderRefusal(caller, id, "decision")
+                throw service.unknownRequest(id)
+            }
             throw ApiException(
                 HttpStatus.FORBIDDEN,
                 "The caller `${caller.id}` may not decide this grant request. Only an approver of the provider `${current.provider}` decides it, and the requester never decides its own request.",
-                "Send the decision with a token of an approver of `${current.provider}`, listed in grants.providers.${current.provider}.approvers.",
+                "Ask another approver of ${current.provider} to decide this request with their own token.",
             )
         }
         if (current.caller == decidedBy) {
@@ -83,16 +87,17 @@ class DecisionsController(
         if (caller != null) {
             val request = service.read(id)
             if (!rights.mayRevoke(caller, request.provider, request.caller)) {
-                throw ApiException(
-                    HttpStatus.FORBIDDEN,
-                    "The caller `${caller.id}` may not revoke this grant. Only an approver of the provider `${request.provider}` or the requester of the grant revokes it.",
-                    "Send the revocation with a token of an approver of `${request.provider}`, or with the token of the requester of the grant.",
-                )
+                recordOutsiderRefusal(caller, id, "revoke")
+                throw service.unknownRequest(id)
             }
         }
         val grant = service.revoke(id, body.reason.orEmpty())
         caller?.let { audit.record("revoke caller=${it.id} grant=$id") }
         return ResponseEntity.ok(GrantView.of(grant))
+    }
+
+    private fun recordOutsiderRefusal(caller: Caller, id: String, action: String) {
+        audit.record("refused $action caller=${caller.id} request=$id cause=not approver, not requester")
     }
 
     private fun decidedByOf(caller: Caller?, named: String?): String {

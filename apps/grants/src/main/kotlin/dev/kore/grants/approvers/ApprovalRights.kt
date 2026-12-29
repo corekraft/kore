@@ -16,7 +16,7 @@ class ApprovalRights(private val approvers: Approvers) {
     fun mayPutPolicy(caller: Caller, provider: String): Boolean =
         caller.kind == CallerKind.PERSON && approvers.isPersonApprover(provider, caller.id)
 
-    private fun isApprover(caller: Caller, provider: String): Boolean =
+    fun isApprover(caller: Caller, provider: String): Boolean =
         when (caller.kind) {
             CallerKind.PERSON -> approvers.isPersonApprover(provider, caller.id)
             CallerKind.WORKLOAD -> approvers.isClientApprover(provider, caller.id)

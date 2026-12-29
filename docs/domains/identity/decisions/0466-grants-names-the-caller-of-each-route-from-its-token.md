@@ -33,6 +33,7 @@ With the check on, the create, decision, revocation and policy routes act for th
 2. A decision on a grant request is made by an approver of the provider of the request. The requester never decides its own request. The `decidedBy` of the decision is the subject or the client of the token. A different `decidedBy` in the body is refused.
 3. A revocation is made by an approver of the provider of the grant, or by the requester of the grant.
 4. A policy is read by an approver of its provider. A policy is set by a person approver of its provider only, for a named service and for `*`.
+5. A decision or a revocation by a caller that is neither an approver of the provider nor the requester of the request answers 404, as for an unknown id. Its audit line names the caller, the id and the cause, `not approver, not requester`.
 
 Each approver list is at `grants.providers.<provider>.approvers`, with two lists. The list `persons` holds the subjects of persons. The list `clients` holds the client ids of workloads.
 
