@@ -21,4 +21,8 @@ class QueuesConfiguration {
     @Bean
     fun queueBoard(store: QueueStore, leafProducts: LeafProducts): QueueBoard =
         QueueBoard(store, leafProducts)
+
+    @Bean
+    fun queueView(queueOrder: QueueOrder, gitHubPort: GitHubPort): QueueView =
+        QueueView(queueOrder, gitHubPort)
 }
