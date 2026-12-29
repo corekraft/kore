@@ -29,6 +29,8 @@ const correctedPinAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@94f8283ddb8769ee027a1c56ae20532fae62dd07";
 const turnOnPinAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc";
+const identityTestCorrectionAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@6a6a00927b50ee43ad8fada78c1b1a8c9ded258c";
 const releaseSubjects = [
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.1.1",
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.2.0",
@@ -66,6 +68,7 @@ for (const environment of ["nonprod", "prod"]) {
             formerPinAppSubject,
             correctedPinAppSubject,
             turnOnPinAppSubject,
+            identityTestCorrectionAppSubject,
           ]
         : []),
     ]);

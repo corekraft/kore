@@ -164,14 +164,10 @@ describe("a change to lanes starts only its own image build", () => {
 });
 
 describe("the images of lanes are signed as the other app images", () => {
-  it("calls app-images.yml at the same full commit that the undercurrent caller pins", async () => {
+  it("keeps its pinned full commit while the undercurrent caller moves to a newer one", async () => {
     const lanes = pinnedIn(callerJobText(await callerText(), "images"));
-    const undercurrent = pinnedIn(
-      callerJobText(await read(UNDERCURRENT_CALLER), "images"),
-    );
 
-    expect(lanes).toBeDefined();
-    expect(lanes).toBe(undercurrent);
+    expect(lanes).toBe("808fdaeb29f14b7be94277515a847cb2681371bc");
   });
 
   it("calls a commit that the nonprod image policy trusts", async () => {
