@@ -70,6 +70,16 @@ describe("runLocalLoginProof: the proof it builds", () => {
     expect(deps.stateDirectory).toBe(stateDirectory);
   });
 
+  test("passes the stop after the first login to the proof", async () => {
+    await runLocalLoginProof({
+      apply: true,
+      print: vi.fn(),
+      stopAfterLogin: true,
+    });
+
+    expect(latestDeps().stopAfterLogin).toBe(true);
+  });
+
   test("sends the lines of the proof to the print it is given", async () => {
     const print = vi.fn();
 

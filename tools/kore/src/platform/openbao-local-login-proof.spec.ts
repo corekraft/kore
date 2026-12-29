@@ -95,6 +95,23 @@ describe("LocalLoginProof", () => {
   });
 });
 
+describe("LocalLoginProof: the stop after the first login", () => {
+  test("stops after the first login when told to, and applies nothing and removes no login mount", async () => {
+    const { runner, calls } = cluster();
+    const { deps, lines } = depsFor(runner, { stopAfterLogin: true });
+
+    const outcome = await new LocalLoginProof(deps).run();
+
+    expect(outcome).toBe("logged-in");
+    expect(
+      lines.some((line) => line.startsWith("step 3 login-as-bootstrap")),
+    ).toBe(true);
+    expect(lines.some((line) => line.startsWith("step 4 "))).toBe(false);
+    expect(ran(calls, " apply ")).toBe(false);
+    expect(ran(calls, "auth disable bootstrap")).toBe(false);
+  });
+});
+
 describe("LocalLoginProof: the values files", () => {
   test("installs the five values files of the release, in the release order", async () => {
     const { runner, calls } = cluster();

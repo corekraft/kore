@@ -32,6 +32,9 @@ export interface StackOptions {
   waitForPort(port: number): Promise<void>;
   portListens(port: number): Promise<boolean>;
   checkPlan(file: string): Promise<void>;
+  directory?: string;
+  variables?: Record<string, string>;
+  expectedName?: string;
 }
 
 export interface StackResult {
@@ -120,9 +123,10 @@ export function stackShow(
   calls: ProofCalls,
   root: string,
   file: string,
+  directory: string = stackDirectory,
 ): Promise<string> {
   return calls.tofu("show", runEnvironment(), [
-    `-chdir=${join(root, stackDirectory)}`,
+    `-chdir=${join(root, directory)}`,
     "show",
     "-json",
     file,
@@ -139,12 +143,13 @@ async function planAndApply(
     TERRAFORM_VAULT_SKIP_CHILD_TOKEN: "true",
     TF_DATA_DIR: join(options.stateDirectory, "data"),
     TF_VAR_vault_address: address,
-    TF_VAR_expected_cluster_name: expectedClusterName,
+    TF_VAR_expected_cluster_name: options.expectedName ?? expectedClusterName,
     TF_VAR_kubernetes_ca_cert: ca,
+    ...extraVariables(options.variables ?? {}),
     VAULT_ADDR: address,
     VAULT_TOKEN: options.token,
   };
-  const chdir = `-chdir=${join(options.root, stackDirectory)}`;
+  const chdir = `-chdir=${join(options.root, options.directory ?? stackDirectory)}`;
   const state = `-state=${stateFileOf(options.stateDirectory)}`;
   const plan = planFileOf(options.stateDirectory);
   const { calls } = options;
@@ -226,6 +231,14 @@ export function waitForPort(port: number): Promise<void> {
     };
     attempt();
   });
+}
+
+function extraVariables(
+  variables: Record<string, string>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(variables).map(([name, value]) => [`TF_VAR_${name}`, value]),
+  );
 }
 
 function refuseDeletes(changes: PlannedChange[]): void {

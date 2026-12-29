@@ -1,0 +1,33 @@
+import { fileURLToPath } from "node:url";
+import { findRoot, loadRepository } from "../config/index.js";
+import { ProcessRunner, type Runner } from "../runtime/index.js";
+import { nodeFiles } from "./openbao-local-login-live.js";
+import { runChainCommand } from "./openbao-local-chain-command.js";
+import {
+  chainStateRoot,
+  openChainRecord,
+} from "./openbao-local-chain-record.js";
+import {
+  realChainDeps,
+  realCurrentContext,
+} from "./openbao-local-chain-wire.js";
+
+export async function runChainMain(args: readonly string[]): Promise<number> {
+  const root = await findRoot();
+  const runner: Runner = new ProcessRunner();
+  const stateRoot = chainStateRoot(root);
+  const print = (line: string): void => console.log(line);
+  return runChainCommand(args, {
+    print,
+    error: (line) => console.error(line),
+    loadRepository: () => loadRepository("local", root),
+    currentContext: () => realCurrentContext(runner),
+    openRecord: () => openChainRecord(stateRoot, nodeFiles),
+    buildDeps: (repository) =>
+      realChainDeps({ repository, runner, root, stateRoot, print }),
+  });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  process.exitCode = await runChainMain(process.argv.slice(2));
+}

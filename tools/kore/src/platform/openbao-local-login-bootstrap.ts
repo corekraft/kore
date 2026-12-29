@@ -136,23 +136,27 @@ export class BootstrapStage {
   }
 
   private async tryLogin(): Promise<Login> {
-    const jwt = (
-      await this.calls.kubectl("create token", [
-        "create",
-        "token",
-        loginAccount,
-        "--namespace",
-        proofNamespace,
-        "--audience",
-        loginAudience,
-        "--duration",
-        `${loginSeconds}s`,
-      ])
-    ).trim();
-    const result = await this.calls.podRun(
-      `BAO_ADDR=http://127.0.0.1:8200 bao write -format=json auth/${loginMount}/login role=${loginRole} jwt=-`,
-      jwt,
-    );
-    return loginOf(result);
+    return bootstrapLogin(this.calls);
   }
+}
+
+export async function bootstrapLogin(calls: ProofCalls): Promise<Login> {
+  const jwt = (
+    await calls.kubectl("create token", [
+      "create",
+      "token",
+      loginAccount,
+      "--namespace",
+      proofNamespace,
+      "--audience",
+      loginAudience,
+      "--duration",
+      `${loginSeconds}s`,
+    ])
+  ).trim();
+  const result = await calls.podRun(
+    `BAO_ADDR=http://127.0.0.1:8200 bao write -format=json auth/${loginMount}/login role=${loginRole} jwt=-`,
+    jwt,
+  );
+  return loginOf(result);
 }

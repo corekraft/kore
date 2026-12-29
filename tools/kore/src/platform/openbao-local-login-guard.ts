@@ -1,5 +1,9 @@
 import type { ProofCalls } from "./openbao-local-login-calls.js";
-import { proofContext, proofNamespace } from "./openbao-local-login-names.js";
+import {
+  proofContext,
+  proofNamespace,
+  stackDirectory,
+} from "./openbao-local-login-names.js";
 import {
   planFileOf,
   stackShow,
@@ -21,6 +25,7 @@ export class StateGuard {
     private readonly root: string,
     private readonly stateDirectory: string,
     private readonly files: StateFiles,
+    private readonly directory: string = stackDirectory,
   ) {}
 
   get isOpen(): boolean {
@@ -61,7 +66,7 @@ export class StateGuard {
   }
 
   async refuseIn(file: string, held: string[]): Promise<void> {
-    const shown = await stackShow(this.calls, this.root, file);
+    const shown = await stackShow(this.calls, this.root, file, this.directory);
     if (holdsSecret(shown, held)) {
       throw new Error(
         `${file} holds the login token or a recovery share. Nothing is written after this point, and the value is not printed. Ask the lead how to proceed.`,

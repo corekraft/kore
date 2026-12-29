@@ -36,6 +36,7 @@ export const serverAddress = "http://127.0.0.1:8200";
 export const restartChecks = 30;
 export const restartGapMs = 10_000;
 export const stateDirectoryName = ".kore/openbao-local-login";
+export const chainStateDirectoryName = ".kore/openbao-local-chain";
 export const recordName = "record.json";
 export const planName = "plan.tfplan";
 export const stateName = "terraform.tfstate";

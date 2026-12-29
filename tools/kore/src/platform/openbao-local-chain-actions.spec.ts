@@ -1,0 +1,142 @@
+import { describe, expect, test, vi } from "vitest";
+import {
+  ChainActions,
+  vaultStack,
+  type ChainDeps,
+  type StepResult,
+} from "./openbao-local-chain-actions.js";
+
+const open: StepResult = { result: "open", message: "created" };
+const paused: StepResult = { result: "paused", message: "deleted" };
+const applied: StepResult = { result: "applied", message: "applied" };
+
+function depsWith(overrides: Partial<ChainDeps> = {}): ChainDeps {
+  return {
+    installAndLogin: vi.fn(async () => undefined),
+    open: vi.fn(async () => open),
+    pause: vi.fn(async () => paused),
+    close: vi.fn(async () => ({ result: "paused", message: "closed" })),
+    applyVault: vi.fn(async () => applied),
+    restart: vi.fn(async () => ({ result: "restarted", message: "back" })),
+    ...overrides,
+  };
+}
+
+describe("ChainActions: the first login and the open", () => {
+  test("installs and logs in, then opens, and gives the result of the open", async () => {
+    const deps = depsWith();
+
+    const result = await new ChainActions(deps).run("install-login-open");
+
+    expect(deps.installAndLogin).toHaveBeenCalledTimes(1);
+    expect(deps.open).toHaveBeenCalledTimes(1);
+    expect(result).toBe(open);
+  });
+
+  test("does not open when the first login fails", async () => {
+    const deps = depsWith({
+      installAndLogin: vi.fn(async () => {
+        throw new Error("the login was refused");
+      }),
+    });
+
+    await expect(
+      new ChainActions(deps).run("install-login-open"),
+    ).rejects.toThrow("the login was refused");
+    expect(deps.open).not.toHaveBeenCalled();
+  });
+});
+
+describe("ChainActions: the apply with a wrong name", () => {
+  test("applies with the wrong cluster name, so the stack's guard is the thing that answers", async () => {
+    const deps = depsWith();
+
+    await new ChainActions(deps).run("apply-wrong-name");
+
+    expect(deps.applyVault).toHaveBeenCalledWith("kore-nonprod");
+  });
+});
+
+describe("ChainActions: pause, then open", () => {
+  test("pauses, then opens, and gives paused when both work", async () => {
+    const deps = depsWith();
+
+    const result = await new ChainActions(deps).run("pause-open");
+
+    expect(result).toEqual({ result: "paused", message: "deleted created" });
+  });
+
+  test("gives the pause result and does not open when the pause does not pause", async () => {
+    const notProved: StepResult = { result: "not proved", message: "no" };
+    const deps = depsWith({ pause: vi.fn(async () => notProved) });
+
+    const result = await new ChainActions(deps).run("pause-open");
+
+    expect(result).toBe(notProved);
+    expect(deps.open).not.toHaveBeenCalled();
+  });
+
+  test("gives the open result when the open after the pause does not open", async () => {
+    const failed: StepResult = { result: "not proved", message: "open failed" };
+    const deps = depsWith({ open: vi.fn(async () => failed) });
+
+    const result = await new ChainActions(deps).run("pause-open");
+
+    expect(result).toBe(failed);
+  });
+});
+
+describe("ChainActions: open, then apply", () => {
+  test("opens, then applies with the local cluster name, and gives the result of the apply", async () => {
+    const deps = depsWith();
+
+    const result = await new ChainActions(deps).run("open-apply");
+
+    expect(deps.open).toHaveBeenCalledTimes(1);
+    expect(deps.applyVault).toHaveBeenCalledWith("kore-local");
+    expect(result).toEqual({ result: "applied", message: "created applied" });
+  });
+
+  test("gives a refused apply as its result, so the chain stops on it", async () => {
+    const refused: StepResult = { result: "refused", message: "guard" };
+    const deps = depsWith({ applyVault: vi.fn(async () => refused) });
+
+    const result = await new ChainActions(deps).run("open-apply");
+
+    expect(result.result).toBe("refused");
+  });
+});
+
+describe("ChainActions: the other actions", () => {
+  test("gives the restart result from the restart dep", async () => {
+    const deps = depsWith();
+
+    const result = await new ChainActions(deps).run("restart");
+
+    expect(result).toEqual({ result: "restarted", message: "back" });
+  });
+
+  test("gives the close result from the close dep", async () => {
+    const deps = depsWith();
+
+    const result = await new ChainActions(deps).run("close");
+
+    expect(deps.close).toHaveBeenCalledTimes(1);
+    expect(result.result).toBe("paused");
+  });
+
+  test("refuses an action the chain does not know, and names it", async () => {
+    await expect(
+      new ChainActions(depsWith()).run("reboot" as never),
+    ).rejects.toThrow("No action named reboot is known to the chain");
+  });
+});
+
+describe("vaultStack", () => {
+  test("names the openbao-vault stack and its directory in the repository", () => {
+    expect(vaultStack).toEqual({
+      name: "openbao-vault",
+      directory: "infra/tofu/stacks/openbao-vault",
+    });
+  });
+});

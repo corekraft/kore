@@ -18,11 +18,12 @@ import { restartOpenBao } from "./openbao-local-login-restart.js";
 import { SealKey } from "./openbao-local-login-seal.js";
 import type { StateFiles } from "./openbao-local-login-state.js";
 
-export type ProofOutcome = "applied" | "planned";
+export type ProofOutcome = "applied" | "planned" | "logged-in";
 
 export interface ProofDeps extends BootstrapDeps {
   files: StateFiles;
   sleep: (ms: number) => Promise<void>;
+  stopAfterLogin?: boolean;
 }
 
 export class LocalLoginProof {
@@ -74,6 +75,9 @@ export class LocalLoginProof {
       () => this.bootstrap.login(),
       !this.guard.hasPassed("remove-login-mount"),
     );
+    if (this.deps.stopAfterLogin === true) {
+      return "logged-in";
+    }
     await this.step(4, "apply-vault-stack", () => this.bootstrap.stack());
     if (this.bootstrap.planOnly) {
       return "planned";

@@ -251,6 +251,40 @@ describe("applyVaultStack: the port forward", () => {
   });
 });
 
+describe("applyVaultStack: another stack", () => {
+  test("plans the stack in the directory it is given, with its variables and its expected name", async () => {
+    const { runner, recorded } = stackWith({ actions: [["create"]] });
+
+    await applyVaultStack(
+      optionsFor(runner, false, {
+        directory: "infra/tofu/stacks/secrets-api",
+        expectedName: "kore-nonprod",
+        variables: { suborgs: '["acme"]', service_account_name: "secrets-api" },
+      }),
+    );
+
+    const tofu = recorded.filter(({ line }) => line.startsWith("tofu "));
+    expect(tofu[0]?.line).toContain(
+      "-chdir=/repo/infra/tofu/stacks/secrets-api",
+    );
+    expect(tofu[0]?.env?.TF_VAR_expected_cluster_name).toBe("kore-nonprod");
+    expect(tofu[0]?.env?.TF_VAR_suborgs).toBe('["acme"]');
+    expect(tofu[0]?.env?.TF_VAR_service_account_name).toBe("secrets-api");
+  });
+
+  test("keeps the openbao-vault stack and kore-local as the default", async () => {
+    const { runner, recorded } = stackWith({ actions: [["create"]] });
+
+    await applyVaultStack(optionsFor(runner, false));
+
+    const tofu = recorded.filter(({ line }) => line.startsWith("tofu "));
+    expect(tofu[0]?.line).toContain(
+      "-chdir=/repo/infra/tofu/stacks/openbao-vault",
+    );
+    expect(tofu[0]?.env?.TF_VAR_expected_cluster_name).toBe("kore-local");
+  });
+});
+
 describe("applyVaultStack: the state directory", () => {
   test("keeps the plan and the state in the state directory, and the provider data beside them", async () => {
     const { runner, recorded } = stackWith({ actions: [["create"]] });

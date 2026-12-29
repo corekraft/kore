@@ -29,7 +29,7 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-const nodeFiles = {
+export const nodeFiles = {
   exists,
   read: (path: string) => readFile(path, "utf8"),
   write: (path: string, text: string) =>
@@ -44,6 +44,7 @@ const nodeFiles = {
 export async function runLocalLoginProof(options: {
   apply: boolean;
   print: (line: string) => void;
+  stopAfterLogin?: boolean;
 }): Promise<ProofOutcome> {
   const root = await findRoot();
   await refuseMissingValues(root, exists);
@@ -58,5 +59,6 @@ export async function runLocalLoginProof(options: {
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     waitForPort: (port) => waitForPort(port),
     portListens: (port) => portListens(port),
+    stopAfterLogin: options.stopAfterLogin === true,
   }).run();
 }
