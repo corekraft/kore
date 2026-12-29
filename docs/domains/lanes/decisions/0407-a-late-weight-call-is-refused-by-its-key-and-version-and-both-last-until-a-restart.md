@@ -55,10 +55,10 @@ The wired store of weights is in memory. Nothing survives a restart of Lanes.
 - Until [feat(lanes): keep weights, audit entries and events in the database of Lanes](https://github.com/corekraft/kore/issues/8624)
   lands, a restart drops the keys and resets the versions to 0. A late call from
   before the restart can then set an older weight again. The flag
-  `lanes-weights` stays off until that ticket lands, except a proof commit that
-  never merges may turn it on in kore-local for a measured run, as
-  [The queue orders, their retry keys and their versions live in memory until a durable queue store holds them](0471-the-queue-orders-their-retry-keys-and-their-versions-live-in-memory-until-a-durable-queue-store-holds-them.md)
-  records; its run log records the loss of orders, weight keys and versions.
+  `lanes-weights` stays off until that ticket lands. A measured run in a
+  throwaway namespace of kore-local may give its own pod `lanes-weights` on;
+  its log says that a restart drops the orders. The log also says that a restart
+  drops the weight keys and versions. [Record 0471](0471-the-queue-orders-their-retry-keys-and-their-versions-live-in-memory-until-a-durable-queue-store-holds-them.md) also records this exception.
 - A caller that sends a first weight for a product that GET /weights does not
   list sends version 0.
 - The restart limit is written into the contract text and into the refusal,

@@ -22,13 +22,15 @@ order.
 
 - The queue orders, their retry keys and their versions live in memory. They
   last only until a restart of Lanes.
-- The flag lanes-weights stays off in every environment, except a proof commit
-  that never merges, in kore-local, until a durable queue store holds the
+- The flag lanes-weights stays off in every environment, except a measured run
+  in a throwaway namespace of kore-local, until a durable queue store holds the
   queue orders, their retry keys and their versions. The reason is the measured
   run on kore-local of 12-30, before the durable store lands. The flag stays off
   on main and in every other environment.
 - This record is the limit that the activation criteria of lanes-weights name.
-- A proof commit that never merges may turn lanes-weights on in kore-local for a measured run; its run log says a restart drops the orders, weight keys and versions.
+- A measured run in a throwaway namespace of kore-local may give its own pod
+  lanes-weights on; its log says that a restart drops the orders. The log also
+  says that a restart drops the weight keys and versions.
 - This record also refines [A late weight call is refused by its key and version, and both last until a restart](0407-a-late-weight-call-is-refused-by-its-key-and-version-and-both-last-until-a-restart.md).
 
 ## Reason

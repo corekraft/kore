@@ -131,7 +131,7 @@ paths:
               $ref: '#/components/schemas/NextClaimRequest'
       responses:
         '200':
-          description: The same sandbox already holds an open claim, so the server returns that claim unchanged.
+          description: The same sandbox already holds an open claim, so the server returns that claim unchanged. The open claim may belong to another product.
           content:
             application/json:
               schema:
