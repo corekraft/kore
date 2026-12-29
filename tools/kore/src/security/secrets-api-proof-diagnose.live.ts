@@ -6,7 +6,8 @@ import {
 import { proofContext, type ProofNames } from "./secrets-api-proof.js";
 import { verifyNodeImages } from "./secrets-api-proof-node-images.live.js";
 
-const tokenPattern = /\b(?:eyJ[\w-]+\.[\w-]+\.[\w-]+|hvs\.[\w-]+)\b/g;
+const tokenPattern =
+  /\b(?:eyJ[\w-]+\.[\w-]+\.[\w-]+|hvs\.[\w-]+|(?<![\w./-])[sbr]\.[\w-]{24,})\b/g;
 
 export interface ProofState {
   namespace: boolean;

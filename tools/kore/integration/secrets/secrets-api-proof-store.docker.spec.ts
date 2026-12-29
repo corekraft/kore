@@ -34,6 +34,8 @@ import {
   StoreCallCluster,
   type StoreCall,
 } from "./secrets-api-proof-store-cluster-support.js";
+import { countAuditReads, proofReaderName } from "../../src/security/secrets-api-proof-made-up.js";
+import { proofMadeUpReadPath } from "../../src/security/secrets-api-proof.js";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const runId = "0123456789ab";
@@ -215,6 +217,10 @@ describe.runIf(process.env["KORE_CHECK_SECRETS_API_PROOF_STORE"] === "1")(
         );
         expectProofChecks(answers);
         expectStoreCalls();
+        const audit = await readyStore().cat(proofAuditPath);
+        expect(
+          countAuditReads(audit, proofReaderName, proofMadeUpReadPath),
+        ).toBe(2);
       } finally {
         printStoreCalls();
       }

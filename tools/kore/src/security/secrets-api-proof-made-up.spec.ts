@@ -180,15 +180,46 @@ describe("the refused calls of the proof, on the reader and the audit", () => {
       values,
     );
     expect(failedCheckNames(checks)).toContain(
-      proofCheckNames.auditHoldsOneReadLine,
+      proofCheckNames.auditHoldsTwoReadLines,
+    );
+  });
+
+  test("fails the audit check when the audit file holds one read line of the reader on the path", () => {
+    const auditFile = `${auditLine(proofReaderName, "read", madeUpPath)}\n`;
+    const checks = checkProofAnswers(answersWith({ auditFile }), values);
+    expect(failedCheckNames(checks)).toContain(
+      proofCheckNames.auditHoldsTwoReadLines,
+    );
+  });
+
+  test("fails the audit check when the audit file holds three read lines of the reader on the path", () => {
+    const line = `${auditLine(proofReaderName, "read", madeUpPath)}\n`;
+    const checks = checkProofAnswers(
+      answersWith({ auditFile: line.repeat(3) }),
+      values,
+    );
+    expect(failedCheckNames(checks)).toContain(
+      proofCheckNames.auditHoldsTwoReadLines,
+    );
+  });
+
+  test("passes the audit check when the audit file holds two read lines of the reader on the path", () => {
+    const line = `${auditLine(proofReaderName, "read", madeUpPath)}\n`;
+    const checks = checkProofAnswers(
+      answersWith({ auditFile: line.repeat(2) }),
+      values,
+    );
+    expect(failedCheckNames(checks)).not.toContain(
+      proofCheckNames.auditHoldsTwoReadLines,
     );
   });
 
   test("fails the audit check when the audit file holds a made-up value in clear text, and the detail names no value", () => {
-    const auditFile = `${auditLine(proofReaderName, "read", madeUpPath)}\n${madeUpValue}\n`;
+    const line = `${auditLine(proofReaderName, "read", madeUpPath)}\n`;
+    const auditFile = `${line.repeat(2)}${madeUpValue}\n`;
     const checks = checkProofAnswers(answersWith({ auditFile }), values);
     expect(failedCheckNames(checks)).toContain(
-      proofCheckNames.auditHoldsOneReadLine,
+      proofCheckNames.auditHoldsTwoReadLines,
     );
     expect(JSON.stringify(checks)).not.toContain(madeUpValue);
   });

@@ -94,3 +94,19 @@ test("storeErrorDetail gives the store error texts with no token and no value, a
   expect(detail).not.toContain("secret-value");
   expect(storeErrorDetail(JSON.stringify({ data: {} }), [])).toBe("");
 });
+
+test.each(["s", "b", "r"])(
+  "redactStoreErrorText hides an OpenBao token with the prefix %s.",
+  (prefix) => {
+    const token = [prefix, "x".repeat(24)].join(".");
+    expect(redactStoreErrorText(`denied with ${token}`, [])).toBe(
+      "denied with [redacted]",
+    );
+  },
+);
+
+test("redactStoreErrorText keeps ordinary text: a file name, a short dotted word and a host name with a prefix-like label", () => {
+  const text =
+    "read /tmp/secrets-api-proof-audit.log, a short s.short word, host kore-s.kore-cluster-name-long-enough.example";
+  expect(redactStoreErrorText(text, [])).toBe(text);
+});

@@ -72,8 +72,8 @@ export const madeUpCheckNames = {
     "a second reader with no right is refused with 403 and no value",
   refusesReaderOtherPath:
     "the first reader is refused with 403 on another path and no value",
-  auditHoldsOneReadLine:
-    "the audit file holds one read line of the reader on its path, and no made-up value in clear text",
+  auditHoldsTwoReadLines:
+    "the audit file holds two read lines of the reader on its path, and no made-up value in clear text",
 } as const;
 
 export function openBaoKvPath(suborg: string, secretPath: string): string {
@@ -197,9 +197,9 @@ export function madeUpChecks(
       detail: `the first reader's read of another path answered ${answers.otherPathRead.status}, or its answer holds a made-up value`,
     },
     {
-      name: madeUpCheckNames.auditHoldsOneReadLine,
-      holds: readLines >= 1 && !holdsValue(answers.auditFile),
-      detail: `the audit file holds ${readLines} read lines of the reader on the path, not 1 or more, or it holds a made-up value`,
+      name: madeUpCheckNames.auditHoldsTwoReadLines,
+      holds: readLines === 2 && !holdsValue(answers.auditFile),
+      detail: `the audit file holds ${readLines} read lines of the reader on the path, not 2, or it holds a made-up value`,
     },
   ];
 }

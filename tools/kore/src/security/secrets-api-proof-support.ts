@@ -1,6 +1,17 @@
 import { seededVersion, type ProofAnswers } from "./secrets-api-proof.js";
 import type { MadeUpAnswers } from "./secrets-api-proof-made-up.js";
 
+function madeUpReadLine(): string {
+  return JSON.stringify({
+    type: "response",
+    request: {
+      operation: "read",
+      path: "kore-suborgs/data/proof/billing/made-up-proof-value",
+    },
+    auth: { display_name: "token-made-up-reader" },
+  });
+}
+
 const madeUpDefaults: MadeUpAnswers = {
   writerWrites: {
     status: 200,
@@ -29,14 +40,7 @@ const madeUpDefaults: MadeUpAnswers = {
     status: 403,
     body: JSON.stringify({ errors: ["permission denied"] }),
   },
-  auditFile: `${JSON.stringify({
-    type: "response",
-    request: {
-      operation: "read",
-      path: "kore-suborgs/data/proof/billing/made-up-proof-value",
-    },
-    auth: { display_name: "token-made-up-reader" },
-  })}\n`,
+  auditFile: `${madeUpReadLine()}\n${madeUpReadLine()}\n`,
 };
 
 export function answersWith(

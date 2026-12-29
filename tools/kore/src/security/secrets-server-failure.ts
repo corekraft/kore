@@ -28,7 +28,8 @@ export function failureCauseOf(error: unknown): FailureCause {
   return error instanceof SecretsServerFailure ? error.failureCause : "other";
 }
 
-const tokenText = /\b(?:eyJ[\w-]+\.[\w-]+\.[\w-]+|hvs\.[\w-]+)\b/g;
+const tokenText =
+  /\b(?:eyJ[\w-]+\.[\w-]+\.[\w-]+|hvs\.[\w-]+|(?<![\w./-])[sbr]\.[\w-]{24,})\b/g;
 
 export function openBaoErrorTexts(body: string): string[] {
   try {

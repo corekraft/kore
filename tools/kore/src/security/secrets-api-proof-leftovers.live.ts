@@ -21,7 +21,7 @@ const reportFolder = ".kore/report";
 const resultSuffix = ".json";
 const pictureFile = /\.(png|jpe?g|gif|webp|svg)$/i;
 const keyOrTokenText =
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----|\beyJ[\w-]+\.[\w-]+\.[\w-]+|\bhvs\.[\w-]+/;
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----|\beyJ[\w-]+\.[\w-]+\.[\w-]+|\bhvs\.[\w-]+|(?<![\w./-])[sbr]\.[\w-]{24,}/;
 
 export function holdsKeyOrToken(text: string): boolean {
   return keyOrTokenText.test(text);
