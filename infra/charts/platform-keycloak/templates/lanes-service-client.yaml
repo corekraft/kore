@@ -107,23 +107,4 @@ spec:
     displayName: Kubernetes service accounts
     issuer: {{ .Values.lanesServiceClient.issuer | quote }}
     enabled: true
----
-apiVersion: authenticationflow.keycloak.m.crossplane.io/v1alpha1
-kind: Execution
-metadata:
-  name: lanes-service-federated-jwt
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    argocd.argoproj.io/sync-options: Prune=false
-spec:
-  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
-  providerConfigRef:
-    kind: ClusterProviderConfig
-    name: keycloak
-  forProvider:
-    realmId: platform
-    parentFlowAlias: clients
-    authenticator: federated-jwt
-    requirement: ALTERNATIVE
-    priority: 50
 {{- end }}

@@ -12,7 +12,7 @@ const alias = "kubernetes-serviceaccounts";
 const subject = "system:serviceaccount:lanes--local:lanes";
 const issuer = "https://kubernetes.default.svc.cluster.local";
 const orphan = ["Observe", "Create", "Update", "LateInitialize"];
-const ownedKinds = ["AudienceProtocolMapper", "Client", "Execution", "HardcodedClaimProtocolMapper", "KubernetesIdentityProvider"];
+const ownedKinds = ["AudienceProtocolMapper", "Client", "HardcodedClaimProtocolMapper", "KubernetesIdentityProvider"];
 const disabled = { "lanesServiceClient.disabled": true };
 
 type Values = Record<string, string | boolean>;
@@ -68,11 +68,11 @@ test.each(["local", "nonprod"])("with the flag off, %s renders no object of the 
   assert.deepEqual(await resources(name, false), []);
 });
 
-test("with the flag on, the render names the five objects of the Lanes service client and no other object of that name", async () => {
+test("with the flag on, the render names the four objects of the Lanes service client and no other object of that name", async () => {
   assert.deepEqual((await localOn()).map((resource) => resource.kind).sort(), ownedKinds);
 });
 
-test("with the flag off and disabled true, the five objects still render and the Client is disabled", async () => {
+test("with the flag off and disabled true, the four objects still render and the Client is disabled", async () => {
   const owned = await resources("local", false, disabled);
   assert.deepEqual(owned.map((resource) => resource.kind).sort(), ownedKinds);
   assert.equal(owned.find((resource) => resource.kind === "Client")?.spec.forProvider.enabled, false);
@@ -87,7 +87,7 @@ test("with the flag on and disabled false, the Client is enabled", async () => {
   assert.equal((await one("Client")).spec.forProvider.enabled, true);
 });
 
-test("disabled changes only the Client's enabled, so the five objects match the enabled render with the flag on and off", async () => {
+test("disabled changes only the Client's enabled, so the four objects match the enabled render with the flag on and off", async () => {
   const enabledOwned = (await localOn()).map(withoutEnabled);
   assert.deepEqual((await resources("local", true, disabled)).map(withoutEnabled), enabledOwned);
   assert.deepEqual((await resources("local", false, disabled)).map(withoutEnabled), enabledOwned);
@@ -151,11 +151,10 @@ test("the Kubernetes identity provider trusts the local issuer, in the realm pla
   );
 });
 
-test("the execution puts federated-jwt into the clients flow of the platform realm as an alternative step", async () => {
-  const { forProvider } = (await one("Execution")).spec;
+test("the chart renders no Execution, because a new realm already holds federated-jwt in the clients flow", async () => {
   assert.deepEqual(
-    { authenticator: forProvider.authenticator, parentFlowAlias: forProvider.parentFlowAlias, requirement: forProvider.requirement, realmId: forProvider.realmId },
-    { authenticator: "federated-jwt", parentFlowAlias: "clients", requirement: "ALTERNATIVE", realmId: "platform" },
+    (await localOn()).filter((resource) => resource.kind === "Execution").map((resource) => resource.metadata.name),
+    [],
   );
 });
 
