@@ -764,40 +764,15 @@ class NextClaimControllerTest {
     }
 
     @Test
-    fun `answers 409 request-id-reused when its Idempotency-Key belongs to another claim and the selected leaf lacks the product label`() {
+    fun `answers 409 request-id-reused from the early key check before any leaf selection`() {
         weights.append(WeightEntry("lanes", 3, "test"))
-        queueOrder.hold("lanes", listOf(9515))
-        val changingPort = mock(GitHubPort::class.java)
-        val labelled = IssueView(
-            number = 9515,
-            state = IssueState.OPEN,
-            labels = listOf("ready-for-agent", "product-lanes"),
-            assignees = emptyList(),
-            subIssueCount = 0,
-            openBlockers = emptyList(),
-        )
-        val unlabelled = labelled.copy(labels = listOf("ready-for-agent"))
-        given(changingPort.issue(9515))
-            .willReturn(GitHubResult.Done(labelled))
-            .willReturn(GitHubResult.Done(labelled))
-            .willReturn(GitHubResult.Done(unlabelled))
-        given(changingPort.openPullRequests()).willReturn(GitHubResult.Done(emptyList<PullRequestView>()))
         wire()
+        given(store.storedOutcomeByRequest("key-label-reused", "lanes", "sbx-1"))
+            .willReturn(null)
         given(store.byRequest("key-label-reused"))
             .willReturn(claim(key = "c-other", leaf = 12, sandbox = "sbx-1"))
-        val changingController =
-            NextClaimController(
-                storeProvider,
-                weights,
-                openClaims,
-                queueOrder,
-                lastGrantTimes,
-                changingPort,
-                gate,
-                flagOn,
-            )
 
-        val response = changingController.makeNextClaim(
+        val response = controller.makeNextClaim(
             "Bearer t",
             """{"product":"lanes","sandbox":"sbx-1"}""",
             "key-label-reused",
