@@ -2,6 +2,7 @@ package dev.kore.lanes.lane_records
 
 import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.security.FakeAuthorizer
+import dev.kore.lanes.security.ProductClaim
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -31,8 +32,8 @@ class LaneRecordsRouteNoDatabaseTest {
     @BeforeEach
     fun grantTheTokensOfEachTest() {
         authorizer.clear()
-        authorizer.grant(readToken, "caller", setOf("read-lane-record"))
-        authorizer.grant(writeToken, "caller", setOf("write-lane-record"))
+        authorizer.grant(readToken, "caller", setOf("read-lane-record"), ProductClaim.One("nodb-alpha"))
+        authorizer.grant(writeToken, "caller", setOf("write-lane-record"), ProductClaim.One("nodb-alpha"))
     }
 
     @Test

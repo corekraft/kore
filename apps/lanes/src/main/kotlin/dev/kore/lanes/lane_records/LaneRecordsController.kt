@@ -6,6 +6,7 @@ import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.redaction.refusal
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
+import dev.kore.lanes.security.ProductClaim
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -31,8 +32,11 @@ class LaneRecordsController(
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
     ): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
-        gateOf(authorization, READ_SCOPE)?.let { return it }
+        val verdict = gate.check(authorization, READ_SCOPE)
+        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        val admitted = verdict as GateVerdict.Admitted
         productRefusal(product)?.let { return it }
+        productClaimRefusal(admitted, product)?.let { return it }
 
         val store = storeProvider.getIfAvailable() ?: return noDataSource()
 
@@ -57,8 +61,11 @@ class LaneRecordsController(
         @RequestBody(required = false) body: String?,
     ): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
-        gateOf(authorization, WRITE_SCOPE)?.let { return it }
+        val verdict = gate.check(authorization, WRITE_SCOPE)
+        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        val admitted = verdict as GateVerdict.Admitted
         productRefusal(product)?.let { return it }
+        productClaimRefusal(admitted, product)?.let { return it }
 
         val store = storeProvider.getIfAvailable() ?: return noDataSource()
 
@@ -169,10 +176,37 @@ class LaneRecordsController(
         }
     }
 
-    private fun gateOf(authorization: String?, scope: String): ResponseEntity<*>? {
-        val verdict = gate.check(authorization, scope)
-        return if (verdict is GateVerdict.Refused) ResponseEntity.status(verdict.status).body(verdict.error) else null
-    }
+    private fun productClaimRefusal(admitted: GateVerdict.Admitted, product: String): ResponseEntity<*>? =
+        when (val claim = admitted.productClaim) {
+            is ProductClaim.One ->
+                if (claim.product == product) {
+                    null
+                } else {
+                    ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                        ErrorBody(
+                            code = "forbidden",
+                            message = "The token claim `kore_product` holds `${claim.product}`, which is not this product `$product`. Lanes lets a caller read and write only the lane of its own product.",
+                            next = "Send the request to /lanes/${claim.product}/record with this token, or send a token whose `kore_product` claim is `$product`.",
+                        )
+                    )
+                }
+            ProductClaim.Missing ->
+                ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                    ErrorBody(
+                        code = "forbidden",
+                        message = "The token holds no `kore_product` claim. Lanes takes the product of a lane record only from the claim `kore_product`.",
+                        next = "Send a token whose client declares `kore_product` as the slug of one product. A person token and a client for several products hold no claim.",
+                    )
+                )
+            ProductClaim.NotOneString ->
+                ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                    ErrorBody(
+                        code = "forbidden",
+                        message = "The token claim `kore_product` is not one string. Lanes accepts only one product slug in the claim `kore_product`.",
+                        next = "Ask Identity to set the claim `kore_product` to one product slug string, not a list or another value.",
+                    )
+                )
+        }
 
     private fun productRefusal(product: String): ResponseEntity<*>? =
         if (slugPattern.matches(product)) {
