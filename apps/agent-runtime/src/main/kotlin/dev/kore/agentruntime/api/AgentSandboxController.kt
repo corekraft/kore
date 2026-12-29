@@ -40,7 +40,6 @@ import dev.kore.agentruntime.work.WorkNotStarted
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -162,10 +161,10 @@ class AgentSandboxController(
     private val consent: ConsentWork? = null,
     private val sources: TicketSources? = null,
 ) {
-    private val workLocks = ConcurrentHashMap<String, ReentrantLock>()
+    private val workLocks = Array(64) { ReentrantLock() }
 
     private fun <T> withWorkLock(id: String, action: () -> T): T {
-        val lock = workLocks.computeIfAbsent(id) { ReentrantLock() }
+        val lock = workLocks[Math.floorMod(id.hashCode(), workLocks.size)]
         lock.lock()
         try {
             return action()
