@@ -90,7 +90,7 @@ class LaneRecordStoreTest {
     }
 
     @Test
-    fun `refuses a retry after a restart with the old version, because versions are durable and completed keys stay in memory`() {
+    fun `a repeat from a second store over the same database returns the stored result record`() {
         val jdbc = LaneRecordsDatabase.migratedJdbc()
         val first = LaneRecordStore(jdbc, flagOn)
         val second = LaneRecordStore(jdbc, flagOn)
@@ -101,9 +101,66 @@ class LaneRecordStoreTest {
         val retry = second.update(product, brief, null, 0, "key-stop")
         val record = second.read(product)
 
-        assertThat(retry).isEqualTo(LaneRecordOutcome.StaleVersion(current = 1))
+        assertThat(retry).isInstanceOf(LaneRecordOutcome.Repeated::class.java)
+        val answered = retry as LaneRecordOutcome.Repeated
+        assertThat(answered.record?.brief).isEqualTo(brief)
+        assertThat(answered.record?.version).isEqualTo(1)
         assertThat(record?.brief).isEqualTo(brief)
         assertThat(record?.version).isEqualTo(1)
+    }
+
+    @Test
+    fun `a reused key with other content from a second store returns KeyReused`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val first = LaneRecordStore(jdbc, flagOn)
+        val second = LaneRecordStore(jdbc, flagOn)
+        val product = "reused-second-store"
+
+        first.update(product, "First brief", null, 0, "key-reused")
+        val reused = second.update(product, "Other brief", null, 1, "key-reused")
+        val record = second.read(product)
+
+        assertThat(reused).isEqualTo(LaneRecordOutcome.KeyReused)
+        assertThat(record?.brief).isEqualTo("First brief")
+        assertThat(record?.version).isEqualTo(1)
+    }
+
+    @Test
+    fun `after a newer write with another key, a repeat of the first key returns the first result and not the newer record`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val first = LaneRecordStore(jdbc, flagOn)
+        val second = LaneRecordStore(jdbc, flagOn)
+        val product = "retry-second-store-late-key"
+
+        first.update(product, "old brief", null, 0, "key-late-second")
+        first.update(product, "newer brief", null, 1, "key-newer-second")
+        val lateRepeat = second.update(product, "old brief", null, 0, "key-late-second")
+        val record = second.read(product)
+
+        assertThat(lateRepeat).isInstanceOf(LaneRecordOutcome.Repeated::class.java)
+        val answered = lateRepeat as LaneRecordOutcome.Repeated
+        assertThat(answered.record?.brief).isEqualTo("old brief")
+        assertThat(answered.record?.version).isEqualTo(1)
+        assertThat(record?.brief).isEqualTo("newer brief")
+        assertThat(record?.version).isEqualTo(2)
+    }
+
+    @Test
+    fun `a stale version stores no lane_record_requests row for its key`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val store = LaneRecordStore(jdbc, flagOn)
+        val product = "stale-key-no-request-row"
+
+        store.update(product, "newer brief", null, 0, "key-current")
+        val stale = store.update(product, "older brief", null, 0, "key-stale")
+        val storedRequests = jdbc.queryForObject(
+            "SELECT count(*) FROM lane_record_requests WHERE request_id = ?",
+            Long::class.java,
+            "key-stale",
+        )
+
+        assertThat(stale).isEqualTo(LaneRecordOutcome.StaleVersion(current = 1))
+        assertThat(storedRequests).isEqualTo(0L)
     }
 
     @Test

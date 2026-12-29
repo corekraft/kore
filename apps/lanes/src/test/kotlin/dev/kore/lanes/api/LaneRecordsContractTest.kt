@@ -55,8 +55,9 @@ class LaneRecordsContractTest {
         assertThat(header["schema"].asMap()["minLength"]).isEqualTo(1)
         assertThat(header["schema"].asMap()["maxLength"]).isEqualTo(64)
         assertThat(header["description"].toString())
-            .contains("completed keys last only until a restart")
-            .contains("Versions are stored in the database")
+            .contains("keeps completed keys with their results in the database")
+            .contains("versions are stored in the database")
+            .doesNotContain("in memory")
     }
 
     @Test

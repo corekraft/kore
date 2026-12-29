@@ -196,7 +196,7 @@ class LaneRecordsController(
     private fun keyReused() =
         ErrorBody(
             code = "bad-request",
-            message = "Refused, key reused: the Idempotency-Key completed for another lane record change. Lanes keeps completed keys in memory, so completed keys last only until a restart. Versions are stored in the database.",
+            message = "Refused, key reused: the Idempotency-Key completed for another lane record change. Lanes keeps completed keys with their results in the database, and versions are stored in the database.",
             next = "Send the change again with a new Idempotency-Key for a new change, or with the same product, brief, state and version as the first call.",
         )
 

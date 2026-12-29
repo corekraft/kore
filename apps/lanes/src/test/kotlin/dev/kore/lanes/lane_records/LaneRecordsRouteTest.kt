@@ -140,9 +140,12 @@ class LaneRecordsRouteTest {
         val body = """{"brief":"$secretBrief","version":0}"""
 
         val write = call("PUT", "/lanes/route-secret-brief/record", writeToken, body)
+        val read = call("GET", "/lanes/route-secret-brief/record", readToken, null)
 
         assertThat(write.statusCode()).isEqualTo(400)
         assertThat(write.body()).contains("\"code\":\"text-refused\"", "token-shape")
+        assertThat(read.statusCode()).isEqualTo(404)
+        assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
     @Test
@@ -151,9 +154,12 @@ class LaneRecordsRouteTest {
         val body = """{"state":"$privateKeyState","version":0}"""
 
         val write = call("PUT", "/lanes/route-secret-state/record", writeToken, body)
+        val read = call("GET", "/lanes/route-secret-state/record", readToken, null)
 
         assertThat(write.statusCode()).isEqualTo(400)
         assertThat(write.body()).contains("\"code\":\"text-refused\"", "private-key")
+        assertThat(read.statusCode()).isEqualTo(404)
+        assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
     @Test
@@ -162,9 +168,12 @@ class LaneRecordsRouteTest {
         val body = """{"brief":"$briefWithPath","version":0}"""
 
         val write = call("PUT", "/lanes/route-path-brief/record", writeToken, body)
+        val read = call("GET", "/lanes/route-path-brief/record", readToken, null)
 
         assertThat(write.statusCode()).isEqualTo(400)
         assertThat(write.body()).contains("\"code\":\"text-refused\"", "private-path")
+        assertThat(read.statusCode()).isEqualTo(404)
+        assertThat(read.body()).contains("\"code\":\"lane-record-not-found\"")
     }
 
     @Test

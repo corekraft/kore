@@ -71,7 +71,7 @@ paths:
         - name: Idempotency-Key
           in: header
           required: true
-          description: A new key for each new lane record change, and the same key on each retry of that change. Lanes keeps completed keys in memory, so completed keys last only until a restart. Versions are stored in the database.
+          description: A new key for each new lane record change, and the same key on each retry of that change. Lanes keeps completed keys with their results in the database, and versions are stored in the database.
           schema:
             type: string
             minLength: 1
