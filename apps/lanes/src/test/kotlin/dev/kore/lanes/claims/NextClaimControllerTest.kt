@@ -155,7 +155,7 @@ class NextClaimControllerTest {
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("leaf-already-claimed")
         assertThat(error.message).isEqualTo("Another claim holds this leaf")
-        assertThat(error.next).isEqualTo("Call POST /next-claim again, which skips claimed leaves.")
+        assertThat(error.next).isEqualTo("Call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves.")
     }
 
     @Test
@@ -538,7 +538,7 @@ class NextClaimControllerTest {
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("leaf-already-claimed")
         assertThat(error.message).isEqualTo("Another claim holds this leaf")
-        assertThat(error.next).isEqualTo("Call POST /next-claim again, which skips claimed leaves.")
+        assertThat(error.next).isEqualTo("Call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves.")
     }
 
     @Test
@@ -557,7 +557,7 @@ class NextClaimControllerTest {
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("request-id-reused")
         assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request")
-        assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different leaf, sandbox, or role.")
+        assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different product or sandbox.")
     }
 
     @Test
@@ -579,7 +579,7 @@ class NextClaimControllerTest {
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("request-id-reused")
         assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request")
-        assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different leaf, sandbox, or role.")
+        assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different product or sandbox.")
     }
 
     @Test
@@ -601,7 +601,7 @@ class NextClaimControllerTest {
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("leaf-already-claimed")
         assertThat(error.message).isEqualTo("Another claim holds this leaf")
-        assertThat(error.next).isEqualTo("Call POST /next-claim again, which skips claimed leaves.")
+        assertThat(error.next).isEqualTo("Call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves.")
     }
 
     private fun openAnswers(vararg claims: Claim) {

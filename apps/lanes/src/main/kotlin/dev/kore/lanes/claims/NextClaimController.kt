@@ -254,13 +254,13 @@ class NextClaimController(
     private fun requestIdReused() = ErrorBody(
         code = "request-id-reused",
         message = "This Idempotency-Key was already used for a different request",
-        next = "Send a new Idempotency-Key for a different leaf, sandbox, or role.",
+        next = "Send a new Idempotency-Key for a different product or sandbox.",
     )
 
     private fun nextClaimLeafAlreadyClaimed() = ErrorBody(
         code = "leaf-already-claimed",
         message = "Another claim holds this leaf",
-        next = "Call POST /next-claim again, which skips claimed leaves.",
+        next = "Call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves.",
     )
 
     private fun claimsFlagOff() = ErrorBody(
