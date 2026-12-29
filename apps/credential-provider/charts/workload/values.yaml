@@ -1,0 +1,13 @@
+namespace: kore-credential-provider
+image: { repository: kore/credential-provider, digest: "", pullPolicy: IfNotPresent }
+resources:
+  requests: { cpu: 25m, memory: 128Mi }
+  limits: { cpu: 500m, memory: 512Mi }
+profile: ""
+credentialProvider:
+  atespace: ""
+  grantsUrl: ""
+  openBaoAddress: ""
+  openBaoCaConfigMap: openbao-ca
+openbao:
+  allowHttp: false

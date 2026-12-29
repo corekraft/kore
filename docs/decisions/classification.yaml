@@ -1727,4 +1727,9 @@
       "home": "identity",
       "why": "Sets which stored values the credential provider gives out, which the identity domain owns.",
     },
+  "0473":
+    {
+      "home": "identity",
+      "why": "Sets how the credential provider chart renders and which settings it gives the provider, which the identity domain owns.",
+    },
 }

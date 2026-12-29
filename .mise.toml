@@ -163,8 +163,8 @@ description = "Run the Grants image layout spec, the Grants charts spec and the 
 run = "npm --prefix tools/kore run test:integration -- integration/grants-image-layout.spec.ts integration/grants-charts.spec.ts integration/grants-resources-chart.spec.ts"
 
 [tasks.test-integration-credential-provider]
-description = "Run the config spec of the credential provider image: it starts from the Grants base digest and the Gradle release that Grants pins, runs as user 65532, and no publish list or release list takes it. No cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/credential-provider-image.spec.ts"
+description = "Run the config specs of the credential provider: its chart renders with helm and refuses an empty or plain http value while its flag is on, its image pins the Grants base and Gradle release, and no publish list or release list takes it. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/credential-provider-chart.spec.ts integration/config/credential-provider-image.spec.ts"
 
 [tasks.test-integration-agent-runtime-managed-settings]
 description = "Run the config spec of the agent sandbox image: the Dockerfile creates the folder of the Claude managed settings for root alone and copies the settings file into it, and the settings file turns off the claude.ai connectors, Artifacts, and the nonessential traffic and telemetry of Claude Code. No cluster and no Docker"
