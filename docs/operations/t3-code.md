@@ -23,12 +23,15 @@ release file
 T3 Code is not in the mise registry, so `.mise.toml` cannot pin it. The agents
 role pins it in the defaults of
 [`infra/hosts/vps/roles/agents/defaults/main.yaml`](../../infra/hosts/vps/roles/agents/defaults/main.yaml),
-and the exact `t3 --version` check above confirms it on the host. The hand-run
-installer takes the version through `T3CODE_VERSION`.
+and the exact `t3 --version` check above confirms it on the host.
 
 ## How a host installs it
 
-- **The agents role.** The agents role downloads
+- **The flag.** `agents_t3_enabled` defaults to `false`. While it is off, the
+  agents role does not touch t3 and the owner's hand install stays as it is. To
+  activate the role, the owner turns `agents_t3_enabled` on in the overlay and
+  runs the converge.
+- **The role.** With the flag on, the agents role downloads
   `t3-{{ agents_t3_version }}-linux-x64.tar.gz` from the pinned GitHub release
   to `/var/cache/t3-{{ agents_t3_version }}-linux-x64.tar.gz`, refuses it unless
   its sha256 matches `agents_t3_sha256`, and unpacks it with the top folder
@@ -36,14 +39,10 @@ installer takes the version through `T3CODE_VERSION`.
   skips the install when `~/.local/bin/t3 --version` already prints the pinned
   version. The tasks are in
   [`infra/hosts/vps/roles/agents/tasks/main.yaml`](../../infra/hosts/vps/roles/agents/tasks/main.yaml).
-- **The hand-run install.** To install 0.1.18 on kore-agent-runner by hand, as
-  the user `agent`, run:
-
-  ```sh
-  T3CODE_VERSION=0.1.18 curl -fsSL https://t3.codes/install.sh | sh
-  ```
-
-  Confirm with `t3 --version`, which prints `t3 v0.1.18`.
+- **The user unit.** The owner runs `t3 service install` once for the user
+  unit. The role does not create the unit. When an install changes, the role
+  restarts `t3code.service` as the user `agent`; after a pin bump the converge
+  restarts the unit.
 
 ## The service and linger
 

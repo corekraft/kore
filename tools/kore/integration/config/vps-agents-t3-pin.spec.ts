@@ -32,13 +32,31 @@ async function listFiles(directory: string): Promise<string[]> {
 const defaultsPath = "infra/hosts/vps/roles/agents/defaults/main.yaml";
 const tasksPath = "infra/hosts/vps/roles/agents/tasks/main.yaml";
 
-test("the agents role pins t3 to the exact 0.1.18 release and the checksum of its linux x64 tarball", async () => {
+test("the agents role holds the t3 install behind a flag that defaults off and pins t3 to the exact 0.1.18 release and its checksum", async () => {
   const defaults = await readRoot(defaultsPath);
+  assert.match(defaults, /^agents_t3_enabled: false$/m);
+  assert.ok(
+    defaults.indexOf("agents_t3_enabled:") <
+      defaults.indexOf('agents_t3_version: "0.1.18"'),
+    "the flag sits above the t3 pins",
+  );
   assert.match(defaults, /^agents_t3_version: "0\.1\.18"$/m);
   assert.match(
     defaults,
     /^agents_t3_sha256: "f0e117ca1fd9319a6161db432f99db7f51ef26d59e1efdb5dd3001eab97f75b2"$/m,
   );
+});
+
+test("the t3 tasks run only while agents_t3_enabled is true", async () => {
+  const tasks = await readRoot(tasksPath);
+  for (const name of [
+    "Read the installed t3 version",
+    "Download the pinned t3",
+    "Install t3",
+    "Restart the t3 user service after an install",
+  ]) {
+    assert.match(taskBlock(tasks, name), /agents_t3_enabled/, name);
+  }
 });
 
 test("t3 is downloaded from its pinned GitHub release and refused unless the checksum matches", async () => {
@@ -54,7 +72,9 @@ test("t3 is downloaded from its pinned GitHub release and refused unless the che
       "    owner: root",
       "    group: root",
       '    mode: "0644"',
-      "  when: agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout",
+      "  when:",
+      "    - agents_t3_enabled",
+      "    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout",
       "",
     ].join("\n"),
   );
@@ -74,7 +94,9 @@ test("t3 is unpacked with its top folder stripped into the agent's local bin, ow
       '    owner: "{{ agents_user }}"',
       '    group: "{{ agents_user }}"',
       '    mode: "0755"',
+      "  register: agents_t3_install",
       "  when:",
+      "    - agents_t3_enabled",
       "    - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout",
       "    - not (ansible_check_mode and agents_t3_download.changed)",
       "",
@@ -99,6 +121,33 @@ test("the install stays idempotent by skipping when the installed t3 already pri
       "  changed_when: false",
       "  failed_when: false",
       "  check_mode: false",
+      "  when: agents_t3_enabled",
+      "",
+    ].join("\n"),
+  );
+});
+
+test("an install change restarts the t3 user service as the agent and a missing unit is not a failure", async () => {
+  const tasks = await readRoot(tasksPath);
+  assert.equal(
+    taskBlock(tasks, "Restart the t3 user service after an install"),
+    [
+      "  ansible.builtin.command:",
+      "    argv:",
+      "      - systemctl",
+      "      - --user",
+      "      - restart",
+      "      - t3code.service",
+      "  become: true",
+      '  become_user: "{{ agents_user }}"',
+      "  environment:",
+      '    HOME: "/home/{{ agents_user }}"',
+      '    XDG_RUNTIME_DIR: "/run/user/{{ agents_account.uid }}"',
+      "  failed_when: false",
+      "  when:",
+      "    - agents_t3_enabled",
+      "    - agents_t3_install.changed",
+      "    - not ansible_check_mode",
       "",
     ].join("\n"),
   );

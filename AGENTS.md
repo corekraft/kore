@@ -13,7 +13,7 @@ Rules for working in this repository. Before a change, read the section index ea
 ## Secrets
 
 - No application secret enters git, not even encrypted. Application secrets enter the platform only through the secrets API of the Secrets product ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md)).
-- A secret value lives only in the secrets store ([Secrets live only in the secrets store](docs/principles/platform/secrets-live-in-the-store.md)). Nineteen recorded exceptions apply. Their records name them:
+- A secret value lives only in the secrets store ([Secrets live only in the secrets store](docs/principles/platform/secrets-live-in-the-store.md)). Twenty recorded exceptions apply. Their records name them:
   - [The OpenBao static seal key is a recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
   - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
   - [Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md), which names the SeaweedFS identity
