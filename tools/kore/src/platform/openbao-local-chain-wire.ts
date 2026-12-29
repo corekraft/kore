@@ -16,7 +16,7 @@ export interface WireOptions {
   runner: Runner;
   root: string;
   stateRoot: string;
-  print(line: string): void;
+  print: (line: string) => void;
 }
 
 export async function realCurrentContext(runner: Runner): Promise<string> {

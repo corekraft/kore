@@ -101,3 +101,18 @@ export type {
 export type { ReleaseFiles } from "./rollout-backup-gate-pins.js";
 export { platformUpGated } from "./rollout-backup-gate-up.js";
 export type { PlatformUpGatedInput } from "./rollout-backup-gate-up.js";
+export {
+  ChainActions,
+  type ChainDeps,
+  type StepResult,
+} from "./openbao-local-chain-actions.js";
+export type { ApplyDeps } from "./openbao-local-chain-apply.js";
+export { chainLogin, type ChainLogin } from "./openbao-local-chain-login.js";
+export {
+  applyCredentialStack,
+  applySecretsApi,
+  applyVault,
+} from "./openbao-local-chain-stacks.js";
+export { chainSteps, type ChainStep } from "./openbao-local-chain-steps.js";
+export { nodeFiles, runLocalLoginProof } from "./openbao-local-login-live.js";
+export { ProofCalls } from "./openbao-local-login-calls.js";

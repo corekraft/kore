@@ -33,7 +33,7 @@ export interface StackOptions {
   stateDirectory: string;
   apply: boolean;
   token: string;
-  print(line: string): void;
+  print: (line: string) => void;
   waitForPort(port: number): Promise<void>;
   portListens(port: number): Promise<boolean>;
   checkPlan(file: string): Promise<void>;

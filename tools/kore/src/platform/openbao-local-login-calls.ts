@@ -117,9 +117,9 @@ export class ProofCalls {
     return result.stdout;
   }
 
-  kubectl(verb: string, args: string[]): Promise<string> {
+  kubectl = (verb: string, args: string[]): Promise<string> => {
     return this.call(verb, "kubectl", ["--context", proofContext, ...args]);
-  }
+  };
 
   helm(verb: string, args: string[]): Promise<string> {
     return this.call(verb, "helm", args);

@@ -289,6 +289,7 @@ export function depsFor(
       sleep: vi.fn(async () => undefined),
       waitForPort: vi.fn(async () => undefined),
       portListens: vi.fn(async () => false),
+      reportedName: vi.fn(async () => "kore-local"),
       ...overrides,
     },
   };

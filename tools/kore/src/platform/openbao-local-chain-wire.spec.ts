@@ -137,16 +137,15 @@ describe("realChainDeps: the restart and the login commands", () => {
 
 describe("realCurrentContext", () => {
   test("gives the current kube context, without its line end", async () => {
-    const runner = {
-      run: vi.fn(async () => ({
-        stdout: "k3d-kore-local\n",
-        stderr: "",
-        code: 0,
-      })),
-    } as unknown as Runner;
+    const run = vi.fn(async () => ({
+      stdout: "k3d-kore-local\n",
+      stderr: "",
+      code: 0,
+    }));
+    const runner = { run } as unknown as Runner;
 
     expect(await realCurrentContext(runner)).toBe("k3d-kore-local");
-    expect(runner.run).toHaveBeenCalledWith(
+    expect(run).toHaveBeenCalledWith(
       "kubectl",
       ["config", "current-context"],
       expect.anything(),

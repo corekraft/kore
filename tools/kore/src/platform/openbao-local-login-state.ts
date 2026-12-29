@@ -2,11 +2,11 @@ import { join } from "node:path";
 import { recordName } from "./openbao-local-login-names.js";
 
 export interface StateFiles {
-  exists(path: string): Promise<boolean>;
-  read(path: string): Promise<string>;
-  write(path: string, text: string): Promise<void>;
-  makeDirectory(path: string): Promise<void>;
-  remove(path: string): Promise<void>;
+  exists: (path: string) => Promise<boolean>;
+  read: (path: string) => Promise<string>;
+  write: (path: string, text: string) => Promise<void>;
+  makeDirectory: (path: string) => Promise<void>;
+  remove: (path: string) => Promise<void>;
 }
 
 export interface RecordData {

@@ -8,15 +8,15 @@ import {
 } from "./openbao-local-chain-steps.js";
 
 export interface ChainRecord {
-  hasPassed(key: string): boolean;
-  markPassed(key: string): Promise<void>;
+  hasPassed: (key: string) => boolean;
+  markPassed: (key: string) => Promise<void>;
 }
 
 export interface ChainRunOptions {
   steps: readonly ChainStep[];
   record: ChainRecord;
-  run(action: ChainAction): Promise<StepResult>;
-  print(line: string): void;
+  run: (action: ChainAction) => Promise<StepResult>;
+  print: (line: string) => void;
 }
 
 export type ChainOutcome =

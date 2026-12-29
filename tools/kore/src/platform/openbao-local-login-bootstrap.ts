@@ -21,6 +21,7 @@ import {
 } from "./openbao-local-login-parse.js";
 import { applyVaultStack } from "./openbao-local-login-stack.js";
 import type { StateGuard } from "./openbao-local-login-guard.js";
+import type { ReportedNameReader } from "./openbao-local-login-reported-name.js";
 
 export interface BootstrapDeps {
   runner: Runner;
@@ -30,6 +31,7 @@ export interface BootstrapDeps {
   print: (line: string) => void;
   waitForPort: (port: number) => Promise<void>;
   portListens: (port: number) => Promise<boolean>;
+  reportedName?: ReportedNameReader;
 }
 
 export class BootstrapStage {
@@ -97,6 +99,9 @@ export class BootstrapStage {
       waitForPort: this.deps.waitForPort,
       portListens: this.deps.portListens,
       checkPlan: (file) => this.guard.refuseIn(file, this.heldValues()),
+      ...(this.deps.reportedName === undefined
+        ? {}
+        : { reportedName: this.deps.reportedName }),
     });
     this.stackPlanned = !result.applied;
     if (result.applied) {

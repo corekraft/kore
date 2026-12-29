@@ -7,14 +7,14 @@ export interface StepResult {
 }
 
 export interface ChainDeps {
-  installAndLogin(): Promise<void>;
-  open(): Promise<StepResult>;
-  pause(): Promise<StepResult>;
-  close(): Promise<StepResult>;
-  applyVault(expectedName: string): Promise<StepResult>;
-  applyCredential(): Promise<StepResult>;
-  applySecretsApi(): Promise<StepResult>;
-  restart(): Promise<StepResult>;
+  installAndLogin: () => Promise<void>;
+  open: () => Promise<StepResult>;
+  pause: () => Promise<StepResult>;
+  close: () => Promise<StepResult>;
+  applyVault: (expectedName: string) => Promise<StepResult>;
+  applyCredential: () => Promise<StepResult>;
+  applySecretsApi: () => Promise<StepResult>;
+  restart: () => Promise<StepResult>;
 }
 
 export const vaultExpectedName = "kore-local";

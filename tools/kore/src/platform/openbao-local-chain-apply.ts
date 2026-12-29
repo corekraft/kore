@@ -24,7 +24,7 @@ export interface ApplyDeps {
   root: string;
   stateRoot: string;
   files: StateFiles;
-  print(line: string): void;
+  print: (line: string) => void;
 }
 
 export const guardRefusal =

@@ -10,12 +10,12 @@ import {
 } from "./openbao-local-chain-steps.js";
 
 export interface CommandDeps {
-  print(line: string): void;
-  error(line: string): void;
-  loadRepository(): Promise<Repository>;
-  currentContext(): Promise<string>;
-  openRecord(): Promise<ChainRecord>;
-  buildDeps(repository: Repository): ChainDeps;
+  print: (line: string) => void;
+  error: (line: string) => void;
+  loadRepository: () => Promise<Repository>;
+  currentContext: () => Promise<string>;
+  openRecord: () => Promise<ChainRecord>;
+  buildDeps: (repository: Repository) => ChainDeps;
   steps?: readonly ChainStep[];
 }
 

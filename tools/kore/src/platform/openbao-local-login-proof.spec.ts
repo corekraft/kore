@@ -69,14 +69,14 @@ describe("LocalLoginProof", () => {
     ]);
   });
 
-  test("prints no token, share, key or address", async () => {
+  test("prints no token, share, or key", async () => {
     const { runner } = cluster();
     const { deps, lines } = depsFor(runner);
 
     await new LocalLoginProof(deps).run();
 
     const printed = lines.join("\n");
-    for (const secret of [jwt, token, share, "127.0.0.1", "18200"]) {
+    for (const secret of [jwt, token, share]) {
       expect(printed).not.toContain(secret);
     }
   });
@@ -236,5 +236,27 @@ describe("LocalLoginProof: the steps", () => {
 
     const forward = calls.find((call) => call.args.includes("port-forward"));
     expect(forward?.options?.signal?.aborted).toBe(true);
+  });
+});
+
+describe("LocalLoginProof: the reported cluster name before apply", () => {
+  test("stops the proof run before apply when the OpenBao reports the wrong cluster name", async () => {
+    const { runner, calls } = cluster();
+    const { deps, lines } = depsFor(runner, {
+      reportedName: async () => "kore-nonprod",
+    });
+
+    const error = await new LocalLoginProof(deps).run().then(
+      () => undefined,
+      (caught: unknown) => caught as Error,
+    );
+
+    expect(error?.message).toBe(
+      'The run wrote nothing. The OpenBao at vault_address http://127.0.0.1:18200 reports the cluster name "kore-nonprod", and expected_cluster_name is "kore-local". Set vault_address to the OpenBao of the cluster "kore-local", clear the VAULT_ connection variables, then run the chain again.',
+    );
+    expect(lines).toContain(
+      "reported_cluster_name=kore-nonprod from vault_address=http://127.0.0.1:18200",
+    );
+    expect(ran(calls, " apply ")).toBe(false);
   });
 });

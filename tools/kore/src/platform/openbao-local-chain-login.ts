@@ -9,9 +9,9 @@ import {
 import type { StepResult } from "./openbao-local-chain-actions.js";
 
 export interface ChainLogin {
-  open(): Promise<StepResult>;
-  pause(): Promise<StepResult>;
-  close(): Promise<StepResult>;
+  open: () => Promise<StepResult>;
+  pause: () => Promise<StepResult>;
+  close: () => Promise<StepResult>;
 }
 
 function resultOf(outcome: LoginOutcome): StepResult {
