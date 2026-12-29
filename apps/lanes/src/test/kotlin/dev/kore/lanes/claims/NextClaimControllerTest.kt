@@ -665,6 +665,44 @@ class NextClaimControllerTest {
     }
 
     @Test
+    fun `answers 200 with the ended claim when its key repeats after the claim ended and leaf 9515 lost product-lanes`() {
+        weights.append(WeightEntry("lanes", 3, "test"))
+        port.hold(9515, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-lanes"))
+        queueOrder.hold("lanes", listOf(9515))
+        val realStore = storeOn()
+        wire()
+        given(storeProvider.getIfUnique()).willReturn(realStore)
+
+        val first = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-ended-leaf-label-lost",
+        )
+        assertThat(first.statusCode).isEqualTo(HttpStatus.CREATED)
+        val firstClaim = first.body as Claim
+        assertThat(firstClaim.leaf).isEqualTo(9515)
+
+        realStore.end(firstClaim.key, EndReason.GIVEN_BACK)
+        port.hold(9515, state = IssueState.OPEN, labels = listOf("ready-for-agent"))
+        queueOrder.hold("lanes", emptyList())
+
+        val repeat = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-ended-leaf-label-lost",
+        )
+
+        assertThat(repeat.statusCode).isEqualTo(HttpStatus.OK)
+        val replay = repeat.body as Claim
+        assertThat(replay.key).isEqualTo(firstClaim.key)
+        assertThat(replay.leaf).isEqualTo(9515)
+        assertThat(replay.endedAt).isNotNull()
+        assertThat(realStore.list()).hasSize(1)
+        assertThat(realStore.list(ClaimFilter(open = true))).isEmpty()
+        verify(openClaims).openClaimsByProduct()
+    }
+
+    @Test
     fun `answers 409 leaf-product-changed when leaf 9515 in the queue order lacks the label product-lanes`() {
         weights.append(WeightEntry("lanes", 3, "test"))
         port.hold(9515, state = IssueState.OPEN, labels = listOf("ready-for-agent"))
