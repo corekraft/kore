@@ -75,6 +75,17 @@ class LaneRecordsRouteTest {
     }
 
     @Test
+    fun `refuses a write and a read when the product is not a slug`() {
+        val write = call("PUT", "/lanes/Not_A_Slug/record", writeToken, """{"brief":"Valid brief"}""")
+        val read = call("GET", "/lanes/Not_A_Slug/record", readToken, null)
+
+        assertThat(write.statusCode()).isEqualTo(400)
+        assertThat(write.body()).contains("\"code\":\"bad-request\"", "slug")
+        assertThat(read.statusCode()).isEqualTo(400)
+        assertThat(read.body()).contains("\"code\":\"bad-request\"", "slug")
+    }
+
+    @Test
     fun `returns 404 when reading a product with no record`() {
         val read = call("GET", "/lanes/route-nonexistent/record", readToken, null)
 
