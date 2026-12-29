@@ -77,6 +77,7 @@ export {
   helmUpgradeArgs,
   withAbsoluteChart,
 } from "./helm.js";
+export { helmValuesInput } from "./helm-values-input.js";
 export { capacityWarningPercent } from "./capacity-status.js";
 export { routeHostErrors } from "./route-hosts.js";
 export type { GatewayRef } from "./route-hosts.js";
