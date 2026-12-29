@@ -377,6 +377,7 @@ class CredentialProviderTest {
         val unavailable = assertInstanceOf(FetchResult.Unavailable::class.java, provider.fetch(URI, actorOf("alpha")))
 
         assertTrue(unavailable.fix.contains("secret/data/kore-workers/acme/payments"), unavailable.fix)
+        assertTrue(unavailable.fix.contains("Only a person writes"), unavailable.fix)
     }
 
     @Test
@@ -414,6 +415,7 @@ class CredentialProviderTest {
         assertTrue(refused.reason.contains("payments"), refused.reason)
         assertTrue(refused.fix.contains("secret/data/kore-workers/acme/payments"), refused.fix)
         assertTrue(refused.fix.contains("made-up-"), refused.fix)
+        assertTrue(refused.fix.contains("Only a person writes"), refused.fix)
     }
 
     @Test
@@ -457,6 +459,7 @@ class CredentialProviderTest {
         val refused = assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(URI, actorOf("alpha")))
 
         assertTrue(refused.fix.contains("secret/data/kore-workers/acme/payments"), refused.fix)
+        assertTrue(refused.fix.contains("Only a person writes"), refused.fix)
     }
 
     @Test

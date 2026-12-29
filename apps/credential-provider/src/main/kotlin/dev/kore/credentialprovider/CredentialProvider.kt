@@ -113,18 +113,18 @@ class CredentialProvider(
         val bytes = stored
             ?: throw Refusal(
                 "the secret store holds no value for grant ${uri.grantName} in suborg ${uri.suborg}",
-                "Set the field value at secret/data/kore-workers/${uri.suborg}/${uri.grantName}. The Secrets product sets the value in the store directly, and its secrets API does not write this path. The value must start with $MADE_UP_PREFIX.",
+                "Set the field value at secret/data/kore-workers/${uri.suborg}/${uri.grantName}. Only a person writes this value. The Secrets product owns that write. The value must start with $MADE_UP_PREFIX.",
             )
         if (bytes.isEmpty() || bytes.any { it in LINE_BREAKS }) {
             throw Outage(
                 "the stored value for grant ${uri.grantName} is empty or has a line break",
-                "Set the field value at secret/data/kore-workers/${uri.suborg}/${uri.grantName} again, with no line break. The Secrets product sets the value in the store directly, and its secrets API does not write this path.",
+                "Set the field value at secret/data/kore-workers/${uri.suborg}/${uri.grantName} again, with no line break. Only a person writes this value. The Secrets product owns that write.",
             )
         }
         if (!bytes.decodeToString().startsWith(MADE_UP_PREFIX)) {
             throw Refusal(
                 "the stored value for grant ${uri.grantName} in suborg ${uri.suborg} does not start with $MADE_UP_PREFIX",
-                "Set the field value at secret/data/kore-workers/${uri.suborg}/${uri.grantName} to a value that starts with $MADE_UP_PREFIX. The Secrets product sets the value in the store directly, and its secrets API does not write this path.",
+                "Set the field value at secret/data/kore-workers/${uri.suborg}/${uri.grantName} to a value that starts with $MADE_UP_PREFIX. Only a person writes this value. The Secrets product owns that write.",
             )
         }
         return FetchResult.Value(bytes)

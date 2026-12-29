@@ -29,5 +29,11 @@ This rule is wider than rule 8 of the record in [docs(agent-runtime): a marked a
 
 ## Consequences
 
-- Each of the three fixes names the path `secret/data/kore-workers/<suborg>/<grant-name>` and the field value. The three are: a grant with no stored value, a stored value that is empty or has a line break, and a stored value that does not start with `made-up-`. Each fix says that the Secrets product sets the value in the store directly, and that its secrets API does not write this path.
+- Each of the three fixes names the path `secret/data/kore-workers/<suborg>/<grant-name>` and the field value. The three fixes cover:
+  - a grant with no stored value;
+  - a stored value that is empty or has a line break;
+  - a stored value that does not start with `made-up-`.
+- Each fix says that only a person writes this value, as point 12 of the worker credential record in Context says.
+- Each fix says that the Secrets product owns that write.
+- This record changes nothing about who writes a value.
 - A real value waits for a new decision record and a code change.
