@@ -84,10 +84,10 @@ These can read it:
    package source. A new name needs the approval of owner-main. A recorded run
    shows that a connection to a destination outside the list fails.
 
+   Exception for the hosts: [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md).
+
    A settings file that root owns turns off the claude.ai connectors and the
    Artifact tool.
-
-   Exception: [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md).
 
 6. Kore puts the credential into no copy, no shared volume and no backup. At
    each end of a sandbox that can still run, the sandbox runs the sign-out of
