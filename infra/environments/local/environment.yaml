@@ -38,6 +38,7 @@
   "features":
     {
       "agent-runtime-images": false,
+      "credential-provider": false,
       "secret-reference-kind": false,
       "egress-credential-provider": false,
       "release-tag-guard": false,

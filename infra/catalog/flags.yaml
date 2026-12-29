@@ -555,6 +555,12 @@
         "gates": ["apps/grants/**"]
       },
       {
+        "name": "credential-provider",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "gates": ["apps/credential-provider/**"]
+      },
+      {
         "name": "app-delivery-bump-checklist",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
