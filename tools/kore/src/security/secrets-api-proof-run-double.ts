@@ -13,6 +13,7 @@ export interface ProofRunScenario {
   leakValue?: boolean;
   bindingSurvivesDelete?: boolean;
   podSurvives?: boolean;
+  podStopsOnForeground?: boolean;
 }
 
 export interface RecordedCall {
@@ -33,6 +34,7 @@ interface RunState {
   namespace: boolean;
   namespaceCreated: boolean;
   seeded: string;
+  podRunning: boolean;
 }
 
 function okResult(stdout = ""): RunResult {
@@ -212,6 +214,14 @@ function kubectlAnswer(
 ): RunResult {
   const verb = args[2] ?? "";
   const resource = args[3] ?? "";
+  if (
+    args.includes("delete") &&
+    args.includes("deployment") &&
+    args.includes("--cascade=foreground") &&
+    scenario.podStopsOnForeground
+  ) {
+    state.podRunning = false;
+  }
   if (args.includes("exec")) {
     return execAnswer(input, scenario, state);
   }
@@ -225,9 +235,7 @@ function kubectlAnswer(
     args.includes("-o") &&
     args[args.indexOf("-o") + 1] === "name"
   ) {
-    return okResult(
-      scenario.podSurvives ? "pod/secrets-api-0123456789ab\n" : "",
-    );
+    return okResult(state.podRunning ? "pod/secrets-api-0123456789ab\n" : "");
   }
   if (resource === "namespace" || input?.includes('"kind":"Namespace"')) {
     return namespaceAnswer(verb, scenario, state);
@@ -248,6 +256,8 @@ export function clusterDouble(scenario: ProofRunScenario = {}) {
     namespace: scenario.namespaceExists ?? false,
     namespaceCreated: false,
     seeded: "",
+    podRunning:
+      scenario.podSurvives === true || scenario.podStopsOnForeground === true,
   };
   const runner = runnerDouble(
     calls,

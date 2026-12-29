@@ -151,6 +151,7 @@ async function removeCluster(
             "--ignore-not-found",
             "--wait=true",
             "--timeout=300s",
+            "--cascade=foreground",
           ]),
           `delete the deployment ${name}`,
           `Check the deployment with kubectl --context ${proofContext} -n ${names.namespace} get deployment ${name}, then run the proof again.`,

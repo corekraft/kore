@@ -83,7 +83,7 @@ describe("the cleanup of the secrets API proof", () => {
     const commands = commandsOf(double);
     for (const name of ["openbao", "proof-client", "secrets-api"]) {
       expect(commands).toContain(
-        `kubectl --context k3d-kore-local -n secrets-api-proof delete deployment ${name} --ignore-not-found --wait=true --timeout=300s`,
+        `kubectl --context k3d-kore-local -n secrets-api-proof delete deployment ${name} --ignore-not-found --wait=true --timeout=300s --cascade=foreground`,
       );
     }
     expect(commands).toContain(
@@ -97,6 +97,21 @@ describe("the cleanup of the secrets API proof", () => {
     expect(double.deleted.has(bindingName)).toBe(true);
     expect(commands).toContain(
       `kubectl --context k3d-kore-local get clusterrolebinding ${bindingName} -o name`,
+    );
+  });
+
+  test("stops a pod that goes only when its deployment delete is foreground", async () => {
+    const double = clusterDouble({ podStopsOnForeground: true });
+    const result = await run(double);
+    expect(result.ok).toBe(true);
+    const commands = commandsOf(double);
+    for (const name of ["openbao", "proof-client", "secrets-api"]) {
+      expect(commands).toContain(
+        `kubectl --context k3d-kore-local -n secrets-api-proof delete deployment ${name} --ignore-not-found --wait=true --timeout=300s --cascade=foreground`,
+      );
+    }
+    expect(double.reports).toContain(
+      "checked that no pod runs in namespace secrets-api-proof",
     );
   });
 
@@ -114,7 +129,9 @@ describe("the cleanup of the secrets API proof", () => {
       commandsOf(double).filter((line) => /delete namespace/i.test(line)),
     ).toEqual([]);
   });
+});
 
+describe("the cleanup of the secrets API proof removes its resources", () => {
   test("names the command that deletes a cluster role binding still there after its delete, and asks for a second run", async () => {
     const double = clusterDouble({ bindingSurvivesDelete: true });
     await expect(run(double)).rejects.toThrow(
