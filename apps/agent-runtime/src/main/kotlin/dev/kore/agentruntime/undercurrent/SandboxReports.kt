@@ -28,6 +28,10 @@ class SandboxReports(
 
     fun sandboxChanged(record: SandboxRecord, stored: () -> WorkStatus?) {
         if (!flags.isOn(SANDBOX_REPORTS, record.spec.suborg)) return
+        if (record.holder == null) return
+        if (record.spec.product == WARM_PLACEHOLDER && record.spec.lane == WARM_PLACEHOLDER && record.spec.idea == WARM_PLACEHOLDER) {
+            return
+        }
         val work = stored()
         val state = synchronized(this) {
             if (work != null) {
@@ -243,5 +247,6 @@ class SandboxReports(
 
     private companion object {
         val PERIOD: Duration = Duration.ofMinutes(30)
+        const val WARM_PLACEHOLDER = "warm"
     }
 }

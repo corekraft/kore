@@ -445,8 +445,11 @@ class AgentSandboxController(
     ): WorkAnswer {
         val sandbox = requireCloser(id, request)
         val ticket = ticketOf(body)
-        val status = (tickets ?: throw WorkOff()).close(id, ticket, ticketPathsOn(sandbox.suborg))
-        reports?.workChanged(sandbox.suborg, id, sandbox.product, sandbox.lane, sandbox.idea, status)
+        val source = tickets ?: throw WorkOff()
+        val status = source.close(id, ticket, ticketPathsOn(sandbox.suborg))
+        if (status.ticket == source.currentTicket(id)) {
+            reports?.workChanged(sandbox.suborg, id, sandbox.product, sandbox.lane, sandbox.idea, status)
+        }
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest)
     }
 

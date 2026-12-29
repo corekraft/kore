@@ -1,6 +1,10 @@
 package dev.kore.agentruntime.undercurrent
 
 import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.sandbox.SandboxRecord
+import dev.kore.agentruntime.sandbox.SandboxSpec
+import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.settings.SandboxSize
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -210,6 +214,54 @@ class SandboxReportsTest {
         while (queued.isNotEmpty()) queued.removeFirst().run()
 
         assertEquals(listOf(ReportState.WORKING, ReportState.ENDED), sent.map { it.state })
+    }
+
+    @Test
+    fun `the end of a warm sandbox sends nothing and logs nothing`() {
+        val record = SandboxRecord(
+            SandboxSpec(
+                id = "sbx-warm-1",
+                suborg = "factory",
+                lane = "warm",
+                product = "warm",
+                idea = "warm",
+                size = SandboxSize("standard", 2, 4),
+            ),
+            state = SandboxState.GONE,
+            holder = null,
+            startedAt = start,
+            lastActiveAt = start,
+        )
+
+        reports().sandboxChanged(record)
+
+        assertTrue(route.sent.isEmpty())
+        assertTrue(logs.warnings.isEmpty())
+        assertTrue(logs.errors.isEmpty())
+    }
+
+    @Test
+    fun `a record that was never held sends nothing and logs nothing`() {
+        val record = SandboxRecord(
+            SandboxSpec(
+                id = "sbx-never-held",
+                suborg = "factory",
+                lane = "agent-runtime-sandbox-reports",
+                product = "undercurrent",
+                idea = "9381",
+                size = SandboxSize("standard", 2, 4),
+            ),
+            state = SandboxState.GONE,
+            holder = null,
+            startedAt = start,
+            lastActiveAt = start,
+        )
+
+        reports().sandboxChanged(record)
+
+        assertTrue(route.sent.isEmpty())
+        assertTrue(logs.warnings.isEmpty())
+        assertTrue(logs.errors.isEmpty())
     }
 
     @Test
