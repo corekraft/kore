@@ -25,6 +25,7 @@ order.
 - The flag lanes-weights stays off in every environment until a durable queue
   store holds the queue orders, their retry keys and their versions.
 - This record is the limit that the activation criteria of lanes-weights name.
+- A proof commit that never merges may turn lanes-weights on in kore-local for a measured run; its run log says a restart drops the orders.
 
 ## Reason
 

@@ -145,10 +145,6 @@ class NextClaimController(
             return answerStoredAfterReuse(store, key, request.product, request.sandbox)
         }
         if (opening is ClaimOpening.Refused && opening.error?.code == "leaf-already-claimed") {
-            // Two calls of one sandbox choose the same leaf from the same order, so the one open claim per leaf
-            // constraint grants one claim and refuses the other with leaf-already-claimed. That stops two open
-            // worker claims of one sandbox: the losing call reads the open claim of its sandbox once more, opens it
-            // again under its own key so the result is stored, and answers with it.
             val openClaimOfSandbox = store.list(ClaimFilter(open = true))
                 .firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
             if (openClaimOfSandbox != null) {
