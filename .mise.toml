@@ -771,6 +771,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/images/lanes-
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
 run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration"
 
+[tasks.test-integration-quick-checks-branch-git]
+description = "Run the quick checks' branch spec on a real git repository in a scratch folder under .kore/tmp: a branch that conflicts with origin/main is refused and the conflicted file is named, and a branch that is only behind origin/main passes. Real git, no cluster, no network"
+run = "npm --prefix tools/harness run test:integration -- integration/quick-checks/quick-checks-branch-git.spec.ts"
+
 [tasks.test-integration-tofu-stack]
 description = "Run the spec of the OpenTofu stacks: each stack pins OpenTofu and its providers, declares no backend, and carries no credential material beyond the one operator token line that the credential-provider stack allows."
 run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/tofu-stack.spec.ts"
