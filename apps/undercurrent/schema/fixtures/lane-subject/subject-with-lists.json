@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "kind": "lane",
+  "product": "undercurrent",
+  "observedAt": "2026-12-23T06:00:00Z",
+  "stations": { "received": 1, "grilling": 0, "specced": 0, "delivering": 2, "live": 4 },
+  "requests": [
+    {
+      "key": "undercurrent-12",
+      "title": "Show the age of the full run",
+      "link": "https://github.com/corekraft/kore/issues/8291",
+      "station": "delivering",
+      "spendCents": 0,
+      "currency": "USD",
+      "band": "normal",
+      "sign": "ok"
+    }
+  ],
+  "fieldsReadAt": "2026-12-23T05:58:00Z",
+  "currentWork": {
+    "total": 2,
+    "items": [
+      { "title": "Lane subject rows on the screen", "link": "https://github.com/corekraft/kore/issues/8708" },
+      { "title": "Schema step of the lane subject", "link": "https://github.com/corekraft/kore/pull/9001" }
+    ]
+  },
+  "blockers": {
+    "total": 1,
+    "items": [
+      {
+        "title": "Waiting for the registration route",
+        "link": "https://github.com/corekraft/kore/issues/6791",
+        "blockerLink": "https://github.com/corekraft/kore/issues/6791",
+        "blockerProduct": "agent-runtime"
+      }
+    ]
+  },
+  "asks": { "total": 0, "items": [] },
+  "pullRequests": {
+    "total": 1,
+    "items": [{ "title": "Schema step of the lane subject", "link": "https://github.com/corekraft/kore/pull/9001" }]
+  }
+}

@@ -14,6 +14,10 @@ One recorded exception is stricter: a person or an agent deletes an agent
 sandbox with a sign-in or work, or in doubt, only after the owner's yes. See
 [Kore installs Agent Substrate from unchanged copies of its upstream files](../../domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md).
 
+owner-main decides each change to the live site, by a merge or by a release. The owner is not asked. [owner-main decides each change to the live site, and the owner is not asked](../../domains/platform-releases/decisions/0438-owner-main-decides-each-change-to-the-live-site-and-the-owner-is-not-asked.md) gives the gates.
+
+Four steps without cost still need the owner: deletion of stored data, a step that nobody can take back, a direct action on the live cluster, and a real stored token ([owner-main decides each change to the live site, and the owner is not asked](../../domains/platform-releases/decisions/0438-owner-main-decides-each-change-to-the-live-site-and-the-owner-is-not-asked.md)).
+
 **The limit is money.** The owner is the person or the organization that pays.
 An agent asks the owner before an action that adds cost:
 

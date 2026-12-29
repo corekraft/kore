@@ -70,6 +70,10 @@ spec:
     - group: constraints.gatekeeper.sh
       kind: KorePVCOwnership
     {{- end }}
+    {{- if .Values.signinTestUserGuard }}
+    - group: constraints.gatekeeper.sh
+      kind: KoreSigninUserGuard
+    {{- end }}
     {{- if .Values.listenerSetHostnameOwnership }}
     - group: constraints.gatekeeper.sh
       kind: KoreListenerSetHostnameOwnership

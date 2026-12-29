@@ -76,6 +76,13 @@ class SayTest(unittest.TestCase):
                 claude_input.say(SENTENCE, run=hc)
                 self.assertEqual([["--json", "main", SENTENCE]], hc.typed)
 
+    def test_types_into_an_empty_input_line_under_the_footer_of_auto_mode(self):
+        hc = Hc(IDLE, screen("empty-auto"))
+
+        claude_input.say(SENTENCE, run=hc)
+
+        self.assertEqual([["--json", "main", SENTENCE]], hc.typed)
+
     def test_types_nothing_in_each_other_state(self):
         for name, status in DOES_NOT_WAIT.items():
             with self.subTest(screen=name):

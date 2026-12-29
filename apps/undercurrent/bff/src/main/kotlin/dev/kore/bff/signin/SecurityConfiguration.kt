@@ -6,6 +6,7 @@ import dev.kore.bff.cockpit.LANE_PATH
 import dev.kore.bff.flags.FlagStates
 import dev.kore.bff.liveness.LIVENESS_FLAG
 import dev.kore.bff.liveness.LIVENESS_PATH
+import dev.kore.bff.registration.REGISTRATION_PATH
 import dev.kore.bff.session.SessionLimitFilter
 import dev.kore.bff.session.askForRecentSignIn
 import jakarta.servlet.http.HttpServletRequest
@@ -105,7 +106,7 @@ class SecurityConfiguration {
     @Order(Ordered.HIGHEST_PRECEDENCE)
     fun publisherIngestFilterChain(http: HttpSecurity): SecurityFilterChain =
         http
-            .securityMatcher(INGEST_PATH, LANE_PATH, FACTORY_PATH)
+            .securityMatchers { matchers -> BEARER_PATHS.forEach { matchers.requestMatchers(it) } }
             .authorizeHttpRequests { it.anyRequest().permitAll() }
             .csrf { it.disable() }
             .build()
@@ -127,6 +128,8 @@ class SecurityConfiguration {
 
     companion object {
         const val REGISTRATION_ID = "golden-path"
+        val BEARER_PATHS: List<String> =
+            listOf(INGEST_PATH, LANE_PATH, FACTORY_PATH, REGISTRATION_PATH)
     }
 
     private object NoClientRegistrations : ClientRegistrationRepository {

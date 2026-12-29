@@ -39,6 +39,7 @@ vi.mock("./runtime/index.js", () => ({
   GitLocationCache: runtime.GitLocationCacheDouble,
   nodeFileSystem: runtime.fs,
   nodeLinks: runtime.links,
+  processTable: vi.fn(() => ({ tag: "processes" })),
   readStdin: vi.fn(),
   resolveRoot: vi.fn(),
   systemClock: runtime.clock,
@@ -90,6 +91,7 @@ test("the entry point wires the real runtime adapters, a runner that remembers g
       ids: runtime.ids,
       hostLoad: runtime.hostLoad,
       links: runtime.links,
+      processes: { tag: "processes" },
       bundleUrl: expect.stringMatching(/\/main\.ts$/),
       commands: { tag: "domains" },
       env: process.env,
@@ -200,6 +202,7 @@ describe("a served request runs in its own environment (#2354)", () => {
     const runners = new Set<unknown>();
     vi.mocked(cli.run).mockImplementation(async (argv, deps) => {
       seen.push({ argv, env: { ...process.env }, cwd: deps.cwd });
+      expect(deps.processes).toBeUndefined();
       runners.add(deps.runner);
       return 0;
     });

@@ -79,6 +79,41 @@ test("the copy result names the service and each component with its reference an
   });
 });
 
+test("the copy of a service with only a bff component copies only the bff, and checks the copy of only the bff", async () => {
+  const bffOnly: AppImageService = {
+    commit: entry.commit,
+    components: { bff: entry.components.bff },
+  };
+  vi.mocked(prepareAppImageCopy).mockResolvedValue({
+    ...data,
+    entry: bffOnly,
+    references: { bff: "registry/api" },
+  });
+  vi.mocked(copyAppImageComponent).mockReset().mockResolvedValue(true);
+
+  const result = await copyAppImageService(repository, runner, "board");
+
+  expect(result.images).toEqual([
+    { component: "bff", reference: "registry/api", copied: true },
+  ]);
+  expect(copyAppImageComponent).toHaveBeenCalledTimes(1);
+  expect(checkAppImageCopy).toHaveBeenCalledWith(
+    runner,
+    "board",
+    {
+      commit: entry.commit,
+      components: {
+        bff: {
+          repository: `mirror/${entry.components.bff.repository}`,
+          digest: entry.components.bff.digest,
+        },
+      },
+    },
+    { source: data.source, subjects: data.subjects },
+    { env, caFile: "ca.crt" },
+  );
+});
+
 test("the copy passes the locked frontend and then the bff component to the component copy with the copy environment", async () => {
   await copyAppImageService(repository, runner, "board");
 

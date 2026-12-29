@@ -8,6 +8,11 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "secret-reference-kind",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-mesh-enrollment",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -480,6 +485,11 @@
         "applies": ["local", "nonprod"]
       },
       {
+        "name": "environment-records-stage",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "golden-path-external-frontend",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -501,6 +511,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "local-app-admission",
+        "kind": "feature",
+        "applies": ["local"]
+      },
+      {
         "name": "shadow-migration",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -517,12 +532,13 @@
         "name": "flag-service-gateway-route",
         "kind": "feature",
         "applies": ["nonprod", "prod"],
-        "requires": [
-          "flag-service",
-          "external-gateway",
-          "external-gateway-static-listener",
-          "platform-shared-gateway"
-        ]
+        "requires":
+          [
+            "flag-service",
+            "external-gateway",
+            "external-gateway-static-listener",
+            "platform-shared-gateway"
+          ]
       },
       {
         "name": "grants-service",
@@ -545,6 +561,11 @@
         "name": "app-delivery-queue",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "application-admission-deny",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "app-sizing",
@@ -614,6 +635,13 @@
         "reason": "The secrets API takes application secret values in a request body, behind a least-role token, and writes them to the OpenBao that holds application secrets on vps; it stays off until its live proof is recorded ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md))."
       },
       {
+        "name": "secrets-api-made-up-values",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "The secrets API takes a made-up value while a first-value fact is missing. The owner allowed that only in kore-local and kore-nonprod (2026-12-28). Activation turns it on in kore-local first, then in kore-nonprod after a recorded kore-local run. The step in kore-local waits until the flag `secrets-api` applies there."
+      },
+      {
         "name": "database-backups",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
@@ -627,7 +655,7 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["database-backups"],
         "notApplicable": ["local", "managed-example"],
-        "reason": "The backup hook asks the daily backup job for a backup on the vps; local and managed-example have no daily backup job ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md))."
+        "reason": "The backup hook asks the daily backup job for a backup on the vps. It also gives the backup request watcher its rights on requests and on the daily job, and turns its watch of requests on; with it off, the watcher serves the freshness numbers from database-backups alone. local and managed-example have no daily backup job ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md))."
       },
       {
         "name": "ledger-offsite-copy",
@@ -659,10 +687,10 @@
       {
         "name": "openbao-snapshots",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod"],
         "requires": ["openbao", "database-backups"],
         "notApplicable": ["local", "managed-example"],
-        "reason": "The OpenBao snapshot job is a vps job, beside the OpenBao that holds application secrets there (ADR 0155)."
+        "reason": "OpenBao holds no application secrets on local or managed-example, so they have no snapshot job. The first made-up value of the secrets store lives on kore-nonprod, so the OpenBao snapshot job applies there too. Its target on kore-nonprod is the bucket `kore-backups-nonprod` of [The backup write key is a recorded exception to secrets living only in the store](https://github.com/corekraft/kore/pull/8951), which is in that pull request. Ticket [kore-nonprod keeps 3 days of backups, not 14](https://github.com/corekraft/kore/issues/9404) builds that bucket and its three days. Ticket [Snapshot OpenBao daily, encrypted, to the backup target](https://github.com/corekraft/kore/issues/1659) builds the job. On vps the job stands beside the OpenBao there, as [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md) says."
       },
       {
         "name": "dynamic-ddl-credential",
@@ -813,15 +841,23 @@
         "name": "agent-runtime-service",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "notApplicable": ["local", "vps", "managed-example", "prod"],
-        "reason": "only kore-nonprod runs the agent-runtime service, as a platform component for a limited time (agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time); each other environment keeps the key false."
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "only kore-nonprod and the kore-local cluster run the agent-runtime service, as a platform component for a limited time (agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time); each other environment keeps the key false."
       },
       {
         "name": "agent-substrate",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "notApplicable": ["local", "vps", "managed-example", "prod"],
-        "reason": "this mark stays for each environment but kore-nonprod, because the two records that permit their keys as secrets-store exceptions, The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md) and The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md), cover only kore-nonprod and one local proof cluster"
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "this mark stays for each environment but kore-nonprod and the kore-local cluster, because the two records that permit their keys as secrets-store exceptions, The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md) and The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md), cover only kore-nonprod and the kore-local cluster. Each record has a kore-local section. The start is in kore-local starts Agent Substrate and agent-runtime by itself (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md)"
+      },
+      {
+        "name": "local-substrate-opening",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "nonprod", "prod"],
+        "requires": ["agent-substrate"],
+        "reason": "only the kore-local cluster opens the Agent Substrate store for its golden build, as kore-local starts Agent Substrate and agent-runtime by itself (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0446-kore-local-starts-agent-substrate-and-agent-runtime-by-itself.md); each other environment leaves the key unset"
       },
       {
         "name": "agent-runtime-operator-client",
@@ -829,16 +865,34 @@
         "applies": ["local", "nonprod"]
       },
       {
+        "name": "agent-nonprod-lane-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "signin-test-user-proof",
         "kind": "feature",
-        "applies": ["nonprod"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
         "pending": true,
-        "reason": "The temporary sign-in test user chart is not delivered until its nonprod proof has run."
+        "reason": "The sign-in test user chart stays off in vps, managed-example and prod, which never deliver it. In local and nonprod the flag stays pending until the chart's nonprod proof has run."
       },
       {
         "name": "agent-runtime-owner-client",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "lanes-token-scopes",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
+        "name": "egress-credential-provider",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "the egress gateway is part of Agent Substrate, which those environments do not run."
       },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
@@ -976,6 +1030,11 @@
         "applies": ["local"]
       },
       {
+        "name": "pr-from-result",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "decision-brief-dedupe",
         "kind": "harness",
         "applies": ["local"],
@@ -1053,6 +1112,11 @@
       { "name": "hook-server", "kind": "harness", "applies": ["local"] },
       { "name": "review-at-open", "kind": "harness", "applies": ["local"] },
       { "name": "review-delta", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "runner-access-token",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       {
         "name": "unit-spec-mock-lint",
         "kind": "harness",
@@ -1138,6 +1202,11 @@
       },
       { "name": "evidence-in-ci", "kind": "harness", "applies": ["local"] },
       {
+        "name": "pr-open-quick-checks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "type-aware-lint-in-ci",
         "kind": "harness",
         "applies": ["local"]
@@ -1197,6 +1266,7 @@
         "applies": ["local"]
       },
       { "name": "judge-queue", "kind": "harness", "applies": ["local"] },
+      { "name": "judge-role-check", "kind": "harness", "applies": ["local"] },
       {
         "name": "image-scan-report",
         "kind": "feature",

@@ -99,6 +99,39 @@ class AuditLogTest {
         ))
     }
 
+    @Test
+    fun `appends an entry when all fields match except the caller, so two callers each have an entry`() {
+        given(store.entries()).willReturn(listOf(AuditEntry(
+            caller = "caller-1",
+            subject = "weight/alpha",
+            at = now,
+            before = "0",
+            after = "3",
+            reason = "owner sets alpha",
+            key = "key-1",
+        )))
+
+        audit.audit(
+            caller = "caller-2",
+            subject = "weight/alpha",
+            before = "0",
+            after = "3",
+            reason = "owner sets alpha",
+            key = "key-1",
+        )
+
+        verify(store).append(AuditEntry(
+            caller = "caller-2",
+            subject = "weight/alpha",
+            at = now,
+            before = "0",
+            after = "3",
+            reason = "owner sets alpha",
+            key = "key-1",
+        ))
+    }
+
+
     private fun entryFor(subject: String, key: String, before: String = "0", after: String = "3"): AuditEntry = AuditEntry(
         caller = "set-weight",
         subject = subject,

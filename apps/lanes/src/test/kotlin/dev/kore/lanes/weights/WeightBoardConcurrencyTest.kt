@@ -27,14 +27,14 @@ class WeightBoardConcurrencyTest {
             val callers = List(2) {
                 Thread {
                     start.await()
-                    outcomes.add(board.setWeight("key-same", "alpha", 3, "owner sets alpha", 0))
+                    outcomes.add(board.setWeight("key-same", "alpha", 3, "owner sets alpha", 0, "caller"))
                 }
             }
             callers.forEach { it.start() }
             start.countDown()
             callers.forEach { it.join() }
 
-            verify(audit, times(1)).audit("set-weight", "weight/alpha", "0", "3", "owner sets alpha", "key-same")
+            verify(audit, times(1)).audit("caller", "weight/alpha", "0", "3", "owner sets alpha", "key-same")
             verifyNoMoreInteractions(audit)
             assertThat(outcomes).containsExactlyInAnyOrder(SetWeightOutcome.Written, SetWeightOutcome.Repeated)
         }
@@ -56,7 +56,7 @@ class WeightBoardConcurrencyTest {
             val callers = listOf("key-a" to 3L, "key-b" to 5L).map { (key, weight) ->
                 Thread {
                     start.await()
-                    outcomes.add(board.setWeight(key, "alpha", weight, "owner sets alpha", 0))
+                    outcomes.add(board.setWeight(key, "alpha", weight, "owner sets alpha", 0, "caller"))
                 }
             }
             callers.forEach { it.start() }
@@ -88,8 +88,8 @@ class WeightBoardConcurrencyTest {
         }.`when`(store).append(any(WeightEntry::class.java) ?: WeightEntry("", 0, ""))
         val board = WeightBoard(store, mock(OpenClaimCounter::class.java), mock(AuditLog::class.java))
         val outcomes = CopyOnWriteArrayList<SetWeightOutcome>()
-        val first = Thread { outcomes.add(board.setWeight("key-a", "alpha", 3, "x", 0)) }
-        val second = Thread { outcomes.add(board.setWeight("key-b", "alpha", 5, "y", 0)) }
+        val first = Thread { outcomes.add(board.setWeight("key-a", "alpha", 3, "x", 0, "caller")) }
+        val second = Thread { outcomes.add(board.setWeight("key-b", "alpha", 5, "y", 0, "caller")) }
         try {
             first.start()
             assertThat(insideVersionCheck.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
@@ -128,7 +128,7 @@ class WeightBoardConcurrencyTest {
         }.`when`(store).append(any(WeightEntry::class.java) ?: WeightEntry("", 0, ""))
         val board = WeightBoard(store, mock(OpenClaimCounter::class.java), mock(AuditLog::class.java))
         val listing = Thread { board.listWeights() }
-        val writer = Thread { board.setWeight("key-w", "alpha", 3, "x", 0) }
+        val writer = Thread { board.setWeight("key-w", "alpha", 3, "x", 0, "caller") }
         try {
             listing.start()
             assertThat(insideWeightRead.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue()

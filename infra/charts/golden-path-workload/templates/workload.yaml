@@ -41,6 +41,14 @@
 {{- fail "projectedToken.path is under the default ServiceAccount token directory, /var/run/secrets/kubernetes.io; choose another path, such as /var/run/secrets/undercurrent/token" }}
 {{- end }}
 {{- end }}
+{{- $registration := .Values.registration | default dict }}
+{{- $registrationSet := gt (len $registration) 0 }}
+{{- $registrationKeySet := ne ($registration.keySetUrl | default "") "" }}
+{{- if $registrationSet }}
+{{- if not .Values.bff }}
+{{- fail "registration needs bff: the settings are given to the BFF, and this service has no bff; add bff.image, or remove registration" }}
+{{- end }}
+{{- end }}
 {{- $seenDatabases := dict }}
 {{- range .Values.databases }}
 {{- if not (or (eq .name $primaryName) (hasPrefix (printf "%s-" $primaryName) .name)) }}
@@ -111,6 +119,8 @@
 {{- $datasource := and (eq $name "bff") (or $primary (and $signin.enabled $.Values.bffSharedSession)) }}
 {{- $flagsMount := and (kindIs "map" $.Values.flags) (eq $name "bff") }}
 {{- $envSecrets := and (eq $name "bff") $.Values.envSecrets }}
+{{- $registrationBff := and $registrationSet (eq $name "bff") }}
+{{- $registrationMount := and $registrationKeySet (eq $name "bff") }}
 {{- $readinessPath := $path }}
 {{- $livenessPath := $path }}
 {{- if and $safety (eq $name "bff") }}
@@ -200,7 +210,7 @@ spec:
           ports:
             - name: http
               containerPort: 8080
-          {{- if or (and $signin.enabled (eq $name "bff")) $datasource $digestEnv $envSecrets }}
+          {{- if or (and $signin.enabled (eq $name "bff")) $datasource $digestEnv $envSecrets $registrationBff }}
           env:
           {{- if and $signin.enabled (eq $name "bff") }}
             - name: GOLDEN_PATH_SIGNIN
@@ -270,6 +280,26 @@ spec:
                   key: value
           {{- end }}
           {{- end }}
+          {{- if $registrationBff }}
+          {{- if $registration.issuer }}
+            - name: UNDERCURRENT_REGISTRATION_ISSUER
+              value: {{ $registration.issuer | quote }}
+          {{- end }}
+          {{- if $registration.keySetUrl }}
+            - name: UNDERCURRENT_REGISTRATION_JWKS
+              value: {{ $registration.keySetUrl | quote }}
+          {{- end }}
+          {{- if $registration.subjects }}
+            - name: UNDERCURRENT_REGISTRATION_SUBJECTS
+              value: {{ $registration.subjects | quote }}
+          {{- end }}
+          {{- if $registrationMount }}
+            - name: UNDERCURRENT_REGISTRATION_CA_FILE
+              value: "/var/run/secrets/kore/registration/ca/ca.crt"
+            - name: UNDERCURRENT_REGISTRATION_TOKEN_FILE
+              value: "/var/run/secrets/kore/registration/token/token"
+          {{- end }}
+          {{- end }}
           {{- if $digestEnv }}
             - name: KORE_IMAGE_DIGEST
               value: {{ $digest | quote }}
@@ -277,7 +307,7 @@ spec:
           {{- end }}
           {{- $signinBff := and $signin.enabled (eq $name "bff") }}
           {{- $tokenBff := and $projectedToken (eq $name "bff") }}
-          {{- if or $signinBff $flagsMount $tokenBff }}
+          {{- if or $signinBff $flagsMount $tokenBff $registrationMount }}
           volumeMounts:
           {{- if $signinBff }}
             - {name: truststore, mountPath: /truststore, readOnly: true}
@@ -287,6 +317,10 @@ spec:
           {{- end }}
           {{- if $tokenBff }}
             - {name: service-token, mountPath: {{ dir $projectedPath | quote }}, readOnly: true}
+          {{- end }}
+          {{- if $registrationMount }}
+            - {name: registration-ca, mountPath: "/var/run/secrets/kore/registration/ca", readOnly: true}
+            - {name: registration-token, mountPath: "/var/run/secrets/kore/registration/token", readOnly: true}
           {{- end }}
           {{- end }}
           {{- if $autoscaling.enabled }}
@@ -312,7 +346,7 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: [ALL]
-      {{- if or $signinBff $flagsMount $tokenBff }}
+      {{- if or $signinBff $flagsMount $tokenBff $registrationMount }}
       volumes:
       {{- if $signinBff }}
         - name: truststore
@@ -336,6 +370,19 @@ spec:
                   audience: {{ $projectedAudience | quote }}
                   expirationSeconds: {{ $projectedSeconds }}
                   path: {{ base $projectedPath | quote }}
+      {{- end }}
+      {{- if $registrationMount }}
+        - name: registration-ca
+          configMap:
+            name: kube-root-ca.crt
+            items:
+              - {key: ca.crt, path: ca.crt}
+        - name: registration-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  expirationSeconds: 3600
+                  path: token
       {{- end }}
       {{- end }}
 ---

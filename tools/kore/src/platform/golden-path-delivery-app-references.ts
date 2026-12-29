@@ -23,7 +23,7 @@ export async function composeAppImageLock(
   const lock = await readAppImageLock(root, environment.name);
   if (lock === undefined) {
     process.stderr.write(
-      `warning: ${goldenPathAppImagesFlag} is on, but environment ${environment.name} has no app image lock, so the delivery keeps the template images. Run kore images lock --environment ${environment.name} --service <service> --commit <commit> --frontend sha256:<hex> --bff sha256:<hex> --source <folder>, then run the command again.\n`,
+      `warning: ${goldenPathAppImagesFlag} is on, but environment ${environment.name} has no app image lock, so the delivery keeps the template images. Run kore images lock --environment ${environment.name} --service <service> --commit <commit> [--frontend sha256:<hex>] --bff sha256:<hex> --source <folder>, then run the command again.\n`,
     );
   }
   return lock;
@@ -39,11 +39,22 @@ export function appImageValues(
   for (const [service, entry] of Object.entries(lock.services)) {
     const { frontend, bff } = entry.components;
     appImages[service] = {
-      frontend: `${frontend.repository}@${frontend.digest}`,
+      ...(frontend === undefined
+        ? {}
+        : { frontend: `${frontend.repository}@${frontend.digest}` }),
       bff: `${bff.repository}@${bff.digest}`,
     };
   }
   return { appImages };
+}
+
+export function componentDeclarationValues(repository: Repository): {
+  componentDeclarations?: true;
+} {
+  if (repository.environment.features?.[goldenPathAppImagesFlag] !== true) {
+    return {};
+  }
+  return { componentDeclarations: true };
 }
 
 export function appImageGhcrPullValues(repository: Repository): {

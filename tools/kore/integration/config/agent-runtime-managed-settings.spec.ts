@@ -32,7 +32,7 @@ test("the image copies the managed settings to their path as root, read-only for
   );
 });
 
-test("Claude Code starts in a mode that asks before a change", async () => {
+test("Claude Code starts in auto mode, and bypass mode stays forbidden", async () => {
   const settings = JSON.parse(await read("managed-settings.json"));
   assert.deepEqual(
     settings,
@@ -51,8 +51,7 @@ test("Claude Code starts in a mode that asks before a change", async () => {
         DISABLE_TELEMETRY: "1",
       },
       permissions: {
-        defaultMode: "default",
-        disableAutoMode: "disable",
+        defaultMode: "auto",
         disableBypassPermissionsMode: "disable",
         deny: ["Read(~/.claude/**)"],
       },

@@ -1,13 +1,35 @@
 {{- if .Values.agentClients.enabled }}
+{{- $laneScopes := include "platform-keycloak.laneScopes" . | fromJsonArray }}
 {{- range .Values.agentClients.clients }}
+{{- $client := . }}
+{{- $audience := .audience | default "" }}
 {{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" .name) }}
 {{- fail (printf "The agent client %q is not a DNS label, so Kubernetes refuses it as an object name. Use up to 63 lowercase letters, digits and hyphens, starting and ending with a letter or digit. Kore builds this name in agentClientRequests in tools/kore/src/config/identity-agent-clients.ts." .name) }}
 {{- end }}
 {{- if ne .credential "client-secret" }}
 {{- fail (printf "The agent client %q asks for the credential mode %q, which the chart does not map for agents. Give the client the credential mode client-secret, the only mode that an agent uses." .name .credential) }}
 {{- end }}
-{{- if and .audience (ne .audience "agent-runtime") }}
-{{- fail (printf "The agent client %q names the audience %q, which the chart does not map. Set audience to agent-runtime, the only audience an agent client takes." .name .audience) }}
+{{- if and .audience (not (has .audience (list "agent-runtime" "lanes"))) }}
+{{- fail (printf "The agent client %q names the audience %q, which the chart does not map. Set audience to agent-runtime or lanes, the audiences an agent client takes." .name .audience) }}
+{{- end }}
+{{- if and (eq $audience "lanes") (not .scopes) }}
+{{- fail (printf "The agent client %q names the audience %q but no scopes. Name the Lanes scopes the client takes in scopes. Use one of %s." .name $audience (join ", " $laneScopes)) }}
+{{- end }}
+{{- if and .scopes (ne $audience "lanes") }}
+{{- fail (printf "The agent client %q names scopes, which need the audience lanes. Set audience to lanes, or remove scopes." .name) }}
+{{- end }}
+{{- range .scopes }}
+{{- if not (has . $laneScopes) }}
+{{- fail (printf "The agent client %q names the scope %q, which is not a Lanes scope. Use one of %s." $client.name . (join ", " $laneScopes)) }}
+{{- end }}
+{{- end }}
+{{- if .product }}
+{{- if ne $audience "lanes" }}
+{{- fail (printf "The agent client %q names the product %q, which needs the audience lanes. Set audience to lanes, or remove product." .name .product) }}
+{{- end }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" .product) }}
+{{- fail (printf "The agent client %q names the product %q, which is not a product slug. Use up to 63 lowercase letters, digits and hyphens, starting and ending with a letter or digit." .name .product) }}
+{{- end }}
 {{- end }}
 {{- if and .audience (not .suborg) }}
 {{- fail (printf "The agent client %q names the audience %q but no suborg. Add the home suborg of the client as suborg, so the token carries it in kore_suborg." .name .audience) }}
@@ -47,6 +69,28 @@ spec:
     clientSecretSecretRef:
       name: {{ .name }}-oidc
       key: client-secret
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ .name }}-oidc
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  secretStoreRef:
+    kind: SecretStore
+    name: keycloak-secrets
+  refreshInterval: 1m
+  target:
+    name: {{ .name }}-oidc
+    creationPolicy: Owner
+    deletionPolicy: Delete
+  data:
+    - secretKey: client-secret
+      remoteRef:
+        key: {{ printf "keycloak/agent-clients/%s" .name | quote }}
+        property: value
 {{- if .audience }}
 ---
 apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
@@ -93,6 +137,55 @@ spec:
     addToAccessToken: true
     addToIdToken: false
     addToUserinfo: false
+{{- if .product }}
+---
+apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
+kind: HardcodedClaimProtocolMapper
+metadata:
+  name: {{ .name }}-product
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: {{ .name }}
+    name: {{ .name }} product
+    claimName: kore_product
+    claimValue: {{ .product | quote }}
+    claimValueType: String
+    addToAccessToken: true
+    addToIdToken: false
+    addToUserinfo: false
+{{- end }}
+{{- end }}
+{{- if and .scopes (index ($.Values.features | default dict) "lanes-token-scopes") }}
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientOptionalScopes
+metadata:
+  name: {{ .name }}-lanes-scopes
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: {{ .name }}
+    optionalScopes:
+{{- range .scopes }}
+      - {{ . | quote }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

@@ -29,7 +29,7 @@ class AdmissionsRouteFlagOffTest {
     @Test
     fun `answers 404 on the three routes and admits nothing while the flag is off`() {
         val token = listOf("admissions", "off").joinToString("-")
-        authorizer.grant(token, setOf("admit"))
+        authorizer.grant(token, "caller-off", setOf("admit"))
 
         listOf("PUT", "GET", "DELETE").forEach { method ->
             assertThat(send(method, "off", token, shape(1000)).statusCode()).describedAs(method).isEqualTo(404)

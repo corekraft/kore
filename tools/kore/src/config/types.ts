@@ -42,6 +42,7 @@ export interface Component {
   values?: string[];
   readiness: string[];
   readinessFlags?: Record<string, string>;
+  readinessOffFlags?: Record<string, string>;
   valuesFlags?: Record<string, string>;
   layersFilteredByValuesFlags?: boolean;
   helm?: HelmOptions;
@@ -107,6 +108,7 @@ export interface FlagEntry {
   pending?: boolean;
   notApplicable?: string[];
   reason?: string;
+  gates?: string[];
 }
 
 export interface FlagManifest {
@@ -249,8 +251,10 @@ export interface GoldenPathDeliveryValues {
   revision: string;
   environment: string;
   templateImages: Record<string, { image: string; digest: string }>;
-  appImages?: Record<string, { frontend: string; bff: string }>;
+  appImages?: Record<string, { frontend?: string; bff: string }>;
+  componentDeclarations?: true;
   claimedNames?: Record<string, string[]>;
+  environmentRecordsPath?: string;
   ingress: GoldenPathIngressValues;
   serviceListenerSets?: boolean;
   goldenPathExternalFrontend?: boolean;
@@ -269,6 +273,8 @@ export interface GoldenPathDeliveryValues {
   migrationHook?: boolean;
   dynamicDdlCredential?: boolean;
   undercurrentDelivery?: boolean;
+  flagServiceDelivery?: boolean;
+  heldServices?: string[];
   appDelivery?: boolean;
   appImageGhcrPull?: boolean;
   registryAddress?: string;
@@ -306,6 +312,7 @@ export interface Repository {
   sopsRecipients?: string[] | undefined;
   serviceRecords?: import("./service-registrations.js").ServiceRecord[];
   backupFacts?: BackupFacts | undefined;
+  openbaoSealKeyId?: string | undefined;
   suborgs?: readonly string[] | undefined;
   foreignNames?: readonly string[] | undefined;
   applicationImages?: readonly ApplicationImage[] | undefined;

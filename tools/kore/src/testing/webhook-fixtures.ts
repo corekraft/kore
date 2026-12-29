@@ -52,6 +52,7 @@ const gatedOffReleases = [
   "kore-pvc-ownership-templates",
   "kore-pvc-ownership",
   "kore-otlp-route",
+  "kore-signin-test-user",
 ];
 
 export function gatedOffReleaseAbsent(

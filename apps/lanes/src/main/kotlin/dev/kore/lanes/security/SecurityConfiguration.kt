@@ -5,6 +5,7 @@ import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.github.LinkedIssuesController
 import dev.kore.lanes.probe.ProbeController
 import dev.kore.lanes.view.LanesPagesController
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -31,7 +32,7 @@ class SecurityConfiguration {
             RequestMatcher { isOn(LanesPagesController.FLAG, flags) },
         )
         return http
-            .csrf { it.ignoringRequestMatchers("/weights", "/weights/*", "/requests", "/requests/*", "/admissions/*") }
+            .csrf { it.ignoringRequestMatchers("/weights", "/weights/*", "/requests", "/requests/*", "/admissions/*", "/claims", "/claims/*/give-back") }
             .exceptionHandling {
                 it.defaultAuthenticationEntryPointFor(
                     LoginUrlAuthenticationEntryPoint(SIGN_IN_PATH),
@@ -50,6 +51,8 @@ class SecurityConfiguration {
                     "/requests",
                     "/requests/*",
                     "/admissions/*",
+                    "/claims",
+                    "/claims/*/give-back",
                     LinkedIssuesController.PATH,
                     "/actuator/health",
                     "/actuator/health/readiness",
@@ -60,7 +63,12 @@ class SecurityConfiguration {
     }
 
     @Bean
-    fun authorizer(): Authorizer = Authorizer { null }
+    fun authorizer(
+        @Value("\${lanes.platform.issuer:}")
+        issuer: String,
+        @Value("\${lanes.platform.jwk-set-uri:}")
+        jwkSetUri: String,
+    ): Authorizer = PlatformTokenAuthorizer(issuer, jwkSetUri)
 
     companion object {
         const val SIGN_IN_PATH = "/login"

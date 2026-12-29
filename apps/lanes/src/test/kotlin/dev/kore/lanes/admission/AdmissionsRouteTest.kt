@@ -33,8 +33,8 @@ class AdmissionsRouteTest {
     @BeforeEach
     fun grantTheTokensOfEachTest() {
         authorizer.clear()
-        authorizer.grant(admitToken, setOf("admit"))
-        authorizer.grant(readToken, setOf("read"))
+        authorizer.grant(admitToken, "caller", setOf("admit"))
+        authorizer.grant(readToken, "caller", setOf("read"))
     }
 
     @Test

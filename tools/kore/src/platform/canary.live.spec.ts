@@ -161,7 +161,7 @@ async function assertServiceServesLock(
   const service = lock?.services["undercurrent"];
   if (service === undefined) {
     throw new Error(
-      `The app image lock has no entry for the undercurrent service. The lock command refuses unless golden-path-app-images and app-image-trust are both on for vps, so turn on each one that is off first. Then run kore images lock --environment vps --service undercurrent --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>, which writes the entry to ${environmentStatePath(repository.root, "vps", "app-images.lock.json")}, then rerun this spec.`,
+      `The app image lock has no entry for the undercurrent service. The lock command refuses unless golden-path-app-images and app-image-trust are both on for vps, so turn on each one that is off first. Then run kore images lock --environment vps --service undercurrent --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> --source <folder>, which writes the entry to ${environmentStatePath(repository.root, "vps", "app-images.lock.json")}, then rerun this spec.`,
     );
   }
   const lockedDigest = service.components.bff.digest;

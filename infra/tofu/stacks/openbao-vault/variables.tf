@@ -7,3 +7,9 @@ variable "kubernetes_ca_cert" {
   type        = string
   description = "The PEM certificate authority of the Kubernetes API. It is public, not a secret. There is no default, so a run names it, and the value is checked before an apply against the certificate that the cluster publishes."
 }
+
+variable "openbao_snapshots" {
+  type        = bool
+  description = "The flag openbao-snapshots. While it is true, the stack holds the snapshot policy and the kore-openbao-snapshot role. The default is false, and the flag is off in every overlay."
+  default     = false
+}

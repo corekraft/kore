@@ -29,7 +29,7 @@ class RequestsRouteFlagOffTest {
     @Test
     fun `answers 404 to a create call and to a read call with the right scopes, and writes no row, while the flag is off`() {
         val token = listOf("requests", "off").joinToString("-")
-        authorizer.grant(token, setOf("write-request-state", "read"))
+        authorizer.grant(token, "caller", setOf("write-request-state", "read"))
         val create = HttpRequest.newBuilder(URI.create("http://localhost:$port/requests"))
             .header("Authorization", "Bearer $token")
             .header("Content-Type", "application/json")

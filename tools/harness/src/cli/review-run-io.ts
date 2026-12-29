@@ -1,12 +1,20 @@
 import {
   JudgeError,
+  reviewRunLine,
   trustOf,
   type BranchReviewPorts,
+  type BundleCheck,
   type PrView,
   type ReviewPorts,
 } from "../judge/index.js";
 import type { Ledger } from "../ledger/index.js";
-import type { CommandContext, RunResult } from "../runtime/index.js";
+import {
+  bundleCommit,
+  withoutGitEnv,
+  type CliDeps,
+  type CommandContext,
+  type RunResult,
+} from "../runtime/index.js";
 import {
   briefArgs,
   endOnHc,
@@ -14,7 +22,12 @@ import {
   terminalsFor,
 } from "../session/index.js";
 import { reviewDeltaOn } from "./review-delta-flag.js";
-import { openJudgeLedger, type RepositoryMode } from "./judge-shared.js";
+import {
+  openJudgeLedger,
+  repoOf,
+  reviewersOf,
+  type RepositoryMode,
+} from "./judge-shared.js";
 import { ghReviewIo } from "./review-gh.js";
 import { settledReads } from "./review-settled.js";
 
@@ -164,6 +177,7 @@ export async function sessionReviewPorts(
     trust: () => trustOf(deps.fs, root),
     notice: (line) => deps.stderr(`${line}\n`),
     reviewers: async () => (await gh.identity()).reviewers,
+    listedReviewers: async () => reviewersOf(context, await repoOf(context)),
     comment: async (pr, body) =>
       gh.comment(pr, body, (await gh.identity()).env),
     spawn: async (name, brief) => {
@@ -193,6 +207,60 @@ export async function sessionReviewPorts(
       if (ledgered) {
         await recordReviewRun(context, ledger, pr, { label, findings, rules });
       }
+    },
+    ...runLinePorts(deps, root, tool),
+  };
+}
+
+type Tool = (command: string, args: string[], what: string) => Promise<string>;
+
+export function runLinePorts(
+  deps: Pick<CliDeps, "runner" | "env">,
+  root: string,
+  tool: Tool,
+): Pick<ReviewPorts, "runLine" | "bundleSound"> {
+  const git = (args: string[]) =>
+    deps.runner.run("git", args, { cwd: root, env: withoutGitEnv(deps.env) });
+  return {
+    runLine: async () => {
+      const branch = await tool(
+        "git",
+        ["rev-parse", "--abbrev-ref", "HEAD"],
+        "git rev-parse",
+      );
+      const head = await tool("git", ["rev-parse", "HEAD"], "git rev-parse");
+      return reviewRunLine(branch.trim(), head.trim(), bundleCommit());
+    },
+    bundleSound: async (bundle, head): Promise<BundleCheck> => {
+      if (bundle === "none") {
+        return { sound: false };
+      }
+      const base = await git(["merge-base", head, "origin/main"]);
+      if (base.code !== 0) {
+        return {
+          sound: false,
+          gitError: `git could not find the merge base of the head and origin/main: ${base.stderr.trim()}`,
+        };
+      }
+      const merge = base.stdout.trim();
+      const diff = await git([
+        "diff",
+        "--quiet",
+        bundle,
+        merge,
+        "--",
+        "tools/harness",
+      ]);
+      if (diff.code === 0) {
+        return { sound: true };
+      }
+      if (diff.code === 1) {
+        return { sound: false };
+      }
+      return {
+        sound: false,
+        gitError: `git could not compare the bundle with the merge base ${merge}: ${diff.stderr.trim()}`,
+      };
     },
   };
 }

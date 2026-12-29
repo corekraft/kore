@@ -71,18 +71,20 @@ test("on kore-nonprod the service has no GitHub App setting and no GitHub App se
   );
 });
 
-test("on kore-nonprod the network policy of the service opens none of the four GitHub ranges", async () => {
-  const policy = (await nonprod()).find(
-    ({ kind }) => kind === "NetworkPolicy",
-  )!;
-  const egress = (policy.spec as { egress: Egress[] }).egress;
-  const cidrs = egress.flatMap((rule) =>
+function ipBlockCidrs(manifests: Manifest[]): string[] {
+  return egressOf(manifests).flatMap((rule) =>
     (rule.to ?? []).flatMap((peer) =>
       peer.ipBlock ? [peer.ipBlock.cidr] : [],
     ),
   );
+}
 
-  expect(cidrs.filter((cidr) => githubRanges.includes(cidr))).toEqual([]);
+test("on kore-nonprod the network policy of the service opens 140.82.112.0/20 and none of the other three GitHub ranges", async () => {
+  const cidrs = ipBlockCidrs(await nonprod());
+
+  expect(cidrs.filter((cidr) => githubRanges.includes(cidr))).toEqual([
+    "140.82.112.0/20",
+  ]);
 });
 
 async function withoutOverlay(): Promise<Manifest[]> {
@@ -113,8 +115,30 @@ function egressOf(manifests: Manifest[]): Egress[] {
   return (policy.spec as { egress: Egress[] }).egress;
 }
 
-test("on kore-nonprod the service opens no address outside the cluster: its network policy equals the policy of the default render", async () => {
-  expect(egressOf(await nonprod())).toEqual(egressOf(await withoutOverlay()));
+const githubRule = {
+  to: [{ ipBlock: { cidr: "140.82.112.0/20" } }],
+  ports: [{ protocol: "TCP", port: 443 }],
+};
+
+test("on kore-nonprod the egress rules equal those of the default render, plus one rule that opens 140.82.112.0/20 on TCP port 443 and no other port", async () => {
+  expect(egressOf(await nonprod())).toEqual([
+    ...egressOf(await withoutOverlay()),
+    githubRule,
+  ]);
+});
+
+test("with the ticket-work flag off on kore-nonprod, the service opens none of the four GitHub ranges and its egress equals the default render", async () => {
+  const manifests = await rendered(
+    withService(await loadRepository("nonprod")),
+    release,
+    "--set-json",
+    'flags={"agent-runtime.ticket-work":false}',
+  );
+
+  expect(
+    ipBlockCidrs(manifests).filter((cidr) => githubRanges.includes(cidr)),
+  ).toEqual([]);
+  expect(egressOf(manifests)).toEqual(egressOf(await withoutOverlay()));
 });
 
 test("with the service flag off, the person client is not set, and the caller issuer and key set come as a pair", async () => {

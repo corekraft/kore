@@ -10,6 +10,7 @@ import {
   enabledComponents,
   findRoot,
   loadRepository,
+  openbaoSnapshotsFlag,
   platformArgocdDeliveryFlag,
   sealedSecretDeliveryArgs,
   type ApprovedImageManifest,
@@ -76,7 +77,9 @@ export async function withFlags(on: boolean): Promise<Repository> {
     environment: {
       ...repository.environment,
       features: {
-        ...Object.fromEntries([...flags].map((flag) => [flag, on])),
+        ...Object.fromEntries(
+          [...flags].map((flag) => [flag, on && flag !== openbaoSnapshotsFlag]),
+        ),
         [platformArgocdDeliveryFlag]: true,
       },
       ...(on
@@ -160,6 +163,18 @@ const syncWaveAndCaArgs = (delivery: {
   ...(delivery.inClusterCa === true ? ["--set", "inClusterCa=true"] : []),
 ];
 
+function constraintAdmissionArgs(delivery: {
+  pvcOwnership?: true;
+  signinTestUserGuard?: true;
+}): string[] {
+  return [
+    ...(delivery.pvcOwnership === true ? ["--set", "pvcOwnership=true"] : []),
+    ...(delivery.signinTestUserGuard === true
+      ? ["--set", "signinTestUserGuard=true"]
+      : []),
+  ];
+}
+
 export async function renderDelivery(
   repository: Repository,
   extra: string[] = [],
@@ -193,9 +208,7 @@ export async function renderDelivery(
     ...(chartDelivery.workloadDefaults === true
       ? ["--set", "workloadDefaults=true"]
       : []),
-    ...(chartDelivery.pvcOwnership === true
-      ? ["--set", "pvcOwnership=true"]
-      : []),
+    ...constraintAdmissionArgs(chartDelivery),
     ...(chartDelivery.listenerSetHostnameOwnership === true
       ? ["--set", "listenerSetHostnameOwnership=true"]
       : []),

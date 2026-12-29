@@ -15,6 +15,9 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.UUID
 import org.springframework.context.ConfigurableApplicationContext
 
 private fun ConfigurableApplicationContext.postJson(
@@ -87,11 +90,35 @@ private fun ConfigurableApplicationContext.startedSignIn(): Pair<String, Map<Str
     return checkNotNull(started.sessionCookie()) { "no session cookie was set" } to query
 }
 
-private fun ConfigurableApplicationContext.signedInCookie(): String {
+private fun ConfigurableApplicationContext.signedInCookie(
+    preferredUsername: String? = null
+): String {
     val (cookie, query) = startedSignIn()
-    val callback =
-        get("/login/oauth2/code/golden-path?code=${query["nonce"]}&state=${query["state"]}", cookie)
+    val code =
+        if (preferredUsername == null) {
+            query["nonce"]
+        } else {
+            "${query["nonce"]}${FakeIssuer.USER_SEPARATOR}$preferredUsername"
+        }
+    val callback = get("/login/oauth2/code/golden-path?code=$code&state=${query["state"]}", cookie)
     return checkNotNull(callback.sessionCookie()) { "the sign-in set no session cookie" }
+}
+
+private fun flagStateFile(on: Boolean): Path =
+    Files.createTempFile("undercurrent-flags", ".json").also {
+        Files.writeString(it, """{"undercurrent.signin-test-read-only":$on}""")
+    }
+
+private fun startWithFlagFile(flagFile: Path): ConfigurableApplicationContext {
+    val database = PostgresForTests.migratedDatabase()
+    return startApp(
+        "GOLDEN_PATH_SIGNIN=true",
+        "OIDC_ISSUER_URI=${FakeIssuer.uri}",
+        "OIDC_CLIENT_ID=golden-path",
+        "OIDC_CLIENT_SECRET=${UUID.randomUUID()}",
+        "undercurrent.flags.state-file=$flagFile",
+        *database.properties().toTypedArray(),
+    )
 }
 
 class TileApiSignedInTest :
@@ -323,6 +350,148 @@ class TileApiNoDatabaseTest :
         describe("the tile routes with no database URL") {
             it("answers 404 for the read, because the app has no tile routes without a database") {
                 context.get("/api/tiles").statusCode() shouldBe 404
+            }
+        }
+    })
+
+class TileApiSigninTestWriteRefusedTest :
+    DescribeSpec({
+        lateinit var context: ConfigurableApplicationContext
+        lateinit var flagFile: Path
+
+        beforeSpec {
+            flagFile = flagStateFile(on = true)
+            context = startWithFlagFile(flagFile)
+        }
+        afterSpec {
+            context.close()
+            Files.deleteIfExists(flagFile)
+        }
+
+        describe("a write from a sign-in test user while the sign-in test read-only flag is on") {
+            it("refuses a board cell write with 403 and stores nothing") {
+                val cookie = context.signedInCookie("kore-signin-test-probe")
+                val before = context.get("/api/tiles").body()
+
+                val write =
+                    context.postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
+
+                write.statusCode() shouldBe 403
+                context.get("/api/tiles").body() shouldBe before
+            }
+
+            it("refuses the probe cell write with 403 and stores nothing") {
+                val cookie = context.signedInCookie("kore-signin-test-probe")
+                val before = context.get("/api/tiles").body()
+
+                val write =
+                    context.postJson("/api/tiles", tileAt(-1, -1), "Cookie" to cookie, WRITE_HEADER)
+
+                write.statusCode() shouldBe 403
+                context.get("/api/tiles").body() shouldBe before
+            }
+
+            it("refuses a body the BFF cannot read with 403 and stores nothing") {
+                val cookie = context.signedInCookie("kore-signin-test-probe")
+                val before = context.get("/api/tiles").body()
+
+                context
+                    .postJson("/api/tiles", "{", "Cookie" to cookie, WRITE_HEADER)
+                    .statusCode() shouldBe 403
+                context
+                    .postText("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
+                    .statusCode() shouldBe 403
+
+                context.get("/api/tiles").body() shouldBe before
+            }
+
+            it(
+                "refuses a write from a session with no user name with 403 and the no-user-name error"
+            ) {
+                val cookie = context.signedInCookie()
+
+                val write =
+                    context.postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
+
+                write.statusCode() shouldBe 403
+                write.body() shouldBe
+                    """{"error":"This session carries no `preferred_username`, so it only reads. To write, give the client the `profile` scope, then sign in again."}"""
+            }
+
+            it(
+                "refuses a write from a session with an empty user name with 403 and the no-user-name error"
+            ) {
+                val cookie = context.signedInCookie("")
+
+                val write =
+                    context.postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
+
+                write.statusCode() shouldBe 403
+                write.body() shouldBe
+                    """{"error":"This session carries no `preferred_username`, so it only reads. To write, give the client the `profile` scope, then sign in again."}"""
+            }
+
+            it("refuses a write from a session whose user name differs in letter case with 403") {
+                val cookie = context.signedInCookie("Kore-Signin-Test-probe")
+
+                val write =
+                    context.postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
+
+                write.statusCode() shouldBe 403
+                write.body() shouldBe
+                    """{"error":"This session belongs to a sign-in test user, which only reads. Sign in with another user name to write."}"""
+            }
+
+            it("answers a sign-in test user's refusal with the sign-in test error text") {
+                val cookie = context.signedInCookie("kore-signin-test-probe")
+
+                val write =
+                    context.postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
+
+                write.body() shouldBe
+                    """{"error":"This session belongs to a sign-in test user, which only reads. Sign in with another user name to write."}"""
+            }
+
+            it("writes from a session with another user name with 201, as before") {
+                val cookie = context.signedInCookie("probe-alice")
+
+                val write =
+                    context.postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
+
+                write.statusCode() shouldBe 201
+                context.get("/api/tiles").body() shouldContain """"x":1,"y":2"""
+            }
+
+            it("lets a sign-in test user read the board with 200, as before") {
+                val cookie = context.signedInCookie("kore-signin-test-probe")
+
+                context.get("/api/tiles", cookie).statusCode() shouldBe 200
+            }
+        }
+    })
+
+class TileApiSigninTestWriteFlagOffTest :
+    DescribeSpec({
+        lateinit var context: ConfigurableApplicationContext
+        lateinit var flagFile: Path
+
+        beforeSpec {
+            flagFile = flagStateFile(on = false)
+            context = startWithFlagFile(flagFile)
+        }
+        afterSpec {
+            context.close()
+            Files.deleteIfExists(flagFile)
+        }
+
+        describe("a write from a sign-in test user while the sign-in test read-only flag is off") {
+            it("writes a board cell with 201, as before the flag existed") {
+                val cookie = context.signedInCookie("kore-signin-test-probe")
+
+                val write =
+                    context.postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
+
+                write.statusCode() shouldBe 201
             }
         }
     })

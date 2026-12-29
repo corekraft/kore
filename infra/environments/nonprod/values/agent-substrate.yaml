@@ -2,11 +2,11 @@
   "caller": { "namespace": "agent-runtime--nonprod" },
   "setup": {
     "mirror": "ghcr.io/corekraft/kore/mirror/agent-runtime-service",
-    "image": "ghcr.io/corekraft/kore/mirror/agent-runtime-service@sha256:5f476ebec9beba3eed44d433bb923351ef993e9e9a038a556ecbb0c23c3b4647"
+    "image": "ghcr.io/corekraft/kore/mirror/agent-runtime-service@sha256:ca1a40d853635f3e8cf24561c0e66b199971f9ecb977fd84bb6e1ef21d37e9b4"
   },
   "sandbox": {
     "mirror": "ghcr.io/corekraft/kore/mirror/agent-runtime-agent-sandbox",
-    "image": "ghcr.io/corekraft/kore/mirror/agent-runtime-agent-sandbox@sha256:49c25ddfa9bbc3a6c679a197b87a7b02f42fb3ecd36874226b0e8d30bdd28f3d"
+    "image": "ghcr.io/corekraft/kore/mirror/agent-runtime-agent-sandbox@sha256:53469a1f406000a9547d56328e35fffddd00db4af524923b16de831a7b061252"
   },
   "store": { "substrateWrites": false }
 }

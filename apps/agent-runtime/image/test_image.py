@@ -47,7 +47,7 @@ class ImageTest(unittest.TestCase):
         self.assertIn(copy, self.text)
         self.assertLess(self.text.index(directory), self.text.index(copy))
 
-    def test_claude_code_starts_in_a_mode_that_asks_before_a_change(self):
+    def test_claude_code_starts_in_auto_mode_with_the_managed_settings_of_the_image(self):
         with open(os.path.join(HERE, "managed-settings.json")) as file:
             settings = json.load(file)
 
@@ -67,8 +67,7 @@ class ImageTest(unittest.TestCase):
                 },
                 "model": "sonnet",
                 "permissions": {
-                    "defaultMode": "default",
-                    "disableAutoMode": "disable",
+                    "defaultMode": "auto",
                     "disableBypassPermissionsMode": "disable",
                     "deny": ["Read(~/.claude/**)"],
                 },
@@ -76,6 +75,21 @@ class ImageTest(unittest.TestCase):
             },
             settings,
         )
+
+    def test_the_managed_settings_leave_auto_mode_enabled_and_bypass_mode_disabled(self):
+        with open(os.path.join(HERE, "managed-settings.json")) as file:
+            permissions = json.load(file)["permissions"]
+
+        self.assertEqual("auto", permissions["defaultMode"])
+        self.assertNotIn("disableAutoMode", permissions)
+        self.assertEqual("disable", permissions["disableBypassPermissionsMode"])
+        self.assertNotEqual("bypassPermissions", permissions["defaultMode"])
+
+    def test_the_managed_settings_keep_the_deny_rule_for_the_settings_folder_of_claude_code(self):
+        with open(os.path.join(HERE, "managed-settings.json")) as file:
+            permissions = json.load(file)["permissions"]
+
+        self.assertEqual(["Read(~/.claude/**)"], permissions["deny"])
 
     def test_sends_claude_code_to_the_model_host_and_closes_the_mcp_servers_and_plugins_of_the_user_and_project(self):
         with open(os.path.join(HERE, "managed-settings.json")) as file:

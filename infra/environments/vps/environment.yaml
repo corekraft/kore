@@ -55,11 +55,13 @@
   "features":
     {
       "agent-runtime-images": false,
+      "secret-reference-kind": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
+      "application-admission-deny": false,
       "mirror-legacy-signature": false,
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
@@ -178,6 +180,7 @@
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": true,
       "canary-prober": false,
+      "signin-test-user-proof": false,
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,

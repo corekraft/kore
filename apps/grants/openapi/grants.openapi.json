@@ -627,24 +627,8 @@
               }
             }
           },
-          "401": {
-            "description": "The call has no valid bearer token.",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller may not issue worker identities.",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
           "409": {
-            "description": "The same sandboxId was used before with a different body, or the sandbox of the sandboxId has ended.",
+            "description": "The same sandboxId was used before with a different body, the sandbox of the sandboxId has ended, or another suborg holds the sandboxId. The answer names no detail of the other identity.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -653,6 +637,30 @@
           },
           "422": {
             "description": "A name in egress or secrets is not approved for the suborg. The code is GRANT_NOT_APPROVED, and the detail names the grant.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no token, or the token is not valid for Grants. Send a token of the realm platform for the audience grants.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The client is not on the list that may issue a worker identity, or the body names another requester or suborg than the token.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "503": {
+            "description": "Grants could not read the key set of the realm, or this process of Grants has older approvals than the process that issued the identity. The code is KEY_SET_UNREACHABLE or APPROVALS_OUT_OF_DATE. Send the call again.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -682,24 +690,24 @@
               }
             }
           },
-          "401": {
-            "description": "The call has no valid bearer token.",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller may not read this worker identity.",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
           "404": {
             "description": "No worker identity has this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no token, or the token is not valid for Grants. Send a token of the realm platform for the audience grants.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "503": {
+            "description": "Grants could not read the key set of the realm, or this process of Grants has older approvals than the process that issued the identity. The code is KEY_SET_UNREACHABLE or APPROVALS_OUT_OF_DATE. Send the call again.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -723,7 +731,7 @@
             "description": "The worker identity and its grants are revoked. A repeat of the call, and a call for an unknown id, also answer 204."
           },
           "401": {
-            "description": "The call has no valid bearer token.",
+            "description": "The call has no token, or the token is not valid for Grants. Send a token of the realm platform for the audience grants.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -731,7 +739,15 @@
             }
           },
           "403": {
-            "description": "The caller may not revoke this worker identity.",
+            "description": "The client is not on the list that may revoke a worker identity. A refused call changes nothing.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "503": {
+            "description": "Grants could not read the key set of the realm, so it cannot check the token. Send the call again.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

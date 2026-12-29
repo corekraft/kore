@@ -17,6 +17,7 @@ const stackFiles = [
   "versions.tf",
   ".terraform.lock.hcl",
   "kore-suborgs-policy.hcl.tftpl",
+  "openbao-snapshot-policy.hcl",
 ];
 const token = ["fake", "placeholder"].join("-");
 

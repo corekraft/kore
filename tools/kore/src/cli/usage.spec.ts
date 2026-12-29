@@ -90,6 +90,28 @@ test("usage describes images copy-app: its two flags, the copy of the locked ima
   expect(line).toContain("--json");
 });
 
+test("usage shows --frontend as optional on images lock, and says when the Service record requires it or refuses it", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images lock"));
+  expect(line).toBeDefined();
+  expect(line).toContain("[--frontend sha256:<hex>]");
+  expect(line).not.toContain(" --frontend sha256:<hex> --bff");
+  expect(line).toContain("the Service record requires it");
+  expect(line).toContain("refuses it");
+});
+
+test("usage says images lock reads the app images at the digests given, bff and frontend when given", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images lock"));
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "the app images at the digests given (bff, and frontend when given)",
+  );
+  expect(line).not.toContain("the two app images at those digests");
+});
+
 test("usage describes images verify-release: the file, the trust subjects, the three causes, the exit status and --json", () => {
   const line = usage
     .split("\n")
@@ -128,6 +150,12 @@ test('usage names the optional visibility "public" on an app-images entry, and t
 
 test("usage does not mention the removed tunnel command", () => {
   expect(usage).not.toMatch(/tunnel/i);
+});
+
+test('usage says that "up" in kore-local with the three start flags on fetches both locks itself, and that a flag the caller gives wins', () => {
+  expect(usage).toContain(
+    'in kore-local with agent-substrate, agent-runtime-service and local-substrate-opening on, "up" fetches both locks itself into .kore/start-locks, and a flag that the caller gives wins',
+  );
 });
 
 test("usage lists a mutating command with the --environment it requires", () => {

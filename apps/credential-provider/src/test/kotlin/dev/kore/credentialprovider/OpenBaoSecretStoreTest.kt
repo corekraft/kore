@@ -47,7 +47,7 @@ class OpenBaoSecretStoreTest {
         stand.close()
     }
 
-    private fun store(tokenFile: Path = writeToken(freshSecret())): OpenBaoSecretStore = OpenBaoSecretStore(
+    private fun store(tokenFile: Path = writeToken(freshSecret()), timeout: Duration = Duration.ofSeconds(3)): OpenBaoSecretStore = OpenBaoSecretStore(
         OpenBaoSettings(
             address = java.net.URI.create(stand.url),
             caFile = null,
@@ -56,7 +56,7 @@ class OpenBaoSecretStoreTest {
             tokenFile = tokenFile,
             kvMount = "secret",
             pathPrefix = "kore-workers",
-            timeout = Duration.ofSeconds(3),
+            timeout = timeout,
         ),
     )
 
@@ -416,6 +416,16 @@ class OpenBaoSecretStoreTest {
         assertTrue(stand.requests.none { it.startsWith("GET") }, stand.requests.toString())
     }
 
+    @Test
+    fun `gives up at its own short timeout when the login stalls, with no caller deadline`() {
+        stand.stalled = "login"
+
+        val started = System.nanoTime()
+        val failure = assertThrows(StoreFailure::class.java) { store(timeout = Duration.ofMillis(300)).read("acme", "payments") }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(2))
+        assertTrue(failure.message.orEmpty().contains("did not answer within the time limit"))
+    }
 }
 
 private class HttpsStandIn(bundle: Path) : AutoCloseable {

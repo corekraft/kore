@@ -21,6 +21,7 @@ const FORWARDS: Record<string, readonly string[]> = {
     "repositoryTrustingRelease",
     "writeReleaseLock",
   ],
+  "./app-image-signer.fixtures.js": ["fakeSigner", "identitiesChecked"],
   "./k3d-cluster.fixtures.js": [
     "fakeRunner",
     "fast",
@@ -49,6 +50,11 @@ const FORWARDS: Record<string, readonly string[]> = {
   ],
   "../config/overlay-files.js": ["loadBackupFacts"],
   "./registry-tls-fixtures.js": ["registryCaPem", "registryTlsSecret"],
+  "./backup-openbao-snapshot.fixtures.js": [
+    "completeEntries",
+    "snapshotOf",
+    "tarOf",
+  ],
   "./platform-readiness.fixtures.js": ["readyRows"],
   "./platform-resilience.fixtures.js": ["healthyClusterOutput"],
   "./local-profile.js": ["localSetup"],

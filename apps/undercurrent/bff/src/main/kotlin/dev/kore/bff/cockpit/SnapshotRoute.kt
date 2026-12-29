@@ -31,6 +31,9 @@ import tools.jackson.databind.node.ObjectNode
 internal const val SNAPSHOT_FLAG = "undercurrent.cockpit-snapshot"
 internal const val FEATURE_FLAG = "undercurrent.cockpit-feature-cells"
 internal const val SNAPSHOT_PATH = "/api/cockpit/snapshot"
+internal const val LANE_SUBJECTS_FLAG = "undercurrent.cockpit-lane-subjects"
+internal const val LANE_SUBJECT_KEY_PREFIX = "registration/lane/"
+internal const val SANDBOXES_FLAG = "undercurrent.cockpit-sandboxes"
 
 private val MAPPER: ObjectMapper = JsonMapper.builder().build()
 private val PLAN_FIELDS = listOf("service", "purpose", "source")
@@ -62,6 +65,11 @@ data class Latest(
     val lastPostAt: Instant?,
     val blockHeartbeats: Map<String, Instant> = emptyMap(),
 )
+
+internal fun asOf(
+    record: LatestRecord,
+    heartbeats: Map<String, Instant>,
+): Instant = heartbeats[record.subjectKey] ?: record.observedAt
 
 interface LatestView {
     fun read(): Latest
@@ -358,18 +366,40 @@ class SnapshotController(
         val byKind = latest.records.groupBy { it.kind }
         val records =
             latest.records.filterNot {
-                it.kind == SubjectKind.LANE.wire || it.kind == SubjectKind.FACTORY.wire
+                it.kind == SubjectKind.LANE.wire ||
+                    it.kind == SubjectKind.FACTORY.wire ||
+                    it.kind == SANDBOX_KIND
+            }
+        val postedAt = latest.lastPostAt
+        val handPostedLanes =
+            byKind[SubjectKind.LANE.wire].orEmpty().filter {
+                it.subjectKey.startsWith(LANE_SOURCE_PREFIX)
+            }
+        val storedLaneSubjects =
+            latest.records.filter { it.subjectKey.startsWith(LANE_SUBJECT_KEY_PREFIX) }
+        val cards =
+            if (postedAt != null && PLATFORM_CARDS_FLAG in onFlags) {
+                byKind[SubjectKind.PLATFORM_CARDS.wire].orEmpty().flatMap {
+                    PlatformCards.servedOf(it, postedAt)
+                }
+            } else {
+                emptyList()
             }
         val extras =
             SnapshotExtras(
-                lanes = byKind[SubjectKind.LANE.wire].orEmpty().takeIf { LANE_FLAG in onFlags },
+                lanes = handPostedLanes.takeIf { LANE_FLAG in onFlags },
                 factory =
                     byKind[SubjectKind.FACTORY.wire]?.singleOrNull()?.takeIf {
                         FACTORY_FLAG in onFlags
                     },
                 heartbeats = latest.blockHeartbeats,
+                cards = cards,
+                laneSubjects = storedLaneSubjects.takeIf { LANE_SUBJECTS_FLAG in onFlags },
+                sandboxRecords =
+                    latest.records
+                        .filter { it.subjectKey.startsWith(SANDBOX_KEY_PREFIX) }
+                        .takeIf { SANDBOXES_FLAG in onFlags },
             )
-        val postedAt = latest.lastPostAt
         val hasPlan = records.any { it.kind == SubjectKind.PLAN.wire }
         return when {
             postedAt != null && hasPlan -> {

@@ -66,6 +66,17 @@ describe("parseActivationRecords", () => {
       "infra/activations.yaml: entry 1 has no flag. Add a flag to it, then rerun.",
     );
   });
+
+  it("reads two records of one flag and environment, and refuses neither", () => {
+    const measured: ActivationRecord = {
+      ...KORE_AGENTS_FLAG,
+      proof: "measurement",
+    };
+    const text = JSON.stringify({
+      activations: [KORE_AGENTS_FLAG, measured],
+    });
+    expect(parseActivationRecords(text)).toEqual([KORE_AGENTS_FLAG, measured]);
+  });
 });
 
 describe("activationLabels", () => {
@@ -113,6 +124,78 @@ describe("withActivationRecord", () => {
     };
     const text = withActivationRecord(null, measured);
     expect(parseActivationRecords(text ?? "")).toEqual([measured]);
+  });
+});
+
+const MEASURED_IN_LOCAL: ActivationRecord = {
+  flag: "kb-health",
+  environment: "local",
+  activatedAt: "2026-12-16T00:00:00.000Z",
+  proof: "measurement",
+};
+
+const LIVE_IN_LOCAL: ActivationRecord = {
+  ...MEASURED_IN_LOCAL,
+  activatedAt: "2026-12-28T00:00:00.000Z",
+  proof: "0217",
+};
+
+describe("withActivationRecord when the proof changes to or from measurement", () => {
+  it("appends the live proof after the measurement record of the same flag and environment, and keeps the measurement record", () => {
+    const text = JSON.stringify({ activations: [MEASURED_IN_LOCAL] });
+    const next = withActivationRecord(text, LIVE_IN_LOCAL);
+    expect(parseActivationRecords(next ?? "")).toEqual([
+      MEASURED_IN_LOCAL,
+      LIVE_IN_LOCAL,
+    ]);
+  });
+
+  it("appends the measurement record after the live proof of the same flag and environment", () => {
+    const text = JSON.stringify({ activations: [LIVE_IN_LOCAL] });
+    const next = withActivationRecord(text, MEASURED_IN_LOCAL);
+    expect(parseActivationRecords(next ?? "")).toEqual([
+      LIVE_IN_LOCAL,
+      MEASURED_IN_LOCAL,
+    ]);
+  });
+
+  it("adds nothing when the record already holds the measurement proof", () => {
+    const text = JSON.stringify({ activations: [MEASURED_IN_LOCAL] });
+    expect(
+      withActivationRecord(text, {
+        ...MEASURED_IN_LOCAL,
+        activatedAt: "2026-12-29T00:00:00.000Z",
+      }),
+    ).toBeUndefined();
+  });
+
+  it("adds nothing when the record holds another live proof, since only the measurement proof is appended", () => {
+    const text = JSON.stringify({ activations: [LIVE_IN_LOCAL] });
+    expect(
+      withActivationRecord(text, { ...LIVE_IN_LOCAL, proof: "0218" }),
+    ).toBeUndefined();
+  });
+});
+
+describe("writeActivationRecord appends a measurement change", () => {
+  it("writes the live proof after the measurement record of the same flag and environment", async () => {
+    const writeFile = vi.fn(() => Promise.resolve());
+    const fs = {
+      exists: vi.fn(() => Promise.resolve(true)),
+      readFile: vi.fn(() =>
+        Promise.resolve(JSON.stringify({ activations: [MEASURED_IN_LOCAL] })),
+      ),
+      writeFile,
+    };
+    await writeActivationRecord(
+      fs as unknown as FileSystem,
+      "/repo",
+      LIVE_IN_LOCAL,
+    );
+    expect(writeFile).toHaveBeenCalledWith(
+      "/repo/infra/activations.yaml",
+      `${JSON.stringify({ activations: [MEASURED_IN_LOCAL, LIVE_IN_LOCAL] }, null, 2)}\n`,
+    );
   });
 });
 

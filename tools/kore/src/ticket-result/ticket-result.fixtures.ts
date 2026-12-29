@@ -47,7 +47,7 @@ export function resultOf(
   return {
     ticket,
     base: BASE,
-    digest: digestOf(files, ticket),
+    digest: overrides.digest ?? digestOf(files, ticket),
     files: encoded,
     named: files.map((file) => file.path),
     ...overrides,

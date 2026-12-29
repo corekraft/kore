@@ -1,7 +1,7 @@
 import type { ManifestEntry } from "./manifest.js";
 import type { Proof } from "./proof.js";
 
-export type ProofState = Proof["source"] | "none";
+export type ProofState = Proof["source"] | "measurement" | "none";
 
 export interface FlagRow {
   flag: string;
@@ -35,6 +35,7 @@ export interface ProgressInput {
   manifest: readonly ManifestEntry[];
   features: Readonly<Record<string, boolean>>;
   proofs: ReadonlyMap<string, Proof>;
+  measures: (flag: string) => boolean;
 }
 
 const PENDING_REASON = "its naming decision has not landed (ADR 0148)";
@@ -68,7 +69,7 @@ function classify(
 }
 
 export function progressOf(input: ProgressInput): ProgressReport {
-  const { environment, manifest, features, proofs } = input;
+  const { environment, manifest, features, proofs, measures } = input;
   const on = (flag: string) => features[flag] === true;
   const excluded: ExcludedFlag[] = [];
   const rows: FlagRow[] = [];
@@ -85,7 +86,9 @@ export function progressOf(input: ProgressInput): ProgressReport {
       flag: entry.name,
       kind: found.row,
       on: on(entry.name),
-      proof: proofs.get(entry.name)?.source ?? "none",
+      proof:
+        proofs.get(entry.name)?.source ??
+        (on(entry.name) && measures(entry.name) ? "measurement" : "none"),
       waitsOn: entry.requires.filter((required) => !on(required)),
     });
   }

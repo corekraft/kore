@@ -14,7 +14,6 @@ import {
   gatewayClassName,
   platformSyncWindowFlag,
   postgresqlServiceClassInstancesFlag,
-  pvcOwnershipAdmissionFlag,
   serviceListenerSetsFlag,
   workloadDefaultsAdmissionFlag,
 } from "./features.js";
@@ -22,6 +21,7 @@ import { platformPlan, platformWildcard } from "./platform-domain.js";
 import { sealedSecretValues } from "./sealed-secret-delivery.js";
 import { serviceNamespace } from "./service-namespace.js";
 import type { ChartDeliveryValues } from "./chart-delivery-values.js";
+import { constraintAdmissionValues } from "./chart-delivery-values.js";
 import type { Component, Repository } from "./types.js";
 
 export const backupCopyNamespace = "kore-backup";
@@ -252,9 +252,7 @@ export function chartDeliveryValues(
     ...(featureEnabled(repository.environment, workloadDefaultsAdmissionFlag)
       ? { workloadDefaults: true as const }
       : {}),
-    ...(featureEnabled(repository.environment, pvcOwnershipAdmissionFlag)
-      ? { pvcOwnership: true as const }
-      : {}),
+    ...constraintAdmissionValues(repository.environment),
     ...(featureEnabled(repository.environment, serviceListenerSetsFlag)
       ? { listenerSetHostnameOwnership: true as const }
       : {}),

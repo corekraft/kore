@@ -37,9 +37,9 @@ class WeightsRouteTest {
     @BeforeEach
     fun grantTheTokensOfEachTest() {
         authorizer.clear()
-        authorizer.grant(setWeightToken, setOf("set-weight"))
-        authorizer.grant(readToken, setOf("read"))
-        authorizer.grant(orderQueueToken, setOf("order-queue"))
+        authorizer.grant(setWeightToken, "caller", setOf("set-weight"))
+        authorizer.grant(readToken, "caller", setOf("read"))
+        authorizer.grant(orderQueueToken, "caller", setOf("order-queue"))
     }
 
     @Test
@@ -120,7 +120,7 @@ class WeightsRouteTest {
 
         val entries = audits.entries().filter { it.reason == "audit-change-alpha" }
         assertThat(entries).extracting("caller", "subject", "before", "after")
-            .containsExactly(Tuple("set-weight", "weight/audit-alpha", "0", "3"))
+            .containsExactly(Tuple("caller", "weight/audit-alpha", "0", "3"))
     }
 
     @Test

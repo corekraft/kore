@@ -105,6 +105,13 @@ class GitHubTicketSourcesTest {
     }
 
     @Test
+    fun `gives the names of the labels of the ticket, read in the same answer as its title and body`() {
+        val source = sources(issue = issue(extra = ""","labels":[{"name":"made-up-queue"},{"name":"bug"}]""")).read(7)
+
+        assertEquals(listOf("made-up-queue", "bug"), source.labels)
+    }
+
+    @Test
     fun `reads the issue and the commit from the API host and the zip from the source host`() {
         val archive = zipOf(mapOf("$TOP/docs/a.md" to ByteArray(1)))
         val asked = mutableListOf<String>()
@@ -293,10 +300,12 @@ class GitHubTicketSourcesTest {
     }
 
     @Test
-    fun `refuses a docs file over 2 MiB`() {
+    fun `refuses a docs file over 2 MiB, and says that the section Files does not count`() {
         val archive = zipOf(mapOf("$TOP/docs/big.md" to ByteArray(2 * MIB + 1)))
 
-        assertThrows(SourceTooLarge::class.java) { sources(archive = archive).read(7) }
+        val error = assertThrows(SourceTooLarge::class.java) { sources(archive = archive).read(7) }
+
+        assertFalse(error.files)
     }
 
     @Test
@@ -305,4 +314,32 @@ class GitHubTicketSourcesTest {
 
         assertThrows(SourceTooLarge::class.java) { sources(archive = archive).read(7) }
     }
+
+    @Test
+    fun `keeps the file that the section Files names only for the source read with the flag, and reads no other file below the top folder`() {
+        val named = """{"state":"open","title":"Add a note","body":"## Files\n\n- `apps/agent-runtime/src/Main.kt`\n","user":{"login":"made-up-login","type":"User"}}"""
+        val archive =
+            zipOf(
+                mapOf(
+                    "$TOP/docs/a.md" to ByteArray(1),
+                    "$TOP/apps/agent-runtime/src/Main.kt" to ByteArray(1),
+                    "$TOP/apps/agent-runtime/other/Side.kt" to ByteArray(1),
+                ),
+            )
+        val source = sources(issue = named, archive = archive)
+
+        assertEquals(listOf("$TOP/docs/a.md", "$TOP/apps/agent-runtime/src/Main.kt"), namesIn(source.readFromTicketFiles(7).archive))
+        assertEquals(listOf("$TOP/docs/a.md"), namesIn(source.read(7).archive))
+    }
+
+    @Test
+    fun `a named file over 2 MiB, read with the flag, is too large and says that the section Files counts`() {
+        val named = """{"state":"open","title":"Add a note","body":"## Files\n\n- `apps/agent-runtime/src/Main.kt`\n","user":{"login":"made-up-login","type":"User"}}"""
+        val archive = zipOf(mapOf("$TOP/apps/agent-runtime/src/Main.kt" to ByteArray(2 * MIB + 1)))
+
+        val error = assertThrows(SourceTooLarge::class.java) { sources(issue = named, archive = archive).readFromTicketFiles(7) }
+
+        assertTrue(error.files)
+    }
+
 }

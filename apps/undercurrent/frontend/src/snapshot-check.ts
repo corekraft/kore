@@ -219,7 +219,7 @@ const service = record(
     features: list(feature),
     uptime: mapOf(environment, uptime),
   },
-  { domain: nullable(slug) },
+  { domain: nullable(slug), platform: boolean },
 );
 
 const planStep = record({
@@ -313,6 +313,64 @@ const lane = record({
   silent: boolean,
 });
 
+const SUBJECT_LISTS = ['currentWork', 'blockers', 'asks', 'pullRequests'];
+
+function listsNeedReadAt(rule: Rule): Rule {
+  return (value, path) => {
+    const refusals = rule(value, path);
+    if (!isRecord(value) || Object.hasOwn(value, 'fieldsReadAt')) return refusals;
+    if (!SUBJECT_LISTS.some((name) => Object.hasOwn(value, name))) return refusals;
+    return [
+      ...refusals,
+      ...refuse(`${path}.fieldsReadAt`, `${path} has a list, so it needs fieldsReadAt, the UTC time that Lanes read the lists. Add it.`),
+    ];
+  };
+}
+
+function textOf(maximum: number): Rule {
+  return guard((value) => {
+    const length = typeof value === 'string' ? Array.from(value).length : 0;
+    return length >= 1 && length <= maximum;
+  }, `should be text of 1 to ${String(maximum)} characters.`);
+}
+
+const subjectLink = guard(
+  (value) => typeof value === 'string' && value.length <= MAX_TEXT_CHARACTERS && FACTORY_URL_PATTERN.test(value),
+  'should be an issue or pull request URL of the kore repository, with a number.',
+);
+const subjectItem = record({ title: text, link: subjectLink });
+const subjectBlocker = record({ title: text, link: subjectLink, blockerLink: subjectLink, blockerProduct: laneSlug });
+const subjectListOf = (item: Rule, maximum: number): Rule => record({ total: count, items: list(item, maximum) });
+const subjectRequest = record({
+  key: textOf(60),
+  title: textOf(120),
+  link: subjectLink,
+  station: oneOf(['received', 'grilling', 'specced', 'delivering', 'live']),
+  spendCents: nullable(count),
+  currency: nullable(guard((value) => typeof value === 'string' && /^[A-Z]{3}$/.test(value), 'should be three capital letters, such as USD.')),
+  band: oneOf(['normal', 'late', 'old', 'unknown']),
+  sign: oneOf(['ok', 'late', 'old', '?']),
+});
+const laneSubject = listsNeedReadAt(
+  record(
+    {
+      schemaVersion: guard((value) => value === 1, 'should be the integer 1.'),
+      kind: oneOf(['lane']),
+      product: laneSlug,
+      observedAt: utcDateTime,
+      stations: record({ received: count, grilling: count, specced: count, delivering: count, live: count }),
+      requests: list(subjectRequest, 50),
+    },
+    {
+      fieldsReadAt: utcDateTime,
+      currentWork: subjectListOf(subjectItem, 10),
+      blockers: subjectListOf(subjectBlocker, 5),
+      asks: subjectListOf(subjectItem, 5),
+      pullRequests: subjectListOf(subjectItem, 10),
+    },
+  ),
+);
+
 const factoryText = guard((value) => {
   if (typeof value !== 'string' || value.includes('@')) return false;
   const length = Array.from(value).length;
@@ -367,6 +425,26 @@ const factory = record({
   stale: boolean,
 });
 
+const sandboxItem = record({
+  product: laneSlug,
+  lane: laneSlug,
+  sandbox: laneSlug,
+  state: oneOf(['working', 'waiting', 'checked', 'refused', 'failed', 'suspended', 'ended']),
+  link: subjectLink,
+  observedAt: utcDateTime,
+  stale: boolean,
+});
+const sandboxRows: Rule = (value, path) => {
+  if (!Array.isArray(value)) return refuse(path, 'should be a list.');
+  if (value.length > 20) return refuse(path, `has ${String(value.length)} items, over the 20-item limit.`);
+  return [];
+};
+const sandboxBlock = record({ total: count, items: sandboxRows });
+
+export function sandboxRowFits(value: unknown): boolean {
+  return sandboxItem(value, '$').length === 0;
+}
+
 const snapshot = record(
   {
     schemaVersion: guard((value) => value === 1, 'should be the integer 1.'),
@@ -376,7 +454,17 @@ const snapshot = record(
     plans: list(plan),
     changes: list(change),
   },
-  { mandates: list(mandate), products: list(product), lanes: list(lane), lanesLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER), factory },
+  {
+    mandates: list(mandate),
+    products: list(product),
+    lanes: list(lane),
+    lanesLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER),
+    cardsLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER),
+    laneSubjects: list(laneSubject),
+    laneSubjectsLeftOut: wholeNumber(1, Number.MAX_SAFE_INTEGER),
+    sandboxes: sandboxBlock,
+    factory,
+  },
 );
 
 function secretRefusals(value: unknown): Refusal[] {
