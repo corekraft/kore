@@ -13,6 +13,11 @@ interface Checkout {
   head: string | undefined;
 }
 
+interface Holding {
+  holder?: string;
+  stale?: string;
+}
+
 const PRETTIER = "tools/kore/node_modules/.bin/prettier";
 const HOOK_FORMATTED =
   /^tools\/(kore\/src\/.*|harness\/(src|tests)\/.*)\.ts$|^tools\/(kore|harness)\/(package\.json|tsconfig\.json|\.oxlintrc\.json|\.prettierrc\.json|vitest\.config\.ts)$|^tools\/kore\/(commitlint|lint-staged)\.config\.js$/;
@@ -48,23 +53,22 @@ function inCheckout(at: Checkout, sentence: string): string {
   return `In ${at.root}, the checkout of ${at.head}, ${sentence}`;
 }
 
-function worktreeHolding(
-  porcelain: string,
-  branch: string,
-): string | undefined {
+function worktreesHolding(porcelain: string, branch: string): Holding {
+  const holding: Holding = {};
   for (const block of porcelain.split("\n\n")) {
     const lines = block.split("\n");
     const line = lines.find((text) => text.startsWith(WORKTREE_PREFIX));
-    const prunable = lines.some((text) => text.startsWith(PRUNABLE_PREFIX));
-    if (
-      line !== undefined &&
-      !prunable &&
-      lines.includes(`branch refs/heads/${branch}`)
-    ) {
-      return line.slice(WORKTREE_PREFIX.length);
+    if (line === undefined || !lines.includes(`branch refs/heads/${branch}`)) {
+      continue;
+    }
+    const path = line.slice(WORKTREE_PREFIX.length);
+    if (lines.some((text) => text.startsWith(PRUNABLE_PREFIX))) {
+      holding.stale ??= path;
+    } else {
+      return { holder: path };
     }
   }
-  return undefined;
+  return holding;
 }
 
 async function checkoutOf({ deps, options }: ChecksContext): Promise<Checkout> {
@@ -84,13 +88,33 @@ async function checkoutOf({ deps, options }: ChecksContext): Promise<Checkout> {
       `git could not list the worktrees: ${done.stderr.trim()}. Run ${quoted("git worktree list")} in this checkout, then rerun ${rerunOf(head)}.`,
     );
   }
-  const holder = worktreeHolding(done.stdout, head);
-  if (holder === undefined) {
+  const holding = worktreesHolding(done.stdout, head);
+  if (holding.holder !== undefined) {
+    return { root: holding.holder, head };
+  }
+  if (holding.stale !== undefined) {
     throw new JudgeError(
-      `No checkout holds branch ${quoted(head)}, so the quick checks cannot read it. Run ${quoted("git worktree prune")}, then check it out with ${quoted(`git worktree add <dir> ${head}`)}, then rerun ${rerunOf(head)}.`,
+      `The worktree at ${holding.stale} lists branch ${quoted(head)}, but it is prunable, so no checkout holds the branch. Run ${quoted(`git worktree remove ${holding.stale}`)} to drop that one stale entry, then ${quoted(`git worktree add <dir> ${head}`)} to check the branch out, then rerun ${rerunOf(head)}.`,
     );
   }
-  return { root: holder, head };
+  throw new JudgeError(
+    `No checkout holds branch ${quoted(head)}, so the quick checks cannot read it. Check it out with ${quoted(`git worktree add <dir> ${head}`)}, then rerun ${rerunOf(head)}.`,
+  );
+}
+
+async function fetchBase(context: ChecksContext, at: Checkout): Promise<void> {
+  const { deps } = context;
+  const base = baseOf(context);
+  const done = await deps.runner.run(
+    "git",
+    ["fetch", "--quiet", "origin", base],
+    { cwd: at.root },
+  );
+  if (done.code !== 0) {
+    deps.stderr(
+      `warning: could not fetch origin/${base}: ${done.stderr.trim()}. The quick checks go on with the local copy of origin/${base}.\n`,
+    );
+  }
 }
 
 async function changedFiles(
@@ -191,6 +215,42 @@ async function readmeRefusal(
   );
 }
 
+function conflictedFiles(stdout: string): string[] {
+  const names: string[] = [];
+  for (const line of stdout.split("\n").slice(1)) {
+    if (line.trim() === "") {
+      break;
+    }
+    names.push(line.trim());
+  }
+  return names;
+}
+
+async function branchRefusal(
+  context: ChecksContext,
+  at: Checkout,
+): Promise<void> {
+  const { deps } = context;
+  const base = baseOf(context);
+  const done = await deps.runner.run(
+    "git",
+    ["merge-tree", "--write-tree", "--name-only", `origin/${base}`, "HEAD"],
+    { cwd: at.root },
+  );
+  if (done.code === 0) {
+    return;
+  }
+  if (done.code !== 1) {
+    throw new JudgeError(
+      `The branch check could not run: git merge-tree exited ${done.code}: ${done.stderr.trim()}. It needs git 2.38 or newer and origin/${base} present. ${inCheckout(at, `run ${quoted("git fetch origin")}, then rerun ${rerunOf(at.head)}.`)}`,
+    );
+  }
+  const files = conflictedFiles(done.stdout);
+  throw new JudgeError(
+    `The branch conflicts with origin/${base} in ${files.join(", ") || "files git did not name"}. ${inCheckout(at, `run ${quoted(`git merge origin/${base}`)}, fix the conflicts in those files, commit and push, then rerun ${rerunOf(at.head)}.`)}`,
+  );
+}
+
 async function testRefusal(
   context: ChecksContext,
   at: Checkout,
@@ -236,11 +296,13 @@ export async function runQuickChecks(
   body: string | undefined,
 ): Promise<void> {
   const at = await checkoutOf(context);
+  await fetchBase(context, at);
   if (body !== undefined) {
     await declarationRefusal(context, at, body);
   }
   const files = await changedFiles(context, at);
   await formatRefusals(context, at, files);
   await readmeRefusal(context, at, files);
+  await branchRefusal(context, at);
   await testRefusal(context, at, files);
 }

@@ -1,6 +1,7 @@
 package dev.kore.lanes.claims
 
 import dev.kore.lanes.api.ErrorBody
+import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import java.time.Instant
@@ -15,13 +16,14 @@ import org.springframework.http.HttpStatus
 class ClaimsControllerMakeClaimTest {
     private val gate = mock(BearerGate::class.java)
     private val store = mock(ClaimStore::class.java)
+    private val github = mock(GitHubPort::class.java)
     private val flagOn = { flagName: String -> flagName == "lanes-claims" }
     private val storeProvider = mock(ObjectProvider::class.java) as ObjectProvider<ClaimStore>
     private val validBody = """{"leaf":11,"sandbox":"sbx-1","role":"worker"}"""
 
     @Test
     fun `returns 404 and writes nothing while the lanes-claims flag is off`() {
-        val controller = ClaimsController(storeProvider, gate) { false }
+        val controller = ClaimsController(storeProvider, gate, { false }, github)
 
         val response = controller.makeClaim("Bearer any-token", validBody)
 
@@ -32,7 +34,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 503 and writes nothing while the flag is on but the store is not available`() {
         given(storeProvider.getIfUnique()).willReturn(null)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, github)
 
         val response = controller.makeClaim("Bearer t", validBody)
 
@@ -45,7 +47,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 403 when the token lacks the make-claim scope`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, github)
         val error = ErrorBody(code = "forbidden", message = "m", next = "n")
         given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
 
@@ -58,7 +60,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 201 and the claim when making a claim on a free leaf`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, github)
         admit()
         val claim = Claim(
             key = "c-1",
@@ -83,7 +85,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 200 and the same claim on a repeated call with the same idempotency key`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, github)
         admit()
         val claim = Claim(
             key = "c-1",
@@ -107,7 +109,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 200 and the same claim on a new call with the same leaf and sandbox but a different idempotency key`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, github)
         admit()
         val claim = Claim(
             key = "c-1",
@@ -132,7 +134,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 409 with code leaf-already-claimed when another sandbox holds the leaf`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, github)
         admit()
         given(store.byRequest("idempotency-key-2")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
@@ -150,7 +152,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 400 when the body has no leaf`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, github)
         admit()
 
         val response = controller.makeClaim("Bearer t", """{"sandbox":"sbx-1","role":"worker"}""")
@@ -164,7 +166,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 400 when the body has no sandbox`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, github)
         admit()
 
         val response = controller.makeClaim("Bearer t", """{"leaf":11,"role":"worker"}""")
@@ -178,7 +180,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 400 when the body has no role`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, github)
         admit()
 
         val response = controller.makeClaim("Bearer t", """{"leaf":11,"sandbox":"sbx-1"}""")
@@ -192,7 +194,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 400 when the idempotency key is missing`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, github)
         admit()
 
         val response = controller.makeClaim("Bearer t", validBody, null)
@@ -206,7 +208,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 400 when the leaf is less than 1`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, github)
         admit()
 
         val response = controller.makeClaim("Bearer t", """{"leaf":0,"sandbox":"sbx-1","role":"worker"}""")

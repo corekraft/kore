@@ -31,7 +31,7 @@ const RERUN = [
     "--reporter=json",
     OUTPUT,
   ],
-  { cwd: `${ROOT}/tools/kore` },
+  { cwd: `${ROOT}/tools/kore`, env: {} },
 ];
 const slow104 = () => [one("security/scan.spec.ts", "scans", 104)];
 
@@ -131,6 +131,45 @@ describe("harness hook test-budget: rerun", () => {
   });
 });
 
+describe("harness hook test-budget: rerun environment", () => {
+  it("starts the rerun without KORE_UNIT_SHARD and keeps every other setting", async () => {
+    const { code, calls } = await runHook(
+      handler,
+      {
+        ...rerunWith({ code: 0, json: vitestReport("scans", 60) }),
+        env: {
+          KORE_UNIT_SHARD: "1/2",
+          KORE_TEST_WORKERS: "4",
+          PATH: "/usr/bin",
+          UNSET: undefined,
+        },
+      },
+      slow104(),
+    );
+    expect(code).toBe(0);
+    const rerun = calls.find(([command]) => command === "npx");
+    expect(rerun?.[2]).toEqual({
+      cwd: `${ROOT}/tools/kore`,
+      env: { KORE_TEST_WORKERS: "4", PATH: "/usr/bin" },
+    });
+  });
+
+  it("still refuses a test that is slow alone when KORE_UNIT_SHARD is set", async () => {
+    const { code, err } = await runHook(
+      handler,
+      {
+        ...rerunWith({ code: 1, json: vitestReport("scans", 110) }),
+        env: { KORE_UNIT_SHARD: "2/2", PATH: "/usr/bin" },
+      },
+      slow104(),
+    );
+    expect(code).toBe(1);
+    expect(err).toBe(
+      `test-budget: ${SPEC} > scans took 104 ms, 4 ms over the 100 ms test budget, and its rerun took 110 ms; mock what it imports and drop real timers and processes, so it tests one unit alone\n`,
+    );
+  });
+});
+
 describe("harness hook test-budget: rerun messages", () => {
   it("says the rerun left no readable time and what to check, and still fails the slow test", async () => {
     const { code, err } = await runHook(
@@ -206,7 +245,7 @@ const nestedRerun = [
     "--reporter=json",
     OUTPUT,
   ],
-  { cwd: `${ROOT}/tools/kore` },
+  { cwd: `${ROOT}/tools/kore`, env: {} },
 ];
 
 describe("harness hook test-budget: rerun of a test in a describe block", () => {

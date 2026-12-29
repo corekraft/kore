@@ -13,7 +13,14 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 
-@SpringBootTest(properties = ["grants.expiry.enabled=true"])
+@SpringBootTest(
+    properties = [
+        "grants.expiry.enabled=true",
+        "grants.caller-check.enabled=true",
+        "grants.caller-tokens.issuer=https://keycloak.example/realms/platform",
+        "grants.caller-tokens.jwk-set-uri=https://keycloak.example/realms/platform/protocol/openid-connect/certs",
+    ],
+)
 class ApplicationContextTest {
     @Autowired
     private lateinit var grantService: GrantService
