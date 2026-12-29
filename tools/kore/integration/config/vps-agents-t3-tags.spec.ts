@@ -25,13 +25,13 @@ type Task = {
 };
 
 function tagsOf(task: Task): string[] {
-  if (task.tags === undefined) {
+  if (typeof task.tags === "string") {
+    return [task.tags];
+  }
+  if (!Array.isArray(task.tags)) {
     return [];
   }
-  if (Array.isArray(task.tags)) {
-    return task.tags.map(String);
-  }
-  return [String(task.tags)];
+  return task.tags.filter((tag): tag is string => typeof tag === "string");
 }
 
 function allTasks(value: unknown): Task[] {
@@ -53,5 +53,8 @@ test("exactly the nine t3 tasks carry the t3-code tag", async () => {
   const tagged = allTasks(parsed)
     .filter((task) => tagsOf(task).includes("t3-code"))
     .map((task) => task.name);
-  assert.deepEqual([...tagged].sort(), [...taggedTaskNames].sort());
+  assert.deepEqual(
+    [...tagged].sort((a, b) => (a ?? "").localeCompare(b ?? "")),
+    [...taggedTaskNames].sort((a, b) => a.localeCompare(b)),
+  );
 });
