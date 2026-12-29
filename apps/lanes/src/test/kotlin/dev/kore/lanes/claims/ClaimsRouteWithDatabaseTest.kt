@@ -87,6 +87,8 @@ class ClaimsRouteWithDatabaseTest {
 
             assertThat(answer.statusCode()).isLessThan(500)
 
+            assertThat(context.getBeansOfType(JdbcIndexedSessionRepository::class.java)).isEmpty()
+
             context.getBeansOfType(JdbcIndexedSessionRepository::class.java).values.forEach {
                 it.cleanUpExpiredSessions()
             }
