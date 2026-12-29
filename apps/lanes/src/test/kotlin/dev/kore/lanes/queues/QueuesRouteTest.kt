@@ -26,6 +26,7 @@ import org.springframework.test.context.TestPropertySource
         "lanes.envoy-of.queue-alpha-foreign=foreign-envoy/lead",
         "lanes.envoy-of.queue-alpha-stale=stale-envoy/lead",
         "lanes.envoy-of.queue-alpha-retry=alpha-envoy/lead",
+        "lanes.envoy-of.queue-alpha-auth=alpha-envoy/lead",
     ],
 )
 class QueuesRouteTest {
@@ -68,6 +69,36 @@ class QueuesRouteTest {
         assertThat(order.body()).isEqualTo("""{"product":"queue-alpha","leaves":[12,11],"version":1}""")
         assertThat(read.statusCode()).isEqualTo(200)
         assertThat(read.body()).isEqualTo("""{"product":"queue-alpha","leaves":[12,11],"version":1}""")
+    }
+
+    @Test
+    fun `refuses a GET with no token with 401 unauthorized`() {
+        val refused = get("/queues/queue-alpha", null)
+
+        assertThat(refused.statusCode()).isEqualTo(401)
+        assertThat(refused.body()).contains("\"code\":\"unauthorized\"")
+    }
+
+    @Test
+    fun `refuses a GET with a token that lacks the read scope with 403 forbidden`() {
+        val refused = get("/queues/queue-alpha", alphaWriteToken)
+
+        assertThat(refused.statusCode()).isEqualTo(403)
+        assertThat(refused.body()).contains("\"code\":\"forbidden\"")
+    }
+
+    @Test
+    fun `refuses the envoy on PUT with a token that lacks the order-queue scope with 403 and stores nothing`() {
+        val envoyWithoutOrderScope = listOf("queues", "alpha", "read-only").joinToString("-")
+        authorizer.grant(envoyWithoutOrderScope, "alpha-envoy/lead", setOf("read"))
+
+        val refused = put("/queues/queue-alpha-auth", envoyWithoutOrderScope, """{"leaves":[12,11],"reason":"no order scope","version":0}""")
+        val read = get("/queues/queue-alpha-auth", readToken)
+
+        assertThat(refused.statusCode()).isEqualTo(403)
+        assertThat(refused.body()).contains("\"code\":\"forbidden\"")
+        assertThat(store.entries().filter { it.product == "queue-alpha-auth" }).isEmpty()
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-auth","leaves":[],"version":0}""")
     }
 
     @Test
@@ -171,11 +202,10 @@ class QueuesRouteTest {
         return HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString())
     }
 
-    private fun get(path: String, authorization: String): HttpResponse<String> {
-        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
-            .header("Authorization", "Bearer $authorization")
+    private fun get(path: String, authorization: String?): HttpResponse<String> {
+        val builder = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
             .GET()
-            .build()
-        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+        if (authorization != null) builder.header("Authorization", "Bearer $authorization")
+        return HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString())
     }
 }
