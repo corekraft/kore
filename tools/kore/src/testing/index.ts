@@ -163,6 +163,7 @@ export {
   helmTemplateArgs,
   helmUpgradeArgs,
 } from "../platform/helm.js";
+export { helmValuesInput } from "../platform/helm-values-input.js";
 export { recoverUndeployedRelease } from "../platform/reconcile.js";
 export type { ProbePatch } from "../platform/patches.js";
 export { envOption } from "../platform/helm.js";

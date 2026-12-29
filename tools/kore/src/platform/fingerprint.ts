@@ -8,6 +8,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import { helmUpgradeArgs } from "./helm.js";
+import { helmValuesInput } from "./helm-values-input.js";
 import { substrateStartApplies } from "./substrate-start.js";
 import { substrateReleaseNames } from "./substrate-values-description.js";
 
@@ -35,6 +36,14 @@ export function helmRuntimeArgs(
           `kubernetesApiAddressVersion=${runtime.apiAddressVersion}`,
         ]),
   ];
+}
+
+export function helmInputOption(
+  repository: Repository,
+  component: Component,
+): { input?: string } {
+  const input = helmValuesInput(repository, component);
+  return input === undefined ? {} : { input };
 }
 
 export function helmReleaseArgs(
@@ -67,6 +76,7 @@ function chartFiles(directory: string): string[] {
 export function argsFingerprint(
   args: readonly string[],
   chartDirectory?: string,
+  stdinValues?: string,
 ): string {
   const hash = createHash("sha256");
   const part = (label: string, value: string | Buffer) =>
@@ -76,6 +86,10 @@ export function argsFingerprint(
       return;
     }
     if (args[index - 1] === "--values") {
+      if (arg === "-") {
+        part("values", stdinValues ?? "missing");
+        return;
+      }
       part("values", existsSync(arg) ? readFileSync(arg) : "missing");
       return;
     }
@@ -104,5 +118,6 @@ export function desiredFingerprint(
     component.kind === "local-chart"
       ? absolute(repository, component.chart!)
       : undefined,
+    helmValuesInput(repository, component),
   );
 }
