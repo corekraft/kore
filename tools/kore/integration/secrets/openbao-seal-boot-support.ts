@@ -1,6 +1,8 @@
 import {
+  type ChildProcess,
   execFile,
   type ExecFileException,
+  spawn,
   spawnSync,
 } from "node:child_process";
 import {
@@ -33,6 +35,7 @@ const SCRATCH = fileURLToPath(
 export const TOKEN = ["fake", "kv", "read", "token"].join("-");
 export const KEY = Buffer.alloc(32, 9).toString("base64");
 export const SHORT_KEY = Buffer.alloc(16, 9).toString("base64");
+const UNREACHABLE = "http://127.0.0.1:1";
 export const SHM_IS_TMPFS =
   spawnSync("stat", ["-f", "-c", "%T", "/dev/shm"], {
     encoding: "utf8",
@@ -54,6 +57,7 @@ export interface Setup {
   timeout: number;
   keyDir: "memory" | "scratch";
   precreate: boolean;
+  openBaoAddr: "up" | "down";
 }
 
 const DEFAULTS: Setup = {
@@ -66,7 +70,13 @@ const DEFAULTS: Setup = {
   timeout: 2,
   keyDir: "memory",
   precreate: false,
+  openBaoAddr: "up",
 };
+
+export interface Started {
+  kill: () => void;
+  done: Promise<Run>;
+}
 
 type Closer = () => Promise<void>;
 const closers: Closer[] = [];
@@ -108,9 +118,31 @@ function kvUrlOf(kvPath: string, origin: string): string {
     return "";
   }
   if (kvPath === "down") {
-    return "http://127.0.0.1:1/values/seal";
+    return `${UNREACHABLE}/values/seal`;
   }
   return `${origin}${kvPath}`;
+}
+
+export async function holdLock(lockFile: string): Promise<void> {
+  const holder = spawn(
+    "flock",
+    ["-x", lockFile, "-c", "echo locked; read line"],
+    { stdio: ["pipe", "pipe", "inherit"] },
+  );
+  closers.push(
+    () =>
+      new Promise<void>((resolve) => {
+        holder.once("exit", () => resolve());
+        holder.stdin?.end();
+      }),
+  );
+  await new Promise<void>((resolve) => holder.stdout?.once("data", resolve));
+}
+
+export async function waitUntil(condition: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 200 && !condition(); attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
 }
 
 export async function harness(overrides: Partial<Setup> = {}) {
@@ -151,18 +183,35 @@ export async function harness(overrides: Partial<Setup> = {}) {
     PATH: process.env.PATH ?? "/usr/bin:/bin",
     KORE_OPENBAO_FLAG: options.flag,
     KORE_OPENBAO_KV_URL: kvUrlOf(options.kvPath, origin),
-    KORE_OPENBAO_ADDR: openBao,
+    KORE_OPENBAO_ADDR: options.openBaoAddr === "down" ? UNREACHABLE : openBao,
     KORE_OPENBAO_TOKEN_FILE: tokenFile,
     KORE_OPENBAO_KEY_FILE: keyFile,
     KORE_OPENBAO_UNSEAL_TIMEOUT: String(options.timeout),
   };
   const run = () => runScript(env);
-  return { run, keyFile, requests, openBaoPolls };
+  const start = () => startScript(env);
+  const allowUnseal = () => {
+    options.unsealable = true;
+  };
+  return {
+    run,
+    start,
+    allowUnseal,
+    keyFile,
+    lockFile: join(dir, "static-seal.lock"),
+    requests,
+    openBaoPolls,
+  };
 }
 
 function runScript(env: Record<string, string>): Promise<Run> {
-  return new Promise((resolve) => {
-    execFile(
+  return startScript(env).done;
+}
+
+function startScript(env: Record<string, string>): Started {
+  let child: ChildProcess | undefined;
+  const done = new Promise<Run>((resolve) => {
+    child = execFile(
       "sh",
       [SCRIPT],
       { env, encoding: "utf8", timeout: 60_000 },
@@ -171,6 +220,7 @@ function runScript(env: Record<string, string>): Promise<Run> {
       },
     );
   });
+  return { kill: () => child?.kill("SIGKILL"), done };
 }
 
 function statusOf(error: ExecFileException | null): number {

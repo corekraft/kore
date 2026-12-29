@@ -7,6 +7,7 @@ KEY_FILE=${KORE_OPENBAO_KEY_FILE:-/run/kore/openbao/static-seal.key}
 PART_FILE=$KEY_FILE.part
 OPENBAO_ADDR=${KORE_OPENBAO_ADDR:-http://127.0.0.1:8200}
 UNSEAL_TIMEOUT=${KORE_OPENBAO_UNSEAL_TIMEOUT:-600}
+seal_status_answered=no
 
 fail() {
   printf 'openbao-seal-boot failed at %s: %s\n' "$1" "$2" >&2
@@ -21,7 +22,9 @@ remove_key() {
 }
 
 openbao_unsealed() {
-  curl -sS -m 5 "$OPENBAO_ADDR/v1/sys/seal-status" 2>/dev/null | grep -Eq '"sealed" *: *false'
+  seal_status=$(curl -sS -m 5 "$OPENBAO_ADDR/v1/sys/seal-status" 2>/dev/null) || return 1
+  seal_status_answered=yes
+  printf '%s' "$seal_status" | grep -Eq '"sealed" *: *false'
 }
 
 if [ "${KORE_OPENBAO_FLAG:-off}" != on ]; then
@@ -50,9 +53,16 @@ filesystem=$(stat -f -c %T "$KEY_DIR")
 if [ "$filesystem" != tmpfs ]; then
   fail key-directory "$KEY_DIR is on $filesystem, not tmpfs, so the key would rest on disk. Nothing was written, and OpenBao stays sealed. Mount $KEY_DIR as tmpfs, then start the unit again."
 fi
-if [ -e "$KEY_FILE" ] || [ -e "$PART_FILE" ]; then
-  fail key-directory "A key file already exists at $KEY_FILE. Nothing was written. Remove it by hand after you check that no other step is running, then start the unit again."
+
+LOCK_FILE=$KEY_DIR/static-seal.lock
+if ! : >>"$LOCK_FILE" 2>/dev/null; then
+  fail lock "$LOCK_FILE could not be opened. Nothing was read or written, and OpenBao stays sealed. Check the permissions of $KEY_DIR, then start the unit again."
 fi
+exec 9<"$LOCK_FILE"
+if ! flock -n 9; then
+  fail lock "Another openbao-seal-boot run holds the lock at $LOCK_FILE. Nothing was read or written, and OpenBao stays sealed. Wait for that run to end, then start the unit again."
+fi
+remove_key
 
 trap remove_key EXIT
 trap 'exit 1' HUP INT TERM
@@ -71,17 +81,25 @@ if [ "$status" != 200 ]; then
   fail key-store "The key store refused the read with HTTP $status. Nothing was written, and OpenBao stays sealed. Check the read token in $TOKEN_FILE and that it reads the namespace of this environment, then start the unit again."
 fi
 
-bytes=$(tr -d ' \n\r' < "$PART_FILE" | base64 -d 2>/dev/null | wc -c | tr -d ' ')
-if [ "$bytes" != 32 ]; then
-  fail key-store "The key store value does not decode to 32 bytes. Nothing was written, and OpenBao stays sealed. Replace the value by hand. Do not generate a new key over an OpenBao that already holds one."
+bad_key="The key store value does not decode to 32 bytes. Nothing was written, and OpenBao stays sealed. Replace the value by hand. Do not generate a new key over an OpenBao that already holds one."
+clean=$(tr -d ' \n\r' < "$PART_FILE")
+if ! printf '%s' "$clean" | base64 -d >/dev/null 2>&1; then
+  fail key-store "$bad_key"
 fi
-tr -d ' \n\r' < "$PART_FILE" > "$KEY_FILE"
+bytes=$(printf '%s' "$clean" | base64 -d 2>/dev/null | wc -c | tr -d ' ')
+if [ "$bytes" != 32 ]; then
+  fail key-store "$bad_key"
+fi
+printf '%s' "$clean" > "$KEY_FILE"
 chmod 400 "$KEY_FILE"
 rm -f "$PART_FILE"
 
 waited=0
 until openbao_unsealed; do
   if [ "$waited" -ge "$UNSEAL_TIMEOUT" ]; then
+    if [ "$seal_status_answered" = no ]; then
+      fail unseal "KORE_OPENBAO_ADDR is unreachable: OpenBao at $OPENBAO_ADDR never answered within $UNSEAL_TIMEOUT seconds, so it stayed sealed. The key file is removed now. Set KORE_OPENBAO_ADDR for the unit to the OpenBao address that this host reaches, then start the unit again."
+    fi
     fail unseal "OpenBao did not unseal within $UNSEAL_TIMEOUT seconds. The key file is removed now. Read the OpenBao log, then start the unit again."
   fi
   sleep 1

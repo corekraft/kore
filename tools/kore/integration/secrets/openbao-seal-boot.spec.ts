@@ -1,14 +1,16 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { afterEach, expect, test } from "vitest";
 import {
   cleanUp,
   harness,
+  holdLock,
   KEY,
   output,
   type Setup,
   SHM_IS_TMPFS,
   SHORT_KEY,
   TOKEN,
+  waitUntil,
 } from "./openbao-seal-boot-support.js";
 
 const memory = SHM_IS_TMPFS ? test : test.skip;
@@ -125,15 +127,92 @@ memory(
 );
 
 memory(
-  "refuses to overwrite a key file that already exists and leaves it as it was",
+  "removes a leftover key file under the lock and unseals with the new key",
   async () => {
     const fake = await harness({ precreate: true });
 
     const result = await fake.run();
 
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("unsealed");
+    expect(existsSync(fake.keyFile)).toBe(false);
+  },
+);
+
+memory(
+  "unseals after a run killed before its exit trap left a key file behind",
+  async () => {
+    const fake = await harness({ unsealable: false, timeout: 30 });
+    const killed = fake.start();
+    await waitUntil(() => fake.openBaoPolls.length > 0);
+
+    killed.kill();
+    await killed.done;
+    expect(existsSync(fake.keyFile)).toBe(true);
+
+    fake.allowUnseal();
+    const next = await fake.run();
+
+    expect(next.status).toBe(0);
+    expect(next.stdout).toContain("unsealed");
+    expect(existsSync(fake.keyFile)).toBe(false);
+  },
+);
+
+memory(
+  "unseals on two runs one after the other, each leaving no key file",
+  async () => {
+    const fake = await harness();
+
+    const first = await fake.run();
+    const second = await fake.run();
+
+    expect(first.status).toBe(0);
+    expect(second.status).toBe(0);
+    expect(second.stdout).toContain("unsealed");
+    expect(existsSync(fake.keyFile)).toBe(false);
+  },
+);
+
+memory(
+  "refuses to run while another run holds the lock, and reads nothing",
+  async () => {
+    const fake = await harness();
+    await holdLock(fake.lockFile);
+
+    const result = await fake.run();
+
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("already exists");
-    expect(readFileSync(fake.keyFile, "utf8")).toBe("previous\n");
+    expect(result.stderr).toContain("holds the lock");
+    expect(fake.requests).toEqual([]);
+    expect(existsSync(fake.keyFile)).toBe(false);
+  },
+);
+
+memory(
+  "refuses a key value with one wrong character after a valid key, and keeps no key file",
+  async () => {
+    const fake = await harness({ storedKey: `${KEY}!` });
+
+    const result = await fake.run();
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("32 bytes");
+    expect(existsSync(fake.keyFile)).toBe(false);
+  },
+);
+
+memory(
+  "names KORE_OPENBAO_ADDR as unreachable when OpenBao never answers",
+  async () => {
+    const fake = await harness({ openBaoAddr: "down", timeout: 2 });
+
+    const result = await fake.run();
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("KORE_OPENBAO_ADDR is unreachable");
+    expect(result.stderr).not.toContain("did not unseal");
+    expect(existsSync(fake.keyFile)).toBe(false);
   },
 );
 
