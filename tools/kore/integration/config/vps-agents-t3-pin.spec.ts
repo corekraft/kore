@@ -73,11 +73,11 @@ test("the t3-code flag is declared in the catalog for prod alone, where the kore
   assert.deepEqual(entry.applies, ["prod"]);
 });
 
-test("the prod overlay sets t3-code false and no other overlay lists it", async () => {
+test("the prod overlay sets t3-code true, the activation, and no other overlay lists it", async () => {
   const prod = (await readParsed(
     "infra/environments/prod/environment.yaml",
   )) as { features: Record<string, unknown> };
-  assert.equal(prod.features[flagName], false);
+  assert.equal(prod.features[flagName], true);
   for (const name of ["local", "vps", "managed-example", "nonprod"]) {
     const overlay = (await readParsed(
       `infra/environments/${name}/environment.yaml`,
