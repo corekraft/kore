@@ -27,6 +27,13 @@ import org.springframework.test.context.TestPropertySource
         "lanes.envoy-of.queue-alpha-stale=stale-envoy/lead",
         "lanes.envoy-of.queue-alpha-retry=alpha-envoy/lead",
         "lanes.envoy-of.queue-alpha-auth=alpha-envoy/lead",
+        "lanes.envoy-of.queue-alpha-token=alpha-envoy/lead",
+        "lanes.envoy-of.queue-alpha-path=alpha-envoy/lead",
+        "lanes.envoy-of.queue-alpha-long-key=alpha-envoy/lead",
+        "lanes.envoy-of.queue-alpha-long-reason=alpha-envoy/lead",
+        "lanes.envoy-of.queue-alpha-blank-reason=alpha-envoy/lead",
+        "lanes.envoy-of.queue-alpha-bad-leaf=alpha-envoy/lead",
+        "lanes.envoy-of.queue-alpha-bad-version=alpha-envoy/lead",
     ],
 )
 class QueuesRouteTest {
@@ -178,6 +185,96 @@ class QueuesRouteTest {
         } finally {
             flags.weightsOn = true
         }
+    }
+
+    @Test
+    fun `refuses a reason with a token-like hash with 400 and stores no order`() {
+        val product = "queue-alpha-token"
+        val tokenHash = listOf("a1b2c3d4", "e5f6a7b8", "a1b2c3d4", "e5f6a7b8").joinToString("")
+        val refused = put("/queues/$product", alphaWriteToken, """{"leaves":[11],"reason":"order with hash $tokenHash","version":0}""")
+        val read = get("/queues/$product", readToken)
+
+        assertThat(refused.statusCode()).isEqualTo(400)
+        assertThat(refused.body()).contains("\"code\":\"bad-request\"")
+        assertThat(refused.body()).contains("token-shape")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-token","leaves":[],"version":0}""")
+        assertThat(store.entries().filter { it.product == product }).isEmpty()
+    }
+
+    @Test
+    fun `refuses a reason with a private path with 400 and stores no order`() {
+        val product = "queue-alpha-path"
+        val privatePath = listOf("/home/", "user", "/secrets").joinToString("")
+        val refused = put("/queues/$product", alphaWriteToken, """{"leaves":[11],"reason":"order at $privatePath","version":0}""")
+        val read = get("/queues/$product", readToken)
+
+        assertThat(refused.statusCode()).isEqualTo(400)
+        assertThat(refused.body()).contains("\"code\":\"bad-request\"")
+        assertThat(refused.body()).contains("private-path")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-path","leaves":[],"version":0}""")
+        assertThat(store.entries().filter { it.product == product }).isEmpty()
+    }
+
+    @Test
+    fun `refuses an Idempotency-Key longer than 64 characters with 400 and stores no order`() {
+        val product = "queue-alpha-long-key"
+        val longKey = "a".repeat(65)
+        val refused = put("/queues/$product", alphaWriteToken, """{"leaves":[11],"reason":"order with long key","version":0}""", key = longKey)
+        val read = get("/queues/$product", readToken)
+
+        assertThat(refused.statusCode()).isEqualTo(400)
+        assertThat(refused.body()).contains("\"code\":\"bad-request\"")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-long-key","leaves":[],"version":0}""")
+        assertThat(store.entries().filter { it.product == product }).isEmpty()
+    }
+
+    @Test
+    fun `refuses a reason longer than 200 characters with 400 and stores no order`() {
+        val product = "queue-alpha-long-reason"
+        val longReason = "a".repeat(201)
+        val refused = put("/queues/$product", alphaWriteToken, """{"leaves":[11],"reason":"$longReason","version":0}""")
+        val read = get("/queues/$product", readToken)
+
+        assertThat(refused.statusCode()).isEqualTo(400)
+        assertThat(refused.body()).contains("\"code\":\"bad-request\"")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-long-reason","leaves":[],"version":0}""")
+        assertThat(store.entries().filter { it.product == product }).isEmpty()
+    }
+
+    @Test
+    fun `refuses a blank reason with 400 and stores no order`() {
+        val product = "queue-alpha-blank-reason"
+        val refused = put("/queues/$product", alphaWriteToken, """{"leaves":[11],"reason":"   ","version":0}""")
+        val read = get("/queues/$product", readToken)
+
+        assertThat(refused.statusCode()).isEqualTo(400)
+        assertThat(refused.body()).contains("\"code\":\"bad-request\"")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-blank-reason","leaves":[],"version":0}""")
+        assertThat(store.entries().filter { it.product == product }).isEmpty()
+    }
+
+    @Test
+    fun `refuses a leaf of 0 with 400 and stores no order`() {
+        val product = "queue-alpha-bad-leaf"
+        val refused = put("/queues/$product", alphaWriteToken, """{"leaves":[0],"reason":"order with bad leaf","version":0}""")
+        val read = get("/queues/$product", readToken)
+
+        assertThat(refused.statusCode()).isEqualTo(400)
+        assertThat(refused.body()).contains("\"code\":\"bad-request\"")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-bad-leaf","leaves":[],"version":0}""")
+        assertThat(store.entries().filter { it.product == product }).isEmpty()
+    }
+
+    @Test
+    fun `refuses a negative version with 400 and stores no order`() {
+        val product = "queue-alpha-bad-version"
+        val refused = put("/queues/$product", alphaWriteToken, """{"leaves":[11],"reason":"order with bad version","version":-1}""")
+        val read = get("/queues/$product", readToken)
+
+        assertThat(refused.statusCode()).isEqualTo(400)
+        assertThat(refused.body()).contains("\"code\":\"bad-request\"")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-bad-version","leaves":[],"version":0}""")
+        assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
     @Test
