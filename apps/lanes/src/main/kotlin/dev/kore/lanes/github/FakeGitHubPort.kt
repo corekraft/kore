@@ -39,6 +39,11 @@ class FakeGitHubPort : GitHubPort {
         refuseIssueCode = code
     }
 
+    fun reset() {
+        held.clear()
+        refuseIssueCode = null
+    }
+
     override fun openPullRequests(): GitHubResult<List<PullRequestView>> {
         if (refuseOpenPullRequests) {
             return GitHubResult.Refused(

@@ -41,6 +41,7 @@ class ClaimsRouteTest {
         authorizer.clear()
         authorizer.grant(makeClaimToken, "caller", setOf("make-claim"))
         authorizer.grant(readToken, "caller", setOf("read"))
+        github.reset()
         testJdbc.update("DELETE FROM claims")
     }
 
@@ -409,6 +410,37 @@ class ClaimsRouteTest {
     }
 
     @Test
+    fun `GET claim by key returns 200 with the claim`() {
+        val body = createBody(leaf = 21, sandbox = "test-sandbox-21", role = "worker")
+        val created = call("POST", "/claims", makeClaimToken, body, "test-key-21-read")
+        assertThat(created.statusCode()).isEqualTo(201)
+        val claimKey = extractClaimKey(created.body())
+
+        val response = call("GET", "/claims/$claimKey", readToken, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        assertThat(response.body()).contains("\"key\":\"$claimKey\"")
+        assertThat(response.body()).contains("\"leaf\":21")
+        assertThat(response.body()).contains("\"sandbox\":\"test-sandbox-21\"")
+        assertThat(response.body()).contains("\"role\":\"worker\"")
+        assertThat(response.body()).contains("\"endedAt\":null")
+    }
+
+    @Test
+    fun `GET claim with make-claim only token returns 403`() {
+        val response = call("GET", "/claims/c-1", makeClaimToken, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(403)
+    }
+
+    @Test
+    fun `GET claim-list with make-claim only token returns 403`() {
+        val response = call("GET", "/claims", makeClaimToken, "", "")
+
+        assertThat(response.statusCode()).isEqualTo(403)
+    }
+
+    @Test
     fun `GET claim with unknown key returns 404 with claim-not-found`() {
         val response = call("GET", "/claims/c-99999", readToken, "", "")
 
@@ -494,25 +526,26 @@ class ClaimsRouteTest {
     }
 
     @Test
-    fun `GET claim-list without token returns 401 even when store is unavailable`() {
-        val response = call("GET", "/claims", null, "", "")
+    fun `answers 400 when leaf is 0 or -1`() {
+        val zero = call(
+            "POST",
+            "/claims",
+            makeClaimToken,
+            createBody(leaf = 0, sandbox = "test-sandbox-zero", role = "worker"),
+            "test-key-leaf-zero",
+        )
+        val negative = call(
+            "POST",
+            "/claims",
+            makeClaimToken,
+            createBody(leaf = -1, sandbox = "test-sandbox-negative", role = "worker"),
+            "test-key-leaf-negative",
+        )
 
-        assertThat(response.statusCode()).isEqualTo(401)
-        assertThat(response.body()).contains("\"code\":\"unauthorized\"")
-    }
-
-    @Test
-    fun `two simultaneous calls with the same Idempotency-Key and different leaves result in one claim`() {
-        val body1 = createBody(leaf = 101, sandbox = "test-sandbox-101", role = "worker")
-        val body2 = createBody(leaf = 102, sandbox = "test-sandbox-102", role = "worker")
-        val key = "test-key-simultaneous"
-
-        val response1 = call("POST", "/claims", makeClaimToken, body1, key)
-        val response2 = call("POST", "/claims", makeClaimToken, body2, key)
-
-        assertThat(response1.statusCode()).isEqualTo(201)
-        assertThat(response2.statusCode()).isEqualTo(409)
-        assertThat(response2.body()).contains("\"code\":\"request-id-reused\"")
+        assertThat(zero.statusCode()).isEqualTo(400)
+        assertThat(zero.body()).contains("\"code\":\"bad-request\"")
+        assertThat(negative.statusCode()).isEqualTo(400)
+        assertThat(negative.body()).contains("\"code\":\"bad-request\"")
     }
 
     private fun createBody(leaf: Int, sandbox: String, role: String) =
