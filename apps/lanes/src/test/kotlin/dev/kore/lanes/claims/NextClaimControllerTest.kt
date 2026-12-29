@@ -692,6 +692,29 @@ class NextClaimControllerTest {
     }
 
     @Test
+    fun `answers 409 request-id-reused when its Idempotency-Key belongs to another claim and the selected leaf lacks the product label`() {
+        weights.append(WeightEntry("lanes", 3, "test"))
+        port.hold(9515, state = IssueState.OPEN, labels = listOf("ready-for-agent"))
+        queueOrder.hold("lanes", listOf(9515))
+        wire()
+        given(store.byRequest("key-label-reused"))
+            .willReturn(claim(key = "c-other", leaf = 12, sandbox = "sbx-1"))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-label-reused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("request-id-reused")
+        assertThat(error.message).isEqualTo("This Idempotency-Key was already used for a different request")
+        assertThat(error.next).isEqualTo("Send a new Idempotency-Key for a different product or sandbox.")
+        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any())
+    }
+
+    @Test
     fun `answers 409 leaf-product-changed when leaf 9515 changes its product label after the first read`() {
         weights.append(WeightEntry("lanes", 3, "test"))
         queueOrder.hold("lanes", listOf(9515))

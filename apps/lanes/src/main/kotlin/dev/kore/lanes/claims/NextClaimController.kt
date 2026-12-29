@@ -139,6 +139,14 @@ class NextClaimController(
 
         val leaf = leafByProduct[request.product]
             ?: return ResponseEntity.status(HttpStatus.CONFLICT).body(notYourTurn(request.product, null))
+        val existingClaimForKey = store.byRequest(key)
+        if (existingClaimForKey != null &&
+            (existingClaimForKey.leaf != leaf ||
+                existingClaimForKey.sandbox != request.sandbox ||
+                existingClaimForKey.role != Role.WORKER)
+        ) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        }
         productLabelRefusal(leaf, request.product)?.let { return it }
         val opening = try {
             openClaim(store, leaf, request.sandbox, Role.WORKER, key, request.product)
