@@ -265,7 +265,7 @@
       "agent-runtime-operator-client": false,
       "agent-nonprod-lane-client": false,
       "agent-runtime-owner-client": false,
-      "lanes-token-scopes": false,
+      "lanes-token-scopes": true,
       "lanes-service-client": false,
       "proof-run-gate": true,
       "verdict-carry": true,

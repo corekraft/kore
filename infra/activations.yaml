@@ -188,6 +188,12 @@
       "environment": "local",
       "activatedAt": "2026-12-28T19:23:54.947Z",
       "proof": "0363"
+    },
+    {
+      "flag": "lanes-token-scopes",
+      "environment": "local",
+      "activatedAt": "2026-12-29T13:44:57.226Z",
+      "proof": "measurement"
     }
   ]
 }
