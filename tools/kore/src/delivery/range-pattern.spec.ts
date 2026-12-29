@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { Correction } from "./pattern-correction.js";
 import { rangePattern, type RangeCommit } from "./range-pattern.js";
 
 const MIGRATION = "migrations/V4__add_note.sql";
@@ -162,6 +163,96 @@ test("refuses a commit with a listed sha and no Identity-test trailer, even when
   expect(rangePattern([lane], true).failures).toEqual([
     `commit 1481b27 (feat: add the factory schema): no-behaviour-change changed ${LISTED_SOURCE}, which is not a test or a doc, and this commit has no Identity-test trailer; add the trailer Identity-test: <path of a test file this change adds or changes>`,
   ]);
+});
+
+const UNDERCURRENT_SHA = "cc4ecb99e751ea665983b44a575dc64ee409974e";
+const UNDERCURRENT_SUBJECT =
+  "build(undercurrent): move the page server to Spring Boot 4.1.4 and a newer JDK base image (#9309)";
+const UNDERCURRENT_TICKET = "https://github.com/corekraft/kore/issues/9736";
+const UNDERCURRENT_TEST = "tests/bff-build.test.mjs";
+const UNDERCURRENT_WARNING = `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): Identity-test supplied as ${UNDERCURRENT_TEST} by correction ${UNDERCURRENT_TICKET}`;
+const UNDERCURRENT_PATHS = [
+  "bff/build.gradle.kts",
+  "image-secret-scan-accepted.json",
+  UNDERCURRENT_TEST,
+];
+const identityCorrection: Correction = {
+  sha: UNDERCURRENT_SHA,
+  identityTest: UNDERCURRENT_TEST,
+  ticket: UNDERCURRENT_TICKET,
+};
+const undercurrentBuild = (paths = UNDERCURRENT_PATHS) =>
+  commit(UNDERCURRENT_SHA, UNDERCURRENT_SUBJECT, "no-behaviour-change", {
+    changedPaths: paths,
+  });
+
+test("the range that holds cc4ecb99e7 fails for its missing Identity-test line without the recorded correction", () => {
+  expect(rangePattern([undercurrentBuild()], true).failures).toEqual([
+    `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): no-behaviour-change changed bff/build.gradle.kts, image-secret-scan-accepted.json, which are not a test or a doc, and this commit has no Identity-test trailer; add the trailer Identity-test: <path of a test file this change adds or changes>`,
+  ]);
+});
+
+test("a range of one commit holds cc4ecb99e7 and passes when the recorded correction supplies its Identity-test path", () => {
+  expect(
+    rangePattern([undercurrentBuild()], true, [identityCorrection]),
+  ).toEqual({
+    failures: [],
+    pattern: "no-behaviour-change",
+    warnings: [UNDERCURRENT_WARNING],
+  });
+});
+
+test("a range of two commits passes when the recorded correction supplies the Identity-test path of the earlier commit", () => {
+  const later = commit("aaaaaaa9999", "fix: tidy the bff", "feature-flagged", {
+    changedPaths: ["bff/App.java"],
+  });
+  expect(
+    rangePattern([undercurrentBuild(), later], true, [identityCorrection]),
+  ).toEqual({
+    failures: [],
+    pattern: "feature-flagged",
+    warnings: [UNDERCURRENT_WARNING],
+  });
+});
+
+test("an Identity-test correction whose path the commit does not change still fails", () => {
+  const build = undercurrentBuild([
+    "bff/build.gradle.kts",
+    "tests/other.test.mjs",
+  ]);
+  expect(rangePattern([build], true, [identityCorrection]).failures).toEqual([
+    `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): no-behaviour-change changed bff/build.gradle.kts, which is not a test or a doc, and the Identity-test trailer names ${UNDERCURRENT_TEST}, which this change does not add or change; name a test file in the change`,
+  ]);
+});
+
+test("an Identity-test correction whose path is not a test file still fails", () => {
+  const nonTest: Correction = {
+    ...identityCorrection,
+    identityTest: "bff/build.gradle.kts",
+  };
+  expect(rangePattern([undercurrentBuild()], true, [nonTest]).failures).toEqual(
+    [
+      `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): no-behaviour-change changed bff/build.gradle.kts, image-secret-scan-accepted.json, which are not a test or a doc, and the Identity-test trailer names bff/build.gradle.kts, which is not a test file; name a spec or test file`,
+    ],
+  );
+});
+
+test("refuses an Identity-test correction for a commit that already has an Identity-test trailer", () => {
+  const build = commit(
+    UNDERCURRENT_SHA,
+    UNDERCURRENT_SUBJECT,
+    "no-behaviour-change",
+    {
+      changedPaths: [...UNDERCURRENT_PATHS, "tests/other.test.mjs"],
+      identity: "tests/other.test.mjs",
+    },
+  );
+  expect(rangePattern([build], true, [identityCorrection])).toEqual({
+    failures: [
+      `pattern correction ${UNDERCURRENT_SHA}: the commit already has an Identity-test trailer (tests/other.test.mjs); remove the identityTest entry ${UNDERCURRENT_TICKET}`,
+    ],
+    pattern: undefined,
+  });
 });
 
 test("a correction gives its right pattern to its commit, and the right pattern runs through every rule", () => {

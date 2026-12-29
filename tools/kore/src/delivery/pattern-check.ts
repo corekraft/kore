@@ -2,9 +2,11 @@ import type { AppCommit, AppSource } from "./app-source.js";
 import { parseFlagsManifest, type FlagsManifest } from "./flags-manifest.js";
 import {
   PATTERN_CORRECTIONS,
+  correctedIdentityTest,
   correctedPattern,
   correctionFailures,
   correctionWarning,
+  type Correction,
   type PatternCorrection,
 } from "./pattern-correction.js";
 import { rangePattern, type RangeCommit } from "./range-pattern.js";
@@ -13,7 +15,6 @@ import {
   patternFailures,
   refusedPattern,
   safetyTrailer,
-  type PatternInput,
 } from "./safety-pattern.js";
 import { ACTIVATION } from "./safety-patterns.js";
 
@@ -31,7 +32,7 @@ export async function checkPattern(
   input: { identitySource?: boolean | undefined },
   manifest: FlagsManifest | undefined,
   base: FlagsManifest | undefined,
-  corrections: readonly PatternCorrection[] = PATTERN_CORRECTIONS,
+  corrections: readonly Correction[] = PATTERN_CORRECTIONS,
 ): Promise<PatternCheck> {
   const refusals = correctionFailures(corrections);
   const reads = await patternReads(source, manifest, base, corrections);
@@ -48,25 +49,34 @@ export async function checkPattern(
       reads,
       pattern: attestedPattern(ranged.pattern),
       failures: [...refusals, ...ranged.failures],
-      warnings: commits.flatMap((commit) => rangeWarnings(corrections, commit)),
+      warnings: [
+        ...commits.flatMap((commit) => rangeWarnings(corrections, commit)),
+        ...(ranged.warnings ?? []),
+      ],
     };
   }
+  const identity = identityInput(input, reads, corrections);
   return {
     reads,
     pattern: attestedPattern(reads.pattern),
     failures: [
       ...refusals,
+      ...identity.failures,
       ...patternFailures({
         pattern: reads.pattern,
         changedPaths: reads.changedPaths,
         newFlags: reads.newFlags,
-        ...identityInput(input, reads.message),
+        ...(identity.identity === undefined
+          ? {}
+          : { identity: identity.identity }),
       }),
     ],
-    warnings:
-      reads.correction === undefined
+    warnings: [
+      ...(reads.correction === undefined
         ? []
-        : [correctionWarning(reads.correction, subject(reads.message))],
+        : [correctionWarning(reads.correction, subject(reads.message))]),
+      ...(identity.warning === undefined ? [] : [identity.warning]),
+    ],
   };
 }
 
@@ -86,7 +96,7 @@ function attestedPattern(pattern: string | undefined): string | undefined {
 }
 
 function rangeWarnings(
-  corrections: readonly PatternCorrection[],
+  corrections: readonly Correction[],
   commit: AppCommit,
 ): string[] {
   const correction = correctedPattern(
@@ -122,6 +132,7 @@ export function parsedManifest(
 }
 
 export interface PatternReads {
+  sha: string;
   message: string;
   pattern: string | undefined;
   correction: PatternCorrection | undefined;
@@ -133,16 +144,14 @@ async function patternReads(
   source: AppSource,
   manifest: FlagsManifest | undefined,
   base: FlagsManifest | undefined,
-  corrections: readonly PatternCorrection[],
+  corrections: readonly Correction[],
 ): Promise<PatternReads> {
   const message = await source.headMessage();
   const trailer = safetyTrailer(message);
-  const correction = correctedPattern(
-    corrections,
-    await source.headSha(),
-    trailer,
-  );
+  const sha = await source.headSha();
+  const correction = correctedPattern(corrections, sha, trailer);
   return {
+    sha,
     message,
     pattern: correction?.right ?? trailer,
     correction,
@@ -151,13 +160,30 @@ async function patternReads(
   };
 }
 
+interface IdentityInput {
+  identity: { test: string | undefined } | undefined;
+  failures: string[];
+  warning: string | undefined;
+}
+
 function identityInput(
   input: { identitySource?: boolean | undefined },
-  message: string,
-): Pick<PatternInput, "identity"> {
-  return input.identitySource === true
-    ? { identity: { test: identityTrailer(message) } }
-    : {};
+  reads: PatternReads,
+  corrections: readonly Correction[],
+): IdentityInput {
+  if (input.identitySource !== true) {
+    return { identity: undefined, failures: [], warning: undefined };
+  }
+  const trailer = identityTrailer(reads.message);
+  const lookup = correctedIdentityTest(corrections, reads.sha, trailer);
+  return {
+    identity: { test: lookup.correction?.identityTest ?? trailer },
+    failures: lookup.failures,
+    warning:
+      lookup.correction === undefined
+        ? undefined
+        : correctionWarning(lookup.correction, subject(reads.message)),
+  };
 }
 
 function newFlagNames(

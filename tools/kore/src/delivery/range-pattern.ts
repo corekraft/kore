@@ -1,6 +1,8 @@
 import {
+  correctedIdentityTest,
   correctedPattern,
-  type PatternCorrection,
+  correctionWarning,
+  type Correction,
 } from "./pattern-correction.js";
 import {
   identityTrailer,
@@ -22,27 +24,34 @@ export interface RangeCommit {
 export interface RangePattern {
   failures: string[];
   pattern: string | undefined;
+  warnings?: string[] | undefined;
 }
 
 export function rangePattern(
   commits: RangeCommit[],
   identitySource: boolean,
-  corrections: readonly PatternCorrection[] = [],
+  corrections: readonly Correction[] = [],
 ): RangePattern {
   const failures: string[] = [];
+  const warnings: string[] = [];
   const patterns: string[] = [];
   for (const commit of commits) {
     const trailer = safetyTrailer(commit.message);
     const pattern =
       correctedPattern(corrections, commit.sha, trailer)?.right ?? trailer;
+    const identity = identityInput(commit, identitySource, corrections);
+    failures.push(...identity.failures);
+    if (identity.warning !== undefined) {
+      warnings.push(identity.warning);
+    }
     const found = patternFailures({
       pattern,
       changedPaths: commit.changedPaths,
       newFlags: commit.newFlags,
       owner: THIS_COMMIT,
-      ...(identitySource
-        ? { identity: { test: identityTrailer(commit.message) } }
-        : {}),
+      ...(identity.identity === undefined
+        ? {}
+        : { identity: identity.identity }),
     });
     failures.push(...found.map((failure) => `${name(commit)}: ${failure}`));
     if (found.length === 0 && pattern !== undefined) {
@@ -52,10 +61,38 @@ export function rangePattern(
   return {
     failures,
     pattern: failures.length === 0 ? strongestPattern(patterns) : undefined,
+    ...(warnings.length === 0 ? {} : { warnings }),
   };
 }
 
+function identityInput(
+  commit: RangeCommit,
+  identitySource: boolean,
+  corrections: readonly Correction[],
+): {
+  identity: { test: string | undefined } | undefined;
+  failures: string[];
+  warning: string | undefined;
+} {
+  if (!identitySource) {
+    return { identity: undefined, failures: [], warning: undefined };
+  }
+  const trailer = identityTrailer(commit.message);
+  const lookup = correctedIdentityTest(corrections, commit.sha, trailer);
+  return {
+    identity: { test: lookup.correction?.identityTest ?? trailer },
+    failures: lookup.failures,
+    warning:
+      lookup.correction === undefined
+        ? undefined
+        : correctionWarning(lookup.correction, subject(commit)),
+  };
+}
+
+function subject(commit: RangeCommit): string {
+  return commit.message.trim().split("\n")[0] ?? "";
+}
+
 function name(commit: RangeCommit): string {
-  const subject = commit.message.trim().split("\n")[0] ?? "";
-  return `commit ${commit.sha.slice(0, SHORT_SHA)} (${subject})`;
+  return `commit ${commit.sha.slice(0, SHORT_SHA)} (${subject(commit)})`;
 }
