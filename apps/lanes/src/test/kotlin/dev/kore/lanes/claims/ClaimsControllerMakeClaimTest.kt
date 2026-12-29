@@ -483,7 +483,7 @@ class ClaimsControllerMakeClaimTest {
     }
 
     @Test
-    fun `releases the started sandbox and rethrows when the store fails to open the claim`() {
+    fun `rethrows a store exception without releasing the started sandbox when the store fails to open the claim`() {
         given(storeProvider.getIfUnique()).willReturn(store)
         admit()
         given(store.byRequest("idempotency-key-1")).willReturn(null)
@@ -497,7 +497,7 @@ class ClaimsControllerMakeClaimTest {
         }.isInstanceOf(IllegalStateException::class.java)
             .hasMessage("the claim store failed")
 
-        assertThat(sandboxAsk.released).containsExactly("sbx-1")
+        assertThat(sandboxAsk.released).isEmpty()
     }
 
     @Test
@@ -597,7 +597,7 @@ class ClaimsControllerMakeClaimTest {
     }
 
     @Test
-    fun `passes the refusal code, message and next of the sandbox ask into a 502 body`() {
+    fun `answers 409 with the sandbox-key-conflict code, message and next from the sandbox ask`() {
         given(storeProvider.getIfUnique()).willReturn(store)
         admit()
         given(store.byRequest("idempotency-key-1")).willReturn(null)
@@ -611,7 +611,7 @@ class ClaimsControllerMakeClaimTest {
 
         val response = controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("sandbox-key-conflict")
         assertThat(error.message).isEqualTo("The sandbox of this key has ended.")

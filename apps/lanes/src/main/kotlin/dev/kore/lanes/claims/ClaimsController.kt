@@ -291,7 +291,6 @@ class ClaimsController(
             releaseSandbox(sandbox)
             ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
         } catch (error: RuntimeException) {
-            releaseSandbox(sandbox)
             throw error
         }
     }
@@ -422,7 +421,11 @@ class ClaimsController(
     )
 
     private fun sandboxRefusedStatus(refusal: SandboxAskResult.Refused): HttpStatus =
-        if (refusal.code == "credential-absent") HttpStatus.SERVICE_UNAVAILABLE else HttpStatus.BAD_GATEWAY
+        when (refusal.code) {
+            "credential-absent" -> HttpStatus.SERVICE_UNAVAILABLE
+            "sandbox-key-conflict" -> HttpStatus.CONFLICT
+            else -> HttpStatus.BAD_GATEWAY
+        }
 
     private fun derivedAskKey(request: MakeClaimRequest, role: Role, key: String, caller: String): String {
         val canonical = listOf(
