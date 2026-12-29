@@ -1,5 +1,8 @@
 package dev.kore.grants.api
 
+import dev.kore.grants.caller.CALLER_ATTRIBUTE
+import dev.kore.grants.caller.Caller
+import dev.kore.grants.caller.CallerKind
 import dev.kore.grants.service.GrantRequest
 import dev.kore.grants.service.GrantService
 import dev.kore.grants.service.RequestState
@@ -9,6 +12,7 @@ import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestAttribute
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
@@ -23,6 +27,7 @@ class GrantRequestsController(private val service: GrantService) {
     fun create(
         @RequestHeader("Idempotency-Key") idempotencyKey: String,
         @RequestBody body: GrantRequestInput,
+        @RequestAttribute(CALLER_ATTRIBUTE, required = false) caller: Caller?,
     ): ResponseEntity<GrantRequestView> {
         if (body.scopes.isEmpty()) {
             throw ApiException(
@@ -31,8 +36,30 @@ class GrantRequestsController(private val service: GrantService) {
                 "Send at least one scope in scopes, such as [\"read\"].",
             )
         }
-        val request = service.create(idempotencyKey, body.caller, body.provider, body.component, body.scopes.toSet())
+        val requester = requesterOf(caller, body.caller)
+        val request = service.create(idempotencyKey, requester, body.provider, body.component, body.scopes.toSet())
         return ResponseEntity.status(HttpStatus.CREATED).body(GrantRequestView.of(request))
+    }
+
+    private fun requesterOf(caller: Caller?, named: String): String {
+        if (caller == null) {
+            return named
+        }
+        if (caller.kind == CallerKind.PERSON) {
+            throw ApiException(
+                HttpStatus.FORBIDDEN,
+                "The caller `${caller.id}` is a person, and a person cannot make a grant request. Only a workload makes a request.",
+                "Send the request with a workload token, which holds `kore_suborg`, of the workload that needs the grant.",
+            )
+        }
+        if (named != caller.id) {
+            throw ApiException(
+                HttpStatus.FORBIDDEN,
+                "The caller `$named` in the body is not the caller `${caller.id}` of the token. A request is made for the caller of its token.",
+                "Send caller as `${caller.id}`, the caller named by the token, or send the request with the token of `$named`.",
+            )
+        }
+        return caller.id
     }
 
     @GetMapping("/{id}")

@@ -20,6 +20,13 @@ flagServiceClients:
       credential: device-code
       roles: []
       displayName: Flags CLI
+secretsApiTestClient:
+  enabled: false
+  disabled: false
+  secretStore: ""
+  clients:
+    - name: made-up-secrets-api-client
+    - name: made-up-secrets-api-client-2
 agentClients:
   enabled: false
   clients: []
