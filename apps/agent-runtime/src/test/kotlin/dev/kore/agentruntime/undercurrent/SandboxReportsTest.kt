@@ -181,6 +181,27 @@ class SandboxReportsTest {
     }
 
     @Test
+    fun `a state change during a send goes out right after it without a tick`() {
+        val queued = ArrayDeque<Runnable>()
+        val sent = mutableListOf<SandboxReport>()
+        lateinit var sender: SandboxReports
+        val port = ReportPort { report ->
+            sent += report
+            if (report.state == ReportState.WORKING) {
+                sender.observe(observed(ReportState.ENDED))
+                queued.removeFirst().run()
+            }
+            ReportAnswer.Accepted
+        }
+        sender = SandboxReports(port, FlagSource { _, _ -> flagOn }, clock, Executor { queued += it }, logs)
+        sender.observe(observed(ReportState.WORKING))
+        queued.removeFirst().run()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+
+        assertEquals(listOf(ReportState.WORKING, ReportState.ENDED), sent.map { it.state })
+    }
+
+    @Test
     fun `refuses a lane of more than forty characters, names the sandbox and the field to change, and sends nothing`() {
         val lane = "a".repeat(41)
         reports().observe(observed(ReportState.WORKING, lane = lane))

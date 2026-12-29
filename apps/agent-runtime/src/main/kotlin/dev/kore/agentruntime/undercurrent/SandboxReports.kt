@@ -157,6 +157,11 @@ class SandboxReports(
                 }
             }
         }
+        val again = synchronized(this) {
+            val track = tracks[sandbox] ?: return@synchronized false
+            !track.accepted && !track.failed
+        }
+        if (again) runs.execute { deliver(sandbox) }
     }
 
     private fun answerOf(report: SandboxReport): ReportAnswer? =
