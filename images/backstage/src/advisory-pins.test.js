@@ -23,8 +23,9 @@ const PINNED = [
   },
   {
     name: "tar",
-    fixed: "8.0.2",
-    advisory: "GHSA-25mm-r35j-6hgm, GHSA-7c32-79xj-j3jp",
+    fixed: "8.1.3",
+    advisory:
+      "GHSA-25mm-r35j-6hgm, GHSA-7c32-79xj-j3jp, GHSA-9pfw-68pj-348w",
   },
 ];
 const EXACT = /^\d+\.\d+\.\d+$/;
