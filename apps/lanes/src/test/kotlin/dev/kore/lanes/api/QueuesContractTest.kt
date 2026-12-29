@@ -78,11 +78,11 @@ class QueuesContractTest {
     }
 
     @Test
-    fun `answers 503 when Lanes cannot read the open issues or the labels of the product`() {
+    fun `answers 503 when Lanes cannot read the open leaves or the labels of the product`() {
         assertThat(responseRef("get", "/queues/{product}", "503")).isEqualTo("#/components/schemas/Error")
         val description = dig("paths", "/queues/{product}", "get", "responses", "503", "description").toString()
         assertThat(description)
-            .contains("credential-absent", "github-unavailable", "too-many-blockers", "issue-not-found")
+            .contains("credential-absent", "github-unavailable", "not-enabled", "too-many-blockers", "issue-not-found")
     }
 
     @Test
@@ -144,7 +144,7 @@ class QueuesContractTest {
     }
 
     @Test
-    fun `names the missing labels of each open issue after the leaves`() {
+    fun `names the missing labels of each open leaf after the leaves`() {
         val list = dig("components", "schemas", "Queue", "properties", "missingLabels").asMap()
         assertThat(list["type"]).isEqualTo("array")
         assertThat(list["items"].asMap()["\$ref"]).isEqualTo("#/components/schemas/MissingLabel")

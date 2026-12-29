@@ -22,7 +22,7 @@ class QueueViewTest {
     }
 
     @Test
-    fun `names an open issue with no shape label as missing shape`() {
+    fun `names an open leaf with no shape label as missing shape`() {
         val product = "alpha-missing-shape"
         val github = FakeGitHubPort()
         github.hold(101, labels = listOf("product-$product", "rank:now"))
@@ -33,7 +33,7 @@ class QueueViewTest {
     }
 
     @Test
-    fun `names an open issue with no rank label as missing rank`() {
+    fun `names an open leaf with no rank label as missing rank`() {
         val product = "alpha-missing-rank"
         val github = FakeGitHubPort()
         github.hold(102, labels = listOf("product-$product", "shape:impl"))

@@ -95,6 +95,9 @@ class QueuesController(
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, READ_SCOPE)
         if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        if (!isOn(CLAIMS_FLAG, flags)) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(claimsOffForRead())
+        }
         val stored = board.readQueue(product)
         return when (val result = queueView.read(product)) {
             is GitHubResult.Done ->
@@ -127,6 +130,12 @@ class QueuesController(
         code = "not-enabled",
         message = "Lanes could not read the product labels of the leaves because the flag lanes-claims is off, so it stored no order. Its proof is a live run on kore-nonprod that makes and ends a claim through the API.",
         next = "Turn on the flag lanes-claims. It turns on only after its proof is recorded, through `harness flag activate`. Then send the order again.",
+    )
+
+    private fun claimsOffForRead() = ErrorBody(
+        code = "not-enabled",
+        message = "Lanes could not read the open leaves and labels of the product because the flag lanes-claims is off.",
+        next = "Turn on the flag lanes-claims through `harness flag activate` after its proof is recorded. Then call this route again.",
     )
 
     private fun unreadableLeaf(leaf: Int, code: String) = ErrorBody(

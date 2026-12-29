@@ -114,6 +114,21 @@ class QueuesRouteTest {
     }
 
     @Test
+    fun `answers 503 not-enabled on GET while lanes-claims is off`() {
+        flags.claimsOn = false
+        try {
+            val read = get("/queues/queue-alpha", readToken)
+
+            assertThat(read.statusCode()).isEqualTo(503)
+            assertThat(read.statusCode()).isNotEqualTo(200)
+            assertThat(read.body()).contains("\"code\":\"not-enabled\"")
+            assertThat(read.body()).contains("lanes-claims").contains("harness flag activate")
+        } finally {
+            flags.claimsOn = true
+        }
+    }
+
+    @Test
     fun `refuses a GET with no token with 401 unauthorized`() {
         val refused = get("/queues/queue-alpha", null)
 
@@ -192,17 +207,21 @@ class QueuesRouteTest {
                 """{"leaves":[11],"reason":"new order while off","version":1}""",
                 key = "retry-key-2",
             )
-            val read = get("/queues/$product", readToken)
+            val readWhileOff = get("/queues/$product", readToken)
 
             assertThat(repeat.statusCode()).isEqualTo(200)
             assertThat(repeat.body()).isEqualTo("""{"product":"queue-alpha-retry","leaves":[12,11],"version":1}""")
             assertThat(fresh.statusCode()).isEqualTo(503)
             assertThat(fresh.body()).contains("\"code\":\"not-enabled\"")
             assertThat(store.entries()).hasSize(storedRows)
-            assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-retry","leaves":[12,11],"version":1,"missingLabels":[]}""")
+            assertThat(readWhileOff.statusCode()).isEqualTo(503)
+            assertThat(readWhileOff.body()).contains("\"code\":\"not-enabled\"")
         } finally {
             flags.claimsOn = true
         }
+        val read = get("/queues/$product", readToken)
+        assertThat(read.statusCode()).isEqualTo(200)
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-retry","leaves":[12,11],"version":1,"missingLabels":[]}""")
     }
 
     @Test
