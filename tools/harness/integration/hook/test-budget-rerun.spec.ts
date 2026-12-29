@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { TEST_MS, rerunSlow } from "../../src/hook/test-budget-rerun.js";
 import {
   nodeFileSystem,
@@ -21,6 +21,10 @@ afterAll(() => {
   rmSync(OUTPUT, { force: true });
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 function depsWithShard(shard: string): CliDeps {
   const harness = testHarness({
     env: { ...process.env, KORE_UNIT_SHARD: shard },
@@ -34,6 +38,7 @@ describe("test-budget rerun under KORE_UNIT_SHARD", () => {
   it.each(["1/2", "2/2"])(
     "reads a real rerun time for one file when the shard setting is %s",
     async (shard) => {
+      vi.stubEnv("KORE_UNIT_SHARD", shard);
       const result = await rerunSlow(
         depsWithShard(shard),
         REPO,
