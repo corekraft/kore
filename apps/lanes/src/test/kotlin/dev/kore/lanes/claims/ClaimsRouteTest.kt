@@ -802,6 +802,75 @@ class ClaimsRouteTest {
         assertThat(reused.body()).contains("\"code\":\"request-id-reused\"")
     }
 
+    @Test
+    fun `stores the leaf-already-claimed refusal and replays it after the holding claim ends with no new claim or ask`() {
+        val holder = call(
+            "POST",
+            "/claims",
+            makeClaimToken,
+            createBody(leaf = 25, sandbox = "test-sandbox-25", role = "worker"),
+            "holder-key-25",
+        )
+        assertThat(holder.statusCode()).isEqualTo(201)
+        val holderClaimKey = extractClaimKey(holder.body())
+        val asksAfterHolder = sandboxAsk.asks.size
+        val refusedKey = "refused-key-25"
+        val refusedBody = createBody(leaf = 25, sandbox = "test-sandbox-25", role = "envoy")
+
+        val refused = call("POST", "/claims", makeClaimToken, refusedBody, refusedKey)
+        assertThat(refused.statusCode()).isEqualTo(409)
+        assertThat(refused.body()).contains("\"code\":\"leaf-already-claimed\"")
+        assertThat(sandboxAsk.asks).hasSize(asksAfterHolder)
+
+        val givenBack = call(
+            "POST",
+            "/claims/$holderClaimKey/give-back",
+            makeClaimToken,
+            """{"reason":"Worker is done"}""",
+            "",
+        )
+        assertThat(givenBack.statusCode()).isEqualTo(200)
+
+        val repeat = call("POST", "/claims", makeClaimToken, refusedBody, refusedKey)
+        assertThat(repeat.statusCode()).isEqualTo(409)
+        assertThat(repeat.body()).isEqualTo(refused.body())
+        assertThat(store.list(ClaimFilter(open = true, leaf = 25))).isEmpty()
+        assertThat(sandboxAsk.asks).hasSize(asksAfterHolder)
+    }
+
+    @Test
+    fun `stores the sandbox-held-by-another refusal and replays it after the holder gives the claim back`() {
+        val product = "next-claim-other-holder-product"
+        weights.append(WeightEntry(product, 1, "test"))
+        queueBoard.orderQueue("next-claim-other-holder-order", product, listOf(24), "test", 0)
+        val otherToken = listOf("claims", "next-claim-other-holder").joinToString("-")
+        authorizer.grant(otherToken, "other-holder", setOf("make-claim"))
+        val body = """{"product":"$product","sandbox":"test-sandbox-other-holder"}"""
+
+        val holder = call("POST", "/next-claim", makeClaimToken, body, "next-claim-other-holder-key-a")
+        assertThat(holder.statusCode()).isEqualTo(201)
+        val holderClaimKey = extractClaimKey(holder.body())
+
+        val refused = call("POST", "/next-claim", otherToken, body, "next-claim-other-holder-key-b")
+        assertThat(refused.statusCode()).isEqualTo(409)
+        assertThat(refused.body()).contains("\"code\":\"leaf-already-claimed\"")
+
+        val givenBack = call(
+            "POST",
+            "/claims/$holderClaimKey/give-back",
+            makeClaimToken,
+            """{"reason":"Worker is done"}""",
+            "",
+        )
+        assertThat(givenBack.statusCode()).isEqualTo(200)
+
+        val repeat = call("POST", "/next-claim", otherToken, body, "next-claim-other-holder-key-b")
+        assertThat(repeat.statusCode()).isEqualTo(409)
+        assertThat(repeat.body()).contains("\"code\":\"leaf-already-claimed\"")
+        assertThat(store.list(ClaimFilter(open = true, leaf = 24))).isEmpty()
+        assertThat(store.byLeaf(24)).hasSize(1)
+    }
+
     private fun createBody(leaf: Int, sandbox: String, role: String) =
         """{"leaf":$leaf,"role":"$role"}"""
 

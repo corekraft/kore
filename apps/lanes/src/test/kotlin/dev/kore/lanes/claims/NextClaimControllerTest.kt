@@ -34,6 +34,7 @@ import org.mockito.BDDMockito.given
 import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpStatus
@@ -197,6 +198,14 @@ class NextClaimControllerTest {
                 "Use another sandbox, or ask that holder to give the claim back with " +
                     "`POST /claims/{key}/give-back`.",
             )
+        verify(store).recordLeafAlreadyClaimed(
+            11,
+            "sbx-1",
+            Role.WORKER,
+            "key-other-holder-sandbox",
+            "test-user",
+            "alpha",
+        )
     }
 
     @Test

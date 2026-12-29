@@ -2,6 +2,7 @@ package dev.kore.lanes.claims
 
 import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.probe.FakeAuthorizerSeam
+import dev.kore.lanes.sandboxask.FakeSandboxAskPort
 import dev.kore.lanes.security.FakeAuthorizer
 import java.net.URI
 import java.net.http.HttpClient
@@ -17,7 +18,13 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class, ClaimsFlagOnSeam::class, ClaimsStoreSeam::class, FakeGitHubPortSeam::class)
+@Import(
+    FakeAuthorizerSeam::class,
+    ClaimsFlagOnSeam::class,
+    ClaimsStoreSeam::class,
+    FakeGitHubPortSeam::class,
+    SandboxAskFakeSeam::class,
+)
 class ClaimsRouteStoredRefusalTest {
     @LocalServerPort
     private var port: Int = 0
@@ -31,6 +38,9 @@ class ClaimsRouteStoredRefusalTest {
     @Autowired
     private lateinit var github: FakeGitHubPort
 
+    @Autowired
+    private lateinit var sandboxAsk: FakeSandboxAskPort
+
     private val makeClaimToken = listOf("claims", "make-claim").joinToString("-")
 
     @BeforeEach
@@ -43,19 +53,40 @@ class ClaimsRouteStoredRefusalTest {
     }
 
     @Test
-    fun `replays a stored refusal body and answers 409 request-id-reused when the same key asks for another leaf`() {
+    fun `gets the refusal through POST claims, replays it before and after the holding claim ends, and reuses it for another leaf`() {
+        val holder = call("POST", "/claims", makeClaimToken, createBody(leaf = 31, role = "worker"), "holder-key-31")
+        assertThat(holder.statusCode()).isEqualTo(201)
+        val holderClaimKey = extractClaimKey(holder.body())
+        val asksAfterHolder = sandboxAsk.asks.size
+        val sandboxesAfterHolder = sandboxAsk.sandboxes.size
         val refusedKey = "test-key-refused-31"
-        val refusedBody = createBody(leaf = 31, role = "worker")
-        store.open(31, "sbx-holder", Role.WORKER, "holder-key-31", "caller")
-        store.open(31, "sbx-refused", Role.WORKER, refusedKey, "caller")
+        val refusedBody = createBody(leaf = 31, role = "envoy")
 
         val refused = call("POST", "/claims", makeClaimToken, refusedBody, refusedKey)
         assertThat(refused.statusCode()).isEqualTo(409)
         assertThat(refused.body()).contains("\"code\":\"leaf-already-claimed\"")
+        assertThat(sandboxAsk.asks).hasSize(asksAfterHolder)
+        assertThat(sandboxAsk.sandboxes).hasSize(sandboxesAfterHolder)
 
-        val replayed = call("POST", "/claims", makeClaimToken, refusedBody, refusedKey)
-        assertThat(replayed.statusCode()).isEqualTo(409)
-        assertThat(replayed.body()).isEqualTo(refused.body())
+        val beforeEnd = call("POST", "/claims", makeClaimToken, refusedBody, refusedKey)
+        assertThat(beforeEnd.statusCode()).isEqualTo(409)
+        assertThat(beforeEnd.body()).isEqualTo(refused.body())
+
+        val givenBack = call(
+            "POST",
+            "/claims/$holderClaimKey/give-back",
+            makeClaimToken,
+            """{"reason":"Worker is done"}""",
+            "",
+        )
+        assertThat(givenBack.statusCode()).isEqualTo(200)
+
+        val afterEnd = call("POST", "/claims", makeClaimToken, refusedBody, refusedKey)
+        assertThat(afterEnd.statusCode()).isEqualTo(409)
+        assertThat(afterEnd.body()).isEqualTo(refused.body())
+        assertThat(store.list(ClaimFilter(open = true))).isEmpty()
+        assertThat(sandboxAsk.asks).hasSize(asksAfterHolder)
+        assertThat(sandboxAsk.sandboxes).hasSize(sandboxesAfterHolder)
 
         val otherBody = createBody(leaf = 32, role = "worker")
         val reused = call("POST", "/claims", makeClaimToken, otherBody, refusedKey)

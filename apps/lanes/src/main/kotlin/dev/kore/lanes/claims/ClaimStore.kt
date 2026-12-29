@@ -204,6 +204,33 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         list(ClaimFilter(open = true, leaf = leaf))
             .singleOrNull { it.sandbox == sandbox && it.role == role && it.holder == holder }
 
+    fun recordLeafAlreadyClaimed(
+        leaf: Int,
+        sandbox: String,
+        role: Role,
+        requestId: String,
+        holder: String,
+        product: String? = null,
+    ): ClaimOutcome {
+        requireFlagOn()
+        require(requestId.isNotBlank()) {
+            "The request ID is blank. Send the same request ID on every retry of one open, and a new one for each new open."
+        }
+        require(requestId.length <= MAX_REQUEST_ID_LENGTH) {
+            "The request ID is longer than $MAX_REQUEST_ID_LENGTH characters. Send a shorter request ID for this open."
+        }
+        storedRequest(requestId)?.let { return replay(it, leaf, sandbox, role, product, holder, requestId) }
+        return storeResult(
+            requestId,
+            leaf,
+            sandbox,
+            role,
+            product,
+            holder,
+            ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED),
+        )
+    }
+
     fun storedOutcome(
         requestId: String,
         leaf: Int,

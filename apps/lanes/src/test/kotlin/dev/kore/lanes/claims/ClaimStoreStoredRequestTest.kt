@@ -11,6 +11,26 @@ class ClaimStoreStoredRequestTest {
     private fun storeOn(): ClaimStore = ClaimStore(ClaimsDatabase.migratedJdbc(), flagOn)
 
     @Test
+    fun `stores a leaf-already-claimed refusal for a key and holder, and refuses another holder or another leaf`() {
+        val store = storeOn()
+        val holding = (store.open(11, "sbx-1", Role.WORKER, "req-holder", "holder-a") as ClaimOutcome.Done).claim
+
+        assertThat(store.recordLeafAlreadyClaimed(11, "sbx-1", Role.WORKER, "req-held", "holder-b"))
+            .isEqualTo(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+        assertThat(store.recordLeafAlreadyClaimed(11, "sbx-1", Role.WORKER, "req-held", "holder-b"))
+            .isEqualTo(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+
+        store.end(holding.key, EndReason.GIVEN_BACK)
+
+        assertThat(store.storedOutcome("req-held", 11, Role.WORKER, "holder-b"))
+            .isEqualTo(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+        assertThatThrownBy { store.recordLeafAlreadyClaimed(11, "sbx-1", Role.WORKER, "req-held", "holder-a") }
+            .isInstanceOf(ClaimRequestIdReused::class.java)
+        assertThatThrownBy { store.recordLeafAlreadyClaimed(12, "sbx-1", Role.WORKER, "req-held", "holder-b") }
+            .isInstanceOf(ClaimRequestIdReused::class.java)
+    }
+
+    @Test
     fun `returns the same refusal for a repeat of a refused request after the leaf is free`() {
         val store = storeOn()
         val holder = (store.open(11, "sbx-1", Role.WORKER, "req-holder", "holder") as ClaimOutcome.Done).claim

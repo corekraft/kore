@@ -109,6 +109,18 @@ class NextClaimController(
         val openForSandbox = openClaimRows.firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
         if (openForSandbox != null) {
             if (openForSandbox.holder != caller) {
+                try {
+                    store.recordLeafAlreadyClaimed(
+                        openForSandbox.leaf,
+                        request.sandbox,
+                        Role.WORKER,
+                        key,
+                        caller,
+                        request.product,
+                    )
+                } catch (_: ClaimRequestIdReused) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+                }
                 return ResponseEntity.status(HttpStatus.CONFLICT).body(sandboxHeldByAnother(request.sandbox))
             }
             val opening = try {

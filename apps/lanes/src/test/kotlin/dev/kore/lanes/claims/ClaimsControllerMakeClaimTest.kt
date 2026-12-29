@@ -192,6 +192,7 @@ class ClaimsControllerMakeClaimTest {
         assertThat(error.code).isEqualTo("leaf-already-claimed")
         assertThat(error.next).contains("To try this leaf again after the claim ends, send a new Idempotency-Key")
         assertThat(sandboxAsk.asks).isEmpty()
+        verify(store).recordLeafAlreadyClaimed(11, "sbx-1", Role.WORKER, "idempotency-key-2", "test-user", null)
     }
 
     @Test
@@ -650,6 +651,7 @@ class ClaimsControllerMakeClaimTest {
         assertThat(error.next).contains("To try this leaf again after the claim ends, send a new Idempotency-Key")
         assertThat(response.body.toString()).doesNotContain("c-101").doesNotContain("sbx-1")
         assertThat(sandboxAsk.asks).isEmpty()
+        verify(store).recordLeafAlreadyClaimed(11, "sbx-1", Role.WORKER, "idempotency-key-2", "test-user", null)
     }
 
     @Test

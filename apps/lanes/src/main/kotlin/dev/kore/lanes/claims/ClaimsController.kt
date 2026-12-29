@@ -235,13 +235,19 @@ class ClaimsController(
             return try {
                 when (val outcome = store.open(request.leaf, existingOpenClaim.sandbox, role, key, caller)) {
                     is ClaimOutcome.Done -> ResponseEntity.ok(outcome.claim)
-                    is ClaimOutcome.Refused -> ResponseEntity.status(HttpStatus.CONFLICT).body(leafAlreadyClaimed())
+                    is ClaimOutcome.Refused -> {
+                        recordHeldLeafRefusal(store, request, existingOpenClaim.sandbox, role, key, caller)
+                            ?.let { return it }
+                        ResponseEntity.status(HttpStatus.CONFLICT).body(leafAlreadyClaimed())
+                    }
                 }
             } catch (_: ClaimRequestIdReused) {
                 ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
             }
         }
         if (existingOpenClaims.isNotEmpty()) {
+            val holding = existingOpenClaims.first()
+            recordHeldLeafRefusal(store, request, holding.sandbox, role, key, caller)?.let { return it }
             return ResponseEntity.status(HttpStatus.CONFLICT).body(leafAlreadyClaimed())
         }
 
@@ -294,6 +300,21 @@ class ClaimsController(
             throw error
         }
     }
+
+    private fun recordHeldLeafRefusal(
+        store: ClaimStore,
+        request: MakeClaimRequest,
+        sandbox: String,
+        role: Role,
+        key: String,
+        caller: String,
+    ): ResponseEntity<*>? =
+        try {
+            store.recordLeafAlreadyClaimed(request.leaf, sandbox, role, key, caller)
+            null
+        } catch (_: ClaimRequestIdReused) {
+            ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        }
 
     private fun releaseSandbox(sandboxId: String) {
         val result = sandboxAsk.release(sandboxId)
