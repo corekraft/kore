@@ -98,6 +98,9 @@ class QueuesController(
         if (!isOn(CLAIMS_FLAG, flags)) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(claimsOffForRead())
         }
+        if (!SLUG.matches(product)) {
+            return ResponseEntity.badRequest().body(badProduct(product))
+        }
         val stored = board.readQueue(product)
         return when (val result = queueView.read(product, orderedLeaves = stored.leaves)) {
             is GitHubResult.Done ->
@@ -137,6 +140,12 @@ class QueuesController(
         code = "not-enabled",
         message = "Lanes could not read the open leaves and labels of the product because the flag lanes-claims is off.",
         next = "Turn on the flag lanes-claims through `harness flag activate` after its proof is recorded. Then call this route again.",
+    )
+
+    private fun badProduct(product: String) = ErrorBody(
+        code = "bad-request",
+        message = "The product `$product` is not a slug. A slug holds lower-case letters, digits and hyphens, such as alpha.",
+        next = "Send the product as a slug of lower-case letters, digits and hyphens, for example `/queues/alpha`.",
     )
 
     private fun unreadableLeaf(leaf: Int, code: String) = ErrorBody(
@@ -194,6 +203,7 @@ class QueuesController(
         const val CLAIMS_FLAG = "lanes-claims"
         const val ORDER_QUEUE_SCOPE = "order-queue"
         const val READ_SCOPE = "read"
+        private val SLUG = Regex("[a-z0-9]+(-[a-z0-9]+)*")
     }
 }
 

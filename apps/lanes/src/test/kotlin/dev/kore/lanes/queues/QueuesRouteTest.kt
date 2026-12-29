@@ -104,20 +104,18 @@ class QueuesRouteTest {
     }
 
     @Test
-    fun `GET uses the leaves and version of the stored queue when a new order commits during the read`() {
+    fun `GET uses the leaves and version of the stored queue without reading the order again`() {
         val storedStore = InMemoryQueueStore()
         val storedBoard = QueueBoard(storedStore, LeafProducts { LeafProduct.NoLabel })
         storedBoard.orderQueue("key-first", "alpha-race", listOf(12, 11), "first", 0)
-        val racingOrder = object : QueueOrder {
-            override fun orderedLeaves(product: String): List<Int> {
-                storedBoard.orderQueue("key-second", product, listOf(11, 12), "second", 1)
-                return storedBoard.readQueue(product).leaves
-            }
+        val orderThatFailsWhenRead = object : QueueOrder {
+            override fun orderedLeaves(product: String): List<Int> =
+                error("GET must use the leaves of the stored queue, not read the order again")
         }
         val reader = FakeAuthorizer().apply { grant("race-token", "racer", setOf("read")) }
         val controller = QueuesController(
             board = storedBoard,
-            queueView = QueueView(racingOrder, FakeGitHubPort()),
+            queueView = QueueView(orderThatFailsWhenRead, FakeGitHubPort()),
             envoys = EnvoyOf(emptyMap()),
             gate = BearerGate(reader),
             flags = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" },
@@ -127,6 +125,17 @@ class QueuesRouteTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isEqualTo(QueueReadResponse("alpha-race", listOf(12, 11), 1, emptyList()))
+    }
+
+    @Test
+    fun `answers 400 bad-request for a product that is not a slug and reads nothing from GitHub`() {
+        github.hold(41, labels = listOf("product-a b", "shape:impl", "rank:now"))
+
+        val response = get("/queues/a%20b", readToken)
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"", "slug")
+        assertThat(github.calls).isEmpty()
     }
 
     @Test

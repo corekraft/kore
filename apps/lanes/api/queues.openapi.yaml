@@ -25,6 +25,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/QueueRead'
+        '400':
+          description: The product is not a slug of lower-case letters, digits and hyphens. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           description: The caller sent no valid token. The server returns the code unauthorized.
           content:
