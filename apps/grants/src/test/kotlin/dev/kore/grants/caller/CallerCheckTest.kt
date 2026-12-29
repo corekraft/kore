@@ -122,6 +122,8 @@ class CallerCheckTest {
 
         assertEquals(HttpStatus.UNAUTHORIZED, refusal.status)
         assertTrue(refusal.message.contains("sub"), refusal.message)
+        assertTrue(refusal.fix.contains("the person"), refusal.fix)
+        assertFalse(refusal.fix.contains("client"), refusal.fix)
     }
 
     @Test

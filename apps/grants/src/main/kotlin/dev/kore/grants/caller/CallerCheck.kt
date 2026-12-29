@@ -76,7 +76,10 @@ class CallerCheck(
             )
         }
         val subject = jwt.text("sub")
-            ?: throw missing("sub", "who the person is")
+            ?: throw unauthorized(
+                "The token of the person has no claim `sub`, so Grants cannot tell who the person is.",
+                "Send the token of the person, which carries the claim `sub`.",
+            )
         return Caller(id = subject, kind = CallerKind.PERSON, suborg = null)
     }
 
