@@ -29,6 +29,24 @@ function rulesOf(policy: string): Rule[] {
   }));
 }
 
+function policyTextWithoutComments(policy: string): string {
+  return policy
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#"))
+    .join("\n")
+    .trim();
+}
+
+const tokenPolicyText = [
+  'path "auth/token/lookup-self" {',
+  '  capabilities = ["read"]',
+  "}",
+  "",
+  'path "auth/token/revoke-self" {',
+  '  capabilities = ["update"]',
+  "}",
+].join("\n");
+
 function resourceBlock(source: string, header: string): string {
   const start = source.indexOf(header);
   if (start === -1) {
@@ -37,18 +55,37 @@ function resourceBlock(source: string, header: string): string {
   return source.slice(start, source.indexOf("\n}\n", start));
 }
 
-test("the sign-in test job policy reads and writes the password and deletes its metadata, plus the token self rights", async () => {
-  assert.deepEqual(rulesOf(await read(`${stack}/signin-test-job-policy.hcl`)), [
-    { path: secretPath, capabilities: ["create", "update", "read"] },
-    { path: secretMetadata, capabilities: ["delete"] },
-    ...tokenRules,
-  ]);
+test("the sign-in test job policy is exactly the password read and write, the metadata delete and the token self rights", async () => {
+  assert.equal(
+    policyTextWithoutComments(
+      await read(`${stack}/signin-test-job-policy.hcl`),
+    ),
+    [
+      `path "${secretPath}" {`,
+      '  capabilities = ["create", "update", "read"]',
+      "}",
+      "",
+      `path "${secretMetadata}" {`,
+      '  capabilities = ["delete"]',
+      "}",
+      "",
+      tokenPolicyText,
+    ].join("\n"),
+  );
 });
 
-test("the sign-in test sweeper policy deletes the password metadata and nothing else, plus the token self rights", async () => {
-  assert.deepEqual(
-    rulesOf(await read(`${stack}/signin-test-sweeper-policy.hcl`)),
-    [{ path: secretMetadata, capabilities: ["delete"] }, ...tokenRules],
+test("the sign-in test sweeper policy is exactly the metadata delete and the token self rights", async () => {
+  assert.equal(
+    policyTextWithoutComments(
+      await read(`${stack}/signin-test-sweeper-policy.hcl`),
+    ),
+    [
+      `path "${secretMetadata}" {`,
+      '  capabilities = ["delete"]',
+      "}",
+      "",
+      tokenPolicyText,
+    ].join("\n"),
   );
 });
 
