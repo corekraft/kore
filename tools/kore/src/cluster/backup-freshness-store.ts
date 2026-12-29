@@ -16,7 +16,11 @@ export interface FreshnessStoreOptions {
 }
 
 export interface FreshnessStore {
-  put: (key: string, value: string) => Promise<void>;
+  put: (
+    key: string,
+    value: string,
+    replaceWhen?: (stored: string) => boolean,
+  ) => Promise<void>;
 }
 
 interface ConfigMapObject {
@@ -42,12 +46,29 @@ function refused(
   return new Error(`${prefix} ${remedy}`);
 }
 
+function mayReplace(
+  options: FreshnessStoreOptions,
+  key: string,
+  stored: string,
+  replaceWhen: (stored: string) => boolean,
+): boolean {
+  const { namespace, configMap } = options;
+  try {
+    return replaceWhen(stored);
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `the stored freshness record for ${key} in ConfigMap ${configMap} in ${namespace} could not be compared with the new record, because it is not readable (${cause}). Remove the key ${key} from ConfigMap ${configMap} in ${namespace}, then run the backup again so it writes its record`,
+    );
+  }
+}
+
 export function freshnessStore(options: FreshnessStoreOptions): FreshnessStore {
   const { namespace, configMap, request } = options;
   const collection = `/api/v1/namespaces/${namespace}/configmaps`;
   const path = `${collection}/${configMap}`;
   return {
-    async put(key, value) {
+    async put(key, value, replaceWhen) {
       const current = await request("GET", path);
       if (current.status === 404) {
         const created = await request("POST", collection, {
@@ -65,6 +86,14 @@ export function freshnessStore(options: FreshnessStoreOptions): FreshnessStore {
         throw refused("reading", options, current);
       }
       const existing = JSON.parse(current.body) as ConfigMapObject;
+      const stored = existing.data?.[key];
+      if (
+        replaceWhen !== undefined &&
+        stored !== undefined &&
+        !mayReplace(options, key, stored, replaceWhen)
+      ) {
+        return;
+      }
       const updated = await request("PUT", path, {
         ...existing,
         data: { ...existing.data, [key]: value },
