@@ -13,12 +13,14 @@ owns the `secret/` KV v2 mount and the Kubernetes auth method. Read
 
 ## The target guard
 
-- The stack applies only to the OpenBao that reports the cluster name
-  `kore-nonprod`. The commit of `main.tf` holds that name. The stack reads the
-  name at `sys/config/state/sanitized` through the vault provider's own client.
-  The writes use the same client, so the name read is the name of the target
-  that the writes reach. The stack refuses any other name, and it refuses a
-  target that reports no name.
+- The run names its cluster with `expected_cluster_name`. It has no default,
+  and it takes `kore-local` for the local cluster or `kore-nonprod` for the
+  nonprod cluster, and no other value. The stack applies only to the OpenBao
+  that reports that name. The stack reads the name at
+  `sys/config/state/sanitized` through the vault provider's own client. The
+  writes use the same client, so the name read is the name of the target that
+  the writes reach. The stack refuses any other name, and it refuses a target
+  that reports no name.
 - The name read runs at apply, not at plan. A gate resource replaces on every
   plan (`triggers_replace = uuid()`), so its id is unknown at plan, and the read
   depends on the gate. A saved plan that names one target cannot apply to
@@ -32,9 +34,9 @@ owns the `secret/` KV v2 mount and the Kubernetes auth method. Read
 - The policy and the role carry `prevent_destroy`. A `tofu destroy` refuses
   both resources. Revoke goes through apply, as described below.
 - Prod has no approval for this role. The refusal message says what to set.
-- Only the nonprod server config sets the name `kore-nonprod`. Git sets it on no
-  other OpenBao. Until the owner of that config merges it, the stack refuses every
-  target, and it refuses the real kore-nonprod too.
+- For `kore-nonprod`, only the nonprod server config sets the name. Git sets it on
+  no other OpenBao. Until the owner of that config merges it, a run that names
+  `kore-nonprod` refuses every target, and it refuses the real kore-nonprod too.
 - The owner of the nonprod server config merges it before the first start of the
   nonprod OpenBao. An OpenBao that started earlier can keep its old name, so setting the
   name later does not help. The wiring of that config is issue
@@ -87,8 +89,12 @@ owns the `secret/` KV v2 mount and the Kubernetes auth method. Read
   namespace `kore-credential-provider`, with the audience `openbao`. Its tokens
   live 60 seconds, work for one use and carry no default policy.
 - **The names.** `main.tf` fixes the names. The policy and the role are
-  `kore-credential-provider`. The auth method is `kubernetes`. The stack has two
-  variables, `vault_address` and `suborgs`, and no other input sets a name.
+  `kore-credential-provider`. The auth method is `kubernetes`. The stack has three
+  variables, `vault_address`, `expected_cluster_name` and `suborgs`, and no other
+  input sets a name.
+- **The snapshot policy and role.** This stack makes none of them. The
+  `openbao-vault` stack makes the snapshot policy and role in every run, and the
+  flag `openbao-snapshots` does not gate them.
 
 OpenTofu owns the policy and the role. The stack holds no credential. The
 operator token that applies it is short-lived, and it is never stored in this
