@@ -13,6 +13,7 @@ import {
   helmTemplateArgs,
   withAbsoluteChart,
 } from "./helm.js";
+import { helmValuesInput } from "./helm-values-input.js";
 
 type Json = Record<string, unknown>;
 
@@ -173,6 +174,7 @@ export function helmRenderer(
   runner: Runner,
 ): RenderComponent {
   return async (component) => {
+    const input = helmValuesInput(repository, component);
     const rendered = await runner.run(
       "helm",
       withAbsoluteChart(
@@ -184,6 +186,7 @@ export function helmRenderer(
         capture: true,
         cwd: repository.root,
         ...envOption(helmEnv(repository, component)),
+        ...(input === undefined ? {} : { input }),
       },
     );
     const converted = await runner.run("yq", ["-o=json", "-I=0", "."], {

@@ -129,18 +129,13 @@ function chartDeliveryArgs(
     ...(delivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),
-    ...(delivery.releaseValues === undefined
-      ? []
-      : [
-          "--set-json",
-          `releaseValues=${JSON.stringify(delivery.releaseValues)}`,
-        ]),
     ...(delivery.releaseOrder === undefined
       ? []
       : [
           "--set-json",
           `releaseOrder=${JSON.stringify(delivery.releaseOrder)}`,
         ]),
+    ...(delivery.releaseValues === undefined ? [] : ["--values", "-"]),
   ];
 }
 
@@ -258,6 +253,10 @@ export function helmTemplateArgs(
   stdinValues = false,
   options?: { chartCache?: string | undefined },
 ): string[] {
+  const releaseValues =
+    component.name === "kore-config-delivery"
+      ? repository.chartDelivery?.releaseValues
+      : undefined;
   return [
     "template",
     component.name,
@@ -271,7 +270,7 @@ export function helmTemplateArgs(
     "--namespace",
     component.namespace,
     "--include-crds",
-    ...(stdinValues ? ["--values", "-"] : []),
+    ...(stdinValues && releaseValues === undefined ? ["--values", "-"] : []),
     ...chartSelectionArgs(repository, component, options),
   ];
 }

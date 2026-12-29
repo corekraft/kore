@@ -1,6 +1,7 @@
 variables {
-  vault_address      = "http://127.0.0.1:18630"
-  kubernetes_ca_cert = "example-ca-certificate"
+  vault_address         = "http://127.0.0.1:18630"
+  expected_cluster_name = "kore-nonprod"
+  kubernetes_ca_cert    = "example-ca-certificate"
 }
 
 run "policy_gives_each_caller_read_below_its_own_namespace" {
