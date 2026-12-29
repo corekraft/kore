@@ -1,13 +1,68 @@
 package dev.kore.lanes.lane_records
 
 import dev.kore.lanes.flags.FlagSource
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Method
+import java.lang.reflect.Proxy
+import java.sql.Connection
+import java.sql.SQLException
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.sql.DataSource
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.springframework.dao.DataAccessException
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.datasource.DriverManagerDataSource
 
 class LaneRecordStoreTest {
     private val flagOn: FlagSource = { true }
 
     private fun storeOn(): LaneRecordStore = LaneRecordStore(LaneRecordsDatabase.migratedJdbc(), flagOn)
+
+    private fun failingFirstRequestInsertJdbc(armed: AtomicBoolean): JdbcTemplate {
+        val database = LaneRecordsDatabase.migratedDatabase()
+        val base = DriverManagerDataSource(database.url, database.username, database.password)
+        val failed = AtomicBoolean(false)
+        val dataSource = Proxy.newProxyInstance(
+            DataSource::class.java.classLoader,
+            arrayOf(DataSource::class.java),
+        ) { _, method, args ->
+            when (method.name) {
+                "getConnection" -> {
+                    val connection = if (args.isNullOrEmpty()) {
+                        base.connection
+                    } else {
+                        base.getConnection(args[0] as String, args[1] as String)
+                    }
+                    proxyConnection(connection, armed, failed)
+                }
+                else -> invokeTarget(base, method, args)
+            }
+        } as DataSource
+        return JdbcTemplate(dataSource)
+    }
+
+    private fun proxyConnection(connection: Connection, armed: AtomicBoolean, failed: AtomicBoolean): Connection =
+        Proxy.newProxyInstance(
+            Connection::class.java.classLoader,
+            arrayOf(Connection::class.java),
+        ) { _, method, args ->
+            val sql = if (method.name == "prepareStatement" && !args.isNullOrEmpty()) args[0] as? String else null
+            if (sql != null && sql.contains("lane_record_requests") && sql.contains("INSERT") &&
+                armed.get() && failed.compareAndSet(false, true)
+            ) {
+                throw SQLException("The test stops the request insert after the record upsert.")
+            }
+            invokeTarget(connection, method, args)
+        } as Connection
+
+    private fun invokeTarget(target: Any, method: Method, args: Array<out Any?>?): Any? =
+        try {
+            method.invoke(target, *(args ?: emptyArray<Any?>()))
+        } catch (failure: InvocationTargetException) {
+            throw failure.targetException
+        }
 
     @Test
     fun `stores and reads a brief for a product`() {
@@ -71,6 +126,42 @@ class LaneRecordStoreTest {
         val record = store.read(product)
 
         assertThat(record?.brief).isEqualTo("second brief")
+    }
+
+    @Test
+    fun `rolls back the record upsert when the request insert stops and writes one change on the rerun`() {
+        val armed = AtomicBoolean(false)
+        val jdbc = failingFirstRequestInsertJdbc(armed)
+        val store = LaneRecordStore(jdbc, flagOn)
+        val product = "interrupted-write"
+        val key = "key-interrupted"
+
+        store.setBrief(product, "existing brief", 0, "key-existing")
+        armed.set(true)
+
+        assertThatThrownBy { store.update(product, "new brief", null, 1, key) }
+            .isInstanceOf(DataAccessException::class.java)
+            .hasCauseInstanceOf(SQLException::class.java)
+
+        val afterStop = store.read(product)
+        assertThat(afterStop?.brief).isEqualTo("existing brief")
+        assertThat(afterStop?.version).isEqualTo(1)
+
+        val rerun = store.update(product, "new brief", null, 1, key)
+        val record = store.read(product)
+        val storedChanges = jdbc.queryForObject(
+            "SELECT count(*) FROM lane_record_requests WHERE request_id = ?",
+            Long::class.java,
+            key,
+        )
+
+        assertThat(rerun).isInstanceOf(LaneRecordOutcome.Updated::class.java)
+        val updated = rerun as LaneRecordOutcome.Updated
+        assertThat(updated.record?.brief).isEqualTo("new brief")
+        assertThat(updated.record?.version).isEqualTo(2)
+        assertThat(record?.brief).isEqualTo("new brief")
+        assertThat(record?.version).isEqualTo(2)
+        assertThat(storedChanges).isEqualTo(1L)
     }
 
     @Test

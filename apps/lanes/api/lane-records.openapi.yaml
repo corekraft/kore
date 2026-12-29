@@ -136,7 +136,7 @@ components:
         clientCredentials:
           tokenUrl: /oauth2/token
           scopes:
-            read: Read the claims, weights, queues, requests and lane records.
+            read: Read the claims, weights, queues and requests.
             set-weight: Set the weight of a product.
             order-queue: Order the queue of a product.
             write-request-state: Move a request to its next state.
