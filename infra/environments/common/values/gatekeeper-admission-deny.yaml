@@ -24,7 +24,6 @@
           "kore-external-dns",
           "kore-image-check",
           "kore-registry",
-          "kore-signin-test",
           "kore-system",
           "kube-node-lease",
           "kube-public",

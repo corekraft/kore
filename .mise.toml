@@ -601,7 +601,7 @@ run = "bash infra/hosts/vps/test/seaweedfs-write-identity.sh"
 
 [tasks.test-integration-application-admission-deny]
 description = "Run the integration spec of the application-admission-deny flag alone: the flag applies to every overlay and is off in each, the Gatekeeper webhook reads the deny values only while the flag is on, and those values fail closed and exempt every platform namespace. No cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/application-admission-deny-flag.spec.ts"
+run = "npm --prefix tools/kore run test:integration -- integration/config/application-admission-deny-flag.spec.ts integration/config/application-admission-deny-rules.spec.ts"
 
 [tasks.test-integration-vps-seaweedfs]
 description = "Run the integration spec of the SeaweedFS interim backup target alone: its pin, its bridge-only listener, the interim kind and the flag gate. No host and no Incus"
@@ -754,6 +754,10 @@ run = "mise install trufflehog && mise exec -- npm --prefix tools/kore run test:
 [tasks.test-integration-scanner-options]
 description = "Run the scanner spec alone: the pinned TruffleHog runs each secret scan's options on a scratch folder, a scratch repository and the publish text, and a local listener records that no scan sends a verification request to the control detector's endpoint. The npm script sets KORE_CHECK_SCANNER_OPTIONS=1, so a missing scanner fails. Runs in the scan job of check.yml after npm ci"
 run = "npm --prefix tools/kore run test:scanner-options"
+
+[tasks.test-integration-lanes-images-contract]
+description = "Check that every image apps/lanes lists in images.json is named frontend or bff, the components the app image lock knows"
+run = "npm --prefix tools/kore run test:integration -- integration/images/lanes-images-contract.spec.ts"
 
 [tasks.test-integration-harness]
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"

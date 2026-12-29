@@ -189,6 +189,10 @@
             "message": "import from the queue barrel (queue/index.js), not one of its files"
           },
           {
+            "group": ["**/quick-checks/**", "!**/quick-checks/index.js"],
+            "message": "import from the quick-checks barrel (quick-checks/index.js), not one of its files"
+          },
+          {
             "group": ["**/retro/**", "!**/retro/index.js"],
             "message": "import from the retro barrel (retro/index.js), not one of its files"
           },
@@ -396,6 +400,10 @@
               {
                 "group": ["**/queue/**", "!**/queue/index.js"],
                 "message": "import from the queue barrel (queue/index.js), not one of its files"
+              },
+              {
+                "group": ["**/quick-checks/**", "!**/quick-checks/index.js"],
+                "message": "import from the quick-checks barrel (quick-checks/index.js), not one of its files"
               },
               {
                 "group": ["**/retro/**", "!**/retro/index.js"],

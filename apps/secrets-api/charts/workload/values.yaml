@@ -6,6 +6,9 @@ image:
 
 flag: "off"
 
+madeUpValues: "off"
+environment: ""
+
 openBao:
   address: ""
 
