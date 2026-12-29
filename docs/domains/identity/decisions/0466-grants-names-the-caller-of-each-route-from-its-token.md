@@ -33,6 +33,10 @@ Choice 2 and choice 3. A realm token names its client and, for a workload, its s
 
 Choice 5. The routes change their answers only when the owner turns the check on, so a deployment that has not set the flag keeps its routes as they are.
 
+Grants refuses to start when `grants.worker-identity.enabled` or `grants.expiry.enabled` is true while `grants.caller-check.enabled` is false. Each of those two flags turns on a path that changes grant records for the callers of Grants: the worker identity routes, and the expiry job that expires due requests. A path that changes a record needs the caller known from its token, so Grants refuses to start rather than run it with the check off. The refusal names the flag to set.
+
+The start conditions and the token settings of [A worker identity is a Grants record that ends with its sandbox](./0333-a-worker-identity-is-a-grants-record-that-ends-with-its-sandbox.md) change with this record. That record gave the worker identity its own token settings, `grants.worker-identity.caller-tokens`, which no longer exist. The worker identity routes now check the token of each call with the check of the other routes and its settings, `grants.caller-tokens`. The worker identity flag starts only with the check on, for the same reason. Reason: one token check with one set of settings keeps the refusals and the answers of every route the same, and a wrong setting shows at start, not at the first call.
+
 ## Consequences
 
 - The token settings are `grants.caller-tokens.issuer`, `grants.caller-tokens.jwk-set-uri` and `grants.caller-tokens.person-clients`. They replaced `grants.worker-identity.caller-tokens`, which no longer exists.
