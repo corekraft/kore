@@ -175,7 +175,7 @@ paths:
         '404':
           description: The flag lanes-weights is off, so the route is not served.
         '409':
-          description: It is not this product's turn, another claim holds the leaf, the chosen leaf no longer has the label product-<product> after the server selected it and before a new grant, or the Idempotency-Key was already used for a different request. The code is not-your-turn with the field nextProduct (null when the product has no weight above zero or no eligible unclaimed leaf) and waitFor slot-free, the code leaf-already-claimed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves, the code leaf-product-changed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips leaves without the label of the product, or the code request-id-reused with a next step to send a new Idempotency-Key for a different product or sandbox.
+          description: It is not this product's turn, another claim holds the leaf, the chosen leaf no longer has the label product-<product> after the server selected it and before a new grant, or the Idempotency-Key was already used for a different request. The code is not-your-turn with the field nextProduct (null when the product has no weight above zero, has no eligible unclaimed leaf, or has no queued leaf with the label product-<product>, with a next step to set that label on the queued leaf) and waitFor slot-free, the code leaf-already-claimed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves, the code leaf-product-changed with a next step to call POST /next-claim again with a new Idempotency-Key, which skips leaves without the label of the product, or the code request-id-reused with a next step to send a new Idempotency-Key for a different product or sandbox.
           content:
             application/json:
               schema:
@@ -464,7 +464,7 @@ components:
               type:
                 - string
                 - 'null'
-              description: The slug of the product whose turn it is. Null when the product has no weight above zero or no eligible unclaimed leaf.
+              description: The slug of the product whose turn it is. Null when the product has no weight above zero, has no eligible unclaimed leaf, or has no queued leaf with the label product-<product>.
             waitFor:
               type: string
               enum:

@@ -263,12 +263,13 @@ class NextClaimController(
         code = "not-your-turn",
         message =
             if (nextProduct == null) "No product can take a free slot now, so `$product` does not get the next claim. " +
-                "`$product` has no weight above zero, or it has no eligible unclaimed leaf."
+                "`$product` has no weight above zero, has no eligible unclaimed leaf, or has no queued leaf with the label `product-$product`."
             else "It is not the turn of `$product`. The next product is `$nextProduct`.",
         next =
             if (nextProduct == null) "Option 1: set a weight above zero with `PUT /weights/{product}`. " +
                 "Option 2: make a leaf of the product eligible. " +
-                "Option 3: wait for the event `slot-free`. Then call POST /next-claim again."
+                "Option 3: set the label `product-$product` on the queued leaf. " +
+                "Option 4: wait for the event `slot-free`. Then call POST /next-claim again."
             else "Call POST /next-claim for product `$nextProduct`, or wait for the event `slot-free`.",
         nextProduct = nextProduct,
         waitFor = "slot-free",

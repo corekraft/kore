@@ -738,6 +738,8 @@ class NextClaimControllerTest {
         val error = last.body as NotYourTurnBody
         assertThat(error.code).isEqualTo("not-your-turn")
         assertThat(error.nextProduct).isNull()
+        assertThat(error.message).contains("product-lanes")
+        assertThat(error.next).contains("set the label `product-lanes` on the queued leaf")
         assertThat(realStore.list(ClaimFilter(open = true)).map { it.leaf }).containsExactlyInAnyOrder(9516, 9517)
     }
 
