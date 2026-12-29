@@ -1742,6 +1742,11 @@
       "home": "identity",
       "why": "Sets which stored values the credential provider gives out, which the identity domain owns.",
     },
+  "0473":
+    {
+      "home": "images",
+      "why": "Decides the recorded Identity-test correction that the publish evaluation applies to one commit's missing test line.",
+    },
   "0475":
     {
       "home": "identity",

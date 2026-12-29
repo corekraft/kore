@@ -104,6 +104,9 @@ class NextClaimController(
         if (storedOutcome != null) {
             return answerStoredOutcome(storedOutcome)
         }
+        if (store.byRequest(key) != null) {
+            return answerStoredAfterReuse(store, key, request.product, request.sandbox, caller)
+        }
 
         val openClaimRows = store.list(ClaimFilter(open = true))
         val openForSandbox = openClaimRows.firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
@@ -171,6 +174,15 @@ class NextClaimController(
 
         val leaf = leafByProduct[request.product]
             ?: return ResponseEntity.status(HttpStatus.CONFLICT).body(notYourTurn(request.product, null))
+        val existingClaimForKey = store.byRequest(key)
+        if (existingClaimForKey != null &&
+            (existingClaimForKey.leaf != leaf ||
+                existingClaimForKey.sandbox != request.sandbox ||
+                existingClaimForKey.role != Role.WORKER)
+        ) {
+            return answerStoredAfterReuse(store, key, request.product, request.sandbox, caller)
+        }
+        productLabelRefusal(leaf, request.product)?.let { return it }
         val opening = try {
             openClaimLocked(store, leaf, request.sandbox, Role.WORKER, key, caller, request.product)
         } catch (_: ClaimRequestIdReused) {
@@ -214,12 +226,28 @@ class NextClaimController(
         for (leaf in candidates) {
             if (leaf in claimedLeaves) continue
             when (val result = eligibility(leaf, port)) {
-                is GitHubResult.Done -> if (result.value == "eligible") return FirstLeaf.Found(leaf)
+                is GitHubResult.Done -> if (result.value == "eligible") {
+                    when (val issue = port.issue(leaf)) {
+                        is GitHubResult.Refused -> return FirstLeaf.Refused(issue)
+                        is GitHubResult.Done ->
+                            if (issue.value.labels.contains("product-$product")) return FirstLeaf.Found(leaf)
+                    }
+                }
                 is GitHubResult.Refused -> return FirstLeaf.Refused(result)
             }
         }
         return FirstLeaf.Found(null)
     }
+
+    private fun productLabelRefusal(leaf: Int, product: String): ResponseEntity<*>? =
+        when (val result = port.issue(leaf)) {
+            is GitHubResult.Refused ->
+                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(githubRefusalBody(result, leafNext = ::missingLeafNextStep))
+            is GitHubResult.Done ->
+                if (result.value.labels.contains("product-$product")) null
+                else ResponseEntity.status(HttpStatus.CONFLICT).body(leafProductChanged(leaf, product))
+        }
 
     private fun parseRequest(body: String?): NextClaimRequest {
         if (body == null) throw NextClaimRefused(badRequestBody("Body is missing"))
@@ -287,12 +315,13 @@ class NextClaimController(
         code = "not-your-turn",
         message =
             if (nextProduct == null) "No product can take a free slot now, so `$product` does not get the next claim. " +
-                "`$product` has no weight above zero, or it has no eligible unclaimed leaf."
+                "`$product` has no weight above zero, has no eligible unclaimed leaf, or has no queued leaf with the label `product-$product`."
             else "It is not the turn of `$product`. The next product is `$nextProduct`.",
         next =
             if (nextProduct == null) "Option 1: set a weight above zero with `PUT /weights/{product}`. " +
                 "Option 2: make a leaf of the product eligible. " +
-                "Option 3: wait for the event `slot-free`. Then call POST /next-claim again."
+                "Option 3: set the label `product-$product` on the queued leaf. " +
+                "Option 4: wait for the event `slot-free`. Then call POST /next-claim again."
             else "Call POST /next-claim for product `$nextProduct`, or wait for the event `slot-free`.",
         nextProduct = nextProduct,
         waitFor = "slot-free",
@@ -320,6 +349,12 @@ class NextClaimController(
         code = "request-id-reused",
         message = "This Idempotency-Key was already used for a different request",
         next = "Send a new Idempotency-Key for a different product or sandbox.",
+    )
+
+    private fun leafProductChanged(leaf: Int, product: String) = ErrorBody(
+        code = "leaf-product-changed",
+        message = "Leaf $leaf no longer has the label product-$product",
+        next = "Call POST /next-claim again with a new Idempotency-Key. Lanes skips leaves without the label of the product.",
     )
 
     private fun nextClaimLeafAlreadyClaimed() = ErrorBody(

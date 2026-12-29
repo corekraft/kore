@@ -722,6 +722,7 @@ class ClaimsRouteTest {
 
     @Test
     fun `a repeat of the next-claim key after give-back answers 200 with the first claim and opens no new claim`() {
+        github.hold(1, labels = listOf("ready-for-agent", "product-next-claim-product"))
         weights.append(WeightEntry("next-claim-product", 1, "test"))
         queueBoard.orderQueue("next-claim-queue-order", "next-claim-product", listOf(1), "test", 0)
         val body = """{"product":"next-claim-product","sandbox":"test-sandbox-next-claim"}"""
@@ -751,6 +752,7 @@ class ClaimsRouteTest {
 
     @Test
     fun `a new next-claim key for an open claim stores that claim, and a repeat after give-back returns the first claim`() {
+        github.hold(1, labels = listOf("ready-for-agent", "product-next-claim-open-product"))
         weights.append(WeightEntry("next-claim-open-product", 1, "test"))
         queueBoard.orderQueue("next-claim-open-order", "next-claim-open-product", listOf(1), "test", 0)
         val body = """{"product":"next-claim-open-product","sandbox":"test-sandbox-next-claim-open"}"""
@@ -785,6 +787,8 @@ class ClaimsRouteTest {
 
     @Test
     fun `answers 409 request-id-reused when a next-claim key is used for another product`() {
+        github.hold(1, labels = listOf("ready-for-agent", "product-next-claim-alpha"))
+        github.hold(2, labels = listOf("ready-for-agent", "product-next-claim-beta"))
         weights.append(WeightEntry("next-claim-alpha", 2, "test"))
         weights.append(WeightEntry("next-claim-beta", 1, "test"))
         queueBoard.orderQueue("next-claim-alpha-order", "next-claim-alpha", listOf(1), "test", 0)
@@ -841,6 +845,7 @@ class ClaimsRouteTest {
     @Test
     fun `stores the sandbox-held-by-another refusal and replays it after the holder gives the claim back`() {
         val product = "next-claim-other-holder-product"
+        github.hold(24, labels = listOf("ready-for-agent", "product-$product"))
         weights.append(WeightEntry(product, 1, "test"))
         queueBoard.orderQueue("next-claim-other-holder-order", product, listOf(24), "test", 0)
         val otherToken = listOf("claims", "next-claim-other-holder").joinToString("-")
