@@ -19,6 +19,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyInt
@@ -478,6 +479,24 @@ class ClaimsControllerMakeClaimTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("request-id-reused")
+        assertThat(sandboxAsk.released).containsExactly("sbx-1")
+    }
+
+    @Test
+    fun `releases the started sandbox and rethrows when the store fails to open the claim`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        given(store.byRequest("idempotency-key-1")).willReturn(null)
+        given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
+        given(store.nextClaimKey()).willReturn("c-101")
+        given(store.openWithKey(11, "sbx-1", Role.WORKER, "idempotency-key-1", "c-101", "test-user"))
+            .willThrow(IllegalStateException("the claim store failed"))
+
+        assertThatThrownBy {
+            controller().makeClaim("Bearer t", validBody, "idempotency-key-1")
+        }.isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("the claim store failed")
+
         assertThat(sandboxAsk.released).containsExactly("sbx-1")
     }
 

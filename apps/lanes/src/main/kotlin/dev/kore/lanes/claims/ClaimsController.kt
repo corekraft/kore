@@ -290,6 +290,9 @@ class ClaimsController(
         } catch (_: ClaimRequestIdReused) {
             releaseSandbox(sandbox)
             ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        } catch (error: RuntimeException) {
+            releaseSandbox(sandbox)
+            throw error
         }
     }
 

@@ -6,6 +6,7 @@ import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueState
+import dev.kore.lanes.github.IssueView
 import dev.kore.lanes.queues.FakeQueueOrder
 import dev.kore.lanes.queues.InMemoryQueueStore
 import dev.kore.lanes.queues.LeafProduct
@@ -20,6 +21,10 @@ import dev.kore.lanes.weights.OpenClaimCounter
 import dev.kore.lanes.weights.WeightEntry
 import dev.kore.lanes.weights.WeightStore
 import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
@@ -32,6 +37,7 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 
 class NextClaimControllerTest {
     private val storeProvider = mock(ObjectProvider::class.java) as ObjectProvider<ClaimStore>
@@ -664,6 +670,77 @@ class NextClaimControllerTest {
         assertThat(error.code).isEqualTo("leaf-already-claimed")
         assertThat(error.message).isEqualTo("Another claim holds this leaf")
         assertThat(error.next).isEqualTo("Call POST /next-claim again with a new Idempotency-Key, which skips claimed leaves.")
+    }
+
+    @Test
+    fun `opens one leaf when two next-claim calls for the same sandbox run at the same time`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11, 12))
+        wire()
+        val realStore = storeOn()
+        given(storeProvider.getIfUnique()).willReturn(realStore)
+        val enteredCheck = CountDownLatch(1)
+        val releaseFirst = CountDownLatch(1)
+        val firstCall = AtomicInteger(1)
+        val holdingPort = object : GitHubPort by port {
+            override fun issue(leaf: Int): GitHubResult<IssueView> {
+                if (firstCall.getAndSet(0) == 1) {
+                    enteredCheck.countDown()
+                    releaseFirst.await(5, TimeUnit.SECONDS)
+                }
+                return port.issue(leaf)
+            }
+        }
+        val lockedController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                queueOrder,
+                lastGrantTimes,
+                holdingPort,
+                gate,
+                flagOn,
+            )
+        val responses = CopyOnWriteArrayList<ResponseEntity<*>>()
+        val first = Thread {
+            responses.add(
+                lockedController.makeNextClaim(
+                    "Bearer t",
+                    """{"product":"alpha","sandbox":"sbx-1"}""",
+                    "key-same-sandbox-a",
+                ),
+            )
+        }
+        val second = Thread {
+            responses.add(
+                lockedController.makeNextClaim(
+                    "Bearer t",
+                    """{"product":"alpha","sandbox":"sbx-1"}""",
+                    "key-same-sandbox-b",
+                ),
+            )
+        }
+        try {
+            first.start()
+            assertThat(enteredCheck.await(5, TimeUnit.SECONDS)).isTrue()
+            second.start()
+            Thread.sleep(200)
+        } finally {
+            releaseFirst.countDown()
+            first.join(5000)
+            second.join(5000)
+        }
+        assertThat(first.isAlive).isFalse()
+        assertThat(second.isAlive).isFalse()
+        val open = realStore.list(ClaimFilter(open = true))
+        assertThat(open).hasSize(1)
+        assertThat(responses).hasSize(2)
+        assertThat(responses.map { (it.body as Claim).leaf }).containsOnly(open.single().leaf)
+        assertThat(responses.map { it.statusCode })
+            .containsExactlyInAnyOrder(HttpStatus.CREATED, HttpStatus.OK)
     }
 
     private fun openAnswers(vararg claims: Claim) {

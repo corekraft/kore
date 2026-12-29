@@ -81,6 +81,21 @@ class NextClaimController(
             return ResponseEntity.badRequest().body(invalidIdempotencyKey())
         }
 
+        val sandboxLock = locks.lockSandbox(request.sandbox)
+        sandboxLock.lock()
+        try {
+            return makeNextClaimLocked(store, request, key, caller)
+        } finally {
+            sandboxLock.unlock()
+        }
+    }
+
+    private fun makeNextClaimLocked(
+        store: ClaimStore,
+        request: NextClaimRequest,
+        key: String,
+        caller: String,
+    ): ResponseEntity<*> {
         val storedOutcome = try {
             store.storedOutcomeByRequest(key, request.product, request.sandbox, caller)
         } catch (_: ClaimRequestIdReused) {
