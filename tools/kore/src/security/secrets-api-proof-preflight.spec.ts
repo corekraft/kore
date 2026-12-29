@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ProofCluster } from "./secrets-api-proof-cluster.live.js";
 import {
+  existingNamespaceRefusal,
   liveLockRefusal,
   preflight,
   unlabelledNamespaceRefusal,
@@ -40,16 +41,22 @@ function deletesOf(calls: readonly string[]): string[] {
 }
 
 describe("a second run clears what a stopped run left, under the live lock", () => {
-  test("removes the labelled namespace and cluster role bindings of a stopped run, so the second run starts clean", async () => {
+  test("refuses a leftover labelled namespace even under the live lock, removes nothing and changes nothing", async () => {
     vi.stubEnv("KORE_RUN_LIVE", "1");
-    const fake = fakeCluster({ namespace: "labelled", bindings: 1 });
-    await preflight(new ProofCluster(fake.runner), names, fake.clean);
-    expect(fake.namespace()).toBe("absent");
-    expect(fake.bindings()).toBe(0);
-    expect(deletesOf(fake.calls)).toEqual([
-      "kubectl --context k3d-kore-local delete namespace secrets-api-proof --ignore-not-found --wait=true",
-      "kubectl --context k3d-kore-local delete clusterrolebinding -l app.kubernetes.io/part-of=secrets-api-proof --ignore-not-found --wait=true",
-    ]);
+    const fake = fakeCluster({
+      ...oldRunLeftovers,
+      namespace: "labelled",
+      bindings: 1,
+    });
+    await expect(
+      preflight(new ProofCluster(fake.runner), names, fake.clean),
+    ).rejects.toThrow(existingNamespaceRefusal(names));
+    expect(fake.namespace()).toBe("labelled");
+    expect(fake.bindings()).toBe(1);
+    expect(fake.hostImages()).toHaveLength(2);
+    expect(fake.nodeImages()).toHaveLength(2);
+    expect(fake.filePaths()).toHaveLength(5);
+    expect(deletesOf(fake.calls)).toEqual([]);
   });
 
   test("passes straight through when a stopped run left nothing, and deletes nothing", async () => {
@@ -88,11 +95,10 @@ describe("a second run clears what a stopped run left, under the live lock", () 
 describe("a second run deletes nothing it may not", () => {
   test("refuses to clear a stopped run's objects without the live lock, and leaves them in place", async () => {
     vi.stubEnv("KORE_RUN_LIVE", "");
-    const fake = fakeCluster({ namespace: "labelled", bindings: 1 });
+    const fake = fakeCluster({ bindings: 1 });
     await expect(
       preflight(new ProofCluster(fake.runner), names, fake.clean),
     ).rejects.toThrow(liveLockRefusal());
-    expect(fake.namespace()).toBe("labelled");
     expect(fake.bindings()).toBe(1);
     expect(deletesOf(fake.calls)).toEqual([]);
   });
@@ -117,5 +123,22 @@ describe("a second run deletes nothing it may not", () => {
     ).rejects.toThrow(unlabelledNamespaceRefusal(names));
     expect(fake.namespace()).toBe("unlabelled");
     expect(deletesOf(fake.calls)).toEqual([]);
+  });
+
+  test("refuses a leftover labelled namespace under the live lock, and names no namespace delete", async () => {
+    vi.stubEnv("KORE_RUN_LIVE", "1");
+    const fake = fakeCluster({ namespace: "labelled" });
+    const message = await preflight(
+      new ProofCluster(fake.runner),
+      names,
+      fake.clean,
+    ).then(
+      () => "",
+      (error: unknown) =>
+        error instanceof Error ? error.message : String(error),
+    );
+    expect(message).toMatch(/ask the lead/i);
+    expect(message).not.toMatch(/delete namespace/i);
+    expect(message).not.toMatch(/delete it/i);
   });
 });

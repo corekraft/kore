@@ -1009,7 +1009,7 @@ description = "Run the config spec of the release-please job alone: the closing-
 run = "npm --prefix tools/kore run test:integration -- integration/config/release-closing-words.spec.ts"
 
 [tasks.secrets-api-proof]
-description = "Run the live proof of the secrets API on kore-local: builds its image, loads it into the cluster, starts a scratch OpenBao and a made-up token issuer in the throwaway namespace secrets-api-proof, installs the chart with the flag on, checks the list, the two refusals and the first-value gate, and removes everything it made. Needs a running kore-local cluster"
+description = "Run the live proof of the secrets API on kore-local: builds its image, loads it into the cluster, starts a scratch OpenBao and a made-up token issuer in the throwaway namespace secrets-api-proof, installs the chart with the flag on, checks the list, the two refusals and the first-value gate, removes its workloads, cluster role binding, labelled objects outside the namespace and test images by name, and keeps the namespace secrets-api-proof and prints its name, so a second run refuses while the namespace exists. Needs a running kore-local cluster"
 run = "npm --prefix tools/kore run test:live:secrets-api"
 
 [tasks.test-integration-prod-database-export-proof]

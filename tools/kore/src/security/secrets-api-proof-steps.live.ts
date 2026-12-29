@@ -100,7 +100,6 @@ export async function provision(
   rootToken: string,
   state: ProofState,
 ): Promise<void> {
-  state.namespace = true;
   expectOk(
     await cluster.kubectl(
       ["create", "-f", "-"],
@@ -109,6 +108,7 @@ export async function provision(
     `create the namespace ${names.namespace}`,
     `Check that the cluster answers with kubectl --context ${proofContext} cluster-info, then run the proof again.`,
   );
+  state.namespace = true;
   state.binding = true;
   const list = {
     apiVersion: "v1",

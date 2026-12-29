@@ -105,9 +105,6 @@ export function fakeCluster(leftovers: FakeLeftovers = {}): FakeCluster {
         ).join("\n"),
       );
     }
-    if (rest[0] === "delete" && rest[1] === "namespace") {
-      namespace = "absent";
-    }
     if (rest[0] === "delete" && rest[1] === "clusterrolebinding") {
       bindings = 0;
     }

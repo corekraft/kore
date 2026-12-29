@@ -15,6 +15,20 @@ describe("the secrets API proof on kore-local", () => {
     ).toEqual([]);
   });
 
+  test("refuses to start while a namespace of that name exists, removes nothing and changes nothing", async () => {
+    const double = clusterDouble({
+      namespaceExists: true,
+      namespaceLabelled: true,
+    });
+    await expect(run(double)).rejects.toThrow(/ask the lead/i);
+    expect(
+      commandsOf(double).filter((line) => line.includes("delete")),
+    ).toEqual([]);
+    expect(double.removedDirs).toEqual([]);
+    expect(double.written.size).toBe(0);
+    expect(double.namespaceExists()).toBe(true);
+  });
+
   test("builds the server image from the repository root with its Dockerfile", async () => {
     const double = clusterDouble();
     await run(double);

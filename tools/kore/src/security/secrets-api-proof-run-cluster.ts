@@ -17,9 +17,12 @@ export const runId = "0123456789ab";
 
 export interface Scenario {
   namespaceExists?: boolean;
+  namespaceLabelled?: boolean;
   buildFails?: boolean;
   leakValue?: boolean;
   bindingSurvivesDelete?: boolean;
+  podSurvives?: boolean;
+  podStopsOnForeground?: boolean;
   auditMissing?: boolean;
 }
 
@@ -32,9 +35,11 @@ export interface Recorded {
 
 interface ClusterState {
   namespace: boolean;
+  namespaceLabelled: boolean;
   seeded: string;
   madeUp: MadeUpState;
   deleted: Set<string>;
+  podRunning: boolean;
 }
 
 function namespaceAs(labelled: boolean): RunResult {
@@ -185,18 +190,33 @@ function execAnswer(
   return ok(JSON.stringify({ status: 204, body: "" }));
 }
 
-function namespaceAnswer(
-  verb: string,
-  scenario: Scenario,
-  state: ClusterState,
-): RunResult {
+function namespaceAnswer(verb: string, state: ClusterState): RunResult {
   if (verb === "get") {
     return state.namespace
-      ? namespaceAs(!scenario.namespaceExists)
+      ? namespaceAs(state.namespaceLabelled)
       : notFound(`namespaces "secrets-api-proof"`);
   }
-  state.namespace = verb === "create";
+  if (verb === "create") {
+    state.namespace = true;
+    state.namespaceLabelled = true;
+  }
   return ok();
+}
+
+function isForegroundDeploymentDelete(args: readonly string[]): boolean {
+  return (
+    args.includes("delete") &&
+    args.includes("deployment") &&
+    args.includes("--cascade=foreground")
+  );
+}
+
+function isPodNameRead(args: readonly string[]): boolean {
+  return (
+    args.includes("pods") &&
+    args.includes("-o") &&
+    args[args.indexOf("-o") + 1] === "name"
+  );
 }
 
 function kubectlAnswer(
@@ -207,6 +227,9 @@ function kubectlAnswer(
 ): RunResult {
   const verb = args[2] ?? "";
   const resource = args[3] ?? "";
+  if (isForegroundDeploymentDelete(args) && scenario.podStopsOnForeground) {
+    state.podRunning = false;
+  }
   if (args.includes("cat")) {
     return auditText(scenario.auditMissing ?? false);
   }
@@ -218,8 +241,11 @@ function kubectlAnswer(
       "The secrets API listens on port 8080. The flag secrets-api is on.\n",
     );
   }
+  if (isPodNameRead(args)) {
+    return ok(state.podRunning ? "pod/secrets-api-0123456789ab\n" : "");
+  }
   if (resource === "namespace" || input?.includes('"kind":"Namespace"')) {
-    return namespaceAnswer(verb, scenario, state);
+    return namespaceAnswer(verb, state);
   }
   if (resource === "clusterrolebinding") {
     return bindingAnswer(verb, args[4] ?? "", state.deleted, scenario);
@@ -231,11 +257,17 @@ export function clusterDouble(scenario: Scenario = {}) {
   const calls: Recorded[] = [];
   const written = new Map<string, string>();
   const removedDirs: string[] = [];
+  const reports: string[] = [];
   const state: ClusterState = {
     namespace: scenario.namespaceExists ?? false,
+    namespaceLabelled: scenario.namespaceExists
+      ? (scenario.namespaceLabelled ?? false)
+      : false,
     seeded: "",
     madeUp: { readerToken: "" },
     deleted: new Set<string>(),
+    podRunning:
+      scenario.podSurvives === true || scenario.podStopsOnForeground === true,
   };
   const kubectl = (args: readonly string[], input?: string) =>
     kubectlAnswer(args, input, scenario, state);
@@ -246,6 +278,7 @@ export function clusterDouble(scenario: Scenario = {}) {
     written,
     deleted: state.deleted,
     removedDirs,
+    reports,
     namespaceExists: () => state.namespace,
     seeded: () => state.seeded,
   };
@@ -255,7 +288,7 @@ export type ClusterDouble = ReturnType<typeof clusterDouble>;
 
 export function run(
   double: ClusterDouble,
-  report: (line: string) => void = () => {},
+  report: (line: string) => void = (line) => double.reports.push(line),
 ) {
   return runSecretsApiProof({
     runner: double.runner,

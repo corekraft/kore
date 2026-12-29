@@ -6,6 +6,7 @@ import {
   failedCheckNames,
   mintProofKeys,
   proofContext,
+  proofDeployments,
   proofMadeUpReadPath,
   proofNames,
   proofNodeContainer,
@@ -20,11 +21,7 @@ import {
   expectOk,
   type ProofFiles,
 } from "./secrets-api-proof-cluster.live.js";
-import {
-  namespaceIsProofs,
-  preflight,
-  unlabelledNamespaceRefusal,
-} from "./secrets-api-proof-preflight.live.js";
+import { preflight } from "./secrets-api-proof-preflight.live.js";
 import {
   askServer,
   buildImage,
@@ -61,7 +58,6 @@ async function prove(
   cluster: ProofCluster,
   state: ProofState,
 ): Promise<ProofRunResult> {
-  await preflight(cluster, names, { root: options.root, files: options.files });
   await buildImage(cluster, options.root, names, state);
   const keys = mintProofKeys(`proof-${names.runId}`);
   const rootToken = madeUp("root");
@@ -102,31 +98,6 @@ async function prove(
   return { runId: names.runId, ok, checks };
 }
 
-async function proofsNamespaceExists(
-  cluster: ProofCluster,
-  names: ProofNames,
-): Promise<boolean> {
-  const read = await cluster.kubectl([
-    "get",
-    "namespace",
-    names.namespace,
-    "-o",
-    "json",
-  ]);
-  if (read.code !== 0 && /NotFound/.test(read.stderr)) {
-    return false;
-  }
-  const json = expectOk(
-    read,
-    `read the namespace ${names.namespace}`,
-    `Read the namespace by hand with kubectl --context ${proofContext} get namespace ${names.namespace}, then run the proof again.`,
-  );
-  if (!namespaceIsProofs(json)) {
-    throw new Error(unlabelledNamespaceRefusal(names));
-  }
-  return true;
-}
-
 async function confirmGone(
   cluster: ProofCluster,
   kind: string,
@@ -147,11 +118,21 @@ async function confirmGone(
   }
 }
 
+type Attempt = (
+  label: string,
+  action: () => Promise<unknown>,
+  done?: string,
+) => Promise<void>;
+
 function attemptInto(leftover: string[], report: (line: string) => void) {
-  return async (label: string, action: () => Promise<unknown>) => {
+  return async (
+    label: string,
+    action: () => Promise<unknown>,
+    done = `removed ${label}`,
+  ) => {
     try {
       await action();
-      report(`removed ${label}`);
+      report(done);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       leftover.push(`${label}: ${reason}`);
@@ -163,27 +144,51 @@ async function removeCluster(
   cluster: ProofCluster,
   names: ProofNames,
   state: ProofState,
-  attempt: (label: string, action: () => Promise<unknown>) => Promise<void>,
+  attempt: Attempt,
 ): Promise<void> {
   if (state.namespace) {
-    await attempt(`namespace ${names.namespace}`, async () => {
-      if (!(await proofsNamespaceExists(cluster, names))) {
-        return;
-      }
-      expectOk(
-        await cluster.kubectl([
-          "delete",
-          "namespace",
-          names.namespace,
-          "--ignore-not-found",
-          "--wait=true",
-          "--timeout=300s",
-        ]),
-        `delete the namespace ${names.namespace}`,
-        `Delete it by hand with kubectl --context ${proofContext} delete namespace ${names.namespace}, then run the proof again.`,
-      );
-      await confirmGone(cluster, "namespace", names.namespace);
-    });
+    for (const name of proofDeployments) {
+      await attempt(`deployment ${name}`, async () => {
+        expectOk(
+          await cluster.kubectl([
+            "-n",
+            names.namespace,
+            "delete",
+            "deployment",
+            name,
+            "--ignore-not-found",
+            "--wait=true",
+            "--timeout=300s",
+            "--cascade=foreground",
+          ]),
+          `delete the deployment ${name}`,
+          `Check the deployment with kubectl --context ${proofContext} -n ${names.namespace} get deployment ${name}, then run the proof again.`,
+        );
+      });
+    }
+    await attempt(
+      `pods in namespace ${names.namespace}`,
+      async () => {
+        const pods = expectOk(
+          await cluster.kubectl([
+            "-n",
+            names.namespace,
+            "get",
+            "pods",
+            "-o",
+            "name",
+          ]),
+          `read the pods in namespace ${names.namespace}`,
+          `Read the pods with kubectl --context ${proofContext} -n ${names.namespace} get pods, then run the proof again.`,
+        ).trim();
+        if (pods !== "") {
+          throw new Error(
+            `A pod still runs in the namespace ${names.namespace}: ${pods}. The proof keeps the namespace. Ask the lead to check what stays in it, then run the proof again.`,
+          );
+        }
+      },
+      `checked that no pod runs in namespace ${names.namespace}`,
+    );
   }
   if (state.binding) {
     await attempt(`cluster role binding ${names.binding}`, async () => {
@@ -206,7 +211,7 @@ async function removeImages(
   cluster: ProofCluster,
   names: ProofNames,
   state: ProofState,
-  attempt: (label: string, action: () => Promise<unknown>) => Promise<void>,
+  attempt: Attempt,
 ): Promise<void> {
   if (state.hostImage) {
     await attempt(`host image ${names.image}`, async () => {
@@ -247,6 +252,9 @@ async function teardown(
   const leftover: string[] = [];
   const attempt = attemptInto(leftover, options.report);
   await removeCluster(cluster, names, state, attempt);
+  if (state.namespace) {
+    options.report(`kept namespace ${names.namespace}`);
+  }
   await removeImages(cluster, names, state, attempt);
   await attempt(`run folder ${runDir}`, () => options.files.removeDir(runDir));
   return leftover;
@@ -268,6 +276,10 @@ export async function runSecretsApiProof(
     hostImage: false,
     nodeImage: false,
   };
+  await preflight(cluster, names, {
+    root: options.root,
+    files: options.files,
+  });
   let outcome: ProofRunResult | Error;
   try {
     outcome = await prove(options, names, runDir, cluster, state);
@@ -290,7 +302,7 @@ export async function runSecretsApiProof(
   }
   if (leftover.length > 0) {
     throw new Error(
-      `The proof ran, but its cleanup failed: ${leftover.join("; ")}. Remove what is left by hand, then run the proof again.`,
+      `The proof ran, but its cleanup failed: ${leftover.join("; ")}. Ask the lead to check what is left, then run the proof again.`,
     );
   }
   return outcome;
