@@ -564,6 +564,30 @@ class NextClaimControllerTest {
     }
 
     @Test
+    fun `answers 200 with the stored claim when a retry races the first call and openClaim reports request-id-reused`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        queueOrder.hold("alpha", listOf(11, 12))
+        wire()
+        val stored = claim(key = "key-retry-race", leaf = 11)
+        given(store.storedOutcomeByRequest("key-retry-race", "alpha", "sbx-1"))
+            .willReturn(null)
+            .willReturn(ClaimOutcome.Done(stored))
+        given(store.open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), any()))
+            .willThrow(ClaimRequestIdReused("stored for another leaf"))
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-retry-race",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).isEqualTo(stored)
+    }
+
+    @Test
     fun `answers 409 with request-id-reused when openClaim finds the Idempotency-Key used for another request`() {
         weights.append(WeightEntry("alpha", 3, "test"))
         port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
