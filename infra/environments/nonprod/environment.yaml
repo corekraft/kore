@@ -66,6 +66,7 @@
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
+      "secrets-api-test-client": false,
       "flag-service-gateway-route": false,
       "grants-service": false,
       "acme-dns01": true,
