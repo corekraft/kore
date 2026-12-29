@@ -16,7 +16,7 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class, ClaimsFlagOnSeam::class, ClaimsStoreSeam::class)
+@Import(FakeAuthorizerSeam::class, ClaimsFlagOnSeam::class, ClaimsStoreSeam::class, ClaimsGitHubSeam::class)
 class ClaimsRouteTest {
     @LocalServerPort
     private var port: Int = 0

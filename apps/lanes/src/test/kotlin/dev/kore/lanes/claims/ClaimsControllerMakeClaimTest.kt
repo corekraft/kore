@@ -1,6 +1,9 @@
 package dev.kore.lanes.claims
 
 import dev.kore.lanes.api.ErrorBody
+import dev.kore.lanes.github.FakeGitHubPort
+import dev.kore.lanes.github.GitHubPort
+import dev.kore.lanes.github.IssueState
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import java.time.Instant
@@ -17,22 +20,32 @@ class ClaimsControllerMakeClaimTest {
     private val store = mock(ClaimStore::class.java)
     private val flagOn = { flagName: String -> flagName == "lanes-claims" }
     private val storeProvider = mock(ObjectProvider::class.java) as ObjectProvider<ClaimStore>
+    private val port = FakeGitHubPort().apply {
+        hold(
+            number = 11,
+            state = IssueState.OPEN,
+            labels = listOf("ready-for-agent"),
+            subIssueCount = 0,
+            openBlockers = emptyList(),
+        )
+    }
     private val validBody = """{"leaf":11,"sandbox":"sbx-1","role":"worker"}"""
 
     @Test
     fun `returns 404 and writes nothing while the lanes-claims flag is off`() {
-        val controller = ClaimsController(storeProvider, gate) { false }
+        val portSpy = mock(GitHubPort::class.java)
+        val controller = ClaimsController(storeProvider, gate, { false }, portSpy)
 
         val response = controller.makeClaim("Bearer any-token", validBody)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-        verifyNoInteractions(gate, store, storeProvider)
+        verifyNoInteractions(gate, store, storeProvider, portSpy)
     }
 
     @Test
     fun `returns 503 and writes nothing while the flag is on but the store is not available`() {
         given(storeProvider.getIfUnique()).willReturn(null)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
 
         val response = controller.makeClaim("Bearer t", validBody)
 
@@ -45,7 +58,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 403 when the token lacks the make-claim scope`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
         val error = ErrorBody(code = "forbidden", message = "m", next = "n")
         given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
 
@@ -58,7 +71,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 201 and the claim when making a claim on a free leaf`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
         admit()
         val claim = Claim(
             key = "c-1",
@@ -81,9 +94,79 @@ class ClaimsControllerMakeClaimTest {
     }
 
     @Test
+    fun `returns 422 with leaf-not-eligible, the reason and the next text when the leaf has an open blocker`() {
+        port.hold(
+            number = 20,
+            state = IssueState.OPEN,
+            labels = listOf("ready-for-agent"),
+            subIssueCount = 0,
+            openBlockers = listOf(21),
+        )
+        port.hold(number = 21, state = IssueState.OPEN)
+        given(storeProvider.getIfUnique()).willReturn(store)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
+        admit()
+
+        val response = controller.makeClaim(
+            "Bearer t",
+            """{"leaf":20,"sandbox":"sbx-1","role":"worker"}""",
+            "idempotency-key-20",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY)
+        val error = response.body as LeafNotEligibleBody
+        assertThat(error.code).isEqualTo("leaf-not-eligible")
+        assertThat(error.reason).isEqualTo("has-open-blocker")
+        assertThat(error.next).isEqualTo("Wait until the blocker closes.")
+        verifyNoInteractions(store)
+    }
+
+    @Test
+    fun `gives the next text of each eligibility reason when the leaf is not eligible`() {
+        val cases = listOf(
+            EligibilityCase(31, "issue-closed", "Pick an open leaf.") {
+                port.hold(number = 31, state = IssueState.CLOSED)
+            },
+            EligibilityCase(32, "has-sub-issues", "Claim one of its sub-issues.") {
+                port.hold(number = 32, labels = listOf("ready-for-agent"), subIssueCount = 1)
+            },
+            EligibilityCase(33, "has-open-blocker", "Wait until the blocker closes.") {
+                port.hold(number = 33, labels = listOf("ready-for-agent"), openBlockers = listOf(34))
+                port.hold(number = 34, state = IssueState.OPEN)
+            },
+            EligibilityCase(35, "not-ready-for-agent", "Wait until ticket review passes.") {
+                port.hold(number = 35, labels = emptyList())
+            },
+            EligibilityCase(36, "pull-request-open", "Wait until the pull request closes or merges.") {
+                port.hold(number = 36, labels = listOf("ready-for-agent"))
+                port.holdPullRequest(90, "PR", listOf(36))
+            },
+        )
+        given(storeProvider.getIfUnique()).willReturn(store)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
+        admit()
+
+        cases.forEach { case ->
+            case.prepare()
+            val response = controller.makeClaim(
+                "Bearer t",
+                """{"leaf":${case.leaf},"sandbox":"sbx-1","role":"worker"}""",
+                "idempotency-key-${case.leaf}",
+            )
+
+            assertThat(response.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY)
+            val error = response.body as LeafNotEligibleBody
+            assertThat(error.code).isEqualTo("leaf-not-eligible")
+            assertThat(error.reason).isEqualTo(case.reason)
+            assertThat(error.next).isEqualTo(case.next)
+        }
+        verifyNoInteractions(store)
+    }
+
+    @Test
     fun `returns 200 and the same claim on a repeated call with the same idempotency key`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
         admit()
         val claim = Claim(
             key = "c-1",
@@ -107,7 +190,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 200 and the same claim on a new call with the same leaf and sandbox but a different idempotency key`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
         admit()
         val claim = Claim(
             key = "c-1",
@@ -132,7 +215,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 409 with code leaf-already-claimed when another sandbox holds the leaf`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
         admit()
         given(store.byRequest("idempotency-key-2")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(emptyList())
@@ -150,7 +233,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 400 when the body has no leaf`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
         admit()
 
         val response = controller.makeClaim("Bearer t", """{"sandbox":"sbx-1","role":"worker"}""")
@@ -164,7 +247,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 400 when the body has no sandbox`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
         admit()
 
         val response = controller.makeClaim("Bearer t", """{"leaf":11,"role":"worker"}""")
@@ -178,7 +261,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 400 when the body has no role`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
         admit()
 
         val response = controller.makeClaim("Bearer t", """{"leaf":11,"sandbox":"sbx-1"}""")
@@ -192,7 +275,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 400 when the idempotency key is missing`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
         admit()
 
         val response = controller.makeClaim("Bearer t", validBody, null)
@@ -206,7 +289,7 @@ class ClaimsControllerMakeClaimTest {
     @Test
     fun `returns 400 when the leaf is less than 1`() {
         given(storeProvider.getIfUnique()).willReturn(store)
-        val controller = ClaimsController(storeProvider, gate, flagOn)
+        val controller = ClaimsController(storeProvider, gate, flagOn, port)
         admit()
 
         val response = controller.makeClaim("Bearer t", """{"leaf":0,"sandbox":"sbx-1","role":"worker"}""")
@@ -216,6 +299,13 @@ class ClaimsControllerMakeClaimTest {
         assertThat(error.code).isEqualTo("bad-request")
         verifyNoInteractions(store)
     }
+
+    private data class EligibilityCase(
+        val leaf: Int,
+        val reason: String,
+        val next: String,
+        val prepare: () -> Unit,
+    )
 
     private fun admit() {
         given(gate.check("Bearer t", "make-claim")).willReturn(GateVerdict.Admitted("test-user"))

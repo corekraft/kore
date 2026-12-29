@@ -1,0 +1,197 @@
+package dev.kore.lanes.claims
+
+import dev.kore.lanes.api.ErrorBody
+import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.flags.isOn
+import dev.kore.lanes.github.GitHubPort
+import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.queues.QueueOrder
+import dev.kore.lanes.security.BearerGate
+import dev.kore.lanes.security.GateVerdict
+import dev.kore.lanes.wayfinder.eligibility
+import dev.kore.lanes.weights.LastGrantTimes
+import dev.kore.lanes.weights.OpenClaimCounter
+import dev.kore.lanes.weights.SlotProduct
+import dev.kore.lanes.weights.WeightStore
+import dev.kore.lanes.weights.choose
+import java.math.BigDecimal
+import java.util.UUID
+import org.springframework.beans.factory.ObjectProvider
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RestController
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.json.JsonMapper
+
+data class NextClaimRequest(val product: String, val sandbox: String)
+
+data class NotYourTurnBody(
+    val code: String,
+    val message: String,
+    val next: String,
+    val nextProduct: String?,
+    val waitFor: String,
+)
+
+@RestController
+class NextClaimController(
+    private val storeProvider: ObjectProvider<ClaimStore>,
+    private val weights: WeightStore,
+    private val openClaims: OpenClaimCounter,
+    private val queueOrder: QueueOrder,
+    private val lastGrantTimes: LastGrantTimes,
+    private val port: GitHubPort,
+    private val gate: BearerGate,
+    private val flags: FlagSource,
+) {
+    private val mapper = JsonMapper.builder().build()
+
+    @PostMapping(PATH)
+    fun makeNextClaim(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<*> {
+        if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+
+        val store = storeProvider.getIfUnique() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(noDurableStore())
+
+        val verdict = gate.check(authorization, MAKE_CLAIM_SCOPE)
+        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+
+        val request = try {
+            parseRequest(body)
+        } catch (refusal: NextClaimRefused) {
+            return ResponseEntity.badRequest().body(refusal.error)
+        }
+
+        val openForSandbox = store.list(ClaimFilter(open = true))
+            .firstOrNull { it.sandbox == request.sandbox && it.role == Role.WORKER }
+        if (openForSandbox != null) return ResponseEntity.ok(openForSandbox)
+
+        val weightsByProduct = weights.currentWeights()
+        val openByProduct = openClaims.openClaimsByProduct()
+        val products = (weightsByProduct.keys + openByProduct.keys).toSortedSet()
+        val leafByProduct = mutableMapOf<String, Int?>()
+
+        for (product in products) {
+            when (val first = firstEligibleLeaf(product)) {
+                is FirstLeaf.Found -> leafByProduct[product] = first.leaf
+                is FirstLeaf.Refused ->
+                    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusal(first.result))
+            }
+        }
+
+        val chosen = choose(
+            products.map { product ->
+                SlotProduct(
+                    slug = product,
+                    weight = BigDecimal.valueOf(weightsByProduct[product] ?: 0L),
+                    hasEligibleLeaf = leafByProduct[product] != null,
+                    openWorkerClaims = openByProduct[product] ?: 0,
+                    lastGrantAt = lastGrantTimes.lastGrantAt(product),
+                    stopTheLine = false,
+                )
+            },
+        )
+
+        if (chosen != request.product) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(notYourTurn(request.product, chosen))
+        }
+
+        val leaf = leafByProduct[request.product]
+            ?: return ResponseEntity.status(HttpStatus.CONFLICT).body(notYourTurn(request.product, null))
+        val requestId = "next-claim-${UUID.randomUUID()}"
+        return answerOf(openClaim(store, leaf, request.sandbox, Role.WORKER, requestId))
+    }
+
+    private sealed interface FirstLeaf {
+        data class Found(val leaf: Int?) : FirstLeaf
+
+        data class Refused(val result: GitHubResult.Refused) : FirstLeaf
+    }
+
+    private fun firstEligibleLeaf(product: String): FirstLeaf {
+        val ordered = queueOrder.orderedLeaves(product)
+        val candidates = if (ordered.isNotEmpty()) ordered else {
+            when (val open = port.openLeaves(product)) {
+                is GitHubResult.Done -> open.value.sorted()
+                is GitHubResult.Refused -> return FirstLeaf.Refused(open)
+            }
+        }
+        for (leaf in candidates) {
+            when (val result = eligibility(leaf, port)) {
+                is GitHubResult.Done -> if (result.value == "eligible") return FirstLeaf.Found(leaf)
+                is GitHubResult.Refused -> return FirstLeaf.Refused(result)
+            }
+        }
+        return FirstLeaf.Found(null)
+    }
+
+    private fun parseRequest(body: String?): NextClaimRequest {
+        if (body == null) throw NextClaimRefused(badRequestBody("Body is missing"))
+        val node = try {
+            mapper.readTree(body)
+        } catch (syntax: JacksonException) {
+            throw NextClaimRefused(badRequestBody("Body is not valid JSON"))
+        }
+        if (!node.isObject) throw NextClaimRefused(badRequestBody("Body is not a JSON object"))
+
+        val productNode = node.get("product")
+        if (productNode == null || !productNode.isString || productNode.asString().isBlank()) {
+            throw NextClaimRefused(badRequestBody("Product must be a non-empty string"))
+        }
+        val sandboxNode = node.get("sandbox")
+        if (sandboxNode == null || !sandboxNode.isString || sandboxNode.asString().isBlank()) {
+            throw NextClaimRefused(badRequestBody("Sandbox must be a non-empty string"))
+        }
+        return NextClaimRequest(productNode.asString(), sandboxNode.asString())
+    }
+
+    private fun notYourTurn(product: String, nextProduct: String?) = NotYourTurnBody(
+        code = "not-your-turn",
+        message =
+            if (nextProduct == null) "No product can take a free slot now, so `$product` does not get the next claim."
+            else "It is not the turn of `$product`. The next product is `$nextProduct`.",
+        next =
+            if (nextProduct == null) "Wait for the event `slot-free`, then call POST /next-claim again."
+            else "Call POST /next-claim for product `$nextProduct`, or wait for the event `slot-free`.",
+        nextProduct = nextProduct,
+        waitFor = "slot-free",
+    )
+
+    private fun badRequestBody(reason: String) = ErrorBody(
+        code = "bad-request",
+        message = reason,
+        next = "Send a JSON body with product (non-empty string) and sandbox (non-empty string).",
+    )
+
+    private fun githubRefusal(result: GitHubResult.Refused) = ErrorBody(
+        code = result.code,
+        message = result.message,
+        next =
+            if (result.code == "credential-absent") {
+                "Set the credential lanes-github, restart the service, then call this route again."
+            } else {
+                "Read the issue on GitHub until Lanes reads it, then call this route again."
+            },
+    )
+
+    private fun noDurableStore() = ErrorBody(
+        code = "no-durable-store",
+        message = "This Lanes install has no claim database",
+        next = "The database is not configured. The lead of Lanes configures the database. A retry does not help.",
+    )
+
+    private class NextClaimRefused(val error: ErrorBody) : Exception(error.message)
+
+    companion object {
+        const val PATH = "/next-claim"
+        const val FLAG = "lanes-weights"
+        const val MAKE_CLAIM_SCOPE = "make-claim"
+    }
+}

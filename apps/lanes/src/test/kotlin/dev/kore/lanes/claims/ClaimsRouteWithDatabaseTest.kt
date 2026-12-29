@@ -25,7 +25,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class, ClaimsFlagOnSeam::class)
+@Import(FakeAuthorizerSeam::class, ClaimsFlagOnSeam::class, ClaimsGitHubSeam::class)
 class ClaimsRouteWithDatabaseTest {
     @LocalServerPort
     private var port: Int = 0
