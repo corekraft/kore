@@ -7,7 +7,11 @@ import {
   unlabelledNamespaceRefusal,
 } from "./secrets-api-proof-preflight.live.js";
 import { fakeCluster } from "./secrets-api-proof-run-support.js";
-import { proofNames } from "./secrets-api-proof.js";
+import {
+  namespaceStays,
+  proofNamespace,
+  proofNames,
+} from "./secrets-api-proof.js";
 
 const names = proofNames("0123456789ab");
 const oldRun = "aaaa0001";
@@ -137,7 +141,9 @@ describe("a second run deletes nothing it may not", () => {
       (error: unknown) =>
         error instanceof Error ? error.message : String(error),
     );
-    expect(message).toMatch(/ask the lead/i);
+    expect(message).toMatch(/ask your lead/i);
+    expect(message).toContain(namespaceStays(proofNamespace));
+    expect(message).not.toMatch(/run the proof again/i);
     expect(message).not.toMatch(/delete namespace/i);
     expect(message).not.toMatch(/delete it/i);
   });

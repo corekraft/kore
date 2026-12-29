@@ -5,10 +5,12 @@ import {
   checkProofAnswers,
   failedCheckNames,
   mintProofKeys,
+  namespaceStays,
   proofContext,
   proofDeployments,
   proofNames,
   proofNodeContainer,
+  proofNamespace,
   renderSuborgPolicy,
   proofSuborg,
   type ProofCheck,
@@ -16,7 +18,9 @@ import {
 } from "./secrets-api-proof.js";
 import {
   ProofCluster,
+  attemptInto,
   expectOk,
+  type Attempt,
   type ProofFiles,
 } from "./secrets-api-proof-cluster.live.js";
 import { preflight } from "./secrets-api-proof-preflight.live.js";
@@ -68,14 +72,21 @@ async function prove(
     ),
   );
   const policy = renderSuborgPolicy(template, proofSuborg);
-  await provision(cluster, names, keys, rootToken, state);
+  const values = [rootToken, seeded, refused];
+  await provision(
+    cluster,
+    names,
+    { keys, rootToken, report: options.report, values },
+    state,
+  );
   await waitForOpenBao(cluster, names, options.report);
   await configureOpenBao(cluster, names, rootToken, seeded, policy);
   await installServer(cluster, names, {
     files: options.files,
     root: options.root,
     runDir,
-    values: [rootToken, seeded, refused],
+    values,
+    report: options.report,
   });
   const answers = await askServer(cluster, names, keys, refused, rootToken);
   const checks = checkProofAnswers(answers, [seeded, refused]);
@@ -98,38 +109,16 @@ async function confirmGone(
   const read = await cluster.kubectl(["get", kind, name, "-o", "name"]);
   if (read.code === 0) {
     throw new Error(
-      `${kind} ${name} still exists after its delete. Delete it by hand with kubectl --context ${proofContext} delete ${kind} ${name}, then run the proof again.`,
+      `${kind} ${name} still exists after its delete. Delete it by hand with kubectl --context ${proofContext} delete ${kind} ${name}. ${namespaceStays(proofNamespace)}`,
     );
   }
   if (!/NotFound/.test(read.stderr)) {
     expectOk(
       read,
       `read back ${kind} ${name}`,
-      `Read it by hand with kubectl --context ${proofContext} get ${kind} ${name}, then run the proof again.`,
+      `Read it by hand with kubectl --context ${proofContext} get ${kind} ${name}. ${namespaceStays(proofNamespace)}`,
     );
   }
-}
-
-type Attempt = (
-  label: string,
-  action: () => Promise<unknown>,
-  done?: string,
-) => Promise<void>;
-
-function attemptInto(leftover: string[], report: (line: string) => void) {
-  return async (
-    label: string,
-    action: () => Promise<unknown>,
-    done = `removed ${label}`,
-  ) => {
-    try {
-      await action();
-      report(done);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      leftover.push(`${label}: ${reason}`);
-    }
-  };
 }
 
 async function removeCluster(
@@ -154,7 +143,7 @@ async function removeCluster(
             "--cascade=foreground",
           ]),
           `delete the deployment ${name}`,
-          `Check the deployment with kubectl --context ${proofContext} -n ${names.namespace} get deployment ${name}, then run the proof again.`,
+          `Check the deployment with kubectl --context ${proofContext} -n ${names.namespace} get deployment ${name}. ${namespaceStays(names.namespace)}`,
         );
       });
     }
@@ -171,11 +160,11 @@ async function removeCluster(
             "name",
           ]),
           `read the pods in namespace ${names.namespace}`,
-          `Read the pods with kubectl --context ${proofContext} -n ${names.namespace} get pods, then run the proof again.`,
+          `Read the pods with kubectl --context ${proofContext} -n ${names.namespace} get pods. ${namespaceStays(names.namespace)}`,
         ).trim();
         if (pods !== "") {
           throw new Error(
-            `A pod still runs in the namespace ${names.namespace}: ${pods}. The proof keeps the namespace. Ask the lead to check what stays in it, then run the proof again.`,
+            `A pod still runs in the namespace ${names.namespace}: ${pods}. ${namespaceStays(names.namespace)}`,
           );
         }
       },
@@ -192,7 +181,7 @@ async function removeCluster(
           "--ignore-not-found",
         ]),
         `delete the cluster role binding ${names.binding}`,
-        `Delete it by hand with kubectl --context ${proofContext} delete clusterrolebinding ${names.binding}, then run the proof again.`,
+        `Delete it by hand with kubectl --context ${proofContext} delete clusterrolebinding ${names.binding}. ${namespaceStays(names.namespace)}`,
       );
       await confirmGone(cluster, "clusterrolebinding", names.binding);
     });
@@ -205,12 +194,16 @@ async function removeImages(
   state: ProofState,
   attempt: Attempt,
 ): Promise<void> {
+  const next = (command: string) =>
+    state.namespace
+      ? `${command}. ${namespaceStays(names.namespace)}`
+      : `${command}, then run the proof again.`;
   if (state.hostImage) {
     await attempt(`host image ${names.image}`, async () => {
       expectOk(
         await cluster.run("docker", ["image", "rm", names.image]),
         `remove the host image ${names.image}`,
-        `Remove it by hand with docker image rm ${names.image}, then run the proof again.`,
+        next(`Remove it by hand with docker image rm ${names.image}`),
       );
     });
   }
@@ -228,7 +221,7 @@ async function removeImages(
           `docker.io/${names.image}`,
         ]),
         `remove the node image ${names.image}`,
-        `Remove it by hand from the containerd of ${proofNodeContainer}, then run the proof again.`,
+        next(`Remove it by hand from the containerd of ${proofNodeContainer}`),
       );
     });
   }
@@ -294,7 +287,7 @@ export async function runSecretsApiProof(
   }
   if (leftover.length > 0) {
     throw new Error(
-      `The proof ran, but its cleanup failed: ${leftover.join("; ")}. Ask the lead to check what is left, then run the proof again.`,
+      `The proof ran, but its cleanup failed: ${leftover.join("; ")}. ${namespaceStays(names.namespace)}`,
     );
   }
   return outcome;

@@ -5,6 +5,10 @@ import {
   proofPartOfKey,
   proofPartOfValue,
 } from "./secrets-api-proof.js";
+import {
+  applyKubectlOverrides,
+  dockerListingAnswer,
+} from "./secrets-api-proof-run-double-diagnosis-fixtures.js";
 
 export interface ProofRunScenario {
   namespaceExists?: boolean;
@@ -14,6 +18,10 @@ export interface ProofRunScenario {
   bindingSurvivesDelete?: boolean;
   podSurvives?: boolean;
   podStopsOnForeground?: boolean;
+  nodeImagesAfterImport?: string[];
+  waitFails?: "openbao" | "proof-client" | "secrets-api";
+  diagnosisReadFails?: boolean;
+  leakSecretsInDiagnosis?: boolean;
 }
 
 export interface RecordedCall {
@@ -35,6 +43,8 @@ interface RunState {
   namespaceCreated: boolean;
   seeded: string;
   podRunning: boolean;
+  importedImage: string;
+  rootToken: string;
 }
 
 function okResult(stdout = ""): RunResult {
@@ -112,6 +122,7 @@ function runnerDouble(
   calls: RecordedCall[],
   kubectl: (args: readonly string[], input?: string) => RunResult,
   scenario: ProofRunScenario,
+  state: RunState,
 ): Runner {
   return {
     async run(command, args, options) {
@@ -121,6 +132,27 @@ function runnerDouble(
       }
       if (command === "docker" && args[0] === "build" && scenario.buildFails) {
         return { stdout: "", stderr: "the build stopped", code: 1 };
+      }
+      if (command === "helm" && scenario.waitFails === "secrets-api") {
+        return {
+          stdout: "",
+          stderr:
+            "Error: failed to become ready: deployment secrets-api did not become ready",
+          code: 1,
+        };
+      }
+      if (command === "docker") {
+        const listing = dockerListingAnswer(
+          args,
+          scenario,
+          state.importedImage,
+        );
+        if (listing !== undefined) {
+          return listing;
+        }
+      }
+      if (command === "k3d" && args[0] === "image" && args[1] === "import") {
+        state.importedImage = args[2] ?? "";
       }
       return okResult();
     },
@@ -212,16 +244,12 @@ function kubectlAnswer(
   state: RunState,
   deleted: Set<string>,
 ): RunResult {
+  const override = applyKubectlOverrides(args, input, scenario, state);
+  if (override !== undefined) {
+    return override;
+  }
   const verb = args[2] ?? "";
   const resource = args[3] ?? "";
-  if (
-    args.includes("delete") &&
-    args.includes("deployment") &&
-    args.includes("--cascade=foreground") &&
-    scenario.podStopsOnForeground
-  ) {
-    state.podRunning = false;
-  }
   if (args.includes("exec")) {
     return execAnswer(input, scenario, state);
   }
@@ -258,11 +286,14 @@ export function clusterDouble(scenario: ProofRunScenario = {}) {
     seeded: "",
     podRunning:
       scenario.podSurvives === true || scenario.podStopsOnForeground === true,
+    importedImage: "",
+    rootToken: "",
   };
   const runner = runnerDouble(
     calls,
     (args, input) => kubectlAnswer(args, input, scenario, state, deleted),
     scenario,
+    state,
   );
   const files = runFilesDouble(written, removedDirs);
   return {
@@ -275,5 +306,6 @@ export function clusterDouble(scenario: ProofRunScenario = {}) {
     deleted,
     namespaceExists: () => state.namespace,
     seeded: () => state.seeded,
+    rootToken: () => state.rootToken,
   };
 }

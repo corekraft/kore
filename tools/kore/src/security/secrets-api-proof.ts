@@ -14,6 +14,8 @@ export type JsonWebKey = JsonWebKeyInput["key"] & {
 };
 
 export const proofNamespace = "secrets-api-proof";
+export const namespaceStays = (namespace: string): string =>
+  `The namespace ${namespace} stays, and a new run refuses while it exists. Ask your lead; only a person removes the namespace.`;
 export const proofPartOfKey = "app.kubernetes.io/part-of";
 export const proofPartOfValue = "secrets-api-proof";
 export const proofLabelSelector = `${proofPartOfKey}=${proofPartOfValue}`;

@@ -1,4 +1,5 @@
 import {
+  namespaceStays,
   proofContext,
   proofLabelSelector,
   proofPartOfKey,
@@ -29,11 +30,11 @@ export function namespaceIsProofs(namespaceJson: string): boolean {
 }
 
 export function existingNamespaceRefusal(names: ProofNames): string {
-  return `The namespace ${names.namespace} already exists in kore-local. The proof refuses to start while the namespace exists and never removes a namespace. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}, ask the lead what to do with it, then run the proof again.`;
+  return `The namespace ${names.namespace} already exists in kore-local. The proof refuses to start while the namespace exists and never removes a namespace. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}. ${namespaceStays(names.namespace)}`;
 }
 
 export function unlabelledNamespaceRefusal(names: ProofNames): string {
-  return `The namespace ${names.namespace} already exists in kore-local, and it does not carry the label ${proofLabelSelector}. The proof labels every namespace it makes, so this one is not the proof's. The proof refuses to start while the namespace exists and never removes a namespace. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}, ask the lead what to do with it, then run the proof again.`;
+  return `The namespace ${names.namespace} already exists in kore-local, and it does not carry the label ${proofLabelSelector}. The proof labels every namespace it makes, so this one is not the proof's. The proof refuses to start while the namespace exists and never removes a namespace. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}. ${namespaceStays(names.namespace)}`;
 }
 
 export function liveLockRefusal(): string {

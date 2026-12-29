@@ -12,7 +12,11 @@ import {
   configureOpenBao,
   installServer,
 } from "./secrets-api-proof-steps.live.js";
-import { proofNames } from "./secrets-api-proof.js";
+import {
+  namespaceStays,
+  proofNamespace,
+  proofNames,
+} from "./secrets-api-proof.js";
 
 const names = proofNames("0123456789ab");
 
@@ -116,7 +120,9 @@ describe("the errors of the secrets API proof name the next command", () => {
         (error: unknown) =>
           error instanceof Error ? error.message : String(error),
       );
-      expect(message).toMatch(/ask the lead/i);
+      expect(message).toMatch(/ask your lead/i);
+      expect(message).toContain(namespaceStays(proofNamespace));
+      expect(message).not.toMatch(/run the proof again/i);
       expect(message).not.toMatch(/delete namespace/i);
       expect(message).not.toMatch(/delete it/i);
     }
@@ -135,22 +141,36 @@ describe("the errors of the secrets API proof name the next command", () => {
     );
     expect(message).not.toContain("cluster-info");
   });
+});
 
+describe("the errors of the proof client and OpenBao name the next command", () => {
   test("names the context and the namespace in the command that reads the OpenBao logs when OpenBao refuses a call", async () => {
     const cluster = clusterAnswering(
       answered(JSON.stringify({ status: 503, body: "" })),
     );
-    await expect(
-      configureOpenBao(cluster, names, "root", "seeded", "policy"),
-    ).rejects.toThrow(
+    const message = await configureOpenBao(
+      cluster,
+      names,
+      "root",
+      "seeded",
+      "policy",
+    ).then(
+      () => "",
+      (error: unknown) =>
+        error instanceof Error ? error.message : String(error),
+    );
+    expect(message).toContain(
       "kubectl --context k3d-kore-local -n secrets-api-proof logs deployment/openbao",
     );
+    expect(message).toContain(namespaceStays(proofNamespace));
+    expect(message).not.toMatch(/run the proof again/i);
   });
 
   test("names the context and the namespace in the command that reads the proof client logs when the client answers nothing", () => {
     expect(() => parseAnswer("{}")).toThrow(
       "kubectl --context k3d-kore-local -n secrets-api-proof logs deployment/proof-client",
     );
+    expect(() => parseAnswer("{}")).toThrow(namespaceStays(proofNamespace));
   });
 });
 
@@ -193,6 +213,8 @@ describe("the server install failure prints no value", () => {
     );
     expect(error).toContain("secrets-api-7d9f 0/1 CrashLoopBackOff 3");
     expect(error).toContain("server stopped at its start");
+    expect(error).toContain(namespaceStays(proofNamespace));
+    expect(error).not.toMatch(/run the proof again/i);
     expect(error).not.toContain(leaked);
   });
 });

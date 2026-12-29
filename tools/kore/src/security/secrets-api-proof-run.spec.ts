@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { clusterDouble } from "./secrets-api-proof-run-double.js";
+import { namespaceStays, proofNamespace } from "./secrets-api-proof.js";
+import { clusterDouble } from "./secrets-api-proof-run-double-fixtures.js";
 import { runSecretsApiProof } from "./secrets-api-proof-run.live.js";
 
 const root = "/work/kore";
@@ -21,6 +22,14 @@ function commandsOf(double: ReturnType<typeof clusterDouble>): string[] {
   return double.calls.map((call) => [call.command, ...call.args].join(" "));
 }
 
+function messageOf(outcome: Promise<unknown>): Promise<string> {
+  return outcome.then(
+    () => "",
+    (failure: unknown) =>
+      failure instanceof Error ? failure.message : String(failure),
+  );
+}
+
 describe("the secrets API proof on kore-local", () => {
   test("refuses to start while a namespace of that name without the label of the proof exists, and deletes nothing", async () => {
     const double = clusterDouble({ namespaceExists: true });
@@ -37,7 +46,10 @@ describe("the secrets API proof on kore-local", () => {
       namespaceExists: true,
       namespaceLabelled: true,
     });
-    await expect(run(double)).rejects.toThrow(/ask the lead/i);
+    const message = await messageOf(run(double));
+    expect(message).toMatch(/ask your lead/i);
+    expect(message).toContain(namespaceStays(proofNamespace));
+    expect(message).not.toMatch(/run the proof again/i);
     expect(
       commandsOf(double).filter((line) => line.includes("delete")),
     ).toEqual([]);
@@ -117,13 +129,11 @@ describe("the cleanup of the secrets API proof", () => {
 
   test("fails when a pod still runs in the kept namespace, and asks the lead, after removing its workloads", async () => {
     const double = clusterDouble({ podSurvives: true });
-    const error = await run(double).then(
-      () => "",
-      (failure: unknown) =>
-        failure instanceof Error ? failure.message : String(failure),
-    );
+    const error = await messageOf(run(double));
     expect(error).toMatch(/A pod still runs/);
-    expect(error).toMatch(/ask the lead/i);
+    expect(error).toMatch(/ask your lead/i);
+    expect(error).toContain(namespaceStays(proofNamespace));
+    expect(error).not.toMatch(/run the proof again/i);
     expect(double.namespaceExists()).toBe(true);
     expect(
       commandsOf(double).filter((line) => /delete namespace/i.test(line)),
@@ -132,11 +142,13 @@ describe("the cleanup of the secrets API proof", () => {
 });
 
 describe("the cleanup of the secrets API proof removes its resources", () => {
-  test("names the command that deletes a cluster role binding still there after its delete, and asks for a second run", async () => {
+  test("names the command that deletes a cluster role binding still there after its delete, and says the namespace stays", async () => {
     const double = clusterDouble({ bindingSurvivesDelete: true });
-    await expect(run(double)).rejects.toThrow(
-      `clusterrolebinding ${bindingName} still exists after its delete. Delete it by hand with kubectl --context k3d-kore-local delete clusterrolebinding ${bindingName}, then run the proof again.`,
+    const message = await messageOf(run(double));
+    expect(message).toContain(
+      `clusterrolebinding ${bindingName} still exists after its delete. Delete it by hand with kubectl --context k3d-kore-local delete clusterrolebinding ${bindingName}. ${namespaceStays(proofNamespace)}`,
     );
+    expect(message).not.toMatch(/run the proof again/i);
   });
 
   test("removes the image from the host and from the cluster node", async () => {
@@ -151,7 +163,9 @@ describe("the cleanup of the secrets API proof removes its resources", () => {
 
   test("stops at a failed build and deletes nothing it did not make", async () => {
     const double = clusterDouble({ buildFails: true });
-    await expect(run(double)).rejects.toThrow(/docker build/);
+    const message = await messageOf(run(double));
+    expect(message).toMatch(/docker build/);
+    expect(message).toMatch(/run the proof again/i);
     expect(
       commandsOf(double).filter((line) => line.includes("delete")),
     ).toEqual([]);
