@@ -5,7 +5,7 @@ date: 2026-12-28
 last-verified: 2026-12-28
 ---
 
-# ADR 0464: The T3 Code home on kore-agent-runner is a recorded exception to secrets living only in the store
+# ADR 0470: The T3 Code home on kore-agent-runner is a recorded exception to secrets living only in the store
 
 Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md).
 
@@ -13,7 +13,7 @@ Source: [`docs/operations/t3-code.md`](../../../operations/t3-code.md)
 
 ## Context
 
-T3 Code 0.1.18 runs on kore-agent-runner as the headless coding-agent server. The owner approved this work. The server drives the coding agents the owner is already signed in to.
+T3 Code 0.1.18 runs on kore-agent-runner as the headless coding-agent server. The owner approved this work on 2026-12-29: "2 yes for now till thr signin moves to sexretd". The server drives the coding agents the owner is already signed in to.
 
 The user `agent` owns the T3 Code home, `~/.t3`, on kore-agent-runner. It holds the T3 Connect account token and the provider session store. That state is a secret value outside the secrets store. [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) allows a secret outside the store only when a recorded exception names it. No recorded exception named the T3 Code home before this record.
 

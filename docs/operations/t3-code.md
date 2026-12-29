@@ -80,7 +80,7 @@ completes the T3 Connect pairing on their own device.
 No secret enters git. The agents role writes only the pinned runtime under
 `~/.t3/runtime/versions/{{ agents_t3_version }}` and its `.install-complete`
 marker; it writes no T3 Connect account token and no provider session state.
-The home is a recorded exception to secrets living only in the store: [The T3 Code home on kore-agent-runner is a recorded exception to secrets living only in the store](../domains/agent-runtime/decisions/0464-the-t3-code-home-on-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
+The home is a recorded exception to secrets living only in the store: [The T3 Code home on kore-agent-runner is a recorded exception to secrets living only in the store](../domains/agent-runtime/decisions/0470-the-t3-code-home-on-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 The exception ends when the owner's provider sessions move behind the secrets
 API.
 
