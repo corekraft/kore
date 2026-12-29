@@ -359,6 +359,38 @@ class SandboxReportsTest {
         assertEquals(2, route.sent.size)
     }
 
+    @Test
+    fun `drops the oldest ended sandbox when the count passes the cap and keeps the newest`() {
+        val sender = reports()
+        for (i in 0..SandboxReports.CAP) {
+            sender.observe(observed(ReportState.ENDED, sandbox = "sbx-$i"))
+        }
+        val sentBefore = route.sent.size
+
+        sender.observe(observed(ReportState.ENDED, sandbox = "sbx-0"))
+        assertEquals(sentBefore + 1, route.sent.size)
+
+        sender.observe(observed(ReportState.ENDED, sandbox = "sbx-${SandboxReports.CAP}"))
+        assertEquals(sentBefore + 1, route.sent.size)
+    }
+
+    @Test
+    fun `drops the oldest refusal when the count passes the cap and keeps the newest`() {
+        val sender = reports()
+        val lane = "a".repeat(41)
+        for (i in 0..SandboxReports.CAP) {
+            sender.observe(observed(ReportState.WORKING, sandbox = "sbx-$i", lane = lane))
+        }
+        assertEquals(SandboxReports.CAP + 1, logs.warnings.size)
+
+        sender.observe(observed(ReportState.WORKING, sandbox = "sbx-0", lane = lane))
+        assertEquals(SandboxReports.CAP + 2, logs.warnings.size)
+        assertTrue(logs.warnings.last().contains("sbx-0"))
+
+        sender.observe(observed(ReportState.WORKING, sandbox = "sbx-${SandboxReports.CAP}", lane = lane))
+        assertEquals(SandboxReports.CAP + 2, logs.warnings.size)
+    }
+
     private class SteppedClock(private var now: Instant) : Clock() {
         fun advance(by: Duration) {
             now = now.plus(by)

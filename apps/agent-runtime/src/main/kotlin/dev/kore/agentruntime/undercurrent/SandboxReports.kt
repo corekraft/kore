@@ -21,8 +21,8 @@ class SandboxReports(
     private val works = HashMap<String, WorkState>()
     private val tickets = HashMap<String, Int>()
     private val tracks = HashMap<String, Track>()
-    private val ended = HashSet<String>()
-    private val refusals = HashSet<Pair<String, String>>()
+    private val ended = LinkedHashSet<String>()
+    private val refusals = LinkedHashSet<Pair<String, String>>()
 
     fun sandboxChanged(record: SandboxRecord, stored: WorkStatus? = null) = sandboxChanged(record) { stored }
 
@@ -191,8 +191,14 @@ class SandboxReports(
             tracks.remove(sandbox)
             works.remove(sandbox)
             tickets.remove(sandbox)
-            ended += sandbox
+            ended.addBounded(sandbox)
         }
+    }
+
+    private fun <T> LinkedHashSet<T>.addBounded(value: T): Boolean {
+        val fresh = add(value)
+        if (size > CAP) remove(first())
+        return fresh
     }
 
     private fun linkOf(remembered: Int?, idea: String): String? =
@@ -234,7 +240,7 @@ class SandboxReports(
     }
 
     private fun refuse(observation: SandboxObservation, reason: String) {
-        val fresh = synchronized(this) { refusals.add(observation.sandbox to reason) }
+        val fresh = synchronized(this) { refusals.addBounded(observation.sandbox to reason) }
         if (fresh) log.warn("An Undercurrent report is not sent. $reason")
     }
 
@@ -245,7 +251,8 @@ class SandboxReports(
         var failed: Boolean = false
     }
 
-    private companion object {
+    internal companion object {
+        const val CAP = 10000
         val PERIOD: Duration = Duration.ofMinutes(30)
         const val WARM_PLACEHOLDER = "warm"
     }
