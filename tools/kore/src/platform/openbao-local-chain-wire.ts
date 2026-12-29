@@ -3,9 +3,13 @@ import type { Runner } from "../runtime/index.js";
 import { ProofCalls } from "./openbao-local-login-calls.js";
 import { nodeFiles, runLocalLoginProof } from "./openbao-local-login-live.js";
 import { restartOpenBao } from "./openbao-local-login-restart.js";
-import { applyStack } from "./openbao-local-chain-apply.js";
 import { chainLogin } from "./openbao-local-chain-login.js";
-import { vaultStack, type ChainDeps } from "./openbao-local-chain-actions.js";
+import {
+  applyCredentialStack,
+  applySecretsApi,
+  applyVault,
+} from "./openbao-local-chain-stacks.js";
+import type { ChainDeps } from "./openbao-local-chain-actions.js";
 
 export interface WireOptions {
   repository: Repository;
@@ -27,18 +31,14 @@ export async function realCurrentContext(runner: Runner): Promise<string> {
 export function realChainDeps(options: WireOptions): ChainDeps {
   const calls = new ProofCalls(options.runner);
   const login = chainLogin(options.repository, options.runner);
-  const applyTo = (expectedName: string) =>
-    applyStack(
-      {
-        runner: options.runner,
-        calls,
-        root: options.root,
-        stateRoot: options.stateRoot,
-        files: nodeFiles,
-        print: options.print,
-      },
-      { ...vaultStack, expectedName },
-    );
+  const stackDeps = () => ({
+    runner: options.runner,
+    calls,
+    root: options.root,
+    stateRoot: options.stateRoot,
+    files: nodeFiles,
+    print: options.print,
+  });
   return {
     installAndLogin: async () => {
       const outcome = await runLocalLoginProof({
@@ -55,7 +55,9 @@ export function realChainDeps(options: WireOptions): ChainDeps {
     open: login.open,
     pause: login.pause,
     close: login.close,
-    applyVault: applyTo,
+    applyVault: (expectedName) => applyVault(stackDeps(), expectedName),
+    applyCredential: () => applyCredentialStack(stackDeps()),
+    applySecretsApi: () => applySecretsApi(stackDeps(), options.repository),
     restart: async () => ({
       result: "restarted",
       message: await restartOpenBao(

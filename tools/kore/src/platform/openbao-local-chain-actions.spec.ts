@@ -17,6 +17,14 @@ function depsWith(overrides: Partial<ChainDeps> = {}): ChainDeps {
     pause: vi.fn(async () => paused),
     close: vi.fn(async () => ({ result: "paused", message: "closed" })),
     applyVault: vi.fn(async () => applied),
+    applyCredential: vi.fn(async () => ({
+      result: "applied",
+      message: "credential",
+    })),
+    applySecretsApi: vi.fn(async () => ({
+      result: "applied",
+      message: "secrets",
+    })),
     restart: vi.fn(async () => ({ result: "restarted", message: "back" })),
     ...overrides,
   };
@@ -86,22 +94,110 @@ describe("ChainActions: pause, then open", () => {
   });
 });
 
-describe("ChainActions: open, then apply", () => {
-  test("opens, then applies with the local cluster name, and gives the result of the apply", async () => {
-    const deps = depsWith();
+describe("ChainActions: the preparation before the close", () => {
+  test("opens, applies openbao-vault with the local name, applies the credential provider, then closes", async () => {
+    const calls: string[] = [];
+    const deps = depsWith({
+      open: vi.fn(async () => {
+        calls.push("open");
+        return open;
+      }),
+      applyVault: vi.fn(async (name: string) => {
+        calls.push(`vault ${name}`);
+        return applied;
+      }),
+      applyCredential: vi.fn(async () => {
+        calls.push("credential");
+        return applied;
+      }),
+      close: vi.fn(async () => {
+        calls.push("close");
+        return { result: "paused", message: "closed" };
+      }),
+    });
 
-    const result = await new ChainActions(deps).run("open-apply");
+    const result = await new ChainActions(deps).run("prepare-close");
 
-    expect(deps.open).toHaveBeenCalledTimes(1);
-    expect(deps.applyVault).toHaveBeenCalledWith("kore-local");
-    expect(result).toEqual({ result: "applied", message: "created applied" });
+    expect(calls).toEqual(["open", "vault kore-local", "credential", "close"]);
+    expect(result.result).toBe("paused");
   });
 
-  test("gives a refused apply as its result, so the chain stops on it", async () => {
+  test("gives the close result, so the step expects paused", async () => {
+    const deps = depsWith({
+      close: vi.fn(async () => ({
+        result: "paused",
+        message: "names missing",
+      })),
+    });
+
+    const result = await new ChainActions(deps).run("prepare-close");
+
+    expect(result).toEqual({ result: "paused", message: "names missing" });
+  });
+
+  test("does not apply the credential provider or close when openbao-vault is not applied", async () => {
     const refused: StepResult = { result: "refused", message: "guard" };
     const deps = depsWith({ applyVault: vi.fn(async () => refused) });
 
-    const result = await new ChainActions(deps).run("open-apply");
+    const result = await new ChainActions(deps).run("prepare-close");
+
+    expect(result).toBe(refused);
+    expect(deps.applyCredential).not.toHaveBeenCalled();
+    expect(deps.close).not.toHaveBeenCalled();
+  });
+
+  test("does not close when the credential provider is not applied", async () => {
+    const refused: StepResult = { result: "refused", message: "guard" };
+    const deps = depsWith({ applyCredential: vi.fn(async () => refused) });
+
+    const result = await new ChainActions(deps).run("prepare-close");
+
+    expect(result).toBe(refused);
+    expect(deps.close).not.toHaveBeenCalled();
+  });
+
+  test("does not prepare when the open fails", async () => {
+    const failed: StepResult = { result: "not proved", message: "no open" };
+    const deps = depsWith({ open: vi.fn(async () => failed) });
+
+    const result = await new ChainActions(deps).run("prepare-close");
+
+    expect(result).toBe(failed);
+    expect(deps.applyVault).not.toHaveBeenCalled();
+  });
+});
+
+describe("ChainActions: open, then apply the stacks", () => {
+  test("opens, applies openbao-vault with the local name, then applies secrets-api", async () => {
+    const deps = depsWith();
+
+    const result = await new ChainActions(deps).run("open-apply-stacks");
+
+    expect(deps.open).toHaveBeenCalledTimes(1);
+    expect(deps.applyVault).toHaveBeenCalledWith("kore-local");
+    expect(deps.applySecretsApi).toHaveBeenCalledTimes(1);
+    expect(deps.applyCredential).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      result: "applied",
+      message: "created applied secrets",
+    });
+  });
+
+  test("does not apply secrets-api when openbao-vault is not applied", async () => {
+    const refused: StepResult = { result: "refused", message: "guard" };
+    const deps = depsWith({ applyVault: vi.fn(async () => refused) });
+
+    const result = await new ChainActions(deps).run("open-apply-stacks");
+
+    expect(result).toBe(refused);
+    expect(deps.applySecretsApi).not.toHaveBeenCalled();
+  });
+
+  test("gives the result of secrets-api, so a refused stack stops the chain", async () => {
+    const refused: StepResult = { result: "refused", message: "guard" };
+    const deps = depsWith({ applySecretsApi: vi.fn(async () => refused) });
+
+    const result = await new ChainActions(deps).run("open-apply-stacks");
 
     expect(result.result).toBe("refused");
   });

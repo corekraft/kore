@@ -6,19 +6,20 @@ import {
   type ChainAction,
 } from "./openbao-local-chain-steps.js";
 
-describe("chainSteps: the chain as the repository stands", () => {
-  test("lists seven steps, numbered in order, from the first login to the last close", () => {
+describe("chainSteps: the chain with the three stacks", () => {
+  test("lists eight steps, numbered in order, from the first login to the second close", () => {
     expect(chainSteps.map((step) => step.number)).toEqual([
-      1, 2, 3, 4, 5, 6, 7,
+      1, 2, 3, 4, 5, 6, 7, 8,
     ]);
     expect(chainSteps.map((step) => step.name)).toEqual([
       "install-and-login-then-open",
       "apply-with-wrong-cluster-name",
       "pause-then-open",
-      "close-before-the-stack",
+      "prepare-then-close",
       "open-then-apply",
       "restart-openbao",
-      "close-with-names-missing",
+      "close-with-names-made",
+      "close-again",
     ]);
   });
 
@@ -27,8 +28,9 @@ describe("chainSteps: the chain as the repository stands", () => {
       "install-login-open",
       "apply-wrong-name",
       "pause-open",
+      "prepare-close",
       "close",
-      "open-apply",
+      "open-apply-stacks",
       "restart",
     ];
     for (const step of chainSteps) {
@@ -36,38 +38,41 @@ describe("chainSteps: the chain as the repository stands", () => {
     }
   });
 
-  test("expects both closes to give not proved, because no role is made on kore-local", () => {
-    const closes = chainSteps.filter((step) => step.action === "close");
+  test("expects the prepared close to pause, the close after the names to remove the login, and the second close to find it gone", () => {
+    const expected = chainSteps.map((step) => step.expect);
 
-    expect(closes.map((step) => step.expect)).toEqual([
-      "not proved",
+    expect(expected.slice(3)).toEqual([
+      "paused",
+      "applied",
+      "restarted",
+      "removed",
       "not proved",
     ]);
   });
 
-  test("says in the step text why both closes expect not proved", () => {
-    const closes = chainSteps.filter((step) => step.action === "close");
+  test("says in the step text what the preparation makes before the close", () => {
+    const prepared = chainSteps.find((step) => step.number === 4);
 
-    for (const step of closes) {
-      expect(step.note).toContain("kore-credential-provider on kore-local");
-    }
+    expect(prepared?.note).toContain("applies openbao-vault");
+    expect(prepared?.note).toContain("credential-provider stack");
   });
 
   test("keys each step by its number and name, so the two closes do not share a key", () => {
     const closes = chainSteps.filter((step) => step.action === "close");
 
+    expect(closes).toHaveLength(2);
     expect(new Set(closes.map(stepKey)).size).toBe(2);
   });
 
-  test("describes a step with its note after its action and expected result", () => {
+  test("describes each step with its action and its expected result, and its note when it has one", () => {
     const lines = describeSteps(chainSteps);
 
-    expect(lines).toHaveLength(7);
-    expect(lines[3]).toBe(
-      "step 4 close-before-the-stack: close, expected result not proved. Nothing makes the role kore-credential-provider on kore-local in this chain, so the ordinary login fails, and close answers not proved.",
+    expect(lines).toHaveLength(8);
+    expect(lines[3]).toContain(
+      "step 4 prepare-then-close: prepare-close, expected result paused. This step first applies openbao-vault",
     );
-    expect(lines[0]).toBe(
-      "step 1 install-and-login-then-open: install-login-open, expected result open",
+    expect(lines[6]).toBe(
+      "step 7 close-with-names-made: close, expected result removed",
     );
   });
 });

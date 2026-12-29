@@ -1,8 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
-import { applyStack } from "./openbao-local-chain-apply.js";
 import { chainLogin } from "./openbao-local-chain-login.js";
+import {
+  applyCredentialStack,
+  applySecretsApi,
+  applyVault,
+} from "./openbao-local-chain-stacks.js";
 import {
   realChainDeps,
   realCurrentContext,
@@ -19,8 +23,16 @@ vi.mock("./openbao-local-login-restart.js", () => ({
   restartOpenBao: vi.fn(async () => "pod deleted; opened again by itself"),
 }));
 
-vi.mock("./openbao-local-chain-apply.js", () => ({
-  applyStack: vi.fn(async () => ({ result: "applied", message: "ok" })),
+vi.mock("./openbao-local-chain-stacks.js", () => ({
+  applyVault: vi.fn(async () => ({ result: "applied", message: "vault ok" })),
+  applyCredentialStack: vi.fn(async () => ({
+    result: "applied",
+    message: "credential ok",
+  })),
+  applySecretsApi: vi.fn(async () => ({
+    result: "applied",
+    message: "secrets ok",
+  })),
 }));
 
 vi.mock("./openbao-local-chain-login.js", () => ({
@@ -67,20 +79,38 @@ describe("realChainDeps: the first login", () => {
 });
 
 describe("realChainDeps: the apply", () => {
-  test("applies openbao-vault under the cluster name it is given", async () => {
+  test("applies openbao-vault under the cluster name it is given, in the chain's state root", async () => {
     await realChainDeps(options()).applyVault("kore-nonprod");
 
-    expect(applyStack).toHaveBeenLastCalledWith(
+    expect(applyVault).toHaveBeenLastCalledWith(
       expect.objectContaining({
         root: "/repo",
         stateRoot: "/repo/.kore/openbao-local-chain",
       }),
-      {
-        name: "openbao-vault",
-        directory: "infra/tofu/stacks/openbao-vault",
-        expectedName: "kore-nonprod",
-      },
+      "kore-nonprod",
     );
+  });
+
+  test("applies the credential provider stack, in the chain's state root", async () => {
+    const result = await realChainDeps(options()).applyCredential();
+
+    expect(applyCredentialStack).toHaveBeenCalledWith(
+      expect.objectContaining({
+        root: "/repo",
+        stateRoot: "/repo/.kore/openbao-local-chain",
+      }),
+    );
+    expect(result).toEqual({ result: "applied", message: "credential ok" });
+  });
+
+  test("applies the secrets-api stack, with the repository it reads its names from", async () => {
+    const result = await realChainDeps(options()).applySecretsApi();
+
+    expect(applySecretsApi).toHaveBeenCalledWith(
+      expect.objectContaining({ root: "/repo" }),
+      repository,
+    );
+    expect(result).toEqual({ result: "applied", message: "secrets ok" });
   });
 });
 

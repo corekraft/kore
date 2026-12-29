@@ -2,8 +2,9 @@ export type ChainAction =
   | "install-login-open"
   | "apply-wrong-name"
   | "pause-open"
+  | "prepare-close"
   | "close"
-  | "open-apply"
+  | "open-apply-stacks"
   | "restart";
 
 export interface ChainStep {
@@ -14,8 +15,8 @@ export interface ChainStep {
   note?: string;
 }
 
-const noRoleOnLocal =
-  "Nothing makes the role kore-credential-provider on kore-local in this chain, so the ordinary login fails, and close answers not proved.";
+const prepared =
+  "This step first applies openbao-vault, then makes the namespace and the service account of the credential provider, then applies the credential-provider stack. The ordinary login works after that. The other names are still missing, so close pauses.";
 
 export const chainSteps: readonly ChainStep[] = [
   {
@@ -38,15 +39,15 @@ export const chainSteps: readonly ChainStep[] = [
   },
   {
     number: 4,
-    name: "close-before-the-stack",
-    action: "close",
-    expect: "not proved",
-    note: noRoleOnLocal,
+    name: "prepare-then-close",
+    action: "prepare-close",
+    expect: "paused",
+    note: prepared,
   },
   {
     number: 5,
     name: "open-then-apply",
-    action: "open-apply",
+    action: "open-apply-stacks",
     expect: "applied",
   },
   {
@@ -57,10 +58,15 @@ export const chainSteps: readonly ChainStep[] = [
   },
   {
     number: 7,
-    name: "close-with-names-missing",
+    name: "close-with-names-made",
+    action: "close",
+    expect: "removed",
+  },
+  {
+    number: 8,
+    name: "close-again",
     action: "close",
     expect: "not proved",
-    note: noRoleOnLocal,
   },
 ];
 

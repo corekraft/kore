@@ -12,6 +12,8 @@ export interface ChainDeps {
   pause(): Promise<StepResult>;
   close(): Promise<StepResult>;
   applyVault(expectedName: string): Promise<StepResult>;
+  applyCredential(): Promise<StepResult>;
+  applySecretsApi(): Promise<StepResult>;
   restart(): Promise<StepResult>;
 }
 
@@ -31,10 +33,12 @@ export class ChainActions {
         return this.deps.applyVault(wrongExpectedName);
       case "pause-open":
         return this.pauseThenOpen();
+      case "prepare-close":
+        return this.prepareThenClose();
       case "close":
         return this.deps.close();
-      case "open-apply":
-        return this.openThenApply();
+      case "open-apply-stacks":
+        return this.openThenApplyStacks();
       case "restart":
         return this.deps.restart();
       default:
@@ -59,12 +63,32 @@ export class ChainActions {
     };
   }
 
-  private async openThenApply(): Promise<StepResult> {
+  private async prepareThenClose(): Promise<StepResult> {
     const opened = await this.deps.open();
-    const applied = await this.deps.applyVault(vaultExpectedName);
+    if (opened.result !== "open") {
+      return opened;
+    }
+    const vault = await this.deps.applyVault(vaultExpectedName);
+    if (vault.result !== "applied") {
+      return vault;
+    }
+    const credential = await this.deps.applyCredential();
+    if (credential.result !== "applied") {
+      return credential;
+    }
+    return this.deps.close();
+  }
+
+  private async openThenApplyStacks(): Promise<StepResult> {
+    const opened = await this.deps.open();
+    const vault = await this.deps.applyVault(vaultExpectedName);
+    if (vault.result !== "applied") {
+      return vault;
+    }
+    const secrets = await this.deps.applySecretsApi();
     return {
-      result: applied.result,
-      message: `${opened.message} ${applied.message}`,
+      result: secrets.result,
+      message: `${opened.message} ${vault.message} ${secrets.message}`,
     };
   }
 }

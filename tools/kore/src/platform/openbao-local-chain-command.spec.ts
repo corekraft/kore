@@ -28,7 +28,7 @@ function memoryRecord(): ChainRecord & { keys: Set<string> } {
 
 function passingDeps(overrides: Partial<ChainDeps> = {}): ChainDeps {
   const ok = (result: string): StepResult => ({ result, message: result });
-  const closes = ["not proved", "not proved"];
+  const closes = ["paused", "removed", "not proved"];
   return {
     installAndLogin: async () => undefined,
     open: async () => ok("open"),
@@ -36,6 +36,8 @@ function passingDeps(overrides: Partial<ChainDeps> = {}): ChainDeps {
     close: async () => ok(closes.shift() ?? "not proved"),
     applyVault: async (name) =>
       ok(name === "kore-local" ? "applied" : "refused"),
+    applyCredential: async () => ok("applied"),
+    applySecretsApi: async () => ok("applied"),
     restart: async () => ok("restarted"),
     ...overrides,
   };
@@ -67,7 +69,7 @@ describe("parseChainArgs", () => {
 });
 
 describe("runChainCommand without --apply", () => {
-  test("prints the seven steps, says nothing is changed, and loads nothing from the cluster", async () => {
+  test("prints the eight steps, says nothing is changed, and loads nothing from the cluster", async () => {
     const deps = commandDeps();
 
     const code = await runChainCommand([], deps);
@@ -75,8 +77,11 @@ describe("runChainCommand without --apply", () => {
     expect(code).toBe(0);
     expect(deps.print).toHaveBeenCalledWith(
       expect.stringContaining(
-        "step 4 close-before-the-stack: close, expected result not proved.",
+        "step 4 prepare-then-close: prepare-close, expected result paused.",
       ),
+    );
+    expect(deps.print).toHaveBeenCalledWith(
+      "step 8 close-again: close, expected result not proved",
     );
     expect(deps.print).toHaveBeenLastCalledWith(
       "Nothing is changed. Run again with --apply to run the steps.",
@@ -138,7 +143,7 @@ describe("runChainCommand with --apply: the run", () => {
     const code = await runChainCommand(["--apply"], deps);
 
     expect(code).toBe(0);
-    expect(record.keys.size).toBe(7);
+    expect(record.keys.size).toBe(8);
   });
 
   test("exits 1, prints the step to start again at, and keeps the steps that passed", async () => {
@@ -147,7 +152,7 @@ describe("runChainCommand with --apply: the run", () => {
       openRecord: vi.fn(async () => record),
       buildDeps: vi.fn(() =>
         passingDeps({
-          close: async () => ({ result: "removed", message: "no" }),
+          close: async () => ({ result: "not proved", message: "no" }),
         }),
       ),
     });
@@ -157,7 +162,7 @@ describe("runChainCommand with --apply: the run", () => {
     expect(code).toBe(1);
     expect(deps.print).toHaveBeenCalledWith(
       expect.stringContaining(
-        "step 4 close-before-the-stack stopped: the expected result is not proved, and the step gave removed. no",
+        "step 4 prepare-then-close stopped: the expected result is paused, and the step gave not proved. no",
       ),
     );
     expect(record.keys.size).toBe(3);
