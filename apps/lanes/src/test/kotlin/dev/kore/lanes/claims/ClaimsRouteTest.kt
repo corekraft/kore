@@ -615,6 +615,55 @@ class ClaimsRouteTest {
         assertThat(negative.body()).contains("\"code\":\"bad-request\"")
     }
 
+    @Test
+    fun `a new key for an open claim stores that claim, and a repeat after give-back returns the first claim`() {
+        val body = createBody(leaf = 1, sandbox = "test-sandbox-1", role = "worker")
+
+        val first = call("POST", "/claims", makeClaimToken, body, "repeat-key-1")
+        assertThat(first.statusCode()).isEqualTo(201)
+        val firstClaimKey = extractClaimKey(first.body())
+
+        val second = call("POST", "/claims", makeClaimToken, body, "repeat-key-2")
+        assertThat(second.statusCode()).isEqualTo(200)
+        assertThat(second.body()).isEqualTo(first.body())
+
+        val giveBack = call(
+            "POST",
+            "/claims/$firstClaimKey/give-back",
+            makeClaimToken,
+            """{"reason":"Worker is done"}""",
+            "",
+        )
+        assertThat(giveBack.statusCode()).isEqualTo(200)
+
+        val retry = call("POST", "/claims", makeClaimToken, body, "repeat-key-2")
+        assertThat(retry.statusCode()).isEqualTo(200)
+        assertThat(extractClaimKey(retry.body())).isEqualTo(firstClaimKey)
+
+        val open = call("GET", "/claims?open=true&leaf=1", readToken, "", "")
+        assertThat(open.statusCode()).isEqualTo(200)
+        assertThat(open.body()).doesNotContain("\"sandbox\":\"test-sandbox-1\"")
+        assertThat(open.body()).doesNotContain("\"key\":\"$firstClaimKey\"")
+    }
+
+    @Test
+    fun `replays a stored refused call after the leaf is closed`() {
+        val holderBody = createBody(leaf = 11, sandbox = "test-sandbox-1", role = "worker")
+        val holder = call("POST", "/claims", makeClaimToken, holderBody, "holder-key-11")
+        assertThat(holder.statusCode()).isEqualTo(201)
+
+        val refusedBody = createBody(leaf = 11, sandbox = "test-sandbox-2", role = "worker")
+        val refused = call("POST", "/claims", makeClaimToken, refusedBody, "refused-key")
+        assertThat(refused.statusCode()).isEqualTo(409)
+        assertThat(refused.body()).contains("\"code\":\"leaf-already-claimed\"")
+
+        github.hold(number = 11, state = IssueState.CLOSED)
+
+        val replayed = call("POST", "/claims", makeClaimToken, refusedBody, "refused-key")
+        assertThat(replayed.statusCode()).isEqualTo(409)
+        assertThat(replayed.body()).contains("\"code\":\"leaf-already-claimed\"")
+    }
+
     private fun createBody(leaf: Int, sandbox: String, role: String) =
         """{"leaf":$leaf,"sandbox":"$sandbox","role":"$role"}"""
 

@@ -158,6 +158,22 @@ class ClaimsController(
             return ResponseEntity.badRequest().body(invalidIdempotencyKey())
         }
 
+        val storedOutcome = try {
+            store.storedOutcome(key, request.leaf, request.sandbox, role)
+        } catch (_: ClaimRequestIdReused) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        }
+        if (storedOutcome != null) {
+            return when (storedOutcome) {
+                is ClaimOutcome.Done -> ResponseEntity.ok(storedOutcome.claim)
+                is ClaimOutcome.Refused -> when (storedOutcome.refusal) {
+                    ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(leafAlreadyClaimed())
+                    else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
+                }
+            }
+        }
+
         val existingClaimForKey = store.byRequest(key)
         if (existingClaimForKey != null) {
             if (existingClaimForKey.leaf == request.leaf &&
@@ -172,7 +188,13 @@ class ClaimsController(
         val existingClaimForLeafSandbox =
             store.list(ClaimFilter(open = true, leaf = request.leaf))
                 .firstOrNull { it.sandbox == request.sandbox && it.role == role }
-        if (existingClaimForLeafSandbox != null) return ResponseEntity.ok(existingClaimForLeafSandbox)
+        if (existingClaimForLeafSandbox != null) {
+            return try {
+                answerOf(openClaim(store, request.leaf, request.sandbox, role, key))
+            } catch (_: ClaimRequestIdReused) {
+                ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+            }
+        }
 
         when (val result = eligibility(request.leaf, port)) {
             is GitHubResult.Done -> {

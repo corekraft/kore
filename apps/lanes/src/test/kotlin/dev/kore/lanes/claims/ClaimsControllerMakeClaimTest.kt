@@ -5,6 +5,7 @@ import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueState
+import dev.kore.lanes.github.IssueView
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import java.time.Instant
@@ -209,13 +210,44 @@ class ClaimsControllerMakeClaimTest {
         )
         given(store.byRequest("idempotency-key-2")).willReturn(null)
         given(store.list(ClaimFilter(open = true, leaf = 11))).willReturn(listOf(claim))
+        given(store.open(11, "sbx-1", Role.WORKER, "idempotency-key-2"))
+            .willReturn(ClaimOutcome.Done(claim))
         port.hold(number = 11, state = IssueState.CLOSED)
 
         val response = controller.makeClaim("Bearer t", validBody, "idempotency-key-2")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isEqualTo(claim)
-        verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString())
+        verify(store).open(11, "sbx-1", Role.WORKER, "idempotency-key-2")
+    }
+
+    @Test
+    fun `replays a stored refusal without asking GitHub whether the leaf is eligible`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        val closedPort = mock(GitHubPort::class.java)
+        given(closedPort.issue(11)).willReturn(
+            GitHubResult.Done(
+                IssueView(
+                    number = 11,
+                    state = IssueState.CLOSED,
+                    labels = listOf("ready-for-agent"),
+                    assignees = emptyList(),
+                    subIssueCount = 0,
+                    openBlockers = emptyList(),
+                ),
+            ),
+        )
+        val controller = ClaimsController(storeProvider, gate, flagOn, closedPort)
+        admit()
+        given(store.storedOutcome("idempotency-key-refused", 11, "sbx-1", Role.WORKER))
+            .willReturn(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
+
+        val response = controller.makeClaim("Bearer t", validBody, "idempotency-key-refused")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-already-claimed")
+        verifyNoInteractions(closedPort)
     }
 
     @Test

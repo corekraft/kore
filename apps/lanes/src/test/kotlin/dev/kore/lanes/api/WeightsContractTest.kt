@@ -33,6 +33,13 @@ class WeightsContractTest {
     }
 
     @Test
+    fun `answers 503 with the Error schema when GitHub did not give the issues of the open claims`() {
+        val responses = operation("get", "/weights")["responses"].asMap()
+        assertThat(responses.keys).contains("503")
+        assertThat(schemaRefOf(responses["503"].asMap())).isEqualTo("#/components/schemas/Error")
+    }
+
+    @Test
     fun `offers PUT slots, which answers 401 and 403`() {
         assertThat(operation("put", "/slots")["responses"].asMap().keys).contains("401", "403")
     }

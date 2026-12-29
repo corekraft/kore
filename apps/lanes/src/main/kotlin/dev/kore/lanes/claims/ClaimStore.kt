@@ -139,6 +139,12 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
     private fun sameOpenClaim(leaf: Int, sandbox: String, role: Role): Claim? =
         list(ClaimFilter(open = true, leaf = leaf)).singleOrNull { it.sandbox == sandbox && it.role == role }
 
+    fun storedOutcome(requestId: String, leaf: Int, sandbox: String, role: Role): ClaimOutcome? {
+        requireFlagOn()
+        val stored = storedRequest(requestId) ?: return null
+        return replay(stored, leaf, sandbox, role, requestId)
+    }
+
     fun byRequest(requestId: String): Claim? {
         requireFlagOn()
         storedRequest(requestId)?.let { stored ->
