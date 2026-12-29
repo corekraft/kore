@@ -215,26 +215,28 @@ test("a range of two commits passes when the recorded correction supplies the Id
   });
 });
 
-test("an Identity-test correction whose path the commit does not change still fails", () => {
+test("an Identity-test correction on an unchanged path fails and gives no warning", () => {
   const build = undercurrentBuild([
     "bff/build.gradle.kts",
     "tests/other.test.mjs",
   ]);
-  expect(rangePattern([build], true, [identityCorrection]).failures).toEqual([
+  const report = rangePattern([build], true, [identityCorrection]);
+  expect(report.failures).toEqual([
     `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): no-behaviour-change changed bff/build.gradle.kts, which is not a test or a doc, and the identityTest entry for commit ${UNDERCURRENT_SHA} (${UNDERCURRENT_TICKET}) names ${UNDERCURRENT_TEST}, which this change does not add or change; fix that entry in tools/kore/src/delivery/pattern-correction.ts to name a test file in the change`,
   ]);
+  expect(report.warnings).toBeUndefined();
 });
 
-test("an Identity-test correction whose path is not a test file still fails", () => {
+test("an Identity-test correction on a non-test path fails and gives no warning", () => {
   const nonTest: Correction = {
     ...identityCorrection,
     identityTest: "bff/build.gradle.kts",
   };
-  expect(rangePattern([undercurrentBuild()], true, [nonTest]).failures).toEqual(
-    [
-      `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): no-behaviour-change changed bff/build.gradle.kts, image-secret-scan-accepted.json, which are not a test or a doc, and the identityTest entry for commit ${UNDERCURRENT_SHA} (${UNDERCURRENT_TICKET}) names bff/build.gradle.kts, which is not a test file; fix that entry in tools/kore/src/delivery/pattern-correction.ts to name a spec or test file`,
-    ],
-  );
+  const report = rangePattern([undercurrentBuild()], true, [nonTest]);
+  expect(report.failures).toEqual([
+    `commit cc4ecb9 (${UNDERCURRENT_SUBJECT}): no-behaviour-change changed bff/build.gradle.kts, image-secret-scan-accepted.json, which are not a test or a doc, and the identityTest entry for commit ${UNDERCURRENT_SHA} (${UNDERCURRENT_TICKET}) names bff/build.gradle.kts, which is not a test file; fix that entry in tools/kore/src/delivery/pattern-correction.ts to name a spec or test file`,
+  ]);
+  expect(report.warnings).toBeUndefined();
 });
 
 test("refuses an Identity-test correction for a commit that already has an Identity-test trailer", () => {

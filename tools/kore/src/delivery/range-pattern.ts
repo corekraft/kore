@@ -42,9 +42,6 @@ export function rangePattern(
       correctedPattern(corrections, commit.sha, trailer)?.right ?? trailer;
     const identity = identityInput(commit, identitySource, corrections);
     failures.push(...identity.failures);
-    if (identity.warning !== undefined) {
-      warnings.push(identity.warning);
-    }
     const found = patternFailures({
       pattern,
       changedPaths: commit.changedPaths,
@@ -55,6 +52,13 @@ export function rangePattern(
         : { identity: identity.identity }),
     });
     failures.push(...found.map((failure) => `${name(commit)}: ${failure}`));
+    if (
+      identity.failures.length === 0 &&
+      found.length === 0 &&
+      identity.warning !== undefined
+    ) {
+      warnings.push(identity.warning);
+    }
     if (found.length === 0 && pattern !== undefined) {
       patterns.push(pattern);
     }
