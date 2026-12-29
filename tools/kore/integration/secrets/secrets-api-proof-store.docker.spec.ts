@@ -166,6 +166,13 @@ function expectStoreCalls(): void {
   );
 }
 
+function printStoreCalls(): void {
+  calls.forEach((call, index) => {
+    console.log(`${index + 1} ${call.status} ${call.method} ${call.path}`);
+  });
+  console.log(`Total calls: ${calls.length}`);
+}
+
 describe.runIf(process.env["KORE_CHECK_SECRETS_API_PROOF_STORE"] === "1")(
   "the store calls of the secrets API proof against the pinned OpenBao",
   () => {
@@ -197,16 +204,20 @@ describe.runIf(process.env["KORE_CHECK_SECRETS_API_PROOF_STORE"] === "1")(
     });
 
     test("sends each call that goes to the store in the order of the proof, with the proof's configuration and request builders", async () => {
-      await configureScratch();
-      const answers = await askServer(
-        readyCluster(),
-        names,
-        keys,
-        rootToken,
-        values,
-      );
-      expectProofChecks(answers);
-      expectStoreCalls();
+      try {
+        await configureScratch();
+        const answers = await askServer(
+          readyCluster(),
+          names,
+          keys,
+          rootToken,
+          values,
+        );
+        expectProofChecks(answers);
+        expectStoreCalls();
+      } finally {
+        printStoreCalls();
+      }
     }, 180_000);
 
     test("the pinned store refuses the audit device call that the old proof made, with the error text of the store", async () => {
