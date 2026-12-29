@@ -83,6 +83,14 @@ const everyClientOn = [
   "--set",
   "features.lanes-token-scopes=true",
   "--set",
+  "features.lanes-service-client=true",
+  "--set-string",
+  "lanesServiceClient.clientId=spiffe://cluster.local/ns/lanes--local/sa/lanes",
+  "--set-string",
+  "lanesServiceClient.issuer=https://kubernetes.default.svc.cluster.local",
+  "--set-string",
+  "lanesServiceClient.suborg=factory",
+  "--set",
   "cliClient.enabled=true",
   "--set",
   "flagServiceClients.enabled=true",
@@ -234,8 +242,8 @@ test("each provider object of the render with every client on has no unknown fie
   );
   assert.equal(
     objects.length,
-    36,
-    "the render holds 36 provider objects: 35 managed objects and the ClusterProviderConfig",
+    40,
+    "the render holds 40 provider objects: 39 managed objects and the ClusterProviderConfig",
   );
   assert.deepEqual(
     objects.flatMap((object) => objectProblems(object, fixture)),
