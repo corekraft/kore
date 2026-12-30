@@ -201,6 +201,12 @@ class AgentRuntimeWiringTest {
         }
 
     @Test
+    fun `with no Grants base address, the context holds no worker identity port`() =
+        started() {
+            assertEquals(0, getBeanNamesForType(WorkerIdentityPort::class.java).size)
+        }
+
+    @Test
     fun `with an identity port, a start through the wired service gives the sandbox an identity`() =
         started(TestArchiveConfig::class.java, FakeIdentityConfig::class.java) {
             val view = getBean(SandboxService::class.java)

@@ -72,6 +72,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Conditional
 import org.springframework.context.annotation.Configuration
 
 private const val CALLERS_OFF = "The service cannot tell who calls, because its caller check is off. Ask the " +
@@ -286,9 +287,9 @@ class AgentRuntimeConfiguration {
     }
 
     @Bean
-    fun grantsSignIn(settings: AgentRuntimeSettings): GrantsSignIn? {
+    @Conditional(GrantsSignInCondition::class)
+    fun grantsSignIn(settings: AgentRuntimeSettings): GrantsSignIn {
         val grants = settings.grants
-        if (grants.clientId.isBlank()) return null
         check(grants.realmTokenUrl.isNotBlank()) {
             "agent-runtime.grants.client-id has a value, so agent-runtime.grants.realm-token-url must be set. " +
                 "Set it to the token endpoint of the realm, such as https://<host>/realms/platform/protocol/openid-connect/token."
@@ -308,12 +309,12 @@ class AgentRuntimeConfiguration {
     }
 
     @Bean
+    @Conditional(GrantsWorkerIdentityCondition::class)
     fun grantsWorkerIdentity(
         settings: AgentRuntimeSettings,
         signIns: ObjectProvider<GrantsSignIn>,
-    ): WorkerIdentityPort? {
+    ): WorkerIdentityPort {
         val grants = settings.grants
-        if (grants.baseUrl.isBlank()) return null
         val signIn = signIns.getIfAvailable() ?: NO_GRANTS_SIGN_IN
         return GrantsWorkerIdentityPort(HttpGrantsTransport(grants.baseUrl, grantsHttpClient(grants.caFile)), signIn)
     }

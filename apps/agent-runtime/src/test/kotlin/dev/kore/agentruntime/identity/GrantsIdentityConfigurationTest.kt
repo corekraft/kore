@@ -1,10 +1,12 @@
 package dev.kore.agentruntime.identity
 
 import dev.kore.agentruntime.config.AgentRuntimeConfiguration
+import dev.kore.agentruntime.config.GrantsSignInCondition
+import dev.kore.agentruntime.config.GrantsWorkerIdentityCondition
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -15,12 +17,18 @@ import org.springframework.boot.context.properties.source.ConfigurationPropertyS
 import org.springframework.boot.context.properties.source.ConfigurationPropertySources
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource
 import org.springframework.boot.env.YamlPropertySourceLoader
+import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Conditional
+import org.springframework.context.annotation.Configuration
 import org.springframework.core.io.ClassPathResource
 
 class GrantsIdentityConfigurationTest {
     private val configuration = AgentRuntimeConfiguration()
 
-    private val realmTokenUrl = "https://keycloak.example/realms/platform/protocol/openid-connect/token"
+    private val workerIdentityProbe = ApplicationContextRunner().withUserConfiguration(WorkerIdentityProbe::class.java)
+
+    private val signInProbe = ApplicationContextRunner().withUserConfiguration(SignInProbe::class.java)
 
     private val defaults: List<ConfigurationPropertySource> =
         ConfigurationPropertySources
@@ -42,27 +50,28 @@ class GrantsIdentityConfigurationTest {
     private fun caFile(): String = javaClass.getResource("/grants-test-ca.pem")!!.path
 
     @Test
-    fun `without a base address there is no worker identity port, so a start works as today`() {
-        assertNull(configuration.grantsWorkerIdentity(settings(), signIns(null)))
-
-        assertNull(
-            configuration.grantsWorkerIdentity(settings("agent-runtime.grants.base-url" to ""), signIns(null)),
-        )
+    fun `without a base address the worker identity condition does not match, and with one it does`() {
+        workerIdentityProbe.run { assertFalse(it.containsBean("probe")) }
+        workerIdentityProbe.withPropertyValues("agent-runtime.grants.base-url=").run {
+            assertFalse(it.containsBean("probe"))
+        }
+        workerIdentityProbe.withPropertyValues("agent-runtime.grants.base-url=https://grants.example").run {
+            assertTrue(it.containsBean("probe"))
+        }
+        workerIdentityProbe.withPropertyValues("agentruntime.grants.baseurl=https://grants.example").run {
+            assertTrue(it.containsBean("probe"))
+        }
     }
 
     @Test
-    fun `a client id makes the Grants sign-in bean, and no client id makes none`() {
-        assertNull(configuration.grantsSignIn(settings()))
-
-        assertNotNull(
-            configuration.grantsSignIn(
-                settings(
-                    "agent-runtime.grants.client-id" to "made-up-grants-client",
-                    "agent-runtime.grants.realm-token-url" to realmTokenUrl,
-                    "agent-runtime.grants.ca-file" to caFile(),
-                ),
-            ),
-        )
+    fun `the Grants sign-in condition matches only with a client id`() {
+        signInProbe.run { assertFalse(it.containsBean("probe")) }
+        signInProbe.withPropertyValues("agent-runtime.grants.client-id=").run {
+            assertFalse(it.containsBean("probe"))
+        }
+        signInProbe.withPropertyValues("agent-runtime.grants.client-id=made-up-grants-client").run {
+            assertTrue(it.containsBean("probe"))
+        }
     }
 
     @Test
@@ -110,5 +119,19 @@ class GrantsIdentityConfigurationTest {
     @Test
     fun `with no value set, the token file is the default path`() {
         assertEquals("/var/run/secrets/grants/token", settings().grants.tokenFile)
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    class WorkerIdentityProbe {
+        @Bean
+        @Conditional(GrantsWorkerIdentityCondition::class)
+        fun probe(): String = "worker identity"
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    class SignInProbe {
+        @Bean
+        @Conditional(GrantsSignInCondition::class)
+        fun probe(): String = "sign-in"
     }
 }
