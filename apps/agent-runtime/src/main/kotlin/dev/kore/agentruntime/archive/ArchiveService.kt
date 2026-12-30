@@ -37,7 +37,6 @@ class ArchiveService(
             )
         }
         val bytes = step("the transcript could not be read") { transcripts.read(record) }
-        if (bytes.isEmpty()) throw StepFailed("the transcript is empty, so nothing was archived")
         val key = "$suborg/$id/transcript.jsonl"
         step("the transcript could not be written") { objects.put(key, bytes) }
         val size = step("the transcript could not be read back") { objects.head(key) }
@@ -49,7 +48,7 @@ class ArchiveService(
 
     private fun <T> step(reason: String, call: () -> T): T = try {
         call()
-    } catch (failure: Throwable) {
+    } catch (failure: Exception) {
         throw StepFailed(reason)
     }
 }

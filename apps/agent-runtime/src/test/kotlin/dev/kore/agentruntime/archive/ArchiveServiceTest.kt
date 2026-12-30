@@ -29,12 +29,13 @@ class ArchiveServiceTest {
         assertArrayEquals(TRANSCRIPT, store.bytesAt(KEY))
 
         val empty = RecordingObjectStore()
-        val refusedEmpty = service(
+        val confirmedEmpty = service(
             store = empty,
             transcript = FakeTranscriptSource { ByteArray(0) },
         ).archive(recordOf())
-        assertTrue(refusedEmpty is ArchiveResult.Failed)
-        assertTrue(empty.keys.isEmpty())
+        assertTrue(confirmedEmpty is ArchiveResult.Confirmed)
+        assertEquals(listOf(KEY), empty.keys)
+        assertArrayEquals(ByteArray(0), empty.bytesAt(KEY))
 
         val unreadable = RecordingObjectStore()
         val refusedRead = service(
