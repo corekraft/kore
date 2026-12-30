@@ -142,7 +142,7 @@ class TranscriptFileStoreTest {
     fun `reads back the final file after the rename, not a temporary one`() {
         val read = mutableListOf<Path>()
         val store = store { path ->
-            read += path
+            read.add(path)
             Files.readAllBytes(path)
         }
 
