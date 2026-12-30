@@ -41,6 +41,7 @@ class LineFieldsReaderTest {
             rest = rest,
             flags = { flagOn },
             now = { clock },
+            repository = "corekraft/kore",
             fieldsEnabled = fieldsEnabled,
             log = { logged += it },
         )
@@ -202,6 +203,47 @@ class LineFieldsReaderTest {
 
         assertThat(fields.currentWork).isEmpty()
         assertThat(fields.pullRequests).isEmpty()
+    }
+
+    @Test
+    fun `a pull request that names another repository with a short prefix gives no pull request item and no current work item`() {
+        val rest = successfulRest(pullRequests = "[${pullRequestJson(200, "Refs other/repo#101", "Other repo PR")}]")
+
+        val fields = reader(rest).fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields.currentWork).isEmpty()
+        assertThat(fields.pullRequests).isEmpty()
+    }
+
+    @Test
+    fun `a pull request that names another repository by URL gives no pull request item and no current work item`() {
+        val rest =
+            successfulRest(
+                pullRequests = "[${pullRequestJson(200, "Refs https://github.com/other/repo/issues/101", "Other repo PR")}]",
+            )
+
+        val fields = reader(rest).fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields.currentWork).isEmpty()
+        assertThat(fields.pullRequests).isEmpty()
+    }
+
+    @Test
+    fun `a read logs the number of calls it made in one line`() {
+        val rest = successfulRest()
+
+        reader(rest).fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(logged).containsExactly("line-fields-read calls=4")
+    }
+
+    @Test
+    fun `a failed read logs the number of calls it made in one line`() {
+        val rest = FakeLineRest { FakeLineRest.refused() }
+
+        reader(rest).fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(logged).containsExactly("line-fields-refused github-unavailable: GitHub answered status 500. calls=1")
     }
 
     @Test
