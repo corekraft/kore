@@ -177,7 +177,7 @@ private class HeldOutput(private val heldTailBytes: Int, private val openFormByt
         if (form != null) return end - undecided
         var point = maxOf(emitted, end - heldTailBytes)
         val text = asciiLower(raw)
-        val from = (maxOf(emitted, point - openFormBytes) - base).toInt()
+        val from = (maxOf(emitted, point - maxOf(openFormBytes, heldTailBytes)) - base).toInt()
         val to = (point - base).toInt()
         for (formStart in TranscriptFilter.formStarts) {
             val at = text.indexOf(formStart, from)

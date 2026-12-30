@@ -41,19 +41,16 @@ private fun outputBytes(parts: List<String>, heldTailBytes: Int, openFormBytes: 
 
 private fun stripLayout(stored: ByteArray, parts: List<String>): ByteArray {
     val output = ByteArrayOutputStream()
-    val notice = OPEN_FORM_NOTICE.toByteArray(Charsets.UTF_8)
+    val shown = String(stored, Charsets.ISO_8859_1).replace(OPEN_FORM_NOTICE, "").toByteArray(Charsets.ISO_8859_1)
     var cursor = 0
     parts.forEachIndexed { index, part ->
         val header = "\$ cmd$index\n".toByteArray(Charsets.UTF_8)
-        check(stored.copyOfRange(cursor, cursor + header.size).contentEquals(header)) {
+        check(shown.copyOfRange(cursor, cursor + header.size).contentEquals(header)) {
             "The stored transcript has no command line for part $index at byte $cursor."
         }
         cursor += header.size
-        if (stored.size - cursor >= notice.size && stored.copyOfRange(cursor, cursor + notice.size).contentEquals(notice)) {
-            cursor += notice.size
-        }
         val length = part.toByteArray(Charsets.UTF_8).size
-        output.write(stored, cursor, length)
+        output.write(shown, cursor, length)
         cursor += length + 1
     }
     return output.toByteArray()
