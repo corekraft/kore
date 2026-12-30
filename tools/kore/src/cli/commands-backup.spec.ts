@@ -100,6 +100,35 @@ test("backup prune is a mutation of the environment, and prints what the prune r
   );
 });
 
+test("backup prune prints the reason in the JSON report when no full set exists", async () => {
+  vi.mocked(pruneBackups).mockResolvedValue({
+    status: "nothing-to-prune",
+    bucket: "backups",
+    deleted: [],
+    reason: "no full set of dump, manifest and signature exists under vps/app",
+  });
+  const context = fakeContext({
+    command: "backup",
+    action: "prune",
+    repository,
+    json: true,
+  });
+
+  expect(await backupCommand(context)).toBe(0);
+  await actionsOf().prune!(context, sharedRunner);
+
+  expect(print).toHaveBeenCalledWith(
+    {
+      status: "nothing-to-prune",
+      bucket: "backups",
+      deleted: [],
+      reason:
+        "no full set of dump, manifest and signature exists under vps/app",
+    },
+    true,
+  );
+});
+
 test("the prune's admin is built against the declared target, for whichever credential the prune passes", async () => {
   vi.mocked(s3ObjectAdmin).mockReturnValue({
     list: async () => [],

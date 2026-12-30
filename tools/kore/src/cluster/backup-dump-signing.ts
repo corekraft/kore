@@ -23,7 +23,7 @@ const SIGN_PATH = `/v1/kore-backup-signing/sign/${KEY}/sha2-256`;
 const NOT_SIGNED =
   "the backup dump is not signed, so no signature or manifest was stored";
 const NEXT_STEP =
-  "check KORE_OPENBAO_ADDR, that the OpenBao pod runs, and that the job's NetworkPolicy allows its port";
+  "check KORE_OPENBAO_ADDR, that the OpenBao pod runs, and the path from the kore-backup pods to OpenBao on port 8200";
 const ANSWER_STEP =
   "check that KORE_OPENBAO_ADDR points at OpenBao and that no proxy answers for it";
 

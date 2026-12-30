@@ -7,7 +7,7 @@ import {
   errorText,
 } from "./backup-controller-credentials.js";
 import { pruneBackups, type PruneOptions } from "./backup-prune.js";
-import { prunableBackups } from "./backup-retention.js";
+import { prunableBackups, retentionReason } from "./backup-retention.js";
 import type { ObjectAdmin } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
 import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
@@ -19,6 +19,7 @@ vi.mock("./backup-controller-credentials.js", () => ({
 }));
 vi.mock("./backup-retention.js", () => ({
   prunableBackups: vi.fn(),
+  retentionReason: vi.fn(),
 }));
 
 const READ: S3Credentials = { accessKeyId: "AK-READ", secretAccessKey: "SK-R" };
@@ -112,6 +113,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(prunableBackups).mockReturnValue([OLDER]);
+  vi.mocked(retentionReason).mockReturnValue(undefined);
   vi.mocked(errorText).mockImplementation((error) =>
     error instanceof Error ? error.message : String(error),
   );
@@ -262,6 +264,37 @@ test("when retention selects nothing, no consent is asked and nothing is removed
   });
   expect(confirm).not.toHaveBeenCalled();
   expect(admin).toHaveBeenCalledTimes(1);
+});
+
+test("when no full set exists, prune removes nothing and reports the reason", async () => {
+  const reason =
+    "no full set of dump, manifest and signature exists under vps/golden-path/pg-main/app: nothing in that group was selected";
+  vi.mocked(prunableBackups).mockReturnValue([]);
+  vi.mocked(retentionReason).mockReturnValue(reason);
+  const { deps, confirm, admin } = world();
+  expect(await pruneBackups(repository(), deps)).toEqual({
+    status: "nothing-to-prune",
+    bucket: "backups",
+    deleted: [],
+    reason,
+  });
+  expect(prunableBackups).toHaveBeenCalledWith(LISTING, 14);
+  expect(retentionReason).toHaveBeenCalledWith(LISTING);
+  expect(confirm).not.toHaveBeenCalled();
+  expect(admin).toHaveBeenCalledTimes(1);
+});
+
+test("a group with no full set while another group is pruned keeps its reason in the report", async () => {
+  const reason =
+    "no full set of dump, manifest and signature exists under vps/other/db: nothing in that group was selected";
+  vi.mocked(retentionReason).mockReturnValue(reason);
+  const { deps } = world();
+  expect(await pruneBackups(repository(), deps)).toEqual({
+    status: "pruned",
+    bucket: "backups",
+    deleted: [OLDER],
+    reason,
+  });
 });
 
 test("a controller credential that cannot be read stops the run before the target is touched", async () => {

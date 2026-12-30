@@ -4,7 +4,7 @@ import {
   controllerCredentials,
   errorText,
 } from "./backup-controller-credentials.js";
-import { prunableBackups } from "./backup-retention.js";
+import { prunableBackups, retentionReason } from "./backup-retention.js";
 import type { ObjectAdmin } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
 import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
@@ -20,6 +20,7 @@ export interface PruneReport {
   status: "pruned" | "nothing-to-prune";
   bucket: string;
   deleted: string[];
+  reason?: string;
 }
 
 const PRUNE = "kore backup prune";
@@ -95,8 +96,15 @@ export async function pruneBackups(
   const listed = await listBackups(options.admin(read), environment.name);
   const kept = declared.retention.daily;
   const selected = prunableBackups(listed, kept);
+  const reason = retentionReason(listed);
+  const why = reason === undefined ? {} : { reason };
   if (selected.length === 0) {
-    return { status: "nothing-to-prune", bucket: target.bucket, deleted: [] };
+    return {
+      status: "nothing-to-prune",
+      bucket: target.bucket,
+      deleted: [],
+      ...why,
+    };
   }
   const question = `Delete ${selected.length} backup object(s) from ${target.bucket} at ${target.endpoint}, keeping the newest ${kept} per database? Type y to delete: `;
   if (!(await options.confirm(question))) {
@@ -114,5 +122,5 @@ export async function pruneBackups(
     ),
   );
   await removeAll(remover, selected, environment.name);
-  return { status: "pruned", bucket: target.bucket, deleted: selected };
+  return { status: "pruned", bucket: target.bucket, deleted: selected, ...why };
 }

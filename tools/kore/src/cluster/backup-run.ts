@@ -19,6 +19,7 @@ import {
 import { ownTargetOf, type OwnTarget } from "./backup-database-target.js";
 import { backupRecipients } from "./backup-recipients.js";
 import type { ObjectStore } from "./backup-s3.js";
+import { SIGNATURE_SUFFIX, sha256 } from "./export-manifest.js";
 import type { DumpResult } from "./backup-tools.js";
 
 export interface BackupJob {
@@ -249,7 +250,6 @@ export async function runBackup(
   const body = Buffer.from(ciphertext);
   const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
   await deps.store.put(names.object, body, "application/octet-stream");
-  const { SIGNATURE_SUFFIX, sha256 } = await import("./export-manifest.js");
   const signature = await deps.sign(manifestText);
   const expectedDigest = sha256(manifestText);
   if (signature.manifestSha256 !== expectedDigest) {

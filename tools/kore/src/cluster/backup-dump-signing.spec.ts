@@ -144,6 +144,10 @@ test("a failed login names the cause, the role and the address, and never the JW
   expect(message).toContain("OpenBao did not answer the Kubernetes login");
   expect(message).toContain("connect ECONNREFUSED 10.0.0.5:8200");
   expect(message).toContain(ADDRESS);
+  expect(message).toContain(
+    "check KORE_OPENBAO_ADDR, that the OpenBao pod runs, and the path from the kore-backup pods to OpenBao on port 8200",
+  );
+  expect(message).not.toContain("NetworkPolicy");
   expect(message).not.toContain(JWT);
 
   const refused = vi.fn(async () => new Response("denied", { status: 403 }));

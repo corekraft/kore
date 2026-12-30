@@ -131,6 +131,51 @@ test("the job signs the lower-case hex SHA-256 of the exact manifest bytes with 
   ).toThrow(SignatureRefusedError);
 });
 
+function p1363FromDer(derBase64: string): string {
+  const der = Buffer.from(derBase64, "base64");
+  if (der[0] !== 0x30) {
+    throw new Error("the fixed signature is not a DER sequence");
+  }
+  let offset = der[1]! < 0x80 ? 2 : 2 + (der[1]! & 0x7f);
+  const integer = (): Buffer => {
+    if (der[offset] !== 0x02) {
+      throw new Error("the fixed signature has no DER integer");
+    }
+    const length = der[offset + 1]!;
+    const bytes = der.subarray(offset + 2, offset + 2 + length);
+    offset += 2 + length;
+    return bytes;
+  };
+  const padded = (bytes: Buffer): Buffer => {
+    const value = bytes[0] === 0x00 ? bytes.subarray(1) : bytes;
+    if (value.length > 32) {
+      throw new Error("the fixed signature component is wider than P-256");
+    }
+    return Buffer.concat([Buffer.alloc(32 - value.length), value]);
+  };
+  const r = padded(integer());
+  const s = padded(integer());
+  return Buffer.concat([r, s]).toString("base64");
+}
+
+test("a signature in the IEEE P1363 r||s form is refused, never accepted as DER", () => {
+  const p1363 = p1363FromDer(CONTRACT_SIGNATURE);
+  expect(Buffer.from(p1363, "base64")).toHaveLength(64);
+  expect(() =>
+    verifySignedManifest(
+      {
+        key: KEY,
+        bytes: CONTRACT_MANIFEST,
+        signature: contractSignature(CONTRACT_SHA256, p1363),
+      },
+      "vps",
+      contractKeys,
+    ),
+  ).toThrow(
+    `the signature of ${SIG_KEY} does not verify with the key backup-contract version 1; nothing was decrypted. Pick another backup, or check that the backup job signs with the key that the list holds`,
+  );
+});
+
 test("a public key that is not an EC P-256 key is refused, naming the key and the fix", () => {
   const wrongCurve = generateKeyPairSync("ec", { namedCurve: "secp384r1" });
   const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
