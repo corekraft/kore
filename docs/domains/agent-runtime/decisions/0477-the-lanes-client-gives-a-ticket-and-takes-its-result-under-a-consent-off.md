@@ -41,7 +41,7 @@ The service makes the count file of a new consent number only in the first 60 mi
 
 ### The stop
 
-Only the person who gave the consent can stop it. The stop call only stops. The service keeps the stop on its volume, and a restart keeps it. After the stop, the service refuses each later call of each client that the consent names. A give that runs already goes on to its end.
+Only the person who gave the consent can stop it. The stop call only stops. The service keeps the stop on its volume, and a restart keeps it. After the stop, the service refuses each later call of each client that the consent names. A give that already reached the sandbox goes on to its end. The service refuses a give that has not reached the sandbox yet.
 
 The switch in the console of the identity provider does not hold, so it is not the stop.
 

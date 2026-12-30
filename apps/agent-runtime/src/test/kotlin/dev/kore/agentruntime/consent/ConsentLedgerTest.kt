@@ -313,4 +313,20 @@ class ConsentLedgerTest {
         assertThrows(ConsentStopUnreadable::class.java) { ledger(blocked).requireRunning() }
     }
 
+    @Test
+    fun `a give whose stop arrives before the hook is refused at its start and counts nothing`() {
+        val ledger = ledger()
+        var started = false
+
+        assertThrows(ConsentStopped::class.java) {
+            ledger.give("req-1", CLIENT, 1234, SHA) { hook ->
+                ledger.stop()
+                hook()
+                started = true
+                answered(1234)
+            }
+        }
+        assertFalse(started, "The give started its work after the stop.")
+        assertEquals(0, countOnDisk())
+    }
 }

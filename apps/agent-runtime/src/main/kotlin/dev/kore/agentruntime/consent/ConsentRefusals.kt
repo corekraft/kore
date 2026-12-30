@@ -15,8 +15,8 @@ class ConsentEnded(number: Int, end: Instant) : ConsentRefused(
 )
 
 class CountMissing(number: Int) : ConsentRefused(
-    "The count file of the consent $number is missing, and its first hour has passed, so the service makes no count file for it now. " +
-        "Ask the owner of agent-runtime for a new consent with a new number.",
+    "The count file of the consent $number is missing. The service never makes it a second time, and it makes it only " +
+        "in the first hour after the consent starts. Ask the owner of agent-runtime for a new consent with a new number.",
 )
 
 class CountUnreadable(number: Int, file: Path, problem: String) : ConsentRefused(
@@ -53,8 +53,9 @@ class NotAClient : ConsentRefused(
 
 class ClientCallNotUnderConsent : ConsentRefused(
     "The consent covers only three calls of a client that it names: give a ticket, read its state and read its result. " +
-        "The flag $TICKET_WORK_LANES guards those three calls. Send this call with the token of the person who holds " +
-        "the agent sandbox, or ask the owner of agent-runtime to change the service.",
+        "The flag $TICKET_WORK_LANES guards those three calls. A route for the person takes the token of the person. " +
+        "An agent route takes the token of an agent client that the consent does not name, which holds the agent sandbox " +
+        "where the route needs a holder. Do not send this route with the token of the named client.",
 )
 
 class StateReadsOnlyByClient(sandbox: String) : ConsentRefused(
