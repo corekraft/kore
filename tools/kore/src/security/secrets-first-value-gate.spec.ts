@@ -25,17 +25,19 @@ test("names each fact that the record does not show, and no other", async () => 
   const port = portReturning({
     restoreDrillPassed: true,
     offBoxCopiesConfirmed: true,
+    listenerSpeaksTls: true,
   });
   expect(await firstValueMissing(port, "kore-nonprod")).toEqual([
     "snapshotJobRan",
   ]);
 });
 
-test("names no fact when all three facts hold", async () => {
+test("names no fact when all four facts hold", async () => {
   const port = portReturning({
     restoreDrillPassed: true,
     snapshotJobRan: true,
     offBoxCopiesConfirmed: true,
+    listenerSpeaksTls: true,
   });
   expect(await firstValueMissing(port, "kore-nonprod")).toEqual([]);
 });
@@ -45,10 +47,18 @@ test("counts a fact that the record holds as false as missing", async () => {
     restoreDrillPassed: false,
     snapshotJobRan: true,
     offBoxCopiesConfirmed: true,
+    listenerSpeaksTls: true,
   });
   expect(await firstValueMissing(port, "kore-nonprod")).toEqual([
     "restoreDrillPassed",
   ]);
+});
+
+test("names the TLS fact with the listener ticket as its source", () => {
+  const message = describeMissingFacts(["listenerSpeaksTls"]);
+  expect(message).toContain("`listenerSpeaksTls`");
+  expect(message).toContain("the OpenBao listener speaks TLS");
+  expect(message).toContain("https://github.com/corekraft/kore/issues/9460");
 });
 
 test("says that no source of a missing fact exists yet, and never asks the caller to record a fact", () => {
@@ -59,10 +69,11 @@ test("says that no source of a missing fact exists yet, and never asks the calle
   expect(message).not.toContain("Record");
 });
 
-test("the stub gives no fact, so the gate names all three facts as missing", async () => {
+test("the stub gives no fact, so the gate names all four facts as missing", async () => {
   expect(await firstValueMissing(noFirstValueFacts, "kore-nonprod")).toEqual([
     "restoreDrillPassed",
     "snapshotJobRan",
     "offBoxCopiesConfirmed",
+    "listenerSpeaksTls",
   ]);
 });

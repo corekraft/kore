@@ -14,6 +14,7 @@ const allFacts = {
   restoreDrillPassed: true,
   snapshotJobRan: true,
   offBoxCopiesConfirmed: true,
+  listenerSpeaksTls: true,
 };
 const withoutOneFact = { ...allFacts, restoreDrillPassed: false };
 

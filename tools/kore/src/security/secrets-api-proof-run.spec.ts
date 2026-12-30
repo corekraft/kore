@@ -91,7 +91,7 @@ function serverAnswer(
   if (exchange.method === "PUT") {
     return answer(409, {
       error:
-        "The first application value of this environment waits for facts that the record does not show: `restoreDrillPassed`, `snapshotJobRan`, `offBoxCopiesConfirmed`.",
+        "The first application value of this environment waits for facts that the record does not show: `restoreDrillPassed`, `snapshotJobRan`, `offBoxCopiesConfirmed`, `listenerSpeaksTls`.",
     });
   }
   const secret = { name: "billing/api-key", versions: [1] };

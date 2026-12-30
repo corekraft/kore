@@ -4,6 +4,10 @@ import {
   noDrillRecords,
   recordedFirstValueFacts,
 } from "./secrets-first-value-records.js";
+import {
+  noListenerTls,
+  withListenerTlsFact,
+} from "./secrets-listener-tls-fact.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import { SecretsServerFailure } from "./secrets-server-failure.js";
 import type { ServerOptions } from "./secrets-server.js";
@@ -230,11 +234,14 @@ export function secretsServerSettings(
       flagOn: flagSetting(variables),
       madeUpValues: madeUpSetting(variables),
       environment: variables.SECRETS_API_ENVIRONMENT ?? "",
-      firstValue: recordedFirstValueFacts({
-        records: noDrillRecords,
-        currentKey: noCurrentKeyId,
-        now: () => new Date(deps.now()),
-      }),
+      firstValue: withListenerTlsFact(
+        recordedFirstValueFacts({
+          records: noDrillRecords,
+          currentKey: noCurrentKeyId,
+          now: () => new Date(deps.now()),
+        }),
+        noListenerTls,
+      ),
       restorableBackup: refusesEveryRestorableBackup,
       log: deps.log,
       maxBodyBytes,

@@ -10,6 +10,7 @@ const allFacts = {
   restoreDrillPassed: true,
   snapshotJobRan: true,
   offBoxCopiesConfirmed: true,
+  listenerSpeaksTls: true,
 };
 const tokens: Record<string, Caller> = {
   "token-acme-writer": { suborg: "acme", roles: ["write"] },

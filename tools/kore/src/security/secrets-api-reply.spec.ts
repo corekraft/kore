@@ -30,6 +30,7 @@ const allFacts = {
   restoreDrillPassed: true,
   snapshotJobRan: true,
   offBoxCopiesConfirmed: true,
+  listenerSpeaksTls: true,
 };
 
 function dependencies() {

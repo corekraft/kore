@@ -22,7 +22,7 @@ export function answersWith(
       status: 409,
       body: JSON.stringify({
         error:
-          "The first application value of this environment waits for facts that the record does not show: `restoreDrillPassed`, `snapshotJobRan`, `offBoxCopiesConfirmed`.",
+          "The first application value of this environment waits for facts that the record does not show: `restoreDrillPassed`, `snapshotJobRan`, `offBoxCopiesConfirmed`, `listenerSpeaksTls`.",
       }),
     },
     afterBrokenBody: {

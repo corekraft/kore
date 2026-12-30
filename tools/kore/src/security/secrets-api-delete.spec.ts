@@ -17,6 +17,7 @@ const allFacts = {
   restoreDrillPassed: true,
   snapshotJobRan: true,
   offBoxCopiesConfirmed: true,
+  listenerSpeaksTls: true,
 };
 const bearer = (token?: string) =>
   token === undefined ? undefined : `Bearer ${token}`;

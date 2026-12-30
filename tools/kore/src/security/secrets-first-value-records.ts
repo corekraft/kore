@@ -1,12 +1,12 @@
 import {
-  firstValueFacts,
-  type FirstValueFact,
+  drillFirstValueFacts,
+  type DrillFirstValueFact,
   type FirstValueFacts,
   type FirstValueFactsPort,
 } from "./secrets-first-value-gate.js";
 
 export interface DrillRecord {
-  fact: FirstValueFact;
+  fact: DrillFirstValueFact;
   environment: string;
   drill: string;
   date: string;
@@ -54,7 +54,7 @@ function isFresh(date: string, now: Date): boolean {
 
 function holdsFact(
   record: DrillRecord,
-  fact: FirstValueFact,
+  fact: DrillFirstValueFact,
   environment: string,
   currentKeyId: string | undefined,
   now: Date,
@@ -80,7 +80,7 @@ export function recordedFirstValueFacts(
       ]);
       const now = inputs.now();
       const facts: FirstValueFacts = {};
-      for (const fact of firstValueFacts) {
+      for (const fact of drillFirstValueFacts) {
         facts[fact] = records.some((record) =>
           holdsFact(record, fact, environment, currentKeyId, now),
         );

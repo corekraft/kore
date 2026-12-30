@@ -72,6 +72,7 @@ export function createSecretsStub(
           restoreDrillPassed: true,
           snapshotJobRan: true,
           offBoxCopiesConfirmed: true,
+          listenerSpeaksTls: true,
         }),
       },
       restorableBackup: {

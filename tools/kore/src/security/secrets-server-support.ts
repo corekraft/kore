@@ -66,6 +66,7 @@ export function optionsWith(
         restoreDrillPassed: true,
         snapshotJobRan: true,
         offBoxCopiesConfirmed: true,
+        listenerSpeaksTls: true,
       }),
     },
     log: vi.fn(),

@@ -38,6 +38,7 @@ const allFacts = {
   restoreDrillPassed: true,
   snapshotJobRan: true,
   offBoxCopiesConfirmed: true,
+  listenerSpeaksTls: true,
 };
 
 function dependencies(
@@ -216,6 +217,7 @@ test.each([
   ["restoreDrillPassed", "a restore drill of an OpenBao snapshot passed"],
   ["snapshotJobRan", "the OpenBao snapshot job ran"],
   ["offBoxCopiesConfirmed", "the owner confirmed the off-box copies"],
+  ["listenerSpeaksTls", "the OpenBao listener speaks TLS"],
 ])(
   "refuses the first value while %s is missing, names that fact, and writes nothing",
   async (missingFact, description) => {
@@ -230,14 +232,23 @@ test.each([
   },
 );
 
-test("accepts the first value once all three facts hold", async () => {
+test("refuses the first value when the three drill facts hold but the listener does not speak TLS", async () => {
+  const facts = { ...allFacts, listenerSpeaksTls: false };
+  const { deps, write } = dependencies({ facts });
+  const response = await handleSecretsRequest(put("token-acme-writer"), deps);
+  expect(response.status).toBe(409);
+  expect(JSON.stringify(response.body)).toContain("`listenerSpeaksTls`");
+  expect(write).not.toHaveBeenCalled();
+});
+
+test("accepts the first value once all four facts hold", async () => {
   const { deps, write } = dependencies({ facts: allFacts });
   const response = await handleSecretsRequest(put("token-acme-writer"), deps);
   expect(response.status).toBe(200);
   expect(write).toHaveBeenCalledWith("acme/billing/api-key", value);
 });
 
-test("with the stub, which gives no fact, refuses the first value and names all three facts", async () => {
+test("with the stub, which gives no fact, refuses the first value and names all four facts", async () => {
   const { deps, write } = dependencies();
   const response = await handleSecretsRequest(put("token-acme-writer"), {
     ...deps,
@@ -248,5 +259,6 @@ test("with the stub, which gives no fact, refuses the first value and names all 
   expect(text).toContain("`restoreDrillPassed`");
   expect(text).toContain("`snapshotJobRan`");
   expect(text).toContain("`offBoxCopiesConfirmed`");
+  expect(text).toContain("`listenerSpeaksTls`");
   expect(write).not.toHaveBeenCalled();
 });

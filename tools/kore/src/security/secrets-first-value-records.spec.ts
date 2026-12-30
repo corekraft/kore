@@ -1,8 +1,9 @@
 import { expect, test, vi } from "vitest";
 import {
-  firstValueFacts,
+  drillFirstValueFacts,
   firstValueMissing,
 } from "./secrets-first-value-gate.js";
+import { withListenerTlsFact } from "./secrets-listener-tls-fact.js";
 import {
   recordedFirstValueFacts,
   type CurrentKeyIdPort,
@@ -30,7 +31,7 @@ function recordOf(overrides: Partial<DrillRecord> = {}): DrillRecord {
 function recordsForAllFacts(
   overrides: Partial<DrillRecord> = {},
 ): DrillRecord[] {
-  return firstValueFacts.map((fact) => recordOf({ fact, ...overrides }));
+  return drillFirstValueFacts.map((fact) => recordOf({ fact, ...overrides }));
 }
 
 function gateWith(
@@ -41,11 +42,14 @@ function gateWith(
   const keyPort: CurrentKeyIdPort = {
     read: vi.fn(async () => store.currentKey),
   };
-  return recordedFirstValueFacts({
-    records: recordsPort,
-    currentKey: keyPort,
-    now: () => now,
-  });
+  return withListenerTlsFact(
+    recordedFirstValueFacts({
+      records: recordsPort,
+      currentKey: keyPort,
+      now: () => now,
+    }),
+    { read: async () => true },
+  );
 }
 
 test("refuses the first value of an environment when no drill record holds any fact", async () => {

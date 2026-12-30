@@ -6,6 +6,7 @@ const allFacts = {
   restoreDrillPassed: true,
   snapshotJobRan: true,
   offBoxCopiesConfirmed: true,
+  listenerSpeaksTls: true,
 };
 
 const remove = (ifMatch: string): SecretsRequest => ({

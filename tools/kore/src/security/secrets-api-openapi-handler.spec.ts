@@ -7,6 +7,7 @@ import {
   type SecretsDependencies,
   type SecretsRequest,
 } from "./secrets-api.js";
+import { firstValueFacts } from "./secrets-first-value-gate.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 
 type Method = "get" | "put" | "delete";
@@ -268,11 +269,7 @@ function dependencies(storeRejects = false): SecretsDependencies {
   };
 }
 
-const held = {
-  restoreDrillPassed: true,
-  snapshotJobRan: true,
-  offBoxCopiesConfirmed: true,
-};
+const held = Object.fromEntries(firstValueFacts.map((fact) => [fact, true]));
 
 function responsesOf(
   document: Document,
