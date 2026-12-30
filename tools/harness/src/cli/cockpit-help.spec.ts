@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { domainGuides, registryProblems, rootGuide } from "../help/index.js";
 import { domains } from "./domains.js";
-import { factoryPublishHelp, publishHelp, uptimeHelp } from "./cockpit-help.js";
+import { factoryPublishHelp, publishHelp } from "./cockpit-help.js";
 
 describe("the whole command table passes the help registry the CLI checks, with the cockpit domain in it", () => {
   it("reports no problem for any command, help record or guide", () => {
@@ -43,16 +43,9 @@ describe("publishHelp names the platform commit and what an empty value does", (
 
 describe("the cockpit post help names no default target", () => {
   it("says a post with neither variable set is refused, and names no default target", () => {
-    expect({
-      publish: publishHelp.whenNot,
-      uptime: uptimeHelp.purpose,
-    }).toStrictEqual({
-      publish: expect.stringContaining("is refused"),
-      uptime: expect.stringContaining("is refused"),
-    });
+    expect(publishHelp.whenNot).toContain("is refused");
     expect(publishHelp.whenNot).not.toContain("goes to nonprod");
-    expect(uptimeHelp.purpose).not.toContain("goes to nonprod");
-    expect(uptimeHelp.exits[1]!.meaning).not.toContain("otherwise");
+    expect(publishHelp.exits[1]!.meaning).not.toContain("otherwise");
   });
 });
 
