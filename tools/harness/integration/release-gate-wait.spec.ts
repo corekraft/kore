@@ -207,7 +207,9 @@ describe("the release gate wait script", () => {
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(concluded("check.yml", "check", "cancelled"));
   });
+});
 
+describe("the release gate wait script time limit", () => {
   it("fails at the time limit naming a required job that still runs", () => {
     const result = wait(
       fixture({ checkJobs: [job("check", "in_progress", null)] }),
@@ -247,7 +249,9 @@ describe("the release gate wait script", () => {
       timedOut("integration.yml job integration-harness is missing"),
     );
   });
+});
 
+describe("the release gate wait script run matching", () => {
   it("ignores a run of another commit and a fork run, and uses the newest matching push run", () => {
     const older = 104;
     const newer = 105;
