@@ -569,6 +569,67 @@ test("the undercurrent job installs the browser and then runs the layout test, w
   );
 });
 
+const runUndercurrentGuard = (needs, undercurrent) =>
+  spawnSync(
+    "bash",
+    [
+      "-ec",
+      stepRun(
+        checkJob("check"),
+        "Fail unless every changed Undercurrent job ran and passed",
+      ),
+    ],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NEEDS: JSON.stringify(needs),
+        UNDERCURRENT: undercurrent,
+      },
+    },
+  );
+
+test("check.yml fails when a changed Undercurrent job failed, skipped, cancelled or was missing", () => {
+  const passed = {
+    undercurrent: { result: "success" },
+    "undercurrent-frontend": { result: "success" },
+  };
+  for (const [label, needs] of [
+    ["failed undercurrent", { ...passed, undercurrent: { result: "failure" } }],
+    [
+      "skipped undercurrent-frontend",
+      { ...passed, "undercurrent-frontend": { result: "skipped" } },
+    ],
+    ["cancelled job", { ...passed, undercurrent: { result: "cancelled" } }],
+    ["missing job", { undercurrent: { result: "success" } }],
+  ]) {
+    const run = runUndercurrentGuard(needs, "true");
+    assert.notEqual(
+      run.status,
+      0,
+      `check.yml passed the Undercurrent guard for a ${label}; it must fail with stdout: ${run.stdout} stderr: ${run.stderr}`,
+    );
+  }
+  const skipped = runUndercurrentGuard(
+    {
+      undercurrent: { result: "skipped" },
+      "undercurrent-frontend": { result: "skipped" },
+    },
+    "false",
+  );
+  assert.equal(
+    skipped.status,
+    0,
+    `check.yml failed the Undercurrent guard when no Undercurrent change applies; stdout: ${skipped.stdout} stderr: ${skipped.stderr}`,
+  );
+  const success = runUndercurrentGuard(passed, "true");
+  assert.equal(
+    success.status,
+    0,
+    `check.yml failed the Undercurrent guard when both jobs passed; stdout: ${success.stdout} stderr: ${success.stderr}`,
+  );
+});
+
 test("check.yml runs the type-aware lint of each changed package only when the type-aware-lint-in-ci flag is on", () => {
   const text = check();
   const start = text.indexOf(
