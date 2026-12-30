@@ -23,6 +23,8 @@ export interface ListedGrant {
   grant: string;
   host: string;
   port: number;
+  podPort: number;
+  address: string;
   header: string;
 }
 
@@ -66,7 +68,16 @@ export const stringValue = (value: string) => ({
 
 export async function listedGrants(): Promise<ListedGrant[]> {
   const document = parse(await readFile(join(root, grantList), "utf8")) as {
-    grants: Record<string, { host: string; port: number; header: string }>;
+    grants: Record<
+      string,
+      {
+        host: string;
+        port: number;
+        podPort: number;
+        address: string;
+        header: string;
+      }
+    >;
   };
   return Object.entries(document.grants).map(([grant, entry]) => ({
     grant,
@@ -79,7 +90,14 @@ export function grantsOn(grants: ListedGrant[]): string[] {
     "--set",
     "features.agent-runtime-grants=true",
     "--set-json",
-    `egress.grants=${JSON.stringify(grants.map(({ host, port }) => ({ host, port })))}`,
+    `egress.grants=${JSON.stringify(
+      grants.map(({ host, port, podPort, address }) => ({
+        host,
+        port,
+        podPort,
+        address,
+      })),
+    )}`,
   ];
 }
 
@@ -165,7 +183,7 @@ function inRange(address: string, range: string): boolean {
     return true;
   }
   const mask = (0xffffffff << (32 - length)) >>> 0;
-  return ((ip & mask) >>> 0) === ((network & mask) >>> 0);
+  return (ip & mask) >>> 0 === (network & mask) >>> 0;
 }
 
 export function admits(

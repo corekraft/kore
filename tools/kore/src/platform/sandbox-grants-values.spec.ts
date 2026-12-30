@@ -3,15 +3,17 @@ import { sandboxGrantsHelmArgs } from "./sandbox-grants-values.js";
 
 const substrate = "kore-agent-substrate";
 
-test("passes the host and port of each grant to the egress gateway, never the header", () => {
+test("passes the host, Service port, pod port and fixed address of each grant to the egress gateway, never the header", () => {
   expect(
     sandboxGrantsHelmArgs(
       {
         sandboxGrants: [
           {
-            name: "payments",
+            name: "made-up-payments",
             host: "recording-api.kore-credential-provider.svc",
             port: 80,
+            podPort: 8080,
+            address: "10.96.0.60",
             header: "Authorization",
           },
         ],
@@ -20,7 +22,7 @@ test("passes the host and port of each grant to the egress gateway, never the he
     ),
   ).toEqual([
     "--set-json",
-    'egress.grants=[{"host":"recording-api.kore-credential-provider.svc","port":80}]',
+    'egress.grants=[{"host":"recording-api.kore-credential-provider.svc","port":80,"podPort":8080,"address":"10.96.0.60"}]',
   ]);
 });
 
@@ -37,9 +39,11 @@ test("adds no value to another component", () => {
       {
         sandboxGrants: [
           {
-            name: "payments",
+            name: "made-up-payments",
             host: "recording-api.kore-credential-provider.svc",
             port: 80,
+            podPort: 8080,
+            address: "10.96.0.60",
             header: "Authorization",
           },
         ],

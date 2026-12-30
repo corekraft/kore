@@ -8,7 +8,7 @@ import {
   sandboxGrantsHelmArgs,
 } from "../../src/platform/index.js";
 import {
-  connect,
+  cleartextChain,
   envoy,
   hostList,
   renderText,
@@ -16,7 +16,6 @@ import {
 } from "./agent-substrate-egress-support.js";
 import {
   admits,
-  cleartextChain,
   cleartextDomains,
   component,
   dnsCaches,
@@ -27,6 +26,53 @@ import {
   root,
   stringValue,
 } from "./agent-substrate-egress-grants-support.js";
+
+interface SocketAddress {
+  address: string;
+  port_value: number;
+}
+
+interface GrantRoute {
+  cluster?: string;
+  typed_per_filter_config?: Record<
+    string,
+    { "@type": string; disabled?: boolean }
+  >;
+}
+
+const grantCluster = "egress_grant_0";
+
+async function grantSockets(values: string[]): Promise<SocketAddress[]> {
+  const cluster = (await envoy(values)).static_resources.clusters.find(
+    ({ name }) => name === grantCluster,
+  ) as unknown as
+    | {
+        type: string;
+        load_assignment: {
+          endpoints: {
+            lb_endpoints: {
+              endpoint: { address: { socket_address: SocketAddress } };
+            }[];
+          }[];
+        };
+      }
+    | undefined;
+  expect(cluster?.type).toBe("STATIC");
+  return (cluster?.load_assignment.endpoints ?? []).flatMap(
+    ({ lb_endpoints }) =>
+      lb_endpoints.map(({ endpoint }) => endpoint.address.socket_address),
+  );
+}
+
+async function grantRoutes(values: string[]): Promise<GrantRoute[]> {
+  const chain = await cleartextChain(values);
+  const typed = chain!.filters[0]!.typed_config as unknown as {
+    route_config: {
+      virtual_hosts: { routes: { route: GrantRoute }[] }[];
+    };
+  };
+  return typed.route_config.virtual_hosts.map(({ routes }) => routes[0]!.route);
+}
 
 test("renders the gateway byte for byte as before with agent-runtime-grants off and an empty grant list", async () => {
   expect(await renderText(grantsOff)).toBe(await renderText());
@@ -48,13 +94,13 @@ test("turns on no grant list while only egress-credential-provider is on", async
     admits(await outboundPolicy(providerOnly), {
       namespace: "kore-credential-provider",
       labels: { app: "recording-api" },
-      port: 80,
+      port: 8080,
       address: "10.42.1.7",
     }),
   ).toBe(false);
 });
 
-test("admits only the grant host on port 80 and adds its whole outbound policy rule when the flag is on", async () => {
+test("admits only the grant host on its Service port and adds its whole outbound policy rule on the pod port when the flag is on", async () => {
   const [grant] = await listedGrants();
   const values = grantsOn([grant!]);
   const listener = await tunnelled(values);
@@ -71,7 +117,7 @@ test("admits only the grant host on port 80 and adds its whole outbound policy r
   );
   expect(
     (await envoy(values)).static_resources.clusters.map(({ name }) => name),
-  ).toContain("egress_forward_proxy_cleartext");
+  ).toContain(grantCluster);
   expect(await outboundPolicy(values)).toContainEqual({
     to: [
       {
@@ -83,13 +129,13 @@ test("admits only the grant host on port 80 and adds its whole outbound policy r
         podSelector: { matchLabels: { app: "recording-api" } },
       },
     ],
-    ports: [{ protocol: "TCP", port: 80 }],
+    ports: [{ protocol: "TCP", port: 8080 }],
   });
   expect(
     admits(await outboundPolicy(values), {
       namespace: "kore-credential-provider",
       labels: { app: "recording-api" },
-      port: 80,
+      port: 8080,
       address: "10.42.1.7",
     }),
   ).toBe(true);
@@ -107,21 +153,67 @@ test("keeps the grant host and port out of egress.hosts when the flag is on", as
     grant!.host,
     `${grant!.host}:80`,
   ]);
-  expect((await envoy(values)).static_resources.clusters.map(({ name }) => name)).toContain(
-    "egress_forward_proxy_cleartext",
+  expect(
+    (await envoy(values)).static_resources.clusters.map(({ name }) => name),
+  ).toContain(grantCluster);
+});
+
+test("refuses the same grant host name at another private address, because the gateway dials only the fixed address", async () => {
+  const [grant] = await listedGrants();
+  const values = grantsOn([grant!]);
+
+  expect(grant!.address).toBe("10.96.0.60");
+  expect(await grantSockets(values)).toEqual([
+    { address: "10.96.0.60", port_value: 80 },
+  ]);
+  expect(dnsCaches(await envoy(values)).map(({ name }) => name)).not.toContain(
+    "egress_grant_dns_cache",
   );
 });
 
-test("refuses the same grant host name when it resolves to another private address", async () => {
+test("routes the grant host to its fixed address with the name lookup off on that route", async () => {
   const [grant] = await listedGrants();
   const values = grantsOn([grant!]);
-  const egress = await outboundPolicy(values);
+  const [route] = await grantRoutes(values);
+
+  expect(route!.cluster).toBe(grantCluster);
+  expect(
+    route!.typed_per_filter_config?.["envoy.filters.http.dynamic_forward_proxy"]
+      ?.disabled,
+  ).toBe(true);
+});
+
+test("refuses the Service port of the grant host at the network policy, which names the pod port", async () => {
+  const [grant] = await listedGrants();
+  const egress = await outboundPolicy(grantsOn([grant!]));
 
   expect(
     admits(egress, {
       namespace: "kore-credential-provider",
       labels: { app: "recording-api" },
       port: 80,
+      address: "10.42.1.7",
+    }),
+  ).toBe(false);
+  expect(
+    admits(egress, {
+      namespace: "kore-credential-provider",
+      labels: { app: "recording-api" },
+      port: 9090,
+      address: "10.42.1.7",
+    }),
+  ).toBe(false);
+});
+
+test("admits the grant receiver only by its label on its pod port, not the other pods of its namespace", async () => {
+  const [grant] = await listedGrants();
+  const egress = await outboundPolicy(grantsOn([grant!]));
+
+  expect(
+    admits(egress, {
+      namespace: "kore-credential-provider",
+      labels: { app: "recording-api" },
+      port: 8080,
       address: "10.42.1.7",
     }),
   ).toBe(true);
@@ -129,7 +221,7 @@ test("refuses the same grant host name when it resolves to another private addre
     admits(egress, {
       namespace: "kore-credential-provider",
       labels: { app: "other" },
-      port: 80,
+      port: 8080,
       address: "10.42.1.7",
     }),
   ).toBe(false);
@@ -137,42 +229,13 @@ test("refuses the same grant host name when it resolves to another private addre
     admits(egress, {
       namespace: "kore-credential-provider",
       labels: { app: "credential-provider" },
-      port: 80,
+      port: 8080,
       address: "10.42.1.7",
     }),
   ).toBe(false);
   expect(
     admits(egress, {
       namespace: "ate-system",
-      labels: { app: "recording-api" },
-      port: 80,
-      address: "10.42.1.7",
-    }),
-  ).toBe(false);
-});
-
-test("refuses a different port of the grant host", async () => {
-  const [grant] = await listedGrants();
-  const values = grantsOn([grant!]);
-  const egress = await outboundPolicy(values);
-  const routes = (
-    (await connect(values)) as unknown as {
-      route_config: {
-        virtual_hosts: {
-          routes: { match: { headers?: { string_match?: { suffix?: string } }[] } }[];
-        }[];
-      };
-    }
-  ).route_config.virtual_hosts[0]!.routes;
-  const suffixes = routes.map(
-    ({ match }) => match.headers![0]!.string_match!.suffix,
-  );
-
-  expect(suffixes).toEqual([":443", ":80"]);
-  expect(suffixes).not.toContain(":8080");
-  expect(
-    admits(egress, {
-      namespace: "kore-credential-provider",
       labels: { app: "recording-api" },
       port: 8080,
       address: "10.42.1.7",
@@ -183,24 +246,11 @@ test("refuses a different port of the grant host", async () => {
 test("lists both host forms and admits a grant on a port other than 80", async () => {
   const [grant] = await listedGrants();
   const values = grantsOn([{ ...grant!, port: 8080 }]);
-  const routes = (
-    (await connect(values)) as unknown as {
-      route_config: {
-        virtual_hosts: {
-          routes: { match: { headers?: { string_match?: { suffix?: string } }[] } }[];
-        }[];
-      };
-    }
-  ).route_config.virtual_hosts[0]!.routes;
-  const suffixes = routes.map(
-    ({ match }) => match.headers![0]!.string_match!.suffix,
-  );
 
   expect(await cleartextDomains(values)).toEqual([
     grant!.host,
     `${grant!.host}:8080`,
   ]);
-  expect(suffixes).toEqual([":443", ":8080"]);
   expect(
     admits(await outboundPolicy(values), {
       namespace: "kore-credential-provider",
@@ -225,7 +275,7 @@ test("refuses another host on port 80 when the flag is on", async () => {
   );
 });
 
-test("lets the grant DNS cache resolve the receiver private address while it still refuses loopback", async () => {
+test("keeps the loopback refusal of the egress DNS cache while the grant route has no name lookup", async () => {
   const [grant] = await listedGrants();
   const values = grantsOn([grant!]);
   const caches = dnsCaches(await envoy(values));
@@ -239,12 +289,11 @@ test("lets the grant DNS cache resolve the receiver private address while it sti
 
   expect(grant!.host).toBe("recording-api.kore-credential-provider.svc");
   expect(grant!.port).toBe(80);
-  expect(ranges("egress_grant_dns_cache")).toContain("127.0.0.0/8");
-  expect(ranges("egress_grant_dns_cache")).not.toContain("10.0.0.0/8");
   expect(ranges("egress_dns_cache")).toContain("10.0.0.0/8");
+  expect(ranges("egress_dns_cache")).toContain("127.0.0.0/8");
 });
 
-test("platform up passes the grant host and port as its own value and never in egress.hosts when the flag is on", async () => {
+test("platform up passes the grant host, Service port, pod port and fixed address as its own value and never in egress.hosts when the flag is on", async () => {
   const [grant] = await listedGrants();
   const repository = await loadRepository("local", root, {
     features: { "agent-runtime-grants": true, "agent-runtime-service": false },
@@ -258,12 +307,14 @@ test("platform up passes the grant host and port as its own value and never in e
       name: grant!.grant,
       host: grant!.host,
       port: grant!.port,
+      podPort: grant!.podPort,
+      address: grant!.address,
       header: grant!.header,
     },
   ]);
   expect(sandboxGrantsHelmArgs(repository, component)).toEqual([
     "--set-json",
-    `egress.grants=${JSON.stringify([{ host: grant!.host, port: grant!.port }])}`,
+    `egress.grants=${JSON.stringify([{ host: grant!.host, port: grant!.port, podPort: grant!.podPort, address: grant!.address }])}`,
   ]);
   expect(sandboxEgressHelmArgs(repository, component)).toEqual([
     "--set-json",

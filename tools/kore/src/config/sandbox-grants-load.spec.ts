@@ -9,9 +9,11 @@ import { loadSandboxGrants } from "./sandbox-grants-load.js";
 
 const list = "/repo/apps/agent-runtime/src/main/resources/sandbox-grants.yaml";
 const valid = `grants:
-  payments:
+  made-up-payments:
     host: recording-api.kore-credential-provider.svc
     port: 80
+    podPort: 8080
+    address: 10.96.0.60
     header: Authorization
 `;
 
@@ -39,12 +41,14 @@ beforeEach(() => {
   listHolds(valid);
 });
 
-test("gives the grant host, port and header while agent-runtime-grants is on", async () => {
+test("gives the grant host, Service port, pod port, fixed address and header while agent-runtime-grants is on", async () => {
   expect(await load(true)).toEqual([
     {
-      name: "payments",
+      name: "made-up-payments",
       host: "recording-api.kore-credential-provider.svc",
       port: 80,
+      podPort: 8080,
+      address: "10.96.0.60",
       header: "Authorization",
     },
   ]);
@@ -73,16 +77,16 @@ test.each([
   await expect(load(true)).rejects.toThrow(list);
 });
 
-test.each([
-  ["Bad_Name", "payments"],
-  ["a.b", "payments"],
-])("refuses the grant name %s, and names it", async (name) => {
-  listHolds(
-    `grants:\n  ${name}:\n    host: receiver.ns.svc\n    port: 80\n    header: Authorization\n`,
-  );
+test.each([["Bad_Name"], ["a.b"]])(
+  "refuses the grant name %s, and names it",
+  async (name) => {
+    listHolds(
+      `grants:\n  ${name}:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n`,
+    );
 
-  await expect(load(true)).rejects.toThrow(`"${name}"`);
-});
+    await expect(load(true)).rejects.toThrow(`"${name}"`);
+  },
+);
 
 test.each([
   "recording-api.kore-credential-provider.svc.cluster.local",
@@ -93,7 +97,7 @@ test.each([
   "recording-api.kore-credential-provider",
 ])("refuses the grant host %s, and names it", async (host) => {
   listHolds(
-    `grants:\n  payments:\n    host: ${host}\n    port: 80\n    header: Authorization\n`,
+    `grants:\n  made-up-payments:\n    host: ${host}\n    port: 80\n    header: Authorization\n`,
   );
 
   await expect(load(true)).rejects.toThrow(`holds the host "${host}"`);
@@ -103,17 +107,68 @@ test.each(["0", "65536", "80.5", "eighty", "true"])(
   "refuses the grant port %s, and names it",
   async (port) => {
     listHolds(
-      `grants:\n  payments:\n    host: receiver.ns.svc\n    port: ${port}\n    header: Authorization\n`,
+      `grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: ${port}\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n`,
     );
 
     await expect(load(true)).rejects.toThrow(`holds the port "${port}"`);
   },
 );
 
-test("refuses a grant with no header, and names the grant", async () => {
-  listHolds("grants:\n  payments:\n    host: receiver.ns.svc\n    port: 80\n");
+test.each(["0", "65536", "80.5", "eighty", "true"])(
+  "refuses the pod port %s, and names it",
+  async (podPort) => {
+    listHolds(
+      `grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    podPort: ${podPort}\n    address: 10.96.0.60\n    header: Authorization\n`,
+    );
+
+    await expect(load(true)).rejects.toThrow(
+      `holds the pod port "${podPort}" in grant made-up-payments`,
+    );
+  },
+);
+
+test("refuses a grant with no pod port, and names the grant", async () => {
+  listHolds(
+    "grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    address: 10.96.0.60\n    header: Authorization\n",
+  );
 
   await expect(load(true)).rejects.toThrow(
-    'holds the header "undefined" in grant payments',
+    'holds the pod port "undefined" in grant made-up-payments',
+  );
+});
+
+test.each([
+  "10.96.0",
+  "10.96.0.256",
+  "10.96.0.60/32",
+  "recording-api.kore-credential-provider.svc",
+  "ten.ninety.six.sixty",
+])("refuses the address %s, and names it", async (address) => {
+  listHolds(
+    `grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    address: ${address}\n    header: Authorization\n`,
+  );
+
+  await expect(load(true)).rejects.toThrow(
+    `holds the address "${address}" in grant made-up-payments`,
+  );
+});
+
+test("refuses a grant with no address, and names the grant", async () => {
+  listHolds(
+    "grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    header: Authorization\n",
+  );
+
+  await expect(load(true)).rejects.toThrow(
+    'holds the address "undefined" in grant made-up-payments',
+  );
+});
+
+test("refuses a grant with no header, and names the grant", async () => {
+  listHolds(
+    "grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n",
+  );
+
+  await expect(load(true)).rejects.toThrow(
+    'holds the header "undefined" in grant made-up-payments',
   );
 });
