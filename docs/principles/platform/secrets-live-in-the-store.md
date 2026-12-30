@@ -24,6 +24,8 @@ An application puts a new secret version into the store through a Kore API.
 The value goes directly to the store. It does not go through the Kore
 repository or through the repository of the application.
 
+The one exception is the direct write of the sign-in test job, which a recorded exception allows ([The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](../../domains/secrets/decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md)).
+
 A secret value never appears in output. This includes agent transcripts, pull
 request evidence, logs, telemetry, errors and ledger files.
 

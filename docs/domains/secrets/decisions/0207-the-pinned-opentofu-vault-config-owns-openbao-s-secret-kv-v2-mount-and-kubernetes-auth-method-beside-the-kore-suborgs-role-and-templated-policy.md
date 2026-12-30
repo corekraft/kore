@@ -81,7 +81,7 @@ The service account of OpenBao can ask the cluster whether a token is valid. The
 
 The source of OpenBao 2.7.3 shows this: with a CA set and no `token_reviewer_jwt`, OpenBao still uses its local token. Nobody ran a render or a live login. The pull request that changes the chart value shows with a render that no environment changes.
 
-## Refinement, 2026-12-28: the sign-in test roles and the token self rights
+## Refinement, 2026-12-29: the sign-in test roles and the token self rights
 
 This refinement adds objects to the stack for the sign-in test user. It does not change the owner split in the Decision above.
 
@@ -102,10 +102,10 @@ The readers of the Kubernetes Secret `signin-test-password` are a cluster admini
 
 The exception has five limits:
 
-- (a) One path and one value. The job makes the value itself, at the path `secret/data/kore-signin-test/signin-test-password`. It is for one test person, for at most 30 minutes.
+- (a) One path and one value. The job makes the value itself, at the path `secret/data/kore-signin-test/signin-test-password`. It is for one test person. The job may not write to the store before a test proves that the value is in use for at most 30 minutes.
 - (b) No person and no other service writes to that path. The stack's policies grant no other caller a write there. `kore-signin-test-job` is the job's own policy and creates, updates and reads the path. `kore-signin-test-sweeper` deletes the path's metadata and writes no value. `kore-suborgs` reads only below `kore-suborgs/`. `secrets-api-<suborg>` writes only below `kore-suborgs/`, and a suborg name may not start with `kore-`. `kore-openbao-snapshot` reads only the raft snapshot. The operator token that applies the stack can still write this path. No policy of the stack can stop that.
-- (c) Until the backup proof stands, as [restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md) requires, the value begins with `made-up-`. A test of the job proves it.
-- (d) The job keeps the Kubernetes Secret `signin-test-password` of today until the store runs in that environment.
+- (c) The job may not write to the store before a test proves that, until the backup proof stands, as [restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md) requires, the value begins with `made-up-`.
+- (d) The job may not write to the store before the chart holds limit (d): the job keeps the Kubernetes Secret `signin-test-password` of today until the store runs in that environment.
 - (e) On 2026-12-29 the owner allowed the exception. It applies only on `kore-local` and `kore-nonprod`, for at most 30 minutes. It never applies to `kore-prod`. The stack takes only these two cluster names.
 
 Limits (c) and (d) are later work in the chart. This record changes no chart.
