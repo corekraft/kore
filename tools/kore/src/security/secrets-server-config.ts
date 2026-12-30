@@ -1,5 +1,6 @@
 import type { SecretRole } from "./secrets-api.js";
 import { firstValuePortOf } from "./secrets-first-value-port.js";
+import { sealKeyIdPort } from "./secrets-seal-key-id.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import { SecretsServerFailure } from "./secrets-server-failure.js";
 import type { ServerOptions } from "./secrets-server.js";
@@ -226,7 +227,11 @@ export function secretsServerSettings(
       flagOn: flagSetting(variables),
       madeUpValues: madeUpSetting(variables),
       environment: variables.SECRETS_API_ENVIRONMENT ?? "",
-      firstValue: firstValuePortOf(deps.readFile, deps.now),
+      firstValue: firstValuePortOf(
+        deps.readFile,
+        deps.now,
+        sealKeyIdPort(variables),
+      ),
       restorableBackup: refusesEveryRestorableBackup,
       log: deps.log,
       maxBodyBytes,

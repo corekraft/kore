@@ -1,7 +1,7 @@
 import type { FirstValueFactsPort } from "./secrets-first-value-gate.js";
 import {
-  noCurrentKeyId,
   recordedFirstValueFacts,
+  type CurrentKeyIdPort,
 } from "./secrets-first-value-records.js";
 import {
   noListenerTls,
@@ -15,11 +15,12 @@ import {
 export function firstValuePortOf(
   readFile: (path: string) => string,
   now: () => number,
+  currentKey: CurrentKeyIdPort,
 ): FirstValueFactsPort {
   return withListenerTlsFact(
     recordedFirstValueFacts({
       records: restoreDrillFileRecords(() => readFile(restoreDrillFilePath)),
-      currentKey: noCurrentKeyId,
+      currentKey,
       now: () => new Date(now()),
     }),
     noListenerTls,

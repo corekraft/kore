@@ -29,6 +29,7 @@ import {
   configureOpenBao,
   installServer,
   provision,
+  proofSealKeyId,
   type ProofState,
 } from "./secrets-api-proof-steps.live.js";
 import { waitForOpenBao } from "./secrets-api-proof-wait.live.js";
@@ -75,11 +76,13 @@ async function prove(
   await provision(cluster, names, keys, rootToken, state);
   await waitForOpenBao(cluster, names, options.report);
   await configureOpenBao(cluster, names, rootToken, seeded, policy);
+  const sealKeyId = await proofSealKeyId(options.files, options.root);
   await installServer(cluster, names, {
     files: options.files,
     root: options.root,
     runDir,
     values: [rootToken, seeded, refused],
+    sealKeyId,
   });
   const answers = await askServer(cluster, names, keys, refused, rootToken);
   const checks = checkProofAnswers(answers, [seeded, refused]);

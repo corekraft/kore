@@ -35,6 +35,7 @@ import {
   askReservedDelete,
   type ProofCall,
 } from "./secrets-api-proof-reserved.live.js";
+export { proofSealKeyId } from "./secrets-api-proof-seal.live.js";
 
 export interface ProofState {
   namespace: boolean;
@@ -48,6 +49,7 @@ export interface ServerInstall {
   root: string;
   runDir: string;
   values: readonly string[];
+  sealKeyId: string;
 }
 
 const tokenLifetimeSeconds = 600;
@@ -174,7 +176,7 @@ export async function installServer(
   const valuesPath = join(install.runDir, "values.json");
   await install.files.write(
     valuesPath,
-    JSON.stringify(serverValues(names), null, 2),
+    JSON.stringify(serverValues(names, install.sealKeyId), null, 2),
   );
   const result = await cluster.run("helm", [
     "upgrade",

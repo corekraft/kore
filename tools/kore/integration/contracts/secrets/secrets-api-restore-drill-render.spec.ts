@@ -1,7 +1,9 @@
+import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, test } from "vitest";
 import { parseAllDocuments } from "yaml";
 import { loadRepository } from "../../../src/config/index.js";
+import { sealKeyIdOf } from "../../../src/config/openbao-seal-key.js";
 import { ProcessRunner } from "../../../src/runtime/index.js";
 import { restoreDrillFilePath } from "../../../src/security/secrets-restore-drill-file.js";
 
@@ -16,7 +18,10 @@ const madeUpDrill = {
   run: "made-up-run-link",
 };
 
-async function renderWith(restoreDrill?: unknown): Promise<string> {
+async function renderWith(
+  restoreDrill?: unknown,
+  sealKeyId?: string,
+): Promise<string> {
   const repository = await loadRepository("local");
   const args = [
     "template",
@@ -25,6 +30,9 @@ async function renderWith(restoreDrill?: unknown): Promise<string> {
   ];
   if (restoreDrill !== undefined) {
     args.push("--set-json", `restoreDrill=${JSON.stringify(restoreDrill)}`);
+  }
+  if (sealKeyId !== undefined) {
+    args.push("--set-string", `sealKeyId=${sealKeyId}`);
   }
   const { stdout } = await new ProcessRunner().run("helm", args, {
     capture: true,
@@ -41,6 +49,7 @@ interface Doc {
       metadata?: { annotations?: Record<string, string> };
       spec?: {
         containers?: {
+          env?: { name: string; value?: string }[];
           volumeMounts?: {
             name: string;
             mountPath: string;
@@ -127,4 +136,39 @@ test("a change of the drill changes its checksum on the pod template, so the pod
   expect(
     await checksumOf({ ...madeUpDrill, drill: "made-up-nonprod-drill-2" }),
   ).not.toBe(before);
+});
+
+function envValueOf(rendered: string, name: string): string | undefined {
+  return docOf(
+    rendered,
+    "Deployment",
+    "secrets-api",
+  )?.spec?.template?.spec?.containers?.[0]?.env?.find(
+    (variable) => variable.name === name,
+  )?.value;
+}
+
+test("renders the seal key id that the seal config names, so the server compares its drill to it", async () => {
+  const repository = await loadRepository("local");
+  const values = JSON.parse(
+    await readFile(
+      join(
+        repository.root,
+        "infra/environments/common/values/openbao-memory-seal.yaml",
+      ),
+      "utf8",
+    ),
+  ) as { server?: { ha?: { raft?: { config?: string } } } };
+  const sealKeyId = sealKeyIdOf(values.server?.ha?.raft?.config);
+  expect(sealKeyId).toMatch(/^[a-z0-9-]+$/);
+  expect(
+    envValueOf(
+      await renderWith(undefined, sealKeyId),
+      "SECRETS_API_SEAL_KEY_ID",
+    ),
+  ).toBe(sealKeyId);
+});
+
+test("renders an empty seal key id when no release names one, so the gate refuses", async () => {
+  expect(envValueOf(await renderWith(), "SECRETS_API_SEAL_KEY_ID")).toBe("");
 });

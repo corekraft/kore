@@ -130,7 +130,10 @@ export const proofMapping: TokenMapping[] = [
   { group: proofOtherGroup, suborg: otherSuborg, roles: ["read", "write"] },
 ];
 
-export function serverValues(names: ProofNames): Record<string, unknown> {
+export function serverValues(
+  names: ProofNames,
+  sealKeyId: string,
+): Record<string, unknown> {
   return {
     image: {
       repository: names.imageRepository,
@@ -138,6 +141,7 @@ export function serverValues(names: ProofNames): Record<string, unknown> {
       pullPolicy: "IfNotPresent",
     },
     flag: "on",
+    sealKeyId,
     openBao: { address: names.openBaoAddress },
     keycloak: {
       issuer: proofIssuer,
