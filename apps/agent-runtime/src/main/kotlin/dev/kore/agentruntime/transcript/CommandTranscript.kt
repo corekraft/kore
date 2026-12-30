@@ -61,7 +61,8 @@ private class HeldOutput {
         val masked = TranscriptFilter.mask(context)
         val chunkStart = head.size + carry.size
         if (masked.last() == STAR) {
-            carry = (carry + bytes).takeLast(CARRY_BYTES)
+            val joined = carry + bytes
+            carry = joined.copyOfRange(maxOf(0, joined.size - CARRY_BYTES), joined.size)
             return masked.copyOfRange(chunkStart, masked.size) to ByteArray(0)
         }
         opener = null
