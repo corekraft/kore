@@ -54,4 +54,33 @@ class GitHubRefusalsTest {
                 "The leaf has no issue on GitHub. End its claim, or have the envoy remove it from the queue, then call this route again.",
             )
     }
+
+    @Test
+    fun `tells the caller to set spring datasource url and restart when the claim database is absent`() {
+        val error = githubRefusalBody(GitHubResult.Refused("no-durable-store", "This Lanes install has no claim database"))
+
+        assertThat(error.code).isEqualTo("no-durable-store")
+        assertThat(error.next)
+            .isEqualTo(
+                "Set the setting spring.datasource.url to the claim database, restart the service, then call this route again.",
+            )
+        assertThat(error.next).doesNotContain("GitHub")
+    }
+
+    @Test
+    fun `tells the caller to send a lower-case product slug when a read is refused with bad-request`() {
+        val error = githubRefusalBody(GitHubResult.Refused("bad-request", "The product is not a slug."))
+
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.next)
+            .isEqualTo("Send the product as a lower-case slug such as `lanes`, then call this route again.")
+    }
+
+    @Test
+    fun `tells the caller to narrow the read when GitHub needs more pages than the limit`() {
+        val error = githubRefusalBody(GitHubResult.Refused("page-limit", "The read needs more than 10 pages."))
+
+        assertThat(error.code).isEqualTo("page-limit")
+        assertThat(error.next).isEqualTo("Narrow the read, then call this route again.")
+    }
 }
