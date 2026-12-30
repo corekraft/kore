@@ -1,6 +1,6 @@
 import { reasonOf } from "./openbao-local-login-calls.js";
 import { isFinalFailure, noNewStartLine } from "./openbao-local-chain-final.js";
-import type { StepResult } from "./openbao-local-chain-actions.js";
+import type { StepContext, StepResult } from "./openbao-local-chain-actions.js";
 import {
   stepKey,
   type ChainAction,
@@ -10,12 +10,14 @@ import {
 export interface ChainRecord {
   hasPassed: (key: string) => boolean;
   markPassed: (key: string) => Promise<void>;
+  hasWritten: (path: string) => boolean;
+  markWritten: (path: string) => Promise<void>;
 }
 
 export interface ChainRunOptions {
   steps: readonly ChainStep[];
   record: ChainRecord;
-  run: (action: ChainAction) => Promise<StepResult>;
+  run: (action: ChainAction, context: StepContext) => Promise<StepResult>;
   print: (line: string) => void;
 }
 
@@ -30,10 +32,11 @@ type Attempt =
 async function attempt(
   run: ChainRunOptions["run"],
   step: ChainStep,
+  context: StepContext,
 ): Promise<Attempt> {
   let outcome: StepResult;
   try {
-    outcome = await run(step.action);
+    outcome = await run(step.action, context);
   } catch (error) {
     const reason = reasonOf(error);
     return { passed: false, reason, final: isFinalFailure(reason) };
@@ -70,6 +73,12 @@ function stopped(
 export async function runChain(
   options: ChainRunOptions,
 ): Promise<ChainOutcome> {
+  const context: StepContext = {
+    written: {
+      has: (path) => options.record.hasWritten(path),
+      mark: (path) => options.record.markWritten(path),
+    },
+  };
   for (const step of options.steps) {
     const key = stepKey(step);
     if (options.record.hasPassed(key)) {
@@ -79,7 +88,7 @@ export async function runChain(
       continue;
     }
     options.print(`step ${step.number} ${step.name}: ${step.action}`);
-    const outcome = await attempt(options.run, step);
+    const outcome = await attempt(options.run, step, context);
     if (!outcome.passed) {
       return stopped(options, step, outcome.reason, outcome.final);
     }

@@ -15,13 +15,22 @@ const localRepository = {
   },
 } as unknown as Repository;
 
-function memoryRecord(): ChainRecord & { keys: Set<string> } {
+function memoryRecord(): ChainRecord & {
+  keys: Set<string>;
+  paths: Set<string>;
+} {
   const keys = new Set<string>();
+  const paths = new Set<string>();
   return {
     keys,
+    paths,
     hasPassed: (key) => keys.has(key),
     markPassed: async (key) => {
       keys.add(key);
+    },
+    hasWritten: (path) => paths.has(path),
+    markWritten: async (path) => {
+      paths.add(path);
     },
   };
 }
@@ -134,6 +143,31 @@ describe("runChainCommand with --apply: the preflight", () => {
       expect.stringContaining("The flag openbao is off in environment local"),
     );
     expect(deps.openRecord).not.toHaveBeenCalled();
+  });
+});
+
+describe("runChainCommand with --apply: the paths the record shows", () => {
+  test("gives the made-up write the paths the record of the run shows as written", async () => {
+    const record = memoryRecord();
+    await record.markWritten("kore-workers/acme/made-up-payments");
+    const writeMadeUp = vi.fn(async () => ({
+      result: "written",
+      message: "ok",
+    }));
+    const deps = commandDeps({
+      openRecord: vi.fn(async () => record),
+      buildDeps: vi.fn(() => passingDeps({ writeMadeUp })),
+    });
+
+    await runChainCommand(["--apply"], deps);
+
+    expect(writeMadeUp).toHaveBeenCalledWith(
+      expect.objectContaining({ has: expect.any(Function) }),
+    );
+    const [written] = writeMadeUp.mock.calls[0] as unknown as [
+      { has: (path: string) => boolean },
+    ];
+    expect(written.has("kore-workers/acme/made-up-payments")).toBe(true);
   });
 });
 

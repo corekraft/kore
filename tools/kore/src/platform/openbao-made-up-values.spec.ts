@@ -115,6 +115,84 @@ describe("writeMadeUpValues refusals", () => {
   });
 });
 
+function memoryWritten(paths: string[] = []) {
+  const stored = new Set(paths);
+  return {
+    has: vi.fn((path: string) => stored.has(path)),
+    mark: vi.fn(async (path: string) => {
+      stored.add(path);
+    }),
+  };
+}
+
+describe("writeMadeUpValues: the paths the record shows", () => {
+  test("skips a path the record shows as written, with no login and no write for it, and writes the other", async () => {
+    const post = createOnlyServer();
+    const written = memoryWritten(["kore-workers/acme/made-up-payments"]);
+
+    const outcomes = await writeMadeUpValues(
+      { post, print: vi.fn(), written },
+      jwt,
+    );
+
+    expect(outcomes.map((outcome) => outcome.outcome)).toEqual([
+      expect.stringMatching(/^already written: /),
+      "written",
+    ]);
+    expect(vi.mocked(post).mock.calls.map(([path]) => path)).toEqual([
+      "auth/kubernetes/login",
+      globexPath,
+    ]);
+  });
+
+  test("marks each path as written right after its write succeeds", async () => {
+    const post = createOnlyServer();
+    const written = memoryWritten();
+
+    await writeMadeUpValues({ post, print: vi.fn(), written }, jwt);
+
+    expect(written.mark.mock.calls).toEqual([
+      ["kore-workers/acme/made-up-payments"],
+      ["kore-workers/globex/made-up-payments"],
+    ]);
+  });
+
+  test("refuses a 403 on a path the record does not show, names the way back and the new start, and marks nothing", async () => {
+    const post = vi.fn(async (_path: string, _body: unknown, token?: string) =>
+      token === undefined
+        ? loginAnswer()
+        : answer(403, { errors: ["permission denied"] }),
+    );
+    const written = memoryWritten();
+
+    const outcomes = await writeMadeUpValues(
+      { post, print: vi.fn(), written },
+      jwt,
+    );
+
+    expect(outcomes[0]?.outcome).toMatch(/^refused: status 403/);
+    expect(outcomes[0]?.outcome).toContain(
+      "Run mise run secrets-local-chain-way-back, then start the chain new.",
+    );
+    expect(written.mark).not.toHaveBeenCalled();
+  });
+
+  test("refuses a 400 on a path the record does not show, as well", async () => {
+    const post = createOnlyServer();
+    await writeMadeUpValues({ post, print: vi.fn() }, jwt);
+
+    const outcomes = await writeMadeUpValues(
+      { post, print: vi.fn(), written: memoryWritten() },
+      jwt,
+    );
+
+    expect(outcomes.map((outcome) => outcome.outcome)).toEqual([
+      expect.stringMatching(/^refused: status 400/),
+      expect.stringMatching(/^refused: status 400/),
+    ]);
+  });
+});
+
 describe("writeMadeUpValues output", () => {
   test("prints each path and its outcome, and no token and no value", async () => {
     const post = createOnlyServer();

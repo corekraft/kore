@@ -118,6 +118,7 @@ export {
 } from "./openbao-local-chain-stacks.js";
 export { chainSteps, type ChainStep } from "./openbao-local-chain-steps.js";
 export {
+  httpPost,
   writeMadeUpStep,
   type MadeUpStepDeps,
 } from "./openbao-local-chain-made-up.js";

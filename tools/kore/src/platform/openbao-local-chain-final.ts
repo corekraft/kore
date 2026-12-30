@@ -3,6 +3,7 @@ const finalMarks = [
   "The old token still works after the disable",
   "The second login still works after the mount was disabled",
   "gets 403, and the ordinary login as the role",
+  "A new start gets the same refusal",
 ];
 
 export function isFinalFailure(message: string): boolean {

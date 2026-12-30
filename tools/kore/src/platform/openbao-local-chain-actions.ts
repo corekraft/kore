@@ -1,9 +1,17 @@
 import { stackDirectory } from "./openbao-local-login-names.js";
+import {
+  unrecordedPaths,
+  type WrittenPaths,
+} from "./openbao-made-up-values.js";
 import type { ChainAction } from "./openbao-local-chain-steps.js";
 
 export interface StepResult {
   result: string;
   message: string;
+}
+
+export interface StepContext {
+  written: WrittenPaths;
 }
 
 export interface ChainDeps {
@@ -15,7 +23,7 @@ export interface ChainDeps {
   applyCredential: () => Promise<StepResult>;
   applyMadeUp: () => Promise<StepResult>;
   applySecretsApi: () => Promise<StepResult>;
-  writeMadeUp: () => Promise<StepResult>;
+  writeMadeUp: (written: WrittenPaths) => Promise<StepResult>;
   restart: () => Promise<StepResult>;
 }
 
@@ -26,7 +34,10 @@ export const vaultStack = { name: "openbao-vault", directory: stackDirectory };
 export class ChainActions {
   constructor(private readonly deps: ChainDeps) {}
 
-  async run(action: ChainAction): Promise<StepResult> {
+  async run(
+    action: ChainAction,
+    context: StepContext = { written: unrecordedPaths },
+  ): Promise<StepResult> {
     switch (action) {
       case "install-login-open":
         await this.deps.installAndLogin();
@@ -42,7 +53,7 @@ export class ChainActions {
       case "open-apply-stacks":
         return this.openThenApplyStacks();
       case "write-made-up-values":
-        return this.deps.writeMadeUp();
+        return this.deps.writeMadeUp(context.written);
       case "restart":
         return this.deps.restart();
       default:
@@ -85,6 +96,9 @@ export class ChainActions {
 
   private async openThenApplyStacks(): Promise<StepResult> {
     const opened = await this.deps.open();
+    if (opened.result !== "open") {
+      return opened;
+    }
     const vault = await this.deps.applyVault(vaultExpectedName);
     if (vault.result !== "applied") {
       return vault;

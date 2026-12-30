@@ -13,8 +13,11 @@ import {
   type MadeUpOutcome,
   type OpenBaoAnswer,
   type OpenBaoPost,
+  type WrittenPaths,
 } from "./openbao-made-up-values.js";
 import type { StepResult } from "./openbao-local-chain-actions.js";
+
+export type { WrittenPaths } from "./openbao-made-up-values.js";
 
 export const madeUpNamespace = "kore-made-up";
 export const madeUpAudience = "openbao";
@@ -29,6 +32,7 @@ export interface MadeUpStepDeps {
   withAddress: WithAddress;
   postAt?: (address: string) => OpenBaoPost;
   print: (line: string) => void;
+  written?: WrittenPaths | undefined;
 }
 
 export function httpPost(address: string): OpenBaoPost {
@@ -167,7 +171,10 @@ export async function writeMadeUpStep(
   const jwt = await tokenOfAccount(deps.calls);
   const makePost = deps.postAt ?? httpPost;
   const outcomes = await deps.withAddress((address) =>
-    writeMadeUpValues({ post: makePost(address), print: deps.print }, jwt),
+    writeMadeUpValues(
+      { post: makePost(address), print: deps.print, written: deps.written },
+      jwt,
+    ),
   );
   return resultOf(outcomes);
 }

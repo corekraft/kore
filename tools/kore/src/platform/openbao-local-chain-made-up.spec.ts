@@ -166,6 +166,41 @@ describe("writeMadeUpStep: the result the chain reads", () => {
   });
 });
 
+describe("writeMadeUpStep: the paths the record of the run shows", () => {
+  function written(paths: string[] = []) {
+    const stored = new Set(paths);
+    return {
+      has: (path: string) => stored.has(path),
+      mark: async (path: string) => {
+        stored.add(path);
+      },
+    };
+  }
+
+  test("writes only the path the record does not show, and names the recorded path as already written", async () => {
+    const result = await writeMadeUpStep({
+      ...stepDeps(tokenCalls(), serverWhere([acmePath])),
+      written: written([acmePath]),
+    });
+
+    expect(result.result).toBe("written");
+    expect(result.message).toContain(`${acmePath}: already written: `);
+    expect(result.message).toContain(`${globexPath}: written`);
+  });
+
+  test("gives refused with the way-back text when a path the record does not show is refused", async () => {
+    const result = await writeMadeUpStep({
+      ...stepDeps(tokenCalls(), serverWhere([acmePath])),
+      written: written(),
+    });
+
+    expect(result.result).toBe("refused");
+    expect(result.message).toContain(
+      "Run mise run secrets-local-chain-way-back, then start the chain new.",
+    );
+  });
+});
+
 describe("httpPost: the OpenBao call of the made-up write", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

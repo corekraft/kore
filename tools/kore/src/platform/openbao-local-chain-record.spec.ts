@@ -91,3 +91,53 @@ describe("openChainRecord", () => {
     );
   });
 });
+
+describe("openChainRecord: the paths the run wrote", () => {
+  test("records a written path, and a later start reads it as written", async () => {
+    const files = memoryFiles();
+    const record = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+
+    expect(record.hasWritten("kore-workers/acme/made-up-payments")).toBe(false);
+    await record.markWritten("kore-workers/acme/made-up-payments");
+
+    const later = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+    expect(later.hasWritten("kore-workers/acme/made-up-payments")).toBe(true);
+    expect(later.hasWritten("kore-workers/globex/made-up-payments")).toBe(
+      false,
+    );
+  });
+
+  test("opens a record of an earlier start that holds no written path, as none written", async () => {
+    const files = memoryFiles({
+      "/repo/.kore/openbao-local-chain/record.json": JSON.stringify({
+        passed: ["1-install-and-login-then-open"],
+      }),
+    });
+
+    const record = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+
+    expect(record.hasWritten("kore-workers/acme/made-up-payments")).toBe(false);
+  });
+
+  test("refuses a record whose written paths are not a list of text", async () => {
+    const files = memoryFiles({
+      "/repo/.kore/openbao-local-chain/record.json": JSON.stringify({
+        passed: [],
+        written: "kore-workers/acme/made-up-payments",
+      }),
+    });
+
+    await expect(
+      openChainRecord("/repo/.kore/openbao-local-chain", files),
+    ).rejects.toThrow(/is not a record of this proof/);
+  });
+});

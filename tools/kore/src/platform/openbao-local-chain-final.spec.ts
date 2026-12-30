@@ -47,6 +47,22 @@ describe("isFinalFailure", () => {
       isFinalFailure("close removed nothing. The mount bootstrap stays."),
     ).toBe(false);
   });
+
+  test("recognises a made-up login refusal that a new start gets again", () => {
+    expect(
+      isFinalFailure(
+        "kore-workers/acme/made-up-payments: refused: the login as made-up-payments returned status 403. A new start gets the same refusal until the made-up-role stack is fixed.",
+      ),
+    ).toBe(true);
+  });
+
+  test("does not count a made-up write refusal, which the way back and a new start answer", () => {
+    expect(
+      isFinalFailure(
+        "kore-workers/acme/made-up-payments: refused: status 403. The record of this chain run does not show this path as written. Run mise run secrets-local-chain-way-back, then start the chain new.",
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("noNewStartLine", () => {

@@ -62,6 +62,18 @@ describe("ChainActions: the made-up write", () => {
 
     expect(result).toBe(refused);
   });
+
+  test("gives the made-up write the record of the run, so that it knows the paths written", async () => {
+    const deps = depsWith();
+    const written = {
+      has: () => false,
+      mark: async () => undefined,
+    };
+
+    await new ChainActions(deps).run("write-made-up-values", { written });
+
+    expect(deps.writeMadeUp).toHaveBeenCalledWith(written);
+  });
 });
 
 describe("ChainActions: the first login and the open", () => {
@@ -202,6 +214,21 @@ describe("ChainActions: the preparation before the close", () => {
 });
 
 describe("ChainActions: open, then apply the stacks", () => {
+  test("does not apply any stack when the open does not open, and gives the result of the open", async () => {
+    const notOpened: StepResult = {
+      result: "paused",
+      message: "the bootstrap account is missing",
+    };
+    const deps = depsWith({ open: vi.fn(async () => notOpened) });
+
+    const result = await new ChainActions(deps).run("open-apply-stacks");
+
+    expect(result).toBe(notOpened);
+    expect(deps.applyVault).not.toHaveBeenCalled();
+    expect(deps.applyMadeUp).not.toHaveBeenCalled();
+    expect(deps.applySecretsApi).not.toHaveBeenCalled();
+  });
+
   test("opens, applies openbao-vault with the local name, then the made-up role, then secrets-api", async () => {
     const deps = depsWith();
 

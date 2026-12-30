@@ -7,6 +7,7 @@ import { chainLogin } from "./openbao-local-chain-login.js";
 import {
   forwardedAddress,
   writeMadeUpStep,
+  type WrittenPaths,
 } from "./openbao-local-chain-made-up.js";
 import {
   applyCredentialStack,
@@ -14,7 +15,6 @@ import {
   applySecretsApi,
   applyVault,
 } from "./openbao-local-chain-stacks.js";
-import type { ChainDeps } from "./openbao-local-chain-actions.js";
 
 export interface WireOptions {
   repository: Repository;
@@ -33,7 +33,7 @@ export async function realCurrentContext(runner: Runner): Promise<string> {
   return context.trim();
 }
 
-export function realChainDeps(options: WireOptions): ChainDeps {
+export function realChainDeps(options: WireOptions) {
   const calls = new ProofCalls(options.runner);
   const login = chainLogin(options.repository, options.runner);
   const stackDeps = () => ({
@@ -60,14 +60,15 @@ export function realChainDeps(options: WireOptions): ChainDeps {
     open: login.open,
     pause: login.pause,
     close: login.close,
-    applyVault: (expectedName) => applyVault(stackDeps(), expectedName),
+    applyVault: (expectedName: string) => applyVault(stackDeps(), expectedName),
     applyCredential: () => applyCredentialStack(stackDeps()),
     applyMadeUp: () => applyMadeUpRole(stackDeps()),
-    writeMadeUp: () =>
+    writeMadeUp: (written: WrittenPaths) =>
       writeMadeUpStep({
         calls,
         withAddress: forwardedAddress(options.runner),
         print: options.print,
+        written,
       }),
     applySecretsApi: () => applySecretsApi(stackDeps(), options.repository),
     restart: async () => ({

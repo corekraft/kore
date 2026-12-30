@@ -17,15 +17,25 @@ const steps: ChainStep[] = [
   { number: 3, name: "third", action: "close", expect: "paused" },
 ];
 
-function memoryRecord(passed: string[] = []): ChainRecord & {
+function memoryRecord(
+  passed: string[] = [],
+  written: string[] = [],
+): ChainRecord & {
   keys: Set<string>;
+  paths: Set<string>;
 } {
   const keys = new Set(passed);
+  const paths = new Set(written);
   return {
     keys,
+    paths,
     hasPassed: (key) => keys.has(key),
     markPassed: async (key) => {
       keys.add(key);
+    },
+    hasWritten: (path) => paths.has(path),
+    markWritten: async (path) => {
+      paths.add(path);
     },
   };
 }
@@ -127,6 +137,47 @@ describe("runChain: a step that throws", () => {
     });
     expect(record.keys.has(stepKey(steps[1] as ChainStep))).toBe(false);
     expect(print).toHaveBeenCalledWith(expect.stringContaining("tofu refused"));
+  });
+});
+
+describe("runChain: the paths the record shows as written", () => {
+  test("gives each step the record of the run, so a write marks its path in the record", async () => {
+    const record = memoryRecord();
+    const run = vi.fn(
+      async (
+        action: ChainAction,
+        context: { written: { mark: (path: string) => Promise<void> } },
+      ) => {
+        if (action === "apply-wrong-name") {
+          await context.written.mark("kore-workers/acme/made-up-payments");
+        }
+        return passing[action] ?? { result: "unexpected", message: "none" };
+      },
+    );
+
+    await runChain({ steps, record, run, print: vi.fn() });
+
+    expect(record.paths.has("kore-workers/acme/made-up-payments")).toBe(true);
+  });
+
+  test("gives the step a path the record of an earlier start already shows as written", async () => {
+    const record = memoryRecord([], ["kore-workers/acme/made-up-payments"]);
+    const seen: boolean[] = [];
+    const run = vi.fn(
+      async (
+        action: ChainAction,
+        context: { written: { has: (path: string) => boolean } },
+      ) => {
+        if (action === "apply-wrong-name") {
+          seen.push(context.written.has("kore-workers/acme/made-up-payments"));
+        }
+        return passing[action] ?? { result: "unexpected", message: "none" };
+      },
+    );
+
+    await runChain({ steps, record, run, print: vi.fn() });
+
+    expect(seen).toEqual([true]);
   });
 });
 

@@ -23,9 +23,20 @@ export type OpenBaoPost = (
   token?: string,
 ) => Promise<OpenBaoAnswer>;
 
+export interface WrittenPaths {
+  has: (path: string) => boolean;
+  mark: (path: string) => Promise<void>;
+}
+
+export const unrecordedPaths: WrittenPaths = {
+  has: () => false,
+  mark: async () => undefined,
+};
+
 export interface MadeUpDeps {
   post: OpenBaoPost;
   print: (line: string) => void;
+  written?: WrittenPaths | undefined;
 }
 
 export interface MadeUpOutcome {
@@ -64,6 +75,14 @@ async function writeOne(
   write: MadeUpWrite,
 ): Promise<MadeUpOutcome> {
   const path = madeUpPathOf(write.suborg);
+  const written = deps.written ?? unrecordedPaths;
+  if (written.has(path)) {
+    return {
+      path,
+      outcome:
+        "already written: the record of this chain run shows that an earlier try wrote this path. Nothing is written to this path, and the value is not read back.",
+    };
+  }
   const login = await deps.post(kubernetesLogin, {
     role: madeUpAccount,
     jwt,
@@ -71,7 +90,7 @@ async function writeOne(
   if (login.status !== 200) {
     return {
       path,
-      outcome: `refused: the login as ${madeUpAccount} returned status ${login.status}. Nothing is written to this path.`,
+      outcome: `refused: the login as ${madeUpAccount} returned status ${login.status}. A new start gets the same refusal until the made-up-role stack is fixed. Nothing is written to this path.`,
     };
   }
   const token = clientTokenOf(login.body);
@@ -81,11 +100,12 @@ async function writeOne(
     token,
   );
   if (answer.status === 200 || answer.status === 204) {
+    await written.mark(path);
     return { path, outcome: "written" };
   }
   return {
     path,
-    outcome: `refused: status ${answer.status}. The role may only create a value, so a path that already holds one is not written again.`,
+    outcome: `refused: status ${answer.status}. The record of this chain run does not show this path as written, so the path holds a value from elsewhere, and nothing is written to it. Run mise run secrets-local-chain-way-back, then start the chain new.`,
   };
 }
 

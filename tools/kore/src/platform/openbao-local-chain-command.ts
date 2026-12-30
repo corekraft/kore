@@ -55,7 +55,7 @@ export async function runChainCommand(
     const outcome = await runChain({
       steps,
       record: await deps.openRecord(),
-      run: (action) => actions.run(action),
+      run: (action, context) => actions.run(action, context),
       print: deps.print,
     });
     return outcome.status === "complete" ? 0 : 1;
