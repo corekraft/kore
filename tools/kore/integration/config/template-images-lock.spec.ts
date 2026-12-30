@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
-import { findRoot } from "./index.js";
+import { findRoot } from "../../src/config/index.js";
 
 async function workflow(): Promise<string> {
   return readFile(

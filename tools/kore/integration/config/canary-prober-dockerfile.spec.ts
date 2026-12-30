@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
-import { findRoot } from "./index.js";
+import { findRoot } from "../../src/config/index.js";
 
 async function dockerfile(): Promise<string> {
   return readFile(
