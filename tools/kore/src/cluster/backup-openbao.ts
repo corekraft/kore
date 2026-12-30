@@ -96,7 +96,7 @@ export async function runOpenBaoSnapshot(
 }
 
 const NEXT_STEP =
-  "check KORE_OPENBAO_ADDR, that the OpenBao pod runs, and that the job's NetworkPolicy allows its port";
+  "check KORE_OPENBAO_ADDR and that the OpenBao pod runs. The daily job has no NetworkPolicy of its own, and no policy in the openbao namespace blocks port 8200";
 const ANSWER_STEP =
   "check that KORE_OPENBAO_ADDR points at OpenBao and that no proxy answers for it, then run the snapshot again";
 const STORED = "the job stored nothing";
