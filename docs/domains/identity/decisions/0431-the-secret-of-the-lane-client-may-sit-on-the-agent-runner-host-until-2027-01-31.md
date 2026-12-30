@@ -50,3 +50,7 @@ A person puts the secret on the host, and only after a go of owner-main. The sec
 - [chore(identity): the recorded secret exception of the lane client ends on 2027-01-31](https://github.com/corekraft/kore/issues/9350) reminds the identity lead on 2027-01-24.
 - This record changes three limits of [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md). The secret does not go through the Secrets API, and no tested rotation route exists for it. A test on kore-local uses a throwaway secret of the client. The reasons: a leak has one answer, revoke, and the exception ends on 2027-01-31 at the latest. The test needs its secret only while it runs. Each other limit stays.
 - From the first time this client is on, the platform realm keeps the events of client logins and their errors. It keeps them for 14 days at most. This holds for every client, until a person removes the setting.
+
+## Refinement, 2026-12-30: the realm events switch is set by a reviewed change
+
+A person removes the setting by a reviewed change in git to the switch agentNonprodLaneClient.realmEventsEnabled. The switch is true by default and cannot be false while the client is on.

@@ -1,3 +1,6 @@
+{{- if and (not .Values.agentNonprodLaneClient.realmEventsEnabled) (not .Values.agentNonprodLaneClient.disabled) }}
+{{- fail "agentNonprodLaneClient.realmEventsEnabled cannot be false while the lane client is on. First set agentNonprodLaneClient.disabled to true, then set realmEventsEnabled to false." }}
+{{- end }}
 {{- if index (.Values.features | default dict) "agent-nonprod-lane-client" }}
 apiVersion: realm.keycloak.m.crossplane.io/v1alpha1
 kind: RealmEvents

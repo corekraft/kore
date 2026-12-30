@@ -234,7 +234,7 @@
       }
     },
     "agentNonprodLaneClient": {
-      "description": "The confidential Keycloak client agent-nonprod-lane in the platform realm, which takes the client credentials grant only, with the audience agent-runtime and the suborg factory. The chart renders it while the flag agent-nonprod-lane-client is on, together with the realm events of the platform realm that keep client login and client login error events for 14 days, as Keycloak records a client credentials grant as CLIENT_LOGIN and a refused one as CLIENT_LOGIN_ERROR. The default is false.",
+      "description": "The confidential Keycloak client agent-nonprod-lane in the platform realm, which takes the client credentials grant only, with the audience agent-runtime and the suborg factory. The chart renders it while the flag agent-nonprod-lane-client is on, together with the realm events of the platform realm that keep client login and client login error events for 14 days, as Keycloak records a client credentials grant as CLIENT_LOGIN and a refused one as CLIENT_LOGIN_ERROR. The realm keeps these events for 14 days while the lane client is on. The default is false.",
       "type": "object",
       "additionalProperties": false,
       "required": ["disabled", "realmEventsEnabled"],
@@ -244,7 +244,7 @@
           "type": "boolean"
         },
         "realmEventsEnabled": {
-          "description": "The chart takes a value for the realm events switch. It sets eventsEnabled of the realm events object of the platform realm. The default is true.",
+          "description": "The chart takes a value for the realm events switch. It sets eventsEnabled of the realm events object of the platform realm. The default is true. False stops the realm from keeping client login events, for every client of the realm. A person may set the switch to false only when the lane client is off, which means agentNonprodLaneClient.disabled is true. The chart refuses false while the lane client is on.",
           "type": "boolean"
         }
       }
