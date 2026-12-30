@@ -214,14 +214,44 @@ function scriptInputs(calls: string[]): string[] {
 }
 
 describe("the release_images filter for a pull request that changes the build script", () => {
-  it("sets release_images true for a same-repo pull request that changes the build script", () => {
+  it("sets release_images true for the release pull request in this repository that changes the build script", () => {
+    const outputs = runFilter(
+      {
+        EVENT_NAME: "pull_request",
+        HEAD_REF: RELEASE_BRANCH,
+        HEAD_REPO: "corekraft/kore",
+        REPOSITORY: "corekraft/kore",
+        REF_NAME: "123/merge",
+      },
+      "true",
+      `${SCRIPT}\n`,
+    );
+    expect(outputs.release_images).toBe("true");
+  });
+
+  it("sets release_images false for a fork pull request that changes the build script", () => {
+    const outputs = runFilter(
+      {
+        EVENT_NAME: "pull_request",
+        HEAD_REF: "feature/x",
+        HEAD_REPO: "someone/kore",
+        REPOSITORY: "corekraft/kore",
+        REF_NAME: "123/merge",
+      },
+      "true",
+      `${SCRIPT}\n`,
+    );
+    expect(outputs.release_images).toBe("false");
+  });
+
+  it("sets release_images true for a same-repo pull request on another branch that changes the build script", () => {
     const outputs = runFilter(
       {
         EVENT_NAME: "pull_request",
         HEAD_REF: "feature/x",
         HEAD_REPO: "corekraft/kore",
         REPOSITORY: "corekraft/kore",
-        REF_NAME: "123/merge",
+        REF_NAME: "124/merge",
       },
       "true",
       `${SCRIPT}\n`,

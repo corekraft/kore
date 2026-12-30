@@ -39,14 +39,26 @@ export type Job = {
 };
 export type Workflow = { jobs: Record<string, Job> };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isWorkflow = (value: unknown): value is Workflow =>
+  isRecord(value) && isRecord(value["jobs"]);
+
 export function workflow(file: string): Workflow {
-  return JSON.parse(
+  const parsed: unknown = JSON.parse(
     execFileSync(
       "yq",
       ["-o=json", ".", join(repo, ".github/workflows", file)],
       { encoding: "utf8" },
     ),
-  ) as Workflow;
+  );
+  if (!isWorkflow(parsed)) {
+    throw new Error(
+      `.github/workflows/${file} has no jobs object. Add its jobs or fix the workflow file.`,
+    );
+  }
+  return parsed;
 }
 
 const temps: string[] = [];

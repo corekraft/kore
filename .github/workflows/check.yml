@@ -204,11 +204,14 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
         run: |
           release_images=false
+          if [ "$EVENT_NAME" = pull_request ] && [ "$HEAD_REF" = release-please--branches--main ] && [ "$HEAD_REPO" = "$REPOSITORY" ]; then
+            release_images=true
+          fi
           if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF_NAME" = release-please--branches--main ]; then
             release_images=true
           fi
+          echo "release_images=$release_images" >> "$GITHUB_OUTPUT"
           if [ "$RANGE" != true ]; then
-            echo "release_images=$release_images" >> "$GITHUB_OUTPUT"
             {
               echo "flag_service=true"
               echo "barrel_rule=true"
@@ -224,10 +227,8 @@ jobs:
             exit 0
           fi
           changed="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
-          if [ "$EVENT_NAME" = pull_request ] && [ "$HEAD_REPO" = "$REPOSITORY" ]; then
-            if [ "$HEAD_REF" = release-please--branches--main ] || grep -qxF '.github/scripts/build-release-images.sh' <<<"$changed"; then
-              release_images=true
-            fi
+          if [ "$EVENT_NAME" = pull_request ] && [ "$HEAD_REPO" = "$REPOSITORY" ] && grep -qxF '.github/scripts/build-release-images.sh' <<<"$changed"; then
+            release_images=true
           fi
           echo "release_images=$release_images" >> "$GITHUB_OUTPUT"
           docs_only=false
@@ -318,6 +319,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
     steps:
       - name: Refuse a dispatch on a branch that check does not run on
         env:
