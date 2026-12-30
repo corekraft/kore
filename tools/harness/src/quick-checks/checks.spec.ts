@@ -150,6 +150,25 @@ describe("static refusals name a failed command and its repair", () => {
     expect(refusal).toContain("fix the step that the output names");
     expect(refusal).toContain("`harness pr open --head abc123`");
   });
+
+  it("names the missing command when a step exits 127 and does not name npm ci", async () => {
+    const { context } = contextWith({
+      "mise run validate-tofu": {
+        code: 127,
+        stdout: "tofu: not found",
+        stderr: "",
+      },
+    });
+    const refusal = await staticRefusals(context, AT, [
+      "infra/tofu/stacks/x/main.tf",
+    ]).then(
+      () => "",
+      (error: unknown) => (error as Error).message,
+    );
+    expect(refusal).toContain("tofu");
+    expect(refusal).toContain("install the command that the output names");
+    expect(refusal).not.toContain("npm ci");
+  });
 });
 
 describe("knowledge base refusal runs kb-check only for its paths", () => {

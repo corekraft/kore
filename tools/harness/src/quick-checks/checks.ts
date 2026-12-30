@@ -119,7 +119,7 @@ async function checkStepRefusal(
   }
   if (done.code === 127) {
     throw new JudgeError(
-      `${quoted(command)} exited 127, because a command it runs was not found: ${output}. ${inCheckout(at, `run ${quoted("npm ci --prefix tools/harness")} for a harness check, or ${quoted("npm ci --prefix tools/kore")} for a kore check, then rerun ${rerunOf(at.head)}.`)}`,
+      `${quoted(command)} exited 127, because a command it runs was not found: ${output}. ${inCheckout(at, `install the command that the output names, then rerun ${rerunOf(at.head)}.`)}`,
     );
   }
   throw new JudgeError(
