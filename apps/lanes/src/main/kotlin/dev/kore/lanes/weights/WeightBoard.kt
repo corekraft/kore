@@ -37,7 +37,7 @@ class WeightBoard(
     @Synchronized
     fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String): SetWeightOutcome {
         val entries = store.entries()
-        val stored = entries.firstOrNull { it.key == key && (it.caller == null || it.caller == caller) }
+        val stored = entries.firstOrNull { it.key == key && it.caller == caller }
         if (stored != null) {
             val sameCall = stored.product == product && stored.weight == weight && stored.reason == reason &&
                 stored.version == version
@@ -47,7 +47,7 @@ class WeightBoard(
         if (version != current) return SetWeightOutcome.StaleVersion(current)
         val last = entries.lastOrNull { it.product == product && it.changed }
         if (last != null && last.weight == weight && last.reason == reason) {
-            store.append(WeightEntry(product, weight, reason, key, version, changed = false).also { it.caller = caller })
+            store.append(WeightEntry(product, weight, reason, key, version, changed = false, caller = caller))
             return SetWeightOutcome.Unchanged
         }
         audit.audit(
@@ -58,7 +58,7 @@ class WeightBoard(
             reason = reason,
             key = key,
         )
-        store.append(WeightEntry(product, weight, reason, key, version).also { it.caller = caller })
+        store.append(WeightEntry(product, weight, reason, key, version, caller = caller))
         return SetWeightOutcome.Written
     }
 
@@ -90,8 +90,4 @@ class WeightBoard(
     }
 
     private fun ratio(part: Long, total: Long): Double = if (total == 0L) 0.0 else part.toDouble() / total
-
-    companion object {
-        const val FLAG = "lanes-weights"
-    }
 }

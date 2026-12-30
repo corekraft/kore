@@ -9,9 +9,8 @@ data class WeightEntry(
     val key: String? = null,
     val version: Long? = null,
     val changed: Boolean = true,
-) {
-    var caller: String? = null
-}
+    val caller: String? = null,
+)
 
 interface WeightStore {
     fun append(entry: WeightEntry)
