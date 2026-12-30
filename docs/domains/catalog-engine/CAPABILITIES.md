@@ -86,7 +86,7 @@ capabilities:
       title: An environment declares the CRD groups its provider owns with a reason for each,
       status: decided,
       flag: none,
-      flag-reason: "“Environments declare the CRD groups their provider owns” is dated 2026-11-12 after “Live proof gates activation, not merge” and names no feature flag or safety pattern. No flag is declared here and #2573 may ask for one",
+      flag-reason: "“Environments declare the CRD groups their provider owns” is dated 2026-11-12 after “Live proof gates activation, not merge” and names no feature flag or safety pattern. No flag is declared here and the context map follow-ups may ask for one",
       products: [catalog-engine],
       items: [],
       decided-by: [88],
@@ -108,7 +108,7 @@ capabilities:
       title: A resources-only release whose claim binds later waits for hooks only and records why,
       status: decided,
       flag: none,
-      flag-reason: "“Resources-only releases do not wait on claims that bind later” is dated 2026-11-12 after “Live proof gates activation, not merge” and names no feature flag or safety pattern. No flag is declared here and #2573 may ask for one",
+      flag-reason: "“Resources-only releases do not wait on claims that bind later” is dated 2026-11-12 after “Live proof gates activation, not merge” and names no feature flag or safety pattern. No flag is declared here and the context map follow-ups may ask for one",
       products: [catalog-engine],
       items: [],
       decided-by: [86],
@@ -185,7 +185,7 @@ None of the fifteen has a flag. Nine were decided before
 (2026-11-11) and name no feature flag. [Declarative probe patches through a Helm post-renderer](decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md) says outright that it is not
 flag-gated. Two more, [Resources-only releases do not wait on claims that bind later](decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md) and [Environments declare the CRD groups their provider owns](decisions/0088-provider-owned-crd-groups.md), are dated 2026-11-12, after
 [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md), and name no feature flag or safety pattern. No flag is declared for
-them, and the charter's open questions ask [#2573](https://github.com/corekraft/kore/issues/2573)
+them, and the charter's open questions ask [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573)
 whether one should be. The last three have no deciding ADR and
 name no flag. None has a `shape:impl` item, so the status command
 counts none as `built` yet.

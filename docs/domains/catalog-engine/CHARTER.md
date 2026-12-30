@@ -85,7 +85,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 Each offer below is decided by an accepted ADR, or by an AGENTS.md rule where
 the bullet says so. The capability entries in [CAPABILITIES.md](CAPABILITIES.md)
-name each one. Modules with neither are under _Built, not yet decided_.
+name each one. The three built offers have no accepted ADR.
 
 - **The catalog, installed in order.** `kore platform up` installs each enabled
   release in the order and phase that `components.yaml` declares; the order is
@@ -131,10 +131,10 @@ name each one. Modules with neither are under _Built, not yet decided_.
   ([Safety principles](../../principles/safety/README.md), Every operation is safe to retry). The
   recovery decision behind a resume is linked under Decisions, not claimed here.
 
-### Built, not yet decided
+### Built, with no accepted ADR
 
 Built, and grounded in a module's own code or in AGENTS.md rules rather than an
-accepted ADR, so not yet a capability
+accepted ADR. Each is a capability in [CAPABILITIES.md](CAPABILITIES.md), held as decided until an accepted ADR settles it
 ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)):
 
 - **Staged configuration.** `reconcileConfiguration` reconciles the enabled
@@ -270,13 +270,13 @@ the globs list the engine's files by name.
   Secrets owns. `readiness*` is listed file by file, because it would take in
   `readiness-gateway*` (Name serving), `readiness-openbao*` (Secrets) and
   `readiness-organization*`, which this charter claims
-  ([#2573](https://github.com/corekraft/kore/issues/2573)).
+  ([Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573)).
 - `tools/kore/src/config/`: `order*`, `readiness*` (the readiness loader and its
   fixtures), `component-values*`, `crd-ownership*` and `patch-validation*`.
 - `tools/kore/src/cluster/readiness.ts`: the wait for the API server and a Ready
   node after a restart ([Restart readiness and transient kubectl retry](decisions/0065-restart-readiness-and-transient-kubectl-retry.md)).
 
-Claimed by this charter as settled by [#2573](https://github.com/corekraft/kore/issues/2573):
+Claimed by this charter as settled by [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573):
 `gated-release*`, and the integration specs for the engine's modules, which the
 Code line does not name.
 
@@ -290,11 +290,11 @@ Filed against it, by [Platform releases](../platform-releases/CHARTER.md). Both
 are open requests, not decisions, so neither is a capability here:
 
 - Threading whether delivery is installed through `reconcileConfiguration`,
-  `reconcileComponent` and `recoverUndeployedRelease` (#2122).
+  `reconcileComponent` and `recoverUndeployedRelease` ([Refuse the Argo CD rollback only once kore-config-delivery is installed](https://github.com/corekraft/kore/issues/2122)).
 - Applying the sizing values in the catalog's order (cited to [Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)). An open
   request.
 
-Filed by this domain: none. The open questions below are for #2573 to settle
+Filed by this domain: none. The open questions below are for [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573) to settle
 before any request is filed.
 
 ## Decisions
@@ -313,7 +313,7 @@ This domain's ADRs, all `accepted` and homed here in
 [Resources-only releases do not wait on claims that bind later](decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md),
 [Environments declare the CRD groups their provider owns](decisions/0088-provider-owned-crd-groups.md) and
 [Declarative probe patches through a Helm post-renderer](decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md).
-They move into this folder with #2442; the links above change with the move.
+They move into this folder with [Move ADRs: Catalog engine (catalog-engine)](https://github.com/corekraft/kore/issues/2442); the links above change with the move.
 
 Two decisions this domain leans on are not its own:
 
@@ -330,11 +330,11 @@ flag for them; their capability entries say so. See the open questions.
 
 ## Open questions
 
-For #2573 to settle. None of
+For [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573) to settle. None of
 these blocks this draft; each is left as drafted.
 
 - **`readiness-organization*` and `gated-release*`.** Settled by
-  [#2573](https://github.com/corekraft/kore/issues/2573): this charter claims
+  [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573): this charter claims
   both.
 - **`capacity-status*`.** Host and node says something about it; it is
   unclaimed here.
@@ -375,9 +375,9 @@ these blocks this draft; each is left as drafted.
     ([Platform releases charter](../platform-releases/CHARTER.md)).
 - **[Resources-only releases do not wait on claims that bind later](decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md) and [Environments declare the CRD groups their provider owns](decisions/0088-provider-owned-crd-groups.md) and a flag.** [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md) requires every change to declare a
   safety pattern. Both ADRs are dated after it and name none. Drafted: no
-  declaration here, and the capability entries give the reason. #2573 may ask
+  declaration here, and the capability entries give the reason. [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573) may ask
   for one.
-- **#1701 and the map's Items entry.** #1701 carries `product-catalog-engine`.
+- **[Print the failing pod logs before a failed platform release rolls back](https://github.com/corekraft/kore/issues/1701) and the map's Items entry.** [Print the failing pod logs before a failed platform release rolls back](https://github.com/corekraft/kore/issues/1701) carries `product-catalog-engine`.
   Its diagnosis is [Fail-fast readiness diagnosis](decisions/0035-fail-fast-readiness-diagnosis.md)'s, and the rollback path it touches is Platform
   releases'. The label stays. The map's Items entry for this domain is "none", so
   the map's owner should reconcile it.
