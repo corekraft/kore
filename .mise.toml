@@ -91,6 +91,10 @@ run = "node --test templates/static-frontend/test/flags.spec.js"
 description = "Run the integration spec of the OpenBao snapshot job with a scripted runner and a scripted OpenBao: the snapshot is encrypted to age as bytes, the object is stored, then the manifest, then the freshness record. No cluster, no OpenBao and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/backup-openbao-snapshot.spec.ts"
 
+[tasks.test-integration-snapshot-job-name-contract]
+description = "Run the contract spec of the snapshotJob field of the daily-job manifest: the manifest carries the Job name of the CronJob, and the check refuses a snapshotJob name that is not a Job of the CronJob. A stub stands in for the render until the snapshot job change lands. No cluster, no helm and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/secrets/snapshot-job-name-contract.spec.ts"
+
 [tasks.test-image-kore-backup-openbao-snapshot]
 description = "Build the kore-backup image from this worktree, then run its Docker spec of the openbao-snapshot mode against a fake OpenBao and a fake backup target on host networking: the image logs in with the projected token, stores the age-encrypted snapshot and its manifest, and stops at the freshness record. Needs Docker, Linux host networking and no cluster"
 run = "KORE_CHECK_KORE_BACKUP_IMAGE=1 npm --prefix tools/kore run test:integration -- integration/images/kore-backup-openbao-snapshot.docker.spec.ts"
