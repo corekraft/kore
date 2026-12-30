@@ -119,10 +119,16 @@ class TranscriptFileStore(
             )
         }
         if (old.isEmpty()) return OldText(old, closed = false)
-        if (old.endsWith(CUT_BYTES)) return OldText(old, closed = true)
+        if (endsWithBytes(old, CUT_BYTES)) return OldText(old, closed = true)
         val restarted = old + (if (old.last() == NEWLINE) RESTART_BYTES else byteArrayOf(NEWLINE) + RESTART_BYTES)
         if (restarted.size + CUT_BYTES.size > TRANSCRIPT_LIMIT_BYTES) return OldText(old, closed = true)
         return OldText(restarted, closed = false)
+    }
+
+    private fun endsWithBytes(bytes: ByteArray, suffix: ByteArray): Boolean {
+        if (bytes.size < suffix.size) return false
+        val start = bytes.size - suffix.size
+        return suffix.indices.all { bytes[start + it] == suffix[it] }
     }
 
     private fun persistedConfirmation(sandbox: String): ConfirmedReadBack? =
