@@ -51,7 +51,10 @@ So the fence does not replace the lease file. The hand-made lease file for live 
 
 ### Before the flag goes on
 
-- One recorded run on the local platform shows the gap between reading the record and changing the cluster. It does not show a fence refusal, because the fence checks only nonprod and prod.
+- owner-main's condition is a local run of two runs that race, as the ticket gives it. The ticket is [Decide how an environment refuses kore platform up from an older version or a second machine](https://github.com/corekraft/kore/issues/5831).
+- This record changes that condition. On local, the fence reads no record at the start and refuses no stale final write. The fence checks only nonprod and prod.
+- A local run shows only that `platform up` goes on with the flag on. It shows no fence refusal.
+- The proof that replaces the condition is open for owner-main. The ticket to correct is [proof(platform): the version fence refuses the final write of a paused older run on the local platform](https://github.com/corekraft/kore/issues/9455).
 - The step that resets the record is in writing.
 - owner-main says yes to the flag.
 
