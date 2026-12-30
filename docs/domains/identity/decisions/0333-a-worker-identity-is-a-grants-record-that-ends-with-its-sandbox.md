@@ -30,14 +30,14 @@ This record makes three changes to the records above for workers, and each has a
 
 ## Consequences
 
-- The Grants service adds three operations: issue, read and revoke a worker identity. No operation of today changes.
+- The Grants service adds four operations: issue, read and revoke a worker identity, and read a worker identity by sandbox ID, which is `GET /api/v1/worker-identities?sandboxId=<sandboxId>`. No operation of today changes.
 - A refusal of a grant name carries the code `GRANT_NOT_APPROVED` and names the grant. The Problem schema gets the optional field `code`.
 - The Grants service refuses an end time more than 24 hours after the request with 400. A lost revoke ends the identity at its end time.
 - No code reads the new operations yet. No flag turns them on.
 - Not proven: that the egress gateway sets the actor SPIFFE ID from its own attestation of each sandbox. No code in `apps/credential-provider` checks it. The provider takes the sandbox ID from the request as the gateway sends it. The adoption record is [Agent runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](../../agent-runtime/decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md). It says that no test showed the reach between actors with an egress policy.
 - Proven: a sandbox ID is unique across suborgs in the Grants service. While the first identity is active, the Grants service refuses a second issue from another suborg for the same sandbox ID. The refusal is `SANDBOX_CONFLICT`, and nothing changes. The test [refuses a sandbox id that another suborg holds and keeps the first identity](../../../../apps/grants/src/test/kotlin/dev/kore/grants/worker/WorkerIdentityDatabaseTest.kt) runs on the database. The same test runs on the store in memory in [WorkerIdentityTest](../../../../apps/grants/src/test/kotlin/dev/kore/grants/worker/WorkerIdentityTest.kt).
 - Not proven for the provider: the provider still looks up the worker identity by sandbox ID alone. Then it refuses the identity when its suborg is not the suborg of the URI.
-- Built on 2026-12-27: the read by sandbox ID is in the Grants contract and the production routes. The rules are in the refinement of the sandbox lookup below.
+- Not built: the Grants contract and the production routes have no read of a worker identity by sandbox ID. The Grants service has `readBySandbox`, which no production route calls. Only the test-only Grants launcher serves `GET /api/v1/worker-identities?sandboxId=`. So the provider cannot get a worker identity by sandbox ID from production Grants yet.
 
 ## Refinement 2026-12-27
 
@@ -78,3 +78,7 @@ The limits of this read:
 - No list route exists. A reader cannot list the identities of a suborg.
 - This ticket makes no client and no audience mapper in the realm.
 - This ticket does not build how the credential provider gets and renews its token.
+
+## Built 2026-12-30
+
+The read by sandbox ID is in the Grants contract and the production routes, after the bullet "Not built" in the Consequences above. The Decision stands. The rules are in the refinement of the sandbox lookup, 2026-12-27, above.

@@ -232,6 +232,20 @@ class WorkerIdentityTest {
     }
 
     @Test
+    fun `refuses a sandbox id with a line or paragraph separator and keeps it out of the message`() {
+        val service = service()
+
+        for (separator in listOf('\u2028', '\u2029')) {
+            val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+                service.issue(agent7, request(sandboxId = "sandbox-1${separator}worker identity issued forged"))
+            }
+
+            assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
+            assertFalse(refusal.message.orEmpty().contains(separator), refusal.message)
+        }
+    }
+
+    @Test
     fun `each issue, refusal and revoke of a valid sandbox id writes one log line with its sandbox id and azp`() {
         val service = service()
         val identity = service.issue(agent7, request()).identity.workerIdentityId

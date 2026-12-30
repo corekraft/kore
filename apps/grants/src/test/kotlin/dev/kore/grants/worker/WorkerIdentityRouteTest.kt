@@ -2,6 +2,7 @@ package dev.kore.grants.worker
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
@@ -82,12 +83,12 @@ class WorkerIdentityRouteTest {
         signedInAs(TOKEN_READER, azp = READER, suborg = null),
     ).associateBy { it.tokenValue }
 
-    private fun serviceWith(readers: Set<String>) = WorkerIdentityService(
+    private fun serviceWith(readers: Set<String>, generation: Long = 1L) = WorkerIdentityService(
         clock = routeClock,
         approvals = { approved },
         issuingClients = setOf("agent-7", "agent-9"),
         newId = { "wid-route-${++nextId}" },
-        generation = 1L,
+        generation = generation,
         log = { logLines += it },
         store = store,
         sandboxReadingClients = readers,
@@ -107,8 +108,8 @@ class WorkerIdentityRouteTest {
 
     private val mockMvc: MockMvc = mockMvcWith(setOf(READER))
 
-    private fun mockMvcWith(readers: Set<String>): MockMvc =
-        MockMvcBuilders.standaloneSetup(WorkerIdentityController(serviceWith(readers), callers)).build()
+    private fun mockMvcWith(readers: Set<String>, generation: Long = 1L): MockMvc =
+        MockMvcBuilders.standaloneSetup(WorkerIdentityController(serviceWith(readers, generation), callers)).build()
 
     @Test
     fun `issue answers 201 for a new identity, then 200 for a repeat of the same body`() {
@@ -596,6 +597,32 @@ class WorkerIdentityRouteTest {
     }
 
     @Test
+    fun `a lookup that cannot reach the key set gets 503 that can be retried, and the identity stays active`() {
+        issue().andExpect(status().isCreated())
+
+        lookup("sandbox-1", token = TOKEN_KEY_SET_DOWN)
+            .andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.code").value("KEY_SET_UNREACHABLE"))
+            .andExpect(jsonPath("$.retryable").value(true))
+        lookup("sandbox-1")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("active"))
+    }
+
+    @Test
+    fun `a lookup in an older process gets 503 that can be retried, and the identity stays active`() {
+        val newerProcess = mockMvcWith(setOf(READER), generation = 2L)
+        issue(mvc = newerProcess).andExpect(status().isCreated())
+        approved = mapOf("acme" to SuborgApprovals(egress = setOf("api-example")))
+
+        lookup("sandbox-1")
+            .andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.code").value("APPROVALS_OUT_OF_DATE"))
+            .andExpect(jsonPath("$.retryable").value(true))
+        assertNull(store.findBySandbox("sandbox-1")!!.revokedAt)
+    }
+
+    @Test
     fun `a lookup gives the state revoked for a revoked identity`() {
         issue().andExpect(status().isCreated())
         revoke("wid-route-1").andExpect(status().isNoContent())
@@ -644,8 +671,8 @@ class WorkerIdentityRouteTest {
         assertTrue(logLines.any { it.contains("code=READER_NOT_LISTED azp=cdn-client") }, logLines.toString())
     }
 
-    private fun issue(body: String = issueJson(), token: String = TOKEN_AGENT_7): ResultActions =
-        mockMvc.perform(
+    private fun issue(body: String = issueJson(), token: String = TOKEN_AGENT_7, mvc: MockMvc = mockMvc): ResultActions =
+        mvc.perform(
             post(ROUTE)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
                 .contentType(MediaType.APPLICATION_JSON)

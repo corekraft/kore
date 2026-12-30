@@ -248,9 +248,9 @@ class WorkerIdentityService(
     private fun refuseBadSandboxId(caller: WorkerClient, sandboxId: String) {
         val problem = when {
             sandboxId.isBlank() -> "The sandbox id is blank. Send a sandbox id that is not blank."
-            sandboxId.any { it.isISOControl() } ->
-                "The sandbox id has a control character, and a line break in it would split a log line. " +
-                    "Send a sandbox id with no control character."
+            sandboxId.any { it.isISOControl() || it == '\u2028' || it == '\u2029' } ->
+                "The sandbox id has a control character or a line separator, and a line break in it would split a log line. " +
+                    "Send a sandbox id with no control character and no line separator."
             else -> return
         }
         log("worker identity refused code=${RefusalCode.INVALID_SANDBOX_ID.name} azp=${caller.azp}")
