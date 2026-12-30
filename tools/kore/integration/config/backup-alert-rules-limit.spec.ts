@@ -45,6 +45,11 @@ test("the stale backup rule thresholds at the default of exactly 129600 seconds,
   expect(thresholdOf(rule).params[0]).toBe(defaultStaleSeconds);
 });
 
+test("a lowered stale limit of 600 seconds thresholds the stale rule at 600", async () => {
+  const rule = ruleNamed(await renderWithStaleSeconds(600), staleTitle);
+  expect(thresholdOf(rule).params[0]).toBe(600);
+});
+
 test("no file under infra/environments sets the stale limit, so main holds 129600 in every environment", async () => {
   const environments = join(await findRoot(), "infra/environments");
   const files = await filesUnder(environments);
