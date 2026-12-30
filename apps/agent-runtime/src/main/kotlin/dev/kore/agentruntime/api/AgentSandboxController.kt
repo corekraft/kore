@@ -427,7 +427,8 @@ class AgentSandboxController(
     }
 
     private fun requireConsentOn(suborg: String) {
-        if (!runCatching { flags.isOn(TICKET_WORK_LANES, suborg) }.getOrDefault(false)) throw ConsentOff()
+        val consentOn = runCatching { flags.isOn(TICKET_WORK_LANES, suborg) }.getOrDefault(false)
+        if (!consentOn) throw ConsentOff()
     }
 
     private fun startWithWorkOn(suborg: String): Boolean =
