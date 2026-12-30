@@ -1,19 +1,20 @@
 package dev.kore.lanes.stream
 
 import java.time.Clock
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("dev.kore.lanes.stream")
 
 class InMemoryEventStore(clock: Clock = Clock.systemUTC()) : EventStore {
     private val events = mutableListOf<StoredEvent>()
-    private val listeners = mutableListOf<(StoredEvent) -> Unit>()
+    private val subscribers = mutableListOf<Subscriber>()
     private val byKey = mutableMapOf<String, StoredEvent>()
     private var lastId: Long = clock.millis() * ID_ROOM_PER_MILLISECOND
 
     override fun append(event: NewEvent): StoredEvent {
         val stored: StoredEvent
-        val notify: List<(StoredEvent) -> Unit>
         synchronized(this) {
             event.key?.let { key -> byKey[key] }?.let { earlier ->
                 if (earlier.sameContentAs(event)) return earlier
@@ -25,9 +26,10 @@ class InMemoryEventStore(clock: Clock = Clock.systemUTC()) : EventStore {
             stored = StoredEvent(lastId, event.kind, event.product, event.at, event.detail)
             events += stored
             event.key?.let { byKey[it] = stored }
-            notify = listeners.toList()
+            subscribers.forEach { subscriber ->
+                subscriber.lane.execute { if (!subscriber.closed) notifyOne(subscriber.listener, stored) }
+            }
         }
-        notify.forEach { notifyOne(it, stored) }
         return stored
     }
 
@@ -50,8 +52,22 @@ class InMemoryEventStore(clock: Clock = Clock.systemUTC()) : EventStore {
         synchronized(this) { events.filter { it.product == product && it.id > afterId } }
 
     override fun subscribe(listener: (StoredEvent) -> Unit): AutoCloseable {
-        synchronized(this) { listeners += listener }
-        return AutoCloseable { synchronized(this) { listeners -= listener } }
+        val subscriber = Subscriber(listener)
+        synchronized(this) { subscribers += subscriber }
+        return AutoCloseable {
+            synchronized(this) {
+                subscriber.closed = true
+                subscribers -= subscriber
+                subscriber.lane.shutdown()
+            }
+        }
+    }
+
+    private class Subscriber(val listener: (StoredEvent) -> Unit) {
+        @Volatile
+        var closed = false
+        val lane: ExecutorService =
+            Executors.newSingleThreadExecutor { task -> Thread(task, "lanes-event-listener").apply { isDaemon = true } }
     }
 
     private companion object {

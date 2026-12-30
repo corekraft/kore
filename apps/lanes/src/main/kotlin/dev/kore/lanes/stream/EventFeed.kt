@@ -35,8 +35,8 @@ class EventFeed(
                 } catch (failure: IOException) {
                     close()
                     return
-                } catch (failure: IllegalStateException) {
-                    log.error("Sending event {} of product {} failed. The feed ends the response. The caller connects again with Last-Event-ID. If the same event fails again, repair the cause in this log.", event.id, product, failure)
+                } catch (failure: Exception) {
+                    log.error("Sending event {} of product {} failed. Lanes ends the stream of this caller. The caller connects again with Last-Event-ID. If the same event fails again, repair the cause in this log.", event.id, product, failure)
                     close()
                     onSendFailed(failure)
                     return

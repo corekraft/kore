@@ -156,6 +156,25 @@ class EventStreamRouteTest {
         assertThat(lines.first()).isEqualTo("id:${later?.id}")
     }
 
+    @Test
+    fun `sends a keep-alive comment on an idle stream within 30 seconds, so the caller sees the stream is alive`() {
+        val line = firstLineStartingWith("route-idle", prefix = ":", seconds = 35)
+
+        assertThat(line).contains("keep-alive")
+    }
+
+    private fun firstLineStartingWith(product: String, prefix: String, seconds: Long): String {
+        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/events/stream?product=$product")).GET()
+            .header("Authorization", "Bearer $readToken")
+            .build()
+        return CompletableFuture.supplyAsync {
+            val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofInputStream())
+            response.body().bufferedReader().use { reader ->
+                generateSequence { reader.readLine() }.first { it.startsWith(prefix) }
+            }
+        }.get(seconds, TimeUnit.SECONDS)
+    }
+
     private fun get(path: String, token: String?, lastEventId: String?, accept: String? = null): HttpResponse<String> {
         val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path")).GET()
         if (token != null) request.header("Authorization", "Bearer $token")
