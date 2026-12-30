@@ -11,8 +11,19 @@ const grantName = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 const grantHost =
   /^[a-z0-9]([a-z0-9-]*[a-z0-9])?\.[a-z0-9]([a-z0-9-]*[a-z0-9])?\.svc$/;
 const headerName = /^[A-Za-z0-9-]+$/;
+const ipv4Address =
+  /^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$/;
 
 type Unusable = (problem: string, cause?: unknown) => Error;
+
+function isTcpPort(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 65535
+  );
+}
 
 function parseGrant(
   unusable: Unusable,
@@ -34,19 +45,22 @@ function parseGrant(
     throw unusable(`holds the host "${String(host)}" in grant ${name}`);
   }
   const port = entry.port;
-  if (
-    typeof port !== "number" ||
-    !Number.isInteger(port) ||
-    port < 1 ||
-    port > 65535
-  ) {
+  if (!isTcpPort(port)) {
     throw unusable(`holds the port "${String(port)}" in grant ${name}`);
+  }
+  const podPort = entry.podPort;
+  if (!isTcpPort(podPort)) {
+    throw unusable(`holds the pod port "${String(podPort)}" in grant ${name}`);
+  }
+  const address = entry.address;
+  if (typeof address !== "string" || !ipv4Address.test(address)) {
+    throw unusable(`holds the address "${String(address)}" in grant ${name}`);
   }
   const header = entry.header;
   if (typeof header !== "string" || !headerName.test(header)) {
     throw unusable(`holds the header "${String(header)}" in grant ${name}`);
   }
-  return { name, host, port, header };
+  return { name, host, port, podPort, address, header };
 }
 
 async function readGrants(file: string, unusable: Unusable): Promise<string> {
@@ -67,7 +81,7 @@ export async function loadSandboxGrants(
   const file = join(root, grantList);
   const unusable: Unusable = (problem, cause) =>
     new Error(
-      `${file} ${problem}, and ${grantsFeature} is on, so kore does not know which grant hosts an agent sandbox may reach. To fix: write grants as a map of grant name to host, port and header, with the full Service name such as recording-api.kore-credential-provider.svc, or turn ${grantsFeature} off.`,
+      `${file} ${problem}, and ${grantsFeature} is on, so kore does not know which grant hosts an agent sandbox may reach. To fix: write grants as a map of grant name to host, port, podPort, address and header, with the full Service name such as recording-api.kore-credential-provider.svc and the fixed IPv4 address of that Service, or turn ${grantsFeature} off.`,
       { cause },
     );
   const text = await readGrants(file, unusable);

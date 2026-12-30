@@ -9,9 +9,8 @@ export function sandboxGrantsHelmArgs(
   if (component !== gatewayComponent) {
     return [];
   }
-  const grants = (repository.sandboxGrants ?? []).map(({ host, port }) => ({
-    host,
-    port,
-  }));
+  const grants = (repository.sandboxGrants ?? []).map(
+    ({ host, port, podPort, address }) => ({ host, port, podPort, address }),
+  );
   return ["--set-json", `egress.grants=${JSON.stringify(grants)}`];
 }

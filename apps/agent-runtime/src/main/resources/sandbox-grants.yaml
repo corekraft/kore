@@ -1,5 +1,7 @@
 grants:
-  payments:
+  made-up-payments:
     host: recording-api.kore-credential-provider.svc
     port: 80
+    podPort: 8080
+    address: 10.96.0.60
     header: Authorization
