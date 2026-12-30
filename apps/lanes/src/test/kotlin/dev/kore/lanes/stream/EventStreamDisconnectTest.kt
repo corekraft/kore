@@ -7,6 +7,7 @@ import java.net.Socket
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -37,18 +38,62 @@ class EventStreamDisconnectTest {
         authorizer.grant(readToken, "caller", setOf("read"))
 
         Socket("localhost", port).use { socket ->
-            val request =
-                "GET /events/stream?product=disconnect-empty HTTP/1.1\r\n" +
-                    "Host: localhost\r\n" +
-                    "Authorization: Bearer $readToken\r\n" +
-                    "Accept: text/event-stream\r\n" +
-                    "\r\n"
-            socket.getOutputStream().write(request.toByteArray())
-            socket.getOutputStream().flush()
+            sendStreamRequest(socket, "disconnect-empty", readToken)
             awaitSubscriptions(1)
         }
 
         awaitSubscriptions(0)
+    }
+
+    @Test
+    fun `ends the subscription of a second stream when a first reader does not read`() {
+        val readToken = listOf("disconnect", "read").joinToString("-")
+        authorizer.clear()
+        authorizer.grant(readToken, "caller", setOf("read"))
+        val slowProduct = "disconnect-slow-reader"
+        val fastProduct = "disconnect-fast-reader"
+        val slow = Socket("localhost", port)
+        val append = AtomicReference<Thread?>(null)
+        try {
+            sendStreamRequest(slow, slowProduct, readToken)
+            awaitSubscriptions(1)
+            append.set(
+                Thread.ofVirtual().start {
+                    store.append(
+                        NewEvent(
+                            "slot-free",
+                            slowProduct,
+                            "2026-12-23T09:00:00Z",
+                            mapOf("blob" to "x".repeat(8_000_000)),
+                        ),
+                    )
+                },
+            )
+            val appendThread = append.get()!!
+            Thread.sleep(250)
+            assertThat(appendThread.isAlive).isTrue()
+
+            Socket("localhost", port).use { fast ->
+                sendStreamRequest(fast, fastProduct, readToken)
+                awaitSubscriptions(2)
+            }
+
+            awaitSubscriptions(1)
+        } finally {
+            slow.close()
+            append.get()?.join(5_000)
+        }
+    }
+
+    private fun sendStreamRequest(socket: Socket, product: String, readToken: String) {
+        val request =
+            "GET /events/stream?product=$product HTTP/1.1\r\n" +
+                "Host: localhost\r\n" +
+                "Authorization: Bearer $readToken\r\n" +
+                "Accept: text/event-stream\r\n" +
+                "\r\n"
+        socket.getOutputStream().write(request.toByteArray())
+        socket.getOutputStream().flush()
     }
 
     private fun awaitSubscriptions(expected: Int) {
