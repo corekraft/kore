@@ -249,6 +249,72 @@ class FederatedAgentRuntimeCallerSourceTest {
     }
 
     @Test
+    fun `logs each blank setting by name when a setting is blank`(output: CapturedOutput) {
+        FakeIssuer(answer = { Answer(200, tokenAnswer(ACCESS_TOKEN)) }).use { server ->
+            assertThat(source(server, tokenFile = "").caller()).isNull()
+            assertThat(
+                FederatedAgentRuntimeCallerSource(
+                    tokenFile = tokenFile(),
+                    tokenUrl = "",
+                    clientId = CLIENT_ID,
+                    connectTimeout = Duration.ofSeconds(2),
+                    requestTimeout = Duration.ofSeconds(10),
+                ).caller(),
+            ).isNull()
+            assertThat(source(server, clientId = "").caller()).isNull()
+        }
+
+        assertThat(output.all)
+            .contains("lanes.agent-runtime.token-file")
+            .contains("lanes.agent-runtime.token-url")
+            .contains("lanes.agent-runtime.client-id")
+    }
+
+    @Test
+    fun `logs the path and the exception class when the token file is missing`(output: CapturedOutput) {
+        FakeIssuer(answer = { Answer(200, tokenAnswer(ACCESS_TOKEN)) }).use { server ->
+            val missing = directory.resolve("missing-token").toString()
+
+            assertThat(source(server, tokenFile = missing).caller()).isNull()
+
+            assertThat(output.all)
+                .contains(missing)
+                .contains("NoSuchFileException")
+                .contains("mount")
+        }
+    }
+
+    @Test
+    fun `logs the HTTP status when the issuer answers non-200`(output: CapturedOutput) {
+        FakeIssuer(answer = { Answer(401, """{"error":"invalid_client"}""") }).use { server ->
+            assertThat(source(server).caller()).isNull()
+
+            assertThat(output.all).contains("401")
+        }
+    }
+
+    @Test
+    fun `logs the invalid item when the access token is not a JWT`(output: CapturedOutput) {
+        FakeIssuer(answer = { Answer(200, tokenAnswer("made-up-access-token")) }).use { server ->
+            assertThat(source(server).caller()).isNull()
+
+            assertThat(output.all).contains("access_token").contains("JWT")
+        }
+    }
+
+    @Test
+    fun `logs the missing claim when the access token has no azp or kore_suborg`(output: CapturedOutput) {
+        FakeIssuer(answer = { Answer(200, tokenAnswer(jwt("""{"kore_suborg":"made-up-suborg"}"""))) }).use { server ->
+            assertThat(source(server).caller()).isNull()
+        }
+        FakeIssuer(answer = { Answer(200, tokenAnswer(jwt("""{"azp":"made-up-caller"}"""))) }).use { server ->
+            assertThat(source(server).caller()).isNull()
+        }
+
+        assertThat(output.all).contains("azp").contains("kore_suborg")
+    }
+
+    @Test
     fun `logs no projected token or access token when the exchange succeeds or fails`(output: CapturedOutput) {
         FakeIssuer(answer = { Answer(200, tokenAnswer(ACCESS_TOKEN)) }).use { server ->
             assertThat(source(server).caller()).isNotNull()

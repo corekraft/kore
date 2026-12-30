@@ -68,7 +68,7 @@ The service gets the caller for agent-runtime from a projected ServiceAccount to
 - `lanes.agent-runtime.token-connect-timeout`: the connect timeout of the token request, default 2 seconds.
 - `lanes.agent-runtime.token-request-timeout`: the request timeout of the token request, default 10 seconds.
 
-When a setting is blank, the file is missing or blank, or the token exchange fails, the source returns no caller. Lanes then refuses the sandbox ask with the code `credential-absent` and sends no ask. The source never logs the projected token, the client assertion or the access token.
+When a setting is blank, the file is missing or blank, or the token exchange fails, the source returns no caller. Lanes then refuses the sandbox ask with the code `credential-absent` and sends no ask. The source never logs the projected token, the client assertion or the access token. When the exchange fails, the source logs the cause and the fix at WARN and logs no token value.
 
 ## GitHub credential
 
