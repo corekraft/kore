@@ -330,6 +330,52 @@ test("platform up passes the grant host, Service port, pod port and fixed addres
   ]);
 });
 
+test.each(["127.0.0.1", "169.254.169.254"])(
+  "ends the render with an error for the loopback or link-local address %s of a grant",
+  async (address) => {
+    const [grant] = await listedGrants();
+
+    await expect(
+      renderText(grantsOn([{ ...grant!, address }])),
+    ).rejects.toThrow(
+      `egress.grants holds address "${address}", which is a loopback or link-local address`,
+    );
+  },
+);
+
+test.each([
+  ["a wildcard host", "*.kore-credential-provider.svc"],
+  ["an IP address as host", "10.96.0.60"],
+])("ends the render with an error for %s in a grant", async (_, host) => {
+  const [grant] = await listedGrants();
+
+  await expect(renderText(grantsOn([{ ...grant!, host }]))).rejects.toThrow(
+    `egress.grants holds host "${host}"`,
+  );
+});
+
+test("ends the platform up values with an error in prod while agent-runtime-grants is on", async () => {
+  const repository = await loadRepository("prod", root, {
+    features: { "agent-runtime-grants": true, "agent-runtime-service": false },
+  });
+
+  expect(repository.sandboxGrants?.length).toBe(1);
+  expect(() => sandboxGrantsHelmArgs(repository, component)).toThrow(
+    "cannot render in prod",
+  );
+});
+
+test("gives prod an empty grant list, as before, while agent-runtime-grants is off", async () => {
+  const repository = await loadRepository("prod", root, {
+    features: { "agent-runtime-grants": false, "agent-runtime-service": false },
+  });
+
+  expect(sandboxGrantsHelmArgs(repository, component)).toEqual([
+    "--set-json",
+    "egress.grants=[]",
+  ]);
+});
+
 test("declares agent-runtime-grants off in local and nonprod in the shape of egress-credential-provider", async () => {
   const manifest = parse(
     await readFile(join(root, "infra/catalog/flags.yaml"), "utf8"),

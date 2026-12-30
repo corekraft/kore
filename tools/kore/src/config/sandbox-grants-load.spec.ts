@@ -153,6 +153,29 @@ test.each([
   );
 });
 
+test.each(["127.0.0.1", "127.0.53.7", "169.254.169.254", "169.254.0.1"])(
+  "refuses the loopback or link-local address %s of a grant, and names it",
+  async (address) => {
+    listHolds(
+      `grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    address: ${address}\n    header: Authorization\n`,
+    );
+
+    await expect(load(true)).rejects.toThrow(
+      `holds the address "${address}" in grant made-up-payments, which is a loopback or link-local address`,
+    );
+  },
+);
+
+test("refuses a wildcard host of a grant, and names it", async () => {
+  listHolds(
+    "grants:\n  made-up-payments:\n    host: '*.kore-credential-provider.svc'\n    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n",
+  );
+
+  await expect(load(true)).rejects.toThrow(
+    'holds the host "*.kore-credential-provider.svc"',
+  );
+});
+
 test("refuses a grant with no address, and names the grant", async () => {
   listHolds(
     "grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    header: Authorization\n",
