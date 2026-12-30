@@ -181,6 +181,24 @@ describe("the gate refuses the Files lines pr from-result refuses", () => {
   });
 });
 
+describe("the gate refuses a section Files that names no path", () => {
+  const refusal =
+    "Ticket #9793 cannot be taken by `harness pr from-result`: " +
+    "The section Files of the ticket names no path, so nothing was unpacked; name each changed file in the section Files on GitHub, then rerun.";
+
+  it("refuses a ticket with no section Files and a good Safety pattern", () => {
+    const body = VALID_BODY.replace(`## Files\n\n${FILES_LINE}\n\n`, "");
+
+    expect(ticketTakeRefusal(TICKET, body)).toBe(refusal);
+  });
+
+  it("refuses a section Files with no dash path and a good Safety pattern", () => {
+    const body = withFilesLine("The author names the files later.");
+
+    expect(ticketTakeRefusal(TICKET, body)).toBe(refusal);
+  });
+});
+
 describe("the gate refuses Safety pattern lines pr from-result refuses", () => {
   it("refuses a ticket with no Safety pattern line, naming the missing line", () => {
     const body = VALID_BODY.replace("\nSafety pattern: feature-flagged", "");

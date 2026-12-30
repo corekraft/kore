@@ -111,7 +111,14 @@ interface RefusedLine {
 function filesRefusal(
   body: string,
 ): { message: string; line?: RefusedLine } | undefined {
-  const entry = refusedEntry(listedBy(body));
+  const entries = listedBy(body);
+  if (entries.length === 0) {
+    return {
+      message:
+        "The section Files of the ticket names no path, so nothing was unpacked; name each changed file in the section Files on GitHub, then rerun.",
+    };
+  }
+  const entry = refusedEntry(entries);
   if (entry === undefined) {
     return undefined;
   }
