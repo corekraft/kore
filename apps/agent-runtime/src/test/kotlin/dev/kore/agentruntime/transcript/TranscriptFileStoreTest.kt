@@ -22,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir
 private const val TRANSCRIPT_BASE = "https://transcripts.example/"
 private const val SANDBOX_ID = "3f0c6a1e-9b1d-4c52-8f7e-2a6d5b9c1e40"
 private const val FILE_NAME = "$SANDBOX_ID.transcript"
+private const val CONFIRMATION_NAME = "$SANDBOX_ID.transcript.confirmed"
 
 class TranscriptFileStoreTest {
     @TempDir
@@ -33,7 +34,7 @@ class TranscriptFileStoreTest {
     private fun store(readBack: (Path) -> ByteArray = Files::readAllBytes): TranscriptFileStore =
         TranscriptFileStore(directory, TRANSCRIPT_BASE, readBack)
 
-    private fun record(sandbox: String = SANDBOX_ID) = SandboxRecord(
+    private fun record(sandbox: String = SANDBOX_ID, state: SandboxState = SandboxState.HELD) = SandboxRecord(
         spec = SandboxSpec(
             id = sandbox,
             suborg = "factory",
@@ -42,7 +43,7 @@ class TranscriptFileStoreTest {
             idea = "trial",
             size = SandboxSize("small", 4, 4),
         ),
-        state = SandboxState.HELD,
+        state = state,
         holder = "session-1",
         startedAt = Instant.parse("2026-12-30T08:00:00Z"),
         lastActiveAt = Instant.parse("2026-12-30T08:00:00Z"),
@@ -185,11 +186,11 @@ class TranscriptFileStoreTest {
     }
 
     @Test
-    fun `writes the transcript under its name from the agent sandbox id and leaves no temporary file behind`() {
+    fun `writes the transcript and its confirmation under names from the agent sandbox id, and leaves no temporary file`() {
         store().write(SANDBOX_ID, transcript)
 
         val names = Files.list(directory).use { entries -> entries.map { it.fileName.toString() }.toList() }
-        assertEquals(listOf(FILE_NAME), names)
+        assertEquals(setOf(FILE_NAME, CONFIRMATION_NAME), names.toSet())
     }
 
     @Test
@@ -226,5 +227,116 @@ class TranscriptFileStoreTest {
         val error = assertThrows(IOException::class.java) { store.write(SANDBOX_ID, content) }
 
         assertFalse(error.message.orEmpty().contains(madeUpSecret), error.message)
+    }
+
+    @Test
+    fun `a restarted store keeps the old text and appends the new text after it`() {
+        store().write(SANDBOX_ID, "old\n".toByteArray(Charsets.UTF_8))
+
+        store().write(SANDBOX_ID, "new\n".toByteArray(Charsets.UTF_8))
+
+        val text = Files.readString(directory.resolve(FILE_NAME))
+        assertTrue(text.startsWith("old\n"), text)
+        assertTrue(text.endsWith("new\n"), text)
+    }
+
+    @Test
+    fun `a restarted store adds the restart line once, before the new text`() {
+        store().write(SANDBOX_ID, "old\n".toByteArray(Charsets.UTF_8))
+        val restarted = store()
+
+        restarted.write(SANDBOX_ID, "one\n".toByteArray(Charsets.UTF_8))
+        restarted.write(SANDBOX_ID, "one\ntwo\n".toByteArray(Charsets.UTF_8))
+
+        assertEquals("old\n$RESTART_NOTICE" + "one\ntwo\n", Files.readString(directory.resolve(FILE_NAME)))
+    }
+
+    @Test
+    fun `a restarted store confirms the old file by its confirmation file`() {
+        store().write(SANDBOX_ID, transcript)
+
+        assertTrue(store().archive(record()) is ArchiveResult.Confirmed)
+    }
+
+    @Test
+    fun `a restarted store refuses a file whose digest differs from its confirmation file`() {
+        store().write(SANDBOX_ID, transcript)
+        val path = directory.resolve(FILE_NAME)
+        Files.write(path, corrupted(path))
+        val restarted = store()
+
+        assertTrue(restarted.archive(record()) is ArchiveResult.Failed)
+        assertThrows(IOException::class.java) { restarted.write(SANDBOX_ID, "next\n".toByteArray(Charsets.UTF_8)) }
+    }
+
+    @Test
+    fun `a file with no confirmation file is refused, because a file that exists confirms nothing`() {
+        Files.write(directory.resolve(FILE_NAME), transcript)
+
+        assertTrue(store().archive(record()) is ArchiveResult.Failed)
+    }
+
+    @Test
+    fun `a transcript that was cut stays cut after the restart`() {
+        val cutting = CommandTranscript(SANDBOX_ID, store(), limit = 200)
+        repeat(10) { cutting.record("step $it", "x".repeat(40)) }
+        cutting.finish()
+        val cut = Files.readAllBytes(directory.resolve(FILE_NAME))
+        assertTrue(String(cut, Charsets.UTF_8).endsWith(TRUNCATION_NOTICE))
+
+        val restarted = CommandTranscript(SANDBOX_ID, store())
+        restarted.record("after", "more output")
+        restarted.finish()
+
+        assertEquals(cut.toList(), Files.readAllBytes(directory.resolve(FILE_NAME)).toList())
+        assertTrue(store().archive(record()) is ArchiveResult.Confirmed)
+    }
+
+    @Test
+    fun `the size limit counts the old text, so a restarted file stays within ten MiB`() {
+        store().write(SANDBOX_ID, ByteArray(TRANSCRIPT_LIMIT_BYTES - 1000) { 'a'.code.toByte() })
+
+        store().write(SANDBOX_ID, ByteArray(5000) { 'b'.code.toByte() })
+
+        val stored = Files.readAllBytes(directory.resolve(FILE_NAME))
+        assertTrue(stored.size <= TRANSCRIPT_LIMIT_BYTES, stored.size.toString())
+        assertTrue(String(stored, Charsets.UTF_8).endsWith(TRUNCATION_NOTICE))
+    }
+
+    @Test
+    fun `a confirmed archive of an ended agent sandbox removes its transcript and confirmation`() {
+        store().write(SANDBOX_ID, transcript)
+
+        assertTrue(store().archive(record(state = SandboxState.ARCHIVING)) is ArchiveResult.Confirmed)
+        assertEquals(0L, Files.list(directory).use { it.count() })
+    }
+
+    @Test
+    fun `an archive while the agent sandbox runs keeps its transcript`() {
+        store().write(SANDBOX_ID, transcript)
+
+        assertTrue(store().archive(record()) is ArchiveResult.Confirmed)
+        assertTrue(Files.exists(directory.resolve(FILE_NAME)))
+    }
+
+    @Test
+    fun `a new store removes the temporary files that an earlier service left behind`() {
+        val leftover = directory.resolve("$SANDBOX_ID.transcript.tmp")
+        Files.write(leftover, "half a transcript".toByteArray(Charsets.UTF_8))
+
+        store()
+
+        assertFalse(Files.exists(leftover))
+    }
+
+    @Test
+    fun `confirms the archive only after finish writes the held output`() {
+        var failing = false
+        val store = store { path -> if (failing) throw IOException("the disk does not answer") else Files.readAllBytes(path) }
+        val transcriptOfSandbox = CommandTranscript(SANDBOX_ID, store)
+        transcriptOfSandbox.record("ls", "a.txt")
+        failing = true
+
+        assertThrows(ArchiveNotConfirmed::class.java) { transcriptOfSandbox.confirmArchive() }
     }
 }
