@@ -1,10 +1,7 @@
 package dev.kore.lanes.stream
 
+import dev.kore.lanes.LanesSettings
 import java.io.IOException
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit
 import org.slf4j.LoggerFactory
 
 class EventFeed(
@@ -14,12 +11,12 @@ class EventFeed(
     private val send: (StoredEvent) -> Unit,
     private val onSendFailed: (Exception) -> Unit,
     private val heartbeat: (() -> Unit)? = null,
-    private val heartbeatIntervalMillis: Long = DEFAULT_HEARTBEAT_INTERVAL_MILLIS,
+    private val heartbeatIntervalMillis: Long = LanesSettings.DEFAULT_EVENT_STREAM_KEEPALIVE_INTERVAL.toMillis(),
 ) : AutoCloseable {
     private var sentUpTo = afterId
     private var closed = false
     private var subscription: AutoCloseable? = null
-    private var heartbeatTask: ScheduledFuture<*>? = null
+    private var heartbeatThread: Thread? = null
 
     @Synchronized
     fun start() {
@@ -30,20 +27,29 @@ class EventFeed(
             close()
             throw failure
         }
-        scheduleHeartbeat()
+        startHeartbeat()
     }
 
-    private fun scheduleHeartbeat() {
+    private fun startHeartbeat() {
         val pulse = heartbeat ?: return
         if (closed) return
-        heartbeatTask =
-            HEARTBEATS.scheduleAtFixedRate(
-                { keepAlive(pulse) },
-                heartbeatIntervalMillis,
-                heartbeatIntervalMillis,
-                TimeUnit.MILLISECONDS,
-            )
+        heartbeatThread =
+            Thread.ofVirtual()
+                .name("lanes-event-feed-heartbeat-$product")
+                .start {
+                    try {
+                        while (!isClosed()) {
+                            Thread.sleep(heartbeatIntervalMillis)
+                            keepAlive(pulse)
+                        }
+                    } catch (interrupted: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                    }
+                }
     }
+
+    @Synchronized
+    private fun isClosed(): Boolean = closed
 
     private fun keepAlive(pulse: () -> Unit) {
         try {
@@ -89,17 +95,13 @@ class EventFeed(
     override fun close() {
         if (closed) return
         closed = true
-        heartbeatTask?.cancel(false)
-        heartbeatTask = null
+        heartbeatThread?.interrupt()
+        heartbeatThread = null
         subscription?.close()
     }
 
     private companion object {
-        const val DEFAULT_HEARTBEAT_INTERVAL_MILLIS = 500L
         val STREAMED_KINDS = setOf("slot-free", "wake", "state-too-old")
         val log = LoggerFactory.getLogger("dev.kore.lanes.stream")
-        val HEARTBEATS: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { task ->
-            Thread(task, "lanes-event-feed-heartbeat").apply { isDaemon = true }
-        }
     }
 }

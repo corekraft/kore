@@ -1,5 +1,6 @@
 package dev.kore.lanes.stream
 
+import dev.kore.lanes.LanesSettings
 import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
@@ -21,6 +22,7 @@ class EventStreamController(
     private val store: EventStore,
     private val gate: BearerGate,
     private val flags: FlagSource,
+    private val settings: LanesSettings,
 ) {
     @GetMapping("/events/stream")
     fun stream(
@@ -62,6 +64,7 @@ class EventStreamController(
                         throw failure
                     }
                 },
+                heartbeatIntervalMillis = settings.eventStreamKeepaliveInterval.toMillis(),
             )
         emitter.onCompletion { feed.close() }
         emitter.onTimeout { feed.close() }
