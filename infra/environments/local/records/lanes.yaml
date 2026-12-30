@@ -6,8 +6,6 @@ metadata:
     argocd.argoproj.io/compare-options: IgnoreExtraneous
 spec:
   organization: canary
-  domain: lanes
-  repository: github.com/corekraft/kore
   environments: ["local"]
   gateway: internal
   components:
