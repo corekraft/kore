@@ -63,10 +63,23 @@ function holdsFact(
     record.fact === fact &&
     record.environment === environment &&
     currentKeyId !== undefined &&
+    currentKeyId !== "" &&
     record.sealKeyId === currentKeyId &&
+    record.drill !== "" &&
     snapshotIdShape.test(record.snapshotId) &&
     isFresh(record.date, now)
   );
+}
+
+async function readOrNothing<T>(
+  read: () => Promise<T>,
+  nothing: T,
+): Promise<T> {
+  try {
+    return await read();
+  } catch {
+    return nothing;
+  }
 }
 
 export function recordedFirstValueFacts(
@@ -75,8 +88,8 @@ export function recordedFirstValueFacts(
   return {
     async read(environment: string): Promise<FirstValueFacts> {
       const [records, currentKeyId] = await Promise.all([
-        inputs.records.read(),
-        inputs.currentKey.read(),
+        readOrNothing(() => inputs.records.read(), []),
+        readOrNothing(() => inputs.currentKey.read(), undefined),
       ]);
       const now = inputs.now();
       const facts: FirstValueFacts = {};

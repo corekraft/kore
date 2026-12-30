@@ -1,0 +1,74 @@
+---
+status: proposed
+summary: The first-value gate of the secrets API reads its drill record from one values file per environment, which the pod reads only from its own release, and reads the seal key id from the seal config that the CLI passes in at render.
+date: 2026-12-30
+last-verified: 2026-12-30
+---
+
+# ADR 0480: The first-value gate reads its drill record from one values file per environment
+
+Refines: [Restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md). A fact of the first application value counts only when a drill has proved it.
+
+Ticket: [The first-value gate of the secrets API reads its facts per environment](https://github.com/corekraft/kore/issues/9464).
+
+## Context
+
+The first-value gate of the secrets API refuses the first application value of an environment until four facts hold. Three facts come from a drill record. One fact comes from the listener, read at each write.
+
+Until now the drill record reader and the current key id port are stubs. Every drill fact is missing, so the gate refuses every first value.
+
+The owner asked for a real reader. It must not read a path, an address or a commit from a request. It must not read GitHub. It must not read a ConfigMap through the Kubernetes API.
+
+## Decision
+
+**The drill record is one values file per environment.** The file is `infra/environments/<environment>/values/secrets-api-restore-drill.yaml`, in JSON form like its neighbours. It holds one object, `restoreDrill`, with the newest record only. The object has these fields:
+
+- `schemaVersion`
+- `environment`
+- `drill`
+- `date`, in UTC
+- `snapshotId`
+- `sealKeyId`
+- `valueSha256`
+- `run`, a link to the drill run
+
+**Only the drill command writes the file.** A reviewed pull request brings the file. No other writer may write a record. The gate reads what the release carries and nothing else.
+
+**The chart carries the file into the pod.** The secrets API workload chart reads the file as a layer. Its schema refuses unknown, missing and wrong fields. It renders the file into its own ConfigMap, which the pod mounts read only. The pod reads only the file that its own release rendered.
+
+**The gate refuses a record that is:**
+
+- missing, empty or unreadable;
+- for another environment than the pod's own;
+- older than 30 days;
+- dated in the future.
+
+A double record refuses the file. A double record is a file that holds two `restoreDrill` objects for one environment, and the gate then counts every fact of that file as missing. The three records of a drill log are a different thing, and the gate does not read them. The common values hold no default for the file, so no environment inherits a record.
+
+**The seal key id comes from the seal config.** The one source is `current_key_id` in the static seal block of the OpenBao values layer of that environment. The kore CLI already reads that value. The CLI passes it into the chart when it renders. A spec fails when the rendered value and the config differ. No value means the gate refuses.
+
+**The key id is a limit of the release, not a live answer.** It names the seal key of the release. It does not show the store's current state.
+
+**The live check is layer 3.** The API computes the SHA-256 of the drill value and reads it from its own store at each check. Layer 3 is never optional and never cached. This record names layer 3 and does not build it. Layer 3 needs its own change.
+
+**The secrets API flag stays off in every environment.** This record turns no flag on.
+
+## Consequences
+
+- A release without the file refuses every first value. This is the safe default.
+- The drill command must write the file and bring it through a reviewed pull request before any fact can hold.
+- The chart schema and the CLI render are part of the same change, so a wrong or missing field fails the render, not the gate.
+- Layer 3 remains open. Until it lands, a fact that holds in the file is a release fact, not a live fact.
+
+## Parts and their state
+
+The ticket lands in three changes, in this order. A part that is not built answers missing, so the gate refuses.
+
+- **Change 1, built.** The gate refuses a first value when the record read fails, when the key id read fails, when the key id is empty, and when a record names no drill. The record port and the key id port remain stubs.
+- **Change 2, not built.** The values file, its schema, its ConfigMap, and the record port that reads them. A double record is a file that holds two `restoreDrill` objects for one environment, and it is a rule of this port.
+- **Change 3, not built.** The key id port, which reads `current_key_id` as the CLI passes it in at render.
+- **Later change, not built.** Layer 3, the SHA-256 check of the drill value. No flag turns on before it lands.
+
+## Proof
+
+Each refusal above has a spec that drives the gate through its interface. A render spec fails when the rendered key id differs from the seal config. Layer 3 has no proof in this record.
