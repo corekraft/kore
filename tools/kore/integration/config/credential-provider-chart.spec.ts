@@ -1,120 +1,15 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { test } from "vitest";
-import { parseAllDocuments } from "yaml";
-import { featureEnabled, findRoot, loadRepository } from "../../src/config/index.js";
-import { ProcessRunner } from "../../src/runtime/index.js";
-
-const chartPath = "apps/credential-provider/charts/workload";
-const name = "credential-provider";
-const digest = `sha256:${"a".repeat(64)}`;
-const madeUpValues: Record<string, string> = {
-  "credentialProvider.atespace": "ate-local-proof",
-  "credentialProvider.grantsUrl": "https://credential-grants.kore-credential-provider.svc:8080",
-  "credentialProvider.openBaoAddress": "https://openbao.kore-credential-provider.svc:8200",
-  "image.digest": digest,
-};
-
-interface Metadata {
-  name: string;
-  namespace?: string;
-  labels?: Record<string, string>;
-}
-
-interface EnvVar {
-  name: string;
-  value: string;
-}
-
-interface Container {
-  image: string;
-  ports: { name: string; containerPort: number }[];
-  env: EnvVar[];
-  securityContext: Record<string, unknown>;
-}
-
-interface Volume {
-  name: string;
-  projected?: { sources: unknown[] };
-  configMap?: unknown;
-}
-
-interface PodSpec {
-  automountServiceAccountToken: boolean;
-  securityContext: Record<string, unknown>;
-  containers: Container[];
-  volumes: Volume[];
-}
-
-interface Deployment {
-  kind: "Deployment";
-  metadata: Metadata;
-  spec: { template: { metadata: { labels: Record<string, string> }; spec: PodSpec } };
-}
-
-interface Service {
-  kind: "Service";
-  metadata: Metadata;
-  spec: {
-    selector: Record<string, string>;
-    ports: { name: string; port: number; targetPort: string; protocol: string }[];
-  };
-}
-
-interface ServiceAccount {
-  kind: "ServiceAccount";
-  metadata: Metadata;
-  automountServiceAccountToken?: boolean;
-}
-
-type Resource = Deployment | Service | ServiceAccount;
-
-async function render(
-  flagOn: boolean,
-  values: Record<string, string> = madeUpValues,
-): Promise<Resource[]> {
-  const args = [
-    "template",
-    name,
-    join(await findRoot(), chartPath),
-    "--namespace",
-    "kore-credential-provider",
-  ];
-  if (flagOn) {
-    args.push("--set", `features.${name}=true`);
-  }
-  for (const [key, value] of Object.entries(values)) {
-    args.push("--set-string", `${key}=${value}`);
-  }
-  const { stdout } = await new ProcessRunner().run("helm", args, { capture: true });
-  return parseAllDocuments(stdout)
-    .map((document) => document.toJS() as Resource | null)
-    .filter((document): document is Resource => document !== null);
-}
-
-function oneOf<Kind extends Resource["kind"]>(
-  documents: Resource[],
-  kind: Kind,
-): Extract<Resource, { kind: Kind }> {
-  const found = documents.filter(
-    (document): document is Extract<Resource, { kind: Kind }> => document.kind === kind,
-  );
-  assert.equal(found.length, 1, `the chart renders one ${kind}`);
-  return found[0]!;
-}
-
-function envOf(deployment: Deployment): Record<string, string> {
-  const container = deployment.spec.template.spec.containers[0]!;
-  return Object.fromEntries(container.env.map((variable) => [variable.name, variable.value]));
-}
-
-function volumeNamed(deployment: Deployment, volume: string): Volume {
-  const found = deployment.spec.template.spec.volumes.find(
-    (candidate) => candidate.name === volume,
-  );
-  assert.ok(found, `the Deployment has the volume ${volume}`);
-  return found;
-}
+import { featureEnabled, loadRepository } from "../../src/config/index.js";
+import {
+  digest,
+  envOf,
+  madeUpValues,
+  name,
+  oneOf,
+  render,
+  volumeNamed,
+} from "./credential-provider-chart-support.js";
 
 test("with the credential-provider flag off, the chart renders no object, even with no values set", async () => {
   assert.deepEqual(await render(false, {}), []);
@@ -158,6 +53,34 @@ test("the Service sends TCP port 8443 to the grpc port of the provider container
   );
 });
 
+test("the pod template carries the app label app=credential-provider, so the Agent Substrate egress NetworkPolicy selects it on port 8443", async () => {
+  const deployment = oneOf(await render(true), "Deployment");
+  assert.deepEqual(deployment.spec.template.metadata.labels, {
+    app: "credential-provider",
+    "app.kubernetes.io/name": "credential-provider",
+    "app.kubernetes.io/part-of": "credential-provider",
+  });
+});
+
+test("the provider container is ready when TCP port grpc accepts a connection, checked every 5 seconds after 2 seconds", async () => {
+  const deployment = oneOf(await render(true), "Deployment");
+  assert.deepEqual(deployment.spec.template.spec.containers[0]!.readinessProbe, {
+    tcpSocket: { port: "grpc" },
+    initialDelaySeconds: 2,
+    periodSeconds: 5,
+  });
+});
+
+test("the Deployment has one replica", async () => {
+  const deployment = oneOf(await render(true), "Deployment");
+  assert.equal(deployment.spec.replicas, 1);
+});
+
+test("the chart sets no Grants token file, so the worker identity route keeps its own check", async () => {
+  const env = envOf(oneOf(await render(true), "Deployment"));
+  assert.equal(env.KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE, undefined);
+});
+
 test("the provider serves TLS from the pod certificate at /run/servicedns.podcert.ate.dev and checks client certificates against the pod identity trust bundle", async () => {
   const deployment = oneOf(await render(true), "Deployment");
   const env = envOf(deployment);
@@ -177,6 +100,39 @@ test("the provider serves TLS from the pod certificate at /run/servicedns.podcer
       clusterTrustBundle: {
         signerName: "podidentity.podcert.ate.dev/identity",
         labelSelector: { matchLabels: { "podcert.ate.dev/canarying": "live" } },
+        path: "trust-bundle.pem",
+      },
+    },
+  ]);
+});
+
+test("the provider reads the signer names and the trust bundle label selector from the values, so the certificate issuer is an environment choice", async () => {
+  const deployment = oneOf(
+    await render(true, {
+      ...madeUpValues,
+      "credentialProvider.serviceDnsSigner": "servicedns.podcert.example.test/issuer",
+      "credentialProvider.podIdentitySigner": "podidentity.podcert.example.test/issuer",
+      "credentialProvider.trustBundleLabelSelector": {
+        matchLabels: { "podcert.example.test/canarying": "candidate" },
+      },
+      "credentialProvider.trustBundleLabelSelector.matchLabels.podcert\\.ate\\.dev/canarying": null,
+    }),
+    "Deployment",
+  );
+  assert.deepEqual(volumeNamed(deployment, "servicedns").projected?.sources, [
+    {
+      podCertificate: {
+        signerName: "servicedns.podcert.example.test/issuer",
+        keyType: "ECDSAP256",
+        credentialBundlePath: "credential-bundle.pem",
+      },
+    },
+  ]);
+  assert.deepEqual(volumeNamed(deployment, "podidentity").projected?.sources, [
+    {
+      clusterTrustBundle: {
+        signerName: "podidentity.podcert.example.test/issuer",
+        labelSelector: { matchLabels: { "podcert.example.test/canarying": "candidate" } },
         path: "trust-bundle.pem",
       },
     },

@@ -16,18 +16,29 @@ The chart of [the credential provider lives in its own small Kotlin app that ide
 ## Decision
 
 1. The chart renders no object unless the flag `credential-provider` is on. The flag is off in every environment.
-2. With the flag on, the chart refuses to render when the image digest, the Agent Substrate name, the Grants address, the OpenBao address or the OpenBao CA ConfigMap name is empty. It also refuses a plain http Grants or OpenBao address, and `openbao.allowHttp` outside the local profile.
+2. With the flag on, the chart refuses to render when a required value is empty. The required values are the image digest, the Agent Substrate name and the Grants address. They also include the OpenBao address and the OpenBao CA ConfigMap name. The chart also refuses a plain http Grants or OpenBao address, and `openbao.allowHttp` outside the local profile.
 3. The chart creates a ServiceAccount, a Deployment and a Service, each named `credential-provider` in the namespace `kore-credential-provider`. The Service sends TCP port 8443 to the gRPC port of the container. The Deployment has one replica.
-4. The container runs as user 65532 with a read-only root filesystem, no privilege escalation and no capability. No ServiceAccount token is mounted.
-5. The OpenBao token is a projected token with the audience `openbao` and a lifetime of 600 seconds. The CA of OpenBao is read from the ConfigMap under the key `ca.crt`.
-6. The server certificate and the client trust bundle are projected pod certificates and the cluster trust bundle with the label `podcert.ate.dev/canarying: live`.
+4. The container runs as user 65532 with a read-only root filesystem, no privilege escalation and no capability. The chart mounts no ServiceAccount token.
+5. The chart projects the OpenBao token with the audience `openbao` and a lifetime of 600 seconds. The chart reads the CA of OpenBao from the ConfigMap under the key `ca.crt`.
+6. The chart uses projected pod certificates and the cluster trust bundle for the server certificate and the client trust bundle. The values `credentialProvider.serviceDnsSigner`, `credentialProvider.podIdentitySigner` and `credentialProvider.trustBundleLabelSelector` give the two signer names and the trust bundle label selector. Their defaults name the Agent Substrate signers `servicedns.podcert.ate.dev/identity` and `podidentity.podcert.ate.dev/identity`, and the label `podcert.ate.dev/canarying: live`.
 7. The chart sets no Grants token file. The worker identity route keeps its own check.
 8. The chart sets no client SPIFFE ID, so the provider uses its default.
-9. The image is taken from a digest in the values, under the repository `kore/credential-provider`. No publish list names it.
+9. The chart takes the image from a digest in the values, under the repository `kore/credential-provider`. No publish list names it.
 10. The chart names no mesh resource.
+
+## Reasons
+
+- One replica proves the path. The provider keeps no state, so a second replica adds no proof and one more pod to watch.
+- The OpenBao token has a 600 second life. A short life limits the time that a stolen token works. The kubelet rotates the projected token.
+- The chart sets no Grants token file. The worker identity route of Grants keeps its own check, so the provider needs no second token yet.
+- The chart sets no client SPIFFE ID. The provider default names the egress gateway of Agent Substrate, the one client that may call it. A chart value would only repeat that default.
+- The chart pins the image by digest. A digest names one exact image, so a tag cannot change the code that runs. No publish list names the image while the flag is off.
+- The chart names no mesh resource. The provider checks the client certificate itself. The NetworkPolicy of Agent Substrate admits only the egress gateway.
+- The chart refuses a plain http Grants or OpenBao address. Plain http would put a token on the network without encryption. Only the local profile may allow plain http to OpenBao, for the local proof.
+- The trust bundle label selects the live bundle. The signer names and the label selector come from values, because the certificate issuer is an environment choice in [Keep provider specifics in environment overlays](../../../decisions/0012-environment-overlays-hold-provider-specifics.md).
 
 ## Consequences
 
-- A value that point 2 names must be set before the flag can be turned on.
+- The operator sets each value that point 2 names before the flag goes on.
 - The chart spec checks each point of this record.
 - A change to one of points 3 to 10 needs a new record that replaces this one.

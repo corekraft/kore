@@ -9,5 +9,10 @@ credentialProvider:
   grantsUrl: ""
   openBaoAddress: ""
   openBaoCaConfigMap: openbao-ca
+  serviceDnsSigner: servicedns.podcert.ate.dev/identity
+  podIdentitySigner: podidentity.podcert.ate.dev/identity
+  trustBundleLabelSelector:
+    matchLabels:
+      podcert.ate.dev/canarying: live
 openbao:
   allowHttp: false
