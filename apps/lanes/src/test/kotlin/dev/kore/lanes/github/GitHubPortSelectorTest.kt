@@ -58,7 +58,7 @@ class GitHubPortSelectorTest {
 
         val port = harness.selector.select()
 
-        assertThat(port.openLeaves("alpha")).isEqualTo(GitHubResult.Done(listOf(21)))
+        assertThat(port.openLeaves("alpha")).isEqualTo(GitHubResult.Done(listOf(OpenLeaf(21, listOf("product-alpha")))))
         val refusal = port.issue(21) as GitHubResult.Refused
         assertThat(refusal.code).isEqualTo("credential-absent")
         assertThat(refusal.message)

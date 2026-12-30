@@ -4,6 +4,7 @@ import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueView
+import dev.kore.lanes.github.OpenLeaf
 import java.time.Duration
 import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
@@ -145,7 +146,7 @@ class QueueViewTest {
         val product = "alpha-refused-round"
         val fake = FakeGitHubPort()
         fake.hold(31, labels = listOf("product-$product", "shape:impl", "rank:now"))
-        fake.refuseIssue("github-unavailable")
+        fake.refuseOpenLeaves("github-unavailable")
         val github = CountingGitHubPort(fake)
         val view = QueueView(FakeQueueOrder(), github, now = SteppedClock(START)::now)
 
@@ -171,7 +172,7 @@ class QueueViewTest {
         var openLeavesReads = 0
         var reads = 0
 
-        override fun openLeaves(productSlug: String): GitHubResult<List<Int>> {
+        override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> {
             openLeavesReads += 1
             reads += 1
             return inner.openLeaves(productSlug)
@@ -189,6 +190,19 @@ class QueueViewTest {
         fun advance(by: Duration) {
             instant = instant.plus(by)
         }
+    }
+
+    @Test
+    fun `names the missing label of an open leaf from the list, with no read of that issue`() {
+        val product = "alpha-list-labels"
+        val github = FakeGitHubPort()
+        github.hold(107, labels = listOf("product-$product", "rank:now"))
+        github.refuseIssue("issue-read-refused")
+
+        val answer = done(QueueView(FakeQueueOrder(), github).read(product))
+
+        assertThat(answer.leaves).containsExactly(107)
+        assertThat(answer.missingLabels).containsExactly(MissingLabel(107, listOf("shape")))
     }
 
     private fun done(result: GitHubResult<QueueAnswer>): QueueAnswer =

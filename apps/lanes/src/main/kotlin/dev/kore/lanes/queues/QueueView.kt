@@ -2,6 +2,7 @@ package dev.kore.lanes.queues
 
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.OpenLeaf
 import java.time.Duration
 import java.time.Instant
 
@@ -30,7 +31,8 @@ class QueueView(
             is GitHubResult.Done -> result.value.also { rounds[product] = it }
             is GitHubResult.Refused -> return result
         }
-        val leaves = ordered + round.open.filterNot { it in ordered }
+        val openNumbers = round.open.map { it.number }
+        val leaves = ordered + openNumbers.filterNot { it in ordered }
         val age = Duration.between(round.readAt, current).seconds
         return GitHubResult.Done(QueueAnswer(product, leaves, round.missingLabels, age))
     }
@@ -41,13 +43,9 @@ class QueueView(
             is GitHubResult.Refused -> return result
         }
         val missingLabels = mutableListOf<MissingLabel>()
-        for (number in open) {
-            val labels = when (val result = port.issue(number)) {
-                is GitHubResult.Done -> result.value.labels
-                is GitHubResult.Refused -> return result
-            }
-            val missing = missingOf(labels)
-            if (missing.isNotEmpty()) missingLabels += MissingLabel(number, missing)
+        for (leaf in open) {
+            val missing = missingOf(leaf.labels)
+            if (missing.isNotEmpty()) missingLabels += MissingLabel(leaf.number, missing)
         }
         return GitHubResult.Done(Round(open, missingLabels, readAt))
     }
@@ -60,7 +58,7 @@ class QueueView(
         return missing
     }
 
-    private class Round(val open: List<Int>, val missingLabels: List<MissingLabel>, val readAt: Instant)
+    private class Round(val open: List<OpenLeaf>, val missingLabels: List<MissingLabel>, val readAt: Instant)
 
     private companion object {
         const val SHAPE_PREFIX = "shape:"

@@ -29,7 +29,7 @@ class GitHubAdapterOpenLeavesWithoutCredentialTest {
 
         val result = adapter.openLeaves("alpha")
 
-        assertThat(result).isEqualTo(GitHubResult.Done(listOf(21, 22)))
+        assertThat((result as GitHubResult.Done).value.map { it.number }).isEqualTo(listOf(21, 22))
         assertThat(stub.requests).isNotEmpty()
         assertThat(stub.requests).allMatch { it.authorization == null }
     }
