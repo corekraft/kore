@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { test } from "vitest";
+import { parse } from "yaml";
+import {
+  componentValues,
+  enabledComponents,
+  loadRepository,
+  type Component,
+  type Repository,
+} from "./index.js";
+
+const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
+const flag = "openbao-listener-tls";
+const certificateComponent = "kore-openbao-listener-certificate";
+
+type Named = { name: string } & Record<string, unknown>;
+
+type Values = {
+  server: {
+    ha: { raft: { config: string } };
+    extraEnvironmentVars?: Record<string, string>;
+    volumes: Named[];
+    volumeMounts: Named[];
+  };
+};
+
+type Dict = Record<string, unknown>;
+
+const isMap = (value: unknown): value is Dict =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function merge(base: Dict, layer: Dict): Dict {
+  const out: Dict = { ...base };
+  for (const [key, value] of Object.entries(layer)) {
+    const prior = out[key];
+    out[key] = isMap(prior) && isMap(value) ? merge(prior, value) : value;
+  }
+  return out;
+}
+
+function openbaoComponent(repository: Repository): Component {
+  const component = repository.catalog.components.find(
+    ({ name }) => name === "openbao",
+  );
+  assert.ok(component, "openbao is a catalog component");
+  return component;
+}
+
+function withFlag(repository: Repository, on: boolean): Repository {
+  return {
+    ...repository,
+    environment: {
+      ...repository.environment,
+      features: {
+        ...repository.environment.features,
+        openbao: on,
+        [flag]: on,
+      },
+    },
+  };
+}
+
+async function renderedOpenbaoValues(repository: Repository): Promise<Values> {
+  let values: Dict = {};
+  for (const path of componentValues(
+    repository,
+    openbaoComponent(repository),
+  )) {
+    values = merge(
+      values,
+      parse(await readFile(`${repositoryRoot}${path}`, "utf8")) as Dict,
+    );
+  }
+  return values as Values;
+}
+
+function listenerBlock(config: string): string {
+  const block = /listener "tcp" \{[^}]*\}/.exec(config)?.[0];
+  assert.ok(block, "the raft config holds one tcp listener");
+  return block;
+}
+
+test("with the listener flag off, the openbao listener keeps tls_disable, and no certificate, secret mount or CA path reaches the pod", async () => {
+  const repository = withFlag(await loadRepository("vps"), false);
+  const values = await renderedOpenbaoValues(repository);
+  const listener = listenerBlock(values.server.ha.raft.config);
+  assert.match(listener, /tls_disable = 1/);
+  assert.doesNotMatch(listener, /tls_cert_file|tls_key_file/);
+  assert.equal(values.server.extraEnvironmentVars, undefined);
+  assert.equal(
+    values.server.volumes.some(
+      (volume) => volume.name === "openbao-listener-tls",
+    ),
+    false,
+  );
+  assert.equal(
+    enabledComponents(repository).some((c) => c.name === certificateComponent),
+    false,
+  );
+});
+
+test("with the listener flag on, the openbao listener serves TLS with the mounted certificate and no tls_disable", async () => {
+  const repository = withFlag(await loadRepository("vps"), true);
+  const values = await renderedOpenbaoValues(repository);
+  const config: string = values.server.ha.raft.config;
+  const listener = listenerBlock(config);
+  assert.doesNotMatch(listener, /tls_disable/);
+  assert.match(listener, /tls_cert_file = "\/openbao\/tls\/tls\.crt"/);
+  assert.match(listener, /tls_key_file = "\/openbao\/tls\/tls\.key"/);
+  assert.equal(
+    values.server.extraEnvironmentVars?.BAO_CACERT,
+    "/openbao/tls/ca.crt",
+  );
+  assert.deepEqual(
+    values.server.volumes.find(
+      (volume) => volume.name === "openbao-listener-tls",
+    ),
+    {
+      name: "openbao-listener-tls",
+      secret: { secretName: "openbao-listener-tls" },
+    },
+  );
+  assert.deepEqual(
+    values.server.volumeMounts.find(
+      (mount) => mount.name === "openbao-listener-tls",
+    ),
+    { name: "openbao-listener-tls", mountPath: "/openbao/tls", readOnly: true },
+  );
+});
+
+test("with the listener flag on, the TLS listener keeps the static seal and the audit request of the plain listener", async () => {
+  const off = await renderedOpenbaoValues(
+    withFlag(await loadRepository("vps"), false),
+  );
+  const on = await renderedOpenbaoValues(
+    withFlag(await loadRepository("vps"), true),
+  );
+  const outside = (config: string) => config.replace(listenerBlock(config), "");
+  assert.equal(
+    outside(on.server.ha.raft.config),
+    outside(off.server.ha.raft.config),
+  );
+});
+
+test("with the listener flag on, the certificate component is enabled in the openbao namespace and waits for the cluster CA", async () => {
+  const repository = withFlag(await loadRepository("vps"), true);
+  const component = enabledComponents(repository).find(
+    (c) => c.name === certificateComponent,
+  );
+  assert.ok(component, "the certificate component is enabled");
+  assert.equal(component.namespace, "openbao");
+  assert.equal(component.featureFlag, flag);
+  assert.deepEqual(component.dependencies, ["cert-manager", "kore-local-tls"]);
+});
+
+test("the listener flag is declared in the manifest, requires openbao, and is off in every overlay", async () => {
+  const repository = await loadRepository("vps");
+  const entry = repository.flags.flags.find((e) => e.name === flag);
+  assert.ok(entry, `${flag} is declared in infra/catalog/flags.yaml`);
+  assert.equal(entry.kind, "feature");
+  assert.deepEqual(entry.requires, ["openbao"]);
+  const names = (
+    await readdir(`${repositoryRoot}infra/environments`, {
+      withFileTypes: true,
+    })
+  )
+    .filter((item) => item.isDirectory() && item.name !== "common")
+    .map((item) => item.name);
+  assert.ok(names.includes("vps") && names.includes("local"));
+  for (const name of names) {
+    const loaded = await loadRepository(name);
+    assert.notEqual(
+      loaded.environment.features?.[flag],
+      true,
+      `${name} must not turn ${flag} on`,
+    );
+  }
+});

@@ -101,6 +101,7 @@
       "platform-secrets-namespace-condition": false,
       "external-dns": false,
       "openbao": false,
+      "openbao-listener-tls": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,

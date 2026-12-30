@@ -1,0 +1,37 @@
+{
+  "server":
+    {
+      "ha":
+        {
+          "raft":
+            {
+              "config": "ui = false\ndisable_mlock = true\n\nlistener \"tcp\" {\n  address = \"[::]:8200\"\n  cluster_address = \"[::]:8201\"\n  tls_cert_file = \"/openbao/tls/tls.crt\"\n  tls_key_file = \"/openbao/tls/tls.key\"\n}\n\nstorage \"raft\" {\n  path = \"/openbao/data\"\n}\n\nservice_registration \"kubernetes\" {}\n\nseal \"static\" {\n  current_key_id = \"kore-vps-static-seal-1\"\n  current_key = \"file:///openbao/seal/static-seal.key\"\n}\n\ninitialize \"audit\" {\n  request \"enable-audit\" {\n    operation = \"update\"\n    path = \"sys/audit/file\"\n    data = {\n      type = \"file\"\n      options = {\n        file_path = \"/openbao/audit/audit.log\"\n      }\n    }\n  }\n}\n"
+            }
+        },
+      "extraEnvironmentVars": { "BAO_CACERT": "/openbao/tls/ca.crt" },
+      "volumes":
+        [
+          {
+            "name": "seal-host",
+            "hostPath": { "path": "/etc/kore/openbao", "type": "Directory" }
+          },
+          {
+            "name": "seal",
+            "emptyDir": { "medium": "Memory", "sizeLimit": "1Mi" }
+          },
+          {
+            "name": "openbao-listener-tls",
+            "secret": { "secretName": "openbao-listener-tls" }
+          }
+        ],
+      "volumeMounts":
+        [
+          { "name": "seal", "mountPath": "/openbao/seal", "readOnly": true },
+          {
+            "name": "openbao-listener-tls",
+            "mountPath": "/openbao/tls",
+            "readOnly": true
+          }
+        ]
+    }
+}

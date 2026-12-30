@@ -92,6 +92,7 @@
       "ingress-agentgateway": false,
       "managed-empty-target-check": false,
       "openbao": false,
+      "openbao-listener-tls": false,
       "secrets-api": false,
       "otlp-route": false,
       "platform-argocd-delivery": true,

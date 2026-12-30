@@ -1,0 +1,17 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openbao-listener-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: openbao-listener-tls
+  duration: 2160h
+  renewBefore: 720h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  dnsNames:
+    - openbao
+    - openbao.{{ .Release.Namespace }}.svc
+    - openbao.{{ .Release.Namespace }}.svc.cluster.local
+    - openbao-active.{{ .Release.Namespace }}.svc
+    - openbao-active.{{ .Release.Namespace }}.svc.cluster.local
+  issuerRef: {kind: ClusterIssuer, name: {{ required "set issuer in the values of kore-openbao-listener-certificate to the ClusterIssuer that signs the listener certificate, for example kore-local-ca" .Values.issuer | quote }}}
