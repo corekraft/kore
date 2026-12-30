@@ -14,10 +14,13 @@ one_line() {
 api_get() {
   local label="$1"
   local url="$2"
-  local out status=0
-  out="$(gh api "$url" 2>&1)" || status=$?
+  local out err err_file status=0
+  err_file="$(mktemp)"
+  out="$(gh api "$url" 2>"$err_file")" || status=$?
+  err="$(cat "$err_file")"
+  rm -f "$err_file"
   if [ "$status" -ne 0 ]; then
-    error_text="$label request failed (exit $status): $(one_line "$out")"
+    error_text="$label request failed (exit $status): $(one_line "$err")"
     return 1
   fi
   api_text="$out"
@@ -187,7 +190,7 @@ while :; do
 
   if [ "${#failures[@]}" -gt 0 ]; then
     for failure in "${failures[@]}"; do
-      echo "::error::$failure on commit $sha. Open the job in the push run, fix what failed, and push the commit again." >&2
+      echo "::error::$failure on commit $sha. Get the job green on this commit, then start release.yaml again; a fix needs a new commit." >&2
     done
     exit 1
   fi

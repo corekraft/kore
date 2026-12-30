@@ -45,6 +45,9 @@ if [ -n "$fault" ]; then
       jq -r '.message // "GitHub API failed"' <<<"$fault" >&2
       exit 1
       ;;
+    warning)
+      jq -r '.message // "hint from GitHub"' <<<"$fault" >&2
+      ;;
     raw)
       jq -r .body <<<"$fault"
       exit 0
@@ -90,7 +93,9 @@ export function jobs(...list: ReturnType<typeof job>[]) {
 }
 
 type Fault =
-  { kind: "api-error"; message?: string } | { kind: "raw"; body: string };
+  | { kind: "api-error"; message?: string }
+  | { kind: "warning"; message?: string }
+  | { kind: "raw"; body: string };
 
 export function fixture({
   integrationRuns = runList(run(INT)),
@@ -170,4 +175,4 @@ export const timedOut = (waiting: string) =>
   `::error::The release gate timed out after 0 seconds on commit ${SHA}: ${waiting}. Inspect the push runs of integration.yml and check.yml on ${SHA}, fix what blocks them, or rerun the release.\n`;
 
 export const concluded = (workflow: string, name: string, conclusion: string) =>
-  `::error::${workflow} job ${name} concluded ${conclusion} on commit ${SHA}. Open the job in the push run, fix what failed, and push the commit again.\n`;
+  `::error::${workflow} job ${name} concluded ${conclusion} on commit ${SHA}. Get the job green on this commit, then start release.yaml again; a fix needs a new commit.\n`;

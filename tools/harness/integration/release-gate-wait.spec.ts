@@ -145,6 +145,22 @@ describe("the release gate wait script when GitHub fails", () => {
     expect(result.stderr).toBe("");
   });
 
+  it("passes when a good answer has a line on stderr", () => {
+    const result = wait(
+      fixture({
+        faults: {
+          integrationRuns: [
+            { kind: "warning", message: "a hint from GitHub" },
+          ],
+        },
+      }),
+    );
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe(passedLine);
+    expect(result.stderr).toBe("");
+  });
+
   it("fails at the time limit when GitHub API errors continue, naming the cause", () => {
     const result = wait(
       fixture({
