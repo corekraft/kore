@@ -1,0 +1,152 @@
+import { describe, expect, test, vi } from "vitest";
+import {
+  madeUpWrites,
+  writeMadeUpValues,
+  type OpenBaoAnswer,
+  type OpenBaoPost,
+} from "./openbao-made-up-values.js";
+
+const jwt = ["made", "up", "service-account-token"].join(".");
+const clientToken = ["made", "up", "client-token"].join("-");
+const acmePath = "secret/data/kore-workers/acme/made-up-payments";
+const globexPath = "secret/data/kore-workers/globex/made-up-payments";
+
+function answer(status: number, body: unknown = {}): OpenBaoAnswer {
+  return { status, body };
+}
+
+function loginAnswer(): OpenBaoAnswer {
+  return answer(200, { auth: { client_token: clientToken } });
+}
+
+function createOnlyServer(): OpenBaoPost {
+  const written = new Set<string>();
+  return vi.fn(async (path: string, _body: unknown, token?: string) => {
+    if (token === undefined) {
+      return loginAnswer();
+    }
+    if (written.has(path)) {
+      return answer(400, { errors: ["check-and-set parameter did not match"] });
+    }
+    written.add(path);
+    return answer(204);
+  });
+}
+
+function writesOf(post: OpenBaoPost): unknown[][] {
+  return vi
+    .mocked(post)
+    .mock.calls.filter(([, , token]) => token !== undefined);
+}
+
+describe("writeMadeUpValues writes", () => {
+  test("writes the acme and the globex value once each, to their made-up paths, with create only", async () => {
+    const post = createOnlyServer();
+
+    await writeMadeUpValues({ post, print: vi.fn() }, jwt);
+
+    expect(writesOf(post)).toEqual([
+      [
+        acmePath,
+        { options: { cas: 0 }, data: { value: "made-up-acme-value" } },
+        clientToken,
+      ],
+      [
+        globexPath,
+        { options: { cas: 0 }, data: { value: "made-up-globex-value" } },
+        clientToken,
+      ],
+    ]);
+  });
+
+  test("sends only the two logins and the two writes, so it reads no value back", async () => {
+    const post = createOnlyServer();
+
+    await writeMadeUpValues({ post, print: vi.fn() }, jwt);
+
+    expect(vi.mocked(post).mock.calls.map(([path]) => path)).toEqual([
+      "auth/kubernetes/login",
+      acmePath,
+      "auth/kubernetes/login",
+      globexPath,
+    ]);
+  });
+});
+
+describe("writeMadeUpValues refusals", () => {
+  test("refuses a value that does not start with made-up-, and sends nothing to OpenBao", async () => {
+    const post = vi.fn(async () => loginAnswer());
+    const writes = [
+      { suborg: "acme", value: "made-up-acme-value" },
+      { suborg: "globex", value: "payments-globex-value" },
+    ];
+
+    await expect(
+      writeMadeUpValues({ post, print: vi.fn() }, jwt, writes),
+    ).rejects.toThrow(
+      /does not start with made-up-.*Nothing is sent to OpenBao/,
+    );
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  test("names the path of the refused value, and never repeats the value", async () => {
+    const leaked = "payments-globex-value";
+    const post = vi.fn(async () => loginAnswer());
+
+    const error = await writeMadeUpValues({ post, print: vi.fn() }, jwt, [
+      { suborg: "globex", value: leaked },
+    ]).catch((caught: unknown) => caught);
+
+    expect(String(error)).toContain("kore-workers/globex/made-up-payments");
+    expect(String(error)).not.toContain(leaked);
+  });
+
+  test("refuses a second write to a path that already holds a value, and does not retry it", async () => {
+    const post = createOnlyServer();
+    await writeMadeUpValues({ post, print: vi.fn() }, jwt);
+
+    const second = await writeMadeUpValues({ post, print: vi.fn() }, jwt);
+
+    expect(second.map((outcome) => outcome.outcome)).toEqual([
+      expect.stringMatching(/^refused: status 400/),
+      expect.stringMatching(/^refused: status 400/),
+    ]);
+    expect(writesOf(post)).toHaveLength(4);
+  });
+});
+
+describe("writeMadeUpValues output", () => {
+  test("prints each path and its outcome, and no token and no value", async () => {
+    const post = createOnlyServer();
+    const print = vi.fn();
+
+    await writeMadeUpValues({ post, print }, jwt);
+
+    const printed = print.mock.calls.map(([line]) => String(line)).join("\n");
+    expect(printed).toContain("kore-workers/acme/made-up-payments: written");
+    expect(printed).toContain("kore-workers/globex/made-up-payments: written");
+    expect(printed).not.toContain(jwt);
+    expect(printed).not.toContain(clientToken);
+    for (const write of madeUpWrites) {
+      expect(printed).not.toContain(write.value);
+    }
+  });
+
+  test("names the login as refused, and writes nothing, when OpenBao refuses the login", async () => {
+    const post = vi.fn(async () =>
+      answer(403, { errors: ["permission denied"] }),
+    );
+
+    const outcomes = await writeMadeUpValues({ post, print: vi.fn() }, jwt);
+
+    expect(outcomes.map((outcome) => outcome.outcome)).toEqual([
+      expect.stringMatching(
+        /^refused: the login as made-up-payments returned status 403/,
+      ),
+      expect.stringMatching(
+        /^refused: the login as made-up-payments returned status 403/,
+      ),
+    ]);
+    expect(writesOf(post)).toHaveLength(0);
+  });
+});
