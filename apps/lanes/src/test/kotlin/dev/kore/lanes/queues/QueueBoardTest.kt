@@ -89,7 +89,9 @@ class QueueBoardTest {
         val read = queuedController.readQueue(product = "alpha", authorization = "Bearer token")
         assertThat(read.statusCode).isEqualTo(HttpStatus.OK)
         val current = read.body as QueueReadResponse
-        assertThat(current.copy(roundAgeSeconds = 0L)).isEqualTo(QueueReadResponse("alpha", listOf(12, 11), 1, emptyList(), 0L))
+        assertThat(current).usingRecursiveComparison().ignoringFields("roundAgeSeconds")
+            .isEqualTo(QueueReadResponse("alpha", listOf(12, 11), 1, emptyList(), 0L))
+        assertThat(current.roundAgeSeconds).isBetween(0L, 300L)
 
         val second = queuedController.orderQueue(
             product = "alpha",
