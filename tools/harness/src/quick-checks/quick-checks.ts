@@ -4,14 +4,20 @@ import {
   JudgeError,
   patternNoneOn,
 } from "../judge/index.js";
-import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
+import { bundleMainRoot } from "../runtime/index.js";
+import {
+  inCheckout,
+  knowledgeBaseRefusal,
+  MISE_SPAWN_FAILURE,
+  OUTPUT_TAIL,
+  quoted,
+  rerunOf,
+  staticRefusals,
+  type Checkout,
+  type ChecksContext,
+} from "./checks.js";
 
-export type ChecksContext = Pick<CommandContext, "deps" | "options">;
-
-interface Checkout {
-  root: string;
-  head: string | undefined;
-}
+export type { ChecksContext };
 
 interface Holding {
   holder?: string;
@@ -24,33 +30,16 @@ const HOOK_FORMATTED =
 const COMMANDS_FILE = "tools/kore/src/cli/commands.ts";
 const README_COMMANDS_SPEC = "tools/kore/src/cli/readme-commands.spec.ts";
 const MISSING_COMMAND = "is missing from the README Commands section";
-const UNIT_SPEC = /^tools\/(harness\/(src|tests)|kore\/src)\/.*\.spec\.ts$/;
+const RELATED_FILE = /^tools\/(harness\/(src|tests)|kore\/src)\//;
 const LIVE_SPEC = /\.live\.spec\.ts$/;
-const OUTPUT_TAIL = 1500;
+const INTEGRATION_SPEC =
+  /(^|\/)integration\/|\.integration\.spec\.ts$|\.docker\.spec\.ts$/;
 const WORKTREE_PREFIX = "worktree ";
 const PRUNABLE_PREFIX = "prunable";
-const MISE_SPAWN_FAILURE = "spawn mise";
 
 function baseOf({ options }: ChecksContext): string {
   const base = options["base"];
   return typeof base === "string" ? base : "main";
-}
-
-function quoted(text: string): string {
-  return `\`${text}\``;
-}
-
-function rerunOf(head: string | undefined): string {
-  return quoted(
-    head === undefined ? "harness pr open" : `harness pr open --head ${head}`,
-  );
-}
-
-function inCheckout(at: Checkout, sentence: string): string {
-  if (at.head === undefined) {
-    return sentence.charAt(0).toUpperCase() + sentence.slice(1);
-  }
-  return `In ${at.root}, the checkout of ${at.head}, ${sentence}`;
 }
 
 function worktreesHolding(porcelain: string, branch: string): Holding {
@@ -256,17 +245,20 @@ async function testRefusal(
   at: Checkout,
   files: readonly string[],
 ): Promise<void> {
-  const specs = files.filter(
-    (name) => UNIT_SPEC.test(name) && !LIVE_SPEC.test(name),
+  const related = files.filter(
+    (name) =>
+      RELATED_FILE.test(name) &&
+      !LIVE_SPEC.test(name) &&
+      !INTEGRATION_SPEC.test(name),
   );
-  if (specs.length === 0) {
+  if (related.length === 0) {
     return;
   }
   const { deps } = context;
-  const command = `mise run test-related ${specs.join(" ")}`;
+  const command = `mise run test-related ${related.join(" ")}`;
   const done = await deps.runner.run(
     "mise",
-    ["run", "test-related", ...specs],
+    ["run", "test-related", ...related],
     {
       cwd: at.root,
     },
@@ -304,5 +296,7 @@ export async function runQuickChecks(
   await formatRefusals(context, at, files);
   await readmeRefusal(context, at, files);
   await branchRefusal(context, at);
+  await staticRefusals(context, at, files);
+  await knowledgeBaseRefusal(context, at, files);
   await testRefusal(context, at, files);
 }
