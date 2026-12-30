@@ -126,6 +126,7 @@
       "platform-secrets-namespace-condition": false,
       "external-dns": false,
       "openbao": false,
+      "openbao-operator-login": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
@@ -336,6 +337,12 @@
       "kore-agent-runtime":
         ["infra/environments/local/values/agent-runtime.yaml"],
       "kore-agent-substrate":
-        ["infra/environments/local/values/agent-substrate.yaml"]
+        ["infra/environments/local/values/agent-substrate.yaml"],
+      "openbao":
+        [
+          "infra/environments/common/values/openbao-memory-seal.yaml",
+          "infra/environments/local/values/openbao-server-config.yaml",
+          "infra/environments/local/values/openbao-operator-login.yaml"
+        ]
     }
 }
