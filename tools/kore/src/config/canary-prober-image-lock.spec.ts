@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
-import { findRoot } from "../../src/config/index.js";
+import { findRoot } from "./index.js";
 
 const DIGEST =
   "sha256:c8577494c38d5771672bebd52a4054ac6df0e90c5d8082fcc0fbd6832fe9ce41";

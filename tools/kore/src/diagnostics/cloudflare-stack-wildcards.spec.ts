@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
-import { findRoot } from "../../src/config/index.js";
+import { findRoot } from "../config/index.js";
 
 const root = await findRoot();
 const stackDirectory = join(root, "infra/tofu/stacks/cloudflare");
