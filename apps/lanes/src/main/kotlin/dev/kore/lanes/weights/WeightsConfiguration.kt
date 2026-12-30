@@ -8,11 +8,14 @@ import dev.kore.lanes.github.GitHubPort
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.jdbc.core.JdbcTemplate
+
+fun weightStoreOf(jdbc: JdbcTemplate?): WeightStore = if (jdbc == null) InMemoryWeightStore() else PostgresWeightStore(jdbc)
 
 @Configuration(proxyBeanMethods = false)
 class WeightsConfiguration {
     @Bean
-    fun weightStore(): WeightStore = InMemoryWeightStore()
+    fun weightStore(jdbc: ObjectProvider<JdbcTemplate>): WeightStore = weightStoreOf(jdbc.getIfAvailable())
 
     @Bean
     fun openClaimCounter(
