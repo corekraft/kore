@@ -427,7 +427,13 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
             FROM claims WHERE kind = 'open' AND claim_key = ?
             """
 
-        const val PRODUCT_OF_SQL = "SELECT product FROM claim_requests WHERE claim_key = ?"
+        const val PRODUCT_OF_SQL =
+            """
+            SELECT r.product
+            FROM claims o
+            JOIN claim_requests r ON r.request_id = o.request_id
+            WHERE o.kind = 'open' AND o.claim_key = ?
+            """
 
         const val SELECT_SQL =
             """
