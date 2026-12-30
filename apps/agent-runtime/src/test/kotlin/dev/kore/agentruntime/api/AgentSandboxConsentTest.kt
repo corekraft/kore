@@ -10,6 +10,10 @@ import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.flags.TICKET_WORK_LANES
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.undercurrent.FakeReportRoute
+import dev.kore.agentruntime.undercurrent.RecordingReportLog
+import dev.kore.agentruntime.undercurrent.ReportState
+import dev.kore.agentruntime.undercurrent.SandboxReports
 import dev.kore.agentruntime.work.TicketSource
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.work.WorkNotStarted
@@ -24,6 +28,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.HexFormat
+import java.util.concurrent.Executor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -212,6 +217,27 @@ class AgentSandboxConsentTest {
             }
             assertEquals(1, service.list("factory").size, "Another route created an agent sandbox.")
         }
+    }
+
+    @Test
+    fun `a consent give reports the sandbox as working, with the link of its ticket`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        val route = FakeReportRoute()
+        val reports = SandboxReports(
+            route,
+            FlagSource { _, _ -> true },
+            clock,
+            Executor { it.run() },
+            RecordingReportLog(),
+        )
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock), reports = reports) {
+            val id = personSandbox()
+            give(clientToken(), id, 1234, "key-1").andExpect(status().isOk)
+        }
+
+        val report = route.sent.single()
+        assertEquals(ReportState.WORKING, report.state)
+        assertEquals("https://github.com/corekraft/kore/issues/1234", report.workLink)
     }
 
     @Test

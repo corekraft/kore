@@ -106,6 +106,8 @@ interface TicketWork {
     fun state(sandbox: String, ticket: Int): WorkStatus
 
     fun currentTicket(sandbox: String): Int? = null
+
+    fun storedStatus(sandbox: String): WorkStatus? = null
 }
 
 class SandboxRefusesWork : RuntimeException()
