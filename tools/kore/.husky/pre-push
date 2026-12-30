@@ -7,4 +7,22 @@ if [ ! -f "$bundle" ]; then
   echo "pre-push: the harness bundle is missing at skills/bin/harness.mjs; run 'npm ci --prefix tools/harness && mise run harness-build' in a terminal outside the session, then push again" >&2
   exit 1
 fi
-pinned node "$bundle" pr quick-checks || exit 1
+status=0
+saw_line=0
+while IFS=' ' read -r local_ref local_oid remote_ref remote_oid; do
+  saw_line=1
+  case "$local_ref" in
+    refs/heads/*) ;;
+    *) continue ;;
+  esac
+  case "$local_oid" in
+    *[!0]*) ;;
+    *) continue ;;
+  esac
+  branch="${local_ref#refs/heads/}"
+  pinned node "$bundle" pr quick-checks --head "$branch" || status=1
+done
+if [ "$saw_line" -eq 0 ]; then
+  pinned node "$bundle" pr quick-checks || status=1
+fi
+exit "$status"

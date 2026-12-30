@@ -3,6 +3,7 @@ import { JudgeError } from "../judge/index.js";
 import { runQuickChecks } from "../quick-checks/index.js";
 import type { CommandContext, Runner } from "../runtime/index.js";
 import { quickChecksFlagOn } from "./pr-open-quick-checks.js";
+import { fakeContext } from "./command-support.js";
 import { prQuickChecksRun } from "./pr-quick-checks-command.js";
 
 vi.mock("../quick-checks/index.js", () => ({
@@ -24,21 +25,24 @@ function fixture(
     stdout: OPEN_VIEW,
     stderr: "",
   },
+  options: Record<string, string | boolean> = {},
 ) {
   const run = vi.fn<Runner["run"]>(async () => answer);
   const stdout = vi.fn<(text: string) => void>();
   const stderr = vi.fn<(text: string) => void>();
-  const context = {
+  const { deps } = fakeContext();
+  const context: CommandContext = {
     json: false,
-    options: {},
+    options,
     deps: {
+      ...deps,
       runner: { run },
       root: () => Promise.resolve("/repo"),
       cwd: "/repo",
       stdout,
       stderr,
     },
-  } as unknown as CommandContext;
+  };
   return { context, run, stderr };
 }
 
@@ -59,6 +63,18 @@ describe("harness pr quick-checks checks the open pull request before a later pu
       { cwd: "/repo" },
     );
     expect(runQuickChecks).toHaveBeenCalledWith(context, BODY);
+  });
+
+  it("checks the open pull request of the branch --head names in the checkout that holds it", async () => {
+    const { context, run } = fixture(undefined, { head: "other-branch" });
+    expect(await prQuickChecksRun(context)).toBe(0);
+    expect(run).toHaveBeenCalledWith(
+      "gh",
+      ["pr", "view", "other-branch", "--json", "body,state"],
+      { cwd: "/repo" },
+    );
+    expect(runQuickChecks).toHaveBeenCalledWith(context, BODY);
+    expect(context.options["head"]).toBe("other-branch");
   });
 
   it("does nothing, and reads no pull request, while the pr-open-quick-checks flag is off", async () => {
@@ -124,6 +140,22 @@ describe("harness pr quick-checks refuses a later push whose check fails", () =>
     expect(await prQuickChecksRun(context)).toBe(1);
     expect(stderr).toHaveBeenCalledWith(
       "gh returned unreadable output for the current branch's pull request. Check `gh auth status`, then rerun `harness pr quick-checks`.\n",
+    );
+    expect(runQuickChecks).not.toHaveBeenCalled();
+  });
+
+  it("refuses a failed gh read of a named branch with that branch's rerun, and exits 1", async () => {
+    const { context, stderr } = fixture(
+      {
+        code: 1,
+        stdout: "",
+        stderr: "HTTP 401: Bad credentials\n",
+      },
+      { head: "other-branch" },
+    );
+    expect(await prQuickChecksRun(context)).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(
+      "gh pr view failed for branch `other-branch`: HTTP 401: Bad credentials. Check `gh auth status`, then rerun `harness pr quick-checks --head other-branch`.\n",
     );
     expect(runQuickChecks).not.toHaveBeenCalled();
   });

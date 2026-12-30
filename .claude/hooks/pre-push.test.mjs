@@ -67,11 +67,12 @@ exec "$@"`,
   const path = withMise ? `${bin}:${process.env.PATH}` : `${bin}:/usr/bin:/bin`;
   return {
     root,
-    run: () =>
+    run: (input = "") =>
       spawnSync("sh", [join(root, "tools/kore/.husky/pre-push")], {
         cwd: root,
         env: { ...cleanEnv, PATH: path },
         encoding: "utf8",
+        input,
       }),
     calls: () => (existsSync(log) ? readFileSync(log, "utf8") : ""),
     cleanup: () => rmSync(root, { recursive: true, force: true }),
@@ -91,6 +92,45 @@ test("the pre-push hook calls pr quick-checks through the pinned toolchain befor
     assert.equal(
       r.calls(),
       `mise exec -- node ${bundle} pr quick-checks\nnode ${bundle} pr quick-checks\n`,
+    );
+  } finally {
+    r.cleanup();
+  }
+});
+
+test("the pre-push hook checks the branch an explicit refspec pushes, not the current branch", () => {
+  const r = repo();
+  try {
+    const result = r.run(
+      "refs/heads/other-branch 1111111111111111111111111111111111111111 refs/heads/other-branch 2222222222222222222222222222222222222222\n",
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const bundle = join(r.root, "skills/bin/harness.mjs");
+    assert.equal(
+      r.calls(),
+      `mise exec -- node ${bundle} pr quick-checks --head other-branch\nnode ${bundle} pr quick-checks --head other-branch\n`,
+    );
+  } finally {
+    r.cleanup();
+  }
+});
+
+test("the pre-push hook checks every pushed branch and skips tags and deletions", () => {
+  const r = repo();
+  try {
+    const result = r.run(
+      [
+        "refs/heads/main 1111111111111111111111111111111111111111 refs/heads/main 2222222222222222222222222222222222222222",
+        "refs/heads/feature 3333333333333333333333333333333333333333 refs/heads/feature 4444444444444444444444444444444444444444",
+        "refs/tags/v1 5555555555555555555555555555555555555555 refs/tags/v1 0000000000000000000000000000000000000000",
+        "refs/heads/gone 0000000000000000000000000000000000000000 refs/heads/gone 6666666666666666666666666666666666666666",
+      ].join("\n") + "\n",
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const bundle = join(r.root, "skills/bin/harness.mjs");
+    assert.equal(
+      r.calls(),
+      `mise exec -- node ${bundle} pr quick-checks --head main\nnode ${bundle} pr quick-checks --head main\nmise exec -- node ${bundle} pr quick-checks --head feature\nnode ${bundle} pr quick-checks --head feature\n`,
     );
   } finally {
     r.cleanup();
