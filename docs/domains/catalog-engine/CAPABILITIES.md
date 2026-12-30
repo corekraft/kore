@@ -390,9 +390,9 @@ delivery.
 ## Capability requests
 
 The two capability requests Platform releases has filed against this domain
-(#2122 and the sizing order) are undecided and are not listed as capabilities.
+([Refuse the Argo CD rollback only once kore-config-delivery is installed](https://github.com/corekraft/kore/issues/2122) and the sizing order) are undecided and are not listed as capabilities.
 
 ## Open questions
 
 Whether any of the fifteen needs a flag, and whether the three with no deciding
-ADR need one, are for [#2573](https://github.com/corekraft/kore/issues/2573).
+ADR need one, are for [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573).
