@@ -20,9 +20,14 @@ tls: { issuer: "" }
 person: { clientId: "" }
 grants:
   baseUrl: ""
-  caFile: ""
+  caConfigMap: ""
+  caKey: ""
   clientId: ""
+  realmCaConfigMap: ""
+  realmCaKey: ""
   realmTokenUrl: ""
   scope: ""
   tokenAudience: ""
+  grantsEgress: { namespace: "", podLabel: "", podPort: "" }
+  realmEgress: { namespace: "", podLabel: "", podPort: "" }
 serviceLimits: {}
