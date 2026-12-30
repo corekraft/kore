@@ -56,6 +56,14 @@ describe("isFinalFailure", () => {
     ).toBe(true);
   });
 
+  test("recognises a 403 on a value from elsewhere in a kept store, which the way back does not remove", () => {
+    expect(
+      isFinalFailure(
+        "kore-workers/acme/made-up-payments: refused: status 403. This store holds a value that the chain did not write. The way back does not remove it. Ask the lead.",
+      ),
+    ).toBe(true);
+  });
+
   test("does not count a made-up write refusal, which the way back and a new start answer", () => {
     expect(
       isFinalFailure(

@@ -4,6 +4,7 @@ const finalMarks = [
   "The second login still works after the mount was disabled",
   "gets 403, and the ordinary login as the role",
   "A new start gets the same refusal",
+  "This store holds a value that the chain did not write",
 ];
 
 export function isFinalFailure(message: string): boolean {
