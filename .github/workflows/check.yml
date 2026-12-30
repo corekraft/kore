@@ -329,11 +329,46 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/jars-*
-          key: ${{ runner.os }}-undercurrent-gradle-${{ hashFiles('apps/undercurrent/bff/build.gradle.kts', 'apps/undercurrent/bff/settings.gradle.kts', '.mise.toml') }}
+            ~/.gradle/wrapper/dists
+          key: ${{ runner.os }}-undercurrent-gradle-${{ hashFiles('apps/undercurrent/bff/build.gradle.kts', 'apps/undercurrent/bff/settings.gradle.kts', 'apps/undercurrent/bff/gradle/wrapper/gradle-wrapper.properties', '.mise.toml') }}
           restore-keys: |
             ${{ runner.os }}-undercurrent-gradle-
       - name: Run the Undercurrent checks under pinned Java (Testcontainers starts PostgreSQL on this runner's Docker)
-        run: mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent
+        working-directory: apps/undercurrent
+        run: mise exec java@temurin-25.0.2+10.0.LTS -- sh scripts/check.sh bff
+
+  undercurrent-frontend:
+    needs: changes
+    if: needs.changes.outputs.undercurrent == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - name: Refuse a dispatch on a branch that check does not run on
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: main
+          RELEASE_BRANCH: release-please--branches--main
+        run: |
+          if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF_NAME" != "$DEFAULT_BRANCH" ] && [ "$REF_NAME" != "$RELEASE_BRANCH" ]; then
+            echo "::error::check runs on a dispatch only on $DEFAULT_BRANCH and on $RELEASE_BRANCH, and this dispatch is on $REF_NAME. Dispatch check on one of those two branches, or open a pull request from $REF_NAME so its pull_request run posts the check." >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Run the Undercurrent frontend checks
+        working-directory: apps/undercurrent
+        run: sh scripts/check.sh frontend
       - name: Install the pinned headless Chromium of the layout test
         working-directory: apps/undercurrent/frontend
         run: npm exec -- playwright-core install chromium-headless-shell
@@ -903,6 +938,7 @@ jobs:
       - barrel-rule
       - validate-catalogs
       - undercurrent
+      - undercurrent-frontend
       - static-checks
       - unit-kore-shard-1
       - unit-kore-shard-2

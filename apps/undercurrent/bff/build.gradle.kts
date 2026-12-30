@@ -49,6 +49,7 @@ dependencies {
 }
 
 tasks.test {
+    maxParallelForks = Runtime.getRuntime().availableProcessors().coerceAtMost(4)
     useJUnitPlatform()
     testLogging {
         events("passed", "skipped", "failed")
