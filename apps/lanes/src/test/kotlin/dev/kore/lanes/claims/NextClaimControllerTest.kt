@@ -800,6 +800,94 @@ class NextClaimControllerTest {
     }
 
     @Test
+    fun `gives beta the next turn after alpha opens its claim when two products call at the same time`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        weights.append(WeightEntry("beta", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        port.hold(12, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        port.hold(21, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-beta"))
+        queueOrder.hold("alpha", listOf(11, 12))
+        queueOrder.hold("beta", listOf(21))
+        wire()
+        val realStore = storeOn()
+        given(storeProvider.getIfUnique()).willReturn(realStore)
+        val enteredCheck = CountDownLatch(1)
+        val releaseFirst = CountDownLatch(1)
+        val firstCall = AtomicInteger(1)
+        val holdingPort = object : GitHubPort by port {
+            override fun issue(leaf: Int): GitHubResult<IssueView> {
+                if (firstCall.getAndSet(0) == 1) {
+                    enteredCheck.countDown()
+                    releaseFirst.await(5, TimeUnit.SECONDS)
+                }
+                return port.issue(leaf)
+            }
+        }
+        val realOpenClaims = ClaimStoreOpenClaimCounter(storeProvider, port, flagOn)
+        val turnLocks = ClaimLocks()
+        val lockedController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                realOpenClaims,
+                queueOrder,
+                lastGrantTimes,
+                holdingPort,
+                gate,
+                flagOn,
+                locks = turnLocks,
+            )
+        val alphaResponses = CopyOnWriteArrayList<ResponseEntity<*>>()
+        val betaResponses = CopyOnWriteArrayList<ResponseEntity<*>>()
+        val alpha = Thread {
+            alphaResponses.add(
+                lockedController.makeNextClaim(
+                    "Bearer t",
+                    """{"product":"alpha","sandbox":"sbx-a"}""",
+                    "key-turn-alpha",
+                ),
+            )
+        }
+        val beta = Thread {
+            betaResponses.add(
+                lockedController.makeNextClaim(
+                    "Bearer t",
+                    """{"product":"beta","sandbox":"sbx-b"}""",
+                    "key-turn-beta",
+                ),
+            )
+        }
+        try {
+            alpha.start()
+            assertThat(enteredCheck.await(5, TimeUnit.SECONDS)).isTrue()
+            beta.start()
+            val lockDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!turnLocks.turnLock.hasQueuedThreads() && System.nanoTime() < lockDeadline) {
+                Thread.sleep(10)
+            }
+            assertThat(turnLocks.turnLock.hasQueuedThreads()).isTrue()
+        } finally {
+            releaseFirst.countDown()
+            alpha.join(5000)
+            beta.join(5000)
+        }
+        assertThat(alpha.isAlive).isFalse()
+        assertThat(beta.isAlive).isFalse()
+        assertThat(alphaResponses).hasSize(1)
+        assertThat(betaResponses).hasSize(1)
+        val alphaResponse = alphaResponses.single()
+        val betaResponse = betaResponses.single()
+        assertThat(alphaResponse.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(betaResponse.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat((alphaResponse.body as Claim).leaf).isEqualTo(11)
+        assertThat((betaResponse.body as Claim).leaf).isEqualTo(21)
+        val open = realStore.list(ClaimFilter(open = true))
+        assertThat(open).hasSize(2)
+        assertThat(open.all { it.role == Role.WORKER }).isTrue()
+        assertThat(open.map { it.leaf }).containsExactlyInAnyOrder(11, 21)
+    }
+
+    @Test
     fun `returns 200 with the open claim of the sandbox for beta when the leaf lost the label product-alpha`() {
         weights.append(WeightEntry("alpha", 3, "test"))
         weights.append(WeightEntry("beta", 1, "test"))
