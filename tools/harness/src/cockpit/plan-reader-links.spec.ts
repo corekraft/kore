@@ -32,7 +32,11 @@ describe("readPlan takes the links of each step", () => {
         unticked(802),
         unticked(803),
       ),
-      facts({ 801: { open: false }, 802: { open: true }, 803: { open: true } }),
+      facts({
+        801: { state: "completed" },
+        802: { state: "open" },
+        803: { state: "open" },
+      }),
     );
 
     expect(reading.steps).toEqual([
@@ -68,7 +72,7 @@ describe("readPlan gives the purpose line and no count", () => {
         "",
         unticked(1001),
       ),
-      facts({ 1001: { open: true } }),
+      facts({ 1001: { state: "open" } }),
     );
 
     expect(reading.purpose).toBe("Mission control for each service.");
@@ -77,7 +81,7 @@ describe("readPlan gives the purpose line and no count", () => {
   it("gives no purpose line when the plan has no purpose section", () => {
     const reading = readPlan(
       planText("## Step 1: Ship", "", unticked(1101)),
-      facts({ 1101: { open: true } }),
+      facts({ 1101: { state: "open" } }),
     );
 
     expect(reading.purpose).toBeNull();
@@ -86,7 +90,7 @@ describe("readPlan gives the purpose line and no count", () => {
   it("returns only the purpose and the steps, and each step only its words and links", () => {
     const reading = readPlan(
       planText("## Step 1: Ship", "", ticked(1201), unticked(1202)),
-      facts({ 1201: { open: false }, 1202: { open: true } }),
+      facts({ 1201: { state: "completed" }, 1202: { state: "open" } }),
     );
 
     expect(Object.keys(reading).sort()).toEqual(["purpose", "steps"]);

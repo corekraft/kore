@@ -42,6 +42,64 @@ function demoFileSystem(plan: unknown = PLAN_TEXT): FileSystem {
   );
 }
 
+const ISSUE_5002 = "https://github.com/corekraft/kore/issues/5002";
+const ISSUE_API_5002 =
+  "https://api.github.com/repos/corekraft/kore/issues/5002";
+const BLOCKED_BY_API_5002 = `${ISSUE_API_5002}/dependencies/blocked_by`;
+const POST_ENV = {
+  COCKPIT_INGEST_URL: "https://ingest.example.test/cockpit",
+  ACTIONS_ID_TOKEN_REQUEST_URL: "https://token.example.test/oidc?run=7",
+  ACTIONS_ID_TOKEN_REQUEST_TOKEN: "invented",
+  GITHUB_TOKEN: "read-token",
+};
+
+const POSTED_SNAPSHOT = {
+  schemaVersion: 1 as const,
+  observedAt: NOW,
+  generatedAt: NOW,
+  services: [],
+  plans: [
+    {
+      service: "demo",
+      purpose: "Show the demo cockpit.",
+      source: { file: "infra/plans/demo.md", version: "1" },
+      steps: [{} as never],
+    },
+  ],
+  changes: [],
+};
+
+function postFetch(
+  issue: { status: number; body?: unknown } = {
+    status: 200,
+    body: { state: "open", state_reason: null },
+  },
+) {
+  const calls: { url: string; headers: Record<string, string> }[] = [];
+  const fetch = async (input: string | URL, init?: RequestInit) => {
+    const url = input.toString();
+    calls.push({
+      url,
+      headers: { ...(init?.headers as Record<string, string>) },
+    });
+    if (url === ISSUE_API_5002) {
+      return new Response(JSON.stringify(issue.body ?? {}), {
+        status: issue.status,
+      });
+    }
+    if (url === BLOCKED_BY_API_5002) {
+      return new Response("[]", { status: 200 });
+    }
+    if (url.includes("token.example.test")) {
+      return new Response(JSON.stringify({ value: "invented" }), {
+        status: 200,
+      });
+    }
+    return new Response("", { status: 202 });
+  };
+  return { fetch, calls };
+}
+
 beforeEach(() => {
   vi.mocked(buildSnapshot).mockReset();
 });
@@ -211,22 +269,64 @@ describe("the output holds each notice of a left-out step link", () => {
   });
 
   it("on a post", async () => {
-    const env = {
-      COCKPIT_INGEST_URL: "https://ingest.example.test/cockpit",
-      ACTIONS_ID_TOKEN_REQUEST_URL: "https://token.example.test/oidc?run=7",
-      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "invented",
-    };
     const outcome = await publishOf(
       demoFileSystem(),
       "/repo",
       NOW,
-      env,
-      async () => new Response(JSON.stringify({ value: "invented" })),
+      POST_ENV,
+      postFetch().fetch,
     );
 
     expect(outcome).toMatchObject({
       ok: true,
       stderr: ["left out\n", expect.stringContaining("The post body is")],
+    });
+  });
+});
+
+describe("publishOf reads each plan ticket from GitHub with GITHUB_TOKEN", () => {
+  it("passes the ticket state to the snapshot builder", async () => {
+    vi.mocked(buildSnapshot).mockReturnValue(POSTED_SNAPSHOT);
+    const { fetch, calls } = postFetch({
+      status: 200,
+      body: { state: "closed", state_reason: "completed" },
+    });
+
+    await publishOf(demoFileSystem(), "/repo", NOW, POST_ENV, fetch);
+
+    const input = vi.mocked(buildSnapshot).mock.calls[0]?.[0];
+    expect({
+      facts: [...(input?.tickets ?? new Map()).entries()],
+      authorization: calls.find((call) => call.url === ISSUE_API_5002)?.headers
+        .authorization,
+    }).toEqual({
+      facts: [[ISSUE_5002, { state: "completed", blockedBy: [] }]],
+      authorization: "Bearer read-token",
+    });
+  });
+
+  it("warns on stderr and passes no fact when GitHub read fails, so the step reads the box", async () => {
+    vi.mocked(buildSnapshot).mockReturnValue(POSTED_SNAPSHOT);
+    const { fetch } = postFetch({ status: 500 });
+
+    const outcome = await publishOf(
+      demoFileSystem(),
+      "/repo",
+      NOW,
+      POST_ENV,
+      fetch,
+    );
+
+    const input = vi.mocked(buildSnapshot).mock.calls[0]?.[0];
+    expect({
+      hasFact: input?.tickets?.has(ISSUE_5002) ?? false,
+      ok: outcome.ok,
+      firstError: outcome.stderr?.[0],
+    }).toEqual({
+      hasFact: false,
+      ok: true,
+      firstError:
+        "Could not read issue #5002 from GitHub (status 500). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n",
     });
   });
 });

@@ -2,8 +2,10 @@ import { listItemSpans, nextBlocks, type ItemSpan } from "../plan/index.js";
 
 export type StepState = "done" | "now" | "blocked" | "next" | "later";
 
+export type TicketState = "open" | "completed" | "not_planned";
+
 export interface TicketFact {
-  open: boolean;
+  state: TicketState;
   blockedBy: readonly string[];
 }
 
@@ -49,7 +51,6 @@ interface Judged {
   title: string;
   open: boolean;
   blocked: boolean;
-  unticked: boolean;
   now: boolean;
   link: string | null;
   proofLink: string | null;
@@ -71,7 +72,7 @@ export function readPlan(markdown: string, tickets: TicketFacts): PlanReading {
       state: stateOf(row, index === nextIndex),
       link: row.link,
       proofLink: row.proofLink,
-      reason: row.unticked ? "unticked" : null,
+      reason: null,
     })),
   };
 }
@@ -115,23 +116,24 @@ function itemOf(span: ItemSpan): Item {
 }
 
 function judge(row: Row, tickets: TicketFacts): Judged {
-  const open = row.items.filter((item) => !item.checked);
+  const open = row.items.filter((item) => !itemDone(item, tickets));
+  const done = row.items.filter((item) => itemDone(item, tickets));
   const isOpen = open.length > 0;
-  const unticked =
-    isOpen && open.every((item) => factOf(item, tickets)?.open === false);
   const blocked =
     isOpen && open.every((item) => waitsOnOpenBlocker(item, tickets));
   return {
     title: row.title,
     open: isOpen,
     blocked,
-    unticked,
-    now: isOpen && (row.holdsNext || unticked),
+    now: isOpen && row.holdsNext,
     link: open[0]?.link ?? null,
-    proofLink:
-      row.items.find((item) => item.checked && item.link !== null)?.link ??
-      null,
+    proofLink: done.find((item) => item.link !== null)?.link ?? null,
   };
+}
+
+function itemDone(item: Item, tickets: TicketFacts): boolean {
+  const fact = factOf(item, tickets);
+  return fact === undefined ? item.checked : fact.state === "completed";
 }
 
 function factOf(item: Item, tickets: TicketFacts): TicketFact | undefined {
@@ -142,7 +144,7 @@ function waitsOnOpenBlocker(item: Item, tickets: TicketFacts): boolean {
   const fact = factOf(item, tickets);
   return (
     fact !== undefined &&
-    fact.blockedBy.some((blocker) => tickets.get(blocker)?.open === true)
+    fact.blockedBy.some((blocker) => tickets.get(blocker)?.state === "open")
   );
 }
 

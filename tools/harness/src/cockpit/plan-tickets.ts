@@ -1,0 +1,205 @@
+import type { Fetch } from "./ingest.js";
+import type { TicketFact, TicketFacts, TicketState } from "./plan-reader.js";
+
+export interface PlanTicketRead {
+  token: string | undefined;
+  fetch: Fetch;
+  warn?: (line: string) => void;
+}
+
+const API = "https://api.github.com";
+const REPO_OWNER = "corekraft";
+const REPO_NAME = "kore";
+const ACCEPT = "application/vnd.github+json";
+const ISSUE_LINK =
+  /https:\/\/github\.com\/([^\s/)]+)\/([^\s/)]+)\/issues\/(\d+)/g;
+
+interface IssueLink {
+  url: string;
+  owner: string;
+  repo: string;
+  number: number;
+}
+
+type Reply = { ok: true; body: unknown } | { ok: false; reason: string };
+type StateRead =
+  { ok: true; state: TicketState } | { ok: false; reason: string };
+
+export async function ticketFactsOf(
+  planTexts: readonly string[],
+  input: PlanTicketRead,
+): Promise<TicketFacts> {
+  const warn = input.warn ?? (() => undefined);
+  const facts = new Map<string, TicketFact>();
+  const requested = new Set<string>();
+  const blockers = new Map<string, IssueLink>();
+  for (const link of issueLinksOf(planTexts)) {
+    requested.add(link.url);
+    const state = await stateOfLink(link, input, warn);
+    if (state === null) {
+      continue;
+    }
+    const links = await blockedByOf(link, input, warn);
+    facts.set(link.url, { state, blockedBy: links });
+    for (const blocked of links) {
+      if (!requested.has(blocked)) {
+        blockers.set(blocked, parseCanonical(blocked, link));
+      }
+    }
+  }
+  for (const [url, link] of blockers) {
+    if (requested.has(url)) {
+      continue;
+    }
+    requested.add(url);
+    const state = await stateOfLink(link, input, warn);
+    if (state !== null) {
+      facts.set(url, { state, blockedBy: [] });
+    }
+  }
+  return facts;
+}
+
+function issueLinksOf(planTexts: readonly string[]): IssueLink[] {
+  const found = new Map<string, IssueLink>();
+  for (const text of planTexts) {
+    for (const match of text.matchAll(ISSUE_LINK)) {
+      const [url = "", owner = "", repo = "", numberText = ""] = match;
+      if (owner !== REPO_OWNER || repo !== REPO_NAME) {
+        continue;
+      }
+      const number = Number(numberText);
+      if (!found.has(url)) {
+        found.set(url, { url, owner, repo, number });
+      }
+    }
+  }
+  return [...found.values()];
+}
+
+function parseCanonical(url: string, link: IssueLink): IssueLink {
+  const number = Number(/\/(\d+)$/u.exec(url)?.[1]);
+  return { url, owner: link.owner, repo: link.repo, number };
+}
+
+async function stateOfLink(
+  link: IssueLink,
+  input: PlanTicketRead,
+  warn: (line: string) => void,
+): Promise<TicketState | null> {
+  const reply = await get(
+    input,
+    `${API}/repos/${link.owner}/${link.repo}/issues/${link.number}`,
+  );
+  if (!reply.ok) {
+    warn(
+      `Could not read issue #${link.number} from GitHub (${reply.reason}). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`,
+    );
+    return null;
+  }
+  const state = stateOf(reply.body);
+  if (!state.ok) {
+    warn(
+      `Could not read issue #${link.number} from GitHub (${state.reason}). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`,
+    );
+    return null;
+  }
+  return state.state;
+}
+
+function stateOf(body: unknown): StateRead {
+  const fields = record(body);
+  const state = fields?.["state"];
+  const reason = fields?.["state_reason"];
+  if (state === "open") {
+    return { ok: true, state: "open" };
+  }
+  if (state === "closed") {
+    if (reason === "completed") {
+      return { ok: true, state: "completed" };
+    }
+    if (reason === "not_planned") {
+      return { ok: true, state: "not_planned" };
+    }
+    return { ok: false, reason: "the closed answer has no state reason" };
+  }
+  return { ok: false, reason: "the answer has no state" };
+}
+
+async function blockedByOf(
+  link: IssueLink,
+  input: PlanTicketRead,
+  warn: (line: string) => void,
+): Promise<string[]> {
+  const reply = await get(
+    input,
+    `${API}/repos/${link.owner}/${link.repo}/issues/${link.number}/dependencies/blocked_by`,
+  );
+  if (!reply.ok) {
+    warn(
+      `Could not read the blocked-by links of issue #${link.number} from GitHub (${reply.reason}). The ticket keeps its state, and its step reads no blockers. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`,
+    );
+    return [];
+  }
+  const links = blockerUrlsOf(
+    reply.body,
+    link.owner,
+    link.repo,
+    link.number,
+    warn,
+  );
+  return links;
+}
+
+function blockerUrlsOf(
+  body: unknown,
+  owner: string,
+  repo: string,
+  issue: number,
+  warn: (line: string) => void,
+): string[] {
+  if (!Array.isArray(body)) {
+    warn(
+      `Could not read the blocked-by links of issue #${issue} from GitHub (the answer is not a list). The ticket keeps its state, and its step reads no blockers. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`,
+    );
+    return [];
+  }
+  const urls: string[] = [];
+  for (const item of body) {
+    const number = record(item)?.["number"];
+    if (typeof number !== "number") {
+      warn(
+        `Could not read the blocked-by links of issue #${issue} from GitHub (a blocked-by entry has no number). The ticket keeps its state, and its step reads no blockers. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`,
+      );
+      return [];
+    }
+    urls.push(`https://github.com/${owner}/${repo}/issues/${number}`);
+  }
+  return urls;
+}
+
+async function get(input: PlanTicketRead, url: string): Promise<Reply> {
+  const headers: Record<string, string> = { accept: ACCEPT };
+  if (input.token !== undefined) {
+    headers.authorization = `Bearer ${input.token}`;
+  }
+  try {
+    const response = await input.fetch(url, { headers });
+    if (response.status !== 200) {
+      return { ok: false, reason: `status ${response.status}` };
+    }
+    const body: unknown = await response.json().catch(() => null);
+    return { ok: true, body };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}

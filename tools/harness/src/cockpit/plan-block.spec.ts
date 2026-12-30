@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { planBlockOf } from "./plan-block.js";
+import type { TicketFacts } from "./plan-reader.js";
 
 const PLAN = [
   "# Demo Plan",
@@ -92,6 +93,39 @@ describe("planBlockOf gives each step the fields the snapshot schema names", () 
         proofLink: null,
       },
     ]);
+  });
+});
+
+describe("planBlockOf reads each step state from the ticket facts it is given", () => {
+  const url = (issue: number) =>
+    `https://github.com/corekraft/kore/issues/${issue}`;
+  const facts: TicketFacts = new Map([
+    [url(5001), { state: "completed", blockedBy: [] }],
+    [url(5002), { state: "not_planned", blockedBy: [] }],
+  ]);
+
+  it("prints a closed completed ticket with an open box as done, and a closed not-planned ticket as not done", () => {
+    const text = [
+      "## Purpose",
+      "",
+      "Show the demo cockpit.",
+      "",
+      "### Step 0: Add the probe",
+      "",
+      "- [ ] [Completed work](" + url(5001) + ")",
+      "",
+      "### Step 1: Run the probe",
+      "",
+      "- [x] [Dropped work](" + url(5002) + ")",
+      "",
+    ].join("\n");
+
+    expect(
+      planBlockOf(
+        { service: "demo", planFile: "demo.md", text },
+        facts,
+      ).steps.map((step) => step.state),
+    ).toEqual(["done", "later"]);
   });
 });
 

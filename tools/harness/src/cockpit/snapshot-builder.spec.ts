@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readPlan } from "./plan-reader.js";
+import { readPlan, type TicketFacts } from "./plan-reader.js";
 import {
   buildSnapshot,
   isCockpitSnapshot,
@@ -104,6 +104,41 @@ describe("buildSnapshot turns each plan file into a plan block", () => {
         input({ plans: [{ service: "demo", planFile: "demo.md", text }] }),
       ),
     ).toThrow(/infra\/plans\/demo\.md/u);
+  });
+});
+
+describe("buildSnapshot reads each plan step state from the ticket facts it is given", () => {
+  const url = (issue: number) =>
+    `https://github.com/corekraft/kore/issues/${issue}`;
+
+  it("prints a closed completed ticket with an open box as done, and a closed not-planned ticket as not done", () => {
+    const text = [
+      "## Purpose",
+      "",
+      "Show the demo service to its owner.",
+      "",
+      "### Step 0: Build",
+      "",
+      `- [ ] [Build the first slice](${url(1001)})`,
+      "",
+      "### Step 1: Ship",
+      "",
+      `- [x] [Ship the second slice](${url(1002)})`,
+      "",
+    ].join("\n");
+    const tickets: TicketFacts = new Map([
+      [url(1001), { state: "completed", blockedBy: [] }],
+      [url(1002), { state: "not_planned", blockedBy: [] }],
+    ]);
+
+    const [plan] = buildSnapshot(
+      input({
+        plans: [{ service: "demo", planFile: "demo.md", text }],
+        tickets,
+      }),
+    ).plans;
+
+    expect(plan?.steps.map((step) => step.state)).toEqual(["done", "later"]);
   });
 });
 

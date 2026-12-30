@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import { readPlan, type PlanStep } from "./plan-reader.js";
+import { readPlan, type PlanStep, type TicketFacts } from "./plan-reader.js";
+
+export { ticketFactsOf, type PlanTicketRead } from "./plan-tickets.js";
 
 export interface PlanBlockInput {
   service: string;
@@ -28,8 +30,11 @@ export interface PlanBlock {
 
 export class PlanBlockError extends Error {}
 
-export function planBlockOf(input: PlanBlockInput): PlanBlock {
-  const reading = readPlan(input.text, new Map());
+export function planBlockOf(
+  input: PlanBlockInput,
+  tickets: TicketFacts = new Map(),
+): PlanBlock {
+  const reading = readPlan(input.text, tickets);
   if (reading.purpose === null) {
     throw new PlanBlockError(
       `infra/plans/${input.planFile} has no Purpose section. Add a "## Purpose" heading with a first sentence under it.`,
