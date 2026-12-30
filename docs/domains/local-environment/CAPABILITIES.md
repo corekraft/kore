@@ -223,7 +223,7 @@ instead of building it again. Its owner and code are open
 - **Flag:** `local-image-reuse`.
 - **Products:** Local environment.
 - **Items:** none linked.
-- **Environments:** local, on [Idea 0006: Reuse the signed local image on a rerun of kore local up](../../ideas/0006-reuse-the-signed-local-image-on-a-rerun-of-kore-local-up.md)'s confirmed live run ([A rerun of kore local up rebuilds the reference image with a new digest and upgrades its release](https://github.com/corekraft/kore/issues/344)), the activation of local-image-reuse.
+- **Environments:** local, on [Reuse the signed local image on a rerun of kore local up](../../ideas/0006-reuse-the-signed-local-image-on-a-rerun-of-kore-local-up.md)'s confirmed live run ([A rerun of kore local up rebuilds the reference image with a new digest and upgrades its release](https://github.com/corekraft/kore/issues/344)), the activation of local-image-reuse.
 
 ## local-registry-tag-pruning
 
