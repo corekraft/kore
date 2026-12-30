@@ -23,16 +23,6 @@ class GrantsIdentityConfigurationTest {
     }
 
     @Test
-    fun `a base address with no sign-in stops the start, and names the client setting`() {
-        runner.withPropertyValues("agent-runtime.grants.base-url=https://grants.example").run { context ->
-            val message = rootMessage(context.startupFailure)
-
-            assertTrue("agent-runtime.grants.client-id" in message, message)
-            assertTrue("Lanes" in message, message)
-        }
-    }
-
-    @Test
     fun `a base address with a sign-in and no CA file stops the start, and names the CA setting`() {
         runner.withPropertyValues("agent-runtime.grants.base-url=https://grants.example")
             .withBean(GrantsSignIn::class.java, Supplier { GrantsSignIn { TOKEN } })

@@ -93,4 +93,14 @@ class GrantsWorkerIdentityPortTest {
         val revoke = assertThrows(WorkerIdentityUnavailable::class.java) { port.revoke("wid-1") }
         assertFalse(TOKEN in revoke.message!!, revoke.message)
     }
+
+    @Test
+    fun `with no Grants sign-in each start is refused at first use, and no call reaches Grants`() {
+        val unsigned = GrantsWorkerIdentityPort(grants, NO_GRANTS_SIGN_IN)
+
+        val failure = assertThrows(WorkerIdentityUnavailable::class.java) { unsigned.issue(request) }
+
+        assertTrue("agent-runtime.grants.client-id" in failure.message!!, failure.message)
+        assertEquals(emptyList<String>(), grants.calls)
+    }
 }

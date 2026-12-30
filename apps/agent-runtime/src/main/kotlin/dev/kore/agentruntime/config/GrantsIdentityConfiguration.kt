@@ -3,6 +3,7 @@ package dev.kore.agentruntime.config
 import dev.kore.agentruntime.identity.GrantsSignIn
 import dev.kore.agentruntime.identity.GrantsWorkerIdentityPort
 import dev.kore.agentruntime.identity.HttpGrantsTransport
+import dev.kore.agentruntime.identity.NO_GRANTS_SIGN_IN
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.identity.grantsHttpClient
 import org.springframework.beans.factory.ObjectProvider
@@ -20,12 +21,7 @@ class GrantsIdentityConfiguration {
         @Value("\${agent-runtime.grants.ca-file:}") caFile: String,
         signIns: ObjectProvider<GrantsSignIn>,
     ): WorkerIdentityPort {
-        val signIn = signIns.getIfAvailable()
-            ?: error(
-                "agent-runtime.grants.base-url is set, and no sign-in for Grants is wired. The Grants sign-in for the " +
-                    "Lanes service is not built yet. It reads its client from agent-runtime.grants.client-id. " +
-                    "Unset agent-runtime.grants.base-url until that sign-in is built.",
-            )
+        val signIn = signIns.getIfAvailable() ?: NO_GRANTS_SIGN_IN
         return GrantsWorkerIdentityPort(HttpGrantsTransport(baseUrl, grantsHttpClient(caFile)), signIn)
     }
 }

@@ -15,6 +15,14 @@ fun interface GrantsSignIn {
     fun token(): String
 }
 
+internal val NO_GRANTS_SIGN_IN = GrantsSignIn {
+    throw WorkerIdentityUnavailable(
+        "No sign-in for Grants is wired yet. The Grants sign-in for the Lanes service is not built. " +
+            "It reads its client from agent-runtime.grants.client-id. Nothing started. " +
+            "Unset agent-runtime.grants.base-url, or wait for that sign-in.",
+    )
+}
+
 data class GrantsReply(val status: Int, val body: String)
 
 fun interface GrantsTransport {

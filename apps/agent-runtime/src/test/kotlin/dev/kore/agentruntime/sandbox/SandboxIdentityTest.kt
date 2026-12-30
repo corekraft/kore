@@ -170,6 +170,15 @@ class SandboxIdentityTest {
     }
 
     @Test
+    fun `the API answers 503 with the code of a failed start, so the caller sends it again`() {
+        identity.unanswered = true
+
+        withApi(identity = identity) {
+            start(requestKey = "key-b").refuses(503, "IDENTITY_UNAVAILABLE", "Grants did not answer. Send the start again.")
+        }
+    }
+
+    @Test
     fun `a stop revokes before the delete`() {
         val service = service()
         val id = service.start(request).id
