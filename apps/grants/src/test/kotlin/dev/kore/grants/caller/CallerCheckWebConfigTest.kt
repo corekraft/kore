@@ -13,6 +13,7 @@ import dev.kore.grants.service.RecordingNoticeSink
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner
 import org.springframework.context.annotation.Bean
@@ -21,9 +22,11 @@ import org.springframework.http.HttpMethod
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.util.AntPathMatcher
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.config.annotation.EnableWebMvc
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 import java.time.Clock
 
 private const val ISSUER = "https://keycloak.example/realms/platform"
@@ -40,6 +43,10 @@ private val CHECKED_ROUTES: List<Pair<HttpMethod, String>> = listOf(
     HttpMethod.PUT to "/api/v1/approval-policies/provider-a/service-b",
 )
 private val WORKER_IDENTITY_ROUTE: Pair<HttpMethod, String> = HttpMethod.POST to "/api/v1/worker-identities"
+private val WORKER_IDENTITY_CHECKED_ROUTES: List<String> = listOf(
+    "/api/v1/worker-identities",
+    "/api/v1/worker-identities/**",
+)
 
 class CallerCheckWebConfigTest {
     private val checkOn =
@@ -91,6 +98,31 @@ class CallerCheckWebConfigTest {
                 assertFalse(status == 401, "$method $path answered $status")
             }
         }
+    }
+
+    @Test
+    fun `every route of the web context is checked by the caller check or by the worker identity check`() {
+        checkOn.run { context ->
+            assertNull(context.startupFailure, "grants did not start with the check on")
+            val patterns =
+                context.getBean(RequestMappingHandlerMapping::class.java).handlerMethods.keys
+                    .flatMap { it.patternValues }
+                    .distinct()
+
+            val uncovered = patterns.filterNot { coveredByAChecker(it) }.sorted()
+
+            assertTrue(
+                uncovered.isEmpty(),
+                "No check covers ${uncovered.joinToString()}. Add each pattern to CALLER_CHECKED_ROUTES in CallerCheckWebConfig.kt, " +
+                    "or to the worker identity routes.",
+            )
+        }
+    }
+
+    private fun coveredByAChecker(pattern: String): Boolean {
+        val sample = pattern.replace(Regex("\\{[^}]+}"), "sample")
+        val matcher = AntPathMatcher()
+        return (CALLER_CHECKED_ROUTES + WORKER_IDENTITY_CHECKED_ROUTES).any { matcher.match(it, sample) }
     }
 
     private fun statusOf(mockMvc: MockMvc, method: HttpMethod, path: String): Int =

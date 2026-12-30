@@ -34,7 +34,7 @@ class ClaimsRouteNoDatabaseFlagOffTest {
 
     @Test
     fun `answers 404 with no database and flag off`() {
-        val body = """{"leaf":1,"sandbox":"test-sandbox","role":"worker"}"""
+        val body = """{"leaf":1,"role":"worker"}"""
         val key = "test-key"
 
         val response = post(authorization = "Bearer $makeClaimToken", body = body, idempotencyKey = key)
@@ -71,7 +71,7 @@ class ClaimsRouteNoDatabaseFlagOnTest {
 
     @Test
     fun `answers 503 with no database and flag on`() {
-        val body = """{"leaf":1,"sandbox":"test-sandbox","role":"worker"}"""
+        val body = """{"leaf":1,"role":"worker"}"""
         val key = "test-key"
 
         val response = post(authorization = "Bearer $makeClaimToken", body = body, idempotencyKey = key)

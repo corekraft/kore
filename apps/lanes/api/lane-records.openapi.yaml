@@ -1,0 +1,237 @@
+openapi: 3.1.0
+info:
+  title: Lanes lane records API
+  version: 0.1.0
+  description: The lane records API of Lanes. A lane record holds the brief and the state of one product for the next session.
+paths:
+  /lanes/{product}/record:
+    get:
+      operationId: readLaneRecord
+      summary: Read the lane record of one product.
+      security:
+        - oauth2:
+            - read-lane-record
+      description: The token must hold the scope read-lane-record and the claim kore_product set to the product slug. Lanes refuses a token with no kore_product claim, a kore_product claim that is not one string, or a claim that names another product. Lanes never takes the product from kore_suborg or from the request.
+      parameters:
+        - name: product
+          in: path
+          required: true
+          description: The slug of the product.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The lane record of the product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LaneRecord'
+        '400':
+          description: The product is not a slug. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the read-lane-record scope, or its kore_product claim is missing, is not one string or names another product. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: The product has no lane record. The code is lane-record-not-found, and the next step tells the caller to write the record with version 0. While the flag lanes-lane-records is off, the route answers 404 with no body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The data source is not available. The code is no-durable-store.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: updateLaneRecord
+      summary: Write the brief or the state of one product with the current version.
+      security:
+        - oauth2:
+            - write-lane-record
+      description: The token must hold the scope write-lane-record and the claim kore_product set to the product slug. Lanes refuses a token with no kore_product claim, a kore_product claim that is not one string, or a claim that names another product. Lanes never takes the product from kore_suborg or from the request.
+      parameters:
+        - name: product
+          in: path
+          required: true
+          description: The slug of the product.
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A new key for each new lane record change, and the same key on each retry of that change. Lanes keeps completed keys with their results in the database, and versions are stored in the database.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLaneRecord'
+      responses:
+        '200':
+          description: The stored lane record. A repeat of an Idempotency-Key that completed with the same product, brief, state and version gets this answer too, and writes nothing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LaneRecord'
+        '400':
+          description: The body is not valid, the product is not a slug, the Idempotency-Key header is missing or too long, the brief or state is empty, or the Idempotency-Key completed for another lane record change. The code is bad-request. A brief or state with a secret pattern has the code text-refused.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the write-lane-record scope, or its kore_product claim is missing, is not one string or names another product. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: The flag lanes-lane-records is off, so the route is not served.
+        '409':
+          description: The version is not the current version of the product's lane record, and the Idempotency-Key is new. The code is version-stale. Lanes stores no lane record change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: The brief or state exceeds 32768 bytes. The code is text-too-large.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The data source is not available. The code is no-durable-store.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: The token URL is relative to the API server. The environment resolves it to its identity provider.
+      flows:
+        clientCredentials:
+          tokenUrl: /oauth2/token
+          scopes:
+            read: Read the claims, weights, queues and requests.
+            set-weight: Set the weight of a product.
+            order-queue: Order the queue of a product.
+            write-request-state: Move a request to its next state.
+            make-claim: Make a claim on a leaf.
+            record-spend: Record the spend of a request.
+            read-lane-record: Read the lane record of a product.
+            write-lane-record: Write the lane record of a product.
+  schemas:
+    LaneRecord:
+      type: object
+      required:
+        - product
+        - brief
+        - state
+        - recordedAt
+        - version
+      properties:
+        product:
+          type: string
+          description: The slug of the product.
+        brief:
+          type:
+            - string
+            - 'null'
+          description: The brief of the product. Null when the record holds no brief.
+        state:
+          type:
+            - string
+            - 'null'
+          description: The state of the product. Null when the record holds no state.
+        recordedAt:
+          type: string
+          format: date-time
+          description: The time Lanes recorded the lane record.
+        version:
+          type: integer
+          minimum: 0
+          description: The current version of the product's lane record. Send this version in the body of PUT /lanes/{product}/record. It is 0 for a product with no record, and it grows by 1 with each stored change.
+    UpdateLaneRecord:
+      type: object
+      required:
+        - version
+      anyOf:
+        - required:
+            - brief
+          properties:
+            brief:
+              type: string
+        - required:
+            - state
+          properties:
+            state:
+              type: string
+      properties:
+        brief:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 32768
+          description: The brief of the product. Send at least one of brief and state.
+        state:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 32768
+          description: The state of the product. Send at least one of brief and state.
+        version:
+          type: integer
+          minimum: 0
+          description: The version of the product's lane record that this change starts from. It is 0 for a product with no record, and it grows by 1 with each stored change.
+    Error:
+      type: object
+      required:
+        - code
+        - message
+        - next
+      properties:
+        code:
+          type: string
+          enum:
+            - unauthorized
+            - forbidden
+            - bad-request
+            - text-refused
+            - text-too-large
+            - version-stale
+            - lane-record-not-found
+            - no-durable-store
+        message:
+          type: string
+          description: What went wrong.
+        next:
+          type: string
+          description: What the caller does next.

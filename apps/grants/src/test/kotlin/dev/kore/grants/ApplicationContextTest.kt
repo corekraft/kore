@@ -1,6 +1,8 @@
 package dev.kore.grants
 
+import dev.kore.grants.decisions.PolicyStore
 import dev.kore.grants.persistence.JdbiGrantStore
+import dev.kore.grants.persistence.JdbiPolicyStore
 import dev.kore.grants.persistence.TestDatabase
 import dev.kore.grants.persistence.migrate
 import dev.kore.grants.service.GrantService
@@ -31,6 +33,9 @@ class ApplicationContextTest {
     @Autowired
     private lateinit var grantStore: GrantStore
 
+    @Autowired
+    private lateinit var policyStore: PolicyStore
+
     @Test
     fun `the application context starts and holds the grant service and the expiry scheduler`() {
         assertNotNull(grantService)
@@ -40,6 +45,11 @@ class ApplicationContextTest {
     @Test
     fun `the application context keeps grants in PostgreSQL through the JDBI grant store`() {
         assertInstanceOf(JdbiGrantStore::class.java, grantStore)
+    }
+
+    @Test
+    fun `the application context keeps approval policies in PostgreSQL through the JDBI policy store`() {
+        assertInstanceOf(JdbiPolicyStore::class.java, policyStore)
     }
 
     companion object {
