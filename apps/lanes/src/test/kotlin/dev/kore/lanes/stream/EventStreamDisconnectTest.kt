@@ -3,7 +3,6 @@ package dev.kore.lanes.stream
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.security.FakeAuthorizer
-import dev.kore.lanes.weights.WeightsFlagOnSeam
 import java.net.Socket
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -20,7 +19,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class, WeightsFlagOnSeam::class, CountingEventStoreSeam::class)
+@Import(FakeAuthorizerSeam::class, DisconnectFlagOnSeam::class, CountingEventStoreSeam::class)
 class EventStreamDisconnectTest {
     @LocalServerPort
     private var port: Int = 0
@@ -80,6 +79,13 @@ class CountingEventStore(private val inner: EventStore) : EventStore {
             subscription.close()
         }
     }
+}
+
+@TestConfiguration(proxyBeanMethods = false)
+class DisconnectFlagOnSeam {
+    @Bean
+    @Primary
+    fun disconnectFlagOn(): FlagSource = { flagName -> flagName == "lanes-weights" }
 }
 
 @TestConfiguration(proxyBeanMethods = false)
