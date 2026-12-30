@@ -824,6 +824,7 @@ class NextClaimControllerTest {
             }
         }
         val realOpenClaims = ClaimStoreOpenClaimCounter(storeProvider, port, flagOn)
+        val turnLocks = ClaimLocks()
         val lockedController =
             NextClaimController(
                 storeProvider,
@@ -834,6 +835,7 @@ class NextClaimControllerTest {
                 holdingPort,
                 gate,
                 flagOn,
+                locks = turnLocks,
             )
         val alphaResponses = CopyOnWriteArrayList<ResponseEntity<*>>()
         val betaResponses = CopyOnWriteArrayList<ResponseEntity<*>>()
@@ -859,7 +861,11 @@ class NextClaimControllerTest {
             alpha.start()
             assertThat(enteredCheck.await(5, TimeUnit.SECONDS)).isTrue()
             beta.start()
-            Thread.sleep(200)
+            val lockDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!turnLocks.turnLock.hasQueuedThreads() && System.nanoTime() < lockDeadline) {
+                Thread.sleep(10)
+            }
+            assertThat(turnLocks.turnLock.hasQueuedThreads()).isTrue()
         } finally {
             releaseFirst.countDown()
             alpha.join(5000)
