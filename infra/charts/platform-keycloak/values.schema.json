@@ -32,7 +32,7 @@
       }
     },
     "features": {
-      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal, keycloak-public-route, agent-runtime-owner-client and lanes-token-scopes are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders; agent-runtime-owner-client on, the public client kore-terminal renders with its audience mapper and scopes; lanes-token-scopes on, the realm declares the eight Lanes scopes, and an agent client that names scopes gets them as optional scopes.",
+      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal, keycloak-public-route, agent-runtime-owner-client, lanes-token-scopes and lanes-service-client are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders; agent-runtime-owner-client on, the public client kore-terminal renders with its audience mapper and scopes; lanes-token-scopes on, the realm declares the eight Lanes scopes, an agent client that names scopes gets them as optional scopes, and each test client of agentClients renders with its ServiceAccount, its default scope and its Kubernetes identity provider;lanes-service-client on, the realm declares the Lanes service client, its Kubernetes identity provider and its federated-jwt step.",
       "type": "object"
     },
     "publicGateway": {
@@ -116,6 +116,43 @@
         }
       }
     },
+    "secretsApiTestClient": {
+      "description": "The test Keycloak clients of the platform realm that carry the audience secrets-api for the live proof of the secrets API. The chart renders one Client, one ExternalSecret and one AudienceProtocolMapper for each entry of clients while enabled or disabled is true, and none while both are false. Turning the flag off does not end existing clients; set disabled to true for that. The default is false, and the render holds no test client while both are false. No test client has a groups claim: Secrets maps each caller by its azp claim.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "description": "True renders each test Client with enabled false, with the flag on or off, as agentNonprodLaneClient.disabled does. Its objects keep their names, their orphan rule and the Prune=false annotation.",
+          "type": "boolean"
+        },
+        "secretStore": {
+          "description": "The name of a SecretStore of the namespace keycloak. The ExternalSecret of each test client reads its client secret from it, at keycloak/agent-clients/<client>, property value. The chart refuses the render while it is empty and a test client renders.",
+          "type": "string"
+        },
+        "clients": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "description": "The client id and the object name of the Keycloak client. The schema refuses a value that is not a DNS label, because Kubernetes refuses it as an object name.",
+                "type": "string",
+                "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "allowTestClients": {
+      "description": "True lets the chart render a test client, an agent client whose name starts with test-. Only the local overlay sets it. While it is false the chart refuses each test client, with the flag lanes-token-scopes on or off. The default is false.",
+      "type": "boolean"
+    },
     "agentClients": {
       "description": "The agent Keycloak clients of the platform realm. The chart renders one client for each entry of clients while enabled is true. The default is false and the list is empty.",
       "type": "object",
@@ -141,6 +178,7 @@
                 "minLength": 1
               },
               "credential": {
+                "description": "client-secret for an agent. federated-jwt only for a test client: its name starts with test-, its audience is lanes, it names one product, its clientId is the SPIFFE id of the ServiceAccount of its name in the release namespace, and it renders only while allowTestClients and the flag lanes-token-scopes are on. The chart refuses device-code.",
                 "type": "string",
                 "enum": ["federated-jwt", "client-secret", "device-code"]
               },
@@ -204,6 +242,27 @@
         "disabled": {
           "description": "True renders the agent-nonprod-lane Client with enabled false, with the flag on or off. Its objects keep their names, their orphan rule and the Prune=false annotation. The realm events render only while the flag is on.",
           "type": "boolean"
+        }
+      }
+    },
+    "lanesServiceClient": {
+      "description": "The confidential Keycloak client of the Lanes service in the platform realm. It has no stored secret: the pod proves who it is with its projected ServiceAccount token, through a Kubernetes identity provider. The chart renders it while the flag lanes-service-client is on, or while disabled is true. clientId is the SPIFFE id of the Lanes ServiceAccount, set per environment, and the chart reads the namespace and the ServiceAccount from it. issuer is the issuer of the cluster's ServiceAccount tokens. suborg is the home suborg of the client, which the access token carries in kore_suborg. The Kubernetes identity provider also renders while a federated-jwt agent client is in agentClients, with the same issuer.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["disabled", "clientId", "issuer", "suborg"],
+      "properties": {
+        "disabled": {
+          "description": "True renders the Lanes service Client with enabled false, with the flag on or off. Its objects keep their names, their orphan rule and the Prune=false annotation. The flag alone does not end the client.",
+          "type": "boolean"
+        },
+        "clientId": {
+          "type": "string"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "suborg": {
+          "type": "string"
         }
       }
     },

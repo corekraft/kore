@@ -262,6 +262,33 @@ test("a commit whose tree has no flags.yaml reads as no flags text", async () =>
   expect(only?.parentFlagsText).toBeUndefined();
 });
 
+test("with an app folder, the changed paths of a commit are relative to the app folder, so the check sees tests/bff-build.test.mjs", async () => {
+  const runner = answeringRunner({
+    "rev-list --reverse --first-parent main..HEAD -- apps/undercurrent":
+      "cc4ecb99e751ea665983b44a575dc64ee409974e\n",
+    "log -1 --format=%B cc4ecb99e751ea665983b44a575dc64ee409974e":
+      "build(undercurrent): move the page server\n\nSafety-pattern: no-behaviour-change\n",
+    "diff --name-only -z cc4ecb99e751ea665983b44a575dc64ee409974e^ cc4ecb99e751ea665983b44a575dc64ee409974e -- apps/undercurrent":
+      "apps/undercurrent/bff/build.gradle.kts\0apps/undercurrent/tests/bff-build.test.mjs\0",
+    "show cc4ecb99e751ea665983b44a575dc64ee409974e:apps/undercurrent/flags.yaml":
+      failedGit(["show"]),
+    "show cc4ecb99e751ea665983b44a575dc64ee409974e^:apps/undercurrent/flags.yaml":
+      failedGit(["show"]),
+  });
+  const source = gitAppSource({
+    runner,
+    dir,
+    base: "main",
+    folder: "apps/undercurrent",
+    readText: async () => undefined,
+  });
+  const [commit] = await source.commits();
+  expect(commit?.changedPaths).toEqual([
+    "bff/build.gradle.kts",
+    "tests/bff-build.test.mjs",
+  ]);
+});
+
 test("a base that git cannot resolve fails the commit list with the base to check", async () => {
   const source = gitAppSource({
     runner: scriptedRunner(failedGit(["rev-list"])),

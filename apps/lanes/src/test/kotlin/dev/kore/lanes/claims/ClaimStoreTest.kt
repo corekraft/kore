@@ -16,7 +16,7 @@ class ClaimStoreTest {
 
     @Test
     fun `opens a claim on a free leaf with an empty endedAt`() {
-        val outcome = storeOn().open(11, "sbx-1", Role.WORKER, "req-1")
+        val outcome = storeOn().open(11, "sbx-1", Role.WORKER, "req-1", "holder")
 
         val claim = (outcome as ClaimOutcome.Done).claim
         assertThat(claim.leaf).isEqualTo(11)
@@ -29,9 +29,9 @@ class ClaimStoreTest {
     @Test
     fun `refuses a second open on a leaf that holds an open claim with leaf-already-claimed`() {
         val store = storeOn()
-        store.open(11, "sbx-1", Role.WORKER, "req-1")
+        store.open(11, "sbx-1", Role.WORKER, "req-1", "holder")
 
-        val second = store.open(11, "sbx-2", Role.WORKER, "req-2")
+        val second = store.open(11, "sbx-2", Role.WORKER, "req-2", "holder")
 
         assertThat(second).isEqualTo(ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED))
         assertThat(store.list()).hasSize(1)
@@ -40,10 +40,10 @@ class ClaimStoreTest {
     @Test
     fun `returns the claim of a repeated request, ended or not, and opens no new claim`() {
         val store = storeOn()
-        val first = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
+        val first = (store.open(11, "sbx-1", Role.WORKER, "req-1", "holder") as ClaimOutcome.Done).claim
         store.end(first.key, EndReason.GIVEN_BACK)
 
-        val late = store.open(11, "sbx-1", Role.WORKER, "req-1")
+        val late = store.open(11, "sbx-1", Role.WORKER, "req-1", "holder")
 
         assertThat(late).isEqualTo(ClaimOutcome.Done(store.byKey(first.key)!!))
         assertThat((late as ClaimOutcome.Done).claim.endReason).isEqualTo(EndReason.GIVEN_BACK)
@@ -54,16 +54,16 @@ class ClaimStoreTest {
     @Test
     fun `refuses a repeated request ID that names another leaf, sandbox or role, also after the claim ended`() {
         val store = storeOn()
-        val first = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
+        val first = (store.open(11, "sbx-1", Role.WORKER, "req-1", "holder") as ClaimOutcome.Done).claim
 
-        assertThatThrownBy { store.open(12, "sbx-1", Role.WORKER, "req-1") }
+        assertThatThrownBy { store.open(12, "sbx-1", Role.WORKER, "req-1", "holder") }
             .isInstanceOf(IllegalArgumentException::class.java)
             .hasMessageContaining("req-1")
             .hasMessageContaining("leaf 12")
         store.end(first.key, EndReason.MERGED)
-        assertThatThrownBy { store.open(11, "sbx-2", Role.WORKER, "req-1") }
+        assertThatThrownBy { store.open(11, "sbx-2", Role.WORKER, "req-1", "holder") }
             .isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { store.open(11, "sbx-1", Role.ENVOY, "req-1") }
+        assertThatThrownBy { store.open(11, "sbx-1", Role.ENVOY, "req-1", "holder") }
             .isInstanceOf(IllegalArgumentException::class.java)
         assertThat(store.list()).hasSize(1)
     }
@@ -80,7 +80,7 @@ class ClaimStoreTest {
                         pool.submit(
                             Callable {
                                 start.await()
-                                store.open(12, "sbx-$n", Role.ENVOY, "req-race-$n")
+                                store.open(12, "sbx-$n", Role.ENVOY, "req-race-$n", "holder")
                             }
                         )
                     }
@@ -97,10 +97,10 @@ class ClaimStoreTest {
     @Test
     fun `lets a leaf be claimed again after its claim ends, and lists both claims`() {
         val store = storeOn()
-        val first = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
+        val first = (store.open(11, "sbx-1", Role.WORKER, "req-1", "holder") as ClaimOutcome.Done).claim
         store.end(first.key, EndReason.GIVEN_BACK)
 
-        val second = store.open(11, "sbx-2", Role.WORKER, "req-2")
+        val second = store.open(11, "sbx-2", Role.WORKER, "req-2", "holder")
 
         assertThat(second).isInstanceOf(ClaimOutcome.Done::class.java)
         assertThat(store.list().map { it.key }).containsExactly(first.key, (second as ClaimOutcome.Done).claim.key)
@@ -110,8 +110,8 @@ class ClaimStoreTest {
     fun `gives two claims on two leaves the keys c-n and c-n plus one, and no key repeats`() {
         val store = storeOn()
 
-        val first = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
-        val second = (store.open(12, "sbx-2", Role.WORKER, "req-2") as ClaimOutcome.Done).claim
+        val first = (store.open(11, "sbx-1", Role.WORKER, "req-1", "holder") as ClaimOutcome.Done).claim
+        val second = (store.open(12, "sbx-2", Role.WORKER, "req-2", "holder") as ClaimOutcome.Done).claim
 
         assertThat(first.key).matches("^c-[0-9]{1,10}$")
         assertThat(second.key).matches("^c-[0-9]{1,10}$")

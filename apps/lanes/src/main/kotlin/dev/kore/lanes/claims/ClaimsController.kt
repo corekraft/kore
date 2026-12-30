@@ -6,9 +6,17 @@ import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueView
+import dev.kore.lanes.github.githubRefusalBody
 import dev.kore.lanes.redaction.refusal
+import dev.kore.lanes.sandboxask.SandboxAskPort
+import dev.kore.lanes.sandboxask.SandboxAskRequest
+import dev.kore.lanes.sandboxask.SandboxAskResult
+import dev.kore.lanes.sandboxask.SandboxReleaseResult
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
+import dev.kore.lanes.wayfinder.eligibility
+import java.security.MessageDigest
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -24,12 +32,37 @@ import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
+data class LeafNotEligibleBody(
+    val code: String,
+    val message: String,
+    val next: String,
+    val reason: String,
+)
+
+private object RefusingSandboxAskPort : SandboxAskPort {
+    override fun ask(key: String, request: SandboxAskRequest): SandboxAskResult =
+        SandboxAskResult.Refused(
+            code = "not-enabled",
+            message = "No sandbox ask port is configured, so Lanes cannot ask for a sandbox.",
+            next = "Configure the sandbox ask port, then send the claim again with the same Idempotency-Key.",
+        )
+
+    override fun release(sandboxId: String): SandboxReleaseResult =
+        SandboxReleaseResult.Refused(
+            code = "not-enabled",
+            message = "No sandbox ask port is configured, so Lanes cannot release sandbox $sandboxId.",
+        )
+}
+
 @RestController
 class ClaimsController(
     private val storeProvider: ObjectProvider<ClaimStore>,
     private val gate: BearerGate,
     private val flags: FlagSource,
-    private val github: GitHubPort,
+    private val port: GitHubPort,
+    private val sandboxAsk: SandboxAskPort = RefusingSandboxAskPort,
+    private val locks: ClaimLocks = ClaimLocks(),
+    private val log: (String) -> Unit = { LOGGER.info(it) },
 ) {
     private val mapper = JsonMapper.builder().build()
 
@@ -87,7 +120,7 @@ class ClaimsController(
             val filtered = mutableListOf<Claim>()
             val leafCache = mutableMapOf<Int, GitHubResult<IssueView>>()
             for (claim in claims) {
-                val issueResult = leafCache.getOrPut(claim.leaf) { github.issue(claim.leaf) }
+                val issueResult = leafCache.getOrPut(claim.leaf) { port.issue(claim.leaf) }
                 when (issueResult) {
                     is GitHubResult.Done -> {
                         if (issueResult.value.labels.any { it == "product-$product" }) {
@@ -137,6 +170,7 @@ class ClaimsController(
 
         val verdict = gate.check(authorization, MAKE_CLAIM_SCOPE)
         if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        val caller = (verdict as GateVerdict.Admitted).identity
 
         val (request, role) = try {
             parseRequest(body)
@@ -149,24 +183,146 @@ class ClaimsController(
             return ResponseEntity.badRequest().body(invalidIdempotencyKey())
         }
 
+        val leafLock = locks.lockLeaf(request.leaf)
+        val keyLock = locks.lockKey(key)
+        leafLock.lock()
+        keyLock.lock()
+        try {
+            return makeClaimLocked(store, request, role, key, caller)
+        } finally {
+            keyLock.unlock()
+            leafLock.unlock()
+        }
+    }
+
+    private fun makeClaimLocked(
+        store: ClaimStore,
+        request: MakeClaimRequest,
+        role: Role,
+        key: String,
+        caller: String,
+    ): ResponseEntity<*> {
+        val storedOutcome = try {
+            store.storedOutcome(key, request.leaf, role, caller)
+        } catch (_: ClaimRequestIdReused) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        }
+        if (storedOutcome != null) {
+            return when (storedOutcome) {
+                is ClaimOutcome.Done -> ResponseEntity.ok(storedOutcome.claim)
+                is ClaimOutcome.Refused -> when (storedOutcome.refusal) {
+                    ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(leafAlreadyClaimed())
+                    else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
+                }
+            }
+        }
+
         val existingClaimForKey = store.byRequest(key)
-        if (existingClaimForKey != null && (existingClaimForKey.leaf != request.leaf || existingClaimForKey.sandbox != request.sandbox || existingClaimForKey.role != role)) {
+        if (existingClaimForKey != null) {
+            if (existingClaimForKey.holder != caller) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+            }
+            if (existingClaimForKey.leaf == request.leaf && existingClaimForKey.role == role) {
+                return ResponseEntity.ok(existingClaimForKey)
+            }
             return ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
         }
 
-        val existingClaimForLeafSandbox = store.list(ClaimFilter(open = true, leaf = request.leaf))
-            .firstOrNull { it.sandbox == request.sandbox && it.role == role }
+        val existingOpenClaims = store.list(ClaimFilter(open = true, leaf = request.leaf))
+        val existingOpenClaim = existingOpenClaims.firstOrNull { it.role == role && it.holder == caller }
+        if (existingOpenClaim != null) {
+            return try {
+                when (val outcome = store.open(request.leaf, existingOpenClaim.sandbox, role, key, caller)) {
+                    is ClaimOutcome.Done -> ResponseEntity.ok(outcome.claim)
+                    is ClaimOutcome.Refused -> {
+                        recordHeldLeafRefusal(store, request, existingOpenClaim.sandbox, role, key, caller)
+                            ?.let { return it }
+                        ResponseEntity.status(HttpStatus.CONFLICT).body(leafAlreadyClaimed())
+                    }
+                }
+            } catch (_: ClaimRequestIdReused) {
+                ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+            }
+        }
+        if (existingOpenClaims.isNotEmpty()) {
+            val holding = existingOpenClaims.first()
+            recordHeldLeafRefusal(store, request, holding.sandbox, role, key, caller)?.let { return it }
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(leafAlreadyClaimed())
+        }
 
-        return when (val outcome = store.open(request.leaf, request.sandbox, role, key)) {
-            is ClaimOutcome.Done -> {
-                val statusCode = if (existingClaimForKey != null || existingClaimForLeafSandbox != null) HttpStatus.OK else HttpStatus.CREATED
-                ResponseEntity.status(statusCode).body(outcome.claim)
+        when (val result = eligibility(request.leaf, port)) {
+            is GitHubResult.Done -> {
+                val reason = result.value
+                if (reason != "eligible") {
+                    return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                        .body(leafNotEligible(request.leaf, reason))
+                }
             }
-            is ClaimOutcome.Refused -> when (outcome.refusal) {
-                ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(leafAlreadyClaimed())
-                else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
+            is GitHubResult.Refused ->
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(githubRefusalBody(result))
+        }
+
+        val claimKey = store.nextClaimKey()
+        val askKey = derivedAskKey(request, role, key, caller)
+        val ask =
+            SandboxAskRequest(
+                lane = LANE,
+                product = PRODUCT,
+                idea = "leaf-${request.leaf}",
+                live = LIVE,
+            )
+        val sandbox = when (val answer = sandboxAsk.ask(askKey, ask)) {
+            is SandboxAskResult.Done -> answer.sandbox
+            is SandboxAskResult.Refused ->
+                return ResponseEntity.status(sandboxRefusedStatus(answer)).body(sandboxRefused(answer))
+        }
+
+        return try {
+            when (val outcome = store.openWithKey(request.leaf, sandbox, role, key, claimKey, caller)) {
+                is ClaimOutcome.Done -> {
+                    val statusCode = if (outcome.claim.key == claimKey) HttpStatus.CREATED else HttpStatus.OK
+                    ResponseEntity.status(statusCode).body(outcome.claim)
+                }
+                is ClaimOutcome.Refused -> {
+                    releaseSandbox(sandbox)
+                    when (outcome.refusal) {
+                        ClaimRefusal.LEAF_ALREADY_CLAIMED -> ResponseEntity.status(HttpStatus.CONFLICT)
+                            .body(leafAlreadyClaimed())
+                        else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
+                    }
+                }
             }
+        } catch (_: ClaimRequestIdReused) {
+            releaseSandbox(sandbox)
+            ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        } catch (error: RuntimeException) {
+            throw error
+        }
+    }
+
+    private fun recordHeldLeafRefusal(
+        store: ClaimStore,
+        request: MakeClaimRequest,
+        sandbox: String,
+        role: Role,
+        key: String,
+        caller: String,
+    ): ResponseEntity<*>? =
+        try {
+            store.recordLeafAlreadyClaimed(request.leaf, sandbox, role, key, caller)
+            null
+        } catch (_: ClaimRequestIdReused) {
+            ResponseEntity.status(HttpStatus.CONFLICT).body(requestIdReused())
+        }
+
+    private fun releaseSandbox(sandboxId: String) {
+        val result = sandboxAsk.release(sandboxId)
+        if (result is SandboxReleaseResult.Refused) {
+            log(
+                "Sandbox $sandboxId release was refused with code ${result.code} and message ${result.message}. " +
+                    "Delete the sandbox with DELETE /api/v1/agent-sandboxes/$sandboxId and the Lanes service token.",
+            )
         }
     }
 
@@ -217,12 +373,6 @@ class ClaimsController(
         }
         val leaf = leafNode.asInt()
 
-        val sandboxNode = node.get("sandbox")
-        if (sandboxNode == null || !sandboxNode.isString || sandboxNode.asString().isBlank()) {
-            throw ClaimRequestRefused(badRequestBody("Sandbox must be a non-empty string"))
-        }
-        val sandbox = sandboxNode.asString()
-
         val roleNode = node.get("role")
         if (roleNode == null || !roleNode.isString || roleNode.asString().isBlank()) {
             throw ClaimRequestRefused(badRequestBody("Role must be a non-empty string"))
@@ -235,13 +385,13 @@ class ClaimsController(
             throw ClaimRequestRefused(badRequestBody("Role $roleString is unknown"))
         }
 
-        return MakeClaimRequest(leaf, sandbox, roleString) to role
+        return MakeClaimRequest(leaf, roleString) to role
     }
 
     private fun badRequestBody(reason: String) = ErrorBody(
         code = "bad-request",
         message = reason,
-        next = "Send a JSON body with leaf (integer >= 1), sandbox (non-empty string) and role (worker, envoy or lane-lead).",
+        next = "Send a JSON body with leaf (integer >= 1) and role (worker, envoy or lane-lead).",
     )
 
     private fun missingIdempotencyKey() = ErrorBody(
@@ -256,17 +406,63 @@ class ClaimsController(
         next = "Send a non-empty Idempotency-Key with at most 64 characters.",
     )
 
+    private fun leafNotEligible(leaf: Int, reason: String) = LeafNotEligibleBody(
+        code = "leaf-not-eligible",
+        message = "Leaf $leaf is not eligible because of `$reason`.",
+        next = nextStepForEligibility(reason),
+        reason = reason,
+    )
+
+    private fun nextStepForEligibility(reason: String): String =
+        when (reason) {
+            "issue-closed" -> "Pick an open leaf."
+            "has-sub-issues" -> "Claim one of its sub-issues."
+            "has-open-blocker" -> "Wait until the blocker closes."
+            "not-ready-for-agent" -> "Wait until ticket review passes."
+            "pull-request-open" -> "Wait until the pull request closes or merges."
+            else -> "Pick an eligible leaf."
+        }
+
     private fun requestIdReused() = ErrorBody(
         code = "request-id-reused",
-        message = "This Idempotency-Key already opened a different claim",
-        next = "Send a new Idempotency-Key for a different leaf, sandbox, or role.",
+        message = "This Idempotency-Key was already used for a different request or by another holder",
+        next = "Send a new Idempotency-Key for a different leaf or role.",
     )
 
     private fun leafAlreadyClaimed() = ErrorBody(
         code = "leaf-already-claimed",
         message = "Another claim holds this leaf",
-        next = "Pick another leaf, or wait until the claim ends.",
+        next = "Pick another leaf. To try this leaf again after the claim ends, send a new Idempotency-Key.",
     )
+
+    private fun sandboxRefused(refusal: SandboxAskResult.Refused) = ErrorBody(
+        code = refusal.code,
+        message = refusal.message,
+        next = refusal.next,
+    )
+
+    private fun sandboxRefusedStatus(refusal: SandboxAskResult.Refused): HttpStatus =
+        when (refusal.code) {
+            "credential-absent" -> HttpStatus.SERVICE_UNAVAILABLE
+            "sandbox-key-conflict" -> HttpStatus.CONFLICT
+            else -> HttpStatus.BAD_GATEWAY
+        }
+
+    private fun derivedAskKey(request: MakeClaimRequest, role: Role, key: String, caller: String): String {
+        val canonical = listOf(
+            key,
+            request.leaf.toString(),
+            role.wire,
+            PRODUCT,
+            caller,
+            SUBORG,
+            LANE,
+            LIVE.toString(),
+        ).joinToString("\n")
+        val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
+        val hex = digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        return ASK_KEY_PREFIX + hex.take(ASK_KEY_HEX_LENGTH)
+    }
 
     private fun noDurableStore() = ErrorBody(
         code = "no-durable-store",
@@ -346,5 +542,12 @@ class ClaimsController(
         const val READ_SCOPE = "read"
         const val MAKE_CLAIM_SCOPE = "make-claim"
         const val IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
+        const val SUBORG = "factory"
+        const val LANE = "lanes"
+        const val PRODUCT = "lanes"
+        const val LIVE = false
+        const val ASK_KEY_PREFIX = "lanes-claim-"
+        const val ASK_KEY_HEX_LENGTH = 48
+        private val LOGGER = LoggerFactory.getLogger(ClaimsController::class.java)
     }
 }

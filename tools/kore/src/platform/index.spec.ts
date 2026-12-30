@@ -56,6 +56,7 @@ const runtimeNames = [
   "helmRenderer",
   "helmTemplateArgs",
   "helmUpgradeArgs",
+  "helmValuesInput",
   "hostAddressProblems",
   "imageInventoryStatusName",
   "platformClaimsStatus",

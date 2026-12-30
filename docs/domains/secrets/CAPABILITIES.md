@@ -439,8 +439,10 @@ accepted ADR or a closed `shape:decision` item decides all of what it rests on;
 both ADRs are accepted now, so the status command writes its rung.
 
 - **`snapshot-reader-role`**: an OpenBao role bound to the snapshot job's
-  ServiceAccount that only reads the Raft snapshot. [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) and [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md). Flag
-  `openbao-snapshots`. Products: secrets, data-protection, rebuild-the-box.
+  ServiceAccount that only reads the Raft snapshot. [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) and [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md).
+  The stack `openbao-vault` makes this role in every run. The flag
+  `openbao-snapshots` turns on the snapshot job only; it does not gate the
+  role. Products: secrets, data-protection, rebuild-the-box.
   Items: #2569.
 - **`secrets-api`**: the secrets API server, which verifies a Keycloak token,
   logs in to OpenBao per suborg with its own identity, and serves the write,

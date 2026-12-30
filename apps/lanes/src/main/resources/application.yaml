@@ -4,6 +4,7 @@ spring:
   autoconfigure:
     exclude:
       - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      - org.springframework.boot.session.jdbc.autoconfigure.JdbcSessionAutoConfiguration
 server:
   port: 8080
 management:
@@ -17,6 +18,8 @@ management:
       probes:
         enabled: true
 lanes:
+  envoy-of:
+    example-product: "example-client/example-envoy"
   admission:
     node-cpu-millis: 16000
     node-memory-mib: 21280
@@ -25,3 +28,9 @@ lanes:
   platform:
     issuer: ""
     jwk-set-uri: ""
+  agent-runtime:
+    token-file: ""
+    token-url: ""
+    client-id: ""
+    token-connect-timeout: 2s
+    token-request-timeout: 10s

@@ -4,7 +4,11 @@ import {
   assertArmoredAge,
   assertCompleteSnapshot,
 } from "./backup-openbao-check.js";
-import { completeEntries, snapshotOf, tarOf } from "../testing/index.js";
+import {
+  completeEntries,
+  snapshotOf,
+  tarOf,
+} from "./backup-openbao-snapshot.fixtures.js";
 
 const GZIP =
   "OpenBao returned a snapshot that is not a complete gzip stream, so nothing was encrypted or stored; read the snapshot again, and check that no proxy cut it";

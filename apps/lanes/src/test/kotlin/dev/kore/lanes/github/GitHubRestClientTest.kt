@@ -1,10 +1,14 @@
 package dev.kore.lanes.github
 
+import com.sun.net.httpserver.HttpServer
 import java.io.IOException
+import java.net.InetSocketAddress
 import java.net.http.HttpClient
 import java.net.http.HttpHeaders
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Duration
+import java.util.concurrent.Executors
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -62,6 +66,58 @@ class GitHubRestClientTest {
 
         assertThat(sentRequest().uri().toString())
             .isEqualTo("$baseUrl/repos/corekraft/kore/issues/11")
+    }
+
+    @Test
+    fun `sets a 10 second timeout on the GET request`() {
+        answerWith(200, "{}")
+
+        client(null).get("issues/11")
+
+        assertThat(sentRequest().timeout()).hasValue(Duration.ofSeconds(10))
+    }
+
+    @Test
+    fun `sets a 10 second timeout on the GraphQL POST request`() {
+        answerWith(200, "{}")
+
+        client(null).graphql("query { }")
+
+        assertThat(sentRequest().timeout()).hasValue(Duration.ofSeconds(10))
+    }
+
+    @Test
+    fun `fails with GitHubRequestFailed when GitHub does not answer within the request timeout`() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            try {
+                Thread.sleep(NEVER_ANSWER_MILLIS)
+            } catch (_: InterruptedException) {
+            } finally {
+                exchange.close()
+            }
+        }
+        server.executor = Executors.newSingleThreadExecutor { task -> Thread(task).apply { isDaemon = true } }
+        server.start()
+        try {
+            val timeoutClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
+            val failing =
+                GitHubRestClient(
+                    baseUrl = "http://127.0.0.1:${server.address.port}",
+                    repository = "corekraft/kore",
+                    credential = null,
+                    client = timeoutClient,
+                    requestTimeout = SHORT_REQUEST_TIMEOUT,
+                )
+
+            assertThatThrownBy { failing.get("issues/11") }
+                .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
+                    assertThat(failure.status).isNull()
+                    assertThat(failure.path).isEqualTo("/repos/corekraft/kore/issues/11")
+                }
+        } finally {
+            server.stop(0)
+        }
     }
 
     @Test
@@ -239,5 +295,10 @@ class GitHubRestClientTest {
                 assertThat(failure.status).isEqualTo(403)
                 assertThat(failure.body).contains("secondary rate limit")
             }
+    }
+
+    private companion object {
+        const val NEVER_ANSWER_MILLIS = 5_000L
+        val SHORT_REQUEST_TIMEOUT: Duration = Duration.ofMillis(200)
     }
 }
