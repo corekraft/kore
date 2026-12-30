@@ -182,6 +182,17 @@ class ConsentLedgerTest {
     }
 
     @Test
+    fun `a new consent number counts in its own file, and the old number still refuses when its count file is gone`() {
+        give("req-1", 1234)
+        val next = ConsentLedger(directory, consent.copy(number = 2), clock)
+        next.give("req-2", CLIENT, 1235, SHA) { hook -> hook(); answered(1235) }
+
+        assertEquals(1, json.readTree(Files.readString(directory.resolve("2.count.json"))).path("count").asInt())
+        Files.delete(file)
+        assertThrows(CountMissing::class.java) { give("req-3", 1236) }
+    }
+
+    @Test
     fun `never starts a count again from zero when the count file is gone after a give in the first hour`() {
         give("req-1", 1234)
         Files.delete(file)
