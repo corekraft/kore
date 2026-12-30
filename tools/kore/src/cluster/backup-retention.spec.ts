@@ -153,11 +153,19 @@ function snapshotOn(day: number): string {
   return `${SNAPSHOT_PREFIX}/2026-11-${dd}T02-00-00Z.snap.age`;
 }
 
+function snapshotSet(object: string): string[] {
+  return [object, `${object}${MANIFEST_SUFFIX}`];
+}
+
+function completeSnapshots(objects: readonly string[]): string[] {
+  return objects.flatMap((object) => snapshotSet(object));
+}
+
 test("the prune keeps the 14 newest snapshots and removes the older ones", () => {
   const snapshots = Array.from({ length: 16 }, (_, index) =>
     snapshotOn(index + 1),
   );
-  expect(prunableBackups(complete(snapshots), PROD_COPIES)).toEqual([
+  expect(prunableBackups(completeSnapshots(snapshots), PROD_COPIES)).toEqual([
     snapshotOn(1),
     snapshotOn(2),
   ]);
@@ -167,7 +175,7 @@ test("the nonprod count of 3 keeps the newest 3 OpenBao snapshots and selects th
   const snapshots = Array.from({ length: 16 }, (_, index) =>
     snapshotOn(index + 1),
   );
-  expect(prunableBackups(complete(snapshots), NONPROD_COPIES)).toEqual(
+  expect(prunableBackups(completeSnapshots(snapshots), NONPROD_COPIES)).toEqual(
     Array.from({ length: 13 }, (_, index) => snapshotOn(index + 1)),
   );
 });
@@ -178,8 +186,23 @@ test("the retention keeps the newest 14 OpenBao snapshots, and counts them apart
   );
   expect(
     prunableBackups(
-      [...complete(sixteenDays()), ...complete(snapshots)],
+      [...complete(sixteenDays()), ...completeSnapshots(snapshots)],
       PROD_COPIES,
     ),
   ).toEqual([backupOn(1), backupOn(2), snapshotOn(1), snapshotOn(2)]);
+});
+
+test("a snapshot with no manifest does not count toward the kept copies, and its reason names the manifest", () => {
+  const withManifest = completeSnapshots([
+    snapshotOn(1),
+    snapshotOn(2),
+    snapshotOn(3),
+  ]);
+  const bareObject = [snapshotOn(4)];
+  expect(prunableBackups([...withManifest, ...bareObject], 2)).toEqual([
+    snapshotOn(1),
+  ]);
+  expect(retentionReason(bareObject)).toBe(
+    `no full set of snapshot and manifest exists under ${SNAPSHOT_PREFIX}: nothing in that group was selected; a snapshot counts only as a full set, so check that the snapshot job uploads its manifest beside the snapshot, then rerun kore backup prune`,
+  );
 });

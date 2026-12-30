@@ -1,19 +1,38 @@
 import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 
-const BACKUP_NAME =
-  /^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.(?:sql|snap)\.age$/;
+const BACKUP_NAME = /^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.(sql|snap)\.age$/;
 
 const DAY_PARTITION = /\/date=\d{4}-\d{2}-\d{2}$/;
 
-interface DumpEntry {
+type BackupKind = "dump" | "snapshot";
+
+interface BackupEntry {
   key: string;
+  prefix: string;
+  kind: BackupKind;
   stamp: string;
   full: boolean;
 }
 
-function groupsOf(keys: readonly string[]): Map<string, DumpEntry[]> {
+function kindOf(extension: string): BackupKind {
+  return extension === "snap" ? "snapshot" : "dump";
+}
+
+function isFullSet(
+  kind: BackupKind,
+  key: string,
+  present: ReadonlySet<string>,
+): boolean {
+  const manifest = `${key}${MANIFEST_SUFFIX}`;
+  if (!present.has(manifest)) {
+    return false;
+  }
+  return kind === "snapshot" || present.has(`${manifest}${SIGNATURE_SUFFIX}`);
+}
+
+function groupsOf(keys: readonly string[]): Map<string, BackupEntry[]> {
   const present = new Set(keys);
-  const groups = new Map<string, DumpEntry[]>();
+  const groups = new Map<string, BackupEntry[]>();
   for (const key of keys) {
     const slash = key.lastIndexOf("/");
     const match = BACKUP_NAME.exec(key.slice(slash + 1));
@@ -21,15 +40,17 @@ function groupsOf(keys: readonly string[]): Map<string, DumpEntry[]> {
       continue;
     }
     const prefix = key.slice(0, slash).replace(DAY_PARTITION, "");
-    const group = groups.get(prefix) ?? [];
+    const kind = kindOf(match[2]!);
+    const groupKey = `${kind} ${prefix}`;
+    const group = groups.get(groupKey) ?? [];
     group.push({
       key,
+      prefix,
+      kind,
       stamp: match[1]!,
-      full:
-        present.has(`${key}${MANIFEST_SUFFIX}`) &&
-        present.has(`${key}${MANIFEST_SUFFIX}${SIGNATURE_SUFFIX}`),
+      full: isFullSet(kind, key, present),
     });
-    groups.set(prefix, group);
+    groups.set(groupKey, group);
   }
   return groups;
 }
@@ -61,14 +82,31 @@ export function prunableBackups(
   return selected.sort();
 }
 
+function missingSetClause(kind: BackupKind, prefixes: string[]): string {
+  const groups = prefixes.length === 1 ? "that group" : "those groups";
+  const under = prefixes.join(", ");
+  if (kind === "snapshot") {
+    return `no full set of snapshot and manifest exists under ${under}: nothing in ${groups} was selected; a snapshot counts only as a full set, so check that the snapshot job uploads its manifest beside the snapshot`;
+  }
+  return `no full set of dump, manifest and signature exists under ${under}: nothing in ${groups} was selected; a backup counts only as a full set, so check that the backup job signs and uploads its manifest and signature`;
+}
+
 export function retentionReason(keys: readonly string[]): string | undefined {
-  const missing = [...groupsOf(keys).entries()]
-    .filter(([, group]) => !group.some((entry) => entry.full))
-    .map(([prefix]) => prefix)
-    .sort();
+  const missing = [...groupsOf(keys).values()]
+    .filter((group) => !group.some((entry) => entry.full))
+    .map((group) => group[0]!);
   if (missing.length === 0) {
     return undefined;
   }
-  const groups = missing.length === 1 ? "that group" : "those groups";
-  return `no full set of dump, manifest and signature exists under ${missing.join(", ")}: nothing in ${groups} was selected; a backup counts only as a full set, so check that the backup job signs and uploads its manifest and signature, then rerun kore backup prune`;
+  const clauses: string[] = [];
+  for (const kind of ["dump", "snapshot"] as const) {
+    const prefixes = missing
+      .filter((entry) => entry.kind === kind)
+      .map((entry) => entry.prefix)
+      .sort();
+    if (prefixes.length > 0) {
+      clauses.push(missingSetClause(kind, prefixes));
+    }
+  }
+  return `${clauses.join("; ")}, then rerun kore backup prune`;
 }
