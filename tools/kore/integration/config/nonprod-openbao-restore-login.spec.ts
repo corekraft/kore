@@ -10,17 +10,38 @@ import {
 } from "../../src/config/index.js";
 
 const flag = "openbao-restore-login";
-const restoreLayer = "infra/environments/nonprod/values/openbao-restore-login.yaml";
+const restoreLayer =
+  "infra/environments/nonprod/values/openbao-restore-login.yaml";
 const mount = "kore-backup-restore";
 const roleName = "kore-backup-openbao-restore";
 const serviceAccount = "kore-backup-openbao-restore";
 const namespace = "kore-backup";
+const sealMountPath = "/openbao/seal";
+const sealHostPath = "/run/kore/openbao";
 
-type RaftValues = { server: { ha: { raft: { config: string } } } };
+type Volume = { name: string; hostPath?: { path: string; type: string } };
+type VolumeMount = { name: string; mountPath: string; readOnly?: boolean };
+type RaftValues = {
+  server: {
+    ha: { raft: { config: string } };
+    volumes?: Volume[];
+    volumeMounts?: VolumeMount[];
+  };
+};
 
-async function readConfig(repository: Repository, path: string): Promise<string> {
+async function readValues(
+  repository: Repository,
+  path: string,
+): Promise<RaftValues> {
   const text = await readFile(join(repository.root, path), "utf8");
-  return (JSON.parse(text) as RaftValues).server.ha.raft.config;
+  return JSON.parse(text) as RaftValues;
+}
+
+async function readConfig(
+  repository: Repository,
+  path: string,
+): Promise<string> {
+  return (await readValues(repository, path)).server.ha.raft.config;
 }
 
 function policyPaths(config: string): string[] {
@@ -67,7 +88,10 @@ test("declares the restore mount in the restore layer alone, and in no other val
     .filter((file) => file.endsWith(".yaml"))
     .filter((file) => !file.endsWith("openbao-restore-login.yaml"));
   for (const file of declaring) {
-    const text = await readFile(join(repository.root, "infra/environments", file), "utf8");
+    const text = await readFile(
+      join(repository.root, "infra/environments", file),
+      "utf8",
+    );
     assert.doesNotMatch(
       text,
       new RegExp(mount),
@@ -84,7 +108,10 @@ test("keeps the restore value off in every environment overlay", async () => {
     .filter((entry) => entry.isDirectory() && entry.name !== "common")
     .map((entry) => entry.name)
     .sort();
-  assert.ok(names.includes("nonprod"), "infra/environments must hold the nonprod overlay");
+  assert.ok(
+    names.includes("nonprod"),
+    "infra/environments must hold the nonprod overlay",
+  );
   for (const name of names) {
     const loaded = await loadRepository(name);
     assert.notEqual(
@@ -96,7 +123,10 @@ test("keeps the restore value off in every environment overlay", async () => {
 });
 
 test("the restore layer has its own mount, not kubernetes, and the restore role names that mount", async () => {
-  const config = await readConfig(await loadRepository("nonprod"), restoreLayer);
+  const config = await readConfig(
+    await loadRepository("nonprod"),
+    restoreLayer,
+  );
   assert.match(config, new RegExp(`path = "sys/auth/${mount}"`));
   assert.match(config, new RegExp(`path = "auth/${mount}/role/${roleName}"`));
   assert.doesNotMatch(config, /sys\/auth\/kubernetes/);
@@ -104,7 +134,10 @@ test("the restore layer has its own mount, not kubernetes, and the restore role 
 });
 
 test("the restore role binds the one ServiceAccount in its namespace, with a 900-second token and no default policy", async () => {
-  const config = await readConfig(await loadRepository("nonprod"), restoreLayer);
+  const config = await readConfig(
+    await loadRepository("nonprod"),
+    restoreLayer,
+  );
   assert.match(
     config,
     new RegExp(`bound_service_account_names = \\["${serviceAccount}"\\]`),
@@ -119,14 +152,51 @@ test("the restore role binds the one ServiceAccount in its namespace, with a 900
 });
 
 test("the restore policy grants update on the snapshot restore path only, and never the force path", async () => {
-  const config = await readConfig(await loadRepository("nonprod"), restoreLayer);
+  const config = await readConfig(
+    await loadRepository("nonprod"),
+    restoreLayer,
+  );
   assert.deepEqual(policyPaths(config), ["sys/storage/raft/snapshot"]);
   assert.match(config, /capabilities = \[\\"update\\"\]/);
   assert.doesNotMatch(config, /snapshot-force/);
 });
 
 test("the restore layer declares no audit device in self-initialization and no token reviewer", async () => {
-  const config = await readConfig(await loadRepository("nonprod"), restoreLayer);
+  const config = await readConfig(
+    await loadRepository("nonprod"),
+    restoreLayer,
+  );
   assert.doesNotMatch(config, /initialize "audit"/);
   assert.doesNotMatch(config, /token_reviewer_jwt|disable_local_ca_jwt/);
+});
+
+test("mounts the static seal key read-only at the path the restore layer reads it, from the memory-only seal host path", async () => {
+  const repository = await loadRepository("nonprod");
+  const values = await readValues(repository, restoreLayer);
+  assert.match(
+    values.server.ha.raft.config,
+    /file:\/\/\/openbao\/seal\/static-seal\.key/,
+  );
+  const mounts = (values.server.volumeMounts ?? []).filter(
+    (volumeMount) => volumeMount.mountPath === sealMountPath,
+  );
+  assert.equal(
+    mounts.length,
+    1,
+    `${restoreLayer} must mount the seal at ${sealMountPath} once under server.volumeMounts. The restore layer reads file:///openbao/seal/static-seal.key from it.`,
+  );
+  const [sealMount] = mounts;
+  assert.equal(
+    sealMount?.readOnly,
+    true,
+    `The ${sealMountPath} mount must be read-only.`,
+  );
+  const volume = (values.server.volumes ?? []).find(
+    (candidate) => candidate.name === sealMount?.name,
+  );
+  assert.ok(
+    volume,
+    `No volume named ${sealMount?.name} in ${restoreLayer}. Add it under server.volumes, next to the ${sealMountPath} mount.`,
+  );
+  assert.deepEqual(volume.hostPath, { path: sealHostPath, type: "Directory" });
 });

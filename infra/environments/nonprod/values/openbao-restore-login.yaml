@@ -1,9 +1,27 @@
 {
-  "server": {
-    "ha": {
-      "raft": {
-        "config": "ui = false\ndisable_mlock = true\n\ncluster_name = \"kore-nonprod\"\n\nlistener \"tcp\" {\n  tls_disable = 1\n  address = \"[::]:8200\"\n  cluster_address = \"[::]:8201\"\n}\n\nstorage \"raft\" {\n  path = \"/openbao/data\"\n}\n\nservice_registration \"kubernetes\" {}\n\nseal \"static\" {\n  current_key_id = \"kore-memory-static-seal-1\"\n  current_key = \"file:///openbao/seal/static-seal.key\"\n}\n\naudit \"file\" \"file\" {\n  options {\n    file_path = \"/openbao/audit/audit.log\"\n  }\n}\n\ninitialize \"restore-auth\" {\n  request \"enable-restore-auth\" {\n    operation = \"update\"\n    path = \"sys/auth/kore-backup-restore\"\n    data = {\n      type = \"kubernetes\"\n    }\n  }\n}\n\ninitialize \"restore-config\" {\n  request \"configure-restore-auth\" {\n    operation = \"update\"\n    path = \"auth/kore-backup-restore/config\"\n    data = {\n      kubernetes_host = \"https://kubernetes.default.svc\"\n    }\n  }\n}\n\ninitialize \"restore-policy\" {\n  request \"write-restore-policy\" {\n    operation = \"update\"\n    path = \"sys/policies/acl/kore-backup-openbao-restore\"\n    data = {\n      policy = \"path \\\"sys/storage/raft/snapshot\\\" {\\n  capabilities = [\\\"update\\\"]\\n}\\n\"\n      ttl = \"8h\"\n    }\n  }\n}\n\ninitialize \"restore-role\" {\n  request \"write-restore-role\" {\n    operation = \"update\"\n    path = \"auth/kore-backup-restore/role/kore-backup-openbao-restore\"\n    data = {\n      bound_service_account_names = [\"kore-backup-openbao-restore\"]\n      bound_service_account_namespaces = [\"kore-backup\"]\n      audience = \"openbao-restore\"\n      token_policies = [\"kore-backup-openbao-restore\"]\n      token_ttl = 900\n      token_max_ttl = 900\n      token_no_default_policy = true\n    }\n  }\n}\n"
-      }
+  "server":
+    {
+      "volumes":
+        [
+          {
+            "name": "seal-memory",
+            "hostPath": { "path": "/run/kore/openbao", "type": "Directory" }
+          }
+        ],
+      "volumeMounts":
+        [
+          {
+            "name": "seal-memory",
+            "mountPath": "/openbao/seal",
+            "readOnly": true
+          }
+        ],
+      "ha":
+        {
+          "raft":
+            {
+              "config": "ui = false\ndisable_mlock = true\n\ncluster_name = \"kore-nonprod\"\n\nlistener \"tcp\" {\n  tls_disable = 1\n  address = \"[::]:8200\"\n  cluster_address = \"[::]:8201\"\n}\n\nstorage \"raft\" {\n  path = \"/openbao/data\"\n}\n\nservice_registration \"kubernetes\" {}\n\nseal \"static\" {\n  current_key_id = \"kore-memory-static-seal-1\"\n  current_key = \"file:///openbao/seal/static-seal.key\"\n}\n\naudit \"file\" \"file\" {\n  options {\n    file_path = \"/openbao/audit/audit.log\"\n  }\n}\n\ninitialize \"restore-auth\" {\n  request \"enable-restore-auth\" {\n    operation = \"update\"\n    path = \"sys/auth/kore-backup-restore\"\n    data = {\n      type = \"kubernetes\"\n    }\n  }\n}\n\ninitialize \"restore-config\" {\n  request \"configure-restore-auth\" {\n    operation = \"update\"\n    path = \"auth/kore-backup-restore/config\"\n    data = {\n      kubernetes_host = \"https://kubernetes.default.svc\"\n    }\n  }\n}\n\ninitialize \"restore-policy\" {\n  request \"write-restore-policy\" {\n    operation = \"update\"\n    path = \"sys/policies/acl/kore-backup-openbao-restore\"\n    data = {\n      policy = \"path \\\"sys/storage/raft/snapshot\\\" {\\n  capabilities = [\\\"update\\\"]\\n}\\n\"\n      ttl = \"8h\"\n    }\n  }\n}\n\ninitialize \"restore-role\" {\n  request \"write-restore-role\" {\n    operation = \"update\"\n    path = \"auth/kore-backup-restore/role/kore-backup-openbao-restore\"\n    data = {\n      bound_service_account_names = [\"kore-backup-openbao-restore\"]\n      bound_service_account_namespaces = [\"kore-backup\"]\n      audience = \"openbao-restore\"\n      token_policies = [\"kore-backup-openbao-restore\"]\n      token_ttl = 900\n      token_max_ttl = 900\n      token_no_default_policy = true\n    }\n  }\n}\n"
+            }
+        }
     }
-  }
 }
