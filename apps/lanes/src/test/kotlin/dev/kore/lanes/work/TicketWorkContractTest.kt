@@ -22,11 +22,13 @@ class TicketWorkContractTest {
     @Test
     fun `gives to the route of the contract with POST and the Idempotency-Key header it names`() {
         val request = client.giveRequest(caller, "sbx-1", "req-1", 42, sha)
-        val names = giveOperation.path("parameters").map { it.path("name").asString() + "@" + it.path("in").asString() }
+        val parameters = giveOperation.path("parameters").toList()
+        assertThat(parameters).hasSize(2)
+        val names = parameters.map { it.path("name").asString() + "@" + it.path("in").asString() }
 
         assertThat(giveOperation.isObject).isTrue()
         assertThat(request.method()).isEqualTo("POST")
-        assertThat(names).contains("Idempotency-Key@header")
+        assertThat(names).containsExactlyInAnyOrder("id@path", "Idempotency-Key@header")
     }
 
     @Test
