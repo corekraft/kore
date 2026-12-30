@@ -49,6 +49,12 @@
 {{- if and (or $grantsBase $grantsClientId) (not $grantsRealmCaConfigMap) }}
 {{- fail "Grants is on, because grants.baseUrl or grants.clientId is set, and grants.realmCaConfigMap is empty. Set grants.realmCaConfigMap to the name of the ConfigMap that holds the PEM file of the certificate authority of the realm of Grants, in the values file of kore-agent-runtime, or clear grants.baseUrl and grants.clientId to turn Grants off." }}
 {{- end }}
+{{- if and $grantsCaConfigMap (not $grantsCaKey) }}
+{{- fail "grants.caConfigMap is set, and grants.caKey is empty. Set grants.caKey to the key of the ConfigMap that holds the PEM file of the certificate authority of Grants, for example ca.pem, in the values file of kore-agent-runtime. The pod mounts the file under that key." }}
+{{- end }}
+{{- if and $grantsRealmCaConfigMap (not $grantsRealmCaKey) }}
+{{- fail "grants.realmCaConfigMap is set, and grants.realmCaKey is empty. Set grants.realmCaKey to the key of the ConfigMap that holds the PEM file of the certificate authority of the realm of Grants, for example realm-ca.pem, in the values file of kore-agent-runtime. The pod mounts the file under that key." }}
+{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:

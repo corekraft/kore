@@ -248,6 +248,30 @@ test("refuses a Grants client id with no realm CA ConfigMap name, and names gran
   ).rejects.toThrow("grants.realmCaConfigMap");
 });
 
+test("refuses a Grants CA ConfigMap name with no CA key, and names grants.caKey", async () => {
+  await expect(
+    chartRender(
+      ...setStrings(
+        "grants.caConfigMap=made-up-grants-ca",
+        "grants.realmCaConfigMap=made-up-realm-ca",
+        "grants.realmCaKey=realm-ca.pem",
+      ),
+    ),
+  ).rejects.toThrow("grants.caKey");
+});
+
+test("refuses a Grants realm CA ConfigMap name with no realm CA key, and names grants.realmCaKey", async () => {
+  await expect(
+    chartRender(
+      ...setStrings(
+        "grants.caConfigMap=made-up-grants-ca",
+        "grants.caKey=ca.pem",
+        "grants.realmCaConfigMap=made-up-realm-ca",
+      ),
+    ),
+  ).rejects.toThrow("grants.realmCaKey");
+});
+
 test("refuses a Grants egress rule with a namespace and a port but no pod label, and names grants.grantsEgress", async () => {
   await expect(
     chartRender(
