@@ -11,6 +11,10 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -333,6 +337,35 @@ class ConsentLedgerTest {
         Files.writeString(blocked, "made-up text")
 
         assertThrows(ConsentStopUnreadable::class.java) { ledger(blocked).requireRunning() }
+    }
+
+    @Test
+    fun `a stop waits for a give in progress, and the next give sees the stop`() {
+        val ledger = ledger()
+        val pool = Executors.newFixedThreadPool(2)
+        val inHook = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        try {
+            val give = pool.submit<WorkStatus> {
+                ledger.give("req-1", CLIENT, 1234, SHA) { hook ->
+                    hook()
+                    inHook.countDown()
+                    release.await(5, TimeUnit.SECONDS)
+                    answered(1234)
+                }
+            }
+            assertTrue(inHook.await(5, TimeUnit.SECONDS), "The give did not reach its before-start hook.")
+            val stop = pool.submit { ledger.stop() }
+
+            assertThrows(TimeoutException::class.java) { stop.get(200, TimeUnit.MILLISECONDS) }
+            release.countDown()
+            assertEquals(WorkState.WORKING, give.get(5, TimeUnit.SECONDS).state)
+            stop.get(5, TimeUnit.SECONDS)
+            assertThrows(ConsentStopped::class.java) { give("req-2", 1235) }
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
     }
 
     @Test

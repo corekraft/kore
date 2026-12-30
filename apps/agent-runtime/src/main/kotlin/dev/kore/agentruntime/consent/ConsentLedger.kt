@@ -32,17 +32,19 @@ class ConsentLedger(
     private val most = minOf(consent.maxTickets, Consent.MOST_TICKETS)
 
     fun stop() {
-        if (!stopFileExists()) {
-            durably(stopFile, mapper.writeValueAsBytes(mapOf("number" to consent.number, "stoppedAt" to clock.instant().toString())))
-        }
-        synchronized(countLock) {
-            val before =
-                try {
-                    if (Files.exists(file)) read() else Count(0, emptyMap(), emptyList())
-                } catch (unreadable: CountUnreadable) {
-                    throw StopWrittenCountUnreadable(consent.number)
-                }
-            if (!before.stopped) write(before.copy(stopped = true))
+        synchronized(giveLock) {
+            if (!stopFileExists()) {
+                durably(stopFile, mapper.writeValueAsBytes(mapOf("number" to consent.number, "stoppedAt" to clock.instant().toString())))
+            }
+            synchronized(countLock) {
+                val before =
+                    try {
+                        if (Files.exists(file)) read() else Count(0, emptyMap(), emptyList())
+                    } catch (unreadable: CountUnreadable) {
+                        throw StopWrittenCountUnreadable(consent.number)
+                    }
+                if (!before.stopped) write(before.copy(stopped = true))
+            }
         }
     }
 
