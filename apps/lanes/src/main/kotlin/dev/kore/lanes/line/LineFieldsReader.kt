@@ -15,6 +15,8 @@ data class LineSubIssue(
     val title: String,
     val link: String,
     val state: IssueState,
+    val blockedBy: Int = 0,
+    val totalBlockedBy: Int = 0,
 )
 
 private data class OpenPullRequest(
@@ -54,6 +56,7 @@ class LineFieldsReader(
 ) {
     private var attemptedAt: Instant? = null
     private var lastSnapshot: LineFieldsSnapshot? = null
+    private val blockedBy = BlockedByReader(rest, log)
 
     @Synchronized
     fun fieldsFor(product: String, allRequests: List<SourceRequest>): SourceFields {
@@ -114,6 +117,8 @@ class LineFieldsReader(
                             title = textField(item, "title", path),
                             link = textField(item, "html_url", path),
                             state = if (textField(item, "state", path) == "open") IssueState.OPEN else IssueState.CLOSED,
+                            blockedBy = nestedIntField(item, "issue_dependencies_summary", "blocked_by", path),
+                            totalBlockedBy = nestedIntField(item, "issue_dependencies_summary", "total_blocked_by", path),
                         )
                     },
                 )
@@ -233,12 +238,18 @@ class LineFieldsReader(
                 }
             }
         }
+        val blockersByProduct =
+            blockedBy.read(
+                at = readAt,
+                subIssuesByProduct = fieldsByProduct.mapValues { (_, fields) -> fields.openSubIssues.values.toList() },
+            )
         return LineFieldsSnapshot(
             readAt = readAt,
             fieldsByProduct =
-                fieldsByProduct.mapValues { (_, fields) ->
+                fieldsByProduct.mapValues { (product, fields) ->
                     SourceFields(
                         currentWork = fields.currentWork.values.map { SourceItem(it.title, it.link) },
+                        blockers = blockersByProduct[product],
                         asks = fields.asks,
                         pullRequests = fields.pullRequests,
                         fieldsReadAt = readAt,
@@ -253,6 +264,16 @@ class LineFieldsReader(
     private fun intField(item: JsonNode, field: String, path: String): Int {
         val value = item.get(field)
         if (value == null || !value.isIntegralNumber || !value.canConvertToInt()) throw IncompleteAnswer(field, path)
+        return value.asInt()
+    }
+
+    private fun nestedIntField(item: JsonNode, objectField: String, field: String, path: String): Int {
+        val parent = item.get(objectField)
+        if (parent == null || !parent.isObject) throw IncompleteAnswer("$objectField.$field", path)
+        val value = parent.get(field)
+        if (value == null || !value.isIntegralNumber || !value.canConvertToInt()) {
+            throw IncompleteAnswer("$objectField.$field", path)
+        }
         return value.asInt()
     }
 
