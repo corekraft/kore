@@ -448,8 +448,8 @@ class WorkerIdentityTest {
                 "grants.worker-identity.enabled=true",
                 "grants.worker-identity.issuing-clients=agent-7,agent-9",
                 "grants.worker-identity.sandbox-reading-clients=agent-9,sandbox-reader",
-                "grants.worker-identity.caller-tokens.issuer=$REALM_ISSUER",
-                "grants.worker-identity.caller-tokens.jwk-set-uri=$REALM_KEYS",
+                "grants.caller-tokens.issuer=$REALM_ISSUER",
+                "grants.caller-tokens.jwk-set-uri=$REALM_KEYS",
             )
             .run { context ->
                 val failure = checkNotNull(context.startupFailure) { "grants started with agent-9 on both lists" }
@@ -473,8 +473,8 @@ class WorkerIdentityTest {
                 "grants.worker-identity.enabled=true",
                 "grants.worker-identity.issuing-clients=agent-7",
                 "grants.worker-identity.sandbox-reading-clients=sandbox-reader",
-                "grants.worker-identity.caller-tokens.issuer=$REALM_ISSUER",
-                "grants.worker-identity.caller-tokens.jwk-set-uri=$REALM_KEYS",
+                "grants.caller-tokens.issuer=$REALM_ISSUER",
+                "grants.caller-tokens.jwk-set-uri=$REALM_KEYS",
             )
             .run { context ->
                 assertNull(context.startupFailure, "grants did not start with a reading client that is not issuing")
