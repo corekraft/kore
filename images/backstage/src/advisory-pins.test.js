@@ -12,9 +12,9 @@ const PINNED = [
   },
   {
     name: "minimatch",
-    fixed: "11.0.10",
+    fixed: "11.0.25",
     advisory:
-      "GHSA-3924-r96c-gp9w, GHSA-c859-jr93-m5j4, GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75",
+      "GHSA-3924-r96c-gp9w, GHSA-c859-jr93-m5j4, GHSA-cf2h-pxjq-68xw, GHSA-hqmv-qgp3-jx75, GHSA-p9q2-3w37-w9wr",
   },
   {
     name: "node-forge",
