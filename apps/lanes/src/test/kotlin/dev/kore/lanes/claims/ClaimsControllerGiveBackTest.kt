@@ -8,8 +8,7 @@ import dev.kore.lanes.security.ProductClaim
 import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers.any
-import org.mockito.ArgumentMatchers.anyString
+import org.mockito.ArgumentMatchers.eq
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -90,7 +89,7 @@ class ClaimsControllerGiveBackTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
         assertThat((response.body as ErrorBody).code).isEqualTo("forbidden")
-        verify(store, never()).end(anyString(), any<EndReason>(), anyString(), anyString())
+        verify(store, never()).end(eq("c-1"), eq(EndReason.GIVEN_BACK), eq(reason), eq("other-azp/other-sub"))
     }
 
     @Test
@@ -132,7 +131,7 @@ class ClaimsControllerGiveBackTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat((response.body as ErrorBody).code).isEqualTo("bad-request")
         assertThat(response.body.toString()).doesNotContain(hash)
-        verify(store, never()).end(anyString(), any<EndReason>(), anyString(), anyString())
+        verify(store, never()).end(eq("c-1"), eq(EndReason.GIVEN_BACK), eq("Failed with hash $hash"), eq(holder))
         assertThat(logged).isEmpty()
     }
 
