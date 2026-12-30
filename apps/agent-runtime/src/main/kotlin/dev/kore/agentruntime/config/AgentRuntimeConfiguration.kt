@@ -24,7 +24,13 @@ import dev.kore.agentruntime.flags.RESUME_WAITS
 import dev.kore.agentruntime.flags.START_WAITS
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
+import dev.kore.agentruntime.identity.GrantsSignIn
+import dev.kore.agentruntime.identity.GrantsWorkerIdentityPort
+import dev.kore.agentruntime.identity.HttpGrantsTransport
+import dev.kore.agentruntime.identity.NO_GRANTS_SIGN_IN
+import dev.kore.agentruntime.identity.ServiceAccountGrantsSignIn
 import dev.kore.agentruntime.identity.WorkerIdentityPort
+import dev.kore.agentruntime.identity.grantsHttpClient
 import dev.kore.agentruntime.result.GitHubHosts
 import dev.kore.agentruntime.result.HttpGitHubTransport
 import dev.kore.agentruntime.sandbox.ArchivePort
@@ -277,6 +283,39 @@ class AgentRuntimeConfiguration {
         }
         val ledger = ConsentLedger(Path.of(settings.substrate.records, "consent"), consent, clock)
         return ConsentWork(consent, ledger)
+    }
+
+    @Bean
+    fun grantsSignIn(settings: AgentRuntimeSettings): GrantsSignIn? {
+        val grants = settings.grants
+        if (grants.clientId.isBlank()) return null
+        check(grants.realmTokenUrl.isNotBlank()) {
+            "agent-runtime.grants.client-id has a value, so agent-runtime.grants.realm-token-url must be set. " +
+                "Set it to the token endpoint of the realm, such as https://<host>/realms/platform/protocol/openid-connect/token."
+        }
+        check(grants.realmTokenUrl.startsWith("https://")) {
+            "agent-runtime.grants.realm-token-url is ${grants.realmTokenUrl}. Set it to an https address of the realm, " +
+                "because each call carries a client assertion."
+        }
+        return ServiceAccountGrantsSignIn(
+            realmTokenUrl = grants.realmTokenUrl,
+            clientId = grants.clientId,
+            tokenFile = grants.tokenFile,
+            scope = grants.scope.ifBlank { null },
+            client = grantsHttpClient(grants.caFile),
+            clock = Clock.systemUTC(),
+        )
+    }
+
+    @Bean
+    fun grantsWorkerIdentity(
+        settings: AgentRuntimeSettings,
+        signIns: ObjectProvider<GrantsSignIn>,
+    ): WorkerIdentityPort? {
+        val grants = settings.grants
+        if (grants.baseUrl.isBlank()) return null
+        val signIn = signIns.getIfAvailable() ?: NO_GRANTS_SIGN_IN
+        return GrantsWorkerIdentityPort(HttpGrantsTransport(grants.baseUrl, grantsHttpClient(grants.caFile)), signIn)
     }
 
     @Bean
