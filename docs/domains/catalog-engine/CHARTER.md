@@ -377,7 +377,7 @@ these blocks this draft; each is left as drafted.
   safety pattern. Both ADRs are dated after it and name none. Drafted: no
   declaration here, and the capability entries give the reason. [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573) may ask
   for one.
-- **[Print the failing pod logs before a failed platform release rolls back](https://github.com/corekraft/kore/issues/1701) and the map's Items entry.** [Print the failing pod logs before a failed platform release rolls back](https://github.com/corekraft/kore/issues/1701) carries `product-catalog-engine`.
+- **[Print the failing pod logs before a failed platform release rolls back](https://github.com/corekraft/kore/issues/1701) and the map's Items entry.** The issue carries `product-catalog-engine`.
   Its diagnosis is [Fail-fast readiness diagnosis](decisions/0035-fail-fast-readiness-diagnosis.md)'s, and the rollback path it touches is Platform
   releases'. The label stays. The map's Items entry for this domain is "none", so
   the map's owner should reconcile it.
