@@ -33,7 +33,7 @@ object TranscriptFilter {
     private val singleQuotedOpener =
         Regex("""(?i)$SECRET_WORD\w*\\?[\x22\x27]?(?:\s*+[:=]\s*+|\s+)(\\?)\x27""")
 
-    private val apostropheForms: List<String> = listOf("''", "'\\''")
+    internal val apostropheForms: List<String> = listOf("''", "'\\''")
 
     private val afterQuoted: List<Regex> = listOf(
         """(?i)$SECRET_WORD\w*\\?[\x22\x27]?\s*+[:=]\s*+(?!\\[\x22\x27])([^\s\x22\x27,]+)""",

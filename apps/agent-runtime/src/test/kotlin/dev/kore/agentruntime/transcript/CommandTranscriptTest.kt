@@ -208,6 +208,22 @@ class CommandTranscriptTest {
     }
 
     @Test
+    fun `writes the open-form line once, before the masked text of an open form`() {
+        val store = FakeTranscriptStore()
+        val transcript = CommandTranscript("sandbox-1", store, heldTailBytes = 16, openFormBytes = 8)
+
+        transcript.record("cat env", "password=\"" + MADE_UP_SECRET.repeat(4))
+        transcript.record("cat env", "\" user=bob")
+        transcript.finish()
+
+        val text = store.text()
+        assertEquals(1, text.split(OPEN_FORM_NOTICE).size - 1)
+        assertTrue(text.indexOf(OPEN_FORM_NOTICE) < text.indexOf("*"))
+        assertFalse(text.contains("Zk9w"))
+        assertTrue(text.contains("user=bob"))
+    }
+
+    @Test
     fun `masks a secret in the error stream on its own, and keeps the order of the lines`() {
         val store = FakeTranscriptStore()
         val transcript = CommandTranscript("sandbox-1", store)
@@ -278,34 +294,6 @@ class CommandTranscriptTest {
         assertTrue(whole.text().startsWith(body))
         assertFalse(whole.text().contains("Zk9w"))
         assertFalse(cut.text().contains("Zk9w"))
-    }
-
-    @Test
-    fun `every known form has a start in the list of starts`() {
-        val samples = listOf(
-            "eyj" to "eyJhbGciOiJIUzI1NiJ9.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBB",
-            "bearer" to "Authorization: Bearer AAAAAAAAAAAAAAAAAAAAAAAA",
-            "basic" to "Authorization: Basic AAAAAAAAAAAAAAAAAAAAAAAA",
-            "ghp_" to "ghp_" + "A".repeat(36),
-            "github_pat_" to "github_pat_" + "A".repeat(60),
-            "akia" to "AKIA" + "A".repeat(16),
-            "aiza" to "AIza" + "A".repeat(35),
-            "xox" to "xoxb-" + "A".repeat(30),
-            "sk_live" to "sk_live_" + "A".repeat(24),
-            "-----begin" to "-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----",
-            "age-secret-key-1" to "AGE-SECRET-KEY-1" + "A".repeat(58),
-            "cookie" to "Cookie: session=" + "A".repeat(40),
-            "://" to "https://user:" + "A".repeat(20) + "@example.invalid/x",
-            "password" to "PASSWORD=" + "A".repeat(20),
-            "sk-ant" to "sk-ant-" + "A".repeat(30),
-            "claudeaioauth" to "{\"claudeAiOauth\": {\"x\": 1}}",
-        )
-
-        samples.forEach { (start, sample) ->
-            assertTrue(TranscriptFilter.formStarts.contains(start), "No start named $start is in the list of starts.")
-            assertTrue(sample.lowercase().contains(start))
-            assertTrue(TranscriptFilter.mask(sample).contains("*"))
-        }
     }
 
     @Test

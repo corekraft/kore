@@ -11,19 +11,29 @@ const val HELD_TAIL_BYTES: Int = 8 * 1024
 
 const val OPEN_FORM_BYTES: Int = 64 * 1024
 
-private const val OPENER_BYTES: Int = 256
+const val OPEN_FORM_NOTICE: String = "output masked from here: a secret form is open\n"
 
-private const val CARRY_BYTES: Int = 1024
-
-private val NOTICE_BYTES: ByteArray = TRUNCATION_NOTICE.toByteArray(Charsets.UTF_8)
-
-private val SEPARATOR: ByteArray = "\n".toByteArray(Charsets.UTF_8)
+private const val KEY_TAIL_BYTES: Int = 64
 
 private const val CONTINUATION_MASK = 0xC0
 
 private const val CONTINUATION_BITS = 0x80
 
 private val STAR: Byte = '*'.code.toByte()
+
+private val BACKSLASH: Byte = '\\'.code.toByte()
+
+private val DOUBLE_QUOTE: Byte = '"'.code.toByte()
+
+private val SINGLE_QUOTE: Byte = '\''.code.toByte()
+
+private val NOTICE_BYTES: ByteArray = TRUNCATION_NOTICE.toByteArray(Charsets.UTF_8)
+
+private val OPEN_NOTICE_BYTES: ByteArray = OPEN_FORM_NOTICE.toByteArray(Charsets.UTF_8)
+
+private val SEPARATOR: ByteArray = "\n".toByteArray(Charsets.UTF_8)
+
+private val KEY_END = Regex("""-----END [A-Z ]*PRIVATE KEY-----""")
 
 fun interface TranscriptStore {
     fun write(sandbox: String, content: ByteArray)
@@ -34,52 +44,143 @@ class ArchiveNotConfirmed(sandbox: String) : RuntimeException(
         "is not confirmed: record another command, which writes the transcript again, then confirm the archive.",
 )
 
-private class HeldOutput {
+private class Scan(val decided: Int, val closedAt: Int)
+
+private sealed class OpenForm {
+    abstract fun scan(input: ByteArray): Scan
+}
+
+private class KeyForm : OpenForm() {
+    override fun scan(input: ByteArray): Scan {
+        val end = KEY_END.find(input.toString(Charsets.ISO_8859_1))?.let { it.range.last + 1 }
+        if (end != null) return Scan(end, end)
+        return Scan(maxOf(0, input.size - KEY_TAIL_BYTES), -1)
+    }
+}
+
+private class OtherForm : OpenForm() {
+    override fun scan(input: ByteArray): Scan = Scan(input.size, -1)
+}
+
+private class QuoteForm(private val quote: Byte, private val escaped: Boolean) : OpenForm() {
+    private val quoteChar = quote.toInt().toChar()
+    private val forms: List<ByteArray> = if (quote == DOUBLE_QUOTE) {
+        emptyList()
+    } else {
+        TranscriptFilter.apostropheForms.map { form ->
+            (if (escaped) layer(form) else form).toByteArray(Charsets.ISO_8859_1)
+        }
+    }
+    private var backslashes = 0
+
+    override fun scan(input: ByteArray): Scan {
+        var index = 0
+        var run = backslashes
+        while (index < input.size) {
+            val complete = forms.firstOrNull { input.agreedLength(index, it) == it.size }
+            if (complete != null) {
+                index += complete.size
+                run = 0
+                continue
+            }
+            if (forms.any { input.agreedLength(index, it) >= 0 }) break
+            if (input[index] == quote && closes(run)) {
+                if (index + 1 == input.size) break
+                return Scan(index + 1, index + 1)
+            }
+            run = if (input[index] == BACKSLASH) run + 1 else 0
+            index++
+        }
+        backslashes = run
+        return Scan(index, -1)
+    }
+
+    private fun closes(run: Int): Boolean = if (escaped) run == 1 else run % 2 == 0
+
+    private fun layer(form: String): String = form.map { character ->
+        if (character == quoteChar || character == '\\') "\\$character" else character.toString()
+    }.joinToString("")
+}
+
+private fun ByteArray.agreedLength(index: Int, form: ByteArray): Int {
+    val available = minOf(form.size, size - index)
+    for (offset in 0 until available) {
+        if (this[index + offset] != form[offset]) return -1
+    }
+    return available
+}
+
+private class HeldOutput(private val heldTailBytes: Int, private val openFormBytes: Int) {
     var base = 0L
     var raw = ByteArray(0)
     var emitted = 0L
-    private var opener: ByteArray? = null
-    private var carry = ByteArray(0)
+    private var form: OpenForm? = null
+    private var undecided = 0
+    private var noticeDue = false
+    private var noticeWritten = false
 
     val end: Long get() = base + raw.size
 
     fun append(bytes: ByteArray) {
-        raw += bytes
-    }
-
-    fun commitIfLong() {
-        if (opener != null) return
-        val at = openFormStart(asciiLower(raw)) ?: return
-        if (raw.size - at <= OPEN_FORM_BYTES) return
-        opener = raw.copyOfRange(at, minOf(at + OPENER_BYTES, raw.size))
-        carry = raw.copyOfRange(maxOf(at, raw.size - CARRY_BYTES), raw.size)
-    }
-
-    fun absorb(bytes: ByteArray): Pair<ByteArray, ByteArray> {
-        val head = opener ?: return ByteArray(0) to bytes
-        val context = head + carry + bytes
-        val masked = TranscriptFilter.mask(context)
-        val chunkStart = head.size + carry.size
-        if (masked.last() == STAR) {
-            val joined = carry + bytes
-            carry = joined.copyOfRange(maxOf(0, joined.size - CARRY_BYTES), joined.size)
-            return masked.copyOfRange(chunkStart, masked.size) to ByteArray(0)
+        val open = form
+        if (open == null) {
+            raw += bytes
+            return
         }
-        opener = null
-        carry = ByteArray(0)
-        val close = masked.indexOfLast { it == STAR } + 1
-        if (close <= chunkStart) return ByteArray(0) to bytes
-        return masked.copyOfRange(chunkStart, close) to bytes.copyOfRange(close - chunkStart, bytes.size)
+        val start = raw.size - undecided
+        val input = raw.copyOfRange(start, raw.size) + bytes
+        raw = raw.copyOfRange(0, start)
+        val scan = open.scan(input)
+        raw += ByteArray(scan.decided) { STAR }
+        if (scan.closedAt < 0) {
+            raw += input.copyOfRange(scan.decided, input.size)
+            undecided = input.size - scan.decided
+            return
+        }
+        form = null
+        undecided = 0
+        raw += input.copyOfRange(scan.closedAt, input.size)
+    }
+
+    fun openIfLong() {
+        if (form != null) return
+        val masked = TranscriptFilter.mask(raw)
+        var start = raw.size
+        while (start > 0 && masked[start - 1] == STAR) start--
+        if (raw.size - start <= openFormBytes) return
+        val candidate = openingForm(raw, start)
+        val scan = candidate.scan(raw.copyOfRange(start, raw.size))
+        if (scan.closedAt >= 0) return
+        val decided = start + scan.decided
+        raw = masked.copyOfRange(0, start) + ByteArray(scan.decided) { STAR } + raw.copyOfRange(decided, raw.size)
+        undecided = raw.size - decided
+        form = candidate
+        if (!noticeWritten) {
+            noticeDue = true
+            noticeWritten = true
+        }
+    }
+
+    fun settle() {
+        if (form == null) return
+        raw = raw.copyOfRange(0, raw.size - undecided) + ByteArray(undecided) { STAR }
+        undecided = 0
+    }
+
+    fun takeNotice(): Boolean {
+        val due = noticeDue
+        noticeDue = false
+        return due
     }
 
     fun releasePoint(): Long {
-        if (opener != null) return end
-        var point = maxOf(emitted, end - HELD_TAIL_BYTES)
+        if (form != null) return end - undecided
+        var point = maxOf(emitted, end - heldTailBytes)
         val text = asciiLower(raw)
-        val from = (maxOf(emitted, point - OPEN_FORM_BYTES) - base).toInt()
+        val from = (maxOf(emitted, point - openFormBytes) - base).toInt()
         val to = (point - base).toInt()
-        for (form in TranscriptFilter.formStarts) {
-            val at = text.indexOf(form, from)
+        for (formStart in TranscriptFilter.formStarts) {
+            val at = text.indexOf(formStart, from)
             if (at in from until to) point = minOf(point, base + at)
         }
         while (point > emitted && point < end && (raw[(point - base).toInt()].toInt() and CONTINUATION_MASK) == CONTINUATION_BITS) {
@@ -96,13 +197,12 @@ private class HeldOutput {
         base = position
     }
 
-    private fun openFormStart(text: String): Int? {
-        val bytes = TranscriptFilter.mask(raw)
-        var run = bytes.size
-        while (run > 0 && bytes[run - 1] == STAR) run--
-        if (run == bytes.size) return null
-        val start = TranscriptFilter.formStarts.maxOf { text.lastIndexOf(it, run) }
-        return if (start >= 0) start else run
+    private fun openingForm(bytes: ByteArray, start: Int): OpenForm {
+        if (asciiLower(bytes).startsWith("-----begin", start)) return KeyForm()
+        if (start == 0) return OtherForm()
+        val quote = bytes[start - 1]
+        if (quote != DOUBLE_QUOTE && quote != SINGLE_QUOTE) return OtherForm()
+        return QuoteForm(quote, start >= 2 && bytes[start - 2] == BACKSLASH)
     }
 
     private fun asciiLower(bytes: ByteArray): String = String(
@@ -123,10 +223,12 @@ class CommandTranscript(
     private val sandbox: String,
     private val store: TranscriptStore,
     private val limit: Int = TRANSCRIPT_LIMIT_BYTES,
+    heldTailBytes: Int = HELD_TAIL_BYTES,
+    openFormBytes: Int = OPEN_FORM_BYTES,
 ) {
     private val kept = ByteArrayOutputStream()
-    private val stdout = HeldOutput()
-    private val stderr = HeldOutput()
+    private val stdout = HeldOutput(heldTailBytes, openFormBytes)
+    private val stderr = HeldOutput(heldTailBytes, openFormBytes)
     private val pending = ArrayDeque<Piece>()
     private var cut = false
     private var lastWriteFailed = false
@@ -166,16 +268,14 @@ class CommandTranscript(
     private fun hold(output: HeldOutput, text: String) {
         val bytes = text.toByteArray(Charsets.UTF_8)
         if (bytes.isEmpty()) return
-        val (masked, rest) = output.absorb(bytes)
-        if (masked.isNotEmpty()) pending += FixedText(masked)
-        if (rest.isEmpty()) return
-        output.append(rest)
+        output.append(bytes)
         pending += HeldPiece(output, output.end)
     }
 
     private fun release(forceAll: Boolean) {
         val outputs = listOf(stdout, stderr)
-        outputs.forEach { it.commitIfLong() }
+        outputs.forEach { it.openIfLong() }
+        if (forceAll) outputs.forEach { it.settle() }
         val points = outputs.associateWith { if (forceAll) it.end else it.releasePoint() }
         val masked = HashMap<HeldOutput, ByteArray>()
         while (!cut && pending.isNotEmpty()) {
@@ -188,6 +288,7 @@ class CommandTranscript(
                     val output = piece.output
                     val upTo = minOf(piece.end, points.getValue(output))
                     if (upTo > output.emitted) {
+                        if (output.takeNotice()) write(OPEN_NOTICE_BYTES, 0, OPEN_NOTICE_BYTES.size)
                         val bytes = masked.getOrPut(output) { output.masked() }
                         write(bytes, (output.emitted - output.base).toInt(), (upTo - output.base).toInt())
                         output.emitted = upTo
