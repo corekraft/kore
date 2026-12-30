@@ -36,7 +36,7 @@ class TicketWorkContractTest {
         val sent = body.properties().map { it.key }.toSet()
 
         assertThat(sent).isSubsetOf(fields)
-        assertThat(sent).containsAll(giveSchema.path("required").map { it.asString() })
+        assertThat(sent).containsAll(giveSchema.path("required").values().map { it.asString() }.toSet())
         assertThat(body.path("sha256").asString()).matches(giveSchema.path("properties").path("sha256").path("pattern").asString())
     }
 
@@ -52,7 +52,7 @@ class TicketWorkContractTest {
     @Test
     fun `shows only states that the give answer of the contract names`() {
         val states = giveOperation.path("responses").path("200").path("content").path("application/json")
-            .path("schema").path("properties").path("state").path("enum").map { it.asString() }
+            .path("schema").path("properties").path("state").path("enum").values().map { it.asString() }.toSet()
 
         assertThat(states).containsAll(AgentRuntimeWorkRestClient.SHOWN_STATES)
     }
