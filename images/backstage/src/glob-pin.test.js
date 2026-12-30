@@ -4,7 +4,9 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const FIXED = "14.0.6";
+const FIXED = "15.0.5";
+const ADVISORIES =
+  "GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v, GHSA-ph72-6qx5-m2gq";
 const EXACT = /^\d+\.\d+\.\d+$/;
 const CARET = /^\^\d+\.\d+\.\d+$/;
 
@@ -25,7 +27,7 @@ function atLeast(version, floor) {
   return true;
 }
 
-test("glob is pinned to an exact version at or past the GHSA-qxr8-q827-836c fix", () => {
+test(`glob is pinned to an exact version at or past its advisory fixes (${ADVISORIES})`, () => {
   const pin = manifest.overrides?.glob;
   assert.ok(pin !== undefined, "package.json overrides must pin glob");
   assert.match(pin, EXACT, "the glob pin is an exact version, not a range");
