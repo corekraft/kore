@@ -3,7 +3,7 @@ import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import { parse } from "yaml";
-import { findRoot } from "../../src/config/index.js";
+import { findRoot, flagEntry, loadRepository } from "../../src/config/index.js";
 import {
   alertDocument,
   alertFile,
@@ -32,6 +32,36 @@ function jobRule(rules: PlatformAlert[]): PlatformAlert {
   assert.ok(rule, `${ruleTitle} is rendered`);
   return rule;
 }
+
+test("failed-job-alerts applies to local, vps, managed-example, nonprod and prod, with its reason", async () => {
+  const { flags } = await loadRepository("nonprod");
+  const entry = flagEntry(flags, failedJobFlag);
+  assert.equal(entry?.kind, "feature");
+  assert.deepEqual(entry?.applies, [
+    "local",
+    "vps",
+    "managed-example",
+    "nonprod",
+    "prod",
+  ]);
+  assert.equal(
+    entry?.reason,
+    "The rule goes on only after observability-query-data is on in the same environment. Without data sources the rule reports a fault and not a failed Job.",
+  );
+});
+
+test("every overlay sets failed-job-alerts off", async () => {
+  for (const name of [
+    "local",
+    "vps",
+    "managed-example",
+    "nonprod",
+    "prod",
+  ]) {
+    const { environment } = await loadRepository(name);
+    assert.equal(environment.features?.[failedJobFlag], false, name);
+  }
+});
 
 test("with failed-job-alerts off no platform alert file renders the failed-job rule", async () => {
   const rendered = await renderWithFlags({ [failedJobFlag]: false });

@@ -117,7 +117,8 @@
       {
         "name": "failed-job-alerts",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "reason": "The rule goes on only after observability-query-data is on in the same environment. Without data sources the rule reports a fault and not a failed Job."
       },
       {
         "name": "platform-alert-keep",
