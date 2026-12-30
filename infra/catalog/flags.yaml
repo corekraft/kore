@@ -914,6 +914,11 @@
         "notApplicable": ["vps", "managed-example", "nonprod", "prod"],
         "reason": "the check lists the OPA authorizer image of kore-local only, in the namespace opa-system that kore-local creates by default. Each other environment keeps the key false until the check lists its own images."
       },
+      {
+        "name": "lanes-service-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
@@ -1161,6 +1166,11 @@
       },
       {
         "name": "flag-activate-accepts-merge-run",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "flag-activate-refuses-not-applicable",
         "kind": "harness",
         "applies": ["local"]
       },
