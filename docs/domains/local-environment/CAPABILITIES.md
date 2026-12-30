@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Local environment offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the nightly proof, the loopback host addresses and the stop and down commands wait on their decisions.
+summary: The capabilities Local environment offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items.
 last-verified: 2026-11-30
 capabilities:
   [
@@ -35,6 +35,59 @@ capabilities:
       items: [],
       decided-by: [85],
       environments: { local: "idea 0051 outcome, live run on #1210" },
+    },
+    {
+      id: local-nightly-clean-up-proof,
+      title: "The nightly proof of a clean local up",
+      status: decided,
+      flag: none,
+      flag-reason: "The nightly proof names no flag",
+      products: [local-environment],
+      items: [356, 363],
+      decided-by: [93],
+      environments: {},
+    },
+    {
+      id: local-loopback-host-ports,
+      title: "The ports of the local cluster answer only on the developer’s own machine",
+      status: decided,
+      flag: none,
+      flag-reason: "The loopback host addresses name no flag",
+      products: [local-environment],
+      items: [],
+      decided-by: [131],
+      environments: {},
+    },
+    {
+      id: local-stop-and-down,
+      title: "A developer stops or removes the local platform with kore local stop and kore local down",
+      status: decided,
+      flag: none,
+      flag-reason: "The stop and down commands name no flag",
+      products: [local-environment],
+      items: [],
+      decided-by: [],
+      environments: {},
+    },
+    {
+      id: local-image-tag-reuse,
+      title: "A local run reuses the published image of an app whose source is unchanged",
+      status: decided,
+      flag: local-image-reuse,
+      products: [local-environment],
+      items: [],
+      decided-by: [94],
+      environments: {},
+    },
+    {
+      id: local-registry-tag-pruning,
+      title: "A local run deletes old image tags from the local registry",
+      status: decided,
+      flag: registry-tag-pruning,
+      products: [local-environment],
+      items: [],
+      decided-by: [94],
+      environments: {},
     },
   ]
 ---
@@ -121,26 +174,66 @@ removed, so only the node port and the 443 mapping are this capability's.
 - **Environments:** local, on idea 0051's confirmed live run (#1210), the
   activation of `platform-dns` that this mapping rides.
 
-## Not yet a capability
+## local-nightly-clean-up-proof
 
-Each one takes its record once decided. None is listed above, because none
-rests on an accepted ADR or a closed decision item yet
-([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
-Refinements of 2026-11-29).
+`nightly.yml` runs `kore local up` once a night on a hosted Linux runner, runs
+every named integration suite against that cluster, and purges last, under
+bounded command timeouts.
 
-- **The nightly proof of a clean local up** ([The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md), `proposed`): `nightly.yml`
-  runs `kore local up` once a night on a hosted Linux runner, runs every named
-  integration suite against that cluster, and purges last, under bounded
-  command timeouts. The ADR names #356 and #363. It takes its record when the
-  ADR is accepted.
-- **Loopback host addresses for each mapped port** ([k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md), `proposed`): each
-  `k3d.ports` entry carries a `hostAddress` in 127.0.0.0/8, and the drift check
-  compares it. It takes its record when the ADR is accepted.
-- **`kore local stop` and `kore local down`, and `down --prune`:** built
-  commands. [The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md) names `stop` and `down` as composing the same domains as
-  `local up`, and [k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md) names `down --prune` for recreating a cluster. No
-  accepted ADR decides them. They take a record when a decision names them.
-- **Image tag reuse and registry tag pruning** ([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md), flags
-  `local-image-reuse` and `registry-tag-pruning`): decided by an accepted ADR,
-  but their owner and code are open, so the charter's Open questions hold them
-  until the owner settles it.
+- **Decided by** [The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)
+  (proposed).
+- **Flag:** none. No flag is named for it.
+- **Products:** Local environment.
+- **Items:** #356 and #363, which the ADR names.
+- **Environments:** none activated; it has no flag.
+
+## local-loopback-host-ports
+
+Each `k3d.ports` entry carries a `hostAddress` in 127.0.0.0/8, and the drift
+check compares it.
+
+- **Decided by** [k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)
+  (proposed).
+- **Flag:** none. No flag is named for it.
+- **Products:** Local environment.
+- **Items:** none linked.
+- **Environments:** none activated; it has no flag.
+
+## local-stop-and-down
+
+`kore local stop` and `kore local down`, and `down --prune`, are built commands.
+[The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md) names `stop` and `down` as composing the same domains as
+`local up`, and [k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)
+names `down --prune` for recreating a cluster.
+
+- **Decided by** no accepted ADR.
+- **Flag:** none. No flag is named for them.
+- **Products:** Local environment.
+- **Items:** none linked.
+- **Environments:** none activated; they have no flag.
+
+## local-image-tag-reuse
+
+When the source of an app is unchanged, a local run reuses the published image
+instead of building it again. Its owner and code are open
+([charter](CHARTER.md), Open questions).
+
+- **Decided by** [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
+  (accepted).
+- **Flag:** `local-image-reuse`.
+- **Products:** Local environment.
+- **Items:** none linked.
+- **Environments:** none activated.
+
+## local-registry-tag-pruning
+
+`kore local up` deletes old per-run image tags from the local registry, under
+the host lease. Its owner and code are open
+([charter](CHARTER.md), Open questions).
+
+- **Decided by** [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
+  (accepted).
+- **Flag:** `registry-tag-pruning`.
+- **Products:** Local environment.
+- **Items:** none linked.
+- **Environments:** none activated.
