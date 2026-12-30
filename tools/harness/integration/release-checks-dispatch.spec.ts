@@ -13,12 +13,7 @@ const START = ".github/scripts/start-release-checks.sh";
 const BRANCH = "release-please--branches--main";
 const gitEnv = cleanGitEnv();
 
-type Step = {
-  id?: string;
-  uses?: string;
-  run?: string;
-  env?: Record<string, string>;
-};
+type Step = { id?: string; uses?: string; run?: string; env?: Record<string, string> };
 type Job = {
   needs?: string;
   if?: string;
