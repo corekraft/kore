@@ -62,7 +62,6 @@ case "$mode" in
     fi
     ;;
   bff)
-    run_squawk
     run_bff
     ;;
   frontend)
