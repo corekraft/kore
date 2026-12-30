@@ -7,7 +7,7 @@ import java.util.Random
 
 private const val SMALL_HELD_TAIL = 16
 private const val SMALL_OPEN_FORM = 8
-private const val SEED = 9228
+private const val SEED = 9228L
 private val STAR_BYTE: Byte = '*'.code.toByte()
 
 private class CapturedStore : TranscriptStore {
