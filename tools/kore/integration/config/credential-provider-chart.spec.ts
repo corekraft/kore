@@ -256,7 +256,7 @@ test("the flag on refuses a plain http Grants address, because the token would c
       ...madeUpValues,
       "credentialProvider.grantsUrl": "http://credential-grants.kore-credential-provider.svc:8080",
     }),
-    (error: Error) => error.message.includes("credentialProvider.grantsUrl is plain http"),
+    (error: Error) => error.message.includes("credentialProvider.grantsUrl is not an https address"),
   );
 });
 
@@ -266,7 +266,7 @@ test("the flag on refuses a plain http Grants address in capital letters, becaus
       ...madeUpValues,
       "credentialProvider.grantsUrl": "HTTP://credential-grants.kore-credential-provider.svc:8080",
     }),
-    (error: Error) => error.message.includes("credentialProvider.grantsUrl is plain http"),
+    (error: Error) => error.message.includes("credentialProvider.grantsUrl is not an https address"),
   );
 });
 
@@ -276,7 +276,7 @@ test("the flag on refuses a plain http OpenBao address, because the token would 
       ...madeUpValues,
       "credentialProvider.openBaoAddress": "http://openbao.kore-credential-provider.svc:8200",
     }),
-    (error: Error) => error.message.includes("credentialProvider.openBaoAddress is plain http"),
+    (error: Error) => error.message.includes("credentialProvider.openBaoAddress is not an https address"),
   );
 });
 
@@ -286,7 +286,31 @@ test("the flag on refuses a plain http OpenBao address in capital letters, becau
       ...madeUpValues,
       "credentialProvider.openBaoAddress": "HTTP://openbao.kore-credential-provider.svc:8200",
     }),
-    (error: Error) => error.message.includes("credentialProvider.openBaoAddress is plain http"),
+    (error: Error) => error.message.includes("credentialProvider.openBaoAddress is not an https address"),
+  );
+});
+
+test("the flag on refuses a Grants or OpenBao address that does not start with https://, such as a bare host name, because the token would not be sent over TLS", async () => {
+  await assert.rejects(
+    render(true, {
+      ...madeUpValues,
+      "credentialProvider.grantsUrl": "credential-grants.kore-credential-provider.svc:8080",
+    }),
+    (error: Error) => error.message.includes("credentialProvider.grantsUrl is not an https address"),
+  );
+  await assert.rejects(
+    render(true, {
+      ...madeUpValues,
+      "credentialProvider.openBaoAddress": "openbao.kore-credential-provider.svc:8200",
+    }),
+    (error: Error) => error.message.includes("credentialProvider.openBaoAddress is not an https address"),
+  );
+});
+
+test("the flag on refuses a namespace other than kore-credential-provider, because the Grants roles bind that namespace", async () => {
+  await assert.rejects(
+    render(true, { ...madeUpValues, namespace: "kore-other-namespace" }),
+    (error: Error) => error.message.includes("namespace is not kore-credential-provider"),
   );
 });
 
