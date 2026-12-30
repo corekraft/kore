@@ -55,6 +55,7 @@ export interface SecretsDependencies {
   log: (line: string) => void;
   flagOn: () => boolean;
   madeUpValues?: (() => boolean) | undefined;
+  environment: string;
   firstValue: FirstValueFactsPort;
   restorableBackup: RestorableBackupPort;
 }
@@ -142,7 +143,7 @@ async function writeSecret(
   if (madeUpRefused !== undefined) {
     return reply(deps, request, 400, { error: madeUpRefused }, value);
   }
-  const missing = await firstValueMissing(deps.firstValue);
+  const missing = await firstValueMissing(deps.firstValue, deps.environment);
   const madeUpPasses = madeUpWritePasses(
     name,
     value,

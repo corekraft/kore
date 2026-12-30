@@ -47,6 +47,7 @@ function dependencies() {
       },
       log,
       flagOn: () => true,
+      environment: "kore-nonprod",
       firstValue,
       restorableBackup: refusesEveryRestorableBackup,
     },

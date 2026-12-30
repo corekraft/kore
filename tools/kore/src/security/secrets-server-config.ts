@@ -1,5 +1,9 @@
 import type { SecretRole } from "./secrets-api.js";
-import { noFirstValueFacts } from "./secrets-first-value-gate.js";
+import {
+  noCurrentKeyId,
+  noDrillRecords,
+  recordedFirstValueFacts,
+} from "./secrets-first-value-records.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import { SecretsServerFailure } from "./secrets-server-failure.js";
 import type { ServerOptions } from "./secrets-server.js";
@@ -225,7 +229,12 @@ export function secretsServerSettings(
       openApiDocument: openApiDocumentOf(deps),
       flagOn: flagSetting(variables),
       madeUpValues: madeUpSetting(variables),
-      firstValue: noFirstValueFacts,
+      environment: variables.SECRETS_API_ENVIRONMENT ?? "",
+      firstValue: recordedFirstValueFacts({
+        records: noDrillRecords,
+        currentKey: noCurrentKeyId,
+        now: () => new Date(deps.now()),
+      }),
       restorableBackup: refusesEveryRestorableBackup,
       log: deps.log,
       maxBodyBytes,

@@ -14,7 +14,7 @@ export type FirstValueFact = (typeof firstValueFacts)[number];
 export type FirstValueFacts = Partial<Record<FirstValueFact, boolean>>;
 
 export interface FirstValueFactsPort {
-  read(): Promise<FirstValueFacts>;
+  read(environment: string): Promise<FirstValueFacts>;
 }
 
 export const noFirstValueFacts: FirstValueFactsPort = {
@@ -31,8 +31,9 @@ const firstValueFactDescriptions: Record<FirstValueFact, string> = {
 
 export async function firstValueMissing(
   port: FirstValueFactsPort,
+  environment: string,
 ): Promise<FirstValueFact[]> {
-  const facts = await port.read();
+  const facts = await port.read(environment);
   return firstValueFacts.filter((fact) => facts[fact] !== true);
 }
 
