@@ -498,6 +498,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the integration spec of the secrets-api flag alone: its catalog entry, and its off value in each overlay it applies to. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/secrets-api-flag.spec.ts"
 
+[tasks.test-integration-secrets-api-restore-drill]
+description = "Run the render specs of the secrets API workload chart: its restore drill file (the ConfigMap, the read-only mount, the schema refusals and the checksum), and the release and made-up renders that it must keep meeting. Rendered by helm alone. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/secrets/secrets-api-restore-drill-render.spec.ts integration/contracts/secrets/secrets-api-release-render.spec.ts integration/contracts/secrets/secrets-api-made-up-render.spec.ts"
+
 [tasks.test-integration-secrets-database-engine-login]
 description = "Run the specs of the database claim's login from OpenBao's database engine: the render of the postgresql chart with helm, with the flag on and off, in the local and the database routes compositions, and the contract of the login. The flag gives the DDL role a disabled password and stops its generated password. The contract reads the login from the Cluster's initdb SQL, where its CREATE ROLE statement and its grant of app_ddl WITH ADMIN OPTION are, and takes the owner role from bootstrap.initdb.owner. It fails a render that names the login in spec.managed.roles, the Secrets of each render, and each broken render, including one that writes a real Secret. The flag-on contract is skipped while the flag-on render declares no login"
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/secrets/database-engine-login-render.spec.ts integration/contracts/secrets/database-engine-login.spec.ts"

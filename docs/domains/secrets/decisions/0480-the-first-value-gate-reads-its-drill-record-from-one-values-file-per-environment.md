@@ -69,7 +69,7 @@ The ticket lands in three changes, in this order. A part that is not built answe
 
 - **Change 1, built.** The gate refuses a first value when the record read fails, when the key id read fails, when the key id is empty, when a record names no drill, and when a snapshot time lies after the record date. The TLS fact counts a failed listener read as missing.
 - **Change 2a, built.** The record port reads `restoreDrill` from the fixed path that the release mounts, and reads nothing from a request. A double record is a file that holds two `restoreDrill` objects, and the port refuses it. The port gives `restoreDrillPassed`, and `snapshotJobRan` when the object names `snapshotJob`. Until change 2b mounts the file, the port reads nothing and the gate refuses.
-- **Change 2b, not built.** The chart schema, which refuses unknown, missing and wrong fields. The ConfigMap, its read-only mount, and the checksum on the pod template.
+- **Change 2b, built.** The chart schema, which refuses unknown, missing and wrong fields. The ConfigMap, its read-only mount, and the checksum on the pod template. The chart renders an empty file when no release names a drill, so the gate refuses.
 - **Change 3, not built.** The key id port, which reads `current_key_id` as the CLI passes it in at render.
 - **Not built, later.** The off-box copies file and its reader, which give `offBoxCopiesConfirmed`. Until then that fact is missing.
 - **Not built, later.** Layer 3, the SHA-256 check of the drill value. No flag turns on before it lands.
