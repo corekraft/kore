@@ -337,16 +337,24 @@ class ClaimsController(
         val store = storeProvider.getIfUnique() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
             .body(noDurableStore())
 
-        val verdict = gate.check(authorization, MAKE_CLAIM_SCOPE)
+        val verdict = gate.checkAnyOf(authorization, GIVE_BACK_SCOPES)
         if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        val caller = verdict as GateVerdict.Admitted
 
-        try {
+        val claim = store.byKey(key) ?: return ResponseEntity.status(HttpStatus.NOT_FOUND).body(claimNotFound())
+
+        if (!GiveBackPermission.admits(caller, claim.holder, store.productOf(key))) {
+            log("Give-back of claim $key was refused, because the token is neither its holder nor the envoy of its product.")
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(giveBackForbidden())
+        }
+
+        val reason = try {
             parseGiveBackRequest(body)
         } catch (refusal: GiveBackRequestRefused) {
             return ResponseEntity.badRequest().body(refusal.error)
         }
 
-        return when (val outcome = store.end(key, EndReason.GIVEN_BACK)) {
+        return when (val outcome = store.end(key, EndReason.GIVEN_BACK, reason, caller.identity)) {
             is ClaimOutcome.Done -> ResponseEntity.ok(outcome.claim)
             is ClaimOutcome.Refused -> when (outcome.refusal) {
                 ClaimRefusal.CLAIM_NOT_FOUND -> ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -494,6 +502,12 @@ class ClaimsController(
         next = "There is nothing to give back. Do not send this call again.",
     )
 
+    private fun giveBackForbidden() = ErrorBody(
+        code = "forbidden",
+        message = "This token may not give back this claim. Only the holder of the claim and the envoy of its product may give it back.",
+        next = "Send a token of the holder of this claim, or a token with the scope `order-queue` for the product of this claim. The claim stays open.",
+    )
+
     private fun parseGiveBackRequest(body: String?): String {
         if (body == null) throw GiveBackRequestRefused(badGiveBackBody("Body is missing"))
         val node = try {
@@ -541,6 +555,7 @@ class ClaimsController(
         const val FLAG = "lanes-claims"
         const val READ_SCOPE = "read"
         const val MAKE_CLAIM_SCOPE = "make-claim"
+        val GIVE_BACK_SCOPES = setOf(MAKE_CLAIM_SCOPE, GiveBackPermission.ENVOY_SCOPE)
         const val IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
         const val SUBORG = "factory"
         const val LANE = "lanes"

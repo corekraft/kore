@@ -38,6 +38,8 @@ data class Claim(
     val endedAt: Instant?,
     val endReason: EndReason?,
     @get:JsonIgnore val holder: String? = null,
+    @get:JsonIgnore val reasonText: String? = null,
+    @get:JsonIgnore val endedBy: String? = null,
 )
 
 sealed interface ClaimOutcome {

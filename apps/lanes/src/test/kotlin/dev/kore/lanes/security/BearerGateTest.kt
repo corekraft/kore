@@ -106,4 +106,26 @@ class BearerGateTest {
             assertThat(refusal.error.code).isEqualTo("unauthorized")
         }
     }
+
+    @Test
+    fun `admits a token that holds one of the accepted scopes, and carries only the accepted scopes it holds`() {
+        given(authorizer.authorize(token)).willReturn(AuthorizedToken("caller", setOf("order-queue", "read")))
+
+        val verdict = gate.checkAnyOf("Bearer $token", setOf("make-claim", "order-queue"))
+
+        assertThat(verdict).isEqualTo(GateVerdict.Admitted("caller", heldScopes = setOf("order-queue")))
+    }
+
+    @Test
+    fun `refuses a token that holds none of the accepted scopes as forbidden, and names each accepted scope`() {
+        given(authorizer.authorize(token)).willReturn(AuthorizedToken("caller", setOf("read")))
+
+        val verdict = gate.checkAnyOf("Bearer $token", setOf("make-claim", "order-queue"))
+
+        assertThat(verdict).isInstanceOfSatisfying(GateVerdict.Refused::class.java) { refusal ->
+            assertThat(refusal.status).isEqualTo(HttpStatus.FORBIDDEN)
+            assertThat(refusal.error.code).isEqualTo("forbidden")
+            assertThat(refusal.error.message).contains("`make-claim`", "`order-queue`")
+        }
+    }
 }

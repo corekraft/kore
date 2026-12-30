@@ -92,4 +92,41 @@ class ClaimStoreEndAndReadTest {
         assertThat(store.byLeaf(11).map { it.key }).containsExactly(first.key, second.key)
         assertThat(store.list(ClaimFilter(open = true, leaf = 11)).map { it.key }).containsExactly(second.key)
     }
+
+    @Test
+    fun `keeps the reason and the name of the one who ended the claim, and reads them through a new store on the same database`() {
+        val jdbc = ClaimsDatabase.migratedJdbc()
+        val claim = (ClaimStore(jdbc, flagOn).open(11, "sbx-1", Role.WORKER, "req-1", "holder") as ClaimOutcome.Done).claim
+        ClaimStore(jdbc, flagOn).end(claim.key, EndReason.GIVEN_BACK, "Worker is done", "envoy-azp/envoy-sub")
+
+        val ended = ClaimStore(jdbc, flagOn).byKey(claim.key)!!
+
+        assertThat(ended.endReason).isEqualTo(EndReason.GIVEN_BACK)
+        assertThat(ended.reasonText).isEqualTo("Worker is done")
+        assertThat(ended.endedBy).isEqualTo("envoy-azp/envoy-sub")
+    }
+
+    @Test
+    fun `keeps the first reason and the first name when the same claim is ended again with another reason`() {
+        val store = storeOn()
+        val claim = (store.open(11, "sbx-1", Role.WORKER, "req-1", "holder") as ClaimOutcome.Done).claim
+        store.end(claim.key, EndReason.GIVEN_BACK, "First reason", "holder-azp/holder-sub")
+
+        val again = store.end(claim.key, EndReason.GIVEN_BACK, "Second reason", "envoy-azp/envoy-sub")
+
+        assertThat(again).isEqualTo(ClaimOutcome.Done(store.byKey(claim.key)!!))
+        assertThat(store.byKey(claim.key)!!.reasonText).isEqualTo("First reason")
+        assertThat(store.byKey(claim.key)!!.endedBy).isEqualTo("holder-azp/holder-sub")
+    }
+
+    @Test
+    fun `reads the product a claim was opened for, and no product for a claim made without one`() {
+        val store = storeOn()
+        val withProduct = (store.open(11, "sbx-1", Role.WORKER, "req-product", "holder", "alpha") as ClaimOutcome.Done).claim
+        val plainKey = store.nextClaimKey()
+        store.openWithKey(12, "sbx-2", Role.WORKER, "req-plain", plainKey, "holder")
+
+        assertThat(store.productOf(withProduct.key)).isEqualTo("alpha")
+        assertThat(store.productOf(plainKey)).isNull()
+    }
 }
