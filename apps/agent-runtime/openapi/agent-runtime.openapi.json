@@ -622,7 +622,7 @@
     "/api/v1/agent-sandboxes/{id}/work/result": {
       "get": {
         "operationId": "getTicketResultFromAgentSandbox",
-        "summary": "Fetch the result of a checked ticket work from a marked agent sandbox. Only the person to whom the agent sandbox belongs may.",
+        "summary": "Fetch the result of a checked ticket work from a marked agent sandbox. The person to whom the agent sandbox belongs may read the result. The client that a consent names may read the result of a ticket that it gave under the consent for that sandbox.",
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
         "responses": {
           "200": {
