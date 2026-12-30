@@ -226,10 +226,12 @@ paths:
   /claims/{key}/give-back:
     post:
       operationId: giveBackClaim
-      summary: Give back an open claim. The claim ends with the reason given-back.
+      summary: Give back an open claim. The claim ends with the reason given-back, and stores the reason and the name of the caller who ended it.
       security:
         - oauth2:
             - make-claim
+        - oauth2:
+            - order-queue
       parameters:
         - name: key
           in: path
@@ -245,13 +247,13 @@ paths:
               $ref: '#/components/schemas/GiveBackRequest'
       responses:
         '200':
-          description: The claim ended. Its endReason is given-back. A repeat on a claim that already ended as given-back returns 200 with the same claim and writes no new row.
+          description: The claim ended. Its endReason is given-back, and the store keeps the reason and the name of the caller who ended it. A repeat by a permitted caller on a claim that already ended as given-back returns 200 with the same claim and writes no new row; a caller who is not permitted gets 403 then too.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Claim'
         '400':
-          description: The body is not a valid request. The code is bad-request.
+          description: The body is not a valid request, the reason is empty or longer than 200 characters, or the reason holds a token-like text or a private path. The code is bad-request. Such a reason is not stored and not logged.
           content:
             application/json:
               schema:
@@ -263,7 +265,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: The token lacks the make-claim scope. The code is forbidden.
+          description: The token holds neither the make-claim nor the order-queue scope, or it is neither the holder of the claim nor the envoy of its product. The code is forbidden, and the claim stays open. The answer names no holder.
           content:
             application/json:
               schema:
@@ -433,7 +435,9 @@ components:
       properties:
         reason:
           type: string
-          description: Why the claim is given back.
+          minLength: 1
+          maxLength: 200
+          description: Why the claim is given back. It holds 1 to 200 characters and no token-like text or private path.
     EndRequest:
       type: object
       required:

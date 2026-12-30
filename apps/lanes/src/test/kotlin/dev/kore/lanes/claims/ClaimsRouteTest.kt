@@ -6,6 +6,7 @@ import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.queues.QueueBoard
 import dev.kore.lanes.sandboxask.FakeSandboxAskPort
 import dev.kore.lanes.security.FakeAuthorizer
+import dev.kore.lanes.security.ProductClaim
 import dev.kore.lanes.weights.WeightEntry
 import dev.kore.lanes.weights.WeightStore
 import java.net.URI
@@ -875,6 +876,147 @@ class ClaimsRouteTest {
         assertThat(store.list(ClaimFilter(open = true, leaf = 24))).isEmpty()
         assertThat(store.byLeaf(24)).hasSize(1)
     }
+
+    @Test
+    fun `stores the reason of a give-back with the end of the claim, and the holder as the one who ended it`() {
+        val claimKey = makeClaimFor(leaf = 6, key = "give-back-reason-6")
+
+        val giveBack = call("POST", "/claims/$claimKey/give-back", makeClaimToken, """{"reason":"Worker is done"}""", "")
+
+        assertThat(giveBack.statusCode()).isEqualTo(200)
+        assertThat(endRow(claimKey, "reason_text")).isEqualTo("Worker is done")
+        assertThat(endRow(claimKey, "ended_by")).isEqualTo("caller")
+    }
+
+    @Test
+    fun `refuses a second make-claim caller with 403, leaves the claim open, and names no holder`() {
+        val claimKey = makeClaimFor(leaf = 2, key = "give-back-other-2")
+        val otherToken = listOf("claims", "other-caller").joinToString("-")
+        authorizer.grant(otherToken, "other-azp/other-sub", setOf("make-claim"))
+
+        val giveBack = call("POST", "/claims/$claimKey/give-back", otherToken, """{"reason":"Worker is done"}""", "")
+
+        assertThat(giveBack.statusCode()).isEqualTo(403)
+        assertThat(giveBack.body()).contains("\"code\":\"forbidden\"")
+        assertThat(giveBack.body()).doesNotContain("caller").doesNotContain("other-azp")
+        assertThat(store.byKey(claimKey)?.endedAt).isNull()
+    }
+
+    @Test
+    fun `refuses a give-back by a caller who is not permitted after the holder gave the claim back, with 403`() {
+        val claimKey = makeClaimFor(leaf = 3, key = "give-back-after-3")
+        val holderGiveBack = call("POST", "/claims/$claimKey/give-back", makeClaimToken, """{"reason":"Worker is done"}""", "")
+        assertThat(holderGiveBack.statusCode()).isEqualTo(200)
+        val otherToken = listOf("claims", "other-caller").joinToString("-")
+        authorizer.grant(otherToken, "other-azp/other-sub", setOf("make-claim"))
+
+        val response = call("POST", "/claims/$claimKey/give-back", otherToken, """{"reason":"Worker is done"}""", "")
+
+        assertThat(response.statusCode()).isEqualTo(403)
+        assertThat(endRow(claimKey, "ended_by")).isEqualTo("caller")
+    }
+
+    @Test
+    fun `lets the envoy of the product give back its claim, and stores the envoy as the one who ended it`() {
+        val claimKey = nextClaimFor(product = "envoy-alpha", leaf = 31, key = "envoy-alpha-key")
+        val envoyToken = listOf("claims", "envoy", "alpha").joinToString("-")
+        authorizer.grant(envoyToken, "envoy-azp/envoy-sub", setOf("order-queue"), ProductClaim.One("envoy-alpha"))
+
+        val giveBack = call("POST", "/claims/$claimKey/give-back", envoyToken, """{"reason":"Worker is done"}""", "")
+
+        assertThat(giveBack.statusCode()).isEqualTo(200)
+        assertThat(endRow(claimKey, "ended_by")).isEqualTo("envoy-azp/envoy-sub")
+    }
+
+    @Test
+    fun `refuses the envoy of another product with 403, and the claim stays open`() {
+        val claimKey = nextClaimFor(product = "envoy-beta", leaf = 32, key = "envoy-beta-key")
+        val otherEnvoy = listOf("claims", "envoy", "gamma").joinToString("-")
+        authorizer.grant(otherEnvoy, "gamma-azp/gamma-sub", setOf("order-queue"), ProductClaim.One("envoy-gamma"))
+
+        val giveBack = call("POST", "/claims/$claimKey/give-back", otherEnvoy, """{"reason":"Worker is done"}""", "")
+
+        assertThat(giveBack.statusCode()).isEqualTo(403)
+        assertThat(store.byKey(claimKey)?.endedAt).isNull()
+    }
+
+    @Test
+    fun `refuses an order-queue token that holds no product claim with 403`() {
+        val claimKey = nextClaimFor(product = "envoy-missing", leaf = 28, key = "envoy-missing-key")
+        val envoyToken = listOf("claims", "envoy", "missing").joinToString("-")
+        authorizer.grant(envoyToken, "envoy-azp/envoy-sub", setOf("order-queue"))
+
+        val giveBack = call("POST", "/claims/$claimKey/give-back", envoyToken, """{"reason":"Worker is done"}""", "")
+
+        assertThat(giveBack.statusCode()).isEqualTo(403)
+        assertThat(store.byKey(claimKey)?.endedAt).isNull()
+    }
+
+    @Test
+    fun `a name in the body of a give-back does not give a second caller the right to give back`() {
+        val claimKey = makeClaimFor(leaf = 4, key = "give-back-name-4")
+        val otherToken = listOf("claims", "other-caller").joinToString("-")
+        authorizer.grant(otherToken, "other-azp/other-sub", setOf("make-claim"))
+
+        val giveBack = call(
+            "POST",
+            "/claims/$claimKey/give-back",
+            otherToken,
+            """{"reason":"Worker is done","holder":"caller"}""",
+            "",
+        )
+
+        assertThat(giveBack.statusCode()).isEqualTo(403)
+        assertThat(store.byKey(claimKey)?.endedAt).isNull()
+    }
+
+    @Test
+    fun `a name in the body of a claim does not change its holder`() {
+        val response = call(
+            "POST",
+            "/claims",
+            makeClaimToken,
+            """{"leaf":5,"role":"worker","holder":"other-azp/other-sub"}""",
+            "name-in-body-5",
+        )
+
+        assertThat(response.statusCode()).isEqualTo(201)
+        assertThat(store.byKey(extractClaimKey(response.body()))?.holder).isEqualTo("caller")
+    }
+
+    private fun makeClaimFor(leaf: Int, key: String): String {
+        val response = call(
+            "POST",
+            "/claims",
+            makeClaimToken,
+            createBody(leaf = leaf, sandbox = "test-sandbox-$leaf", role = "worker"),
+            key,
+        )
+        assertThat(response.statusCode()).isEqualTo(201)
+        return extractClaimKey(response.body())
+    }
+
+    private fun nextClaimFor(product: String, leaf: Int, key: String): String {
+        github.hold(leaf, labels = listOf("ready-for-agent", "product-$product"))
+        weights.append(WeightEntry(product, 1, "test"))
+        queueBoard.orderQueue("$key-order", product, listOf(leaf), "test", 0)
+        val response = call(
+            "POST",
+            "/next-claim",
+            makeClaimToken,
+            """{"product":"$product","sandbox":"test-sandbox-$product"}""",
+            key,
+        )
+        assertThat(response.statusCode()).isEqualTo(201)
+        return extractClaimKey(response.body())
+    }
+
+    private fun endRow(claimKey: String, column: String): String? =
+        testJdbc.queryForObject(
+            "SELECT $column FROM claims WHERE kind = 'end' AND claim_key = ?",
+            String::class.java,
+            claimKey,
+        )
 
     private fun createBody(leaf: Int, sandbox: String, role: String) =
         """{"leaf":$leaf,"role":"$role"}"""
