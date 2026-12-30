@@ -35,13 +35,14 @@ test("every flag that flags.yaml declares and the nonprod flag file does not nam
   expect(unnamedOn).toEqual([]);
 });
 
-test("the nonprod flag file of agent-runtime turns sandbox-api, substrate, caller-tokens and ticket-work on, turns start-waits and credential-filter off, and holds nothing else", async () => {
+test("the nonprod flag file of agent-runtime turns sandbox-api, substrate, caller-tokens, ticket-work and ticket-work-repeat on, turns start-waits and credential-filter off, and holds nothing else", async () => {
   expect(await nonprodFlagFile()).toEqual({
     flags: {
       "agent-runtime.sandbox-api": true,
       "agent-runtime.substrate": true,
       "agent-runtime.caller-tokens": true,
       "agent-runtime.ticket-work": true,
+      "agent-runtime.ticket-work-repeat": true,
       "agent-runtime.start-waits": false,
       "agent-runtime.credential-filter": false,
     },
