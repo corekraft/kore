@@ -67,9 +67,33 @@ export async function loadOpenBaoSealKeyId(
   ) {
     return undefined;
   }
+  return sealKeyIdOf(await winningConfig(root, environment, component));
+}
+
+async function winningConfig(
+  root: string,
+  environment: Environment,
+  component: Component,
+): Promise<string | undefined> {
   let config: string | undefined;
   for (const path of componentValues({ environment }, component)) {
     config = (await configLayer(join(root, path))) ?? config;
   }
-  return sealKeyIdOf(config);
+  return config;
+}
+
+export async function sealKeyIdOfEnvironment(
+  root: string,
+  environment: Environment,
+  component: Component,
+): Promise<string> {
+  const sealKeyId = sealKeyIdOf(
+    await winningConfig(root, environment, component),
+  );
+  if (sealKeyId === undefined) {
+    throw new Error(
+      `the OpenBao config that ${environment.name} lists wins with no static seal block, so it names no current_key_id: add the static seal block to a values layer that ${environment.name} lists for openbao, then render again. The common value is not used.`,
+    );
+  }
+  return sealKeyId;
 }

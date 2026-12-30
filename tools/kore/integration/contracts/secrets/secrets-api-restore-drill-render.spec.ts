@@ -1,9 +1,11 @@
-import { readFile } from "node:fs/promises";
+import { access, readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, test } from "vitest";
 import { parseAllDocuments } from "yaml";
-import { loadRepository } from "../../../src/config/index.js";
-import { sealKeyIdOf } from "../../../src/config/openbao-seal-key.js";
+import {
+  loadRepository,
+  sealKeyIdOfEnvironment,
+} from "../../../src/config/index.js";
 import { ProcessRunner } from "../../../src/runtime/index.js";
 import { restoreDrillFilePath } from "../../../src/security/secrets-restore-drill-file.js";
 
@@ -148,25 +150,75 @@ function envValueOf(rendered: string, name: string): string | undefined {
   )?.value;
 }
 
-test("renders the seal key id that the seal config names, so the server compares its drill to it", async () => {
-  const repository = await loadRepository("local");
-  const values = JSON.parse(
-    await readFile(
-      join(
-        repository.root,
-        "infra/environments/common/values/openbao-memory-seal.yaml",
+const exists = (path: string) =>
+  access(path).then(
+    () => true,
+    () => false,
+  );
+
+async function environmentsListingOpenBao(root: string) {
+  const listing: Awaited<ReturnType<typeof loadRepository>>[] = [];
+  for (const folder of await readdir(join(root, "infra/environments"))) {
+    if (
+      !(await exists(
+        join(root, "infra/environments", folder, "environment.yaml"),
+      ))
+    ) {
+      continue;
+    }
+    const repository = await loadRepository(folder);
+    if ((repository.environment.componentValues?.openbao ?? []).length > 0) {
+      listing.push(repository);
+    }
+  }
+  return listing;
+}
+
+test("renders, for each environment that lists OpenBao values, the seal key id its own winning config names, and refuses where it names none", async () => {
+  const root = (await loadRepository("local")).root;
+  const rendered: string[] = [];
+  const refused: string[] = [];
+  for (const repository of await environmentsListingOpenBao(root)) {
+    const { environment } = repository;
+    const component = repository.catalog.components.find(
+      ({ name }) => name === "openbao",
+    );
+    if (component === undefined) {
+      throw new Error("the component catalog declares no openbao component");
+    }
+    const sealKeyId = await sealKeyIdOfEnvironment(
+      root,
+      environment,
+      component,
+    ).catch((error: unknown) =>
+      error instanceof Error ? error : new Error(String(error)),
+    );
+    if (sealKeyId instanceof Error) {
+      expect(sealKeyId.message).toMatch(/static seal block/);
+      refused.push(environment.name);
+      continue;
+    }
+    expect(
+      envValueOf(
+        await renderWith(undefined, sealKeyId),
+        "SECRETS_API_SEAL_KEY_ID",
       ),
-      "utf8",
-    ),
-  ) as { server?: { ha?: { raft?: { config?: string } } } };
-  const sealKeyId = sealKeyIdOf(values.server?.ha?.raft?.config);
-  expect(sealKeyId).toMatch(/^[a-z0-9-]+$/);
-  expect(
-    envValueOf(
-      await renderWith(undefined, sealKeyId),
-      "SECRETS_API_SEAL_KEY_ID",
-    ),
-  ).toBe(sealKeyId);
+    ).toBe(sealKeyId);
+    rendered.push(environment.name);
+  }
+  expect(rendered).toContain("vps");
+  expect(refused).toContain("nonprod");
+});
+
+test("refuses the seal key id of nonprod, which lists only a mirror layer, and never uses the common value", async () => {
+  const root = (await loadRepository("local")).root;
+  const repository = await loadRepository("nonprod");
+  const component = repository.catalog.components.find(
+    ({ name }) => name === "openbao",
+  );
+  await expect(
+    sealKeyIdOfEnvironment(root, repository.environment, component!),
+  ).rejects.toThrow(/static seal block/);
 });
 
 test("renders an empty seal key id when no release names one, so the gate refuses", async () => {

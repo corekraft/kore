@@ -150,7 +150,6 @@ describe("the server install failure prints no value", () => {
       root: "/work/kore",
       runDir: "/work/kore/.kore/report/run",
       values: [leaked],
-      sealKeyId: "made-up-seal-key-1",
     });
     const error = await install.then(
       () => "no error",
