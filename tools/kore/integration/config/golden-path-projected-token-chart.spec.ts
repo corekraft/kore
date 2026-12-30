@@ -1,4 +1,6 @@
+import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
@@ -199,10 +201,73 @@ test.each([
         ...tokenWith({ ...undercurrent, audience }),
       ),
     ).rejects.toThrow(
-      `projectedToken.audience "${audience}" is not an audience name: write lower-case words joined by hyphens, such as undercurrent-registration`,
+      `projectedToken.audience "${audience}" is not an audience name: write lower-case words joined by hyphens, such as undercurrent-registration, or https://<host>/realms/platform, the realm issuer URL; name the audience of the service that reads the token`,
     );
   },
 );
+
+test.each([
+  "https://kubernetes.default.svc.cluster.local",
+  "http://keycloak.platform.kore.internal/realms/platform",
+  "https://keycloak.platform.kore.internal/realms/other",
+  "https://keycloak.platform.kore.internal/realms/platform/",
+  "https://keycloak.platform.kore.internal/realms/platform extra",
+  "https://keycloak.platform.kore.internal/realms/platform/extra",
+])(
+  "the audience %s is refused, since it is neither lower-case words joined by hyphens nor the realm issuer URL",
+  async (audience) => {
+    await expect(
+      render(
+        ...both,
+        ...identityOn,
+        ...tokenWith({ ...undercurrent, audience }),
+      ),
+    ).rejects.toThrow(
+      `projectedToken.audience "${audience}" is not an audience name: write lower-case words joined by hyphens, such as undercurrent-registration, or https://<host>/realms/platform, the realm issuer URL; name the audience of the service that reads the token`,
+    );
+  },
+);
+
+test.each([
+  "https://keycloak.platform.kore.internal/realms/platform",
+  "https://keycloak-1.platform.kore.internal/realms/platform",
+])(
+  "the realm issuer URL %s is rendered as the BFF projected token's audience",
+  async (audience) => {
+    const docs = await render(
+      ...both,
+      ...identityOn,
+      ...tokenWith({ ...undercurrent, audience }),
+    );
+    expect(bffDeployment(docs)).toContain(
+      [
+        "        - name: service-token",
+        "          projected:",
+        "            sources:",
+        "              - serviceAccountToken:",
+        `                  audience: "${audience}"`,
+        "                  expirationSeconds: 3600",
+        '                  path: "token"',
+        "",
+      ].join("\n"),
+    );
+  },
+);
+
+test("the hyphenated audience undercurrent-registration renders as its golden fixture, byte for byte", async () => {
+  const root = await findRoot();
+  const docs = await render(...both, ...identityOn, ...tokenWith(undercurrent));
+  assert.equal(
+    docs.join("\n---\n"),
+    await readFile(
+      join(
+        root,
+        "tools/kore/integration/config/fixtures/golden-path-workload-projected-token.golden.yaml",
+      ),
+      "utf8",
+    ),
+  );
+});
 
 test.each(["undercurrent-registration", "ops-report-sink", "a-b"])(
   "the audience %s is rendered, since it is lower-case words joined by hyphens",
