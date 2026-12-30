@@ -77,7 +77,7 @@ capabilities:
       products: [local-environment],
       items: [],
       decided-by: [94],
-      environments: {},
+      environments: { local: "idea 0006 outcome, live run on #344" },
     },
     {
       id: local-registry-tag-pruning,
@@ -184,7 +184,7 @@ bounded command timeouts.
   (proposed).
 - **Flag:** none. No flag is named for it.
 - **Products:** Local environment.
-- **Items:** #356 and #363, which the ADR names.
+- **Items:** [The nightly runs on the free hosted Linux runner](https://github.com/corekraft/kore/issues/356) and [The nightly brings up a scratch environment with an ephemeral age key and generated secrets](https://github.com/corekraft/kore/issues/363), which the ADR names.
 - **Environments:** none activated; it has no flag.
 
 ## local-loopback-host-ports
@@ -223,7 +223,7 @@ instead of building it again. Its owner and code are open
 - **Flag:** `local-image-reuse`.
 - **Products:** Local environment.
 - **Items:** none linked.
-- **Environments:** none activated.
+- **Environments:** local, on idea 0006's confirmed live run (#344), the activation of local-image-reuse.
 
 ## local-registry-tag-pruning
 
