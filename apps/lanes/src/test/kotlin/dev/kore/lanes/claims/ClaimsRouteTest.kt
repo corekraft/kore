@@ -918,7 +918,7 @@ class ClaimsRouteTest {
 
     @Test
     fun `lets the envoy of the product give back its claim, and stores the envoy as the one who ended it`() {
-        val claimKey = nextClaimFor(product = "envoy-alpha", leaf = 31, key = "envoy-alpha-key")
+        val claimKey = nextClaimFor(product = "envoy-alpha", leaf = 26, key = "envoy-alpha-key")
         val envoyToken = listOf("claims", "envoy", "alpha").joinToString("-")
         authorizer.grant(envoyToken, "envoy-azp/envoy-sub", setOf("order-queue"), ProductClaim.One("envoy-alpha"))
 
@@ -930,7 +930,7 @@ class ClaimsRouteTest {
 
     @Test
     fun `refuses the envoy of another product with 403, and the claim stays open`() {
-        val claimKey = nextClaimFor(product = "envoy-beta", leaf = 32, key = "envoy-beta-key")
+        val claimKey = nextClaimFor(product = "envoy-beta", leaf = 27, key = "envoy-beta-key")
         val otherEnvoy = listOf("claims", "envoy", "gamma").joinToString("-")
         authorizer.grant(otherEnvoy, "gamma-azp/gamma-sub", setOf("order-queue"), ProductClaim.One("envoy-gamma"))
 
