@@ -36,5 +36,5 @@ data class IssueView(
 sealed interface GitHubResult<out T> {
     data class Done<out T>(val value: T) : GitHubResult<T>
 
-    data class Refused(val code: String, val message: String) : GitHubResult<Nothing>
+    data class Refused(val code: String, val message: String, val leaf: Int? = null) : GitHubResult<Nothing>
 }

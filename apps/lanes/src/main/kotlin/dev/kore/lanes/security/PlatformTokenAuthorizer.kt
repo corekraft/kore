@@ -33,6 +33,7 @@ class PlatformTokenAuthorizer(
 
     private companion object {
         const val AUDIENCE = "lanes"
+        const val PRODUCT_CLAIM = "kore_product"
         val CONNECT_LIMIT: Duration = Duration.ofSeconds(2)
         val READ_LIMIT: Duration = Duration.ofSeconds(3)
     }
@@ -78,11 +79,17 @@ class PlatformTokenAuthorizer(
             val scopes = scopeString.split(" ").filter { it.isNotBlank() }.toSet()
             val identity = "$azp/$sub"
 
-            AuthorizedToken(identity, scopes)
+            AuthorizedToken(identity, scopes, productClaimOf(jwt))
         } catch (e: JwtException) {
             log.debug("Token validation failed")
             null
         }
+    }
+
+    private fun productClaimOf(jwt: Jwt): ProductClaim {
+        if (!jwt.claims.containsKey(PRODUCT_CLAIM)) return ProductClaim.Missing
+        val value = jwt.claims[PRODUCT_CLAIM]
+        return if (value is String) ProductClaim.One(value) else ProductClaim.NotOneString
     }
 
     private fun decode(token: String): Jwt {

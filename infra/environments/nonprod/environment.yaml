@@ -56,6 +56,7 @@
     {
       "environment-records-stage": false,
       "agent-runtime-images": false,
+      "credential-provider": false,
       "secret-reference-kind": false,
       "egress-credential-provider": false,
       "render-skips-flag-off": false,
@@ -84,6 +85,7 @@
       "agent-nonprod-lane-client": false,
       "agent-runtime-owner-client": true,
       "lanes-token-scopes": false,
+      "lanes-service-client": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,

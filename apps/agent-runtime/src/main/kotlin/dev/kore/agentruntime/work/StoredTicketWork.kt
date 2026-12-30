@@ -57,6 +57,9 @@ class StoredTicketWork(
     override fun currentTicket(sandbox: String): Int? = readWork(dirOf(sandbox))?.ticket
 
     @Synchronized
+    override fun storedStatus(sandbox: String): WorkStatus? = readWork(dirOf(sandbox))?.status()
+
+    @Synchronized
     override fun call(
         sandbox: String,
         ticket: Int,

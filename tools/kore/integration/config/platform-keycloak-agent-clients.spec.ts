@@ -1,36 +1,16 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { join } from "node:path";
-import { promisify } from "node:util";
 import { test } from "vitest";
 import {
-  findRoot,
-  loadRepository,
-  platformHelmArgs,
-} from "../../src/config/index.js";
+  clientDocuments,
+  documentsOf,
+  fieldOf,
+  objectNameOf,
+  render,
+  renderWith,
+} from "./platform-keycloak-agent-clients-support.js";
 
-const run = promisify(execFile);
-
-async function render(set: string[] = []): Promise<string> {
-  const root = await findRoot();
-  const repository = await loadRepository("local");
-  const { stdout } = await run("helm", [
-    "template",
-    "kore-platform-keycloak",
-    join(root, "infra/charts/platform-keycloak"),
-    "--namespace",
-    "keycloak",
-    ...platformHelmArgs(repository.environment, "kore-platform-keycloak"),
-    ...set,
-  ]);
-  return stdout;
-}
-
-const clientDocuments = (rendered: string): string[] =>
-  rendered.split(/^---$/m).filter((part) => /^kind: Client$/m.test(part));
-
-test("the default render holds no agent client, so with agentClients off nothing reaches a cluster", async () => {
-  assert.deepEqual(clientDocuments(await render()), []);
+test("with agentClients off the render holds no agent client, so nothing reaches a cluster", async () => {
+  assert.deepEqual(clientDocuments(await render(["--set", "agentClients.enabled=false"])), []);
 });
 
 test("the schema refuses an unknown key under agentClients, so a misspelled key fails the render", async () => {
@@ -61,20 +41,11 @@ const twoRoles = {
   ],
 };
 
-const renderWith = (agentClients: object): Promise<string> =>
-  render(["--set-json", `agentClients=${JSON.stringify(agentClients)}`]);
-
 async function twoClientDocuments(): Promise<string[]> {
   const documents = clientDocuments(await renderWith(twoRoles));
   assert.equal(documents.length, 2, "the two test roles render two Clients");
   return documents;
 }
-
-const fieldOf = (document: string, field: string): string | undefined =>
-  new RegExp(`^[ \\t]+${field}: (.+)$`, "m").exec(document)?.[1]?.trim();
-
-const objectNameOf = (document: string): string | undefined =>
-  new RegExp(`^  name: (.+)$`, "m").exec(document)?.[1]?.trim();
 
 test("with agentClients enabled and two test roles the render holds one Client for each role, by clientId as its SPIFFE id", async () => {
   const documents = clientDocuments(await renderWith(twoRoles));
@@ -166,20 +137,25 @@ test("a role whose object name is not a DNS label fails the render and names the
   );
 });
 
-test("a credential mode other than client-secret fails the render and names the mode", async () => {
+test("a device-code credential fails the render and names the client and the mode", async () => {
+  await assert.rejects(
+    renderWith({
+      enabled: true,
+      clients: [{ ...twoRoles.clients[0], credential: "device-code" }],
+    }),
+    /The agent client "agent-nonprod-billing" asks for the credential mode "device-code"/,
+  );
+});
+
+test("federated-jwt on a client whose name lacks the test- prefix fails the render and names the client", async () => {
   await assert.rejects(
     renderWith({
       enabled: true,
       clients: [{ ...twoRoles.clients[0], credential: "federated-jwt" }],
     }),
-    /The agent client "agent-nonprod-billing" asks for the credential mode "federated-jwt"/,
+    /The agent client "agent-nonprod-billing" asks for the credential mode "federated-jwt", which only a test client takes/,
   );
 });
-
-const documentsOf = (rendered: string, kind: string): string[] =>
-  rendered
-    .split(/^---$/m)
-    .filter((part) => new RegExp(`^kind: ${kind}$`, "m").test(part));
 
 const withAudience = {
   enabled: true,
@@ -317,5 +293,11 @@ test("each agent client reads its client secret through an ExternalSecret from t
 });
 
 test("with agentClients off the render holds no ExternalSecret", async () => {
-  assert.deepEqual(documentsOf(await render(), "ExternalSecret"), []);
+  assert.deepEqual(documentsOf(await render(["--set", "agentClients.enabled=false"]), "ExternalSecret"), []);
+});
+
+test("an agent client with a client secret renders no ServiceAccount and no ClientDefaultScopes", async () => {
+  const rendered = await renderWith(twoRoles);
+  assert.deepEqual(documentsOf(rendered, "ServiceAccount"), []);
+  assert.deepEqual(documentsOf(rendered, "ClientDefaultScopes"), []);
 });

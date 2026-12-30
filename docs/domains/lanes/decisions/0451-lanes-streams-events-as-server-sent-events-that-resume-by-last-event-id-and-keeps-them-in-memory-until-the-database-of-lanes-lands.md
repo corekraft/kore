@@ -57,6 +57,8 @@ lands. That ticket must land before the flag `lanes-weights` is activated.
 
 - Until the database ticket lands, a restart drops every event. A client that
   resumes with an id from before the restart gets only the events after the
-  restart. The flag `lanes-weights` stays off until that ticket lands.
+  restart. The flag `lanes-weights` stays off until that ticket lands. A
+  measured run in a throwaway namespace of kore-local may give its own pod
+  `lanes-weights` on; the log of that run says that a restart drops the events.
 - The stream route and the store read the flag `lanes-weights`. With the flag
   off, the route answers 404 and the store stores nothing.

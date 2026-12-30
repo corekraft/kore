@@ -1,6 +1,7 @@
 package dev.kore.lanes.weights
 
 import dev.kore.lanes.audit.AuditLog
+import dev.kore.lanes.github.GitHubResult
 
 data class ProductWeight(
     val product: String,
@@ -20,6 +21,12 @@ sealed class SetWeightOutcome {
     object KeyReused : SetWeightOutcome()
 
     data class StaleVersion(val current: Long) : SetWeightOutcome()
+}
+
+sealed interface ListWeightsOutcome {
+    data class Done(val weights: List<ProductWeight>) : ListWeightsOutcome
+
+    data class Refused(val result: GitHubResult.Refused) : ListWeightsOutcome
 }
 
 class WeightBoard(
@@ -56,24 +63,30 @@ class WeightBoard(
     }
 
     @Synchronized
-    fun listWeights(): List<ProductWeight> {
+    fun listWeights(): ListWeightsOutcome {
         val weights = store.currentWeights()
         val versions = store.entries().filter { it.changed }.groupingBy { it.product }.eachCount()
-        val openClaims = claims.openClaimsByProduct()
+        val openClaims =
+            when (val counted = claims.openClaimsByProduct()) {
+                is GitHubResult.Done -> counted.value
+                is GitHubResult.Refused -> return ListWeightsOutcome.Refused(counted)
+            }
         val products = (weights.keys + openClaims.keys).sorted()
         val weightTotal = products.sumOf { weights[it] ?: 0L }
         val claimTotal = products.sumOf { (openClaims[it] ?: 0).toLong() }
-        return products.map { product ->
-            val weight = weights[product] ?: 0L
-            val claimCount = (openClaims[product] ?: 0).toLong()
-            ProductWeight(
-                product = product,
-                weight = weight,
-                share = ratio(weight, weightTotal),
-                realShare = ratio(claimCount, claimTotal),
-                version = (versions[product] ?: 0).toLong(),
-            )
-        }
+        val listed =
+            products.map { product ->
+                val weight = weights[product] ?: 0L
+                val claimCount = (openClaims[product] ?: 0).toLong()
+                ProductWeight(
+                    product = product,
+                    weight = weight,
+                    share = ratio(weight, weightTotal),
+                    realShare = ratio(claimCount, claimTotal),
+                    version = (versions[product] ?: 0).toLong(),
+                )
+            }
+        return ListWeightsOutcome.Done(listed)
     }
 
     private fun ratio(part: Long, total: Long): Double = if (total == 0L) 0.0 else part.toDouble() / total

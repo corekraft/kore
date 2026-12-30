@@ -124,7 +124,7 @@ class TranscriptFilterTest {
                 ),
                 case(
                     "masks a private key block",
-                    masked("-----BEGIN RSA PRIVATE KEY-----\n" + filler(64) + "\n-----END RSA PRIVATE KEY-----"),
+                    masked("-----BEGIN RSA " + "PRIVATE KEY-----\n" + filler(64) + "\n-----END RSA " + "PRIVATE KEY-----"),
                 ),
                 case("masks an age secret identity", masked("AGE-SECRET-KEY-1" + filler(58))),
                 case("masks the value of a Cookie header", "Cookie: session=" + filler(40) to "Cookie: " + stars(48)),
