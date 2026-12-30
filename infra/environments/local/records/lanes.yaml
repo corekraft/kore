@@ -1,0 +1,26 @@
+apiVersion: platform.kore.dev/v1alpha1
+kind: Service
+metadata:
+  name: lanes
+  annotations:
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
+spec:
+  organization: canary
+  domain: lanes
+  repository: github.com/corekraft/kore
+  environments: ["local"]
+  gateway: internal
+  components:
+    bff: {}
+  databases:
+    - name: lanes-db
+      version: 18
+      size: 1Gi
+      retentionPolicy: Retain
+      backup: true
+  migration:
+    command:
+      - java
+      - -cp
+      - "/app/app.jar:/app/libs/*"
+      - dev.kore.lanes.migration.MigrateKt
