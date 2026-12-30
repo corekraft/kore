@@ -298,12 +298,16 @@ class AgentRuntimeConfiguration {
             "agent-runtime.grants.realm-token-url is ${grants.realmTokenUrl}. Set it to an https address of the realm, " +
                 "because each call carries a client assertion."
         }
+        check(grants.realmCaFile.isNotBlank()) {
+            "agent-runtime.grants.client-id has a value, so agent-runtime.grants.realm-ca-file must be set. " +
+                "Set it to the PEM file of the certificate authority of the realm, mounted in the pod."
+        }
         return ServiceAccountGrantsSignIn(
             realmTokenUrl = grants.realmTokenUrl,
             clientId = grants.clientId,
             tokenFile = grants.tokenFile,
             scope = grants.scope.ifBlank { null },
-            client = grantsHttpClient(grants.caFile),
+            client = grantsHttpClient(grants.realmCaFile, "agent-runtime.grants.realm-ca-file"),
             clock = Clock.systemUTC(),
         )
     }
@@ -316,7 +320,8 @@ class AgentRuntimeConfiguration {
     ): WorkerIdentityPort {
         val grants = settings.grants
         val signIn = signIns.getIfAvailable() ?: NO_GRANTS_SIGN_IN
-        return GrantsWorkerIdentityPort(HttpGrantsTransport(grants.baseUrl, grantsHttpClient(grants.caFile)), signIn)
+        val client = grantsHttpClient(grants.caFile, "agent-runtime.grants.ca-file")
+        return GrantsWorkerIdentityPort(HttpGrantsTransport(grants.baseUrl, client), signIn)
     }
 
     @Bean

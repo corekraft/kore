@@ -49,6 +49,8 @@ class GrantsIdentityConfigurationTest {
 
     private fun caFile(): String = javaClass.getResource("/grants-test-ca.pem")!!.path
 
+    private fun realmCaFile(): String = javaClass.getResource("/made-up-realm-ca.pem")!!.path
+
     @Test
     fun `without a base address the worker identity condition does not match, and with one it does`() {
         workerIdentityProbe.run { assertFalse(it.containsBean("probe")) }
@@ -87,6 +89,36 @@ class GrantsIdentityConfigurationTest {
         val message = failure.message.orEmpty()
 
         assertTrue("agent-runtime.grants.realm-token-url" in message, message)
+    }
+
+    @Test
+    fun `a client id without a realm CA file refuses to start, and names the realm CA setting`() {
+        val failure = assertThrows(IllegalStateException::class.java) {
+            configuration.grantsSignIn(
+                settings(
+                    "agent-runtime.grants.client-id" to "made-up-grants-client",
+                    "agent-runtime.grants.realm-token-url" to "https://realm.example/token",
+                    "agent-runtime.grants.ca-file" to caFile(),
+                ),
+            )
+        }
+        val message = failure.message.orEmpty()
+
+        assertTrue("agent-runtime.grants.realm-ca-file" in message, message)
+    }
+
+    @Test
+    fun `a client id with a realm CA file starts the sign-in with no Grants CA file`() {
+        val signIn =
+            configuration.grantsSignIn(
+                settings(
+                    "agent-runtime.grants.client-id" to "made-up-grants-client",
+                    "agent-runtime.grants.realm-token-url" to "https://realm.example/token",
+                    "agent-runtime.grants.realm-ca-file" to realmCaFile(),
+                ),
+            )
+
+        assertNotNull(signIn)
     }
 
     @Test

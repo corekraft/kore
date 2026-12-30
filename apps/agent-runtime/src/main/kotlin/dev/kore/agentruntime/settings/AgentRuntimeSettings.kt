@@ -70,6 +70,7 @@ class AgentRuntimeSettings(
         val caFile: String = "",
         val clientId: String = "",
         val realmTokenUrl: String = "",
+        val realmCaFile: String = "",
         val tokenFile: String = "/var/run/secrets/grants/token",
         val scope: String = "",
     )
