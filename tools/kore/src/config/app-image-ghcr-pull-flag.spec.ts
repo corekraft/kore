@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { findRoot } from "../../src/config/index.js";
+import { findRoot } from "./index.js";
 
 const flag = "app-image-ghcr-pull";
 
