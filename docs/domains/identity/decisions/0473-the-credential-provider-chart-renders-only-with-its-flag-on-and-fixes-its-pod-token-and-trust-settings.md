@@ -33,7 +33,7 @@ The chart of [the credential provider lives in its own small Kotlin app that ide
 - The chart sets no Grants token file. The worker identity route of Grants keeps its own check, so the provider needs no second token yet.
 - The chart sets no client SPIFFE ID. The provider default names the egress gateway of Agent Substrate, the one client that may call it. A chart value would only repeat that default.
 - The chart pins the image by digest. A digest names one exact image, so a tag cannot change the code that runs. No publish list names the image while the flag is off.
-- The chart names no mesh resource. The provider checks the client certificate itself. The NetworkPolicy of Agent Substrate admits only the egress gateway.
+- The chart names no mesh resource. The provider checks the client certificate itself. The NetworkPolicy of Agent Substrate lets the egress gateway reach the provider. No network policy in this chart stops another pod, and the provider checks the client certificate and the SPIFFE ID, so it refuses other callers.
 - The chart refuses a plain http Grants or OpenBao address. Plain http would put a token on the network without encryption. Only the local profile may allow plain http to OpenBao, for the local proof.
 - The trust bundle label selects the live bundle. The signer names and the label selector come from values, because the certificate issuer is an environment choice in [Keep provider specifics in environment overlays](../../../decisions/0012-environment-overlays-hold-provider-specifics.md).
 
