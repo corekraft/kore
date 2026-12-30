@@ -60,7 +60,7 @@ describe("judgeRange, the check runs of an apply commit", () => {
   it.each([
     ["check", CHECK],
     ["scan", CHECK],
-    ["integration", RELEASE],
+    ["release-gate", RELEASE],
   ])("holds when the run of job %s of %s is missing", (job, workflow) => {
     expect(reasonsOf(withRuns(without(job)))).toContain(
       `has no run of job ${job} of ${workflow}`,
@@ -78,14 +78,14 @@ describe("judgeRange, the check runs of an apply commit", () => {
     ["ran for another branch", { branch: "release" }],
     ["ran on another commit", { sha: "b" }],
   ])(
-    "does not let a success stand in for the release integration run when it %s",
+    "does not let a success stand in for the release gate run when it %s",
     (_case, overrides) => {
       const runs = [
-        ...without("integration"),
-        run("a", "integration", overrides),
+        ...without("release-gate"),
+        run("a", "release-gate", overrides),
       ];
       expect(reasonsOf(withRuns(runs))).toContain(
-        `has no run of job integration of ${RELEASE}`,
+        `has no run of job release-gate of ${RELEASE}`,
       );
     },
   );
@@ -95,7 +95,7 @@ describe("judgeRange, a check run that is not a success", () => {
   it.each([
     ["failure", "check"],
     ["pending", "scan"],
-    ["skipped", "integration"],
+    ["skipped", "release-gate"],
     ["cancelled", "check"],
     ["neutral", "scan"],
   ])("holds when a required run is %s", (conclusion, job) => {
@@ -113,7 +113,7 @@ describe("judgeRange, a check run that is not a success", () => {
     (_source, overrides) => {
       const runs = [
         ...green("a"),
-        run("a", "integration", { ...overrides, conclusion: "failure" }),
+        run("a", "release-gate", { ...overrides, conclusion: "failure" }),
       ];
       expect(reasonsOf(withRuns(runs))).toContain("is failure, not success");
     },
@@ -150,6 +150,6 @@ describe("judgeRange, a check run that is not a success", () => {
     expect(reasons).toContain("direct push");
     expect(reasons).toContain("is failure");
     expect(reasons).toContain("has no run of job scan");
-    expect(reasons).toContain("has no run of job integration");
+    expect(reasons).toContain("has no run of job release-gate");
   });
 });
