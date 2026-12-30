@@ -188,6 +188,18 @@
       "environment": "local",
       "activatedAt": "2026-12-28T19:23:54.947Z",
       "proof": "0363"
+    },
+    {
+      "flag": "openbao",
+      "environment": "local",
+      "activatedAt": "2026-12-30T20:22:35.239Z",
+      "proof": "measurement"
+    },
+    {
+      "flag": "openbao-operator-login",
+      "environment": "local",
+      "activatedAt": "2026-12-30T20:22:47.690Z",
+      "proof": "measurement"
     }
   ]
 }
