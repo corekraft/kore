@@ -85,6 +85,7 @@ class BlockedByReader(
         for (subIssue in subIssues) {
             if (subIssue.state != IssueState.OPEN || subIssue.blockedBy <= 0) continue
             val cached = cache[subIssue.number] ?: return null
+            if (cached.blockedBy != subIssue.blockedBy || cached.totalBlockedBy != subIssue.totalBlockedBy) return null
             for (blocker in cached.blockers) {
                 if (blocker.state != IssueState.OPEN) continue
                 val blockerProduct = productOf(blocker.labels, product) ?: continue

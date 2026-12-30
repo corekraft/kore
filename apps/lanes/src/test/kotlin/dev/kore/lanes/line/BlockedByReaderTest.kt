@@ -155,6 +155,33 @@ class BlockedByReaderTest {
     }
 
     @Test
+    fun `gives no blocker list when a dependency count changed and the new read was refused or did not fit in 15 calls`() {
+        val blockers: (Int) -> String = { number -> "[${blockerJson(8000 + number, listOf("product-undercurrent"))}]" }
+        val base = restWith(blockers)
+        var refusing = false
+        val refusalRest = FakeLineRest { path -> if (refusing) FakeLineRest.refused() else base.get(path) }
+        val refusedReader = BlockedByReader(refusalRest)
+        assertThat(refusedReader.read(start, mapOf("lanes" to listOf(subIssue(101, 1, 1))))["lanes"]).hasSize(1)
+        refusing = true
+
+        val afterRefusal =
+            refusedReader.read(start.plus(Duration.ofMinutes(60)), mapOf("lanes" to listOf(subIssue(101, 2, 2))))
+
+        assertThat(afterRefusal["lanes"]).isNull()
+
+        val budgetRest = restWith(blockers)
+        val budgetReader = BlockedByReader(budgetRest)
+        budgetReader.read(start, mapOf("lanes" to listOf(subIssue(101, 1, 1))))
+        val changedPlusFifteen = (102..116).map { subIssue(it, 1, 1) } + subIssue(101, 2, 2)
+
+        val afterBudget =
+            budgetReader.read(start.plus(Duration.ofMinutes(60)), mapOf("lanes" to changedPlusFifteen))
+
+        assertThat(budgetRest.paths).hasSize(16)
+        assertThat(afterBudget["lanes"]).isNull()
+    }
+
+    @Test
     fun `reads an unchanged link again with spare budget`() {
         val rest = restWith { number -> "[${blockerJson(8000 + number, listOf("product-undercurrent"))}]" }
         val reader = BlockedByReader(rest)
