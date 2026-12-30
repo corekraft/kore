@@ -85,7 +85,7 @@ class QueuesRouteTest {
         assertThat(order.body()).isEqualTo("""{"product":"queue-alpha","leaves":[12,11],"version":1}""")
         assertThat(read.statusCode()).isEqualTo(200)
         assertThat(read.body())
-            .isEqualTo("""{"product":"queue-alpha","leaves":[12,11],"version":1,"missingLabels":[]}""")
+            .isEqualTo("""{"product":"queue-alpha","leaves":[12,11],"version":1,"missingLabels":[],"roundAgeSeconds":0}""")
     }
 
     @Test
@@ -99,7 +99,7 @@ class QueuesRouteTest {
         assertThat(order.statusCode()).isEqualTo(200)
         assertThat(read.statusCode()).isEqualTo(200)
         assertThat(read.body()).isEqualTo(
-            """{"product":"$product","leaves":[12,11,13],"version":1,"missingLabels":[{"issue":13,"missing":["shape"]}]}""",
+            """{"product":"$product","leaves":[12,11,13],"version":1,"missingLabels":[{"issue":13,"missing":["shape"]}],"roundAgeSeconds":0}""",
         )
     }
 
@@ -124,7 +124,7 @@ class QueuesRouteTest {
         val response = controller.readQueue(product = "alpha-race", authorization = "Bearer race-token")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).isEqualTo(QueueReadResponse("alpha-race", listOf(12, 11), 1, emptyList()))
+        assertThat(response.body).isEqualTo(QueueReadResponse("alpha-race", listOf(12, 11), 1, emptyList(), 0L))
     }
 
     @Test
@@ -148,6 +148,7 @@ class QueuesRouteTest {
 
         assertThat(read.statusCode()).isEqualTo(503)
         assertThat(read.body()).contains("\"code\":\"github-unavailable\"")
+        assertThat(read.body()).doesNotContain("\"leaves\"")
     }
 
     @Test
@@ -192,7 +193,7 @@ class QueuesRouteTest {
         assertThat(refused.statusCode()).isEqualTo(403)
         assertThat(refused.body()).contains("\"code\":\"forbidden\"")
         assertThat(store.entries().filter { it.product == "queue-alpha-auth" }).isEmpty()
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-auth","leaves":[],"version":0,"missingLabels":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-auth","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
     }
 
     @Test
@@ -202,7 +203,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(403)
         assertThat(refused.body()).contains("\"code\":\"forbidden\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-forbidden","leaves":[],"version":0,"missingLabels":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-forbidden","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
     }
 
     @Test
@@ -212,7 +213,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(422)
         assertThat(refused.body()).contains("\"code\":\"queue-foreign-leaf\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-foreign","leaves":[],"version":0,"missingLabels":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-foreign","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
     }
 
     @Test
@@ -224,7 +225,7 @@ class QueuesRouteTest {
         assertThat(first.statusCode()).isEqualTo(200)
         assertThat(stale.statusCode()).isEqualTo(409)
         assertThat(stale.body()).contains("\"code\":\"version-stale\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-stale","leaves":[12,11],"version":1,"missingLabels":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-stale","leaves":[12,11],"version":1,"missingLabels":[],"roundAgeSeconds":0}""")
     }
 
     @Test
@@ -258,7 +259,7 @@ class QueuesRouteTest {
         }
         val read = get("/queues/$product", readToken)
         assertThat(read.statusCode()).isEqualTo(200)
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-retry","leaves":[12,11],"version":1,"missingLabels":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-retry","leaves":[12,11],"version":1,"missingLabels":[],"roundAgeSeconds":0}""")
     }
 
     @Test
@@ -288,7 +289,7 @@ class QueuesRouteTest {
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
         assertThat(refused.body()).contains("token-shape")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-token","leaves":[],"version":0,"missingLabels":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-token","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
@@ -302,7 +303,7 @@ class QueuesRouteTest {
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
         assertThat(refused.body()).contains("private-path")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-path","leaves":[],"version":0,"missingLabels":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-path","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
@@ -315,7 +316,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-long-key","leaves":[],"version":0,"missingLabels":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-long-key","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
@@ -328,7 +329,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-long-reason","leaves":[],"version":0,"missingLabels":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-long-reason","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
@@ -340,7 +341,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-blank-reason","leaves":[],"version":0,"missingLabels":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-blank-reason","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
@@ -352,7 +353,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-bad-leaf","leaves":[],"version":0,"missingLabels":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-bad-leaf","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
@@ -364,7 +365,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-bad-version","leaves":[],"version":0,"missingLabels":[]}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-bad-version","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 

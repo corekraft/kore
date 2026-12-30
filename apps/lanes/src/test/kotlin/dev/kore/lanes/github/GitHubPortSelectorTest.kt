@@ -22,6 +22,8 @@ class GitHubPortSelectorTest {
     private class Harness(flags: FlagSource, credentials: CredentialSource) {
         val logLines = mutableListOf<String>()
         val adaptersBuiltWith = mutableListOf<String>()
+        val anonymous = FakeGitHubPort()
+        var anonymousBuilt = 0
 
         val selector =
             GitHubPortSelector(
@@ -31,6 +33,10 @@ class GitHubPortSelectorTest {
                 adapterFor = { credential ->
                     adaptersBuiltWith += credential
                     GitHubAdapter("http://unused.invalid", "corekraft/kore", credential, flags)
+                },
+                anonymousAdapter = {
+                    anonymousBuilt += 1
+                    anonymous
                 },
             )
     }
@@ -46,18 +52,21 @@ class GitHubPortSelectorTest {
     }
 
     @Test
-    fun `refuses every GitHub call with credential-absent, naming the reference and the variable, when the flag is on and the credential is absent`() {
+    fun `reads the open leaves with no credential and refuses every other GitHub call with credential-absent when the credential is absent`() {
         val harness = Harness(flagOn, RecordingCredentialSource(null))
+        harness.anonymous.hold(21, labels = listOf("product-alpha"))
 
         val port = harness.selector.select()
 
-        val refusal = port.issue(11) as GitHubResult.Refused
+        assertThat(port.openLeaves("alpha")).isEqualTo(GitHubResult.Done(listOf(21)))
+        val refusal = port.issue(21) as GitHubResult.Refused
         assertThat(refusal.code).isEqualTo("credential-absent")
         assertThat(refusal.message)
             .contains("lanes-github")
             .contains("LANES_GITHUB")
             .doesNotContain(credential)
-        assertThat(port.setAssignee(11, "alice")).isInstanceOf(GitHubResult.Refused::class.java)
+        assertThat(port.setAssignee(21, "alice")).isInstanceOf(GitHubResult.Refused::class.java)
+        assertThat(harness.anonymousBuilt).isEqualTo(1)
         assertThat(harness.adaptersBuiltWith).isEmpty()
     }
 

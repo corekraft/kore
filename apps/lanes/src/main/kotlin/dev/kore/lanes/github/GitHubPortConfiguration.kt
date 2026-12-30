@@ -26,6 +26,7 @@ class GitHubPortConfiguration {
                 credentials = ChartCredentialSource(credentialFile, environment = System::getenv),
                 log = log::info,
                 adapterFor = { credential -> GitHubAdapter(baseUrl, repository, credential, flags) },
+                anonymousAdapter = { GitHubAdapter(baseUrl, repository, null, flags) },
             )
         return FlagGatedGitHubPort(flags, selector::select)
     }

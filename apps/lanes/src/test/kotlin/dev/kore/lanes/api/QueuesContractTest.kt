@@ -140,10 +140,18 @@ class QueuesContractTest {
     fun `answers GET queues with the queue of the product and its missing labels`() {
         assertThat(responseRef("get", "/queues/{product}", "200")).isEqualTo("#/components/schemas/QueueRead")
         assertThat(dig("components", "schemas", "QueueRead", "required").asList())
-            .containsExactlyInAnyOrder("product", "leaves", "version", "missingLabels")
+            .containsExactlyInAnyOrder("product", "leaves", "version", "missingLabels", "roundAgeSeconds")
         val version = dig("components", "schemas", "QueueRead", "properties", "version").asMap()
         assertThat(version["type"]).isEqualTo("integer")
         assertThat(version["minimum"]).isEqualTo(0)
+    }
+
+    @Test
+    fun `names the age of the round in whole seconds on GET queues`() {
+        val age = dig("components", "schemas", "QueueRead", "properties", "roundAgeSeconds").asMap()
+        assertThat(age["type"]).isEqualTo("integer")
+        assertThat(age["minimum"]).isEqualTo(0)
+        assertThat(age["description"].toString()).contains("five minutes")
     }
 
     @Test

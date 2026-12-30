@@ -75,7 +75,7 @@ class QueueBoardTest {
         val empty = queuedController.readQueue(product = "alpha", authorization = "Bearer token")
         assertThat(empty.statusCode).isEqualTo(HttpStatus.OK)
         val emptyQueue = empty.body as QueueReadResponse
-        assertThat(emptyQueue).isEqualTo(QueueReadResponse("alpha", emptyList(), 0, emptyList()))
+        assertThat(emptyQueue).isEqualTo(QueueReadResponse("alpha", emptyList(), 0, emptyList(), 0L))
 
         val first = queuedController.orderQueue(
             product = "alpha",
@@ -89,7 +89,7 @@ class QueueBoardTest {
         val read = queuedController.readQueue(product = "alpha", authorization = "Bearer token")
         assertThat(read.statusCode).isEqualTo(HttpStatus.OK)
         val current = read.body as QueueReadResponse
-        assertThat(current).isEqualTo(QueueReadResponse("alpha", listOf(12, 11), 1, emptyList()))
+        assertThat(current.copy(roundAgeSeconds = 0L)).isEqualTo(QueueReadResponse("alpha", listOf(12, 11), 1, emptyList(), 0L))
 
         val second = queuedController.orderQueue(
             product = "alpha",

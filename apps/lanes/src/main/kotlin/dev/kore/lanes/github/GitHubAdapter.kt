@@ -9,7 +9,7 @@ import tools.jackson.databind.JsonNode
 class GitHubAdapter(
     baseUrl: String,
     private val repository: String,
-    credential: String,
+    credential: String?,
     private val flagSource: FlagSource,
     client: HttpClient = defaultGitHubHttpClient(),
     private val requestTimeout: Duration = Duration.ofSeconds(10),

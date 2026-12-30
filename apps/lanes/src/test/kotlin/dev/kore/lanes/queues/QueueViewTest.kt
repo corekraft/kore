@@ -1,11 +1,17 @@
 package dev.kore.lanes.queues
 
 import dev.kore.lanes.github.FakeGitHubPort
+import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.IssueView
+import java.time.Duration
+import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class QueueViewTest {
+    private val START: Instant = Instant.parse("2027-01-01T00:00:00Z")
+
     @Test
     fun `shows a new open leaf after the ordered leaves`() {
         val product = "alpha-order"
@@ -98,6 +104,91 @@ class QueueViewTest {
         val answer = done(QueueView(FakeQueueOrder(), github).read(product))
 
         assertThat(answer.missingLabels).isEmpty()
+    }
+
+    @Test
+    fun `reads GitHub one time for two calls in five minutes and shows the age of the round on the second`() {
+        val product = "alpha-round"
+        val github = CountingGitHubPort(holdingOneLeafOf(product))
+        val clock = SteppedClock(START)
+        val view = QueueView(FakeQueueOrder(), github, now = clock::now)
+
+        val first = done(view.read(product))
+        val readsAfterFirst = github.reads
+        clock.advance(Duration.ofSeconds(30))
+        val second = done(view.read(product))
+
+        assertThat(readsAfterFirst).isGreaterThan(0)
+        assertThat(github.reads).isEqualTo(readsAfterFirst)
+        assertThat(first.roundAgeSeconds).isEqualTo(0L)
+        assertThat(second.roundAgeSeconds).isEqualTo(30L)
+        assertThat(second.leaves).isEqualTo(first.leaves)
+    }
+
+    @Test
+    fun `reads GitHub again once the round is five minutes old`() {
+        val product = "alpha-round-old"
+        val github = CountingGitHubPort(holdingOneLeafOf(product))
+        val clock = SteppedClock(START)
+        val view = QueueView(FakeQueueOrder(), github, now = clock::now)
+
+        view.read(product)
+        clock.advance(Duration.ofMinutes(5))
+        val later = done(view.read(product))
+
+        assertThat(github.openLeavesReads).isEqualTo(2)
+        assertThat(later.roundAgeSeconds).isEqualTo(0L)
+    }
+
+    @Test
+    fun `keeps no refused read, so the next call reads GitHub again and holds no empty queue`() {
+        val product = "alpha-refused-round"
+        val fake = FakeGitHubPort()
+        fake.hold(31, labels = listOf("product-$product", "shape:impl", "rank:now"))
+        fake.refuseIssue("github-unavailable")
+        val github = CountingGitHubPort(fake)
+        val view = QueueView(FakeQueueOrder(), github, now = SteppedClock(START)::now)
+
+        val refused = view.read(product)
+
+        assertThat(refused).isInstanceOf(GitHubResult.Refused::class.java)
+        assertThat((refused as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        fake.reset()
+        fake.hold(31, labels = listOf("product-$product", "shape:impl", "rank:now"))
+        val answer = done(view.read(product))
+
+        assertThat(github.openLeavesReads).isEqualTo(2)
+        assertThat(answer.leaves).containsExactly(31)
+    }
+
+    private fun holdingOneLeafOf(product: String): FakeGitHubPort {
+        val fake = FakeGitHubPort()
+        fake.hold(41, labels = listOf("product-$product", "shape:impl", "rank:now"))
+        return fake
+    }
+
+    private class CountingGitHubPort(private val inner: GitHubPort) : GitHubPort by inner {
+        var openLeavesReads = 0
+        var reads = 0
+
+        override fun openLeaves(productSlug: String): GitHubResult<List<Int>> {
+            openLeavesReads += 1
+            reads += 1
+            return inner.openLeaves(productSlug)
+        }
+
+        override fun issue(number: Int): GitHubResult<IssueView> {
+            reads += 1
+            return inner.issue(number)
+        }
+    }
+
+    private class SteppedClock(private var instant: Instant) {
+        fun now(): Instant = instant
+
+        fun advance(by: Duration) {
+            instant = instant.plus(by)
+        }
     }
 
     private fun done(result: GitHubResult<QueueAnswer>): QueueAnswer =

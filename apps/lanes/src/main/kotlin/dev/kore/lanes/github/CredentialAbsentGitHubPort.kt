@@ -1,6 +1,10 @@
 package dev.kore.lanes.github
 
-class CredentialAbsentGitHubPort(private val reference: String, private val variable: String) : GitHubPort {
+class CredentialAbsentGitHubPort(
+    private val reference: String,
+    private val variable: String,
+    private val anonymous: GitHubPort,
+) : GitHubPort {
     override fun issue(number: Int): GitHubResult<IssueView> = refused()
 
     override fun parent(number: Int): GitHubResult<Int?> = refused()
@@ -15,7 +19,7 @@ class CredentialAbsentGitHubPort(private val reference: String, private val vari
 
     override fun openPullRequests(): GitHubResult<List<PullRequestView>> = refused()
 
-    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> = refused()
+    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> = anonymous.openLeaves(productSlug)
 
     private fun <T> refused(): GitHubResult<T> =
         GitHubResult.Refused(

@@ -322,6 +322,7 @@ components:
         - leaves
         - version
         - missingLabels
+        - roundAgeSeconds
       properties:
         product:
           type: string
@@ -341,6 +342,10 @@ components:
           description: Each open leaf of the product that lacks a shape label or a rank label. An issue of the kind map, spec or tracking needs no rank label.
           items:
             $ref: '#/components/schemas/MissingLabel'
+        roundAgeSeconds:
+          type: integer
+          minimum: 0
+          description: The age in whole seconds of the round of GitHub reads that this answer shows. Lanes reads GitHub once for each product every five minutes. A repeat call within five minutes shows the same round with a larger age. After five minutes, Lanes reads GitHub again, and the age starts at 0.
     MissingLabel:
       type: object
       required:
