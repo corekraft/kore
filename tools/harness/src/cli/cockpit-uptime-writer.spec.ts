@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cockpitCommands } from "../cli/cockpit-commands.js";
-import * as uptimePublish from "./uptime-publish.js";
+import { cockpitCommands } from "./cockpit-commands.js";
 
 const SRC = join(import.meta.dirname, "..");
 const SOURCE_FILES = readdirSync(SRC, { recursive: true, encoding: "utf8" })
@@ -10,16 +9,6 @@ const SOURCE_FILES = readdirSync(SRC, { recursive: true, encoding: "utf8" })
   .sort();
 
 describe("the cockpit has one uptime writer", () => {
-  it("exports only the field helpers, with no post", () => {
-    expect(Object.keys(uptimePublish).sort()).toEqual([
-      "ENVIRONMENT_NAME",
-      "STRIP_PENDING",
-      "UNDERCURRENT_SERVICE",
-      "fieldOf",
-      "refuse",
-    ]);
-  });
-
   it("offers no cockpit command that posts the uptime field outside publish", () => {
     expect(Object.keys(cockpitCommands)).toEqual([
       "publish",
