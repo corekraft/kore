@@ -109,3 +109,20 @@ test("the flag on refuses an image tag such as latest, and renders an image pinn
     `kore/credential-provider@${validDigest}`,
   );
 });
+
+test("the flag on refuses an https address in capital letters, such as HTTPS://, because the provider reads the scheme with case", async () => {
+  await assert.rejects(
+    render(true, {
+      ...madeUpValues,
+      "credentialProvider.grantsUrl": "HTTPS://credential-grants.kore-credential-provider.svc:8080",
+    }),
+    (error: Error) => error.message.includes("credentialProvider.grantsUrl is not an https address"),
+  );
+  await assert.rejects(
+    render(true, {
+      ...madeUpValues,
+      "credentialProvider.openBaoAddress": "HTTPS://openbao.kore-credential-provider.svc:8200",
+    }),
+    (error: Error) => error.message.includes("credentialProvider.openBaoAddress is not an https address"),
+  );
+});
