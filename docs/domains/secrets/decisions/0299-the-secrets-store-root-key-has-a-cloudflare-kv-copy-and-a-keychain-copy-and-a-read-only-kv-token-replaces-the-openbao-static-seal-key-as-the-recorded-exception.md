@@ -50,7 +50,7 @@ The owner accepted these four points on 2026-12-29: read-only token in a root-on
     - Who can read it: the owner only. No agent reads, moves or prints it.
     - How it rotates: the owner writes the same new root key to the keychain on the same day as the cloud copy. Both copies must hold the same value.
 - **The read token.** The token is a Cloudflare token with read rights on that one KV namespace only. It has no write right and no right on any other namespace.
-  - It sits in a read-only token in one root-only file on each server, with mode 0400.
+  - It is a read-only token. It sits in one root-only file on each server, with mode 0400.
   - It never sits in git, a Helm chart, a log or a report.
   - The owner rotates and revokes the token once a year. The owner rotates by hand. The owner makes a new token, places it in the root-only file, and then revokes the old token. The owner does the same at once on a suspected exposure.
   - The token is the recorded exception, in place of the OpenBao static seal key.
