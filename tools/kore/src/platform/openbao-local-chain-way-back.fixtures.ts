@@ -32,10 +32,12 @@ export function portWith(
 export function recordWith(
   entries: Record<string, NamespaceEntry>,
   written: string[] = [],
+  keptList?: KeptWritten,
 ): WayBackRecord & {
   stored: Record<string, NamespaceEntry>;
 } {
   const stored = { ...entries };
+  let listed = keptList;
   return {
     stored,
     namespaceEntry: (name) => stored[name],
@@ -43,10 +45,13 @@ export function recordWith(
       delete stored[name];
     }),
     writtenPaths: () => [...written],
-    startAgain: vi.fn(async (_kept: KeptWritten | undefined) => {
+    keptWritten: () => listed,
+    startAgain: vi.fn(async (next: KeptWritten | undefined) => {
       for (const name of Object.keys(stored)) {
         delete stored[name];
       }
+      written.splice(0);
+      listed = next;
     }),
   };
 }

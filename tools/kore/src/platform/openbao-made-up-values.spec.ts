@@ -157,7 +157,7 @@ describe("writeMadeUpValues: the paths the record shows", () => {
     ]);
   });
 
-  test("refuses a 403 on a path the record does not show, names the way back and the new start, and marks nothing", async () => {
+  test("on a 403 for a path the record does not show, says the store holds a value the chain did not write, and marks nothing", async () => {
     const post = vi.fn(async (_path: string, _body: unknown, token?: string) =>
       token === undefined
         ? loginAnswer()
@@ -172,7 +172,7 @@ describe("writeMadeUpValues: the paths the record shows", () => {
 
     expect(outcomes[0]?.outcome).toMatch(/^refused: status 403/);
     expect(outcomes[0]?.outcome).toContain(
-      "Run mise run secrets-local-chain-way-back, then start the chain new.",
+      "This store holds a value that the chain did not write. The way back does not remove it. Ask the lead.",
     );
     expect(written.mark).not.toHaveBeenCalled();
   });

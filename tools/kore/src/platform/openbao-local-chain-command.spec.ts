@@ -57,6 +57,7 @@ describe("runChainCommand with --way-back", () => {
       namespaceEntry: () => undefined,
       forgetNamespace: async () => undefined,
       writtenPaths: () => [],
+      keptWritten: () => undefined,
       startAgain: async () => undefined,
     }));
     const deps = commandDeps({

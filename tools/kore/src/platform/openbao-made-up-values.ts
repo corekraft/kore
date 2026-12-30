@@ -103,10 +103,14 @@ async function writeOne(
     await written.mark(path);
     return { path, outcome: "written" };
   }
-  return {
-    path,
-    outcome: `refused: status ${answer.status}. The record of this chain run does not show this path as written, so the path holds a value from elsewhere, and nothing is written to it. Run mise run secrets-local-chain-way-back, then start the chain new.`,
-  };
+  return { path, outcome: refusedOutcome(answer.status) };
+}
+
+function refusedOutcome(status: number): string {
+  if (status === 403) {
+    return "refused: status 403. This store holds a value that the chain did not write. The way back does not remove it. Ask the lead.";
+  }
+  return `refused: status ${status}. The record of this chain run does not show this path as written, so the path holds a value from elsewhere, and nothing is written to it. Run mise run secrets-local-chain-way-back, then start the chain new.`;
 }
 
 export async function writeMadeUpValues(

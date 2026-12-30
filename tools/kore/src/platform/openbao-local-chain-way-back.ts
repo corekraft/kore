@@ -40,6 +40,7 @@ export interface WayBackRecord {
   namespaceEntry: (name: string) => NamespaceEntry | undefined;
   forgetNamespace: (name: string) => Promise<void>;
   writtenPaths: () => string[];
+  keptWritten: () => KeptWritten | undefined;
   startAgain: (kept: KeptWritten | undefined) => Promise<void>;
 }
 
@@ -153,14 +154,31 @@ function printLeft(print: WayBackDeps["print"]): void {
   );
 }
 
+function unionOf(
+  first: readonly string[],
+  second: readonly string[],
+): string[] {
+  return [...new Set([...first, ...second])];
+}
+
 async function keptWritesOf(
   port: WayBackPort,
   record: WayBackRecord,
 ): Promise<KeptWritten | undefined> {
   const uid = await port.uidOf(proofNamespace);
-  return uid === undefined
-    ? undefined
-    : { namespaceUid: uid, paths: record.writtenPaths() };
+  if (uid === undefined) {
+    return undefined;
+  }
+  const kept = record.keptWritten();
+  const recordedUid =
+    kept?.namespaceUid ?? record.namespaceEntry(proofNamespace)?.uid;
+  if (recordedUid !== uid) {
+    return undefined;
+  }
+  return {
+    namespaceUid: uid,
+    paths: unionOf(record.writtenPaths(), kept?.paths ?? []),
+  };
 }
 
 async function finish(deps: WayBackDeps, record: WayBackRecord): Promise<void> {

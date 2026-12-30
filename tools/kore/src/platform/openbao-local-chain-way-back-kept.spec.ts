@@ -46,6 +46,31 @@ describe("runChainWayBack: the kept list of written paths", () => {
     });
   });
 
+  test("keeps the union of the kept paths and the new paths across two way backs in a row", async () => {
+    const bee = "kore-workers/globex/made-up-payments";
+    const record = recordWith({ openbao: kept("uid-openbao") }, [bee], {
+      namespaceUid: "uid-openbao",
+      paths: [acme],
+    });
+
+    await runChainWayBack(deps(portWith(standing), record));
+    await runChainWayBack(deps(portWith(standing), record));
+
+    expect(record.startAgain).toHaveBeenCalledTimes(2);
+    expect(record.startAgain).toHaveBeenLastCalledWith({
+      namespaceUid: "uid-openbao",
+      paths: [bee, acme],
+    });
+  });
+
+  test("keeps no list when another run replaced the openbao namespace", async () => {
+    const record = recordWith({ openbao: kept("uid-replaced") }, [acme]);
+
+    await runChainWayBack(deps(portWith(standing), record));
+
+    expect(record.startAgain).toHaveBeenCalledWith(undefined);
+  });
+
   test("gives an empty list when the openbao namespace is gone after the way back", async () => {
     const port = portWith({ "kore-credential-provider": "uid-credential" });
     const record = recordWith(
