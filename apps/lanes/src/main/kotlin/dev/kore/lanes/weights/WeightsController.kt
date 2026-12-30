@@ -80,7 +80,7 @@ class WeightsController(
     }
 
     companion object {
-        const val FLAG = WeightBoard.FLAG
+        const val FLAG = "lanes-weights"
         const val SET_WEIGHT_SCOPE = "set-weight"
         const val READ_SCOPE = "read"
     }
