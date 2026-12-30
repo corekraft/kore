@@ -1145,6 +1145,126 @@ class NextClaimControllerTest {
         verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), any())
     }
 
+    @Test
+    fun `answers 409 leaf-product-changed and ends the new claim as given-back when the label leaves the leaf after the insert`() {
+        val controller = leafControllerWithReadAfterInsert(
+            requestKey = "key-label-leaves-after-insert",
+            afterInsert = GitHubResult.Done(leafIssue(listOf("ready-for-agent"))),
+        )
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-label-leaves-after-insert",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-product-changed")
+        assertThat(error.message).isEqualTo("Leaf 9515 no longer has the label product-lanes")
+        verify(store).end("c-9515", EndReason.GIVEN_BACK)
+    }
+
+    @Test
+    fun `returns 201 and keeps the claim when the label stays on the leaf after the insert`() {
+        val controller = leafControllerWithReadAfterInsert(
+            requestKey = "key-label-stays-after-insert",
+            afterInsert = GitHubResult.Done(leafIssue(listOf("ready-for-agent", "product-lanes"))),
+        )
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-label-stays-after-insert",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(response.body).isEqualTo(claim(key = "c-9515", leaf = 9515))
+        verify(store, never()).end("c-9515", EndReason.GIVEN_BACK)
+    }
+
+    @Test
+    fun `answers 503 github-unavailable and ends the new claim as given-back when the read after the insert refuses`() {
+        val controller = leafControllerWithReadAfterInsert(
+            requestKey = "key-read-after-insert-refused",
+            afterInsert = GitHubResult.Refused("github-unavailable", "GitHub is down."),
+        )
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-read-after-insert-refused",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("github-unavailable")
+        assertThat(error.next)
+            .isEqualTo("Read the message. Do the fix that it names, then call this route again. If GitHub did not answer, retry later.")
+        verify(store).end("c-9515", EndReason.GIVEN_BACK)
+    }
+
+    @Test
+    fun `answers 500 when the store refuses to end the claim after the label leaves the leaf`() {
+        val controller = leafControllerWithReadAfterInsert(
+            requestKey = "key-end-refused-after-insert",
+            afterInsert = GitHubResult.Done(leafIssue(listOf("ready-for-agent"))),
+            endOutcome = ClaimOutcome.Refused(ClaimRefusal.CLAIM_ALREADY_ENDED),
+        )
+
+        val response = controller.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-end-refused-after-insert",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR)
+        assertThat(response.body).isNull()
+    }
+
+    private fun leafControllerWithReadAfterInsert(
+        requestKey: String,
+        afterInsert: GitHubResult<IssueView>,
+        endOutcome: ClaimOutcome = ClaimOutcome.Done(
+            claim(key = "c-9515", leaf = 9515).copy(
+                endedAt = Instant.parse("2026-01-01T00:05:00Z"),
+                endReason = EndReason.GIVEN_BACK,
+            ),
+        ),
+    ): NextClaimController {
+        weights.append(WeightEntry("lanes", 3, "test"))
+        queueOrder.hold("lanes", listOf(9515))
+        val leafPort = mock(GitHubPort::class.java)
+        var issueNow: GitHubResult<IssueView> = GitHubResult.Done(leafIssue(listOf("ready-for-agent", "product-lanes")))
+        given(leafPort.issue(9515)).willAnswer { issueNow }
+        given(leafPort.openPullRequests()).willReturn(GitHubResult.Done(emptyList<PullRequestView>()))
+        given(store.open(9515, "sbx-1", Role.WORKER, requestKey, "test-user", "lanes")).willAnswer {
+            issueNow = afterInsert
+            ClaimOutcome.Done(claim(key = "c-9515", leaf = 9515))
+        }
+        given(store.end("c-9515", EndReason.GIVEN_BACK)).willReturn(endOutcome)
+        wire()
+        return NextClaimController(
+            storeProvider,
+            weights,
+            openClaims,
+            queueOrder,
+            lastGrantTimes,
+            leafPort,
+            gate,
+            flagOn,
+        )
+    }
+
+    private fun leafIssue(labels: List<String>) = IssueView(
+        number = 9515,
+        state = IssueState.OPEN,
+        labels = labels,
+        assignees = emptyList(),
+        subIssueCount = 0,
+        openBlockers = emptyList(),
+    )
+
     private fun openAnswers(vararg claims: Claim) {
         doAnswer { invocation ->
             val leaf = invocation.getArgument<Int>(0)

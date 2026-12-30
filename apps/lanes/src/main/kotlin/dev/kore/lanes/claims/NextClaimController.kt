@@ -194,7 +194,18 @@ class NextClaimController(
         } catch (_: ClaimRequestIdReused) {
             return answerStoredAfterReuse(store, key, request.product, request.sandbox, caller)
         }
+        if (opening is ClaimOpening.Opened) {
+            productLabelAfterInsertRefusal(store, opening.claim, request.product)?.let { return it }
+        }
         return answerNextOpening(opening, store, key, request.product, request.sandbox, caller)
+    }
+
+    private fun productLabelAfterInsertRefusal(store: ClaimStore, claim: Claim, product: String): ResponseEntity<*>? {
+        val refusal = productLabelRefusal(claim.leaf, product) ?: return null
+        return when (store.end(claim.key, EndReason.GIVEN_BACK)) {
+            is ClaimOutcome.Done -> refusal
+            is ClaimOutcome.Refused -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
+        }
     }
 
     private fun openClaimLocked(
