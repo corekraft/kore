@@ -165,6 +165,7 @@ jobs:
       tofu_static: ${{ steps.filter.outputs.tofu_static }}
       kore_unit: ${{ steps.filter.outputs.kore_unit }}
       base_image_node_version: ${{ steps.filter.outputs.base_image_node_version }}
+      release_images: ${{ steps.filter.outputs.release_images }}
     steps:
       - name: Refuse a dispatch on a branch that check does not run on
         env:
@@ -196,7 +197,20 @@ jobs:
           RANGE: ${{ steps.range.outputs.range }}
           BASE_SHA: ${{ steps.range.outputs.base }}
           HEAD_SHA: ${{ steps.range.outputs.head }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
+          release_images=false
+          if [ "$EVENT_NAME" = pull_request ] && [ "$HEAD_REF" = release-please--branches--main ] && [ "$HEAD_REPO" = "$REPOSITORY" ]; then
+            release_images=true
+          fi
+          if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF_NAME" = release-please--branches--main ]; then
+            release_images=true
+          fi
+          echo "release_images=$release_images" >> "$GITHUB_OUTPUT"
           if [ "$RANGE" != true ]; then
             {
               echo "flag_service=true"
@@ -293,6 +307,36 @@ jobs:
             base_image_node_version=true
           fi
           echo "base_image_node_version=$base_image_node_version" >> "$GITHUB_OUTPUT"
+
+  release-images-build:
+    needs: changes
+    if: needs.changes.outputs.release_images == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Refuse a dispatch on a branch that check does not run on
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: main
+          RELEASE_BRANCH: release-please--branches--main
+        run: |
+          if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF_NAME" != "$DEFAULT_BRANCH" ] && [ "$REF_NAME" != "$RELEASE_BRANCH" ]; then
+            echo "::error::check runs on a dispatch only on $DEFAULT_BRANCH and on $RELEASE_BRANCH, and this dispatch is on $REF_NAME. Dispatch check on one of those two branches, or open a pull request from $REF_NAME so its pull_request run posts the check." >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: java@temurin-21.0.13.1+2.0.LTS java@temurin-25.0.2+10.0.LTS gradle@9.9.1
+          cache: true
+      - name: Build the release job images
+        run: bash .github/scripts/build-release-images.sh
 
   undercurrent:
     needs: changes
@@ -899,6 +943,7 @@ jobs:
       - fast
       - scan
       - changes
+      - release-images-build
       - flag-service
       - barrel-rule
       - validate-catalogs

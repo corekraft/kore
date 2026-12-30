@@ -43,6 +43,7 @@ const JOB_NAMES: Record<string, string[]> = {
     "fast",
     "scan",
     "changes",
+    "release-images-build",
     "undercurrent",
     "flag-service",
     "barrel-rule",
@@ -230,6 +231,12 @@ describe("the dispatched run in the check and integration workflows", () => {
       SCAN_PR_HEAD_SHA:
         "${{ steps.range.outputs.range == 'true' && steps.range.outputs.head || '' }}",
     });
+  });
+
+  it("the release image build job is gated by the release_images output of changes", () => {
+    expect(workflow("check.yml").jobs["release-images-build"]?.if).toBe(
+      "needs.changes.outputs.release_images == 'true'",
+    );
   });
 
   it.each(Object.entries(JOB_NAMES))(
