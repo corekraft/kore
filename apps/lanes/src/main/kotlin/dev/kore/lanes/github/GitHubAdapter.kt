@@ -158,12 +158,14 @@ class GitHubAdapter(
         }
     }
 
-    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> =
-        try {
+    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> {
+        if (!SLUG.matches(productSlug)) return badProductSlug()
+        return try {
             val leaves = mutableListOf<Int>()
             var page = 1
             var hasMore = true
             while (hasMore) {
+                if (page > PAGE_LIMIT) return pageLimitReached()
                 val path = "issues?labels=product-$productSlug&state=open&per_page=100&page=$page"
                 val response = rest.get(path) ?: return unavailable(GitHubRequestFailed(path, 404, reason = "GitHub answered 404 to GET $path. Check the repository name and the read right of the credential, then read again.", method = "GET"))
                 if (!response.isArray) return unavailable(GitHubRequestFailed(path, null, reason = "response not array. The answer does not match the request. Read again later.", method = "GET"))
@@ -202,6 +204,19 @@ class GitHubAdapter(
         } catch (failure: GitHubRequestFailed) {
             unavailable(failure)
         }
+    }
+
+    private fun badProductSlug(): GitHubResult.Refused =
+        GitHubResult.Refused(
+            code = "bad-request",
+            message = "The product is not a slug. Send a lower-case slug such as `lanes`.",
+        )
+
+    private fun pageLimitReached(): GitHubResult.Refused =
+        GitHubResult.Refused(
+            code = "page-limit",
+            message = "The read needs more than $PAGE_LIMIT pages of GitHub issues, so it refuses with no list. Narrow the read, then read again.",
+        )
 
     private fun tooManyBlockers(number: Int): GitHubResult.Refused =
         GitHubResult.Refused(
@@ -249,6 +264,8 @@ class GitHubAdapter(
     private companion object {
         const val CLAIMS_FLAG = "lanes-claims"
         const val PAGE_SIZE = 100
+        const val PAGE_LIMIT = 50
+        val SLUG = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
     }
 }
 
