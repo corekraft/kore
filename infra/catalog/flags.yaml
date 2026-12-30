@@ -644,7 +644,7 @@
         "name": "openbao-listener-tls",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "notApplicable": ["local", "managed-example"],
+        "notApplicable": ["local", "managed-example", "nonprod", "prod"],
         "requires": ["openbao"],
         "reason": "The OpenBao listener speaks TLS with a certificate from the cluster CA, and each client checks it; it needs the `openbao` flag, and only the vps overlay holds application secrets there ([OpenBao listener speaks TLS, behind a flag that is off](https://github.com/corekraft/kore/issues/9460))."
       },

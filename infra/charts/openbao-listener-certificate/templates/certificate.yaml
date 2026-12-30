@@ -14,4 +14,8 @@ spec:
     - openbao.{{ .Release.Namespace }}.svc.cluster.local
     - openbao-active.{{ .Release.Namespace }}.svc
     - openbao-active.{{ .Release.Namespace }}.svc.cluster.local
-  issuerRef: {kind: ClusterIssuer, name: {{ required "set issuer in the values of kore-openbao-listener-certificate to the ClusterIssuer that signs the listener certificate, for example kore-local-ca" .Values.issuer | quote }}}
+  ipAddresses:
+    - 127.0.0.1
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ required "set issuer in the values of kore-openbao-listener-certificate to the ClusterIssuer that signs the listener certificate, for example kore-local-ca" .Values.issuer | quote }}

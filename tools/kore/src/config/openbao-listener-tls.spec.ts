@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import { parse } from "yaml";
 import {
+  appliedFlags,
   componentValues,
   enabledComponents,
   loadRepository,
@@ -18,6 +19,7 @@ const certificateComponent = "kore-openbao-listener-certificate";
 type Named = { name: string } & Record<string, unknown>;
 
 type Values = {
+  global?: { tlsDisable?: boolean };
   server: {
     ha: { raft: { config: string } };
     extraEnvironmentVars?: Record<string, string>;
@@ -109,6 +111,7 @@ test("with the listener flag on, the openbao listener serves TLS with the mounte
   assert.doesNotMatch(listener, /tls_disable/);
   assert.match(listener, /tls_cert_file = "\/openbao\/tls\/tls\.crt"/);
   assert.match(listener, /tls_key_file = "\/openbao\/tls\/tls\.key"/);
+  assert.equal(values.global?.tlsDisable, false);
   assert.equal(
     values.server.extraEnvironmentVars?.BAO_CACERT,
     "/openbao/tls/ca.crt",
@@ -128,6 +131,31 @@ test("with the listener flag on, the openbao listener serves TLS with the mounte
     ),
     { name: "openbao-listener-tls", mountPath: "/openbao/tls", readOnly: true },
   );
+});
+
+test("with the listener flag on, the certificate covers 127.0.0.1, so the readiness probe inside the pod verifies it with BAO_CACERT", async () => {
+  const template = await readFile(
+    `${repositoryRoot}infra/charts/openbao-listener-certificate/templates/certificate.yaml`,
+    "utf8",
+  );
+  assert.match(template, /ipAddresses:\s*\n\s+- 127\.0\.0\.1\n/);
+});
+
+test("the listener flag is not applicable to nonprod and prod until their overlays carry a TLS layer", async () => {
+  const repository = await loadRepository("vps");
+  const entry = repository.flags.flags.find((e) => e.name === flag);
+  assert.ok(entry, `${flag} is declared in infra/catalog/flags.yaml`);
+  for (const environment of ["nonprod", "prod"]) {
+    assert.ok(
+      entry.notApplicable?.includes(environment),
+      `${flag} is marked not applicable to ${environment}`,
+    );
+    assert.equal(
+      appliedFlags(repository.flags, environment).includes(flag),
+      false,
+      `${flag} is not applied in ${environment}`,
+    );
+  }
 });
 
 test("with the listener flag on, the TLS listener keeps the static seal and the audit request of the plain listener", async () => {
