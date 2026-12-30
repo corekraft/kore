@@ -15,7 +15,7 @@ Accepted. owner-main decided on 2026-12-24 that the lease file stays, on [the de
 
 ## Context
 
-The principle [Every operation is safe to retry](../../../principles/safety/every-operation-is-safe-to-retry.md) says that a retry never undoes a newer change, and that any agent can continue an operation from any machine. A run of `kore platform up` from an older checkout can undo a newer run. The environment lock is a file on one host, so two machines can change one environment at the same time. Live runs on kore-nonprod use a lease file that a person or an agent makes by hand.
+The principle [Every operation is safe to retry](../../../principles/safety/every-operation-is-safe-to-retry.md) says that a retry never undoes a newer change. It also says that any agent can continue an operation from any machine. A run of `kore platform up` from an older checkout can undo a newer run. The environment lock is a file on one host, so two machines can change one environment at the same time. Live runs on kore-nonprod use a lease file that a person or an agent makes by hand.
 
 The ticket is [Decide how an environment refuses kore platform up from an older version or a second machine](https://github.com/corekraft/kore/issues/5831).
 
@@ -29,11 +29,19 @@ The fence is behind the flag `platform-up-version-fence`.
 - At its start, the fence refuses a run from a commit that does not contain the recorded commit.
 - At its end, the fence refuses the final write of the record when the record changed, appeared or went away after the start.
 
+The start check and the final-write refusal apply to nonprod and prod only. On another environment, such as local, the flag prints that the check did not run and `platform up` goes on.
+
 ### A deliberate rollback
 
 A rollback stays as [Rollback goes through the release owner and host maintenance never drains](0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md) says. A revert that is a new commit on top of the recorded commit contains it, so the fence does not refuse that run.
 
-A deliberate run from a commit that does not contain the recorded commit passes with a record-reset marker. The release owner makes a git change in the file `record-reset.yaml`, with the keys `by` and `reason`. The run then writes the record at generation plus one.
+A deliberate run from a commit that does not contain the recorded commit passes with a record-reset marker. The release owner makes a git change in the file `infra/environments/<name>/record-reset.yaml`. The file has three keys:
+
+- `by`
+- `reason`
+- `recordedCommit`
+
+`recordedCommit` is the full 40-character commit id that the version record holds. The run then writes the record at generation plus one.
 
 ### Runs from two machines
 
@@ -43,13 +51,16 @@ So the fence does not replace the lease file. The hand-made lease file for live 
 
 ### Before the flag goes on
 
-- One recorded run on the local platform shows two runs that race.
+- One recorded run on the local platform shows the gap between reading the record and changing the cluster. It does not show a fence refusal, because the fence checks only nonprod and prod.
 - The step that resets the record is in writing.
 - owner-main says yes to the flag.
 
-## Not stated here
+## Refusals
 
-This record does not state what a run does when the cluster does not exist or does not answer. It does not state the text of the refusal. The ticket asks that the error name both versions and the fix.
+- With the flag `platform-up-version-fence` on, a cluster that does not answer stops the run. The error names the context, the kubectl failure and the fix.
+- A missing record stops the run on an environment that already holds kore-owned releases. The error names the environment and the record-reset step.
+- A fresh environment with no record and no kore-owned releases goes on. Its note says that the first record comes with the write of the next stage.
+- The start refusal names the checkout commit, the recorded commit, the environment and the fetch fix.
 
 ## When to examine it again
 
