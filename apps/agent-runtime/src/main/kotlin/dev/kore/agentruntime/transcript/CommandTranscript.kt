@@ -277,6 +277,7 @@ class CommandTranscript(
 
     @Synchronized
     fun confirmArchive() {
+        finish()
         if (lastWriteFailed) throw ArchiveNotConfirmed(sandbox)
     }
 
