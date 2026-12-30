@@ -1,13 +1,5 @@
 import type { SecretRole } from "./secrets-api.js";
-import {
-  noCurrentKeyId,
-  noDrillRecords,
-  recordedFirstValueFacts,
-} from "./secrets-first-value-records.js";
-import {
-  noListenerTls,
-  withListenerTlsFact,
-} from "./secrets-listener-tls-fact.js";
+import { firstValuePortOf } from "./secrets-first-value-port.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import { SecretsServerFailure } from "./secrets-server-failure.js";
 import type { ServerOptions } from "./secrets-server.js";
@@ -234,14 +226,7 @@ export function secretsServerSettings(
       flagOn: flagSetting(variables),
       madeUpValues: madeUpSetting(variables),
       environment: variables.SECRETS_API_ENVIRONMENT ?? "",
-      firstValue: withListenerTlsFact(
-        recordedFirstValueFacts({
-          records: noDrillRecords,
-          currentKey: noCurrentKeyId,
-          now: () => new Date(deps.now()),
-        }),
-        noListenerTls,
-      ),
+      firstValue: firstValuePortOf(deps.readFile, deps.now),
       restorableBackup: refusesEveryRestorableBackup,
       log: deps.log,
       maxBodyBytes,

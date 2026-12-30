@@ -31,6 +31,9 @@ The owner asked for a real reader. It must not read a path, an address or a comm
 - `sealKeyId`
 - `valueSha256`
 - `run`, a link to the drill run
+- `snapshotJob`, optional: the name of the Job of the daily CronJob that made the snapshot. A snapshot made by hand leaves it out.
+
+The object gives the fact `restoreDrillPassed`. It gives `snapshotJobRan` only when it also names `snapshotJob`. It gives no `offBoxCopiesConfirmed`: that fact comes from the off-box copies file, which is not built yet, so the fact stays missing. Until the snapshot manifest can name the Job, `snapshotJobRan` stays missing too, and the drill does not guess the name.
 
 **Only the drill command writes the drill record,** `secrets-api-restore-drill.yaml`. **Only the command that the owner runs writes the off-box copies file,** `secrets-api-off-box-copies.yaml`. Both files sit in the same environment folder, and a reviewed pull request brings each one. No other writer may write either file. The gate reads what the release carries and nothing else.
 
@@ -64,10 +67,12 @@ A double record refuses the file. A double record is a file that holds two `rest
 
 The ticket lands in three changes, in this order. A part that is not built answers missing, so the gate refuses.
 
-- **Change 1, built.** The gate refuses a first value when the record read fails, when the key id read fails, when the key id is empty, and when a record names no drill. The record port and the key id port remain stubs.
-- **Change 2, not built.** The values file, its schema, its ConfigMap, and the record port that reads them. A double record is a file that holds two `restoreDrill` objects for one environment, and it is a rule of this port.
+- **Change 1, built.** The gate refuses a first value when the record read fails, when the key id read fails, when the key id is empty, when a record names no drill, and when a snapshot time lies after the record date. The TLS fact counts a failed listener read as missing.
+- **Change 2a, built.** The record port reads `restoreDrill` from the fixed path that the release mounts, and reads nothing from a request. A double record is a file that holds two `restoreDrill` objects, and the port refuses it. The port gives `restoreDrillPassed`, and `snapshotJobRan` when the object names `snapshotJob`. Until change 2b mounts the file, the port reads nothing and the gate refuses.
+- **Change 2b, not built.** The chart schema, which refuses unknown, missing and wrong fields. The ConfigMap, its read-only mount, and the checksum on the pod template.
 - **Change 3, not built.** The key id port, which reads `current_key_id` as the CLI passes it in at render.
-- **Later change, not built.** Layer 3, the SHA-256 check of the drill value. No flag turns on before it lands.
+- **Not built, later.** The off-box copies file and its reader, which give `offBoxCopiesConfirmed`. Until then that fact is missing.
+- **Not built, later.** Layer 3, the SHA-256 check of the drill value. No flag turns on before it lands.
 
 ## Proof
 

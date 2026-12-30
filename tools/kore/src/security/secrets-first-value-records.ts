@@ -22,12 +22,6 @@ export interface CurrentKeyIdPort {
   read(): Promise<string | undefined>;
 }
 
-export const noDrillRecords: DrillRecordsPort = {
-  async read() {
-    return [];
-  },
-};
-
 export const noCurrentKeyId: CurrentKeyIdPort = {
   async read() {
     return undefined;
