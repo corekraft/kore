@@ -54,6 +54,9 @@
 {{- if not (regexMatch "^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$" $address) }}
 {{- fail (printf "egress.grants holds address %q. Write the fixed IPv4 address of the Service, such as address: 10.96.0.60." $address) }}
 {{- end }}
+{{- if regexMatch "^(127\\.|169\\.254\\.)" $address }}
+{{- fail (printf "egress.grants holds address %q, which is a loopback or link-local address. Write the fixed IPv4 address of the Service, such as address: 10.96.0.60." $address) }}
+{{- end }}
 {{- $grantPorts = append $grantPorts $portNumber }}
 {{- $grantEntries = append $grantEntries (dict "host" $host "port" $portNumber "podPort" $podPortNumber "address" $address) }}
 {{- end }}

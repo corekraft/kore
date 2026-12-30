@@ -16,6 +16,18 @@ const ipv4Address =
 
 type Unusable = (problem: string, cause?: unknown) => Error;
 
+function fixedAddress(unusable: Unusable, name: string, raw: unknown): string {
+  if (typeof raw !== "string" || !ipv4Address.test(raw)) {
+    throw unusable(`holds the address "${String(raw)}" in grant ${name}`);
+  }
+  if (raw.startsWith("127.") || raw.startsWith("169.254.")) {
+    throw unusable(
+      `holds the address "${raw}" in grant ${name}, which is a loopback or link-local address`,
+    );
+  }
+  return raw;
+}
+
 function isTcpPort(value: unknown): value is number {
   return (
     typeof value === "number" &&
@@ -52,10 +64,7 @@ function parseGrant(
   if (!isTcpPort(podPort)) {
     throw unusable(`holds the pod port "${String(podPort)}" in grant ${name}`);
   }
-  const address = entry.address;
-  if (typeof address !== "string" || !ipv4Address.test(address)) {
-    throw unusable(`holds the address "${String(address)}" in grant ${name}`);
-  }
+  const address = fixedAddress(unusable, name, entry.address);
   const header = entry.header;
   if (typeof header !== "string" || !headerName.test(header)) {
     throw unusable(`holds the header "${String(header)}" in grant ${name}`);
