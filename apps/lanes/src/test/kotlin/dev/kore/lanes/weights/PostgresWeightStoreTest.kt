@@ -42,6 +42,14 @@ class PostgresWeightStoreTest {
     }
 
     @Test
+    fun `keeps the caller of each weight after a restart`() {
+        val jdbc = ClaimsDatabase.migratedJdbc()
+        PostgresWeightStore(jdbc).append(WeightEntry("alpha", 3, "first", key = "key-1", version = 0, caller = "caller-a"))
+
+        assertThat(PostgresWeightStore(jdbc).entries().single().caller).isEqualTo("caller-a")
+    }
+
+    @Test
     fun `keeps a weight with no key and no version as it was appended`() {
         val store = PostgresWeightStore(ClaimsDatabase.migratedJdbc())
         store.append(WeightEntry("alpha", 2, "no key"))
