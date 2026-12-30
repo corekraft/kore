@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { madeUpValues, render } from "./credential-provider-chart-support.js";
+import { madeUpValues, oneOf, render } from "./credential-provider-chart-support.js";
 
 for (const profile of ["nonprod", "prod"]) {
   test(`the ${profile} profile refuses openbao.allowHttp, so OpenBao is reached only over https there`, async () => {
@@ -91,5 +91,21 @@ test("the flag on refuses a namespace other than kore-credential-provider, becau
   await assert.rejects(
     render(true, { ...madeUpValues, namespace: "kore-other-namespace" }),
     (error: Error) => error.message.includes("namespace is not kore-credential-provider"),
+  );
+});
+
+test("the flag on refuses an image tag such as latest, and renders an image pinned by a sha256 digest of 64 lowercase hex characters", async () => {
+  await assert.rejects(
+    render(true, { ...madeUpValues, "image.digest": "latest" }),
+    (error: Error) => error.message.includes("image.digest is not a sha256 digest"),
+  );
+  const validDigest = `sha256:${"0123456789abcdef".repeat(4)}`;
+  const deployment = oneOf(
+    await render(true, { ...madeUpValues, "image.digest": validDigest }),
+    "Deployment",
+  );
+  assert.equal(
+    deployment.spec.template.spec.containers[0]!.image,
+    `kore/credential-provider@${validDigest}`,
   );
 });
