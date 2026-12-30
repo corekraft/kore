@@ -140,5 +140,6 @@ export {
   scrubbed,
 } from "./guard-worktree.js";
 export { parseTranscript } from "./retro-transcript.js";
+export { TEST_MS, rerunSlow } from "./test-budget-rerun.js";
 export { SessionAnalysis } from "./retro-session.js";
 export { defaultDirs, readTranscripts } from "./retro-transcripts.js";

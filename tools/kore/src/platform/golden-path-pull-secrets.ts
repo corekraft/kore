@@ -77,6 +77,8 @@ export async function applyGoldenPathPullSecrets(
           !(golden.heldServices ?? []).includes(record.name) &&
           (record.name !== "undercurrent" ||
             golden.undercurrentDelivery === true) &&
+          (record.name !== "flag-service" ||
+            golden.flagServiceDelivery === true) &&
           (appDelivery || locked.has(record.name)),
       )
       .map((record) =>

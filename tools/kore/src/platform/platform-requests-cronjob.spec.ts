@@ -13,6 +13,9 @@ vi.mock("./helm.js", () => ({
   helmTemplateArgs: vi.fn(),
   withAbsoluteChart: vi.fn(),
 }));
+vi.mock("./helm-values-input.js", () => ({
+  helmValuesInput: vi.fn(),
+}));
 
 const container = (name: string, cpu?: string, memory?: string) => ({
   name,

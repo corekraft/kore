@@ -35,5 +35,14 @@ for (const environment of environments) {
 
     expect(enabledComponents(current)).not.toContain(chartComponent);
     expect(current.environment.features?.[chartFlag]).toBe(false);
+
+    const flagOn: Repository = {
+      ...current,
+      environment: {
+        ...current.environment,
+        features: { ...current.environment.features, [chartFlag]: true },
+      },
+    };
+    expect(enabledComponents(flagOn)).toContain(chartComponent);
   });
 }

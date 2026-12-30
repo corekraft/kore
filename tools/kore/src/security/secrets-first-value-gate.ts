@@ -1,3 +1,8 @@
+export {
+  madeUpNameRefusal,
+  madeUpWritePasses,
+} from "./secrets-made-up-value.js";
+
 export const firstValueFacts = [
   "restoreDrillPassed",
   "snapshotJobRan",
