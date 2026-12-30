@@ -50,7 +50,7 @@ Kore uses Syft and Grype for container images. osv-scanner keeps its scope in [S
 4. osv-scanner cannot replace Grype for images. It misses the npm packages and the `node` binary in image mode.
    Grype is not a superset either. On the mirrored image, osv-scanner finds 15 Go-module advisories that Grype does not match. The residual risk section records this gap.
 5. Both image series start in audit mode. The first image report lists findings and fails no build. No scan blocks a build yet. A later decision moves a scan to enforce, under the audit-before-enforce rule in [AGENTS.md](../../../../AGENTS.md).
-6. Each ignore entry has a reason and an expiry date. Grype's ignore rules take a reason and no expiry. An `expires` key loads without error and changes no match. A Kore check therefore reads each image ignore entry and fails an entry whose expiry date has passed.
+6. Each ignore entry names its image by name or by digest. An entry applies only to findings of that image. Each ignore entry has a reason and an expiry date. Grype's ignore rules take a reason and no expiry. An `expires` key loads without error and changes no match. A Kore check therefore reads each image ignore entry and fails an entry whose expiry date has passed.
 7. No scan tool becomes a dependency of the kore CLI. Syft, Grype and osv-scanner run as pinned mise tools.
 8. Pin Syft and Grype to exact versions in mise, as [Security and quality scans](../../../decisions/0030-security-and-quality-scans.md) requires.
 
@@ -67,7 +67,7 @@ Kore checked the facts below against each project's repository and documentation
 
 ## Consequences
 
-- Image findings come from one vulnerability matcher, Grype. Its ignore entries need a reason and an expiry, and a Kore check enforces the expiry.
+- Image findings come from one vulnerability matcher, Grype. Its ignore entries need an image, a reason and an expiry, and a Kore check enforces the expiry.
 - Two image series stay separate in the audit: the four Kore-built images and the 52 approved images with 4 seeds.
 - Syft and Grype join the pinned tools. The kore CLI gains no dependency.
 - No image build fails on a scan result yet.
