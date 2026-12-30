@@ -83,3 +83,18 @@ test("names a missing drill fact next to the TLS fact when both are missing", as
 test("the stub answers no TLS, so the listener fact is missing until the listener ticket delivers the real reader", async () => {
   expect(await noListenerTls.read()).toBe(false);
 });
+
+test("counts the TLS fact as missing when the listener read throws, and keeps the drill facts", async () => {
+  const listener: ListenerTlsPort = {
+    read: vi.fn(async () => {
+      throw new Error("made-up listener unreachable");
+    }),
+  };
+  const port = withListenerTlsFact(
+    recordsReturning(drillFactsAllHold),
+    listener,
+  );
+  expect(await firstValueMissing(port, environment)).toEqual([
+    "listenerSpeaksTls",
+  ]);
+});

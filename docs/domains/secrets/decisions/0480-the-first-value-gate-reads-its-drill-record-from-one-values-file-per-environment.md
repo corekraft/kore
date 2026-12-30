@@ -13,7 +13,7 @@ Ticket: [The first-value gate of the secrets API reads its facts per environment
 
 ## Context
 
-The first-value gate of the secrets API refuses the first application value of an environment until four facts hold. Three facts come from a drill record. One fact comes from the listener, read at each write.
+The first-value gate of the secrets API refuses the first application value of an environment until four facts hold. Three facts come from two drill files: two from the drill record, and one from the off-box copies file. One fact comes from the listener, read at each write.
 
 Until now the drill record reader and the current key id port are stubs. Every drill fact is missing, so the gate refuses every first value.
 
@@ -32,7 +32,7 @@ The owner asked for a real reader. It must not read a path, an address or a comm
 - `valueSha256`
 - `run`, a link to the drill run
 
-**Only the drill command writes the file.** A reviewed pull request brings the file. No other writer may write a record. The gate reads what the release carries and nothing else.
+**Only the drill command writes the drill record,** `secrets-api-restore-drill.yaml`. **Only the command that the owner runs writes the off-box copies file,** `secrets-api-off-box-copies.yaml`. Both files sit in the same environment folder, and a reviewed pull request brings each one. No other writer may write either file. The gate reads what the release carries and nothing else.
 
 **The chart carries the file into the pod.** The secrets API workload chart reads the file as a layer. Its schema refuses unknown, missing and wrong fields. It renders the file into its own ConfigMap, which the pod mounts read only. The pod reads only the file that its own release rendered.
 

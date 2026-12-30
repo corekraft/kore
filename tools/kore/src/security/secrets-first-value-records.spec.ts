@@ -95,6 +95,7 @@ test("refuses a record older than 30 days, and accepts one exactly 30 days old",
   const exactly30 = gateWith(
     recordsForAllFacts({
       date: new Date(now.getTime() - 30 * day).toISOString(),
+      snapshotId: "2026-11-30T03-00-00Z",
     }),
   );
   expect(await firstValueMissing(exactly30, environment)).toEqual([]);
@@ -177,6 +178,26 @@ test("refuses after a failed key id read, and never reuses the key id of an earl
   const port = gateOver({ read: async () => recordsForAllFacts() }, keyPort);
   expect(await firstValueMissing(port, environment)).toEqual([]);
   expect(await firstValueMissing(port, environment)).toEqual(refusedDrillFacts);
+});
+
+test("refuses a drill fact whose snapshot time lies after the record date", async () => {
+  const port = gateWith(
+    recordsForAllFacts({
+      snapshotId: "2026-12-30T11-00-00Z",
+      date: "2026-12-29T12:00:00.000Z",
+    }),
+  );
+  expect(await firstValueMissing(port, environment)).toEqual(refusedDrillFacts);
+});
+
+test("accepts a snapshot taken at the same instant as the record date", async () => {
+  const port = gateWith(
+    recordsForAllFacts({
+      snapshotId: "2026-12-29T12-00-00Z",
+      date: "2026-12-29T12:00:00.000Z",
+    }),
+  );
+  expect(await firstValueMissing(port, environment)).toEqual([]);
 });
 
 test("refuses every drill fact when the key id is empty, even for a record with an empty key id", async () => {

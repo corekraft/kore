@@ -52,6 +52,14 @@ function isFresh(date: string, now: Date): boolean {
   return age >= 0 && age <= maxRecordAgeMs;
 }
 
+function snapshotNotAfterRecord(snapshotId: string, date: string): boolean {
+  const at = Date.parse(
+    snapshotId.replace(/T(\d{2})-(\d{2})-(\d{2})Z$/, "T$1:$2:$3Z"),
+  );
+  const recordedAt = Date.parse(date);
+  return !Number.isNaN(at) && !Number.isNaN(recordedAt) && at <= recordedAt;
+}
+
 function holdsFact(
   record: DrillRecord,
   fact: DrillFirstValueFact,
@@ -67,7 +75,8 @@ function holdsFact(
     record.sealKeyId === currentKeyId &&
     record.drill !== "" &&
     snapshotIdShape.test(record.snapshotId) &&
-    isFresh(record.date, now)
+    isFresh(record.date, now) &&
+    snapshotNotAfterRecord(record.snapshotId, record.date)
   );
 }
 
