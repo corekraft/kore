@@ -87,7 +87,7 @@ class TranscriptMaskComparisonTest {
         val random = Random(SEED)
         samples.forEach { sample ->
             repeat(20) {
-                val cuts = List(random.nextInt(1, 12)) { random.nextInt(sample.length + 1) }.sorted()
+                val cuts = List(random.nextInt(11) + 1) { random.nextInt(sample.length + 1) }.sorted()
                 val bounds = listOf(0) + cuts + sample.length
                 val parts = bounds.zipWithNext { from, to -> sample.substring(from, to) }
                 assertMasksEverythingTheFilterMasks(sample, parts, SMALL_HELD_TAIL, SMALL_OPEN_FORM)
