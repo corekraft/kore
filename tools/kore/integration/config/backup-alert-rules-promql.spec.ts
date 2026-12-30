@@ -111,6 +111,19 @@ test("the unreadable rule fires when the watcher pod is missing, so Prometheus h
   await check(rule, [], [{ labels: "{}", value: 1 }], [firing(rule)]);
 });
 
+test("with the watcher pod missing and no backup number for any database, the unreadable rule fires and the stale rule stays quiet", async () => {
+  const chart = await renderBackupChart(true);
+  const unreadable = ruleNamed(chart, unreadableTitle);
+  const stale = ruleNamed(chart, staleTitle);
+  await check(
+    unreadable,
+    [],
+    [{ labels: "{}", value: 1 }],
+    [firing(unreadable)],
+  );
+  await check(stale, [], [{ labels: "{}", value: 0 }], []);
+});
+
 test("the unreadable rule stays quiet while the watcher answers 200 on /metrics", async () => {
   const rule = ruleNamed(await renderBackupChart(true), unreadableTitle);
   await check(rule, [scrape(1)], [{ labels: "{}", value: 0 }], []);

@@ -1,3 +1,4 @@
+backupStaleSeconds: 129600
 tracing:
   samplingPercentage: 10
 disk:
