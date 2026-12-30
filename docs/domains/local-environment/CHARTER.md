@@ -65,14 +65,14 @@ spawn` refuses a writer while it is held
   port, which reaches the Gateway's node port; the mapping rides `platform-dns`
   ([The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)).
 
-Not yet a capability, so not offered as one: the nightly proof of a clean local
-up, which is proposed in
+The five items below are capabilities in [CAPABILITIES.md](CAPABILITIES.md). Two
+have proposed ADRs only: the nightly proof of a clean local up, proposed in
 [The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md),
-and the loopback address for each host port, which is proposed in
+and the loopback address for each host port, proposed in
 [k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md).
-Two more are not decided by any accepted ADR: the `stop` and `down` commands,
-and the image tag reuse and registry tag pruning that [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md) also decides
-(see Open questions).
+The `stop` and `down` commands, and the image tag reuse and registry tag
+pruning that [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md) also decides,
+have no accepted ADR (see Open questions).
 
 ## What it does not offer
 
@@ -229,7 +229,8 @@ and each use is listed above. None needs a request now.
   decides both and is classified here. Their flags, `local-image-reuse` and
   `registry-tag-pruning`, apply to local. Their code is Images': the local image
   modules in `tools/kore/src/images/` and the registry chart's delete flag. This
-  charter neither claims that code nor lists the two as capabilities. Moving
+  charter lists both in [CAPABILITIES.md](CAPABILITIES.md) and claims neither
+  their code nor their owner. Moving
   either one changes a resource owner, so it goes to the owner as a brief under
   [Product scope and architecture reach the owner as researched, challenged briefs](../../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md).
 - **Values with no merged owner.** The grafana, loki, otel-agent, otel-collector,
