@@ -250,6 +250,7 @@ const checkNeeds = new RegExp(
     "barrel-rule",
     "validate-catalogs",
     "undercurrent",
+    "undercurrent-frontend",
     "static-checks",
     "unit-kore-shard-1",
     "unit-kore-shard-2",
@@ -511,7 +512,8 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run test-integration-scanner-options",
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
     "bash .github/scripts/resolve-check-range.sh",
-    "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
+    "mise exec java@temurin-25.0.2+10.0.LTS -- sh scripts/check.sh bff",
+    "sh scripts/check.sh frontend",
     "npm exec -- playwright-core install chromium-headless-shell",
     "npm run test:layout",
     "mise run test-flagger",
@@ -539,19 +541,32 @@ test("check.yml runs the fast set and the scans only", () => {
 
 test("the undercurrent job installs the browser and then runs the layout test, with no way to skip it", () => {
   const text = check();
-  const job = text.slice(
+  const bff = text.slice(
     text.indexOf("\n  undercurrent:\n"),
+    text.indexOf("\n  undercurrent-frontend:\n"),
+  );
+  const frontend = text.slice(
+    text.indexOf("\n  undercurrent-frontend:\n"),
     text.indexOf("\n  flag-service:\n"),
   );
-  const checks = job.indexOf("mise run test-undercurrent");
-  const install = job.indexOf(
+  const checks = bff.indexOf("sh scripts/check.sh bff");
+  const frontendChecks = frontend.indexOf("run: sh scripts/check.sh frontend");
+  const install = frontend.indexOf(
     "run: npm exec -- playwright-core install chromium-headless-shell",
   );
-  const layout = job.indexOf("run: npm run test:layout");
+  const layout = frontend.indexOf("run: npm run test:layout");
   assert.ok(checks > 0, "the job runs the Undercurrent checks");
-  assert.ok(install > checks, "the browser install follows the checks");
+  assert.ok(frontendChecks > 0, "the frontend job runs the frontend checks");
+  assert.ok(install > frontendChecks, "the browser install follows the checks");
   assert.ok(layout > install, "the layout test follows the browser install");
-  assert.doesNotMatch(job.slice(checks), /^\s+(if|continue-on-error):/m);
+  assert.doesNotMatch(
+    bff.slice(checks),
+    /^\s+(if|continue-on-error):/m,
+  );
+  assert.doesNotMatch(
+    frontend.slice(frontendChecks),
+    /^\s+(if|continue-on-error):/m,
+  );
 });
 
 test("check.yml runs the type-aware lint of each changed package only when the type-aware-lint-in-ci flag is on", () => {
@@ -1297,7 +1312,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 11],
+    [check(), 12],
     [full(), 8],
   ]) {
     const jobs = text

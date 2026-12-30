@@ -962,6 +962,25 @@ jobs:
             echo "::error::check runs on a dispatch only on $DEFAULT_BRANCH and on $RELEASE_BRANCH, and this dispatch is on $REF_NAME. Dispatch check on one of those two branches, or open a pull request from $REF_NAME so its pull_request run posts the check." >&2
             exit 1
           fi
+      - name: Fail unless every changed Undercurrent job ran and passed
+        if: always()
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          UNDERCURRENT: ${{ needs.changes.outputs.undercurrent }}
+        run: |
+          if [ "$UNDERCURRENT" != "true" ]; then
+            echo "The Undercurrent jobs do not apply to this change."
+            exit 0
+          fi
+          failed=0
+          for job in undercurrent undercurrent-frontend; do
+            result="$(jq -r --arg job "$job" '.[$job].result // "missing"' <<<"$NEEDS")"
+            if [ "$result" != "success" ]; then
+              echo "::error::The Undercurrent job $job did not pass (result: $result). Open job $job for its cause, fix it, and rerun check."
+              failed=1
+            fi
+          done
+          exit "$failed"
       - name: Fail unless every check job passed
         env:
           NEEDS: ${{ toJSON(needs) }}
