@@ -71,7 +71,7 @@ class ArchiveServiceTest {
         val matching = service(store = RecordingObjectStore()).archive(recordOf())
         assertEquals(ArchiveResult.Confirmed(KEY, TELEMETRY_POINTER), matching)
 
-        val shorter = service(store = RecordingObjectStore { it - 1 }).archive(recordOf())
+        val shorter = service(store = RecordingObjectStore(reportedSize = { it - 1 })).archive(recordOf())
         assertEquals(
             ArchiveResult.Failed(
                 "the transcript read back a different size than it wrote; check the object store, then run stop again.",
@@ -79,7 +79,7 @@ class ArchiveServiceTest {
             shorter,
         )
 
-        val missing = service(store = RecordingObjectStore { null }).archive(recordOf())
+        val missing = service(store = RecordingObjectStore(reportedSize = { null })).archive(recordOf())
         assertEquals(
             ArchiveResult.Failed(
                 "the transcript read back a different size than it wrote; check the object store, then run stop again.",
@@ -88,7 +88,7 @@ class ArchiveServiceTest {
         )
 
         val thrown = service(
-            store = RecordingObjectStore { throw IllegalStateException("made-up head failure") },
+            store = RecordingObjectStore(reportedSize = { throw IllegalStateException("made-up head failure") }),
         ).archive(recordOf())
         assertEquals(
             ArchiveResult.Failed(
