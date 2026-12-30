@@ -183,6 +183,12 @@ private class HeldOutput(private val heldTailBytes: Int, private val openFormByt
             val at = text.indexOf(formStart, from)
             if (at in from until to) point = minOf(point, base + at)
         }
+        val masked = masked()
+        val pointAt = (point - base).toInt()
+        if ((pointAt until masked.size).any { masked[it] == STAR }) {
+            val opener = earliestFormStart(text, (emitted - base).toInt(), pointAt)
+            if (opener >= 0) point = base + opener
+        }
         while (point > emitted && point < end && (raw[(point - base).toInt()].toInt() and CONTINUATION_MASK) == CONTINUATION_BITS) {
             point--
         }
@@ -196,6 +202,11 @@ private class HeldOutput(private val heldTailBytes: Int, private val openFormByt
         raw = raw.copyOfRange((position - base).toInt(), raw.size)
         base = position
     }
+
+    private fun earliestFormStart(text: String, from: Int, to: Int): Int = TranscriptFilter.formStarts
+        .map { text.indexOf(it, from) }
+        .filter { it in from until to }
+        .minOrNull() ?: -1
 
     private fun openingForm(bytes: ByteArray, start: Int): OpenForm {
         if (asciiLower(bytes).startsWith("-----begin", start)) return KeyForm()
