@@ -4,6 +4,7 @@ import {
   DecryptRefusedError,
 } from "./backup-restore.js";
 import { gunzipDump } from "./compress-dump.js";
+import { SIGNATURE_SUFFIX } from "./export-manifest.js";
 import {
   CIPHER,
   gzipManifest,
@@ -52,7 +53,7 @@ test("the byte path refuses a gzip backup whose signature file is missing before
   expect(refusal).toHaveProperty(
     "message",
     expect.stringContaining(
-      `the signature file ${MANIFEST_KEY}.sig is missing`,
+      `the signature file ${MANIFEST_KEY}${SIGNATURE_SUFFIX} is missing`,
     ),
   );
   expect(decryptBytes).not.toHaveBeenCalled();

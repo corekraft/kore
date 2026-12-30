@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { decryptBackup, DecryptRefusedError } from "./backup-restore.js";
 import type { SignedManifest, SigningKeyList } from "./backup-signature.js";
+import { SIGNATURE_SUFFIX } from "./export-manifest.js";
 import {
   CIPHER,
   keys,
@@ -34,7 +35,7 @@ test("a backup whose signature file is missing is refused before any decryption"
   });
   expect(await refusalOf(attempt)).toEqual(
     new DecryptRefusedError(
-      `the signature file ${MANIFEST_KEY}.sig is missing beside its manifest: the backup job did not sign this backup, or the upload stopped before the signature; nothing was decrypted. Pick another backup, or run the backup job again so it signs and uploads the signature`,
+      `the signature file ${MANIFEST_KEY}${SIGNATURE_SUFFIX} is missing beside its manifest: the backup job did not sign this backup, or the upload stopped before the signature; nothing was decrypted. Pick another backup, or run the backup job again so it signs and uploads the signature`,
     ),
   );
   expect(decrypt).not.toHaveBeenCalled();
@@ -48,7 +49,7 @@ test("a signature file that does not parse is refused before any decryption", as
   expect(await refusalOf(attempt)).toHaveProperty(
     "message",
     expect.stringContaining(
-      `the signature file ${MANIFEST_KEY}.sig does not parse`,
+      `the signature file ${MANIFEST_KEY}${SIGNATURE_SUFFIX} does not parse`,
     ),
   );
   expect(decrypt).not.toHaveBeenCalled();
@@ -61,7 +62,7 @@ test("a signature that does not verify with the listed key is refused before any
   expect(await refusalOf(attempt)).toHaveProperty(
     "message",
     expect.stringContaining(
-      `the signature of ${MANIFEST_KEY}.sig does not verify`,
+      `the signature of ${MANIFEST_KEY}${SIGNATURE_SUFFIX} does not verify`,
     ),
   );
   expect(decrypt).not.toHaveBeenCalled();
@@ -136,19 +137,12 @@ test("a valid manifest and signature of another database, copied to this path, i
   expect(decrypt).not.toHaveBeenCalled();
 });
 
-test("an older backup refused for the newest request prints the time that the restore uses", async () => {
-  const decrypt = vi.fn(async () => PLAIN);
-  const attempt = decryptBackup(
-    signedBy(manifest(17)),
-    { ...REQUEST, newestCreatedAt: "2026-11-24T04:05:06.000Z" },
-    17,
-    CIPHER,
-    decrypt,
-  );
-  expect(await refusalOf(attempt)).toHaveProperty(
-    "message",
-    expect.stringContaining(
-      "the backup is from 2026-11-23T04:05:06.000Z, older than the newest backup 2026-11-24T04:05:06.000Z; the restore uses 2026-11-23T04:05:06.000Z",
+test("a manifest of another environment is refused before any decryption", async () => {
+  const foreign = manifest(17, { environment: "kore-nonprod" });
+  const { attempt, decrypt } = decryptWith(signedBy(foreign));
+  expect(await refusalOf(attempt)).toEqual(
+    new DecryptRefusedError(
+      `the manifest ${MANIFEST_KEY} is of the environment kore-nonprod, not vps; a backup of another environment cannot be restored here, so nothing was decrypted. Pick a backup of vps`,
     ),
   );
   expect(decrypt).not.toHaveBeenCalled();
@@ -167,7 +161,7 @@ test("a PostgreSQL major mismatch is reported after the signature holds, before 
 test("an object whose digest no longer matches its signed manifest is refused before any decryption", async () => {
   const wrongDigest = manifest(17, {
     artifact: {
-      file: "x.sql.age",
+      file: manifest(17).artifact.file,
       sha256: "0".repeat(64),
       bytes: Buffer.byteLength(CIPHER),
     },

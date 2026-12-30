@@ -7,7 +7,7 @@ import {
 import { prunableBackups } from "./backup-retention.js";
 import type { ObjectAdmin } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
-import { MANIFEST_SUFFIX } from "./export-manifest.js";
+import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 
 export interface PruneOptions {
   runner: Runner;
@@ -45,6 +45,7 @@ async function removeAll(
   for (const [done, key] of keys.entries()) {
     try {
       await admin.remove(`${key}${MANIFEST_SUFFIX}`);
+      await admin.remove(`${key}${MANIFEST_SUFFIX}${SIGNATURE_SUFFIX}`);
       await admin.remove(key);
     } catch (error) {
       const progress =

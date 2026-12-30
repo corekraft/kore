@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
 import { backupSigningKeys } from "./backup-signing-keys.js";
 import {
@@ -7,14 +8,13 @@ import {
   type SigningKeyList,
 } from "./backup-signature.js";
 import { gunzipDump } from "./compress-dump.js";
-import { sha256 } from "./export-manifest.js";
+import { MANIFEST_SUFFIX, sha256 } from "./export-manifest.js";
 
 export class DecryptRefusedError extends Error {}
 
 export interface RestoreRequest {
   environment: string;
   database: string;
-  newestCreatedAt?: string;
   signingKeys?: SigningKeyList | undefined;
 }
 
@@ -50,15 +50,13 @@ function assertRequested(
       `the manifest ${key} is of the database ${database}, not ${request.database}; a backup of another database cannot be restored here, so nothing was decrypted. Pick a backup of ${request.database}`,
     );
   }
-  const newest = request.newestCreatedAt;
-  if (
-    newest !== undefined &&
-    Date.parse(manifest.createdAt) < Date.parse(newest)
-  ) {
-    throw new DecryptRefusedError(
-      `the backup is from ${manifest.createdAt}, older than the newest backup ${newest}; the restore uses ${manifest.createdAt}, so nothing was decrypted. Pick the newest backup, or ask for the backup from ${manifest.createdAt} by its own key`,
-    );
-  }
+}
+
+function objectFileNamedBy(manifestKey: string): string {
+  const last = basename(manifestKey);
+  return last.endsWith(MANIFEST_SUFFIX)
+    ? last.slice(0, -MANIFEST_SUFFIX.length)
+    : last;
 }
 
 function verifiedManifest(
@@ -78,6 +76,17 @@ function verifiedManifest(
     throw error;
   }
   const manifest = parseBackupManifest(signed.bytes, signed.key);
+  if (manifest.environment !== request.environment) {
+    throw new DecryptRefusedError(
+      `the manifest ${signed.key} is of the environment ${manifest.environment}, not ${request.environment}; a backup of another environment cannot be restored here, so nothing was decrypted. Pick a backup of ${request.environment}`,
+    );
+  }
+  const namedFile = objectFileNamedBy(signed.key);
+  if (manifest.artifact.file !== namedFile) {
+    throw new DecryptRefusedError(
+      `the manifest ${signed.key} names the object file ${manifest.artifact.file}, not ${namedFile}; the manifest does not belong to ${namedFile}, so nothing was decrypted. Pick a backup whose manifest matches its object`,
+    );
+  }
   assertRequested(manifest, signed.key, request);
   return manifest;
 }

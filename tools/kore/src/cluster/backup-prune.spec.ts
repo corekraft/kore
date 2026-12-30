@@ -10,6 +10,7 @@ import { pruneBackups, type PruneOptions } from "./backup-prune.js";
 import { prunableBackups } from "./backup-retention.js";
 import type { ObjectAdmin } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
+import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 
 vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
 vi.mock("./backup-controller-credentials.js", () => ({
@@ -19,7 +20,6 @@ vi.mock("./backup-controller-credentials.js", () => ({
 vi.mock("./backup-retention.js", () => ({
   prunableBackups: vi.fn(),
 }));
-vi.mock("./export-manifest.js", () => ({ MANIFEST_SUFFIX: ".manifest.json" }));
 
 const READ: S3Credentials = { accessKeyId: "AK-READ", secretAccessKey: "SK-R" };
 const DELETE: S3Credentials = {
@@ -178,7 +178,8 @@ test("the listing uses the controller's read credential and the deletes its dele
     "list:AK-READ:vps/",
   ]);
   expect(log.filter((entry) => entry.startsWith("remove:"))).toEqual([
-    `remove:AK-DELETE:${OLDER}.manifest.json`,
+    `remove:AK-DELETE:${OLDER}${MANIFEST_SUFFIX}`,
+    `remove:AK-DELETE:${OLDER}${MANIFEST_SUFFIX}${SIGNATURE_SUFFIX}`,
     `remove:AK-DELETE:${OLDER}`,
   ]);
 });
@@ -195,7 +196,8 @@ test("only the backups retention selects are removed, each manifest before its o
     "list:AK-READ:vps/",
     "confirm",
     "credential:backup-write-delete",
-    `remove:AK-DELETE:${OLDER}.manifest.json`,
+    `remove:AK-DELETE:${OLDER}${MANIFEST_SUFFIX}`,
+    `remove:AK-DELETE:${OLDER}${MANIFEST_SUFFIX}${SIGNATURE_SUFFIX}`,
     `remove:AK-DELETE:${OLDER}`,
   ]);
   expect(report).toEqual({
@@ -203,6 +205,22 @@ test("only the backups retention selects are removed, each manifest before its o
     bucket: "backups",
     deleted: [OLDER],
   });
+});
+
+test("no file of a pruned backup stays", async () => {
+  const { deps, log } = world();
+  const files = new Set([
+    OLDER,
+    `${OLDER}${MANIFEST_SUFFIX}`,
+    `${OLDER}${MANIFEST_SUFFIX}${SIGNATURE_SUFFIX}`,
+  ]);
+  await pruneBackups(repository(), deps);
+  for (const entry of log) {
+    if (entry.startsWith("remove:AK-DELETE:")) {
+      files.delete(entry.slice("remove:AK-DELETE:".length));
+    }
+  }
+  expect([...files]).toEqual([]);
 });
 
 test("prune keeps the copies its overlay names, so a nonprod run keeps 3 and its consent question says 3", async () => {

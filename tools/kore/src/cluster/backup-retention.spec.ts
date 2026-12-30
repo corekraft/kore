@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { prunableBackups } from "./backup-retention.js";
+import { SIGNATURE_SUFFIX } from "./export-manifest.js";
 
 const PREFIX = "vps/golden-path/pg-main/app";
 const PLATFORM = "vps/kore-system/pg-platform/keycloak";
@@ -72,6 +73,7 @@ test("a key that does not carry the backup layout is never selected and does not
   const stray = [
     `${PREFIX}/notes.txt`,
     `${PREFIX}/2026-11-01T02-00-00Z.sql.age.manifest.json`,
+    `${PREFIX}/2026-11-01T02-00-00Z.sql.age.manifest.json${SIGNATURE_SUFFIX}`,
     `${PREFIX}/latest`,
   ];
   expect(

@@ -7,6 +7,7 @@ import {
 } from "./backup-controller-credentials.js";
 import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
 import { s3ObjectAdmin } from "./backup-s3-admin.js";
+import { SIGNATURE_SUFFIX } from "./export-manifest.js";
 import {
   assertManifestDescribes,
   type CheckedRestore,
@@ -60,7 +61,7 @@ const RUNNER = { run: vi.fn() } as unknown as Runner;
 function target(reads: string[], listed: string[] = []) {
   const get = vi.fn(async (key: string) => {
     reads.push(key);
-    if (key.endsWith(".sig")) {
+    if (key.endsWith(SIGNATURE_SUFFIX)) {
       return SIGNATURE;
     }
     return key === MANIFEST_KEY ? "manifest-text" : CIPHER;
@@ -143,7 +144,7 @@ test("a manifest that describes another object stops the pull before the object 
   const reads: string[] = [];
   vi.mocked(controllerCredentials).mockResolvedValue(READ);
   vi.mocked(parseBackupManifest).mockReturnValue(MANIFEST);
-  vi.mocked(assertManifestDescribes).mockImplementation(() => {
+  vi.mocked(assertManifestDescribes).mockImplementationOnce(() => {
     throw new Error(
       `the manifest at ${MANIFEST_KEY} does not describe ${OBJECT}; nothing was decrypted`,
     );
@@ -160,7 +161,7 @@ test("a signature file beside the manifest is read and carried with the manifest
   const reads: string[] = [];
   vi.mocked(controllerCredentials).mockResolvedValue(READ);
   vi.mocked(parseBackupManifest).mockReturnValue(MANIFEST);
-  target(reads, [`${MANIFEST_KEY}.sig`]);
+  target(reads, [`${MANIFEST_KEY}${SIGNATURE_SUFFIX}`]);
 
   expect(await pullBackup(REPOSITORY, RUNNER, CHECKED)).toEqual({
     manifest: MANIFEST,
@@ -171,5 +172,9 @@ test("a signature file beside the manifest is read and carried with the manifest
     },
     ciphertext: CIPHER,
   });
-  expect(reads).toEqual([MANIFEST_KEY, `${MANIFEST_KEY}.sig`, OBJECT]);
+  expect(reads).toEqual([
+    MANIFEST_KEY,
+    `${MANIFEST_KEY}${SIGNATURE_SUFFIX}`,
+    OBJECT,
+  ]);
 });

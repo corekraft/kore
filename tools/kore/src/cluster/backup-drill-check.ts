@@ -1,7 +1,7 @@
 import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
 import { decryptBackup, DecryptRefusedError } from "./backup-restore.js";
 import type { SigningKeyList } from "./backup-signature.js";
-import { MANIFEST_SUFFIX } from "./export-manifest.js";
+import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 
 const BACKUP_SUFFIX = ".sql.age";
 
@@ -188,7 +188,7 @@ export async function checkNewestCanary(
   assertCanaryManifest(manifest, object, job);
   const ciphertext = await deps.get(object);
   const serverMajor = await deps.serverMajor();
-  const signatureKey = `${manifestKey}.sig`;
+  const signatureKey = `${manifestKey}${SIGNATURE_SUFFIX}`;
   const signed = {
     key: manifestKey,
     bytes: manifestText,

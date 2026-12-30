@@ -11,6 +11,7 @@ import {
   type ObjectReader,
 } from "./backup-s3-admin.js";
 import type { SignedManifest } from "./backup-signature.js";
+import { SIGNATURE_SUFFIX } from "./export-manifest.js";
 import {
   assertManifestDescribes,
   type CheckedRestore,
@@ -30,7 +31,7 @@ async function signatureOf(
   admin: PullReader,
   manifestKey: string,
 ): Promise<string | undefined> {
-  const signatureKey = `${manifestKey}.sig`;
+  const signatureKey = `${manifestKey}${SIGNATURE_SUFFIX}`;
   return (await admin.list(signatureKey)).includes(signatureKey)
     ? await fetchObject(admin, signatureKey)
     : undefined;

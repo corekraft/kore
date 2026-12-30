@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { beforeEach, expect, test, vi } from "vitest";
-import { MANIFEST_SUFFIX } from "./export-manifest.js";
+import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
 import { decryptBackup } from "./backup-restore.js";
+import { keys, signatureFor } from "./backup-restore.fixtures.js";
 import {
   auditGrant,
   auditRows,
@@ -123,6 +124,52 @@ test("a restored database that keeps its canary rows, its audit rows, the append
   const deps = checkDeps(expectedAudit);
 
   await expect(checkNewestCanary(JOB, deps)).resolves.toBe(NEWEST);
+});
+
+test("the drill refuses a valid old set of object, manifest and signature under a newer name", async () => {
+  const older = "vps/kore-backup/canary-db/canary/2026-12-01T03-30-00Z.sql.age";
+  const ciphertext = `ciphertext of ${older}`;
+  const oldManifest = {
+    ...MANIFEST,
+    artifact: {
+      file: "2026-12-01T03-30-00Z.sql.age",
+      sha256: createHash("sha256").update(ciphertext).digest("hex"),
+      bytes: Buffer.byteLength(ciphertext),
+    },
+  };
+  const manifestText = JSON.stringify(oldManifest);
+  const signature = signatureFor(manifestText);
+  const objects: Record<string, string> = {
+    [older]: ciphertext,
+    [`${older}${MANIFEST_SUFFIX}`]: manifestText,
+    [`${older}${MANIFEST_SUFFIX}${SIGNATURE_SUFFIX}`]: signature,
+    [NEWEST]: ciphertext,
+    [`${NEWEST}${MANIFEST_SUFFIX}`]: manifestText,
+    [`${NEWEST}${MANIFEST_SUFFIX}${SIGNATURE_SUFFIX}`]: signature,
+  };
+  const deps: CanaryCheckDeps = {
+    list: vi.fn(async (prefix: string) =>
+      Object.keys(objects).filter((key) => key.startsWith(prefix)),
+    ),
+    get: vi.fn(async (key: string) => objects[key] ?? ""),
+    serverMajor: vi.fn(async () => 16),
+    decrypt: vi.fn(async (armored: string) => `plaintext of ${armored}`),
+    restore: vi.fn(async () => ({ rows: canaryRows, audit: expectedAudit })),
+    signingKeys: keys,
+  };
+  const actual = await vi.importActual<typeof import("./backup-restore.js")>(
+    "./backup-restore.js",
+  );
+  vi.mocked(decryptBackup).mockImplementation(actual.decryptBackup);
+
+  const refusal = await refusalOf(checkNewestCanary(JOB, deps));
+
+  expect(refusal).toBeInstanceOf(DrillCheckError);
+  expect(refusal.message).toContain(
+    "names the object file 2026-12-01T03-30-00Z.sql.age, not 2026-12-08T03-30-00Z.sql.age",
+  );
+  expect(deps.decrypt).not.toHaveBeenCalled();
+  expect(deps.restore).not.toHaveBeenCalled();
 });
 
 test("a restored database that lost one audit row is refused as a drill failure that names the lost row", async () => {

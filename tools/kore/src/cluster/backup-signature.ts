@@ -1,5 +1,5 @@
 import { createPublicKey, verify } from "node:crypto";
-import { sha256 } from "./export-manifest.js";
+import { sha256, SIGNATURE_SUFFIX } from "./export-manifest.js";
 
 export class SignatureRefusedError extends Error {}
 
@@ -106,7 +106,7 @@ export function verifySignedManifest(
   environment: string,
   keys: SigningKeyList,
 ): void {
-  const signatureKey = `${signed.key}.sig`;
+  const signatureKey = `${signed.key}${SIGNATURE_SUFFIX}`;
   if (signed.signature === undefined) {
     refuse(
       `the signature file ${signatureKey} is missing beside its manifest: the backup job did not sign this backup, or the upload stopped before the signature; nothing was decrypted. Pick another backup, or run the backup job again so it signs and uploads the signature`,
