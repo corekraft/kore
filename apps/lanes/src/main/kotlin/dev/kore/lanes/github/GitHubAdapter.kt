@@ -3,6 +3,7 @@ package dev.kore.lanes.github
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import java.net.http.HttpClient
+import java.time.Duration
 import tools.jackson.databind.JsonNode
 
 class GitHubAdapter(
@@ -10,9 +11,10 @@ class GitHubAdapter(
     private val repository: String,
     credential: String,
     private val flagSource: FlagSource,
-    client: HttpClient = HttpClient.newHttpClient(),
+    client: HttpClient = defaultGitHubHttpClient(),
+    private val requestTimeout: Duration = Duration.ofSeconds(10),
 ) : GitHubPort {
-    private val rest = GitHubRestClient(baseUrl, repository, credential, client)
+    private val rest = GitHubRestClient(baseUrl, repository, credential, client, requestTimeout)
 
     override fun issue(number: Int): GitHubResult<IssueView> {
         if (!isOn(CLAIMS_FLAG, flagSource)) return claimsOff()

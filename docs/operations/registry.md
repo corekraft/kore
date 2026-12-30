@@ -115,5 +115,27 @@ status` classifies every running image (internal digest, approved upstream
   signed digest. **Gap:** the registry proxy does not forbid overwriting a tag
   (only `kore-push` may write, and Kore is its only writer); registry-level tag
   immutability is not configured.
-- The local release lock `infra/catalog/images.lock.json` is edited only from a
-  release's `images.lock.json`; local builds never touch it.
+- The local release lock `infra/catalog/images.lock.json` is in git. What may
+  change it depends on the digest; see
+  [the local release lock](#the-local-release-lock).
+
+## The local release lock
+
+The entries of `infra/catalog/images.lock.json` do not all hold the same kind of
+digest:
+
+| Entry       | Its digest                                        | Who may edit it                                                                                                         |
+| ----------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `reference` | Written by a local build, signer `local-kore-key` | No one by hand from a local build. A person replaces it only from a release's `images.lock.json`, in a reviewed change. |
+| `grants`    | A placeholder of 64 zeros that names no image     | No one by hand from a local build. The placeholder stays until a release replaces it, in the same way.                  |
+
+No entry holds a digest that a release signed. When one does, a person may edit
+it only from a release's `images.lock.json`, in a reviewed change
+([accepting a new tag](signing-and-keys.md#release-identity-rotation-accepting-a-new-tag)).
+
+`kore local up` never writes this file. It builds each image and records the
+built digest in
+`.kore/state/environments/local/local-images.lock.json`, which is not in git, and
+deploys that digest. No one copies a digest from there, or from any other local
+build, into the committed lock: release automation does not vouch for it
+([the placeholder digest of Grants](../domains/images/decisions/0443-the-placeholder-digest-of-grants-in-the-local-image-lock-stays-and-local-up-deploys-only-the-built-digest.md)).

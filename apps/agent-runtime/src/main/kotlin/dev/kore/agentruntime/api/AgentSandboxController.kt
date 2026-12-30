@@ -35,10 +35,12 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
+import dev.kore.agentruntime.undercurrent.SandboxReports
 import dev.kore.agentruntime.work.WorkNotStarted
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import java.time.Instant
+import java.util.concurrent.locks.ReentrantLock
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -155,9 +157,22 @@ class AgentSandboxController(
     private val callers: CallerResolver,
     private val flags: FlagSource,
     private val tickets: TicketWork? = null,
+    private val reports: SandboxReports? = null,
     private val consent: ConsentWork? = null,
     private val sources: TicketSources? = null,
 ) {
+    private val workLocks = Array(64) { ReentrantLock() }
+
+    private fun <T> withWorkLock(id: String, action: () -> T): T {
+        val lock = workLocks[Math.floorMod(id.hashCode(), workLocks.size)]
+        lock.lock()
+        try {
+            return action()
+        } finally {
+            lock.unlock()
+        }
+    }
+
     @GetMapping
     fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
         if (suborg.isNullOrBlank()) {
@@ -310,7 +325,11 @@ class AgentSandboxController(
         val ticket = ticketOf(body)
         val source = tickets ?: throw WorkOff()
         service.countAsWork(id)
-        val status = source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg))
+        val status = withWorkLock(id) {
+            val called = source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg))
+            reports?.workChanged(sandbox.suborg, id, sandbox.product, sandbox.lane, sandbox.idea, called)
+            called
+        }
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
 
@@ -382,11 +401,15 @@ class AgentSandboxController(
         if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
         if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
         val source = tickets ?: throw WorkOff()
-        val status = named.consent.give(key, named.client.id, ticket, sum) { hook, admit ->
-            source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg), admit) {
-                hook()
-                service.countAsWork(id)
+        val status = withWorkLock(id) {
+            val given = named.consent.give(key, named.client.id, ticket, sum) { hook, admit ->
+                source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg), admit) {
+                    hook()
+                    service.countAsWork(id)
+                }
             }
+            reports?.workChanged(sandbox.suborg, id, sandbox.product, sandbox.lane, sandbox.idea, given)
+            given
         }
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
@@ -441,7 +464,14 @@ class AgentSandboxController(
     ): WorkAnswer {
         val sandbox = requireCloser(id, request)
         val ticket = ticketOf(body)
-        val status = (tickets ?: throw WorkOff()).close(id, ticket, ticketPathsOn(sandbox.suborg))
+        val source = tickets ?: throw WorkOff()
+        val status = withWorkLock(id) {
+            val closed = source.close(id, ticket, ticketPathsOn(sandbox.suborg))
+            if (closed.ticket == source.currentTicket(id)) {
+                reports?.workChanged(sandbox.suborg, id, sandbox.product, sandbox.lane, sandbox.idea, closed)
+            }
+            closed
+        }
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest)
     }
 

@@ -8,6 +8,10 @@ import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
 import dev.kore.agentruntime.result.WrittenFile
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.undercurrent.FakeReportRoute
+import dev.kore.agentruntime.undercurrent.RecordingReportLog
+import dev.kore.agentruntime.undercurrent.ReportState
+import dev.kore.agentruntime.undercurrent.SandboxReports
 import dev.kore.agentruntime.work.RelayState
 import dev.kore.agentruntime.work.RunNumberRelay
 import dev.kore.agentruntime.work.StoredTicketWork
@@ -15,6 +19,10 @@ import dev.kore.agentruntime.work.TicketSource
 import dev.kore.agentruntime.work.TicketSources
 import java.io.ByteArrayOutputStream
 import java.nio.file.Path
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.concurrent.Executor
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -101,6 +109,39 @@ class AgentSandboxCloseWorkTest {
             sendTicket(personToken(), id, 5678).andExpect(status().isOk).andExpect(jsonPath("$.state").value("checked"))
             takeResult(personToken(), id).andExpect(status().isOk).andExpect(jsonPath("$.ticket").value(5678))
             assertEquals(2, relay.starts.size)
+        }
+    }
+
+    @Test
+    fun `a late retry of the close of an old ticket sends no report for that ticket`() {
+        val route = FakeReportRoute()
+        val reports = SandboxReports(
+            route,
+            FlagSource { _, _ -> true },
+            Clock.fixed(Instant.parse("2026-12-28T09:00:00Z"), ZoneOffset.UTC),
+            Executor { it.run() },
+            RecordingReportLog(),
+        )
+        withRealm(person = person, ticketFlags = repeatOn, tickets = tickets(), reports = reports) {
+            val id = sandboxOf()
+            relay.changes = emptyList()
+            sendTicket(personToken(), id, 1234).andExpect(status().isOk)
+            closeTicket(personToken(), id, 1234).andExpect(status().isOk)
+
+            relay.changes = written("docs/second.md")
+            sendTicket(personToken(), id, 5678).andExpect(status().isOk).andExpect(jsonPath("$.state").value("checked"))
+
+            closeTicket(personToken(), id, 1234)
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.ticket").value(1234))
+
+            assertEquals(
+                listOf(
+                    ReportState.FAILED to "https://github.com/corekraft/kore/issues/1234",
+                    ReportState.CHECKED to "https://github.com/corekraft/kore/issues/5678",
+                ),
+                route.sent.map { it.state to it.workLink },
+            )
         }
     }
 
