@@ -174,7 +174,12 @@ class SandboxIdentityTest {
         identity.unanswered = true
 
         withApi(identity = identity) {
-            start(requestKey = "key-b").refuses(503, "IDENTITY_UNAVAILABLE", "Grants did not answer. Send the start again.")
+            start(requestKey = "key-b").refuses(
+                503,
+                "IDENTITY_UNAVAILABLE",
+                "Grants did not answer. Send the start again.",
+                retry = true,
+            )
         }
     }
 
