@@ -46,6 +46,7 @@ import dev.kore.agentruntime.undercurrent.ReportLog
 import dev.kore.agentruntime.undercurrent.SandboxReports
 import dev.kore.agentruntime.undercurrent.UndercurrentReportPort
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.EgressPolicy
 import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
@@ -213,6 +214,7 @@ class AgentRuntimeConfiguration {
         personClientId = person.clientId,
         credentialFilter = credentialFilter.getIfAvailable { NoFilter },
         reports = reports,
+        grants = EgressPolicy.grantNames(),
     )
 
     @Bean

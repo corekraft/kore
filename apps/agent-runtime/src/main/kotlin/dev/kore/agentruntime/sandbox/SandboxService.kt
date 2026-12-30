@@ -5,6 +5,7 @@ import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.SHAPE_CONFLICT
 import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.GRANTS
 import dev.kore.agentruntime.identity.IdentityAnswer
 import dev.kore.agentruntime.identity.IdentityRequest
 import dev.kore.agentruntime.identity.SANDBOX_CONFLICT
@@ -67,6 +68,7 @@ class SandboxService(
     private val refills: Executor = Executor { Thread.ofVirtual().name("warm-pool-refill").start(it) },
     private val credentialFilter: CredentialFilter = NoFilter,
     private val reports: SandboxReports? = null,
+    private val grants: Set<String> = emptySet(),
 ) {
     private val ends = EndRules(settings.expiry)
     private val identityLifetime = Duration.ofHours(minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong())
@@ -145,6 +147,7 @@ class SandboxService(
         }
         val services = knownServices(request.services)
         val size = sizeOf(request)
+        val grant = grantOf(request)
         val quota = settings.quotaOf(request.suborg)
         val unreadable = cluster.unreadable()
         val leftOfThisStart = request.requestKey?.let { keyedIds(request.suborg, it) }.orEmpty()
@@ -163,6 +166,7 @@ class SandboxService(
             request.requestKey,
             services,
             signIn = request.signIn,
+            grant = grant,
         )
         val files = readFiles()
         val created = try {
@@ -188,6 +192,7 @@ class SandboxService(
         stored.holder != request.holder -> "holder"
         sizeDiffers(stored.spec.size, request) -> "size"
         stored.spec.services != request.services.distinct() -> "services"
+        stored.spec.grant.orEmpty() != request.shape?.secrets.orEmpty().joinToString() -> "grant"
         else -> null
     }
 
@@ -235,7 +240,7 @@ class SandboxService(
     }
 
     private fun identify(spec: SandboxSpec, holder: String): SandboxSpec {
-        val port = identity?.takeUnless { spec.signIn } ?: return spec
+        val port = identity?.takeUnless { spec.signIn && spec.grant == null } ?: return spec
         val answer = port.issue(
             IdentityRequest(
                 sandboxId = spec.id,
@@ -245,7 +250,7 @@ class SandboxService(
                 idea = spec.idea,
                 requestedBy = holder,
                 egress = emptyList(),
-                secrets = emptyList(),
+                secrets = listOfNotNull(spec.grant),
                 expiresAt = issueEnd(spec.id, identityLifetime),
             ),
         )
@@ -336,10 +341,46 @@ class SandboxService(
         }
         request.shape?.let { shape ->
             val size = sizeOf(SHAPE_SIZE_NAME, shape)
-            shapes.unapplied(shape, settings.expiry.aliveHours)?.let { throw ShapeRefused(it) }
+            val grantsOn = flags.isOn(GRANTS, request.suborg)
+            shapes.unapplied(shape, settings.expiry.aliveHours, grantsOn)?.let { throw ShapeRefused(it) }
             return size
         }
         return if (request.live) settings.sizes.live else settings.sizes.standard
+    }
+
+    private fun grantOf(request: SandboxRequest): String? {
+        val names = request.shape?.secrets.orEmpty()
+        if (names.isEmpty()) return null
+        if (names.size > 1) {
+            throw ShapeRefused(
+                ShapeRefusal(
+                    ShapeRefusal.TOO_MANY_GRANTS,
+                    "blocked: the shape names ${names.size} grants, and a start holds one grant; " +
+                        "send one grant name in secrets, or an empty list",
+                ),
+            )
+        }
+        val name = names.single()
+        if (name !in grants) {
+            throw ShapeRefused(
+                ShapeRefusal(
+                    ShapeRefusal.UNKNOWN_GRANT,
+                    "blocked: no grant named $name is in sandbox-grants.yaml; " +
+                        "send a grant name from that file, or send secrets as an empty list",
+                ),
+            )
+        }
+        if (identity == null) {
+            throw ShapeRefused(
+                ShapeRefusal(
+                    ShapeRefusal.NO_IDENTITY_PORT,
+                    "blocked: the service has no worker identity port, so a start with a grant creates nothing; " +
+                        "ask the owner of agent-runtime to set the worker identity port, " +
+                        "or send secrets as an empty list",
+                ),
+            )
+        }
+        return name
     }
 
     private fun sizeOf(name: String, shape: WorkloadShape): SandboxSize {

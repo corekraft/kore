@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.yaml.snakeyaml.Yaml
+import tools.jackson.databind.json.JsonMapper
 
 class EgressPolicyTest {
     private val grantHost = "recording-api.kore-credential-provider.svc"
@@ -94,11 +96,69 @@ class EgressPolicyTest {
     @Test
     fun `the grant list and the actor policy use the same host and port form`() {
         val text = checkNotNull(javaClass.getResource("/sandbox-grants.yaml")).readText()
-        val manifest = EgressPolicy.listed().manifest("trial-space", "made-up-payments")
+        val manifest = EgressPolicy.listed().manifest("trial-space", "made-up-payments", "ate-secret://kore/acme/made-up-payments")
 
         assertTrue("host: $grantHost" in text, text)
         assertTrue("port: 80" in text, text)
-        assertTrue("""{"http":{"hostnames":["$grantHost"],"ports":{"numbers":[80]}}""" in manifest, manifest)
+        assertTrue("""{"http":{"hostnames":["$grantHost"],"ports":{"numbers":[80]}""" in manifest, manifest)
+    }
+
+    @Test
+    fun `a grant with no credential uri is refused, and says what to write`() {
+        val failed = assertThrows(IllegalArgumentException::class.java) {
+            EgressPolicy.listed().manifest("trial-space", "made-up-payments")
+        }
+
+        assertTrue("credential URI" in failed.message.orEmpty(), failed.message)
+        assertTrue("ate-secret://kore/<suborg>/<grant>" in failed.message.orEmpty(), failed.message)
+    }
+
+    @Test
+    fun `a sandbox with the grant holds the exact policy of that grant and its uri`() {
+        val uri = "ate-secret://kore/acme/made-up-payments"
+        val live = json.readTree(EgressPolicy.listed().manifest("trial-space", "made-up-payments", uri))
+
+        assertTrue(EgressPolicy.listed().isHeldBy(live, "made-up-payments", uri))
+    }
+
+    @Test
+    fun `a sandbox with no grant holds only the TLS rule`() {
+        val egress = EgressPolicy.listed()
+
+        assertTrue(egress.isHeldBy(json.readTree(egress.manifest("trial-space"))))
+        assertFalse(egress.isHeldBy(json.readTree(egress.manifest("trial-space")), "made-up-payments", "ate-secret://kore/acme/made-up-payments"))
+    }
+
+    @Test
+    fun `a policy with another host, port, uri or grant is not held, and the grant is compared by its uri`() {
+        val uri = "ate-secret://kore/acme/made-up-payments"
+        val egress = EgressPolicy.listed()
+        val exact = egress.manifest("trial-space", "made-up-payments", uri)
+        val other = listOf(
+            exact.replace(grantHost, "other.kore-credential-provider.svc"),
+            exact.replace("\"numbers\":[80]", "\"numbers\":[8080]"),
+            exact.replace(uri, "ate-secret://kore/other/made-up-payments"),
+            exact.replace("made-up-payments", "made-up-other"),
+            egress.manifest("trial-space"),
+        )
+
+        for (manifest in other) {
+            assertFalse(egress.isHeldBy(json.readTree(manifest), "made-up-payments", uri), manifest)
+        }
+    }
+
+    private val json = JsonMapper.builder().build()
+
+    @Test
+    fun `the grant list holds only host, port, podPort, address and header for each grant, and no value`() {
+        val text = checkNotNull(javaClass.getResource("/sandbox-grants.yaml")).readText()
+        val grants = (Yaml().load<Map<String, Any?>>(text)["grants"] as Map<*, *>).values
+
+        for (entry in grants) {
+            val keys = (entry as Map<*, *>).keys.map { it as String }.toSet()
+
+            assertEquals(setOf("host", "port", "podPort", "address", "header"), keys, text)
+        }
     }
 
     @Test

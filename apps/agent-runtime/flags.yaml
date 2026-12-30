@@ -2,6 +2,20 @@
   "service": "agent-runtime",
   "flags": [
     {
+      "name": "agent-runtime-grants",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod starts one marked agent sandbox with the grant made-up-payments, and a command in it reads the Bearer header of the grant from the test receiver"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.sandbox-api",
       "default": false,
       "owner": "agent-runtime-lead",
