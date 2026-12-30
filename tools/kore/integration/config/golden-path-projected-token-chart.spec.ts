@@ -13,13 +13,7 @@ import {
   tokenVolume,
   tokenWith,
   undercurrent,
-} from "./golden-path-projected-token-chart-support.js";
-
-test("a render with no projectedToken mounts no projected token in any workload", async () => {
-  const docs = await render(...both, ...identityOn);
-  expect(docs.join("\n")).not.toContain("serviceAccountToken");
-  expect(docs.join("\n")).not.toContain("service-token");
-});
+} from "./golden-path-projected-token-chart-support.spec.js";
 
 test("the BFF mounts the projected token at the directory of the path, read-only", async () => {
   const docs = await render(...both, ...identityOn, ...tokenWith(undercurrent));

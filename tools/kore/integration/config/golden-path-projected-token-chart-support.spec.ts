@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
 const run = promisify(execFile);
@@ -96,3 +97,9 @@ export async function projectedTokenGoldenFixture(): Promise<string> {
     "utf8",
   );
 }
+
+test("a render with no projectedToken mounts no projected token in any workload", async () => {
+  const docs = await render(...both, ...identityOn);
+  expect(docs.join("\n")).not.toContain("serviceAccountToken");
+  expect(docs.join("\n")).not.toContain("service-token");
+});
