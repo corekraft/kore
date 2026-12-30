@@ -13,13 +13,13 @@ variable "expected_cluster_name" {
   }
 }
 
-variable "made_up_value" {
-  description = "The made-up value that names the secret path of the role. It must start with made-up-, and the program refuses any other value."
+variable "made_up_name" {
+  description = "The made-up name that names the role and its policy. It must start with made-up-, and the stack refuses any other name."
   type        = string
 
   validation {
-    condition     = can(regex("^made-up-[a-z0-9-]+$", var.made_up_value))
-    error_message = "made_up_value must start with made-up- and hold only lowercase letters, digits and hyphens, such as made-up-payments. Any other value is refused."
+    condition     = can(regex("^made-up-[a-z0-9-]+$", var.made_up_name))
+    error_message = "made_up_name must start with made-up- and hold only lowercase letters, digits and hyphens, such as made-up-payments. Any other name is refused."
   }
 }
 

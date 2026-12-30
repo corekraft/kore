@@ -248,7 +248,7 @@ describe("applyMadeUpRole", () => {
       directory: "infra/tofu/stacks/made-up-role",
       expectedName: "kore-local",
       variables: {
-        made_up_value: "made-up-payments",
+        made_up_name: "made-up-payments",
         suborgs: '["acme","globex"]',
       },
     });

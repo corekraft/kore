@@ -158,7 +158,7 @@ export async function applyMadeUpRole(
     ...madeUpStack,
     expectedName: vaultExpectedName,
     variables: {
-      made_up_value: value,
+      made_up_name: value,
       suborgs: JSON.stringify(madeUpSuborgs),
     },
   });

@@ -5,8 +5,8 @@ provider "vault" {
 locals {
   service_account_name      = "made-up-payments"
   service_account_namespace = "kore-made-up"
-  policy_name               = var.made_up_value
-  role_name                 = var.made_up_value
+  policy_name               = var.made_up_name
+  role_name                 = var.made_up_name
   kubernetes_auth_mount     = "kubernetes"
 }
 
@@ -23,7 +23,7 @@ data "vault_generic_secret" "target" {
 
 resource "vault_policy" "made_up" {
   name       = local.policy_name
-  policy     = templatefile("${path.module}/policy.hcl.tftpl", { suborgs = var.suborgs, made_up_value = var.made_up_value })
+  policy     = templatefile("${path.module}/policy.hcl.tftpl", { suborgs = var.suborgs, made_up_name = var.made_up_name })
   depends_on = [data.vault_generic_secret.target]
 }
 
