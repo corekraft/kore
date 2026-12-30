@@ -1,7 +1,7 @@
 ---
 summary: Turn pr-from-result on in local after the recorded U6 proof
 hypothesis: With pr-from-result on in local, two real ticket results open pull requests by the command, and a second run opens none
-expected-outcome: Tickets 7235 and 7227 open pull requests 9796 and 9797 with one file each; a second run of 7235 changes nothing
+expected-outcome: Tickets [docs(factory): turn the section 'Not yet a capability' into entries for local-environment](https://github.com/corekraft/kore/issues/7235) and [docs(factory): turn the section 'Not yet a capability' into entries for catalog-engine](https://github.com/corekraft/kore/issues/7227) open pull requests [docs(factory): turn the section 'Not yet a capability' into entries for local-environment](https://github.com/corekraft/kore/pull/9796) and [docs(factory): turn the section 'Not yet a capability' into entries for catalog-engine](https://github.com/corekraft/kore/pull/9797) with one file each; a second run of [docs(factory): turn the section 'Not yet a capability' into entries for local-environment](https://github.com/corekraft/kore/issues/7235) changes nothing
 measurement: Two real runs of harness pr from-result on the results of 2026-12-30, and one second run
 safety-pattern: feature-flagged
 date: 2026-12-30
@@ -24,4 +24,4 @@ outcome: confirmed
 - Evidence: 2026-12-30 U6: harness pr from-result opened https://github.com/corekraft/kore/pull/9796 for ticket 7235 and https://github.com/corekraft/kore/pull/9797 for ticket 7227 from unedited results; a second run for 7235 changed nothing.
 - Recorded: 2026-12-30
 
-With pr-from-result on in local, the two real ticket results opened pull requests 9796 and 9797 with one file each, and a second run of 7235 opened no second pull request.
+With pr-from-result on in local, the two real ticket results opened pull requests [docs(factory): turn the section 'Not yet a capability' into entries for local-environment](https://github.com/corekraft/kore/pull/9796) and [docs(factory): turn the section 'Not yet a capability' into entries for catalog-engine](https://github.com/corekraft/kore/pull/9797) with one file each, and a second run of [docs(factory): turn the section 'Not yet a capability' into entries for local-environment](https://github.com/corekraft/kore/issues/7235) opened no second pull request.
