@@ -37,6 +37,7 @@ function passingDeps(overrides: Partial<ChainDeps> = {}): ChainDeps {
     applyVault: async (name) =>
       ok(name === "kore-local" ? "applied" : "refused"),
     applyCredential: async () => ok("applied"),
+    applyMadeUp: async () => ok("applied"),
     applySecretsApi: async () => ok("applied"),
     restart: async () => ok("restarted"),
     ...overrides,
