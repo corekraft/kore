@@ -206,6 +206,10 @@ run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration
 description = "Run the config spec of the local image lock's grants entry: its image, signer and sha256 digest, that kore app up refuses the grants entry in every environment folder, and that kore local up deploys the built grants digest, never the committed placeholder. Reads infra/catalog/images.lock.json. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image-lock.spec.ts"
 
+[tasks.test-integration-nonprod-openbao-restore-login]
+description = "Run the integration spec of the OpenBao restore login on kore-nonprod: its own mount, one ServiceAccount with a 900-second token, update on the snapshot restore path alone, no render of the restore layer while its value is off, and the value off in every environment overlay. Reads the catalog and the overlays, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/nonprod-openbao-restore-login.spec.ts"
+
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"

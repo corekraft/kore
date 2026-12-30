@@ -98,6 +98,7 @@
       "ingress-agentgateway": false,
       "managed-empty-target-check": false,
       "openbao": false,
+      "openbao-restore-login": false,
       "secrets-api": false,
       "secrets-api-made-up-values": false,
       "otlp-route": false,
@@ -275,7 +276,11 @@
         ["infra/environments/nonprod/values/mirror/metrics-server.yaml"],
       "external-dns":
         ["infra/environments/nonprod/values/mirror/external-dns.yaml"],
-      "openbao": ["infra/environments/nonprod/values/mirror/openbao.yaml"],
+      "openbao":
+        [
+          "infra/environments/nonprod/values/mirror/openbao.yaml",
+          "infra/environments/nonprod/values/openbao-restore-login.yaml"
+        ],
       "sealed-secrets":
         ["infra/environments/nonprod/values/mirror/sealed-secrets.yaml"]
     }
