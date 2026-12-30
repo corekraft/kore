@@ -11,7 +11,7 @@ class GitHubAdapter(
     private val repository: String,
     credential: String,
     private val flagSource: FlagSource,
-    client: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build(),
+    client: HttpClient = defaultGitHubHttpClient(),
     private val requestTimeout: Duration = Duration.ofSeconds(10),
 ) : GitHubPort {
     private val rest = GitHubRestClient(baseUrl, repository, credential, client, requestTimeout)
