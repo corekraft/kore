@@ -1,33 +1,118 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-timeout="${RELEASE_GATE_TIMEOUT_SECONDS:-2100}"
-poll="${RELEASE_GATE_POLL_SECONDS:-15}"
+timeout="${RELEASE_GATE_TIMEOUT_SECONDS:-3000}"
+poll="${RELEASE_GATE_POLL_SECONDS:-60}"
 repo="$GH_REPO"
 sha="$SHA"
 deadline=$(( $(date +%s) + timeout ))
 
+one_line() {
+  printf '%s' "$1" | tr '\n' ' ' | cut -c1-240
+}
+
+api_get() {
+  local label="$1"
+  local url="$2"
+  local out status=0
+  out="$(gh api "$url" 2>&1)" || status=$?
+  if [ "$status" -ne 0 ]; then
+    error_text="$label request failed (exit $status): $(one_line "$out")"
+    return 1
+  fi
+  api_text="$out"
+  return 0
+}
+
+check_json() {
+  local label="$1"
+  local text="$2"
+  local err status=0
+  err="$(jq empty 2>&1 >/dev/null <<<"$text")" || status=$?
+  if [ "$status" -ne 0 ]; then
+    error_text="$label answer is not valid JSON: $(one_line "$err")"
+    return 1
+  fi
+  return 0
+}
+
 find_run() {
   local workflow="$1"
-  gh api "repos/$repo/actions/workflows/$workflow/runs?event=push&head_sha=$sha&per_page=100" \
-    | jq -r --arg sha "$sha" --arg repo "$repo" '
-      [(.workflow_runs // [])[]
-       | select(.head_sha == $sha)
-       | select((.head_repository.full_name // "") == $repo)]
-      | sort_by(.id)
-      | last
-      | .id // empty'
+  local label="$2"
+  local url="repos/$repo/actions/workflows/$workflow/runs?event=push&head_sha=$sha&per_page=100"
+  api_get "$label" "$url" || return 1
+  check_json "$label" "$api_text" || return 1
+  local filter out status=0
+  filter='
+    if (type != "object") or ((.workflow_runs | type) != "array") then
+      error("workflow_runs is not an array")
+    else . end
+    | [ .workflow_runs[]
+        | if type != "object" then error("a workflow run is not an object") else . end
+        | if (.head_sha | type) != "string" then error("a workflow run head_sha is not a string") else . end
+        | if (.head_repository != null) and ((.head_repository | type) != "object") then error("a workflow run head_repository is not an object") else . end
+        | if (.head_repository != null) and (.head_repository.full_name != null) and ((.head_repository.full_name | type) != "string") then error("a workflow run head_repository.full_name is not a string") else . end
+        | if (.id | type) != "number" then error("a workflow run id is not a number") else . end
+      ]
+    | map(select(.head_sha == $sha))
+    | map(select((.head_repository.full_name // "") == $repo))
+    | sort_by(.id)
+    | if length == 0 then "" else (last | .id | tostring) end
+  '
+  out="$(jq -er --arg sha "$sha" --arg repo "$repo" "$filter" 2>&1 <<<"$api_text")" || status=$?
+  if [ "$status" -ne 0 ]; then
+    error_text="$label answer is unreadable: $(one_line "$out")"
+    return 1
+  fi
+  run_id="$out"
+  return 0
+}
+
+fetch_jobs() {
+  local label="$1"
+  local run_id="$2"
+  local url="repos/$repo/actions/runs/$run_id/jobs?per_page=100"
+  api_get "$label" "$url" || return 1
+  check_json "$label" "$api_text" || return 1
+  local filter out status=0
+  filter='
+    if (type != "object") or ((.jobs | type) != "array") then
+      error("jobs is not an array")
+    else . end
+    | .jobs
+    | map(
+        if type != "object" then error("a job is not an object") else . end
+        | if ((.name | type) != "string") or ((.name | length) == 0) then error("a job name is not a non-empty string") else . end
+        | if ((.status | type) != "string") or ((.status | length) == 0) then error("a job status is not a non-empty string") else . end
+        | if (.conclusion != null) and ((.conclusion | type) != "string") then error("a job conclusion is not a string") else . end
+        | if (.status == "completed") and (((.conclusion // "") | length) == 0) then error("a completed job has no conclusion") else . end
+      )
+  '
+  out="$(jq -er "$filter" 2>&1 <<<"$api_text")" || status=$?
+  if [ "$status" -ne 0 ]; then
+    error_text="$label answer is unreadable: $(one_line "$out")"
+    return 1
+  fi
+  jobs_text="$api_text"
+  return 0
 }
 
 job_state() {
   local jobs_json="$1"
   local wanted="$2"
-  jq -r --arg job "$wanted" '
+  local out status=0
+  out="$(jq -r --arg job "$wanted" '
     (([.jobs[] | select(.name == $job)][0]) // null)
     | if . == null then "missing"
       else "\(.status) \(.conclusion // "")"
       end
-  ' <<<"$jobs_json"
+  ' 2>&1 <<<"$jobs_json")" || status=$?
+  if [ "$status" -ne 0 ]; then
+    error_text="job $wanted answer is unreadable: $(one_line "$out")"
+    return 1
+  fi
+  job_state_text="$out"
+  return 0
 }
 
 waiting=()
@@ -38,7 +123,11 @@ require_job() {
   local jobs_json="$2"
   local wanted="$3"
   local state status conclusion
-  state="$(job_state "$jobs_json" "$wanted")"
+  if ! job_state "$jobs_json" "$wanted"; then
+    waiting+=("$error_text")
+    return
+  fi
+  state="$job_state_text"
   if [ "$state" = missing ]; then
     waiting+=("$workflow job $wanted is missing")
     return
@@ -71,21 +160,29 @@ while :; do
   waiting=()
   failures=()
 
-  integration_run="$(find_run integration.yml)"
-  if [ -z "$integration_run" ]; then
-    waiting+=("integration.yml has no push run on $sha")
+  if find_run integration.yml "integration.yml push run"; then
+    if [ -z "$run_id" ]; then
+      waiting+=("integration.yml has no push run on $sha")
+    elif fetch_jobs "integration.yml jobs" "$run_id"; then
+      require_job integration.yml "$jobs_text" integration-kore
+      require_job integration.yml "$jobs_text" integration-harness
+    else
+      waiting+=("$error_text")
+    fi
   else
-    integration_jobs="$(gh api "repos/$repo/actions/runs/$integration_run/jobs?per_page=100")"
-    require_job integration.yml "$integration_jobs" integration-kore
-    require_job integration.yml "$integration_jobs" integration-harness
+    waiting+=("$error_text")
   fi
 
-  check_run="$(find_run check.yml)"
-  if [ -z "$check_run" ]; then
-    waiting+=("check.yml has no push run on $sha")
+  if find_run check.yml "check.yml push run"; then
+    if [ -z "$run_id" ]; then
+      waiting+=("check.yml has no push run on $sha")
+    elif fetch_jobs "check.yml jobs" "$run_id"; then
+      require_job check.yml "$jobs_text" check
+    else
+      waiting+=("$error_text")
+    fi
   else
-    check_jobs="$(gh api "repos/$repo/actions/runs/$check_run/jobs?per_page=100")"
-    require_job check.yml "$check_jobs" check
+    waiting+=("$error_text")
   fi
 
   if [ "${#failures[@]}" -gt 0 ]; then

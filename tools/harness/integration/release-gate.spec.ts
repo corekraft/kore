@@ -55,6 +55,10 @@ it("runs the release gate on main pushes only, never on a schedule", () => {
   expect(jobKey("release-gate", "if")).toBe(mainGate);
 });
 
+it("lets the release gate wait for up to 55 minutes on a push run", () => {
+  expect(jobKey("release-gate", "timeout-minutes")).toBe("55");
+});
+
 it("gives the release gate only the contents and actions read scopes", () => {
   const block = jobBlock("release-gate");
 
