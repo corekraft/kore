@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 import {
   argOf,
+  awsVariablesOf,
   dailyTemplate,
   type Document,
   documentsOf,
@@ -13,6 +14,7 @@ import {
   jobName,
   jobNamespace,
   renderTemplate,
+  resourcesOf,
   snapshotJob,
   snapshotTemplate,
 } from "./openbao-snapshot-job-support.js";
@@ -276,4 +278,42 @@ test("the snapshot ServiceAccount is bound to the daily job's freshness Role, in
       { kind: "ServiceAccount", name: jobName, namespace: jobNamespace },
     ],
   });
+});
+
+test("the snapshot job's CPU and memory requests equal its limits", async () => {
+  const { requests, limits } = resourcesOf(await snapshotJob());
+  expect(Object.keys(requests).sort()).toEqual(["cpu", "memory"]);
+  expect(requests).toEqual(limits);
+});
+
+test("the snapshot job reads the same credential Secret as the daily job, and that Secret is not a read or delete document", async () => {
+  const [daily] = documentsOf(
+    renderTemplate(await flagOn(), dailyTemplate, egress),
+  ).filter((document) => document.kind === "CronJob");
+  const dailyVariables = awsVariablesOf(
+    daily!.spec!.jobTemplate!.spec.template.spec,
+  );
+  const snapshotVariables = awsVariablesOf(await snapshotJob());
+  expect(snapshotVariables.map((variable) => variable.name)).toEqual([
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+  ]);
+  expect(snapshotVariables).toEqual(dailyVariables);
+  for (const variable of snapshotVariables) {
+    expect(variable.valueFrom?.secretKeyRef.name).not.toMatch(
+      /-(read|delete)$/,
+    );
+  }
+});
+
+test("the golden render holds no age identity and no OpenBao static seal key", async () => {
+  const golden = renderTemplate(await flagOn(), undefined, egress);
+  expect(golden).not.toMatch(/AGE-SECRET-KEY/);
+  expect(golden).not.toContain("static-seal.key");
+  expect(golden).not.toContain("seal-host");
+  expect(golden).not.toContain("/openbao/seal");
+  const keys = [...golden.matchAll(/^\s*-?\s*"?([A-Za-z0-9_./-]+)"?:/gm)].map(
+    (match) => match[1]!,
+  );
+  expect(keys.filter((key) => /identity|seal/i.test(key))).toEqual([]);
 });
