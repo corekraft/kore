@@ -5,7 +5,7 @@ date: 2026-12-29
 last-verified: 2026-12-29
 ---
 
-# ADR 0471: The egress gateway adds the grant Bearer header over plain HTTP to the grant host of one sandbox
+# ADR 0481: The egress gateway adds the grant Bearer header over plain HTTP to the grant host of one sandbox
 
 Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
 
