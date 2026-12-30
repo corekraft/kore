@@ -29,10 +29,40 @@ function depsWith(overrides: Partial<ChainDeps> = {}): ChainDeps {
       result: "applied",
       message: "secrets",
     })),
+    writeMadeUp: vi.fn(async () => ({
+      result: "written",
+      message: "made-up written",
+    })),
     restart: vi.fn(async () => ({ result: "restarted", message: "back" })),
     ...overrides,
   };
 }
+
+describe("ChainActions: the made-up write", () => {
+  test("runs the made-up write and gives its result, and does not close or restart", async () => {
+    const deps = depsWith();
+
+    const result = await new ChainActions(deps).run("write-made-up-values");
+
+    expect(deps.writeMadeUp).toHaveBeenCalledTimes(1);
+    expect(deps.close).not.toHaveBeenCalled();
+    expect(deps.restart).not.toHaveBeenCalled();
+    expect(result).toEqual({ result: "written", message: "made-up written" });
+  });
+
+  test("gives a refused write as its result, with the path in the message", async () => {
+    const refused: StepResult = {
+      result: "refused",
+      message:
+        "kore-workers/globex/made-up-payments: refused: status 400. The role may only create a value.",
+    };
+    const deps = depsWith({ writeMadeUp: vi.fn(async () => refused) });
+
+    const result = await new ChainActions(deps).run("write-made-up-values");
+
+    expect(result).toBe(refused);
+  });
+});
 
 describe("ChainActions: the first login and the open", () => {
   test("installs and logs in, then opens, and gives the result of the open", async () => {

@@ -39,6 +39,7 @@ function passingDeps(overrides: Partial<ChainDeps> = {}): ChainDeps {
     applyCredential: async () => ok("applied"),
     applyMadeUp: async () => ok("applied"),
     applySecretsApi: async () => ok("applied"),
+    writeMadeUp: async () => ok("written"),
     restart: async () => ok("restarted"),
     ...overrides,
   };
@@ -70,7 +71,7 @@ describe("parseChainArgs", () => {
 });
 
 describe("runChainCommand without --apply", () => {
-  test("prints the eight steps, says nothing is changed, and loads nothing from the cluster", async () => {
+  test("prints the nine steps, says nothing is changed, and loads nothing from the cluster", async () => {
     const deps = commandDeps();
 
     const code = await runChainCommand([], deps);
@@ -82,7 +83,7 @@ describe("runChainCommand without --apply", () => {
       ),
     );
     expect(deps.print).toHaveBeenCalledWith(
-      "step 8 close-again: close, expected result not proved",
+      "step 9 close-again: close, expected result not proved",
     );
     expect(deps.print).toHaveBeenLastCalledWith(
       "Nothing is changed. Run again with --apply to run the steps.",
@@ -144,7 +145,7 @@ describe("runChainCommand with --apply: the run", () => {
     const code = await runChainCommand(["--apply"], deps);
 
     expect(code).toBe(0);
-    expect(record.keys.size).toBe(8);
+    expect(record.keys.size).toBe(9);
   });
 
   test("exits 1, prints the step to start again at, and keeps the steps that passed", async () => {
@@ -180,5 +181,30 @@ describe("runChainCommand with --apply: the run", () => {
 
     expect(code).toBe(1);
     expect(deps.error).toHaveBeenCalledWith("no environment named local");
+  });
+});
+
+describe("runChainCommand with --apply: a refused made-up value", () => {
+  test("stops at the made-up write, exits 1, and prints the path that OpenBao refused", async () => {
+    const record = memoryRecord();
+    const refused: StepResult = {
+      result: "refused",
+      message:
+        "kore-workers/globex/made-up-payments: refused: status 400. The role may only create a value, so a path that already holds one is not written again.",
+    };
+    const deps = commandDeps({
+      openRecord: vi.fn(async () => record),
+      buildDeps: vi.fn(() => passingDeps({ writeMadeUp: async () => refused })),
+    });
+
+    const code = await runChainCommand(["--apply"], deps);
+
+    expect(code).toBe(1);
+    expect(deps.print).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "step 6 write-made-up-values stopped: the expected result is written, and the step gave refused. kore-workers/globex/made-up-payments: refused: status 400.",
+      ),
+    );
+    expect(record.keys.size).toBe(5);
   });
 });

@@ -1,12 +1,14 @@
 import { afterAll, expect, test } from "vitest";
 import {
   ChainActions,
+  ProofCalls,
   applyCredentialStack,
   applyMadeUpRole,
   applySecretsApi,
   applyVault,
   chainLogin,
   chainSteps,
+  writeMadeUpStep,
   type ChainDeps,
 } from "../../src/platform/index.js";
 import { loginNamesOf } from "../../src/security/index.js";
@@ -42,6 +44,14 @@ const deps: ChainDeps = {
   applyCredential: () => applyCredentialStack(stackDeps()),
   applyMadeUp: () => applyMadeUpRole(stackDeps()),
   applySecretsApi: () => applySecretsApi(stackDeps(), repository),
+  writeMadeUp: () =>
+    writeMadeUpStep({
+      calls: new ProofCalls(runner),
+      withAddress: (use) => use(cluster.address),
+      print: (line) => {
+        process.stdout.write(`${line}\n`);
+      },
+    }),
   restart: restartStore,
 };
 const actions = new ChainActions(deps);

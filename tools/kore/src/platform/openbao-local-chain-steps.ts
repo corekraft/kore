@@ -5,6 +5,7 @@ export type ChainAction =
   | "prepare-close"
   | "close"
   | "open-apply-stacks"
+  | "write-made-up-values"
   | "restart";
 
 export interface ChainStep {
@@ -52,18 +53,24 @@ export const chainSteps: readonly ChainStep[] = [
   },
   {
     number: 6,
+    name: "write-made-up-values",
+    action: "write-made-up-values",
+    expect: "written",
+  },
+  {
+    number: 7,
     name: "restart-openbao",
     action: "restart",
     expect: "restarted",
   },
   {
-    number: 7,
+    number: 8,
     name: "close-with-names-made",
     action: "close",
     expect: "removed",
   },
   {
-    number: 8,
+    number: 9,
     name: "close-again",
     action: "close",
     expect: "not proved",

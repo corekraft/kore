@@ -117,5 +117,9 @@ export {
   applyVault,
 } from "./openbao-local-chain-stacks.js";
 export { chainSteps, type ChainStep } from "./openbao-local-chain-steps.js";
+export {
+  writeMadeUpStep,
+  type MadeUpStepDeps,
+} from "./openbao-local-chain-made-up.js";
 export { nodeFiles, runLocalLoginProof } from "./openbao-local-login-live.js";
 export { ProofCalls } from "./openbao-local-login-calls.js";

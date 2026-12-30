@@ -5,6 +5,10 @@ import { nodeFiles, runLocalLoginProof } from "./openbao-local-login-live.js";
 import { restartOpenBao } from "./openbao-local-login-restart.js";
 import { chainLogin } from "./openbao-local-chain-login.js";
 import {
+  forwardedAddress,
+  writeMadeUpStep,
+} from "./openbao-local-chain-made-up.js";
+import {
   applyCredentialStack,
   applyMadeUpRole,
   applySecretsApi,
@@ -59,6 +63,12 @@ export function realChainDeps(options: WireOptions): ChainDeps {
     applyVault: (expectedName) => applyVault(stackDeps(), expectedName),
     applyCredential: () => applyCredentialStack(stackDeps()),
     applyMadeUp: () => applyMadeUpRole(stackDeps()),
+    writeMadeUp: () =>
+      writeMadeUpStep({
+        calls,
+        withAddress: forwardedAddress(options.runner),
+        print: options.print,
+      }),
     applySecretsApi: () => applySecretsApi(stackDeps(), options.repository),
     restart: async () => ({
       result: "restarted",

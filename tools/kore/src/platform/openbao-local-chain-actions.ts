@@ -15,6 +15,7 @@ export interface ChainDeps {
   applyCredential: () => Promise<StepResult>;
   applyMadeUp: () => Promise<StepResult>;
   applySecretsApi: () => Promise<StepResult>;
+  writeMadeUp: () => Promise<StepResult>;
   restart: () => Promise<StepResult>;
 }
 
@@ -40,6 +41,8 @@ export class ChainActions {
         return this.deps.close();
       case "open-apply-stacks":
         return this.openThenApplyStacks();
+      case "write-made-up-values":
+        return this.deps.writeMadeUp();
       case "restart":
         return this.deps.restart();
       default:
