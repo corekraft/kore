@@ -8,7 +8,6 @@ import {
   sandboxGrantsHelmArgs,
 } from "../../src/platform/index.js";
 import {
-  cleartextChain,
   envoy,
   hostList,
   renderText,
@@ -16,6 +15,7 @@ import {
 } from "./agent-substrate-egress-support.js";
 import {
   admits,
+  cleartextChain,
   cleartextDomains,
   component,
   dnsCaches,
@@ -33,7 +33,7 @@ interface SocketAddress {
 }
 
 interface GrantRoute {
-  cluster?: string;
+  route: { cluster?: string };
   typed_per_filter_config?: Record<
     string,
     { "@type": string; disabled?: boolean }
@@ -68,10 +68,10 @@ async function grantRoutes(values: string[]): Promise<GrantRoute[]> {
   const chain = await cleartextChain(values);
   const typed = chain!.filters[0]!.typed_config as unknown as {
     route_config: {
-      virtual_hosts: { routes: { route: GrantRoute }[] }[];
+      virtual_hosts: { routes: GrantRoute[] }[];
     };
   };
-  return typed.route_config.virtual_hosts.map(({ routes }) => routes[0]!.route);
+  return typed.route_config.virtual_hosts.map(({ routes }) => routes[0]!);
 }
 
 test("renders the gateway byte for byte as before with agent-runtime-grants off and an empty grant list", async () => {
@@ -176,7 +176,7 @@ test("routes the grant host to its fixed address with the name lookup off on tha
   const values = grantsOn([grant!]);
   const [route] = await grantRoutes(values);
 
-  expect(route!.cluster).toBe(grantCluster);
+  expect(route!.route.cluster).toBe(grantCluster);
   expect(
     route!.typed_per_filter_config?.["envoy.filters.http.dynamic_forward_proxy"]
       ?.disabled,
@@ -325,6 +325,54 @@ test("platform up passes the grant host, Service port, pod port and fixed addres
   );
   expect(off.sandboxGrants).toBeUndefined();
   expect(sandboxGrantsHelmArgs(off, component)).toEqual([
+    "--set-json",
+    "egress.grants=[]",
+  ]);
+});
+
+test.each(["127.0.0.1", "169.254.169.254"])(
+  "ends the render with an error for the loopback or link-local address %s of a grant",
+  async (address) => {
+    const [grant] = await listedGrants();
+
+    await expect(
+      renderText(grantsOn([{ ...grant!, address }])),
+    ).rejects.toThrow(
+      `egress.grants holds address "${address}", which is a loopback or link-local address`,
+    );
+  },
+);
+
+test.each([
+  ["a wildcard host", "*.kore-credential-provider.svc"],
+  ["an IP address as host", "10.96.0.60"],
+])("ends the render with an error for %s in a grant", async (_, host) => {
+  const [grant] = await listedGrants();
+
+  await expect(renderText(grantsOn([{ ...grant!, host }]))).rejects.toThrow(
+    `egress.grants holds host "${host}"`,
+  );
+});
+
+test("refuses to load agent-runtime-grants on in prod, because the flag manifest marks it not applicable there", async () => {
+  await expect(
+    loadRepository("prod", root, {
+      features: {
+        "agent-runtime-grants": true,
+        "agent-runtime-service": false,
+      },
+    }),
+  ).rejects.toThrow(
+    "flag agent-runtime-grants is on in the prod overlay but infra/catalog/flags.yaml marks it not applicable to prod",
+  );
+});
+
+test("gives prod an empty grant list, as before, while agent-runtime-grants is off", async () => {
+  const repository = await loadRepository("prod", root, {
+    features: { "agent-runtime-grants": false, "agent-runtime-service": false },
+  });
+
+  expect(sandboxGrantsHelmArgs(repository, component)).toEqual([
     "--set-json",
     "egress.grants=[]",
   ]);
