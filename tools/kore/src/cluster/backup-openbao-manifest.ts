@@ -22,6 +22,7 @@ export interface OpenBaoSnapshotManifest extends Omit<
   recipients: string[];
   dump: { tool: "bao"; version: string };
   sealKeyId: string;
+  snapshotJob?: string;
 }
 
 export interface OpenBaoSnapshotManifestInput {
@@ -35,6 +36,7 @@ export interface OpenBaoSnapshotManifestInput {
   recipients: readonly string[];
   dumpVersion: string;
   sealKeyId: string;
+  snapshotJob?: string;
 }
 
 function hasEnvelopeShape(manifest: Partial<OpenBaoSnapshotManifest>): boolean {
@@ -74,6 +76,13 @@ function hasSealShape(manifest: Partial<OpenBaoSnapshotManifest>): boolean {
   );
 }
 
+function hasJobShape(manifest: Partial<OpenBaoSnapshotManifest>): boolean {
+  return (
+    manifest.snapshotJob === undefined ||
+    typeof manifest.snapshotJob === "string"
+  );
+}
+
 function hasSnapshotShape(value: unknown): value is OpenBaoSnapshotManifest {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -82,7 +91,8 @@ function hasSnapshotShape(value: unknown): value is OpenBaoSnapshotManifest {
   return (
     hasEnvelopeShape(manifest) &&
     hasContentsShape(manifest) &&
-    hasSealShape(manifest)
+    hasSealShape(manifest) &&
+    hasJobShape(manifest)
   );
 }
 
@@ -148,5 +158,8 @@ export function buildOpenBaoSnapshotManifest(
     recipients: [...input.recipients],
     dump: { tool: "bao", version: input.dumpVersion },
     sealKeyId: input.sealKeyId,
+    ...(input.snapshotJob === undefined
+      ? {}
+      : { snapshotJob: input.snapshotJob }),
   };
 }

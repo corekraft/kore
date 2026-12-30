@@ -42,10 +42,21 @@ beforeEach(() => {
   });
 });
 
+const SNAPSHOT_CRON_JOB = "kore-backup-openbao-snapshot";
+const SNAPSHOT_JOB = `${SNAPSHOT_CRON_JOB}-29000000`;
+const SNAPSHOT_NAMES = {
+  KORE_SNAPSHOT_JOB: SNAPSHOT_JOB,
+  KORE_SNAPSHOT_CRONJOB: SNAPSHOT_CRON_JOB,
+};
+
 test("the snapshot job runs with the names, seal key id and recipients it is given, and the kind of the configured target", async () => {
   await runOpenBaoSnapshotFromFlags(
     {
-      env: { KORE_OPENBAO_ADDR: ADDRESS, KORE_OPENBAO_TOKEN_PATH: TOKEN_PATH },
+      env: {
+        KORE_OPENBAO_ADDR: ADDRESS,
+        KORE_OPENBAO_TOKEN_PATH: TOKEN_PATH,
+        ...SNAPSHOT_NAMES,
+      },
       runner: fakeRunner().runner,
       now: NOW,
     },
@@ -60,7 +71,49 @@ test("the snapshot job runs with the names, seal key id and recipients it is giv
     recipients: RECIPIENTS,
     sealKeyId: "kore-vps-static-seal-1",
     now: NOW,
+    cronJob: SNAPSHOT_CRON_JOB,
+    snapshotJob: SNAPSHOT_JOB,
   });
+});
+
+test("a run with no snapshot Job name refuses before anything is read, and names the downward API field the chart mounts", async () => {
+  await expect(
+    runOpenBaoSnapshotFromFlags(
+      {
+        env: {
+          KORE_OPENBAO_ADDR: ADDRESS,
+          KORE_OPENBAO_TOKEN_PATH: TOKEN_PATH,
+          KORE_SNAPSHOT_CRONJOB: SNAPSHOT_CRON_JOB,
+        },
+        runner: fakeRunner().runner,
+        now: NOW,
+      },
+      FLAGS,
+    ),
+  ).rejects.toThrow(
+    "KORE_SNAPSHOT_JOB is not set: the chart reads the Job name of the pod through the downward API as metadata.labels['batch.kubernetes.io/job-name'] and hands it in under this name, so mount that field there, then run the snapshot again; nothing was read",
+  );
+  expect(runOpenBaoSnapshot).not.toHaveBeenCalled();
+});
+
+test("a run with no snapshot CronJob name refuses before anything is read, and names the variable the chart hands in", async () => {
+  await expect(
+    runOpenBaoSnapshotFromFlags(
+      {
+        env: {
+          KORE_OPENBAO_ADDR: ADDRESS,
+          KORE_OPENBAO_TOKEN_PATH: TOKEN_PATH,
+          KORE_SNAPSHOT_JOB: SNAPSHOT_JOB,
+        },
+        runner: fakeRunner().runner,
+        now: NOW,
+      },
+      FLAGS,
+    ),
+  ).rejects.toThrow(
+    "KORE_SNAPSHOT_CRONJOB is not set: the chart hands in the name of the snapshot CronJob under this name, so the job can check that its Job belongs to that CronJob; nothing was read",
+  );
+  expect(runOpenBaoSnapshot).not.toHaveBeenCalled();
 });
 
 test("a run with no token path refuses before anything is read, and names the projected token it needs instead of the default token", async () => {
@@ -157,6 +210,7 @@ test("an https address reads OpenBao through the transport that the TLS module g
         KORE_OPENBAO_ADDR: HTTPS_ADDRESS,
         KORE_OPENBAO_TOKEN_PATH: TOKEN_PATH,
         KORE_OPENBAO_CA_FILE: CA_FILE,
+        ...SNAPSHOT_NAMES,
       },
       runner: fakeRunner().runner,
       now: NOW,

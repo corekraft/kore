@@ -103,6 +103,17 @@ test("the snapshot job has the daily job's deadline, forbids its own concurrent 
   );
 });
 
+test("the snapshot job's container reads its own Job name through the downward API, and is handed its CronJob's name", async () => {
+  const env = (await snapshotJob()).containers![0]!.env;
+  expect(env).toContainEqual({
+    name: "KORE_SNAPSHOT_JOB",
+    valueFrom: {
+      fieldRef: { fieldPath: "metadata.labels['batch.kubernetes.io/job-name']" },
+    },
+  });
+  expect(env).toContainEqual({ name: "KORE_SNAPSHOT_CRONJOB", value: jobName });
+});
+
 function scheduleOf(cronJobs: Document[], name: string): unknown {
   return cronJobs.find((document) => document.metadata.name === name)?.spec
     ?.schedule;
