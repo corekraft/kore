@@ -883,68 +883,68 @@
           }
       },
       {
-        "image": "ghcr.io/corekraft/agent-runtime/service:0.1.0_8ea2e3668f50@sha256:12cbdee005305722800dc6613234ff75f11f0460536e3453d0fec6e2b336bad9",
+        "image": "ghcr.io/corekraft/agent-runtime/service:0.1.0_f45ba4277f87@sha256:ca1a40d853635f3e8cf24561c0e66b199971f9ecb977fd84bb6e1ef21d37e9b4",
         "name": "agent-runtime-service",
         "component": "kore-agent-runtime",
         "next":
           {
-            "image": "ghcr.io/corekraft/agent-runtime/service:0.1.0_f45ba4277f87@sha256:ca1a40d853635f3e8cf24561c0e66b199971f9ecb977fd84bb6e1ef21d37e9b4",
+            "image": "ghcr.io/corekraft/agent-runtime/service:0.1.0_8ea2e3668f50@sha256:12cbdee005305722800dc6613234ff75f11f0460536e3453d0fec6e2b336bad9",
             "evidence":
               {
                 "method": "cosign-keyless",
-                "source": "The image is built by the agent-runtime-images workflow in run 52064516233 on main at f45ba4277f8768073a4a0bec6562784307ce20a0, which calls app-images.yml at 94f8283ddb8769ee027a1c56ae20532fae62dd07. crane digest of ghcr.io/corekraft/agent-runtime/service:0.1.0_f45ba4277f87 resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
-                "checked": "2026-12-27",
+                "source": "The image is built in run 52587673211 of the agent-runtime-images workflow on main at 8ea2e3668f509005153d6b97cb43471de25631eb, which calls app-images.yml at 808fdaeb29f14b7be94277515a847cb2681371bc. cosign verify with the certificate identity and issuer below passes. The mirror job of the release that carries this entry copies it.",
+                "checked": "2026-12-29",
                 "provenance":
                   {
                     "signed": true,
                     "issuer": "https://token.actions.githubusercontent.com",
-                    "identity": "https://github.com/corekraft/kore/.github/workflows/app-images.yml@94f8283ddb8769ee027a1c56ae20532fae62dd07"
+                    "identity": "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc"
                   }
               }
           },
         "evidence":
           {
             "method": "cosign-keyless",
-            "source": "The image is built in run 52587673211 of the agent-runtime-images workflow on main at 8ea2e3668f509005153d6b97cb43471de25631eb, which calls app-images.yml at 808fdaeb29f14b7be94277515a847cb2681371bc. cosign verify with the certificate identity and issuer below passes. The mirror job of the release that carries this entry copies it.",
-            "checked": "2026-12-29",
+            "source": "The image is built by the agent-runtime-images workflow in run 52064516233 on main at f45ba4277f8768073a4a0bec6562784307ce20a0, which calls app-images.yml at 94f8283ddb8769ee027a1c56ae20532fae62dd07. crane digest of ghcr.io/corekraft/agent-runtime/service:0.1.0_f45ba4277f87 resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
+            "checked": "2026-12-27",
             "provenance":
               {
                 "signed": true,
                 "issuer": "https://token.actions.githubusercontent.com",
-                "identity": "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc"
+                "identity": "https://github.com/corekraft/kore/.github/workflows/app-images.yml@94f8283ddb8769ee027a1c56ae20532fae62dd07"
               }
           }
       },
       {
-        "image": "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_8ea2e3668f50@sha256:fa03770ac1c9f75f9d79ec0d9d17ddde86c6225ffcc1941a5ba533f1e337dc8a",
+        "image": "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_da171cff116f@sha256:53469a1f406000a9547d56328e35fffddd00db4af524923b16de831a7b061252",
         "name": "agent-runtime-agent-sandbox",
         "component": "kore-agent-substrate",
         "next":
           {
-            "image": "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_da171cff116f@sha256:53469a1f406000a9547d56328e35fffddd00db4af524923b16de831a7b061252",
+            "image": "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_8ea2e3668f50@sha256:fa03770ac1c9f75f9d79ec0d9d17ddde86c6225ffcc1941a5ba533f1e337dc8a",
             "evidence":
               {
                 "method": "cosign-keyless",
-                "source": "The image is built by the agent-runtime-images workflow in run 52053143587 on main at da171cff116f60400c172856e52f11f1113e1702, which calls app-images.yml at 94f8283ddb8769ee027a1c56ae20532fae62dd07. crane digest of ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_da171cff116f resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
-                "checked": "2026-12-27",
+                "source": "The image is built in run 52587673211 of the agent-runtime-images workflow on main at 8ea2e3668f509005153d6b97cb43471de25631eb, which calls app-images.yml at 808fdaeb29f14b7be94277515a847cb2681371bc. cosign verify with the certificate identity and issuer below passes. The mirror job of the release that carries this entry copies it.",
+                "checked": "2026-12-29",
                 "provenance":
                   {
                     "signed": true,
                     "issuer": "https://token.actions.githubusercontent.com",
-                    "identity": "https://github.com/corekraft/kore/.github/workflows/app-images.yml@94f8283ddb8769ee027a1c56ae20532fae62dd07"
+                    "identity": "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc"
                   }
               }
           },
         "evidence":
           {
             "method": "cosign-keyless",
-            "source": "The image is built in run 52587673211 of the agent-runtime-images workflow on main at 8ea2e3668f509005153d6b97cb43471de25631eb, which calls app-images.yml at 808fdaeb29f14b7be94277515a847cb2681371bc. cosign verify with the certificate identity and issuer below passes. The mirror job of the release that carries this entry copies it.",
-            "checked": "2026-12-29",
+            "source": "The image is built by the agent-runtime-images workflow in run 52053143587 on main at da171cff116f60400c172856e52f11f1113e1702, which calls app-images.yml at 94f8283ddb8769ee027a1c56ae20532fae62dd07. crane digest of ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_da171cff116f resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
+            "checked": "2026-12-27",
             "provenance":
               {
                 "signed": true,
                 "issuer": "https://token.actions.githubusercontent.com",
-                "identity": "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc"
+                "identity": "https://github.com/corekraft/kore/.github/workflows/app-images.yml@94f8283ddb8769ee027a1c56ae20532fae62dd07"
               }
           }
       }

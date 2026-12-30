@@ -3,7 +3,7 @@ githubEgress:
   read: "2026-12-26"
   ranges: ["140.82.112.0/20"]
 service:
-  image: ghcr.io/corekraft/kore/mirror/agent-runtime-service@sha256:12cbdee005305722800dc6613234ff75f11f0460536e3453d0fec6e2b336bad9
+  image: ghcr.io/corekraft/kore/mirror/agent-runtime-service@sha256:ca1a40d853635f3e8cf24561c0e66b199971f9ecb977fd84bb6e1ef21d37e9b4
 startupProbe:
   periodSeconds: 5
   failureThreshold: 36
