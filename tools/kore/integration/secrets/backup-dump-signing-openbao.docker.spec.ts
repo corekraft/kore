@@ -44,7 +44,7 @@ async function createKey(
     headers: { "X-Vault-Token": rootToken, "Content-Type": "application/json" },
     body: JSON.stringify({ type }),
   });
-  if (answer.status !== 204) {
+  if (answer.status !== 200 && answer.status !== 204) {
     throw new Error(
       `The scratch OpenBao refused to create the transit key ${name} of type ${type}, with status ${answer.status}. Read its logs, then retry.`,
     );
@@ -142,7 +142,7 @@ function transportFor(address: string): typeof fetch {
 describe.runIf(process.env["KORE_CHECK_BACKUP_SIGNING_OPENBAO"] === "1")(
   "the backup dump signer against a scratch OpenBao of the pinned image",
   () => {
-    let bao: ScratchBao;
+    let bao: ScratchBao | undefined;
 
     beforeAll(async () => {
       bao = await startBao();
@@ -150,7 +150,10 @@ describe.runIf(process.env["KORE_CHECK_BACKUP_SIGNING_OPENBAO"] === "1")(
         await mountTransit(bao.address);
         await createKey(bao.address, KEY, "ecdsa-p256");
       } catch (error) {
-        throw await stopAfterFailure(bao.id, error);
+        const id = bao.id;
+        const failure = await stopAfterFailure(id, error);
+        bao = undefined;
+        throw failure;
       }
     }, 180_000);
 
@@ -161,13 +164,14 @@ describe.runIf(process.env["KORE_CHECK_BACKUP_SIGNING_OPENBAO"] === "1")(
     });
 
     test("the real store signs the manifest digest with the EC P-256 key and the restore verifier accepts it", async () => {
+      const active = bao!;
       const signer = openbaoDumpSigner(
-        bao.address,
+        active.address,
         async () => JWT,
-        transportFor(bao.address),
+        transportFor(active.address),
       );
       const signature = await signer(MANIFEST);
-      const { version, publicKey } = await readPublicKey(bao.address, KEY);
+      const { version, publicKey } = await readPublicKey(active.address, KEY);
       expect(signature.keyName).toBe(KEY);
       expect(signature.keyVersion).toBe(version);
       expect(signature.manifestSha256).toBe(sha256(MANIFEST));
@@ -188,9 +192,10 @@ describe.runIf(process.env["KORE_CHECK_BACKUP_SIGNING_OPENBAO"] === "1")(
     });
 
     test("an RSA key on the same mount is refused as not an EC P-256 key", async () => {
-      await createKey(bao.address, RSA_KEY, "rsa-2048");
-      const { version, publicKey } = await readPublicKey(bao.address, RSA_KEY);
-      const signed = await signDigest(bao.address, RSA_KEY, MANIFEST);
+      const active = bao!;
+      await createKey(active.address, RSA_KEY, "rsa-2048");
+      const { version, publicKey } = await readPublicKey(active.address, RSA_KEY);
+      const signed = await signDigest(active.address, RSA_KEY, MANIFEST);
       const keys: SigningKeyList = {
         vps: [{ name: RSA_KEY, version, publicKey }],
       };
