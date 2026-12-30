@@ -5,6 +5,13 @@ import dev.kore.agentruntime.credentials.ClaudeCredentialForms
 object TranscriptFilter {
     private const val SECRET_WORD = "(?:password|passwd|passphrase|secret|token|key|apikey|credential)"
 
+    internal val formStarts: List<String> = listOf(
+        "eyj", "bearer", "basic", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_",
+        "akia", "asia", "aiza", "xox", "sk_live", "sk_test", "-----begin", "age-secret-key-1",
+        "cookie", "://", "password", "passwd", "passphrase", "secret", "token", "key", "credential",
+        "sk-ant", "claudeaioauth", "accesstoken", "refreshtoken",
+    )
+
     private val beforeQuoted: List<Regex> = listOf(
         """(eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})""",
         """(?i)bearer\s+([A-Za-z0-9._~+/=-]{8,})""",

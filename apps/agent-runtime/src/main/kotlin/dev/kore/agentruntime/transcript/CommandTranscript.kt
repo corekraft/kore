@@ -11,6 +11,10 @@ const val HELD_TAIL_BYTES: Int = 8 * 1024
 
 const val OPEN_FORM_BYTES: Int = 64 * 1024
 
+private const val OPENER_BYTES: Int = 256
+
+private const val CARRY_BYTES: Int = 1024
+
 private val NOTICE_BYTES: ByteArray = TRUNCATION_NOTICE.toByteArray(Charsets.UTF_8)
 
 private val SEPARATOR: ByteArray = "\n".toByteArray(Charsets.UTF_8)
@@ -20,13 +24,6 @@ private const val CONTINUATION_MASK = 0xC0
 private const val CONTINUATION_BITS = 0x80
 
 private val STAR: Byte = '*'.code.toByte()
-
-private val FORM_STARTS: List<String> = listOf(
-    "eyj", "bearer", "basic", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_",
-    "akia", "asia", "aiza", "xox", "sk_live", "sk_test", "-----begin", "age-secret-key-1",
-    "cookie", "://", "password", "passwd", "passphrase", "secret", "token", "key", "credential",
-    "sk-ant", "claudeaioauth", "accesstoken", "refreshtoken",
-)
 
 fun interface TranscriptStore {
     fun write(sandbox: String, content: ByteArray)
@@ -41,6 +38,8 @@ private class HeldOutput {
     var base = 0L
     var raw = ByteArray(0)
     var emitted = 0L
+    private var opener: ByteArray? = null
+    private var carry = ByteArray(0)
 
     val end: Long get() = base + raw.size
 
@@ -48,17 +47,40 @@ private class HeldOutput {
         raw += bytes
     }
 
+    fun commitIfLong() {
+        if (opener != null) return
+        val at = openFormStart(asciiLower(raw)) ?: return
+        if (raw.size - at <= OPEN_FORM_BYTES) return
+        opener = raw.copyOfRange(at, minOf(at + OPENER_BYTES, raw.size))
+        carry = raw.copyOfRange(maxOf(at, raw.size - CARRY_BYTES), raw.size)
+    }
+
+    fun absorb(bytes: ByteArray): Pair<ByteArray, ByteArray> {
+        val head = opener ?: return ByteArray(0) to bytes
+        val context = head + carry + bytes
+        val masked = TranscriptFilter.mask(context)
+        val chunkStart = head.size + carry.size
+        if (masked.last() == STAR) {
+            carry = (carry + bytes).takeLast(CARRY_BYTES)
+            return masked.copyOfRange(chunkStart, masked.size) to ByteArray(0)
+        }
+        opener = null
+        carry = ByteArray(0)
+        val close = masked.indexOfLast { it == STAR } + 1
+        if (close <= chunkStart) return ByteArray(0) to bytes
+        return masked.copyOfRange(chunkStart, close) to bytes.copyOfRange(close - chunkStart, bytes.size)
+    }
+
     fun releasePoint(): Long {
+        if (opener != null) return end
         var point = maxOf(emitted, end - HELD_TAIL_BYTES)
         val text = asciiLower(raw)
         val from = (maxOf(emitted, point - OPEN_FORM_BYTES) - base).toInt()
         val to = (point - base).toInt()
-        for (form in FORM_STARTS) {
+        for (form in TranscriptFilter.formStarts) {
             val at = text.indexOf(form, from)
             if (at in from until to) point = minOf(point, base + at)
         }
-        val open = openFormStart(text)
-        if (open != null) point = maxOf(emitted, minOf(point, base + open))
         while (point > emitted && point < end && (raw[(point - base).toInt()].toInt() and CONTINUATION_MASK) == CONTINUATION_BITS) {
             point--
         }
@@ -74,12 +96,12 @@ private class HeldOutput {
     }
 
     private fun openFormStart(text: String): Int? {
-        val bytes = masked()
+        val bytes = TranscriptFilter.mask(raw)
         var run = bytes.size
         while (run > 0 && bytes[run - 1] == STAR) run--
         if (run == bytes.size) return null
-        val opener = FORM_STARTS.maxOf { text.lastIndexOf(it, run) }
-        return if (opener >= 0) opener else run
+        val start = TranscriptFilter.formStarts.maxOf { text.lastIndexOf(it, run) }
+        return if (start >= 0) start else run
     }
 
     private fun asciiLower(bytes: ByteArray): String = String(
@@ -143,12 +165,16 @@ class CommandTranscript(
     private fun hold(output: HeldOutput, text: String) {
         val bytes = text.toByteArray(Charsets.UTF_8)
         if (bytes.isEmpty()) return
-        output.append(bytes)
+        val (masked, rest) = output.absorb(bytes)
+        if (masked.isNotEmpty()) pending += FixedText(masked)
+        if (rest.isEmpty()) return
+        output.append(rest)
         pending += HeldPiece(output, output.end)
     }
 
     private fun release(forceAll: Boolean) {
         val outputs = listOf(stdout, stderr)
+        outputs.forEach { it.commitIfLong() }
         val points = outputs.associateWith { if (forceAll) it.end else it.releasePoint() }
         val masked = HashMap<HeldOutput, ByteArray>()
         while (!cut && pending.isNotEmpty()) {
@@ -180,9 +206,16 @@ class CommandTranscript(
             kept.write(bytes, from, to - from)
             return
         }
-        kept.write(bytes, from, room)
+        val stop = characterBoundary(bytes, from, from + room)
+        kept.write(bytes, from, stop - from)
         kept.write(NOTICE_BYTES)
         cut = true
+    }
+
+    private fun characterBoundary(bytes: ByteArray, from: Int, at: Int): Int {
+        var end = at
+        while (end > from && (bytes[end].toInt() and CONTINUATION_MASK) == CONTINUATION_BITS) end--
+        return end
     }
 
     private fun persist() {
