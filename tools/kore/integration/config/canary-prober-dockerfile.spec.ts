@@ -21,7 +21,15 @@ test("the runtime stage is the nonroot distroless Node image pinned by digest, t
   const final = (await stages()).at(-1) ?? "";
   assert.match(
     final,
-    /^FROM gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:1d736cf8b5716c07a245301f92717143215d248fd55771ee1936ef4b3302e531$/m,
+    /^FROM gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661$/m,
+  );
+});
+
+test("the program builder is the Node 26.15.1 Trixie image pinned by digest", async () => {
+  const text = await dockerfile();
+  assert.match(
+    text,
+    /^FROM node:26\.15\.1-trixie@sha256:92161bd46fb90ae229ff170d73c37f231bb152f52d2264b72b8ac5d00c760f21 AS program$/m,
   );
 });
 
@@ -136,6 +144,32 @@ test("the context ignores everything but the program's build inputs", async () =
   assert.match(ignore, /^!tsconfig\.json$/m);
   assert.match(ignore, /^!src\/\*\*$/m);
   assert.match(ignore, /^!integration\/\*\*$/m);
+});
+
+test("the image context leaves out spec files after the includes", async () => {
+  const root = await findRoot();
+  const ignore = await readFile(
+    join(root, "images/canary-prober/Dockerfile.dockerignore"),
+    "utf8",
+  );
+  const lines = ignore.split("\n");
+  const exclusion = lines.indexOf("**/*.spec.ts");
+  assert.ok(exclusion >= 0, "the context names the spec pattern");
+  assert.ok(
+    exclusion > lines.lastIndexOf("!src/**") &&
+      exclusion > lines.lastIndexOf("!integration/**"),
+    "the spec exclusion comes after the includes",
+  );
+});
+
+test("the lane specs stay in the source tree", async () => {
+  const root = await findRoot();
+  await stat(
+    join(root, "tools/kore/src/testing/signin-test-user-lane-check.spec.ts"),
+  );
+  await stat(
+    join(root, "tools/kore/src/testing/signin-test-user-lane-contract.spec.ts"),
+  );
 });
 
 test("the runtime base the Dockerfile pins is recorded in the version catalog at the same digest", async () => {

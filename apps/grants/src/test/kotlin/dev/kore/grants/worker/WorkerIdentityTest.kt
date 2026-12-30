@@ -503,8 +503,9 @@ class WorkerIdentityTest {
             .withPropertyValues(
                 "grants.worker-identity.enabled=true",
                 "grants.worker-identity.issuing-clients=agent-7",
-                "grants.worker-identity.caller-tokens.issuer=$REALM_ISSUER",
-                "grants.worker-identity.caller-tokens.jwk-set-uri=$REALM_KEYS",
+                "grants.caller-check.enabled=true",
+                "grants.caller-tokens.issuer=$REALM_ISSUER",
+                "grants.caller-tokens.jwk-set-uri=$REALM_KEYS",
             )
             .run { context ->
                 assertNull(context.startupFailure, "grants did not start with grants.worker-identity.enabled=true")
@@ -520,14 +521,15 @@ class WorkerIdentityTest {
             .withBean(DataSource::class.java, { TestDatabase.dataSource() })
             .withPropertyValues(
                 "grants.worker-identity.enabled=true",
-                "grants.worker-identity.caller-tokens.jwk-set-uri=$REALM_KEYS",
+                "grants.caller-check.enabled=true",
+                "grants.caller-tokens.jwk-set-uri=$REALM_KEYS",
             )
             .run { context ->
                 val failure = checkNotNull(context.startupFailure) { "grants started with no caller-token issuer" }
                 val messages = generateSequence<Throwable>(failure) { it.cause }
                     .mapNotNull { it.message }
                     .joinToString("\n")
-                assertTrue(messages.contains("grants.worker-identity.caller-tokens.issuer"), messages)
+                assertTrue(messages.contains("grants.caller-tokens.issuer"), messages)
             }
     }
 

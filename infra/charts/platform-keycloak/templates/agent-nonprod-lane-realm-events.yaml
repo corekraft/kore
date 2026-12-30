@@ -1,0 +1,20 @@
+{{- if index (.Values.features | default dict) "agent-nonprod-lane-client" }}
+apiVersion: realm.keycloak.m.crossplane.io/v1alpha1
+kind: RealmEvents
+metadata:
+  name: agent-nonprod-lane-realm-events
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    eventsEnabled: true
+    eventsExpiration: 1209600
+    enabledEventTypes: ["CLIENT_LOGIN", "CLIENT_LOGIN_ERROR"]
+    eventsListeners: ["jboss-logging"]
+{{- end }}

@@ -13,6 +13,7 @@ import {
   localAppSubjects,
   localEnvironment,
 } from "./app-signers.js";
+import { localAppAdmissionErrors } from "./local-app-admission.js";
 import { platformSubjectError } from "./platform-subject.js";
 import { registryPlan } from "./registry-address.js";
 import type { Repository } from "./types.js";
@@ -195,6 +196,7 @@ export function imageTrustErrors(repository: Repository): string[] {
     ...trustValueErrors(repository),
     ...templateTrustErrors(repository),
     ...appSignerErrors(repository),
+    ...localAppAdmissionErrors(repository),
     ...applicationImageErrors(repository),
     ...goldenPathAppImagesErrors(repository),
   ];

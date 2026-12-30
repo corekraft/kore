@@ -1,14 +1,22 @@
 package dev.kore.lanes.claims
 
+import com.fasterxml.jackson.annotation.JsonIgnore
+import com.fasterxml.jackson.annotation.JsonValue
 import java.time.Instant
 
-enum class Role(val wire: String) {
+enum class Role(
+    @get:JsonValue
+    val wire: String,
+) {
     WORKER("worker"),
     ENVOY("envoy"),
     LANE_LEAD("lane-lead"),
 }
 
-enum class EndReason(val wire: String) {
+enum class EndReason(
+    @get:JsonValue
+    val wire: String,
+) {
     MERGED("merged"),
     GIVEN_BACK("given-back"),
     SANDBOX_GONE("sandbox-gone"),
@@ -16,6 +24,7 @@ enum class EndReason(val wire: String) {
 
 enum class ClaimRefusal(val code: String) {
     LEAF_ALREADY_CLAIMED("leaf-already-claimed"),
+    SANDBOX_HELD_BY_ANOTHER("sandbox-held-by-another"),
     CLAIM_NOT_FOUND("claim-not-found"),
     CLAIM_ALREADY_ENDED("claim-already-ended"),
 }
@@ -28,6 +37,7 @@ data class Claim(
     val startedAt: Instant,
     val endedAt: Instant?,
     val endReason: EndReason?,
+    @get:JsonIgnore val holder: String? = null,
 )
 
 sealed interface ClaimOutcome {

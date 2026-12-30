@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
@@ -21,9 +21,17 @@ test("the runtime stage is the distroless Node image pinned by digest, run as th
   const final = (await stages()).at(-1) ?? "";
   assert.match(
     final,
-    /^FROM gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}$/m,
+    /^FROM gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661$/m,
   );
   assert.match(final, /^USER 65532:65532$/m);
+});
+
+test("the program builder is the Node 26.15.1 Trixie image pinned by digest", async () => {
+  const text = await dockerfile();
+  assert.match(
+    text,
+    /^FROM node:26\.15\.1-trixie@sha256:92161bd46fb90ae229ff170d73c37f231bb152f52d2264b72b8ac5d00c760f21 AS program$/m,
+  );
 });
 
 test("the runtime stage adds no shell and no package manager, and runs nothing", async () => {
@@ -102,6 +110,32 @@ test("the image carries the program's PATH entries for pg_dump and age and links
   assert.match(
     final,
     /^LABEL org\.opencontainers\.image\.source="https:\/\/github\.com\/corekraft\/kore"$/m,
+  );
+});
+
+test("the image context leaves out spec files after the includes", async () => {
+  const root = await findRoot();
+  const ignore = await readFile(
+    join(root, "images/kore-backup/Dockerfile.dockerignore"),
+    "utf8",
+  );
+  const lines = ignore.split("\n");
+  const exclusion = lines.indexOf("**/*.spec.ts");
+  assert.ok(exclusion >= 0, "the context names the spec pattern");
+  assert.ok(
+    exclusion > lines.lastIndexOf("!src/**") &&
+      exclusion > lines.lastIndexOf("!integration/**"),
+    "the spec exclusion comes after the includes",
+  );
+});
+
+test("the lane specs stay in the source tree", async () => {
+  const root = await findRoot();
+  await stat(
+    join(root, "tools/kore/src/testing/signin-test-user-lane-check.spec.ts"),
+  );
+  await stat(
+    join(root, "tools/kore/src/testing/signin-test-user-lane-contract.spec.ts"),
   );
 });
 

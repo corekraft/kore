@@ -1,5 +1,6 @@
 package dev.kore.grants.worker
 
+import dev.kore.grants.caller.callerTokenValidator
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -75,29 +76,29 @@ class WorkerCallersTest {
 
     @Test
     fun `the validator accepts a token of the realm for the audience grants that has not expired`() {
-        assertFalse(workerTokenValidator(REALM_ISSUER).validate(token()).hasErrors())
+        assertFalse(callerTokenValidator(REALM_ISSUER).validate(token()).hasErrors())
     }
 
     @Test
     fun `the validator refuses a token whose audience is another service`() {
-        assertTrue(workerTokenValidator(REALM_ISSUER).validate(token(audience = listOf("agent-runtime"))).hasErrors())
+        assertTrue(callerTokenValidator(REALM_ISSUER).validate(token(audience = listOf("agent-runtime"))).hasErrors())
     }
 
     @Test
     fun `the validator refuses a token of another issuer`() {
         assertTrue(
-            workerTokenValidator(REALM_ISSUER).validate(token(issuer = "https://elsewhere.example/realms/other")).hasErrors(),
+            callerTokenValidator(REALM_ISSUER).validate(token(issuer = "https://elsewhere.example/realms/other")).hasErrors(),
         )
     }
 
     @Test
     fun `the validator refuses a token that has no expiry`() {
-        assertTrue(workerTokenValidator(REALM_ISSUER).validate(token(expiresAt = null)).hasErrors())
+        assertTrue(callerTokenValidator(REALM_ISSUER).validate(token(expiresAt = null)).hasErrors())
     }
 
     @Test
     fun `the validator refuses an expired token`() {
-        assertTrue(workerTokenValidator(REALM_ISSUER).validate(token(expiresAt = now.minusSeconds(300))).hasErrors())
+        assertTrue(callerTokenValidator(REALM_ISSUER).validate(token(expiresAt = now.minusSeconds(300))).hasErrors())
     }
 
     @Test

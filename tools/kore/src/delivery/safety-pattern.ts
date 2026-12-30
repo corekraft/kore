@@ -14,15 +14,21 @@ const IDENTITY_TRAILER = /^Identity-test:[ \t]*(\S+)[ \t]*$/im;
 const TEST_FILE = [
   /(^|\/)(tests?|__tests__)\//,
   /\.(spec|test)\.[cm]?[jt]sx?$/,
+  /(^|\/)test_[^/]+\.py$/,
 ];
 const TEST_OR_DOC = [...TEST_FILE, /\.md$/i, /^docs\//];
 const WORKFLOW_PATH = ".github/";
+
+export interface IdentityInput {
+  test: string | undefined;
+  correction?: { sha: string; ticket: string } | undefined;
+}
 
 export interface PatternInput {
   pattern: string | undefined;
   changedPaths: string[];
   newFlags: string[];
-  identity?: { test: string | undefined } | undefined;
+  identity?: IdentityInput | undefined;
   owner?: string | undefined;
 }
 
@@ -121,14 +127,22 @@ function noBehaviourChangeFailures(
       `${changed} ${owner} has no Identity-test trailer; add the trailer Identity-test: <path of a test file this change adds or changes>`,
     ];
   }
+  const names =
+    identity.correction === undefined
+      ? `the Identity-test trailer names ${identity.test}`
+      : `the identityTest entry for commit ${identity.correction.sha} (${identity.correction.ticket}) names ${identity.test}`;
+  const fix =
+    identity.correction === undefined
+      ? "name"
+      : "fix that entry in tools/kore/src/delivery/pattern-correction.ts to name";
   if (!TEST_FILE.some((pattern) => pattern.test(identity.test ?? ""))) {
     return [
-      `${changed} the Identity-test trailer names ${identity.test}, which is not a test file; name a spec or test file`,
+      `${changed} ${names}, which is not a test file; ${fix} a spec or test file`,
     ];
   }
   if (!changedPaths.includes(identity.test)) {
     return [
-      `${changed} the Identity-test trailer names ${identity.test}, which this change does not add or change; name a test file in the change`,
+      `${changed} ${names}, which this change does not add or change; ${fix} a test file in the change`,
     ];
   }
   return [];

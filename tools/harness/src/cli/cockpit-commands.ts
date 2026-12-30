@@ -27,6 +27,14 @@ import {
 const POST_OFF =
   "The post step is off. Set COCKPIT_PUBLISH=1 to post the snapshot, or run harness cockpit publish --dry-run to print it without posting.\n";
 
+function platformOf(commit: string | boolean | undefined, deps: CliDeps) {
+  return {
+    commit: typeof commit === "string" ? commit : undefined,
+    runner: deps.runner,
+    fs: deps.fs,
+  };
+}
+
 const publish: Command = {
   summary:
     "print, or post, the cockpit snapshot of each service that has a plan, with the outside tiles check of an environment when --tiles-url is given",
@@ -34,6 +42,7 @@ const publish: Command = {
     "dry-run": "boolean",
     "tiles-url": "string",
     environment: "string",
+    "platform-commit": "string",
   },
   help: publishHelp,
   async run({ options, deps }) {
@@ -80,13 +89,10 @@ const publish: Command = {
     if (dryRun) {
       return report(
         deps,
-        await dryRunOf(
-          deps.fs,
-          await deps.root(),
-          observedAt,
-          uptime,
+        await dryRunOf(deps.fs, await deps.root(), observedAt, uptime, {
           mandates,
-        ),
+          platform: platformOf(options["platform-commit"], deps),
+        }),
       );
     }
     if (deps.env.COCKPIT_PUBLISH !== "1") {
@@ -103,6 +109,7 @@ const publish: Command = {
         fetch: globalThis.fetch,
         uptime,
         mandates,
+        platform: platformOf(options["platform-commit"], deps),
       }),
     );
   },

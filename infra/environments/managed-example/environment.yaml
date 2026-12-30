@@ -37,6 +37,7 @@
   "features":
     {
       "agent-runtime-images": false,
+      "credential-provider": false,
       "secret-reference-kind": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
@@ -47,6 +48,7 @@
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
+      "application-admission-deny": false,
       "mirror-legacy-signature": false,
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
@@ -151,6 +153,7 @@
       "signin-test-user-proof": false,
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
+      "image-digest-check": false,
       "agent-substrate": false,
       "agent-runtime-owner-client": false
     },

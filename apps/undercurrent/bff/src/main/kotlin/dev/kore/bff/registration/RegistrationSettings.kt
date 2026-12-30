@@ -14,7 +14,7 @@ internal const val TOKEN_FILE_SETTING = "undercurrent.registration.token.file"
 data class RegistrationSettings(
     val issuer: String?,
     val keySetUrl: String?,
-    val allowedSubjects: Set<String>,
+    val senders: RegistrationSenders,
     val caFile: String? = null,
     val tokenFile: String? = null,
 ) {
@@ -23,13 +23,7 @@ data class RegistrationSettings(
             RegistrationSettings(
                 issuer = lookup(ISSUER_SETTING),
                 keySetUrl = lookup(JWKS_SETTING),
-                allowedSubjects =
-                    lookup(SUBJECTS_SETTING)
-                        .orEmpty()
-                        .split(",")
-                        .map(String::trim)
-                        .filter(String::isNotEmpty)
-                        .toSet(),
+                senders = RegistrationSenders.parse(lookup(SUBJECTS_SETTING).orEmpty()),
                 caFile = lookup(CA_FILE_SETTING),
                 tokenFile = lookup(TOKEN_FILE_SETTING),
             )
@@ -61,7 +55,8 @@ fun registrationCredentialFrom(settings: RegistrationSettings): RegistrationCred
             )
         )
     return RegistrationCredentialCheck(
-        registrationJwtDecoder(keys, issuer, settings.allowedSubjects)
+        registrationJwtDecoder(keys, issuer, settings.senders.subjects),
+        settings.senders,
     )
 }
 
@@ -77,7 +72,14 @@ private fun registrationSettingsProblem(
                 "Every request is refused until then."
         }
 
-        settings.allowedSubjects.isEmpty() -> {
+        settings.senders.malformed.isNotEmpty() -> {
+            "UNDERCURRENT_REGISTRATION_SUBJECTS has entries with no subject or no product: " +
+                "${settings.senders.malformed.joinToString(", ")}. Write each entry as " +
+                "subject=product|product, as subject=* for every product, or as a subject " +
+                "alone for the product of the same name. Every request is refused until then."
+        }
+
+        settings.senders.subjects.isEmpty() -> {
             "Set UNDERCURRENT_REGISTRATION_SUBJECTS to the allowed subjects. " +
                 "Every request is refused until then."
         }

@@ -40,6 +40,16 @@ describe("harness hook test-budget: registration", () => {
       help: expect.objectContaining({ purpose: expect.any(String) }),
     });
   });
+
+  it("its help gives the 75 second limit of each tools/kore shard, beside the other limits", () => {
+    expect(shape).toEqual(
+      expect.objectContaining({
+        help: expect.objectContaining({
+          purpose: expect.stringContaining("75 s for each tools/kore shard"),
+        }),
+      }),
+    );
+  });
 });
 
 describe("harness hook test-budget: tests", () => {

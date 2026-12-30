@@ -14,6 +14,8 @@ interface GitHubPort {
     fun closePullRequest(number: Int): GitHubResult<Unit>
 
     fun openPullRequests(): GitHubResult<List<PullRequestView>>
+
+    fun openLeaves(productSlug: String): GitHubResult<List<Int>>
 }
 
 data class PullRequestView(val number: Int, val title: String, val link: String, val issues: List<LinkedIssue>)
@@ -34,5 +36,5 @@ data class IssueView(
 sealed interface GitHubResult<out T> {
     data class Done<out T>(val value: T) : GitHubResult<T>
 
-    data class Refused(val code: String, val message: String) : GitHubResult<Nothing>
+    data class Refused(val code: String, val message: String, val leaf: Int? = null) : GitHubResult<Nothing>
 }

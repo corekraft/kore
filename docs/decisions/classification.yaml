@@ -1367,6 +1367,11 @@
       "home": "policy",
       "why": "Admission policy writes an app's admission rule to kore-nonprod or kore-prod only after owner-main's approval, and moves it to enforce only after a live revert round trip on local and three checks.",
     },
+  "0312":
+    {
+      "home": "policy",
+      "why": "A rule in observe refuses nothing, and the whole-namespace outage refusal belongs to the gate that Admission policy owns.",
+    },
   "0313":
     {
       "home": "kore-api",
@@ -1451,6 +1456,11 @@
     {
       "home": "secrets",
       "why": "Records the age key of kore-agent-runner as an exception to secrets living only in the store, which only the secrets domain decides.",
+    },
+  "0355":
+    {
+      "home": "agent-runtime",
+      "why": "Records the client secret that the host of the agent runtime holds to call its API, which only the agent runtime uses.",
     },
   "0356":
     {
@@ -1632,10 +1642,30 @@
       "home": "images",
       "why": "Decides which flag turn-on commits the publish evaluation accepts and what the image attestation then says.",
     },
+  "0431":
+    {
+      "home": "identity",
+      "why": "Sets the Keycloak client agent-nonprod-lane of kore-nonprod and its recorded secret exception on the agent runner host, which the identity domain owns.",
+    },
+  "0432":
+    {
+      "home": "secrets",
+      "why": "Sets how the secrets API verifies a caller's token and logs in to OpenBao for each suborg, which only the secrets domain decides.",
+    },
   "0433":
     {
       "home": "host-node",
       "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
+    },
+  "0434":
+    {
+      "home": "identity",
+      "why": "The Lanes service signs in with its projected ServiceAccount token through one federated client of the realm platform and a Kubernetes identity provider, with no stored secret, behind the flag lanes-service-client, which is off in local and nonprod.",
+    },
+  "0435":
+    {
+      "home": "identity",
+      "why": "The realm platform gives an agent client with the audience lanes its Lanes scopes as optional scopes, and it names the one product of a client in the claim kore_product; a client for several products gets no claim, and the flag lanes-token-scopes controls only the scopes and is off.",
     },
   "0437":
     {
@@ -1652,9 +1682,79 @@
       "home": "images",
       "why": "Makes the image of apps/lanes a public package, because its sources are public and a public package cannot become private again.",
     },
+  "0441":
+    {
+      "home": "agent-runtime",
+      "why": "Lets a marked agent sandbox hold one worker identity grant whose value the egress gateway adds from outside the sandbox, refining the install record for that one rule only.",
+    },
   "0446":
     {
       "home": "agent-runtime",
       "why": "Decides the kore-local settings of Agent Substrate and agent-runtime, which the agent-runtime domain runs.",
+    },
+  "0447":
+    {
+      "home": "agent-runtime",
+      "why": "Lets a start of an unmarked agent sandbox take a ticket, a brief and a state behind a flag that is off, and leaves the rules of the first ticket of a marked agent sandbox unchanged.",
+    },
+  "0449":
+    {
+      "home": "platform",
+      "why": "Decides the platform services that the cockpit shows and the repository variable that names their commit, across the platform and the cockpit.",
+    },
+  "0451":
+    {
+      "home": "lanes",
+      "why": "Streams the events of one product as server-sent events that resume by Last-Event-ID, and keeps them in memory until the database of Lanes lands.",
+    },
+  "0458":
+    {
+      "home": "secrets",
+      "why": "The openbao-vault and credential-provider stacks take an expected cluster name, and the openbao-vault stack makes the snapshot policy and role in every run, so the flag openbao-snapshots no longer gates them.",
+    },
+  "0461":
+    {
+      "home": "identity",
+      "why": "Sets the schedule, the lane and snapshot reads, the write probe and the deletes of the sign-in test user check, which the identity domain owns.",
+    },
+  "0463":
+    {
+      "home": "app-flags",
+      "why": "Moves the database claim of the flag service to Step 10 of its plan, once a restore proof exists, for the app-flags domain.",
+    },
+  "0465":
+    {
+      "home": "secrets",
+      "why": "Records the model gateway key of pi as a recorded exception to secrets living only in the store, on kore-agent-runner until 2027-01-31, which only the secrets domain decides.",
+    },
+  "0466":
+    {
+      "home": "identity",
+      "why": "Sets how Grants names the caller of each route from its bearer token, behind a flag that is off, which the identity domain owns.",
+    },
+  "0471":
+    {
+      "home": "lanes",
+      "why": "Keeps the queue orders of Lanes, their retry keys and their versions in memory, and keeps the flag lanes-weights off until a durable queue store holds them.",
+    },
+  "0472":
+    {
+      "home": "identity",
+      "why": "Sets which stored values the credential provider gives out, which the identity domain owns.",
+    },
+  "0473":
+    {
+      "home": "images",
+      "why": "Decides the recorded Identity-test correction that the publish evaluation applies to one commit's missing test line.",
+    },
+  "0475":
+    {
+      "home": "identity",
+      "why": "Sets when the chart takes the credential federated-jwt for an agent client, which the identity domain owns.",
+    },
+  "0476":
+    {
+      "home": "lanes",
+      "why": "Starts one agent sandbox for a claim, binds the claim and its Idempotency-Key to the holder, and stores the leaf-already-claimed refusal so a late repeat gets the stored 409.",
     },
 }
