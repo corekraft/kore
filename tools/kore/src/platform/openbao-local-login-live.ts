@@ -45,10 +45,11 @@ export async function runLocalLoginProof(options: {
   apply: boolean;
   print: (line: string) => void;
   stopAfterLogin?: boolean;
+  runner?: Runner;
 }): Promise<ProofOutcome> {
   const root = await findRoot();
   await refuseMissingValues(root, exists);
-  const runner: Runner = new ProcessRunner();
+  const runner: Runner = options.runner ?? new ProcessRunner();
   return new LocalLoginProof({
     runner,
     root,

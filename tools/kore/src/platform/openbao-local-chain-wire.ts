@@ -50,6 +50,7 @@ export function realChainDeps(options: WireOptions) {
         apply: true,
         print: options.print,
         stopAfterLogin: true,
+        runner: options.runner,
       });
       if (outcome !== "logged-in") {
         throw new Error(

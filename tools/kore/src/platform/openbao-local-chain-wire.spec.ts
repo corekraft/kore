@@ -56,16 +56,18 @@ function options(runner: Runner = {} as unknown as Runner) {
 }
 
 describe("realChainDeps: the first login", () => {
-  test("runs the proof through its first login, and accepts that outcome", async () => {
+  test("runs the proof through its first login with the chain's runner, and accepts that outcome", async () => {
     vi.mocked(runLocalLoginProof).mockResolvedValueOnce("logged-in");
     const print = vi.fn();
+    const runner = {} as unknown as Runner;
 
-    await realChainDeps({ ...options(), print }).installAndLogin();
+    await realChainDeps({ ...options(runner), print }).installAndLogin();
 
     expect(runLocalLoginProof).toHaveBeenCalledWith({
       apply: true,
       print,
       stopAfterLogin: true,
+      runner,
     });
   });
 

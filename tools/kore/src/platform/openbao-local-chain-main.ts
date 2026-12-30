@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { findRoot, loadRepository } from "../config/index.js";
-import { ProcessRunner, type Runner } from "../runtime/index.js";
+import type { Runner } from "../runtime/index.js";
+import { chainRunner } from "./openbao-local-chain-deadline.js";
 import { nodeFiles } from "./openbao-local-login-live.js";
 import { runChainCommand } from "./openbao-local-chain-command.js";
 import {
@@ -14,7 +15,7 @@ import {
 
 export async function runChainMain(args: readonly string[]): Promise<number> {
   const root = await findRoot();
-  const runner: Runner = new ProcessRunner();
+  const runner: Runner = chainRunner();
   const stateRoot = chainStateRoot(root);
   const print = (line: string): void => console.log(line);
   return runChainCommand(args, {
