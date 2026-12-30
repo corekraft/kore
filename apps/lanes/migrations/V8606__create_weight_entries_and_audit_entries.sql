@@ -5,7 +5,8 @@ CREATE TABLE weight_entries (
     reason text NOT NULL,
     entry_key text,
     version bigint CHECK (version >= 0),
-    changed boolean NOT NULL
+    changed boolean NOT NULL,
+    caller text
 );
 
 CREATE INDEX weight_entries_product ON weight_entries (product);

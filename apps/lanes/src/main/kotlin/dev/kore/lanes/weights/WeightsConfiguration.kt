@@ -12,6 +12,8 @@ import org.springframework.jdbc.core.JdbcTemplate
 
 fun weightStoreOf(jdbc: JdbcTemplate?): WeightStore = if (jdbc == null) InMemoryWeightStore() else PostgresWeightStore(jdbc)
 
+fun writeTransactionOf(jdbc: JdbcTemplate?): WriteTransaction = if (jdbc == null) WithoutTransaction else DatabaseTransaction(jdbc)
+
 @Configuration(proxyBeanMethods = false)
 class WeightsConfiguration {
     @Bean
@@ -25,6 +27,10 @@ class WeightsConfiguration {
     ): OpenClaimCounter = ClaimStoreOpenClaimCounter(storeProvider, port, flags)
 
     @Bean
-    fun weightBoard(store: WeightStore, claims: OpenClaimCounter, audit: AuditLog): WeightBoard =
-        WeightBoard(store, claims, audit)
+    fun weightBoard(
+        store: WeightStore,
+        claims: OpenClaimCounter,
+        audit: AuditLog,
+        jdbc: ObjectProvider<JdbcTemplate>,
+    ): WeightBoard = WeightBoard(store, claims, audit, writeTransactionOf(jdbc.getIfAvailable()))
 }
