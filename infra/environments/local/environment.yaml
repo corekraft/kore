@@ -235,6 +235,7 @@
       "decision-unreadable-verdict": false,
       "marker-known-authors": false,
       "pr-from-result": false,
+      "pr-from-result-ticket-gate": false,
       "decision-brief-dedupe": true,
       "session-stuck-start-frees": false,
       "decision-inbox-recheck": true,
