@@ -59,6 +59,26 @@ class GrantsWorkerIdentityPortTest {
     }
 
     @Test
+    fun `a sandbox id that differs from the request is refused, and its identity is revoked`() {
+        val calls = mutableListOf<String>()
+        val otherSandbox = GrantsWorkerIdentityPort(
+            GrantsTransport { method, path, _, _ ->
+                calls.add("$method $path")
+                if (method == "DELETE") GrantsReply(204, "") else GrantsReply(201, identityJson().replace("sbx-1", "sbx-2"))
+            },
+            GrantsSignIn { TOKEN },
+        )
+
+        val refused = assertInstanceOf(IdentityAnswer.Refused::class.java, otherSandbox.issue(request))
+
+        assertEquals(GRANT_MISMATCH, refused.code)
+        assertEquals(
+            listOf("POST /api/v1/worker-identities", "DELETE /api/v1/worker-identities/wid-1"),
+            calls,
+        )
+    }
+
+    @Test
     fun `a start with no answer, a time limit or a 503 fails and leaves no identity`() {
         grants.fails = HttpTimeoutException("The call timed out.")
         assertThrows(WorkerIdentityUnavailable::class.java) { port.issue(request) }

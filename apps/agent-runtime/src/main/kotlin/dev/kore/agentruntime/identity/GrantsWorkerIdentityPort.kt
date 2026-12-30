@@ -17,7 +17,7 @@ fun interface GrantsSignIn {
 
 internal val NO_GRANTS_SIGN_IN = GrantsSignIn {
     throw WorkerIdentityUnavailable(
-        "No sign-in for Grants is wired yet. The Grants sign-in for the Lanes service is not built. " +
+        "No sign-in for Grants is wired yet. The Grants sign-in of the agent-runtime service is not built. " +
             "It reads its client from agent-runtime.grants.client-id. Nothing started. " +
             "Unset agent-runtime.grants.base-url, or wait for that sign-in.",
     )
@@ -71,6 +71,14 @@ class GrantsWorkerIdentityPort(
                     "Nothing started. Send the start again.",
             )
         }
+        if (identity.sandboxId != request.sandboxId || identity.suborg != request.suborg) {
+            val undone = undoneBy(identity.workerIdentityId, token)
+            return IdentityAnswer.Refused(
+                GRANT_MISMATCH,
+                "Grants answered the sandbox ${identity.sandboxId} in suborg ${identity.suborg} for a start that asked for " +
+                    "sandbox ${request.sandboxId} in suborg ${request.suborg}. Nothing started. $undone Send the start again.",
+            )
+        }
         if (identity.secrets.toSet() != request.secrets.toSet() || identity.egress.toSet() != request.egress.toSet()) {
             val undone = undoneBy(identity.workerIdentityId, token)
             return IdentityAnswer.Refused(
@@ -121,15 +129,19 @@ class GrantsWorkerIdentityPort(
             val node = JSON.readTree(body)
             Answered(
                 workerIdentityId = node.path("workerIdentityId").asString(),
+                sandboxId = node.path("sandboxId").asString(),
+                suborg = node.path("suborg").asString(),
                 state = node.path("state").asString(),
                 egress = node.path("egress").values().map { it.asString() },
                 secrets = node.path("secrets").values().map { it.asString() },
                 expiresAt = Instant.parse(node.path("expiresAt").asString()),
             )
-        }.getOrNull()?.takeIf { it.workerIdentityId.isNotBlank() }
+        }.getOrNull()?.takeIf { it.workerIdentityId.isNotBlank() && it.sandboxId.isNotBlank() && it.suborg.isNotBlank() }
 
     private class Answered(
         val workerIdentityId: String,
+        val sandboxId: String,
+        val suborg: String,
         val state: String,
         val egress: List<String>,
         val secrets: List<String>,
