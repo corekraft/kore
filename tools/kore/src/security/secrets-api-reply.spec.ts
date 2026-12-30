@@ -7,6 +7,7 @@ import {
   type SecretsRequest,
 } from "./secrets-api.js";
 import { assertNoValueInLogLine } from "./secrets-api-reply.js";
+import { drillValueSha256 } from "./secrets-drill-value-hash.js";
 
 const value = "value-under-test-7f3a";
 const tokens: Record<string, Caller> = {
@@ -50,6 +51,7 @@ function dependencies() {
       flagOn: () => true,
       environment: "kore-nonprod",
       firstValue,
+      drillValueHash: { read: async () => drillValueSha256(value) },
       restorableBackup: refusesEveryRestorableBackup,
     },
     log,

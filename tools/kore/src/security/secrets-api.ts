@@ -1,8 +1,12 @@
 import {
+  checkDrillValueHash,
+  describeDrillValueRefusal,
   describeMissingFacts,
   firstValueMissing,
   madeUpNameRefusal,
   madeUpWritePasses,
+  noDrillValueHash,
+  type DrillValueHashPort,
   type FirstValueFactsPort,
 } from "./secrets-first-value-gate.js";
 import { SECRETS_API_FLAG } from "./secrets-openbao-store.js";
@@ -57,6 +61,7 @@ export interface SecretsDependencies {
   madeUpValues?: (() => boolean) | undefined;
   environment: string;
   firstValue: FirstValueFactsPort;
+  drillValueHash?: DrillValueHashPort | undefined;
   restorableBackup: RestorableBackupPort;
 }
 
@@ -119,6 +124,28 @@ async function checkCaller(
   return undefined;
 }
 
+async function refuseUnlessDrillValueHashMatches(
+  request: SecretsRequest,
+  deps: SecretsDependencies,
+  value: string,
+): Promise<SecretsResponse | undefined> {
+  const check = await checkDrillValueHash(
+    deps.drillValueHash ?? noDrillValueHash,
+    deps.environment,
+    value,
+  );
+  if (check === "matches") {
+    return undefined;
+  }
+  return reply(
+    deps,
+    request,
+    409,
+    { error: describeDrillValueRefusal(check) },
+    value,
+  );
+}
+
 async function writeSecret(
   request: SecretsRequest,
   route: WriteRoute,
@@ -157,6 +184,14 @@ async function writeSecret(
       { error: describeMissingFacts(missing) },
       value,
     );
+  }
+  const drillRefused = await refuseUnlessDrillValueHashMatches(
+    request,
+    deps,
+    value,
+  );
+  if (drillRefused !== undefined) {
+    return drillRefused;
   }
   try {
     const { version } = await deps.store.write(

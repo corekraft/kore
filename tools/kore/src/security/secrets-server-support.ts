@@ -3,6 +3,7 @@ import type { Caller, TokenVerifier } from "./secrets-api.js";
 import type { ServerOptions } from "./secrets-server.js";
 import type { Transport } from "./secrets-openbao-store.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
+import { drillValueSha256 } from "./secrets-first-value-gate.js";
 
 const word = (...parts: string[]) => parts.join("-");
 export const value = word("sample", "payload", "7e2a");
@@ -69,6 +70,7 @@ export function optionsWith(
         listenerSpeaksTls: true,
       }),
     },
+    drillValueHash: { read: async () => drillValueSha256(value) },
     log: vi.fn(),
     maxBodyBytes: 1024,
     restorableBackup: refusesEveryRestorableBackup,

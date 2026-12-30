@@ -1,5 +1,8 @@
 import type { SecretRole } from "./secrets-api.js";
-import { firstValuePortOf } from "./secrets-first-value-port.js";
+import {
+  firstValuePortOf,
+  noDrillValueHash,
+} from "./secrets-first-value-port.js";
 import { sealKeyIdPort } from "./secrets-seal-key-id.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import { SecretsServerFailure } from "./secrets-server-failure.js";
@@ -232,6 +235,7 @@ export function secretsServerSettings(
         deps.now,
         sealKeyIdPort(variables),
       ),
+      drillValueHash: noDrillValueHash,
       restorableBackup: refusesEveryRestorableBackup,
       log: deps.log,
       maxBodyBytes,

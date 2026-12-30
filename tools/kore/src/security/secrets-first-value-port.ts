@@ -1,4 +1,6 @@
 import type { FirstValueFactsPort } from "./secrets-first-value-gate.js";
+
+export { noDrillValueHash } from "./secrets-drill-value-hash.js";
 import {
   recordedFirstValueFacts,
   type CurrentKeyIdPort,

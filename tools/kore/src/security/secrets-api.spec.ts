@@ -1,5 +1,8 @@
 import { expect, test, vi } from "vitest";
-import { noFirstValueFacts } from "./secrets-first-value-gate.js";
+import {
+  drillValueSha256,
+  noFirstValueFacts,
+} from "./secrets-first-value-gate.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import {
   handleSecretsRequest,
@@ -51,6 +54,7 @@ function dependencies(
   const log = vi.fn();
   const verifier = { verify: async (token: string) => tokens[token] };
   const firstValue = { read: async () => options.facts ?? allFacts };
+  const drillValueHash = { read: async () => drillValueSha256(value) };
   return {
     deps: {
       verifier,
@@ -64,6 +68,7 @@ function dependencies(
       flagOn: () => options.flagOn ?? true,
       environment: "kore-nonprod",
       firstValue,
+      drillValueHash,
       restorableBackup: refusesEveryRestorableBackup,
     },
     write,

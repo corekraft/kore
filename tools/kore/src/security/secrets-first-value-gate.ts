@@ -1,4 +1,11 @@
 export {
+  checkDrillValueHash,
+  describeDrillValueRefusal,
+  drillValueSha256,
+  noDrillValueHash,
+  type DrillValueHashPort,
+} from "./secrets-drill-value-hash.js";
+export {
   madeUpNameRefusal,
   madeUpWritePasses,
 } from "./secrets-made-up-value.js";

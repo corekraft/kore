@@ -4,7 +4,10 @@ import {
   type SecretDeleteStore,
   type TokenVerifier,
 } from "./secrets-api.js";
-import type { FirstValueFactsPort } from "./secrets-first-value-gate.js";
+import type {
+  DrillValueHashPort,
+  FirstValueFactsPort,
+} from "./secrets-first-value-gate.js";
 import {
   kubernetesLoginFor,
   type LoginOptions,
@@ -30,6 +33,7 @@ export interface ServerOptions {
   madeUpValues?: () => boolean;
   environment: string;
   firstValue: FirstValueFactsPort;
+  drillValueHash: DrillValueHashPort;
   restorableBackup: RestorableBackupPort;
   log: (line: string) => void;
   maxBodyBytes: number;
@@ -150,6 +154,7 @@ export async function answerRequest(
       madeUpValues: options.madeUpValues,
       environment: options.environment,
       firstValue: options.firstValue,
+      drillValueHash: options.drillValueHash,
       restorableBackup: options.restorableBackup,
     },
   );

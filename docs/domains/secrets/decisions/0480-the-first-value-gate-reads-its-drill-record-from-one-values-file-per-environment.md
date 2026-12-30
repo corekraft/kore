@@ -52,7 +52,7 @@ A double record refuses the file. A double record is a file that holds two `rest
 
 **The key id is a limit of the release, not a live answer.** It names the seal key of the release. It does not show the store's current state.
 
-**The live check is layer 3.** The API computes the SHA-256 of the drill value and reads it from its own store at each check. Layer 3 is never optional and never cached. This record names layer 3 and does not build it. Layer 3 needs its own change.
+**The live check is layer 3.** The API computes the SHA-256 of the drill value and reads the expected hash from its own store at each check. Layer 3 is never optional and never cached. Layer 3 is built behind a stub. The store port is still missing, so the stub answers missing and the gate refuses.
 
 **The secrets API flag stays off in every environment.** This record turns no flag on.
 
@@ -61,7 +61,7 @@ A double record refuses the file. A double record is a file that holds two `rest
 - A release without the file refuses every first value. This is the safe default.
 - The drill command must write the file and bring it through a reviewed pull request before any fact can hold.
 - The chart schema and the CLI render are part of the same change, so a wrong or missing field fails the render, not the gate.
-- Layer 3 remains open. Until it lands, a fact that holds in the file is a release fact, not a live fact.
+- Layer 3 is built behind a stub, so no live check holds yet. Until the store port lands, a fact that holds in the file is a release fact, not a live fact.
 
 ## Parts and their state
 
@@ -73,8 +73,8 @@ The ticket lands in three changes, in this order. A part that is not built answe
 - **Change 3, built.** The key id port reads the chart value `sealKeyId`, which the chart renders into the server's environment. A value that is not set counts as missing, so the gate refuses. The chart has no default for it. The live proof sets no `sealKeyId` yet, so its gate refuses every drill fact, as before. The render spec checks, for each environment that lists OpenBao values, that the rendered value equals the key id which that environment's winning config names, read by `sealKeyIdOfEnvironment`. An environment whose winning config has no static seal block gives an error, and never the common value. The change that layers the drill file gives the scratch store its own static seal with a made-up id, and the proof reads that one.
 - **Install rule.** Only the live proof renders this chart today. The change that installs the secrets API in an environment must pass both `sealKeyId` and the restore drill values file the same way, from the seal config and the environment's own values file. Until it does, the gate refuses there.
 - **Not built, later.** The off-box copies file and its reader, which give `offBoxCopiesConfirmed`. Until then that fact is missing.
-- **Not built, later.** Layer 3, the SHA-256 check of the drill value. No flag turns on before it lands.
+- **Built behind a stub.** Layer 3, the SHA-256 check of the drill value. The API reads the expected hash from its store at each write, and never caches it. The store port is still missing, so the stub answers missing and the gate refuses. The store port belongs to [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369). No flag turns on before it lands.
 
 ## Proof
 
-Each refusal above has a spec that drives the gate through its interface. A render spec fails when the rendered key id differs from the seal config. Layer 3 has no proof in this record.
+Each refusal above has a spec that drives the gate through its interface. A render spec fails when the rendered key id differs from the seal config. Layer 3 has unit and API specs for each case: missing, a matching hash, a mismatched hash, and an empty or unreadable answer. Its live proof waits for the open issues, and this record claims no live proof.

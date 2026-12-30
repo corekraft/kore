@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
+import { drillValueSha256 } from "./secrets-drill-value-hash.js";
 import {
   handleSecretsRequest,
   type Caller,
@@ -38,6 +39,7 @@ function dependencies(options: {
       environment: "kore-nonprod",
       madeUpValues: () => options.madeUpValues,
       firstValue: { read: async () => options.facts },
+      drillValueHash: { read: async () => drillValueSha256(madeUpValue) },
       restorableBackup: refusesEveryRestorableBackup,
     },
     write,
