@@ -106,7 +106,7 @@ The exception has five limits:
 - (b) No person and no other service writes to that path. The stack's policies grant no other caller a write there. `kore-signin-test-job` is the job's own policy and creates, updates and reads the path. `kore-signin-test-sweeper` deletes the path's metadata and writes no value. `kore-suborgs` reads only below `kore-suborgs/`. `secrets-api-<suborg>` writes only below `kore-suborgs/`, and a suborg name may not start with `kore-`. `kore-openbao-snapshot` reads only the raft snapshot. The operator token that applies the stack can still write this path. No policy of the stack can stop that.
 - (c) Until the backup proof stands, as [restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md) requires, the value begins with `made-up-`. A test of the job proves it.
 - (d) The job keeps the Kubernetes Secret `signin-test-password` of today until the store runs in that environment.
-- (e) The exception holds only on `kore-local` and `kore-nonprod`, never on `kore-prod`. The stack takes only these two cluster names.
+- (e) On 2026-12-29 the owner allowed the exception. It applies only on `kore-local` and `kore-nonprod`, for at most 30 minutes. It never applies to `kore-prod`. The stack takes only these two cluster names.
 
 Limits (c) and (d) are later work in the chart. This record changes no chart.
 
