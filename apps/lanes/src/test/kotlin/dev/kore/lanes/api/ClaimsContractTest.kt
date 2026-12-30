@@ -232,6 +232,28 @@ class ClaimsContractTest {
         assertThat(responseRef("post", "/claims/{key}/end", "200")).isEqualTo("#/components/schemas/Claim")
     }
 
+    @Test
+    fun `lets POST give-back take the make-claim scope or the order-queue scope, as two alternatives`() {
+        val alternatives = operation("post", "/claims/{key}/give-back")["security"].asList()
+            .map { requirement -> requirement.asMap()["oauth2"].asList() }
+        assertThat(alternatives).containsExactly(listOf("make-claim"), listOf("order-queue"))
+    }
+
+    @Test
+    fun `answers 403 on POST give-back for a token that is neither the holder nor the envoy of the product`() {
+        val forbidden = operation("post", "/claims/{key}/give-back")["responses"].asMap()["403"].asMap()["description"].toString()
+        assertThat(forbidden).contains("holder").contains("envoy").contains("stays open")
+    }
+
+    @Test
+    fun `limits the give-back reason to 1 to 200 characters and names the secret-form refusal on 400`() {
+        val reason = dig("components", "schemas", "GiveBackRequest", "properties", "reason").asMap()
+        assertThat(reason["minLength"]).isEqualTo(1)
+        assertThat(reason["maxLength"]).isEqualTo(200)
+        val badRequest = operation("post", "/claims/{key}/give-back")["responses"].asMap()["400"].asMap()["description"].toString()
+        assertThat(badRequest).contains("token-like").contains("private path")
+    }
+
     private data class Call(val method: String, val path: String, val scope: String)
 
     private data class Operation(val method: String, val path: String, val body: Map<String, Any?>)
