@@ -93,6 +93,17 @@ A missing or unreadable file, or a file that is not a JSON object, reads every f
 
 The state file of the app is `infra/environments/<env>/flags/lanes.json`. The activation path of the platform writes it, and so does the decider, through a pull request that the judge merges. Do not write it by hand on a platform. To set or correct a flag, ask the decider. When Lanes cannot read the file, check the `/etc/kore/flags` mount, which the platform renders from that file. On a local run only, write the file at its path yourself ([An app declares its flags and the platform holds their state](../../docs/domains/app-flags/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)).
 
+## Shadow comparison command
+
+The comparison command reads open bd claims and open claims of the claims API, and prints each difference or explained leaf without writing to either side. Its class is `dev.kore.lanes.shadow.LanesShadowKt`, in `apps/lanes/src/main/kotlin/dev/kore/lanes/shadow/LanesShadow.kt`. Start it with the options:
+
+- `--api <base-url>`: the base URL of the claims API. It must use `https`, except `http://localhost` and `http://127.0.0.1` for a local API. The environment variable `LANES_API_BASE` sets the same value.
+- `--token-file <path>`: the file that holds the bearer token for the claims API. The environment variable `LANES_TOKEN_FILE` sets the same value.
+- `--bd <database>`: the path of the bd database to read. Optional.
+- `--explained <path>`: the file with one explained difference on each line, as `<leaf> <reason>`. Optional.
+
+The command gives each connection and request to the claims API 10 seconds. It exits 0 when no unexplained difference remains, 1 when an unexplained difference remains, and 2 when it refuses an option, a file or an answer.
+
 ## Layout
 
 - `src/main/kotlin/dev/kore/lanes/Application.kt` holds the application class.

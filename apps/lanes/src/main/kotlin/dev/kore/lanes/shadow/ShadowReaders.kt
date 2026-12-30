@@ -5,12 +5,16 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.net.http.HttpTimeoutException
 import java.nio.file.Path
+import java.time.Duration
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
 private val SHADOW_MAPPER: JsonMapper = JsonMapper.builder().build()
+private const val SHADOW_HTTP_TIMEOUT_SECONDS = 10L
+private val SHADOW_HTTP_TIMEOUT: Duration = Duration.ofSeconds(SHADOW_HTTP_TIMEOUT_SECONDS)
 
 data class CommandResult(val exitCode: Int, val stdout: String, val stderr: String)
 
@@ -23,8 +27,33 @@ private fun runProcess(args: List<String>): CommandResult {
         } catch (failure: IOException) {
             throw ShadowRefusal("lanes-shadow could not run `${args.firstOrNull() ?: "the command"}`. Check that it is installed and on PATH, then rerun lanes-shadow.")
         }
-    val stdout = process.inputStream.bufferedReader().use { it.readText() }
-    val stderr = process.errorStream.bufferedReader().use { it.readText() }
+    val stderr = StringBuilder()
+    val stderrFailure = mutableListOf<IOException>()
+    val stderrReader = Thread {
+        try {
+            process.errorStream.bufferedReader().use { stderr.append(it.readText()) }
+        } catch (failure: IOException) {
+            stderrFailure.add(failure)
+        }
+    }
+    stderrReader.isDaemon = true
+    stderrReader.start()
+    val stdout =
+        try {
+            process.inputStream.bufferedReader().use { it.readText() }
+        } catch (failure: IOException) {
+            process.destroyForcibly()
+            throw ShadowRefusal("lanes-shadow could not read the output of `${args.firstOrNull() ?: "the command"}`. Rerun lanes-shadow.")
+        }
+    try {
+        stderrReader.join()
+    } catch (failure: InterruptedException) {
+        Thread.currentThread().interrupt()
+        throw ShadowRefusal("Reading with `${args.firstOrNull()}` was interrupted. Rerun lanes-shadow.")
+    }
+    if (stderrFailure.isNotEmpty()) {
+        throw ShadowRefusal("lanes-shadow could not read the error output of `${args.firstOrNull() ?: "the command"}`. Rerun lanes-shadow.")
+    }
     val exitCode =
         try {
             process.waitFor()
@@ -32,7 +61,7 @@ private fun runProcess(args: List<String>): CommandResult {
             Thread.currentThread().interrupt()
             throw ShadowRefusal("Reading with `${args.firstOrNull()}` was interrupted. Rerun lanes-shadow.")
         }
-    return CommandResult(exitCode, stdout, stderr)
+    return CommandResult(exitCode, stdout, stderr.toString())
 }
 
 class BdCommandClaimReader(
@@ -85,12 +114,33 @@ data class ClaimsHttpAnswer(val status: Int, val body: String)
 
 fun interface ClaimsHttpTransport { fun get(url: String, headers: Map<String, String>): ClaimsHttpAnswer }
 
+private fun requireSecureApiBase(apiBase: String): String {
+    val uri = try {
+        URI(apiBase)
+    } catch (failure: IllegalArgumentException) {
+        throw ShadowRefusal("The option --api value `$apiBase` is not a URL. Pass an https URL, or http://localhost or http://127.0.0.1 for a local API, then rerun lanes-shadow.")
+    }
+    val scheme = uri.scheme?.lowercase()
+    val host = uri.host?.lowercase()
+    if (host.isNullOrBlank()) {
+        throw ShadowRefusal("The option --api value `$apiBase` is not a URL. Pass an https URL, or http://localhost or http://127.0.0.1 for a local API, then rerun lanes-shadow.")
+    }
+    val isLocal = host == "localhost" || host == "127.0.0.1"
+    if (scheme != "https" && !(isLocal && scheme == "http")) {
+        throw ShadowRefusal("The option --api value `$apiBase` is not an https address. The token goes only to an https URL, except http://localhost or http://127.0.0.1 for a local API. Pass an https URL, then rerun lanes-shadow.")
+    }
+    return apiBase
+}
+
 private fun jdkGet(url: String, headers: Map<String, String>): ClaimsHttpAnswer {
-    val builder = HttpRequest.newBuilder(URI.create(url)).GET()
+    val builder = HttpRequest.newBuilder(URI.create(url)).GET().timeout(SHADOW_HTTP_TIMEOUT)
     headers.forEach { (name, value) -> builder.header(name, value) }
+    val client = HttpClient.newBuilder().connectTimeout(SHADOW_HTTP_TIMEOUT).build()
     val response =
         try {
-            HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString())
+            client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
+        } catch (failure: HttpTimeoutException) {
+            throw ShadowRefusal("The call to the claims API at $url did not connect or answer within $SHADOW_HTTP_TIMEOUT_SECONDS seconds. Check that the API is running and reachable, then rerun lanes-shadow.")
         } catch (failure: IOException) {
             throw ShadowRefusal("lanes-shadow did not reach the claims API at $url. Check that the API is running and reachable, then rerun lanes-shadow.")
         } catch (failure: InterruptedException) {
@@ -105,6 +155,10 @@ class HttpClaimsApiClient(
     private val token: String,
     private val transport: ClaimsHttpTransport = ClaimsHttpTransport(::jdkGet),
 ) : ClaimsApiClient {
+    init {
+        requireSecureApiBase(baseUrl)
+    }
+
     override fun openClaims(): List<ShadowClaim> {
         val url = baseUrl.trimEnd('/') + "/claims?open=true"
         val answer = transport.get(url, mapOf("Authorization" to "Bearer $token", "Accept" to "application/json"))
@@ -164,6 +218,7 @@ fun parseShadowArguments(args: List<String>, environment: (String) -> String? = 
     }
     val api = apiBase?.takeIf { it.isNotBlank() } ?: throw ShadowRefusal("The option --api is missing, so lanes-shadow does not know where the claims API is. Pass --api <base-url> or set LANES_API_BASE, then rerun lanes-shadow.")
     val token = tokenFile?.takeIf { it.isNotBlank() } ?: throw ShadowRefusal("The option --token-file is missing, so lanes-shadow has no token for the claims API. Pass --token-file <path> or set LANES_TOKEN_FILE, then rerun lanes-shadow.")
+    requireSecureApiBase(api)
     return ShadowSettings(api, Path.of(token), bdDatabase?.takeIf { it.isNotBlank() }, explainedFile)
 }
 

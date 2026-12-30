@@ -40,6 +40,27 @@ class LanesShadowReadersTest {
     }
 
     @Test
+    fun `refuses an api address that is not https except localhost and 127 point 0 point 0 point 1`() {
+        val transport = FakeClaimsTransport(200, """{"claims":[]}""")
+        assertThatThrownBy { HttpClaimsApiClient("http://lanes.test", "tok-secret", transport).openClaims() }
+            .isInstanceOf(ShadowRefusal::class.java)
+            .hasMessageContaining("--api")
+            .hasMessageContaining("https")
+            .hasMessageNotContaining("tok-secret")
+        assertThat(transport.urls).isEmpty()
+        assertThatThrownBy { parseShadowArguments(listOf("--api", "http://lanes.test", "--token-file", "/tmp/token"), { null }) }
+            .isInstanceOf(ShadowRefusal::class.java)
+            .hasMessageContaining("--api")
+            .hasMessageContaining("https")
+        for (base in listOf("http://localhost:8080", "http://127.0.0.1:8080")) {
+            val allowed = FakeClaimsTransport(200, """{"claims":[]}""")
+            assertThat(HttpClaimsApiClient(base, "tok-1", allowed).openClaims()).isEmpty()
+            assertThat(allowed.urls).containsExactly("$base/claims?open=true")
+            assertThat(parseShadowArguments(listOf("--api", base, "--token-file", "/tmp/token"), { null }).apiBase).isEqualTo(base)
+        }
+    }
+
+    @Test
     fun `parses the api, token file, bd database and explained file options`() {
         val settings = parseShadowArguments(
             listOf("--api", "https://lanes.test", "--token-file", "/tmp/token", "--bd", "/repo/.beads", "--explained", "/tmp/explained.txt"),
