@@ -1,0 +1,80 @@
+package dev.kore.lanes.shadow
+
+import java.nio.file.Path
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+
+class LanesShadowTest {
+    @Test
+    fun `prints no differences and exits 0 when bd and the API hold equal open claims`() {
+        val (exit, lines) = runShadow(listOf(ShadowClaim(11, "sbx-1"), ShadowClaim(12, "sbx-2")), listOf(ShadowClaim(11, "sbx-1"), ShadowClaim(12, "sbx-2")))
+        assertThat(lines).containsExactly("no differences")
+        assertThat(exit).isEqualTo(0)
+    }
+
+    @Test
+    fun `prints only-in-bd for a leaf that only bd holds and exits 1`() {
+        val (exit, lines) = runShadow(listOf(ShadowClaim(11, "sbx-1")), emptyList())
+        assertThat(lines).containsExactly("only-in-bd 11 sbx-1")
+        assertThat(exit).isEqualTo(1)
+    }
+
+    @Test
+    fun `prints different-sandbox for a leaf held by different sandboxes and exits 1`() {
+        val (exit, lines) = runShadow(listOf(ShadowClaim(12, "sbx-1")), listOf(ShadowClaim(12, "sbx-2")))
+        assertThat(lines).containsExactly("different-sandbox 12 sbx-1 sbx-2")
+        assertThat(exit).isEqualTo(1)
+    }
+
+    @Test
+    fun `prints only-in-api for a leaf that only the API holds and exits 1`() {
+        val (exit, lines) = runShadow(emptyList(), listOf(ShadowClaim(14, "sbx-9")))
+        assertThat(lines).containsExactly("only-in-api 14 sbx-9")
+        assertThat(exit).isEqualTo(1)
+    }
+
+    @Test
+    fun `prints explained and exits 0 for a difference that the explained file lists`() {
+        val explained = readExplainedDifferences(Path.of("/tmp/explained.txt")) { "13 moved to another sandbox by its lane lead\n" }
+        val (exit, lines) = runShadow(listOf(ShadowClaim(13, "sbx-1")), listOf(ShadowClaim(13, "sbx-2")), explained)
+        assertThat(lines).containsExactly("explained 13")
+        assertThat(exit).isEqualTo(0)
+    }
+
+    @Test
+    fun `prints one line for each difference in leaf order and exits 1 when one difference is unexplained`() {
+        val (exit, lines) = runShadow(
+            listOf(ShadowClaim(12, "sbx-1"), ShadowClaim(11, "sbx-1")),
+            listOf(ShadowClaim(12, "sbx-2"), ShadowClaim(14, "sbx-9")),
+            parseExplainedDifferences("12 a reason for leaf 12\n"),
+        )
+        assertThat(lines).containsExactly("only-in-bd 11 sbx-1", "explained 12", "only-in-api 14 sbx-9")
+        assertThat(exit).isEqualTo(1)
+    }
+
+    @Test
+    fun `records no bd write`() {
+        val bd = FakeBdClaimReader(listOf(ShadowClaim(11, "sbx-1")))
+        lanesShadow(bd, FakeClaimsApiClient(emptyList()), out = {})
+        assertThat(bd.writes).isEmpty()
+    }
+
+    private fun runShadow(bd: List<ShadowClaim>, api: List<ShadowClaim>, explained: Map<Int, String> = emptyMap()): Pair<Int, List<String>> {
+        val lines = mutableListOf<String>()
+        val exit = lanesShadow(FakeBdClaimReader(bd), FakeClaimsApiClient(api), explained, lines::add)
+        return exit to lines
+    }
+}
+
+private class FakeBdClaimReader(private val claims: List<ShadowClaim>) : BdClaimReader {
+    val writes = mutableListOf<String>()
+    override fun openClaims(): List<ShadowClaim> = claims
+    fun write(command: String): Nothing {
+        writes.add(command)
+        throw AssertionError("lanes-shadow wrote to bd with $command")
+    }
+}
+
+private class FakeClaimsApiClient(private val claims: List<ShadowClaim>) : ClaimsApiClient {
+    override fun openClaims(): List<ShadowClaim> = claims
+}
