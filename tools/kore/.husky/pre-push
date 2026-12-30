@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+
+repo_root="$(git rev-parse --show-toplevel)"
+. "$repo_root/tools/kore/.husky/pinned.sh"
+bundle="$repo_root/skills/bin/harness.mjs"
+if [ ! -f "$bundle" ]; then
+  echo "pre-push: the harness bundle is missing at skills/bin/harness.mjs; run 'npm ci --prefix tools/harness && mise run harness-build' in a terminal outside the session, then push again" >&2
+  exit 1
+fi
+pinned node "$bundle" pr quick-checks || exit 1

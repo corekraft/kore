@@ -5,7 +5,9 @@ import { localFlagOn } from "./pr-open-review.js";
 
 export const QUICK_CHECKS_FLAG = "pr-open-quick-checks";
 
-async function flagOn(context: CommandContext): Promise<boolean> {
+export async function quickChecksFlagOn(
+  context: CommandContext,
+): Promise<boolean> {
   try {
     return await localFlagOn(context, QUICK_CHECKS_FLAG);
   } catch (error) {
@@ -23,7 +25,7 @@ export async function quickChecksOf(
   context: CommandContext,
   body: string,
 ): Promise<void> {
-  if (!(await flagOn(context))) {
+  if (!(await quickChecksFlagOn(context))) {
     return;
   }
   await runQuickChecks(context, body);
