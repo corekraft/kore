@@ -33,7 +33,7 @@ interface SocketAddress {
 }
 
 interface GrantRoute {
-  cluster?: string;
+  route: { cluster?: string };
   typed_per_filter_config?: Record<
     string,
     { "@type": string; disabled?: boolean }
@@ -68,10 +68,10 @@ async function grantRoutes(values: string[]): Promise<GrantRoute[]> {
   const chain = await cleartextChain(values);
   const typed = chain!.filters[0]!.typed_config as unknown as {
     route_config: {
-      virtual_hosts: { routes: { route: GrantRoute }[] }[];
+      virtual_hosts: { routes: GrantRoute[] }[];
     };
   };
-  return typed.route_config.virtual_hosts.map(({ routes }) => routes[0]!.route);
+  return typed.route_config.virtual_hosts.map(({ routes }) => routes[0]!);
 }
 
 test("renders the gateway byte for byte as before with agent-runtime-grants off and an empty grant list", async () => {
@@ -176,7 +176,7 @@ test("routes the grant host to its fixed address with the name lookup off on tha
   const values = grantsOn([grant!]);
   const [route] = await grantRoutes(values);
 
-  expect(route!.cluster).toBe(grantCluster);
+  expect(route!.route.cluster).toBe(grantCluster);
   expect(
     route!.typed_per_filter_config?.["envoy.filters.http.dynamic_forward_proxy"]
       ?.disabled,
@@ -354,14 +354,16 @@ test.each([
   );
 });
 
-test("ends the platform up values with an error in prod while agent-runtime-grants is on", async () => {
-  const repository = await loadRepository("prod", root, {
-    features: { "agent-runtime-grants": true, "agent-runtime-service": false },
-  });
-
-  expect(repository.sandboxGrants?.length).toBe(1);
-  expect(() => sandboxGrantsHelmArgs(repository, component)).toThrow(
-    "cannot render in prod",
+test("refuses to load agent-runtime-grants on in prod, because the flag manifest marks it not applicable there", async () => {
+  await expect(
+    loadRepository("prod", root, {
+      features: {
+        "agent-runtime-grants": true,
+        "agent-runtime-service": false,
+      },
+    }),
+  ).rejects.toThrow(
+    "flag agent-runtime-grants is on in the prod overlay but infra/catalog/flags.yaml marks it not applicable to prod",
   );
 });
 
