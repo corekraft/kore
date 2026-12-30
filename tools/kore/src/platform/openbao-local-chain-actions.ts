@@ -13,6 +13,7 @@ export interface ChainDeps {
   close: () => Promise<StepResult>;
   applyVault: (expectedName: string) => Promise<StepResult>;
   applyCredential: () => Promise<StepResult>;
+  applyMadeUp: () => Promise<StepResult>;
   applySecretsApi: () => Promise<StepResult>;
   restart: () => Promise<StepResult>;
 }
@@ -85,10 +86,14 @@ export class ChainActions {
     if (vault.result !== "applied") {
       return vault;
     }
+    const madeUp = await this.deps.applyMadeUp();
+    if (madeUp.result !== "applied") {
+      return madeUp;
+    }
     const secrets = await this.deps.applySecretsApi();
     return {
       result: secrets.result,
-      message: `${opened.message} ${vault.message} ${secrets.message}`,
+      message: `${opened.message} ${vault.message} ${madeUp.message} ${secrets.message}`,
     };
   }
 }

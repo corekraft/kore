@@ -110,6 +110,7 @@ export type { ApplyDeps } from "./openbao-local-chain-apply.js";
 export { chainLogin, type ChainLogin } from "./openbao-local-chain-login.js";
 export {
   applyCredentialStack,
+  applyMadeUpRole,
   applySecretsApi,
   applyVault,
 } from "./openbao-local-chain-stacks.js";

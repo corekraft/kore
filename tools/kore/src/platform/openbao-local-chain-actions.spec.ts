@@ -21,6 +21,10 @@ function depsWith(overrides: Partial<ChainDeps> = {}): ChainDeps {
       result: "applied",
       message: "credential",
     })),
+    applyMadeUp: vi.fn(async () => ({
+      result: "applied",
+      message: "made-up",
+    })),
     applySecretsApi: vi.fn(async () => ({
       result: "applied",
       message: "secrets",
@@ -168,19 +172,30 @@ describe("ChainActions: the preparation before the close", () => {
 });
 
 describe("ChainActions: open, then apply the stacks", () => {
-  test("opens, applies openbao-vault with the local name, then applies secrets-api", async () => {
+  test("opens, applies openbao-vault with the local name, then the made-up role, then secrets-api", async () => {
     const deps = depsWith();
 
     const result = await new ChainActions(deps).run("open-apply-stacks");
 
     expect(deps.open).toHaveBeenCalledTimes(1);
     expect(deps.applyVault).toHaveBeenCalledWith("kore-local");
+    expect(deps.applyMadeUp).toHaveBeenCalledTimes(1);
     expect(deps.applySecretsApi).toHaveBeenCalledTimes(1);
     expect(deps.applyCredential).not.toHaveBeenCalled();
     expect(result).toEqual({
       result: "applied",
-      message: "created applied secrets",
+      message: "created applied made-up secrets",
     });
+  });
+
+  test("does not apply secrets-api when the made-up role is refused", async () => {
+    const refused: StepResult = { result: "refused", message: "guard" };
+    const deps = depsWith({ applyMadeUp: vi.fn(async () => refused) });
+
+    const result = await new ChainActions(deps).run("open-apply-stacks");
+
+    expect(result).toBe(refused);
+    expect(deps.applySecretsApi).not.toHaveBeenCalled();
   });
 
   test("does not apply secrets-api when openbao-vault is not applied", async () => {

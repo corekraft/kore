@@ -6,6 +6,7 @@ import { applyStack } from "./openbao-local-chain-apply.js";
 import { loginNamesOf } from "../security/index.js";
 import {
   applyCredentialStack,
+  applyMadeUpRole,
   applySecretsApi,
   applyVault,
   suborgsOf,
@@ -27,15 +28,36 @@ vi.mock("../security/index.js", () => ({
   })),
 }));
 
+vi.mock("./openbao-local-login-bootstrap.js", () => ({
+  bootstrapLogin: vi.fn(async () => ({
+    accepted: true,
+    token: "bootstrap-token",
+    seconds: 900,
+  })),
+}));
+
 const repository = {
   root: "/repo",
   environment: { name: "local" },
 } as unknown as Repository;
 
+function policyOf(suborgs: string[]): string {
+  return suborgs
+    .map(
+      (suborg) =>
+        `path "secret/data/kore-workers/${suborg}/+" {\n  capabilities = ["read"]\n}\n`,
+    )
+    .join("\n");
+}
+
 function callsWith(
   kubectl: (verb: string, args: string[]) => Promise<string>,
+  policy: string = policyOf(["acme", "globex"]),
 ): ProofCalls {
-  return { kubectl: vi.fn(kubectl) } as unknown as ProofCalls;
+  return {
+    kubectl: vi.fn(kubectl),
+    bao: vi.fn(async () => policy),
+  } as unknown as ProofCalls;
 }
 
 function depsWith(calls: ProofCalls): ApplyDeps {
@@ -71,6 +93,33 @@ describe("suborgsOf", () => {
 
   test("gives no suborgs when no secrets-api role stands", () => {
     expect(suborgsOf({ roles: ["kore-suborgs"], policies: [] })).toEqual([]);
+  });
+
+  test.fails(
+    "does not read a stand-in role as a suborg (fault, open for the lead, who decides the rights)",
+    () => {
+      expect(
+        suborgsOf({ roles: ["secrets-api-workers-acme"], policies: [] }),
+      ).toEqual([]);
+    },
+  );
+});
+
+describe("applySecretsApi: the stand-in log", () => {
+  test("logs each secrets-api role it reads as a suborg, and says it proves no right", async () => {
+    vi.mocked(loginNamesOf).mockResolvedValueOnce({
+      roles: ["secrets-api-workers-acme"],
+      policies: [],
+    });
+    const deps = depsWith(callsWith(made));
+
+    await applySecretsApi(deps, repository);
+
+    expect(deps.print).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /secrets-api-workers-acme.*stand-in of the name only, and it is not proof of rights/,
+      ),
+    );
   });
 });
 
@@ -129,15 +178,27 @@ describe("applyCredentialStack: the credential account", () => {
 });
 
 describe("applyCredentialStack: the stack", () => {
-  test("applies the credential provider with no suborgs, on the local cluster name", async () => {
+  test("applies the credential provider with the acme and globex suborgs, on the local cluster name", async () => {
     await applyCredentialStack(depsWith(callsWith(made)));
 
     expect(applyStack).toHaveBeenCalledWith(expect.anything(), {
       name: "credential-provider",
       directory: "infra/tofu/stacks/credential-provider",
       expectedName: "kore-local",
-      variables: { suborgs: "[]" },
+      variables: { suborgs: '["acme","globex"]' },
     });
+  });
+
+  test("stops when the stored policy names no suborg, as an empty list would leave it", async () => {
+    const calls = callsWith(made, "");
+
+    await expect(applyCredentialStack(depsWith(calls))).rejects.toThrow(
+      /names the suborgs \[\], and it must name exactly \["acme","globex"\]/,
+    );
+    expect(calls.bao).toHaveBeenCalledWith(
+      ["policy", "read", "kore-credential-provider"],
+      "bootstrap-token",
+    );
   });
 
   test("gives the result of the stack", async () => {
@@ -175,5 +236,28 @@ describe("applySecretsApi", () => {
     await applySecretsApi(depsWith(calls), repository);
 
     expect(calls.kubectl).not.toHaveBeenCalled();
+  });
+});
+
+describe("applyMadeUpRole", () => {
+  test("applies the made-up role on the local cluster name, with its value and its two suborgs", async () => {
+    await applyMadeUpRole(depsWith(callsWith(made)));
+
+    expect(applyStack).toHaveBeenCalledWith(expect.anything(), {
+      name: "made-up-role",
+      directory: "infra/tofu/stacks/made-up-role",
+      expectedName: "kore-local",
+      variables: {
+        made_up_value: "made-up-payments",
+        suborgs: '["acme","globex"]',
+      },
+    });
+  });
+
+  test("refuses a value that does not start with made-up-, and applies nothing", async () => {
+    await expect(
+      applyMadeUpRole(depsWith(callsWith(made)), "payments"),
+    ).rejects.toThrow(/does not start with made-up-/);
+    expect(applyStack).not.toHaveBeenCalled();
   });
 });

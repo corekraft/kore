@@ -16,7 +16,12 @@ const auditPath = "/openbao/audit/audit.log";
 const registration = /^service_registration "kubernetes" \{\}\n?/m;
 const localLoginPath =
   "infra/environments/local/values/openbao-operator-login.yaml";
-const stackNames = ["openbao-vault", "credential-provider", "secrets-api"];
+const stackNames = [
+  "openbao-vault",
+  "credential-provider",
+  "secrets-api",
+  "made-up-role",
+];
 
 const standinScript = [
   'const fs = require("node:fs");',

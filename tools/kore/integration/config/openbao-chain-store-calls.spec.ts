@@ -2,6 +2,7 @@ import { afterAll, expect, test } from "vitest";
 import {
   ChainActions,
   applyCredentialStack,
+  applyMadeUpRole,
   applySecretsApi,
   applyVault,
   chainLogin,
@@ -38,6 +39,7 @@ const deps: ChainDeps = {
   close: login.close,
   applyVault: (expectedName) => applyVault(stackDeps(), expectedName),
   applyCredential: () => applyCredentialStack(stackDeps()),
+  applyMadeUp: () => applyMadeUpRole(stackDeps()),
   applySecretsApi: () => applySecretsApi(stackDeps(), repository),
   restart: restartStore,
 };
