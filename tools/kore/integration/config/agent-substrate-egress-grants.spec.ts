@@ -8,7 +8,6 @@ import {
   sandboxGrantsHelmArgs,
 } from "../../src/platform/index.js";
 import {
-  cleartextChain,
   envoy,
   hostList,
   renderText,
@@ -16,6 +15,7 @@ import {
 } from "./agent-substrate-egress-support.js";
 import {
   admits,
+  cleartextChain,
   cleartextDomains,
   component,
   dnsCaches,
