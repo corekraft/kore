@@ -70,9 +70,10 @@ have proposed ADRs only: the nightly proof of a clean local up, proposed in
 [The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md),
 and the loopback address for each host port, proposed in
 [k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md).
-The `stop` and `down` commands, and the image tag reuse and registry tag
-pruning that [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md) also decides,
-have no accepted ADR (see Open questions).
+The `stop` and `down` commands have no accepted ADR.
+[Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
+decides the image tag reuse and registry tag pruning. Only their owner and
+code are open (see Open questions).
 
 ## What it does not offer
 
