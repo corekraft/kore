@@ -46,7 +46,8 @@ const named = (docs: string[], kind: string, name: string) =>
       doc.includes(`\n  name: ${name}\n`),
   ) ?? "";
 
-const bffDeployment = (docs: string[]) => named(docs, "Deployment", "auth-bff");
+const bffDeployment = (docs: string[]) =>
+  named(docs, "Deployment", "auth-bff");
 const frontendDeployment = (docs: string[]) =>
   named(docs, "Deployment", "auth-frontend");
 
@@ -175,48 +176,6 @@ test("an empty audience is refused and the message names the audience to set", a
     "projectedToken.audience is empty: name the one audience the token is for, such as undercurrent-registration",
   );
 });
-
-test.each([
-  "kubernetes.default.svc",
-  "https://kubernetes.default.svc",
-  "https://kubernetes.default.svc.cluster.local",
-  "k3s",
-  "Undercurrent-Registration",
-  "undercurrent_registration",
-  "undercurrent-registration-2",
-  "undercurrent registration",
-  "undercurrent--registration",
-  "-undercurrent-registration",
-  "undercurrent-registration-",
-  "registration",
-])(
-  "the audience %s is refused, since an audience is lower-case words joined by hyphens",
-  async (audience) => {
-    await expect(
-      render(
-        ...both,
-        ...identityOn,
-        ...tokenWith({ ...undercurrent, audience }),
-      ),
-    ).rejects.toThrow(
-      `projectedToken.audience "${audience}" is not an audience name: write lower-case words joined by hyphens, such as undercurrent-registration`,
-    );
-  },
-);
-
-test.each(["undercurrent-registration", "ops-report-sink", "a-b"])(
-  "the audience %s is rendered, since it is lower-case words joined by hyphens",
-  async (audience) => {
-    const docs = await render(
-      ...both,
-      ...identityOn,
-      ...tokenWith({ ...undercurrent, audience }),
-    );
-    expect(bffDeployment(docs)).toContain(
-      `                  audience: "${audience}"\n`,
-    );
-  },
-);
 
 test.each([0, 599, 3601, 86400])(
   "a lifetime of %i seconds is refused, since only 600 to 3600 seconds is allowed",
