@@ -36,13 +36,13 @@ class FlagGatedQueueStore(
     private val memory: QueueStore,
     private val durable: QueueStore?,
 ) : QueueStore {
-    private fun active(): QueueStore = if (durable != null && flagOn()) durable else memory
-
     override fun append(entry: QueueEntry) {
-        active().append(entry)
+        memory.append(entry)
+        durable?.append(entry)
     }
 
-    override fun entries(): List<QueueEntry> = active().entries()
+    override fun entries(): List<QueueEntry> =
+        if (durable != null && flagOn()) durable.entries() else memory.entries()
 }
 
 class JdbcQueueStore(private val jdbc: JdbcTemplate) : QueueStore {
