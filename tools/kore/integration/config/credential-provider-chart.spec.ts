@@ -304,11 +304,31 @@ test("the flag on refuses a plain http Grants address, because the token would c
   );
 });
 
+test("the flag on refuses a plain http Grants address in capital letters, because a URL scheme has no case", async () => {
+  await assert.rejects(
+    render(true, {
+      ...madeUpValues,
+      "credentialProvider.grantsUrl": "HTTP://credential-grants.kore-credential-provider.svc:8080",
+    }),
+    (error: Error) => error.message.includes("credentialProvider.grantsUrl is plain http"),
+  );
+});
+
 test("the flag on refuses a plain http OpenBao address, because the token would cross the network unencrypted", async () => {
   await assert.rejects(
     render(true, {
       ...madeUpValues,
       "credentialProvider.openBaoAddress": "http://openbao.kore-credential-provider.svc:8200",
+    }),
+    (error: Error) => error.message.includes("credentialProvider.openBaoAddress is plain http"),
+  );
+});
+
+test("the flag on refuses a plain http OpenBao address in capital letters, because a URL scheme has no case", async () => {
+  await assert.rejects(
+    render(true, {
+      ...madeUpValues,
+      "credentialProvider.openBaoAddress": "HTTP://openbao.kore-credential-provider.svc:8200",
     }),
     (error: Error) => error.message.includes("credentialProvider.openBaoAddress is plain http"),
   );
