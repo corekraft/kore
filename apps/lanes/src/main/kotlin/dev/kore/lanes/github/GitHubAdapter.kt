@@ -158,10 +158,10 @@ class GitHubAdapter(
         }
     }
 
-    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> {
+    override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> {
         if (!SLUG.matches(productSlug)) return badProductSlug()
         return try {
-            val leaves = mutableListOf<Int>()
+            val leaves = mutableMapOf<Int, OpenLeaf>()
             var page = 1
             var hasMore = true
             while (hasMore) {
@@ -190,7 +190,12 @@ class GitHubAdapter(
                         }
                         val totalCount = totalField.asInt()
                         if (totalCount == 0) {
-                            leaves += issueNode.path("number").asInt()
+                            val labelsField = issueNode.path("labels")
+                            if (labelsField.isNull || labelsField.isMissingNode) {
+                                return unavailable(GitHubRequestFailed(path, null, reason = "absent labels. Lanes cannot tell which labels an open leaf holds. Check the base address and the GitHub API version, then read again.", method = "GET"))
+                            }
+                            val number = issueNode.path("number").asInt()
+                            leaves.putIfAbsent(number, OpenLeaf(number, fieldsOf(issueNode, "labels", "name")))
                         }
                     }
                     if (response.size() < 100) {
@@ -200,7 +205,7 @@ class GitHubAdapter(
                     }
                 }
             }
-            GitHubResult.Done(leaves.sorted())
+            GitHubResult.Done(leaves.values.sortedBy { it.number })
         } catch (failure: GitHubRequestFailed) {
             unavailable(failure)
         }

@@ -102,14 +102,14 @@ class FakeGitHubPort : GitHubPort {
     override fun closePullRequest(number: Int): GitHubResult<Unit> =
         write(number) { recorded += GitHubCall.ClosePullRequest(number) }
 
-    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> {
+    override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> {
         val productLabel = "product-$productSlug"
         val leaves = held.values
             .filter { it.view.state == IssueState.OPEN }
             .filter { productLabel in it.view.labels }
             .filter { it.view.subIssueCount == 0 }
-            .map { it.view.number }
-            .sorted()
+            .map { OpenLeaf(it.view.number, it.view.labels) }
+            .sortedBy { it.number }
         return GitHubResult.Done(leaves)
     }
 
