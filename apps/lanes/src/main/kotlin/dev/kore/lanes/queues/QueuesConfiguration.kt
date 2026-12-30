@@ -11,15 +11,16 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.JdbcTemplate
 
-internal fun durableQueueStore(flagOn: Boolean, jdbc: JdbcTemplate?): QueueStore =
-    if (flagOn && jdbc != null) JdbcQueueStore(jdbc) else InMemoryQueueStore()
-
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(LanesSettings::class)
 class QueuesConfiguration {
     @Bean
     fun queueStore(flags: FlagSource, jdbc: ObjectProvider<JdbcTemplate>): QueueStore =
-        durableQueueStore(isOn(LANES_WEIGHTS_FLAG, flags), jdbc.getIfAvailable())
+        FlagGatedQueueStore(
+            flagOn = { isOn(LANES_WEIGHTS_FLAG, flags) },
+            memory = InMemoryQueueStore(),
+            durable = jdbc.getIfAvailable()?.let { JdbcQueueStore(it) },
+        )
 
     @Bean
     fun leafProducts(gitHubPort: GitHubPort): LeafProducts = GitHubLeafProducts(gitHubPort)

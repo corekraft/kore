@@ -31,6 +31,20 @@ class InMemoryQueueStore : QueueStore {
     override fun entries(): List<QueueEntry> = log.toList()
 }
 
+class FlagGatedQueueStore(
+    private val flagOn: () -> Boolean,
+    private val memory: QueueStore,
+    private val durable: QueueStore?,
+) : QueueStore {
+    private fun active(): QueueStore = if (durable != null && flagOn()) durable else memory
+
+    override fun append(entry: QueueEntry) {
+        active().append(entry)
+    }
+
+    override fun entries(): List<QueueEntry> = active().entries()
+}
+
 class JdbcQueueStore(private val jdbc: JdbcTemplate) : QueueStore {
     override fun append(entry: QueueEntry) {
         jdbc.update(

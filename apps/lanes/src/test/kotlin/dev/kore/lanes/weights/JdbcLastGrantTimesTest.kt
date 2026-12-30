@@ -61,6 +61,8 @@ class JdbcLastGrantTimesTest {
         val jdbc = ClaimsDatabase.migratedJdbc()
         grant(jdbc, "request-off", "alpha", "c-5", Instant.parse("2026-12-30T10:00:00Z"))
 
-        assertThat(lastGrantTimesOf(flagOn = false, jdbc = jdbc).lastGrantAt("alpha")).isNull()
+        val gated = FlagGatedLastGrantTimes({ false }, NoLastGrantTimes(), JdbcLastGrantTimes(jdbc))
+
+        assertThat(gated.lastGrantAt("alpha")).isNull()
     }
 }

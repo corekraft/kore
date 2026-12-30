@@ -6,8 +6,10 @@ import dev.kore.lanes.queues.QueueBoard
 import dev.kore.lanes.queues.QueueBoardOrder
 import dev.kore.lanes.queues.QueueOrder
 import dev.kore.lanes.weights.LANES_WEIGHTS_FLAG
+import dev.kore.lanes.weights.FlagGatedLastGrantTimes
+import dev.kore.lanes.weights.JdbcLastGrantTimes
 import dev.kore.lanes.weights.LastGrantTimes
-import dev.kore.lanes.weights.lastGrantTimesOf
+import dev.kore.lanes.weights.NoLastGrantTimes
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -20,5 +22,9 @@ class NextClaimConfiguration {
 
     @Bean
     fun lastGrantTimes(flags: FlagSource, jdbc: ObjectProvider<JdbcTemplate>): LastGrantTimes =
-        lastGrantTimesOf(isOn(LANES_WEIGHTS_FLAG, flags), jdbc.getIfAvailable())
+        FlagGatedLastGrantTimes(
+            flagOn = { isOn(LANES_WEIGHTS_FLAG, flags) },
+            memory = NoLastGrantTimes(),
+            durable = jdbc.getIfAvailable()?.let { JdbcLastGrantTimes(it) },
+        )
 }

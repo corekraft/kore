@@ -28,5 +28,11 @@ class JdbcLastGrantTimes(private val jdbc: JdbcTemplate) : LastGrantTimes {
     }
 }
 
-fun lastGrantTimesOf(flagOn: Boolean, jdbc: JdbcTemplate?): LastGrantTimes =
-    if (flagOn && jdbc != null) JdbcLastGrantTimes(jdbc) else NoLastGrantTimes()
+class FlagGatedLastGrantTimes(
+    private val flagOn: () -> Boolean,
+    private val memory: LastGrantTimes,
+    private val durable: LastGrantTimes?,
+) : LastGrantTimes {
+    override fun lastGrantAt(product: String): Instant? =
+        if (durable != null && flagOn()) durable.lastGrantAt(product) else memory.lastGrantAt(product)
+}
