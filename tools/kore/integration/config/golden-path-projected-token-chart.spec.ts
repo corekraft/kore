@@ -1,67 +1,19 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { findRoot } from "../../src/config/index.js";
-
-const run = promisify(execFile);
-const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
-const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
-
-async function render(...set: string[]): Promise<string[]> {
-  const root = await findRoot();
-  const { stdout } = await run("helm", [
-    "template",
-    "golden-path-workload",
-    join(root, "infra/charts/golden-path-workload"),
-    ...set,
-  ]);
-  return stdout.split("\n---\n").filter((doc) => /^kind:/m.test(doc));
-}
-
-const service = ["--set", "service=auth"];
-const both = [
-  ...service,
-  "--set",
-  `frontend.image=${frontend}`,
-  "--set",
-  `bff.image=${bff}`,
-];
-const frontendOnly = [...service, "--set", `frontend.image=${frontend}`];
-const identityOn = ["--set", "serviceIdentity=true"];
-const undercurrent = {
-  audience: "undercurrent-registration",
-  path: "/var/run/secrets/undercurrent/token",
-  expirationSeconds: 3600,
-};
-const tokenWith = (value: object) => [
-  "--set-json",
-  `projectedToken=${JSON.stringify(value)}`,
-];
-
-const named = (docs: string[], kind: string, name: string) =>
-  docs.find(
-    (doc) =>
-      new RegExp(`^kind: ${kind}$`, "m").test(doc) &&
-      doc.includes(`\n  name: ${name}\n`),
-  ) ?? "";
-
-const bffDeployment = (docs: string[]) => named(docs, "Deployment", "auth-bff");
-const frontendDeployment = (docs: string[]) =>
-  named(docs, "Deployment", "auth-frontend");
-
-const tokenVolume = [
-  "        - name: service-token",
-  "          projected:",
-  "            sources:",
-  "              - serviceAccountToken:",
-  '                  audience: "undercurrent-registration"',
-  "                  expirationSeconds: 3600",
-  '                  path: "token"',
-  "",
-].join("\n");
+import {
+  bffDeployment,
+  both,
+  frontendDeployment,
+  frontendOnly,
+  identityOn,
+  invalidAudienceNames,
+  invalidRealmIssuerAudiences,
+  projectedTokenGoldenFixture,
+  render,
+  tokenVolume,
+  tokenWith,
+  undercurrent,
+} from "./golden-path-projected-token-chart-support.js";
 
 test("a render with no projectedToken mounts no projected token in any workload", async () => {
   const docs = await render(...both, ...identityOn);
@@ -178,20 +130,7 @@ test("an empty audience is refused and the message names the audience to set", a
   );
 });
 
-test.each([
-  "kubernetes.default.svc",
-  "https://kubernetes.default.svc",
-  "https://kubernetes.default.svc.cluster.local",
-  "k3s",
-  "Undercurrent-Registration",
-  "undercurrent_registration",
-  "undercurrent-registration-2",
-  "undercurrent registration",
-  "undercurrent--registration",
-  "-undercurrent-registration",
-  "undercurrent-registration-",
-  "registration",
-])(
+test.each(invalidAudienceNames)(
   "the audience %s is refused, since an audience is lower-case words joined by hyphens",
   async (audience) => {
     await expect(
@@ -206,14 +145,7 @@ test.each([
   },
 );
 
-test.each([
-  "https://kubernetes.default.svc.cluster.local",
-  "http://keycloak.platform.kore.internal/realms/platform",
-  "https://keycloak.platform.kore.internal/realms/other",
-  "https://keycloak.platform.kore.internal/realms/platform/",
-  "https://keycloak.platform.kore.internal/realms/platform extra",
-  "https://keycloak.platform.kore.internal/realms/platform/extra",
-])(
+test.each(invalidRealmIssuerAudiences)(
   "the audience %s is refused, since it is neither lower-case words joined by hyphens nor the realm issuer URL",
   async (audience) => {
     await expect(
@@ -255,18 +187,8 @@ test.each([
 );
 
 test("the hyphenated audience undercurrent-registration renders as its golden fixture, byte for byte", async () => {
-  const root = await findRoot();
   const docs = await render(...both, ...identityOn, ...tokenWith(undercurrent));
-  assert.equal(
-    docs.join("\n---\n"),
-    await readFile(
-      join(
-        root,
-        "tools/kore/integration/config/fixtures/golden-path-workload-projected-token.golden.yaml",
-      ),
-      "utf8",
-    ),
-  );
+  assert.equal(docs.join("\n---\n"), await projectedTokenGoldenFixture());
 });
 
 test.each(["undercurrent-registration", "ops-report-sink", "a-b"])(
