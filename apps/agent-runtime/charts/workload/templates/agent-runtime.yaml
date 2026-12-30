@@ -22,6 +22,18 @@
 {{- if and $reports (not $undercurrentBase) }}
 {{- fail "The feature agent-runtime-sandbox-reports is on, and undercurrent.base is empty. Set undercurrent.base to the base address of the Undercurrent registration route in the values file of kore-agent-runtime, or keep the feature off." }}
 {{- end }}
+{{- $grantsBase := ((.Values.grants | default dict).baseUrl | default "") }}
+{{- $grantsCaFile := ((.Values.grants | default dict).caFile | default "") }}
+{{- $grantsClientId := ((.Values.grants | default dict).clientId | default "") }}
+{{- $grantsRealmTokenUrl := ((.Values.grants | default dict).realmTokenUrl | default "") }}
+{{- $grantsScope := ((.Values.grants | default dict).scope | default "") }}
+{{- $grantsTokenAudience := ((.Values.grants | default dict).tokenAudience | default "") }}
+{{- if and $grantsClientId (not $grantsRealmTokenUrl) }}
+{{- fail "The Grants sign-in is on, because grants.clientId is set, and grants.realmTokenUrl is empty. Set grants.realmTokenUrl to the token address of the realm of Grants, in the values file of kore-agent-runtime, or clear grants.clientId to turn the sign-in off." }}
+{{- end }}
+{{- if and $grantsClientId (not $grantsTokenAudience) }}
+{{- fail "The Grants sign-in is on, because grants.clientId is set, and grants.tokenAudience is empty. Set grants.tokenAudience to the audience of the projected token of Grants, in the values file of kore-agent-runtime, or clear grants.clientId to turn the sign-in off." }}
+{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -100,6 +112,28 @@ spec:
             - name: AGENTRUNTIME_UNDERCURRENT_TOKENFILE
               value: /var/run/secrets/undercurrent/token
             {{- end }}
+            {{- if $grantsBase }}
+            - name: AGENTRUNTIME_GRANTS_BASEURL
+              value: {{ $grantsBase | quote }}
+            {{- end }}
+            {{- if $grantsCaFile }}
+            - name: AGENTRUNTIME_GRANTS_CAFILE
+              value: {{ $grantsCaFile | quote }}
+            {{- end }}
+            {{- if $grantsClientId }}
+            - name: AGENTRUNTIME_GRANTS_CLIENTID
+              value: {{ $grantsClientId | quote }}
+            - name: AGENTRUNTIME_GRANTS_TOKENFILE
+              value: /var/run/secrets/grants/token
+            {{- end }}
+            {{- if $grantsRealmTokenUrl }}
+            - name: AGENTRUNTIME_GRANTS_REALMTOKENURL
+              value: {{ $grantsRealmTokenUrl | quote }}
+            {{- end }}
+            {{- if $grantsScope }}
+            - name: AGENTRUNTIME_GRANTS_SCOPE
+              value: {{ $grantsScope | quote }}
+            {{- end }}
             {{- if kindIs "map" .Values.flags }}
             - name: AGENTRUNTIME_FLAGSFILE
               value: /etc/agent-runtime/flags/flags.json
@@ -158,6 +192,9 @@ spec:
             {{- if $reports }}
             - {name: undercurrent, mountPath: /var/run/secrets/undercurrent, readOnly: true}
             {{- end }}
+            {{- if $grantsClientId }}
+            - {name: grants, mountPath: /var/run/secrets/grants, readOnly: true}
+            {{- end }}
             {{- if kindIs "map" .Values.flags }}
             - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
             {{- end }}
@@ -210,6 +247,15 @@ spec:
               - serviceAccountToken:
                   audience: undercurrent-registration
                   expirationSeconds: 3600
+                  path: token
+        {{- end }}
+        {{- if $grantsClientId }}
+        - name: grants
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: {{ $grantsTokenAudience | quote }}
+                  expirationSeconds: 600
                   path: token
         {{- end }}
         {{- if kindIs "map" .Values.flags }}
