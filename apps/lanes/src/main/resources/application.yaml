@@ -20,6 +20,8 @@ management:
 lanes:
   envoy-of:
     example-product: "example-client/example-envoy"
+  line:
+    fields: false
   admission:
     node-cpu-millis: 16000
     node-memory-mib: 21280
