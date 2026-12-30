@@ -37,6 +37,7 @@ function contextOf(
 ): {
   context: CommandContext;
   run: ReturnType<typeof vi.fn>;
+  stderr: ReturnType<typeof vi.fn<(text: string) => void>>;
 } {
   const run = vi.fn(async () => 0);
   const stderr = vi.fn<(text: string) => void>();
@@ -50,6 +51,7 @@ function contextOf(
   return {
     context: { json, options, deps },
     run,
+    stderr,
   };
 }
 
@@ -101,7 +103,7 @@ describe("spawn with the ticket gate off or not for a ticket", () => {
 describe("spawn with a refusal from the ticket gate", () => {
   it("refuses before the session command runs, and prints the refusal", async () => {
     vi.mocked(ticketTakeGate).mockResolvedValue(REFUSAL);
-    const { context, run } = contextOf({
+    const { context, run, stderr } = contextOf({
       role: "writer",
       idea: "#9793",
       name: "writer-ticket-9793",
@@ -111,18 +113,21 @@ describe("spawn with a refusal from the ticket gate", () => {
     await expect(gated.run(context)).resolves.toBe(1);
 
     expect(run).not.toHaveBeenCalled();
-    expect(context.deps.stderr).toHaveBeenCalledExactlyOnceWith(`${REFUSAL}\n`);
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(`${REFUSAL}\n`);
   });
 
   it("prints the refusal as JSON first when the command was given --json", async () => {
     vi.mocked(ticketTakeGate).mockResolvedValue(REFUSAL);
-    const { context, run } = contextOf({ role: "writer", idea: "9793" }, true);
+    const { context, run, stderr } = contextOf(
+      { role: "writer", idea: "9793" },
+      true,
+    );
     const gated = gatedSpawnCommand(commandOf(run));
 
     await expect(gated.run(context)).resolves.toBe(1);
 
     expect(run).not.toHaveBeenCalled();
-    expect(context.deps.stderr).toHaveBeenCalledExactlyOnceWith(
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(
       `${JSON.stringify({ error: REFUSAL })}\n${REFUSAL}\n`,
     );
   });
