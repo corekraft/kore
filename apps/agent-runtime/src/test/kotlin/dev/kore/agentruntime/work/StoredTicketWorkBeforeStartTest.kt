@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.work
 
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipEntry
@@ -58,15 +59,15 @@ class StoredTicketWorkBeforeStartTest {
     }
 
     @Test
-    fun `a before-start hook that refuses leaves no work record, and the relay starts no ticket`() {
+    fun `a before-start hook that raises an IO error leaves no work record, and the relay starts no ticket`() {
         val work = StoredTicketWork(
             volume,
             TicketSources { TicketSource("Add the note", "Body text", BASE, archive()) },
             relay,
         ) { _, _ -> }
 
-        assertThrows<IllegalStateException> {
-            work.call("sbx-1", 1234, false, false) { throw IllegalStateException("made-up refusal") }
+        assertThrows<IOException> {
+            work.call("sbx-1", 1234, false, false) { throw IOException("made-up write failure") }
         }
 
         assertFalse(recordOnDisk("sbx-1"), "The refused give left a work record on disk.")

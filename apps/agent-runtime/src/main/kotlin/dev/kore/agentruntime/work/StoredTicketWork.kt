@@ -181,7 +181,7 @@ class StoredTicketWork(
     ) {
         try {
             beforeStart()
-        } catch (refusal: RuntimeException) {
+        } catch (refusal: Exception) {
             restore(dir, previous, pathsBefore, resultBefore)
             throw refusal
         }

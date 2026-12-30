@@ -393,8 +393,8 @@ class AgentSandboxController(
         val source = tickets ?: throw WorkOff()
         val status = named.consent.give(key, named.client.id, ticket, sum) { hook, admit ->
             source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg), admit) {
-                hook()
                 service.countAsWork(id)
+                hook()
             }
         }
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
