@@ -3,6 +3,7 @@ import type { StateFiles } from "./openbao-local-login-state.js";
 import {
   chainStateRoot,
   openChainRecord,
+  readChainRecord,
 } from "./openbao-local-chain-record.js";
 
 function memoryFiles(texts: Record<string, string> = {}): StateFiles & {
@@ -88,6 +89,117 @@ describe("openChainRecord", () => {
     ).rejects.toThrow(/is not a record of this proof/);
     expect(files.texts.get("/repo/.kore/openbao-local-chain/record.json")).toBe(
       "not json",
+    );
+  });
+});
+
+describe("openChainRecord: the namespaces the run made", () => {
+  test("records a namespace with its uid and whether the run made it, and a later start reads it", async () => {
+    const files = memoryFiles();
+    const record = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+
+    await record.markNamespace("openbao", { createdByRun: true, uid: "uid-1" });
+
+    const later = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+    expect(later.namespaceEntry("openbao")).toEqual({
+      createdByRun: true,
+      uid: "uid-1",
+    });
+  });
+
+  test("forgets a namespace, and a later start no longer reads it", async () => {
+    const files = memoryFiles();
+    const record = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+    await record.markNamespace("openbao", { createdByRun: true, uid: "uid-1" });
+
+    await record.forgetNamespace("openbao");
+
+    expect(record.namespaceEntry("openbao")).toBeUndefined();
+  });
+
+  test("refuses a namespace entry that holds no uid text, and changes the record not", async () => {
+    const files = memoryFiles({
+      "/repo/.kore/openbao-local-chain/record.json": JSON.stringify({
+        passed: [],
+        namespaces: { openbao: { createdByRun: true } },
+      }),
+    });
+
+    await expect(
+      openChainRecord("/repo/.kore/openbao-local-chain", files),
+    ).rejects.toThrow(/is not a record of this proof/);
+  });
+
+  test("clears the steps, the written paths and the namespaces when a way back starts again", async () => {
+    const files = memoryFiles();
+    const record = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+    await record.markPassed("1-install-and-login-then-open");
+    await record.markWritten("kore-workers/acme/made-up-payments");
+    await record.markNamespace("openbao", { createdByRun: true, uid: "uid-1" });
+
+    await record.startAgain();
+
+    const later = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+    expect(later.hasPassed("1-install-and-login-then-open")).toBe(false);
+    expect(later.hasWritten("kore-workers/acme/made-up-payments")).toBe(false);
+    expect(later.namespaceEntry("openbao")).toBeUndefined();
+  });
+});
+
+describe("readChainRecord", () => {
+  test("answers none, and creates no record and no directory, when no record stands", async () => {
+    const files = memoryFiles();
+
+    const record = await readChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+
+    expect(record).toBeUndefined();
+    expect(files.makeDirectory).not.toHaveBeenCalled();
+    expect(files.texts.size).toBe(0);
+  });
+
+  test("reads the record of an earlier start without changing it", async () => {
+    const files = memoryFiles();
+    const written = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+    await written.markNamespace("openbao", {
+      createdByRun: true,
+      uid: "uid-1",
+    });
+    const before = files.texts.get(
+      "/repo/.kore/openbao-local-chain/record.json",
+    );
+
+    const record = await readChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+
+    expect(record?.namespaceEntry("openbao")).toEqual({
+      createdByRun: true,
+      uid: "uid-1",
+    });
+    expect(files.texts.get("/repo/.kore/openbao-local-chain/record.json")).toBe(
+      before,
     );
   });
 });

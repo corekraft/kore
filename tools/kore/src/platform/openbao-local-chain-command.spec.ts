@@ -7,6 +7,10 @@ import {
   type CommandDeps,
 } from "./openbao-local-chain-command.js";
 import type { ChainRecord } from "./openbao-local-chain-run.js";
+import type {
+  NamespaceEntry,
+  NamespaceRecord,
+} from "./openbao-local-chain-namespaces.js";
 
 const localRepository = {
   environment: {
@@ -15,12 +19,14 @@ const localRepository = {
   },
 } as unknown as Repository;
 
-function memoryRecord(): ChainRecord & {
-  keys: Set<string>;
-  paths: Set<string>;
-} {
+function memoryRecord(): ChainRecord &
+  NamespaceRecord & {
+    keys: Set<string>;
+    paths: Set<string>;
+  } {
   const keys = new Set<string>();
   const paths = new Set<string>();
+  const namespaces: Record<string, NamespaceEntry> = {};
   return {
     keys,
     paths,
@@ -31,6 +37,10 @@ function memoryRecord(): ChainRecord & {
     hasWritten: (path) => paths.has(path),
     markWritten: async (path) => {
       paths.add(path);
+    },
+    namespaceEntry: (name) => namespaces[name],
+    markNamespace: async (name, entry) => {
+      namespaces[name] = entry;
     },
   };
 }
@@ -68,14 +78,84 @@ function commandDeps(overrides: Partial<CommandDeps> = {}): CommandDeps {
 
 describe("parseChainArgs", () => {
   test("takes --apply, and no other flag", () => {
-    expect(parseChainArgs(["--apply"])).toEqual({ apply: true });
-    expect(parseChainArgs([])).toEqual({ apply: false });
+    expect(parseChainArgs(["--apply"])).toEqual({
+      apply: true,
+      wayBack: false,
+    });
+    expect(parseChainArgs([])).toEqual({ apply: false, wayBack: false });
   });
 
-  test("refuses another flag, and names the flag it takes", () => {
+  test("takes --way-back, which runs the way back and not the steps", () => {
+    expect(parseChainArgs(["--way-back"])).toEqual({
+      apply: false,
+      wayBack: true,
+    });
+  });
+
+  test("refuses another flag, and names the flags it takes", () => {
     expect(() => parseChainArgs(["--yes"])).toThrow(
-      "No flag named --yes. The chain takes --apply, which runs each step.",
+      "No flag named --yes. The chain takes --apply, which runs each step, and --way-back",
     );
+  });
+
+  test("refuses --apply and --way-back together, and names the command of each", () => {
+    expect(() => parseChainArgs(["--apply", "--way-back"])).toThrow(
+      "--apply and --way-back cannot be given together. Run mise run secrets-local-chain -- --apply to run the steps, or mise run secrets-local-chain-way-back",
+    );
+  });
+});
+
+describe("runChainCommand with --way-back", () => {
+  test("refuses with exit code 1 and names the missing wiring when no way back is wired", async () => {
+    const deps = commandDeps();
+
+    const code = await runChainCommand(["--way-back"], deps);
+
+    expect(code).toBe(1);
+    expect(deps.error).toHaveBeenCalledWith(
+      expect.stringContaining("The way back is not wired to a cluster"),
+    );
+  });
+
+  test("loads the record of the run and runs the way back on the cluster it is wired to", async () => {
+    const record = vi.fn(async () => ({
+      namespaceEntry: () => undefined,
+      forgetNamespace: async () => undefined,
+      startAgain: async () => undefined,
+    }));
+    const deps = commandDeps({
+      wayBack: {
+        port: {
+          currentContext: async () => "k3d-kore-other",
+          uidOf: async () => undefined,
+          releaseExists: async () => false,
+          uninstall: async () => undefined,
+          deleteNamespace: async () => undefined,
+        },
+        record,
+      },
+    });
+
+    const code = await runChainCommand(["--way-back"], deps);
+
+    expect(code).toBe(1);
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(deps.error).toHaveBeenCalledWith(
+      expect.stringContaining("The way back runs only on k3d-kore-local"),
+    );
+  });
+});
+
+describe("runChainCommand with --apply: the namespaces", () => {
+  test("reads the chain namespaces around each step, so that the run can tell which it made", async () => {
+    const uidOf = vi.fn(async () => undefined);
+    const deps = commandDeps({ namespaces: { uidOf } });
+
+    const code = await runChainCommand(["--apply"], deps);
+
+    expect(code).toBe(0);
+    expect(uidOf).toHaveBeenCalledWith("openbao");
+    expect(uidOf).toHaveBeenCalledWith("kore-made-up");
   });
 });
 

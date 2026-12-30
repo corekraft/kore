@@ -1,14 +1,22 @@
 import { chainStateDirectoryName } from "./openbao-local-login-names.js";
 import { recordPath, type StateFiles } from "./openbao-local-login-state.js";
 import type { ChainRecord } from "./openbao-local-chain-run.js";
+import type {
+  NamespaceEntry,
+  NamespaceRecord,
+} from "./openbao-local-chain-namespaces.js";
+import type { WayBackRecord } from "./openbao-local-chain-way-back.js";
 
 export function chainStateRoot(root: string): string {
   return `${root}/${chainStateDirectoryName}`;
 }
 
+type Namespaces = Record<string, NamespaceEntry>;
+
 interface ChainData {
   passed: string[];
   written: string[];
+  namespaces: Namespaces;
 }
 
 function refusal(path: string): Error {
@@ -23,6 +31,25 @@ function isStringList(value: unknown): value is string[] {
   );
 }
 
+function isEntry(value: unknown): value is NamespaceEntry {
+  const entry = value as Partial<NamespaceEntry> | null;
+  return (
+    typeof entry === "object" &&
+    entry !== null &&
+    typeof entry.createdByRun === "boolean" &&
+    typeof entry.uid === "string"
+  );
+}
+
+function isNamespaces(value: unknown): value is Namespaces {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every(isEntry)
+  );
+}
+
 function parseChainRecord(text: string, path: string): ChainData {
   let body: unknown;
   try {
@@ -33,14 +60,24 @@ function parseChainRecord(text: string, path: string): ChainData {
   if (typeof body !== "object" || body === null) {
     throw refusal(path);
   }
-  const { passed, written = [] } = body as Record<string, unknown>;
-  if (!isStringList(passed) || !isStringList(written)) {
+  const {
+    passed,
+    written = [],
+    namespaces = {},
+  } = body as Record<string, unknown>;
+  if (
+    !isStringList(passed) ||
+    !isStringList(written) ||
+    !isNamespaces(namespaces)
+  ) {
     throw refusal(path);
   }
-  return { passed: [...passed], written: [...written] };
+  return { passed: [...passed], written: [...written], namespaces };
 }
 
-export class ChainRecordFile implements ChainRecord {
+export class ChainRecordFile
+  implements ChainRecord, NamespaceRecord, WayBackRecord
+{
   private constructor(
     private readonly path: string,
     private readonly files: StateFiles,
@@ -62,10 +99,7 @@ export class ChainRecordFile implements ChainRecord {
     path: string,
     files: StateFiles,
   ): Promise<ChainRecordFile> {
-    const record = new ChainRecordFile(path, files, {
-      passed: [],
-      written: [],
-    });
+    const record = new ChainRecordFile(path, files, emptyData());
     await record.save();
     return record;
   }
@@ -92,12 +126,35 @@ export class ChainRecordFile implements ChainRecord {
     await this.save();
   }
 
+  namespaceEntry(name: string): NamespaceEntry | undefined {
+    return this.data.namespaces[name];
+  }
+
+  async markNamespace(name: string, entry: NamespaceEntry): Promise<void> {
+    this.data.namespaces[name] = entry;
+    await this.save();
+  }
+
+  async forgetNamespace(name: string): Promise<void> {
+    delete this.data.namespaces[name];
+    await this.save();
+  }
+
+  async startAgain(): Promise<void> {
+    Object.assign(this.data, emptyData());
+    await this.save();
+  }
+
   private async save(): Promise<void> {
     await this.files.write(
       this.path,
       `${JSON.stringify(this.data, null, 2)}\n`,
     );
   }
+}
+
+function emptyData(): ChainData {
+  return { passed: [], written: [], namespaces: {} };
 }
 
 export async function openChainRecord(
@@ -110,4 +167,11 @@ export async function openChainRecord(
     (await ChainRecordFile.load(path, files)) ??
     (await ChainRecordFile.create(path, files))
   );
+}
+
+export async function readChainRecord(
+  stateRoot: string,
+  files: StateFiles,
+): Promise<ChainRecordFile | undefined> {
+  return ChainRecordFile.load(recordPath(stateRoot), files);
 }
