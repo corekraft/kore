@@ -171,6 +171,17 @@ class ConsentLedgerTest {
     }
 
     @Test
+    fun `a give after a stop between the count file and the started marker goes on from the count`() {
+        give("req-1", 1234)
+        Files.delete(directory.resolve("1.started.json"))
+
+        give("req-2", 1235)
+
+        assertEquals(2, countOnDisk())
+        assertTrue(Files.exists(directory.resolve("1.started.json")))
+    }
+
+    @Test
     fun `never starts a count again from zero when the count file is gone after a give in the first hour`() {
         give("req-1", 1234)
         Files.delete(file)

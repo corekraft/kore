@@ -73,45 +73,60 @@ class ConsentLedger(
         ticket: Int,
         sha256: String,
         work: (beforeStart: () -> Unit) -> WorkStatus,
-    ): WorkStatus =
-        synchronized(giveLock) {
-            requireRunning()
-            val now = clock.instant()
-            if (now.isBefore(consent.start)) throw ConsentNotStarted(consent.number, consent.start)
-            if (!now.isBefore(consent.end)) throw ConsentEnded(consent.number, consent.end)
-            val before = load(now)
-            val known = before.requests[requestId]
-            if (known != null && known != ticket) throw RequestIdUsed(requestId, known)
-            val isNew = ticket !in before.requests.values
-            if (isNew && before.count >= most) throw TicketLimit(consent.number, most)
-            var charged = false
-            val status =
-                try {
-                    work {
-                        requireRunning()
-                        if (isNew && !charged) {
-                            val give = Give(requestId, ticket, client, sha256, now.toString())
-                            write(Count(before.count + 1, before.requests + (requestId to ticket), before.gives + give))
-                            charged = true
-                        }
+    ): WorkStatus = synchronized(giveLock) { giveLocked(requestId, client, ticket, sha256, work) }
+
+    private fun giveLocked(
+        requestId: String,
+        client: String,
+        ticket: Int,
+        sha256: String,
+        work: (beforeStart: () -> Unit) -> WorkStatus,
+    ): WorkStatus {
+        requireRunning()
+        val now = clock.instant()
+        if (now.isBefore(consent.start)) throw ConsentNotStarted(consent.number, consent.start)
+        if (!now.isBefore(consent.end)) throw ConsentEnded(consent.number, consent.end)
+        val before = load(now)
+        val known = before.requests[requestId]
+        if (known != null && known != ticket) throw RequestIdUsed(requestId, known)
+        val isNew = ticket !in before.requests.values
+        if (isNew && before.count >= most) throw TicketLimit(consent.number, most)
+        var charged = false
+        val status =
+            try {
+                work {
+                    requireRunning()
+                    if (isNew && !charged) {
+                        val give = Give(requestId, ticket, client, sha256, now.toString())
+                        write(Count(before.count + 1, before.requests + (requestId to ticket), before.gives + give))
+                        charged = true
                     }
-                } catch (refused: WorkRefused) {
-                    if (charged) write(before)
-                    throw refused
                 }
-            if (!charged && !before.requests.values.contains(ticket)) throw TicketHeldOutsideConsent(consent.number, ticket)
-            status
-        }
+            } catch (refused: WorkRefused) {
+                if (charged) write(before)
+                throw refused
+            }
+        if (!charged && !before.requests.values.contains(ticket)) throw TicketHeldOutsideConsent(consent.number, ticket)
+        return status
+    }
 
     private fun load(now: Instant): Count {
         if (!Files.exists(file)) {
             if (Files.exists(startedFile) || !now.isBefore(consent.start.plus(FIRST_WINDOW))) {
                 throw CountMissing(consent.number)
             }
-            durably(startedFile, mapper.writeValueAsBytes(mapOf("number" to consent.number)))
-            return Count(0, emptyMap(), emptyList()).also(::write)
+            val fresh = Count(0, emptyMap(), emptyList())
+            write(fresh)
+            started()
+            return fresh
         }
-        return read()
+        val existing = read()
+        if (!Files.exists(startedFile)) started()
+        return existing
+    }
+
+    private fun started() {
+        durably(startedFile, mapper.writeValueAsBytes(mapOf("number" to consent.number)))
     }
 
     private fun read(): Count {

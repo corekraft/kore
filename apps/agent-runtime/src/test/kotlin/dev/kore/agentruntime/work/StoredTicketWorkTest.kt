@@ -517,6 +517,17 @@ class StoredTicketWorkTest {
     }
 
     @Test
+    fun `resultBytes whose consent check refuses returns no bytes and leaves the ticket untaken`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        work().call("sb", 1234)
+
+        assertThrows<IllegalStateException> { work().resultBytes("sb") { throw IllegalStateException("made-up refusal") } }
+
+        val record = json.readTree(Files.readString(file("work.json")))
+        assertEquals(0, record.path("takenTickets").size(), "The refused result was marked as taken.")
+    }
+
+    @Test
     fun `resultBytes of a working state throws WorkNoResult`() {
         relay.startState = RelayState.Working
         work().call("sb", 1234)

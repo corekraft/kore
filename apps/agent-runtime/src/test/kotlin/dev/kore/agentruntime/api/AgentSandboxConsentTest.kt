@@ -444,49 +444,33 @@ class AgentSandboxConsentTest {
     }
 
     @Test
-    fun `the person stops the consent, and each later call of the named client is refused`() {
-        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
-        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
-            val id = personSandbox()
-            give(clientToken(), id, 1, "key-1").andExpect(status().isOk)
-            stop(personToken(PERSON), 1).andExpect(status().isOk).andExpect(jsonPath("$.state").value("stopped"))
-            give(clientToken(), id, 2, "key-2").refusedByConsent()
-            state(clientToken(), id, 1).refusedByConsent()
-            result(clientToken(), id).refusedByConsent()
-        }
-    }
-
-    @Test
-    fun `a restart keeps the stop`() {
-        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
-        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
-            personSandbox()
-            stop(personToken(PERSON), 1).andExpect(status().isOk)
-        }
-        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
-            val id = personSandbox()
-            give(clientToken(), id, 2, "key-2").refusedByConsent()
-        }
-    }
-
-    @Test
-    fun `after the stop the service refuses each named client, and a restart keeps that`() {
+    fun `the person stops the consent, and each later call of each named client is refused`() {
         val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
         val clients = setOf(CLIENT, OTHER_CLIENT)
         withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock, clients = clients)) {
             val id = personSandbox()
             give(clientToken(), id, 1, "key-1").andExpect(status().isOk)
-            stop(personToken(PERSON), 1).andExpect(status().isOk)
+            stop(personToken(PERSON), 1).andExpect(status().isOk).andExpect(jsonPath("$.state").value("stopped"))
             clients.forEach { client ->
                 give(clientToken(client), id, 2, "key-$client").refusedByConsent()
                 state(clientToken(client), id, 1).refusedByConsent()
                 result(clientToken(client), id).refusedByConsent()
             }
         }
+    }
+
+    @Test
+    fun `a restart keeps the stop for each named client`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        val clients = setOf(CLIENT, OTHER_CLIENT)
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock, clients = clients)) {
+            personSandbox()
+            stop(personToken(PERSON), 1).andExpect(status().isOk)
+        }
         withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock, clients = clients)) {
             val id = personSandbox()
             clients.forEach { client ->
-                give(clientToken(client), id, 2, "again-$client").refusedByConsent()
+                give(clientToken(client), id, 2, "key-$client").refusedByConsent()
                 state(clientToken(client), id, 1).refusedByConsent()
                 result(clientToken(client), id).refusedByConsent()
             }
