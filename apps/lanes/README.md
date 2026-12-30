@@ -58,6 +58,18 @@ The service accepts bearer tokens from the realm platform. The tokens must be si
 
 The service also refuses a token that lacks an expiry claim, an `azp` claim (the client), or a `sub` claim (the subject), or when the token's audience does not hold `lanes`. The token's scope claim holds the scopes that this token grants. The lane record routes read the claim `kore_product`, which holds one product slug, and refuse the call when that claim is missing, is not one string or names another product.
 
+## Agent-runtime caller
+
+The service gets the caller for agent-runtime from a projected ServiceAccount token. It exchanges the projected token at the realm platform token URL and returns the access token with the caller id from `azp` and the suborg from `kore_suborg`. The source reads these settings:
+
+- `lanes.agent-runtime.token-file`: the file that holds the projected token. The source reads this file on each request.
+- `lanes.agent-runtime.token-url`: the URL of the realm platform token endpoint.
+- `lanes.agent-runtime.client-id`: the client id of the Lanes service client.
+- `lanes.agent-runtime.token-connect-timeout`: the connect timeout of the token request, default 2 seconds.
+- `lanes.agent-runtime.token-request-timeout`: the request timeout of the token request, default 10 seconds.
+
+When a setting is blank, the file is missing or blank, or the token exchange fails, the source returns no caller. Lanes then refuses the sandbox ask with the code `credential-absent` and sends no ask. The source never logs the projected token, the client assertion or the access token. When the exchange fails, the source logs the cause and the fix at WARN and logs no token value.
+
 ## GitHub credential
 
 The service reads the credential `lanes-github` at start-up. The chart injects it in one of two ways:
