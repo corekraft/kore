@@ -7,6 +7,7 @@ mock_provider "vault" {
 }
 
 variables {
+  expected_cluster_name     = "kore-nonprod"
   suborgs                   = ["acme", "beta-2"]
   vault_address             = "https://openbao.kore-nonprod.example.invalid"
   service_account_name      = "secrets-api"

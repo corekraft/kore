@@ -43,6 +43,7 @@ test("the command table names every command, in dispatch order", () => {
     "signer",
     "registry",
     "secrets",
+    "openbao-bootstrap",
     "trust",
     "dns",
     "eval",
@@ -81,6 +82,7 @@ test("each command's mutating actions are exactly the actions that change its en
     signer: ["swap-key"],
     registry: ["rotate-credentials"],
     secrets: ["sync", "smtp", "tokens", "backup", "certificate"],
+    "openbao-bootstrap": ["open", "pause", "close"],
     trust: ["install"],
     dns: ["install", "uninstall"],
     eval: [],
@@ -119,6 +121,9 @@ test("each command runs its own handler", () => {
   expect(runOf("signer")).toBe(handlerOf(local, "signerCommand"));
   expect(runOf("registry")).toBe(handlerOf(local, "registryCommand"));
   expect(runOf("secrets")).toBe(handlerOf(local, "secretsCommand"));
+  expect(runOf("openbao-bootstrap")).toBe(
+    handlerOf(local, "openBootstrapCommand"),
+  );
   expect(runOf("trust")).toBe(handlerOf(local, "trustCommand"));
   expect(runOf("dns")).toBe(handlerOf(dns, "dnsCommand"));
   expect(runOf("eval")).toBe(handlerOf(delivery, "evalCommand"));

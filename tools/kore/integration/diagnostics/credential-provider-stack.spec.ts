@@ -37,7 +37,7 @@ test("has no default target address, so a run cannot fall back to an address it 
 });
 
 test("each stack declares expected_cluster_name with no default, admits only kore-local and kore-nonprod, and compares the reported cluster name with it", async () => {
-  for (const stack of ["credential-provider", "openbao-vault"]) {
+  for (const stack of ["credential-provider", "openbao-vault", "secrets-api"]) {
     const variables = await readFile(join(root, "infra/tofu/stacks", stack, "variables.tf"), "utf8");
     const block = variableBlock(variables, "expected_cluster_name");
     assert.notEqual(block, "", `${stack} must declare the variable expected_cluster_name in variables.tf`);

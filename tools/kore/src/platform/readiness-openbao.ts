@@ -93,7 +93,7 @@ async function notReadyReason(
     return `OpenBao did not answer with its status (bao status printed ${output === "" ? "nothing" : "something that is not its JSON status"}); the server is not listening yet, or its configuration did not load: read \`kubectl logs ${POD}\``;
   }
   if (!status.initialized) {
-    return `OpenBao is uninitialised: self-initialization has not run, so there is no audit device and no way in. The initialize block of the server configuration runs once on the first start; read \`kubectl logs ${POD}\` for its error. Nothing here initialises it by hand`;
+    return `OpenBao is uninitialised: self-initialization has not run, so no operator can use it. It runs on the first start from the \`initialize\` blocks of the server configuration. Check that the rendered configuration holds them, and read \`kubectl logs ${POD}\` for an error. Nothing here initialises it by hand`;
   }
   if (status.sealed) {
     return `OpenBao is sealed: the static seal did not unseal it. Check that /etc/kore/openbao/static-seal.key is on the node and is the key this storage was sealed with (ADR 0168), and that the place-seal-key init container copied it; read \`kubectl logs ${POD}\``;
@@ -103,7 +103,7 @@ async function notReadyReason(
     `if [ -s ${AUDIT_FILE} ]; then echo audit; else echo none; fi`,
   );
   if (audit !== "audit") {
-    return `OpenBao has no audit device: ${AUDIT_FILE} is missing or empty, so requests are not audited. Self-initialization enables the file audit device there on the first start; an OpenBao without it is not to be used`;
+    return `OpenBao has no audit device: ${AUDIT_FILE} is missing or empty, so requests are not audited. The server configuration declares the file audit device there, in an \`audit\` block; an OpenBao without it is not to be used`;
   }
   return undefined;
 }

@@ -71,7 +71,7 @@ capabilities:
     },
     {
       id: openbao-on-vps,
-      title: "OpenBao and its chart at exact versions, one standalone replica with Raft storage, the injector and CSI sub-charts off, and an audit device enabled in self-initialization",
+      title: "OpenBao and its chart at exact versions, one standalone replica with Raft storage, the injector and CSI sub-charts off, and an audit device declared in the server configuration",
       status: decided,
       flag: openbao,
       products: [secrets, suborg-sandbox, rebuild-the-box],
@@ -291,12 +291,15 @@ time, so it needs no roll.
 ## openbao-on-vps
 
 OpenBao and its chart at exact versions, one standalone replica with Raft
-storage, the injector and CSI sub-charts off, and an audit device enabled in
-self-initialization. The audit device starts audit-only.
+storage, the injector and CSI sub-charts off, and an audit device declared in
+the server configuration. The audit device starts audit-only, and self-initialization
+enables no audit device.
 
 - **Decided by**
   [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30).
+- **Record:** [The file audit device is declared in an audit block of the server configuration, not in self-initialization](decisions/0454-the-file-audit-device-is-declared-in-an-audit-block-of-the-server-configuration-not-in-self-initialization.md)
+  (accepted 2026-12-28).
 - **Flag:** `openbao`. It is not applicable to local and managed-example, which
   keep sops with age.
 - **Products:** Secrets itself; Suborg sandbox, which proves the suborgs' secrets
@@ -440,9 +443,9 @@ both ADRs are accepted now, so the status command writes its rung.
 
 - **`snapshot-reader-role`**: an OpenBao role bound to the snapshot job's
   ServiceAccount that only reads the Raft snapshot. [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) and [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md).
-  The stack `openbao-vault` makes this role in every run. The flag
-  `openbao-snapshots` turns on the snapshot job only; it does not gate the
-  role. Products: secrets, data-protection, rebuild-the-box.
+  The openbao-vault stack makes the role in every run, as [The OpenBao stacks take an expected cluster name, kore-local or kore-nonprod, and make the snapshot policy and role in every run](decisions/0458-the-openbao-stacks-take-an-expected-cluster-name-kore-local-or-kore-nonprod-and-make-the-snapshot-policy-and-role-in-every-run.md) says,
+  so no flag gates it. The flag `openbao-snapshots` starts the snapshot job only.
+  Products: secrets, data-protection, rebuild-the-box.
   Items: #2569.
 - **`secrets-api`**: the secrets API server, which verifies a Keycloak token,
   logs in to OpenBao per suborg with its own identity, and serves the write,

@@ -32,6 +32,7 @@ vi.mock("../config/index.js", () => ({
 vi.mock("../security/index.js", () => ({
   ensureGatewayNamespace: vi.fn(),
   installLocalTrust: vi.fn(),
+  openBootstrapNotice: vi.fn(),
 }));
 vi.mock("./bootstrap.js", () => ({
   bootstrapControllers: vi.fn(),

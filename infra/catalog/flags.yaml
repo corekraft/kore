@@ -624,15 +624,21 @@
         "name": "openbao",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "notApplicable": ["local", "managed-example"],
-        "reason": "OpenBao holds application secrets on vps only until nonprod and prod run it; local keeps sops with age and managed-example has no host role to place the seal key ([Application secrets come from OpenBao behind the platform secrets contract, one path per suborg](docs/domains/secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md))."
+        "notApplicable": ["managed-example"],
+        "reason": "OpenBao holds application secrets on vps, and local runs it in the nonprod form with its static seal key made on the node; it stays off in every overlay until its live proof is recorded, and managed-example has no host role to place the seal key ([Application secrets come from OpenBao behind the platform secrets contract, one path per suborg](docs/domains/secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md), [kore-local runs OpenBao behind the openbao flag, with its static seal key made on the node](docs/domains/secrets/decisions/0455-kore-local-runs-openbao-behind-the-openbao-flag-with-its-static-seal-key-made-on-the-node.md))."
       },
       {
         "name": "secrets-api",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "notApplicable": ["local", "managed-example"],
-        "reason": "The secrets API takes application secret values in a request body, behind a least-role token, and writes them to the OpenBao that holds application secrets on vps; it stays off until its live proof is recorded ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md))."
+        "notApplicable": ["managed-example"],
+        "reason": "The secrets API takes application secret values in a request body, behind a least-role token, and writes them to OpenBao; it applies to local and stays off in every overlay until its live proof is recorded ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md))."
+      },
+      {
+        "name": "openbao-operator-login",
+        "kind": "feature",
+        "applies": ["local", "nonprod"],
+        "reason": "The OpenBao bootstrap login: one ServiceAccount by exact name, its own mount and audience, a 15-minute token, and the audit device on before it exists. Its policy expires 8 hours after self-initialization, and its mount stays until the removal step runs. Off by default in every overlay; it applies to local and nonprod, and is never on in prod. Record: [The OpenBao bootstrap login is self-initialized with one policy and one account, and OpenBao reviews its tokens with its own pod account](https://github.com/corekraft/kore/blob/main/docs/decisions/0445-the-openbao-bootstrap-login-is-self-initialized-with-one-policy-one-account-and-its-own-pod-as-token-reviewer.md)."
       },
       {
         "name": "secrets-api-made-up-values",

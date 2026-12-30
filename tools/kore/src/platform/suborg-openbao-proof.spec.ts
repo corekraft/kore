@@ -87,19 +87,22 @@ const ready = {
   },
 };
 
+const auditGapOwner = /openbao component's server configuration owns the gap/;
+
 describe("preflightGaps", () => {
   it("names no gap when every prerequisite is present", () => {
     expect(preflightGaps(ready)).toEqual([]);
   });
 
-  it("names the missing audit device and the owner of its initialize block", () => {
+  it("names the missing audit device and the owner of its audit block", () => {
     const gaps = preflightGaps({
       ...ready,
       openbao: { ...ready.openbao, auditDeviceFound: false },
     });
     expect(gaps).toHaveLength(1);
     expect(gaps[0]).toMatch(/audit device/);
-    expect(gaps[0]).toMatch(/initialize/);
+    expect(gaps[0]).toMatch(/`audit` block/);
+    expect(gaps[0]).toMatch(auditGapOwner);
     expect(gaps[0]).toMatch(/ADR 0167/);
   });
 
@@ -133,14 +136,14 @@ describe("preflightGaps", () => {
     expect(gaps[0]).toMatch(/ADR 0212/);
   });
 
-  it("names the missing KV mount, which self-initialization does not enable", () => {
+  it("names the missing KV mount, which the server configuration does not create", () => {
     const gaps = preflightGaps({
       ...ready,
       openbao: { ...ready.openbao, kvMountFound: false },
     });
     expect(gaps).toHaveLength(1);
     expect(gaps[0]).toMatch(/kore-suborgs\//);
-    expect(gaps[0]).toMatch(/self-initialization/);
+    expect(gaps[0]).toMatch(/server configuration/);
     expect(gaps[0]).toMatch(/OpenTofu/);
     expect(gaps[0]).toMatch(
       /Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>\/proof in it/,
@@ -221,7 +224,7 @@ describe("newSuborgAbsentGaps", () => {
 });
 
 describe("auditDeviceFound", () => {
-  it("finds the file audit device self-initialization enables", () => {
+  it("finds the file audit device the server configuration declares", () => {
     expect(
       auditDeviceFound(JSON.stringify({ "file/": { type: "file" } })),
     ).toBe(true);

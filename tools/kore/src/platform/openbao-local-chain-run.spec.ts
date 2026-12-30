@@ -1,0 +1,205 @@
+import { describe, expect, test, vi } from "vitest";
+import type { StepResult } from "./openbao-local-chain-actions.js";
+import {
+  runChain,
+  type ChainRecord,
+  type ChainRunOptions,
+} from "./openbao-local-chain-run.js";
+import {
+  stepKey,
+  type ChainAction,
+  type ChainStep,
+} from "./openbao-local-chain-steps.js";
+
+const steps: ChainStep[] = [
+  { number: 1, name: "first", action: "install-login-open", expect: "open" },
+  { number: 2, name: "second", action: "apply-wrong-name", expect: "refused" },
+  { number: 3, name: "third", action: "close", expect: "paused" },
+];
+
+function memoryRecord(passed: string[] = []): ChainRecord & {
+  keys: Set<string>;
+} {
+  const keys = new Set(passed);
+  return {
+    keys,
+    hasPassed: (key) => keys.has(key),
+    markPassed: async (key) => {
+      keys.add(key);
+    },
+  };
+}
+
+function answers(
+  byAction: Partial<Record<ChainAction, StepResult | Error>>,
+): ChainRunOptions["run"] {
+  return vi.fn(async (action: ChainAction): Promise<StepResult> => {
+    const answer = byAction[action];
+    if (answer instanceof Error) {
+      throw answer;
+    }
+    return answer ?? { result: "unexpected", message: "no answer" };
+  });
+}
+
+const passing: Partial<Record<ChainAction, StepResult>> = {
+  "install-login-open": { result: "open", message: "opened" },
+  "apply-wrong-name": { result: "refused", message: "refused" },
+  close: { result: "paused", message: "paused" },
+};
+
+describe("runChain: every step gives its expected result", () => {
+  test("runs each step in order, records it as passed, and says the chain is complete", async () => {
+    const record = memoryRecord();
+    const print = vi.fn<(line: string) => void>();
+
+    const outcome = await runChain({
+      steps,
+      record,
+      run: answers(passing),
+      print,
+    });
+
+    expect(outcome).toEqual({ status: "complete" });
+    expect([...record.keys]).toEqual(steps.map(stepKey));
+    expect(print).toHaveBeenLastCalledWith(
+      expect.stringContaining("Every step gave its expected result"),
+    );
+  });
+});
+
+describe("runChain: a step that gives another result", () => {
+  test("stops at the first step that gives another result, keeps the record of the steps before it, and names the step to start again at", async () => {
+    const record = memoryRecord();
+    const print = vi.fn<(line: string) => void>();
+    const run = answers({
+      ...passing,
+      "apply-wrong-name": { result: "applied", message: "applied anyway" },
+    });
+
+    const outcome = await runChain({ steps, record, run, print });
+
+    expect(outcome).toEqual({
+      status: "stopped",
+      step: steps[1],
+      final: false,
+    });
+    expect([...record.keys]).toEqual([stepKey(steps[0] as ChainStep)]);
+    expect(print).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "the expected result is refused, and the step gave applied. applied anyway",
+      ),
+    );
+    expect(print).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "The run begins at step 2 second, and the steps that passed stay passed.",
+      ),
+    );
+  });
+
+  test("never runs the steps after the one that stopped", async () => {
+    const run = answers({
+      ...passing,
+      "install-login-open": { result: "no", message: "" },
+    });
+
+    await runChain({ steps, record: memoryRecord(), run, print: vi.fn() });
+
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("runChain: a step that throws", () => {
+  test("stops at the step that threw, names its error, and does not mark it passed", async () => {
+    const record = memoryRecord();
+    const print = vi.fn<(line: string) => void>();
+    const run = answers({
+      ...passing,
+      "apply-wrong-name": new Error("tofu refused"),
+    });
+
+    const outcome = await runChain({ steps, record, run, print });
+
+    expect(outcome).toEqual({
+      status: "stopped",
+      step: steps[1],
+      final: false,
+    });
+    expect(record.keys.has(stepKey(steps[1] as ChainStep))).toBe(false);
+    expect(print).toHaveBeenCalledWith(expect.stringContaining("tofu refused"));
+  });
+});
+
+describe("runChain: a second start", () => {
+  test("skips the steps that passed in an earlier start, and begins at the step that failed", async () => {
+    const record = memoryRecord([stepKey(steps[0] as ChainStep)]);
+    const run = answers(passing);
+
+    await runChain({ steps, record, run, print: vi.fn() });
+
+    const actions = vi.mocked(run).mock.calls.map(([action]) => action);
+    expect(actions).toEqual(["apply-wrong-name", "close"]);
+  });
+
+  test("prints that an earlier start passed each skipped step", async () => {
+    const record = memoryRecord([stepKey(steps[0] as ChainStep)]);
+    const print = vi.fn<(line: string) => void>();
+
+    await runChain({ steps, record, run: answers(passing), print });
+
+    expect(print).toHaveBeenCalledWith(
+      "step 1 first: passed in an earlier start",
+    );
+  });
+});
+
+describe("runChain: a failure that no new start can pass", () => {
+  test("says that no new start is possible when a step's message is a final failure, even with the expected result", async () => {
+    const record = memoryRecord();
+    const print = vi.fn<(line: string) => void>();
+    const finalSteps: ChainStep[] = [
+      {
+        number: 1,
+        name: "close-after-proof",
+        action: "close",
+        expect: "not proved",
+      },
+    ];
+    const run = answers({
+      close: {
+        result: "not proved",
+        message: "The bootstrap policy has ended, 8 hours after the setup.",
+      },
+    });
+
+    const outcome = await runChain({ steps: finalSteps, record, run, print });
+
+    expect(outcome).toEqual({
+      status: "stopped",
+      step: finalSteps[0],
+      final: true,
+    });
+    expect(print).toHaveBeenCalledWith(
+      expect.stringContaining("No new start is possible."),
+    );
+    expect(record.keys.size).toBe(0);
+  });
+
+  test("says that no new start is possible when a thrown error names a final failure", async () => {
+    const print = vi.fn<(line: string) => void>();
+    const run = answers({
+      close: new Error(
+        "The second login still works after the mount was disabled.",
+      ),
+    });
+
+    const outcome = await runChain({
+      steps: [steps[2] as ChainStep],
+      record: memoryRecord(),
+      run,
+      print,
+    });
+
+    expect(outcome.status === "stopped" && outcome.final).toBe(true);
+  });
+});

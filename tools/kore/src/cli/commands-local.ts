@@ -29,6 +29,7 @@ import {
 import { print } from "./output.js";
 
 export { appSecretCommand } from "./commands-app-secret.js";
+export { openBootstrapCommand } from "./commands-openbao-bootstrap.js";
 
 export async function localCommand(context: CommandContext): Promise<number> {
   const { repository } = context;

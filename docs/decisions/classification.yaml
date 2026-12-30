@@ -1677,6 +1677,11 @@
       "home": "images",
       "why": "Makes the image of apps/lanes a public package, because its sources are public and a public package cannot become private again.",
     },
+  "0445":
+    {
+      "home": "platform",
+      "why": "Sets the rule for how the OpenBao bootstrap login is written at self-initialization and how OpenBao reviews its tokens, for the local and nonprod environments the whole platform runs.",
+    },
   "0446":
     {
       "home": "agent-runtime",
@@ -1696,6 +1701,11 @@
     {
       "home": "lanes",
       "why": "Streams the events of one product as server-sent events that resume by Last-Event-ID, and keeps them in memory until the database of Lanes lands.",
+    },
+  "0454":
+    {
+      "home": "secrets",
+      "why": "Declares the file audit device of the vps OpenBao in an audit block of its server configuration, because OpenBao 2.7.3 refuses the audit request in self-initialization.",
     },
   "0458":
     {
@@ -1721,5 +1731,15 @@
     {
       "home": "identity",
       "why": "Sets how Grants names the caller of each route from its bearer token, behind a flag that is off, which the identity domain owns.",
+    },
+  "0459":
+    {
+      "home": "secrets",
+      "why": "The secrets-api stack takes an expected cluster name, kore-local or kore-nonprod, and refuses the prod name in two places.",
+    },
+  "0455":
+    {
+      "home": "secrets",
+      "why": "Runs OpenBao on kore-local in the nonprod form behind the openbao flag, with its static seal key made on the node, and refines the local sentences of the application secrets and seal key records.",
     },
 }

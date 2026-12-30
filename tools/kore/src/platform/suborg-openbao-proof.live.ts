@@ -252,12 +252,12 @@ function openbaoGaps(
   }
   if (!facts.auditDeviceFound) {
     gaps.push(
-      "no audit device is enabled in OpenBao: self-initialization enables the file audit device only in the initialize block of infra/environments/vps/values/openbao.yaml, and the local values have no such block, so the openbao component's self-initialization owns the gap (ADR 0167); the claim that the audit device records both requests cannot run without it",
+      "no audit device is enabled in OpenBao: the server configuration declares the file audit device only in an `audit` block of infra/environments/vps/values/openbao.yaml, and the local values have no such block, so the openbao component's server configuration owns the gap (ADR 0167); the claim that the audit device records both requests cannot run without it",
     );
   }
   if (!facts.kvMountFound) {
     gaps.push(
-      `the ${kvMount}/ KV mount is missing from OpenBao: self-initialization enables only the audit device, and the pinned OpenTofu vault config owns the mount (the decision Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>/proof in it, at https://github.com/corekraft/kore/blob/main/docs/domains/secrets/decisions/0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it.md), so its config lands with the ticket Switch platform-secrets to OpenBao on vps through a provider value behind a dark flag (https://github.com/corekraft/kore/issues/1595)`,
+      `the ${kvMount}/ KV mount is missing from OpenBao: the server configuration declares only the audit device, and the pinned OpenTofu vault config owns the mount (the decision Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>/proof in it, at https://github.com/corekraft/kore/blob/main/docs/domains/secrets/decisions/0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it.md), so its config lands with the ticket Switch platform-secrets to OpenBao on vps through a provider value behind a dark flag (https://github.com/corekraft/kore/issues/1595)`,
     );
   }
   return gaps;

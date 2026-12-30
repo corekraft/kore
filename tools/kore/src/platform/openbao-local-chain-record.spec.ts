@@ -1,0 +1,93 @@
+import { describe, expect, test, vi } from "vitest";
+import type { StateFiles } from "./openbao-local-login-state.js";
+import {
+  chainStateRoot,
+  openChainRecord,
+} from "./openbao-local-chain-record.js";
+
+function memoryFiles(texts: Record<string, string> = {}): StateFiles & {
+  texts: Map<string, string>;
+} {
+  const store = new Map(Object.entries(texts));
+  return {
+    texts: store,
+    exists: async (path) => store.has(path),
+    read: async (path) => store.get(path) ?? "",
+    write: async (path, text) => {
+      store.set(path, text);
+    },
+    makeDirectory: vi.fn(async () => undefined),
+    remove: async (path) => {
+      store.delete(path);
+    },
+  };
+}
+
+describe("chainStateRoot", () => {
+  test("puts the chain's state directory under the checkout root", () => {
+    expect(chainStateRoot("/repo")).toBe("/repo/.kore/openbao-local-chain");
+  });
+});
+
+describe("openChainRecord", () => {
+  test("makes the state directory, and creates a record when none stands", async () => {
+    const files = memoryFiles();
+
+    const record = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+
+    expect(files.makeDirectory).toHaveBeenCalledWith(
+      "/repo/.kore/openbao-local-chain",
+    );
+    expect(record.hasPassed("1-install-and-login-then-open")).toBe(false);
+    expect(files.texts.has("/repo/.kore/openbao-local-chain/record.json")).toBe(
+      true,
+    );
+  });
+
+  test("opens the record of an earlier start, and keeps the steps it passed", async () => {
+    const files = memoryFiles({
+      "/repo/.kore/openbao-local-chain/record.json": JSON.stringify({
+        namespaceMadeByRun: false,
+        passed: ["1-install-and-login-then-open"],
+      }),
+    });
+
+    const record = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+
+    expect(record.hasPassed("1-install-and-login-then-open")).toBe(true);
+    expect(record.hasPassed("2-apply-with-wrong-cluster-name")).toBe(false);
+  });
+
+  test("records a passed step, and writes it to the record file", async () => {
+    const files = memoryFiles();
+    const record = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+
+    await record.markPassed("1-install-and-login-then-open");
+
+    expect(
+      files.texts.get("/repo/.kore/openbao-local-chain/record.json"),
+    ).toContain("1-install-and-login-then-open");
+  });
+
+  test("refuses a record that is not a record of a proof, and changes it not", async () => {
+    const files = memoryFiles({
+      "/repo/.kore/openbao-local-chain/record.json": "not json",
+    });
+
+    await expect(
+      openChainRecord("/repo/.kore/openbao-local-chain", files),
+    ).rejects.toThrow(/is not a record of this proof/);
+    expect(files.texts.get("/repo/.kore/openbao-local-chain/record.json")).toBe(
+      "not json",
+    );
+  });
+});

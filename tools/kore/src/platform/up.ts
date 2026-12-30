@@ -9,6 +9,7 @@ import type { Runner } from "../runtime/index.js";
 import {
   ensureGatewayNamespace,
   installLocalTrust,
+  openBootstrapNotice,
 } from "../security/index.js";
 import { bootstrapControllers, orphanCheckDeferred } from "./bootstrap.js";
 import { applyGoldenPathPullSecrets } from "./golden-path-pull-secrets.js";
@@ -30,6 +31,18 @@ export async function platformUp(
     removeAlertDelivery?: boolean | undefined;
   } = {},
 ): Promise<void> {
+  let setupNotice: string | undefined;
+  try {
+    setupNotice = await openBootstrapNotice(initial, runner);
+  } catch (failure) {
+    const reason = failure instanceof Error ? failure.message : String(failure);
+    process.stderr.write(
+      `The OpenBao setup notice could not be read: ${reason}. platform up goes on.\n`,
+    );
+  }
+  if (setupNotice !== undefined) {
+    process.stderr.write(`${setupNotice}\n`);
+  }
   const onHost =
     options.onHost === true &&
     featureEnabled(initial.environment, platformRolloutRemoveFlag);

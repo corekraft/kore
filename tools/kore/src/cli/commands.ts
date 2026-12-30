@@ -11,6 +11,7 @@ import { policyCommand } from "./commands-policy.js";
 import {
   appSecretCommand,
   localCommand,
+  openBootstrapCommand,
   registryCommand,
   signerCommand,
   secretsCommand,
@@ -90,6 +91,14 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
       mutations: ["sync", "smtp", "tokens", "backup", "certificate"],
       alwaysMutates: true,
       run: secretsCommand,
+    },
+  ],
+  [
+    "openbao-bootstrap",
+    {
+      mutations: ["open", "pause", "close"],
+      alwaysMutates: true,
+      run: openBootstrapCommand,
     },
   ],
   ["trust", { mutations: ["install"], alwaysMutates: true, run: trustCommand }],

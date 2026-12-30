@@ -214,6 +214,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/backst
 description = "Run the specs of the app images proof script: the digest folder that download_digests removes on every exit, and the build-only and run paths. gh, git, crane and docker are stubs on the PATH, so no GitHub, no registry and no cluster are touched"
 run = "npm --prefix tools/kore run test:integration -- integration/delivery/app-images-build-only-digests.spec.ts integration/delivery/app-images-build-only.spec.ts integration/delivery/app-images-proof.spec.ts"
 
+[tasks.test-integration-openbao-owner-shares]
+description = "Run the spec of the owner's step that makes the OpenBao recovery shares, a bash script run with fake kubectl and bao on the PATH: a context other than kore-local or kore-nonprod is refused before any command, a key file that cannot be read is refused, the token and the JWT stay out of every argument, the count only prints on kore-local, the shares print to the owner's window on kore-nonprod, the owner's public key is sent as pgp_keys, and the login is removed and then refused. No cluster is touched"
+run = "npm --prefix tools/kore run test:integration -- integration/secrets/openbao-owner-shares.spec.ts"
+
+[tasks.test-integration-openbao-local-login-seal]
+description = "Run the integration spec of the made-up static seal key of the local OpenBao login: the key command of the script, run with sh into a temporary file, writes a key file with no newline that decodes to 32 bytes. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/secrets/openbao-local-login-seal.spec.ts"
+
 [tasks.test-integration-agent-substrate-pools]
 description = "Run the spec of the scripts that make the signing key pools of Agent Substrate, and of the chart that carries them. Helm only, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate-pools.spec.ts"
@@ -371,7 +379,7 @@ description = "Run the contract specs that Admission policy writes against the c
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/policy/"
 
 [tasks.test-integration-openbao-memory-seal]
-description = "Run the integration spec of the OpenBao component on kore-nonprod and kore-prod alone: the openbao flag is off in every overlay, with the flag off the OpenBao render has no memory-only seal path, the memory-only seal file names its path and no key file under /etc, and the readiness is its StatefulSet. The overlay wiring and the flag-on render tests come in a later pull request. Renders the OpenBao chart with helm, no cluster and no Docker"
+description = "Run the integration spec of the OpenBao component on kore-nonprod and kore-prod alone: the openbao flag is off in every overlay, with the flag off Helm gets the same values as before, with it on the seal reads a memory-only file, only the nonprod OpenBao config names cluster_name kore-nonprod, and no object of the render holds a key value. Renders the OpenBao chart with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-memory-seal.spec.ts"
 
 [tasks.test-integration-suborg-api-token-openbao]
@@ -381,6 +389,18 @@ run = "KORE_CHECK_SUBORG_TOKEN_OPENBAO=1 npm --prefix tools/kore run test:integr
 [tasks.test-integration-openbao-catalog]
 description = "Run the integration spec of the OpenBao catalog declaration: the component declares its layers filtered by valuesFlags, and the nonprod server config is gated by the openbao flag. Reads the catalog, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-catalog-declaration.spec.ts"
+
+[tasks.test-integration-local-openbao]
+description = "Run the integration specs of the OpenBao and secrets-api flags on kore-local: openbao, openbao-operator-login and secrets-api apply to local and stay off in every overlay, with the flags off Helm gets only the common values, with them on the local memory seal and the local server config and operator login render cluster kore-local with an audit file device and no description, no layer holds a Secret reference, and no object of the render holds a key value. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/local-openbao.spec.ts integration/config/flag-catalog-environments.spec.ts integration/config/secrets-api-flag.spec.ts"
+
+[tasks.test-integration-openbao-first-start]
+description = "Run the integration spec of the OpenBao first start on kore-local and kore-nonprod: the rendered server configuration declares the audit device in an audit stanza and holds no initialize block; the rendered values alone stay uninitialised; the rendered values plus one test-only initialize block start, and the audit file holds the probe request line. Each case starts the rendered pinned OpenBao image in Docker with no network. The container copy drops only the service_registration block, since a container has no Kubernetes API. The memory seal file is the spec's named input, because no overlay on main renders it. Renders the OpenBao chart with helm and needs Docker; takes up to about twenty minutes"
+run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-first-start.spec.ts"
+
+[tasks.test-integration-openbao-chain-store-calls]
+description = "Run the integration spec of the OpenBao bootstrap chain alone, store call by store call, with the local chain's own steps and apply functions: the pinned OpenBao image starts in Docker on an internal network with no route outside, and the host reaches it by its container address. The three OpenTofu stacks apply from the host with the pinned OpenTofu, backend off and state in .kore/tmp, with no kubeconfig and no cluster. Each login goes through a token-review stand-in that shares the store's network namespace. The steps run open, pause, close, restart, then the removal: the mount is disabled, the seal answers, the old token is refused and the second login is refused. Needs Docker, openssl, mise and the pinned OpenTofu; no cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-chain-store-calls.spec.ts"
 
 [tasks.test-integration-backstage-after-config]
 description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
@@ -925,6 +945,14 @@ run = [
 [tasks.validate-tofu]
 description = "Run tofu validate in every infra/tofu/stacks directory that holds .tf files (passes when there are none)"
 run = "infra/tofu/validate-stacks.sh"
+
+[tasks.secrets-local-proof]
+description = "Prove the first login of OpenBao on k3d-kore-local. The program refuses any context but k3d-kore-local before it changes anything. It makes the static seal key on the k3d node with docker exec and never reads it. A failed step stops the run and keeps the store: the release, the namespace, the volumes and the seal key stay, and the state directory .kore/openbao-local-login/ stays until the whole run passes. A second start reads the record in that directory and begins at the failed step. Its way back removes only the login service account openbao-bootstrap and names each thing that stays. It plans only; pass --apply after you read the plan: mise run secrets-local-proof -- --apply"
+run = "npm --prefix tools/kore run openbao:local-login --"
+
+[tasks.secrets-local-chain]
+description = "Run the chain of OpenBao steps on k3d-kore-local, one step at a time: the first login, a refused apply with a wrong cluster name, pause and open, a close that pauses, an apply of openbao-vault, a restart, and a close that pauses. It refuses the context unless it is k3d-kore-local, and it refuses while the flags openbao or openbao-operator-login are off. It prints the steps and changes nothing without --apply. A failed step stops the run and keeps the store in .kore/openbao-local-chain/, and a second start with --apply begins at that step. A failure that no new start can pass says so. Run it with: mise run secrets-local-chain -- --apply"
+run = "npm --prefix tools/kore run openbao:local-chain --"
 
 [tasks.test-integration-credential-provider-stack]
 description = "Run the config spec of the credential provider's OpenTofu stack: its one policy reads only kore-workers below each suborg, its one Kubernetes-auth role binds the credential-provider ServiceAccount with 60-second single-use tokens, and it declares no mount or auth method. Its offline tofu test runs against a mock provider. Its apply script runs from scratch git checkouts against a stub OpenBao with made-up values. It refuses each flag, head of main, suborg list, stack change and hidden git bit that it checks. It reads the operator token from stdin, and it applies nothing yet: no cluster, no apply to a real OpenBao"

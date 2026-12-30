@@ -1,3 +1,11 @@
+export {
+  closeBootstrapLogin,
+  openBootstrapLogin,
+  openBootstrapNotice,
+  pauseBootstrapLogin,
+  type LoginOutcome,
+} from "./openbao-bootstrap-login.js";
+export { loginNamesOf, type LoginNames } from "./openbao-bootstrap-names.js";
 export { openBaoSecretStore } from "./secrets-openbao-store.js";
 export { CheckAndSetRefused, TOKEN_SERVICE } from "./secrets-token-request.js";
 export { syncLocalSecrets } from "./secrets.js";

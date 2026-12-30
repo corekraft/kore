@@ -353,10 +353,10 @@ as a non-root user. An init container copies it from `/etc/kore/openbao` to a
 memory volume owned by that user, and the static seal reads the copy. The copy
 never reaches a disk, a Secret or a log.
 
-Self-initialization runs once, on the first start, and enables one file audit
-device at `/openbao/audit/audit.log` on its own volume. Nothing else is configured:
-no auth method, policy or mount. The audit log has no rotation yet, so the volume
-is the limit until the backup decision sets one.
+The server configuration declares one file audit device at
+`/openbao/audit/audit.log` in an `audit` block, on its own volume. Nothing else is
+configured: no auth method, policy or mount. The audit log has no rotation yet, so
+the volume is the limit until the backup decision sets one.
 
 `kore platform up` waits for `statefulset/openbao` with a check that fails closed
 and names the cause: `OpenBao is uninitialised`, `OpenBao is sealed`, or
