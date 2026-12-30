@@ -366,6 +366,73 @@ class ClaimsController(
         }
     }
 
+    @PostMapping("/claims/{key}/end")
+    fun endClaim(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestBody(required = false) body: String?,
+        @PathVariable key: String,
+    ): ResponseEntity<*> {
+        if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+
+        val store = storeProvider.getIfUnique() ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(noDurableStore())
+
+        val verdict = gate.check(authorization, WRITE_REQUEST_STATE_SCOPE)
+        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        val caller = (verdict as GateVerdict.Admitted).identity
+
+        val reason = try {
+            parseEndRequest(body)
+        } catch (refusal: EndRequestRefused) {
+            return ResponseEntity.badRequest().body(refusal.error)
+        }
+
+        return when (val outcome = store.end(key, reason, null, caller)) {
+            is ClaimOutcome.Done -> ResponseEntity.ok(outcome.claim)
+            is ClaimOutcome.Refused -> when (outcome.refusal) {
+                ClaimRefusal.CLAIM_NOT_FOUND -> ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(claimNotFound())
+                ClaimRefusal.CLAIM_ALREADY_ENDED -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(claimAlreadyEnded())
+                else -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build<Any>()
+            }
+        }
+    }
+
+    private fun parseEndRequest(body: String?): EndReason {
+        if (body == null) throw EndRequestRefused(badEndBody("Body is missing"))
+        val node = try {
+            mapper.readTree(body)
+        } catch (e: JacksonException) {
+            throw EndRequestRefused(badEndBody("Body is not valid JSON"))
+        }
+        if (!node.isObject) throw EndRequestRefused(badEndBody("Body is not a JSON object"))
+
+        val reasonNode = node.get("reason")
+        if (reasonNode == null || !reasonNode.isString) {
+            throw EndRequestRefused(badEndBody("Reason must be a string"))
+        }
+
+        return when (reasonNode.asString()) {
+            EndReason.MERGED.wire -> EndReason.MERGED
+            EndReason.SANDBOX_GONE.wire -> EndReason.SANDBOX_GONE
+            EndReason.GIVEN_BACK.wire -> throw EndRequestRefused(givenBackOnEndRefusal())
+            else -> throw EndRequestRefused(badEndBody("Reason is not one of merged or sandbox-gone"))
+        }
+    }
+
+    private fun badEndBody(message: String) = ErrorBody(
+        code = "bad-request",
+        message = message,
+        next = "Send a JSON body with reason set to merged or sandbox-gone.",
+    )
+
+    private fun givenBackOnEndRefusal() = ErrorBody(
+        code = "bad-request",
+        message = "Reason given-back is not valid on this route, because a claim given back ends through its give-back route.",
+        next = "To give the claim back, call POST /claims/{key}/give-back with a reason. To end the claim as merged or sandbox-gone, send that reason on this route.",
+    )
+
     private fun parseRequest(body: String?): Pair<MakeClaimRequest, Role> {
         if (body == null) throw ClaimRequestRefused(badRequestBody("Body is missing"))
         val node = try {
@@ -551,10 +618,13 @@ class ClaimsController(
 
     private class GiveBackRequestRefused(val error: ErrorBody) : Exception(error.message)
 
+    private class EndRequestRefused(val error: ErrorBody) : Exception(error.message)
+
     companion object {
         const val FLAG = "lanes-claims"
         const val READ_SCOPE = "read"
         const val MAKE_CLAIM_SCOPE = "make-claim"
+        const val WRITE_REQUEST_STATE_SCOPE = "write-request-state"
         val GIVE_BACK_SCOPES = setOf(MAKE_CLAIM_SCOPE, GiveBackPermission.ENVOY_SCOPE)
         const val IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
         const val SUBORG = "factory"
