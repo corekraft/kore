@@ -9,6 +9,7 @@ import { madeUpNamespace } from "./openbao-local-chain-made-up.js";
 import {
   probeOfCalls,
   type NamespaceEntry,
+  type NamespaceProbe,
 } from "./openbao-local-chain-namespaces.js";
 
 export const removalOrder: readonly string[] = [
@@ -16,6 +17,16 @@ export const removalOrder: readonly string[] = [
   madeUpNamespace,
   proofNamespace,
 ];
+
+export interface KeptWritten {
+  namespaceUid: string;
+  paths: string[];
+}
+
+export interface KeptRecord {
+  keptWritten: () => KeptWritten | undefined;
+  dropKept: () => Promise<void>;
+}
 
 export interface WayBackPort {
   currentContext: () => Promise<string>;
@@ -28,7 +39,8 @@ export interface WayBackPort {
 export interface WayBackRecord {
   namespaceEntry: (name: string) => NamespaceEntry | undefined;
   forgetNamespace: (name: string) => Promise<void>;
-  startAgain: () => Promise<void>;
+  writtenPaths: () => string[];
+  startAgain: (kept: KeptWritten | undefined) => Promise<void>;
 }
 
 export interface WayBackDeps {
@@ -141,6 +153,20 @@ function printLeft(print: WayBackDeps["print"]): void {
   );
 }
 
+async function keptWritesOf(
+  port: WayBackPort,
+  record: WayBackRecord,
+): Promise<KeptWritten | undefined> {
+  const uid = await port.uidOf(proofNamespace);
+  return uid === undefined
+    ? undefined
+    : { namespaceUid: uid, paths: record.writtenPaths() };
+}
+
+async function finish(deps: WayBackDeps, record: WayBackRecord): Promise<void> {
+  await record.startAgain(await keptWritesOf(deps.port, record));
+}
+
 async function removeAndReport(
   deps: WayBackDeps,
   record: WayBackRecord,
@@ -162,7 +188,7 @@ async function removeAndReport(
     printLeft(deps.error);
     return 1;
   }
-  await record.startAgain();
+  await finish(deps, record);
   deps.print("The way back is done.");
   printLeft(deps.print);
   return 0;
@@ -177,13 +203,31 @@ export async function runChainWayBack(deps: WayBackDeps): Promise<number> {
     return 1;
   }
   if (plan.planned.length === 0) {
-    await plan.record.startAgain();
+    await finish(deps, plan.record);
     deps.print(
-      "Nothing to remove: the record holds no namespace that a chain run made and that still stands. The record is cleared, so a new start runs every step.",
+      "Nothing to remove: the record holds no namespace that a chain run made and that still stands. The record is cleared, and a kept openbao namespace keeps its list of written paths, so a new start runs every step.",
     );
     return 0;
   }
   return removeAndReport(deps, plan.record, plan.planned);
+}
+
+export async function reconcileKeptWrites(
+  probe: NamespaceProbe,
+  record: KeptRecord,
+  print: (line: string) => void,
+): Promise<void> {
+  const kept = record.keptWritten();
+  if (kept === undefined) {
+    return;
+  }
+  const uid = await probe.uidOf(proofNamespace);
+  if (uid !== kept.namespaceUid) {
+    await record.dropKept();
+    print(
+      `The kept list of written paths is dropped: the namespace ${proofNamespace} has the uid ${uid ?? "none"}, not ${kept.namespaceUid}, so every path is written again.`,
+    );
+  }
 }
 
 export function kubeWayBackPort(calls: ProofCalls): WayBackPort {

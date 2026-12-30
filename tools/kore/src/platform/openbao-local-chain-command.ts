@@ -9,7 +9,9 @@ import {
   type NamespaceRecord,
 } from "./openbao-local-chain-namespaces.js";
 import {
+  reconcileKeptWrites,
   runChainWayBack,
+  type KeptRecord,
   type WayBackPort,
   type WayBackRecord,
 } from "./openbao-local-chain-way-back.js";
@@ -18,6 +20,8 @@ import {
   describeSteps,
   type ChainStep,
 } from "./openbao-local-chain-steps.js";
+
+const unprobed: NamespaceProbe = { uidOf: async () => undefined };
 
 export interface WayBackSetup {
   port: WayBackPort;
@@ -29,7 +33,7 @@ export interface CommandDeps {
   error: (line: string) => void;
   loadRepository: () => Promise<Repository>;
   currentContext: () => Promise<string>;
-  openRecord: () => Promise<ChainRecord & NamespaceRecord>;
+  openRecord: () => Promise<ChainRecord & NamespaceRecord & KeptRecord>;
   buildDeps: (repository: Repository) => ChainDeps;
   steps?: readonly ChainStep[];
   namespaces?: NamespaceProbe;
@@ -85,6 +89,7 @@ async function runApplyCommand(
     checkPreflight(repository.environment, await deps.currentContext());
     const actions = new ChainActions(deps.buildDeps(repository));
     const record = await deps.openRecord();
+    await reconcileKeptWrites(deps.namespaces ?? unprobed, record, deps.print);
     const outcome = await runChain({
       steps,
       record,

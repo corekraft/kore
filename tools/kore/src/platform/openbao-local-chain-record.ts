@@ -5,7 +5,11 @@ import type {
   NamespaceEntry,
   NamespaceRecord,
 } from "./openbao-local-chain-namespaces.js";
-import type { WayBackRecord } from "./openbao-local-chain-way-back.js";
+import type {
+  KeptRecord,
+  KeptWritten,
+  WayBackRecord,
+} from "./openbao-local-chain-way-back.js";
 
 export function chainStateRoot(root: string): string {
   return `${root}/${chainStateDirectoryName}`;
@@ -17,6 +21,7 @@ interface ChainData {
   passed: string[];
   written: string[];
   namespaces: Namespaces;
+  keptWritten: KeptWritten | undefined;
 }
 
 function refusal(path: string): Error {
@@ -50,6 +55,19 @@ function isNamespaces(value: unknown): value is Namespaces {
   );
 }
 
+function isKept(value: unknown): value is KeptWritten | undefined {
+  if (value === undefined) {
+    return true;
+  }
+  const kept = value as Partial<KeptWritten> | null;
+  return (
+    typeof kept === "object" &&
+    kept !== null &&
+    typeof kept.namespaceUid === "string" &&
+    isStringList(kept.paths)
+  );
+}
+
 function parseChainRecord(text: string, path: string): ChainData {
   let body: unknown;
   try {
@@ -64,19 +82,26 @@ function parseChainRecord(text: string, path: string): ChainData {
     passed,
     written = [],
     namespaces = {},
+    keptWritten,
   } = body as Record<string, unknown>;
   if (
     !isStringList(passed) ||
     !isStringList(written) ||
-    !isNamespaces(namespaces)
+    !isNamespaces(namespaces) ||
+    !isKept(keptWritten)
   ) {
     throw refusal(path);
   }
-  return { passed: [...passed], written: [...written], namespaces };
+  return {
+    passed: [...passed],
+    written: [...written],
+    namespaces,
+    keptWritten,
+  };
 }
 
 export class ChainRecordFile
-  implements ChainRecord, NamespaceRecord, WayBackRecord
+  implements ChainRecord, NamespaceRecord, WayBackRecord, KeptRecord
 {
   private constructor(
     private readonly path: string,
@@ -99,7 +124,7 @@ export class ChainRecordFile
     path: string,
     files: StateFiles,
   ): Promise<ChainRecordFile> {
-    const record = new ChainRecordFile(path, files, emptyData());
+    const record = new ChainRecordFile(path, files, emptyData(undefined));
     await record.save();
     return record;
   }
@@ -116,13 +141,29 @@ export class ChainRecordFile
   }
 
   hasWritten(path: string): boolean {
-    return this.data.written.includes(path);
+    return (
+      this.data.written.includes(path) ||
+      this.data.keptWritten?.paths.includes(path) === true
+    );
   }
 
   async markWritten(path: string): Promise<void> {
     if (!this.hasWritten(path)) {
       this.data.written.push(path);
     }
+    await this.save();
+  }
+
+  writtenPaths(): string[] {
+    return [...this.data.written];
+  }
+
+  keptWritten(): KeptWritten | undefined {
+    return this.data.keptWritten;
+  }
+
+  async dropKept(): Promise<void> {
+    this.data.keptWritten = undefined;
     await this.save();
   }
 
@@ -140,8 +181,8 @@ export class ChainRecordFile
     await this.save();
   }
 
-  async startAgain(): Promise<void> {
-    Object.assign(this.data, emptyData());
+  async startAgain(kept: KeptWritten | undefined): Promise<void> {
+    Object.assign(this.data, emptyData(kept));
     await this.save();
   }
 
@@ -153,8 +194,8 @@ export class ChainRecordFile
   }
 }
 
-function emptyData(): ChainData {
-  return { passed: [], written: [], namespaces: {} };
+function emptyData(kept: KeptWritten | undefined): ChainData {
+  return { passed: [], written: [], namespaces: {}, keptWritten: kept };
 }
 
 export async function openChainRecord(

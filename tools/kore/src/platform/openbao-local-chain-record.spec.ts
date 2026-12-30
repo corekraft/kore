@@ -149,7 +149,7 @@ describe("openChainRecord: the namespaces the run made", () => {
     await record.markWritten("kore-workers/acme/made-up-payments");
     await record.markNamespace("openbao", { createdByRun: true, uid: "uid-1" });
 
-    await record.startAgain();
+    await record.startAgain(undefined);
 
     const later = await openChainRecord(
       "/repo/.kore/openbao-local-chain",
@@ -201,6 +201,75 @@ describe("readChainRecord", () => {
     expect(files.texts.get("/repo/.kore/openbao-local-chain/record.json")).toBe(
       before,
     );
+  });
+});
+
+describe("openChainRecord: the kept list of written paths", () => {
+  const acme = "kore-workers/acme/made-up-payments";
+  const globex = "kore-workers/globex/made-up-payments";
+  const listed = { namespaceUid: "uid-openbao", paths: [acme] };
+
+  test("a start after a way back that kept the store reads a listed path as written, and an unlisted path as not written", async () => {
+    const files = memoryFiles();
+    const record = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+    await record.startAgain(listed);
+
+    const later = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+
+    expect(later.hasWritten(acme)).toBe(true);
+    expect(later.hasWritten(globex)).toBe(false);
+    expect(later.keptWritten()).toEqual(listed);
+  });
+
+  test("drops the list, and a later start reads no path as written", async () => {
+    const files = memoryFiles();
+    const record = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+    await record.startAgain(listed);
+
+    await record.dropKept();
+
+    const later = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+    expect(later.keptWritten()).toBeUndefined();
+    expect(later.hasWritten(acme)).toBe(false);
+  });
+
+  test("a start again keeps the list it is given, and clears the steps that passed", async () => {
+    const files = memoryFiles();
+    const record = await openChainRecord(
+      "/repo/.kore/openbao-local-chain",
+      files,
+    );
+    await record.markPassed("1-install-and-login-then-open");
+
+    await record.startAgain(listed);
+
+    expect(record.hasPassed("1-install-and-login-then-open")).toBe(false);
+    expect(record.keptWritten()).toEqual(listed);
+  });
+
+  test("refuses a kept list whose paths are not text, and changes the record not", async () => {
+    const files = memoryFiles({
+      "/repo/.kore/openbao-local-chain/record.json": JSON.stringify({
+        passed: [],
+        keptWritten: { namespaceUid: "uid-openbao", paths: [1] },
+      }),
+    });
+
+    await expect(
+      openChainRecord("/repo/.kore/openbao-local-chain", files),
+    ).rejects.toThrow(/is not a record of this proof/);
   });
 });
 

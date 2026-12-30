@@ -201,6 +201,25 @@ describe("writeMadeUpStep: the paths the record of the run shows", () => {
   });
 });
 
+describe("writeMadeUpStep: a path the kept list does not hold", () => {
+  test("stops the step when OpenBao refuses a path the kept list does not hold, and names the way back", async () => {
+    const kept = new Set([acmePath]);
+    const result = await writeMadeUpStep({
+      ...stepDeps(tokenCalls(), serverWhere([globexPath])),
+      written: {
+        has: (path: string) => kept.has(path),
+        mark: async () => undefined,
+      },
+    });
+
+    expect(result.result).toBe("refused");
+    expect(result.message).toContain(`${globexPath}: refused: status 400`);
+    expect(result.message).toContain(
+      "Run mise run secrets-local-chain-way-back, then start the chain new.",
+    );
+  });
+});
+
 describe("httpPost: the OpenBao call of the made-up write", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

@@ -1,62 +1,13 @@
 import { describe, expect, test, vi } from "vitest";
-import { RecordingRunner } from "../runtime/index.js";
-import { ProofCalls } from "./openbao-local-login-calls.js";
-import type { NamespaceEntry } from "./openbao-local-chain-namespaces.js";
+import { runChainWayBack } from "./openbao-local-chain-way-back.js";
 import {
-  kubeWayBackPort,
-  runChainWayBack,
-  type WayBackPort,
-  type WayBackRecord,
-} from "./openbao-local-chain-way-back.js";
-
-const made = (uid: string): NamespaceEntry => ({ createdByRun: true, uid });
-const kept = (uid: string): NamespaceEntry => ({ createdByRun: false, uid });
-
-function portWith(
-  uids: Record<string, string | undefined>,
-  context = "k3d-kore-local",
-): WayBackPort {
-  return {
-    currentContext: vi.fn(async () => context),
-    uidOf: vi.fn(async (name: string) => uids[name]),
-    releaseExists: vi.fn(async () => true),
-    uninstall: vi.fn(async () => undefined),
-    deleteNamespace: vi.fn(async () => undefined),
-  };
-}
-
-function recordWith(entries: Record<string, NamespaceEntry>): WayBackRecord & {
-  stored: Record<string, NamespaceEntry>;
-} {
-  const stored = { ...entries };
-  return {
-    stored,
-    namespaceEntry: (name) => stored[name],
-    forgetNamespace: vi.fn(async (name: string) => {
-      delete stored[name];
-    }),
-    startAgain: vi.fn(async () => {
-      for (const name of Object.keys(stored)) {
-        delete stored[name];
-      }
-    }),
-  };
-}
-
-const runOfAll = {
-  "kore-credential-provider": made("uid-credential"),
-  "kore-made-up": made("uid-made-up"),
-  openbao: made("uid-openbao"),
-};
-const standing = {
-  "kore-credential-provider": "uid-credential",
-  "kore-made-up": "uid-made-up",
-  openbao: "uid-openbao",
-};
-
-function deps(port: WayBackPort, record: WayBackRecord | undefined) {
-  return { port, record, print: vi.fn(), error: vi.fn() };
-}
+  deps,
+  kept,
+  portWith,
+  recordWith,
+  runOfAll,
+  standing,
+} from "./openbao-local-chain-way-back.fixtures.js";
 
 describe("runChainWayBack: removing what the run made", () => {
   test("removes the credential, made-up and openbao namespaces in that order, and uninstalls the openbao release first", async () => {
@@ -220,51 +171,5 @@ describe("runChainWayBack: the refusals of the record and the deletes", () => {
       openbao: runOfAll.openbao,
     });
     expect(record.startAgain).not.toHaveBeenCalled();
-  });
-});
-
-describe("kubeWayBackPort: the cluster calls of the way back", () => {
-  test("looks up the openbao release only in its namespace and on the chain's context", async () => {
-    const runner = new RecordingRunner([
-      { stdout: "openbao\n", stderr: "", code: 0 },
-    ]);
-
-    const exists = await kubeWayBackPort(new ProofCalls(runner)).releaseExists(
-      "openbao",
-      "openbao",
-    );
-
-    expect(exists).toBe(true);
-    expect(runner.calls[0]?.args).toEqual([
-      "list",
-      "--namespace",
-      "openbao",
-      "--kube-context",
-      "k3d-kore-local",
-      "--filter",
-      "^openbao$",
-      "--short",
-    ]);
-  });
-
-  test("uninstalls the release with a wait and a ten minute timeout, on the chain's context", async () => {
-    const runner = new RecordingRunner([{ stdout: "", stderr: "", code: 0 }]);
-
-    await kubeWayBackPort(new ProofCalls(runner)).uninstall(
-      "openbao",
-      "openbao",
-    );
-
-    expect(runner.calls[0]?.args).toEqual([
-      "uninstall",
-      "openbao",
-      "--namespace",
-      "openbao",
-      "--kube-context",
-      "k3d-kore-local",
-      "--wait",
-      "--timeout",
-      "10m",
-    ]);
   });
 });
