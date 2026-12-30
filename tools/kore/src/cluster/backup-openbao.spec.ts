@@ -6,7 +6,7 @@ import {
   type OpenBaoSnapshotDeps,
   type OpenBaoSnapshotJob,
 } from "./backup-openbao.js";
-import { snapshotOf } from "../testing/index.js";
+import { snapshotOf } from "./backup-openbao-snapshot.fixtures.js";
 
 const steps = vi.hoisted(() => ({
   backupRecipients: vi.fn(),

@@ -1,6 +1,7 @@
 package dev.kore.lanes.weights
 
 import dev.kore.lanes.audit.AuditLog
+import dev.kore.lanes.github.GitHubResult
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
@@ -126,7 +127,9 @@ class WeightBoardConcurrencyTest {
             appends.incrementAndGet()
             null
         }.`when`(store).append(any(WeightEntry::class.java) ?: WeightEntry("", 0, ""))
-        val board = WeightBoard(store, mock(OpenClaimCounter::class.java), mock(AuditLog::class.java))
+        val claims = mock(OpenClaimCounter::class.java)
+        given(claims.openClaimsByProduct()).willReturn(GitHubResult.Done(emptyMap()))
+        val board = WeightBoard(store, claims, mock(AuditLog::class.java))
         val listing = Thread { board.listWeights() }
         val writer = Thread { board.setWeight("key-w", "alpha", 3, "x", 0, "caller") }
         try {

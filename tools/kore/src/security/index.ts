@@ -48,3 +48,4 @@ export {
   type SecretsServerDeps,
   type Variables,
 } from "./secrets-server-config.js";
+export { madeUpChartValues } from "./secrets-made-up-chart-values.js";

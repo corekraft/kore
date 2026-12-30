@@ -17,11 +17,7 @@ import { contextWith, fakeLedger } from "./command-support.js";
 import { decisionCommands } from "./decision-commands.js";
 import { openLedger } from "./ledger-commands.js";
 
-vi.mock("../decision/index.js", () => ({
-  DecisionError: class extends Error {},
-  decisionFlagOn: vi.fn(),
-  makeDecision: vi.fn(),
-}));
+vi.mock("../decision/index.js", () => ({ DecisionError: class extends Error {}, decisionFlagOn: vi.fn(), makeDecision: vi.fn() }));
 vi.mock("../idea/index.js", () => ({
   IdeaError: class extends Error {},
   IdeaRepository: vi.fn(),
@@ -29,7 +25,10 @@ vi.mock("../idea/index.js", () => ({
   numberedIssue: vi.fn(),
 }));
 vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
-vi.mock("./ledger-commands.js");
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./decision-schedule-commands.js", () => ({ decisionScheduleCommands: {} }));
+vi.mock("./decision-owner-commands.js", () => ({ ownerCommands: {} }));
+vi.mock("./decision-page-commands.js", () => ({ pageCommands: {} }));
 
 const ROOT = "/repo";
 const FLAGS = {

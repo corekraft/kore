@@ -85,6 +85,11 @@ class RedactionTest {
     }
 
     @Test
+    fun `refuses a PKCS8 private key header with no algorithm word and names private-key`() {
+        assertThat(refusal("-----BEGIN PRIVATE KEY-----")).isEqualTo("private-key")
+    }
+
+    @Test
     fun `refuses a text with a home-directory path and names private-path`() {
         for (path in listOf("/home/agent/plan.md", "/Users/agent/plan.md", "~/lanes/beads")) {
             assertThat(refusal("see $path")).describedAs(path).isEqualTo("private-path")

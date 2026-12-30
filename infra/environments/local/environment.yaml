@@ -38,6 +38,7 @@
   "features":
     {
       "agent-runtime-images": false,
+      "credential-provider": false,
       "secret-reference-kind": false,
       "egress-credential-provider": false,
       "release-tag-guard": false,
@@ -215,6 +216,7 @@
       "local-app-admission": false,
       "shadow-migration": false,
       "flag-service": false,
+      "secrets-api-test-client": false,
       "grants-service": false,
       "app-sizing": false,
       "policy-inventory": false,
@@ -247,6 +249,7 @@
       "owner-page-gate": false,
       "flag-activate-accepts-clearance": true,
       "flag-activate-accepts-merge-run": false,
+      "flag-activate-refuses-not-applicable": false,
       "loop-owner-stop": true,
       "loop-self-change": true,
       "ledger-archive": true,
@@ -262,7 +265,9 @@
       "agent-runtime-operator-client": false,
       "agent-nonprod-lane-client": false,
       "agent-runtime-owner-client": false,
+      "agent-runtime-sandbox-reports": false,
       "lanes-token-scopes": false,
+      "lanes-service-client": false,
       "proof-run-gate": true,
       "verdict-carry": true,
       "judge-close-tickets": false,
