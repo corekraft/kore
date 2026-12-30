@@ -36,6 +36,7 @@ class LineFieldsConfiguration {
             rest = rest,
             flags = flags,
             now = Instant::now,
+            repository = repository,
             fieldsEnabled = fieldsEnabled,
             log = { message -> log.warn(message) },
         )

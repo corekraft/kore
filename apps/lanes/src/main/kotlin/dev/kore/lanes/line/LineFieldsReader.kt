@@ -51,11 +51,13 @@ class LineFieldsReader(
     private val rest: LineRest,
     private val flags: FlagSource,
     private val now: () -> Instant,
+    private val repository: String,
     private val fieldsEnabled: Boolean = false,
     private val log: (String) -> Unit = {},
 ) {
     private var attemptedAt: Instant? = null
     private var lastSnapshot: LineFieldsSnapshot? = null
+    private var callsInRead = 0
     private val blockedBy = BlockedByReader(rest, log)
 
     @Synchronized
@@ -67,8 +69,12 @@ class LineFieldsReader(
         if (lastAttempt == null || Duration.between(lastAttempt, readAt) >= READ_EVERY) {
             attemptedAt = readAt
             when (val read = readAll(allRequests, readAt)) {
-                is GitHubResult.Done -> lastSnapshot = read.value
-                is GitHubResult.Refused -> log("line-fields-refused ${read.code}: ${read.message}")
+                is GitHubResult.Done -> {
+                    lastSnapshot = read.value
+                    log("line-fields-read calls=$callsInRead")
+                }
+                is GitHubResult.Refused ->
+                    log("line-fields-refused ${read.code}: ${read.message} calls=$callsInRead")
             }
         }
         return lastSnapshot?.fieldsFor(product) ?: SourceFields()
@@ -76,6 +82,7 @@ class LineFieldsReader(
 
     private fun readAll(allRequests: List<SourceRequest>, readAt: Instant): GitHubResult<LineFieldsSnapshot> =
         try {
+            callsInRead = 0
             val products = allRequests.map { it.product }.distinct()
             val requestIssues = allRequests.mapNotNull { issueNumberIn(it.link) }.distinct()
             val subIssuesByRequest = linkedMapOf<Int, List<LineSubIssue>>()
@@ -185,6 +192,7 @@ class LineFieldsReader(
                         "Close older items or narrow the read, then read again.",
                 )
             }
+            callsInRead++
             when (val answer = rest.get(path)) {
                 is GitHubResult.Refused -> return answer
                 is GitHubResult.Done -> {
@@ -303,7 +311,12 @@ class LineFieldsReader(
 
     private fun linkedIssueNumbers(body: String): Set<Int> =
         LINKED_ISSUES.findAll(body)
-            .flatMap { match -> ISSUE_NUMBER.findAll(match.value).map { it.groupValues[1].toInt() } }
+            .flatMap { phrase -> LINKED_REF.findAll(phrase.value) }
+            .mapNotNull { match ->
+                val namedRepository = match.groupValues[1].ifEmpty { match.groupValues[3] }
+                if (namedRepository.isNotEmpty() && !namedRepository.equals(repository, ignoreCase = true)) return@mapNotNull null
+                match.groupValues[2].ifEmpty { match.groupValues[4] }.toIntOrNull()
+            }
             .toSet()
 
     private class IncompleteAnswer(val field: String, val path: String) :
@@ -323,6 +336,9 @@ class LineFieldsReader(
             Regex(
                 """(?i)\b(?:refs|closes|fixes|resolves)\b\s*:?\s*(?:https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/issues/\d+|(?:[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#\d+)(?:\s*(?:,|\band\b)\s*(?:https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/issues/\d+|(?:[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#\d+))*""",
             )
-        val ISSUE_NUMBER = Regex("""(?:issues/|#)(\d+)""")
+        val LINKED_REF =
+            Regex(
+                """(?i)https://github\.com/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/issues/(\d+)|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#(\d+)""",
+            )
     }
 }
