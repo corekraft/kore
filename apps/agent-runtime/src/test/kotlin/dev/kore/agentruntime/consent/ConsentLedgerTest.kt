@@ -340,6 +340,39 @@ class ConsentLedgerTest {
     }
 
     @Test
+    fun `a stop writes the stop file while a give is in its before-start hook, and the stop waits for the give`() {
+        val ledger = ledger()
+        val pool = Executors.newFixedThreadPool(2)
+        val inHook = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val stopFile = directory.resolve("1.stop.json")
+        try {
+            val give = pool.submit<WorkStatus> {
+                ledger.give("req-1", CLIENT, 1234, SHA) { hook ->
+                    hook()
+                    inHook.countDown()
+                    release.await(5, TimeUnit.SECONDS)
+                    answered(1234)
+                }
+            }
+            assertTrue(inHook.await(5, TimeUnit.SECONDS), "The give did not reach its before-start hook.")
+            val stop = pool.submit { ledger.stop() }
+
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!Files.exists(stopFile) && System.nanoTime() < deadline) Thread.sleep(10)
+            assertTrue(Files.exists(stopFile), "The stop file was not written while the give was in its before-start hook.")
+            assertThrows(TimeoutException::class.java) { stop.get(200, TimeUnit.MILLISECONDS) }
+            release.countDown()
+            assertEquals(WorkState.WORKING, give.get(5, TimeUnit.SECONDS).state)
+            stop.get(5, TimeUnit.SECONDS)
+            assertThrows(ConsentStopped::class.java) { ledger.requireRunning() }
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
     fun `a stop waits for a give in progress, and the next give sees the stop`() {
         val ledger = ledger()
         val pool = Executors.newFixedThreadPool(2)

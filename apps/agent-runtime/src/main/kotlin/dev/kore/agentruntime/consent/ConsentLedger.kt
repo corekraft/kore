@@ -29,13 +29,16 @@ class ConsentLedger(
     private val mapper = JsonMapper.builder().build()
     private val giveLock = Any()
     private val countLock = Any()
+    private val stopLock = Any()
     private val most = minOf(consent.maxTickets, Consent.MOST_TICKETS)
 
     fun stop() {
-        synchronized(giveLock) {
+        synchronized(stopLock) {
             if (!stopFileExists()) {
                 durably(stopFile, mapper.writeValueAsBytes(mapOf("number" to consent.number, "stoppedAt" to clock.instant().toString())))
             }
+        }
+        synchronized(giveLock) {
             synchronized(countLock) {
                 val before =
                     try {
