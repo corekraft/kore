@@ -247,6 +247,8 @@ const checkNeeds = new RegExp(
     "scan",
     "changes",
     "flag-service",
+    "flag-service-agent",
+    "flag-service-flagger",
     "barrel-rule",
     "validate-catalogs",
     "undercurrent",
@@ -322,14 +324,14 @@ test("check.yml and full.yml each run the Lanes tests through mise run test-lane
 });
 
 test("check.yml and full.yml each run mise run test-agent-runtime and count its Gradle results", () => {
-  for (const [name, text] of [
-    ["check.yml", check()],
-    ["full.yml", full()],
+  for (const [name, text, command] of [
+    ["check.yml", check(), "mise run test-agent-runtime-parallel"],
+    ["full.yml", full(), "mise run test-agent-runtime"],
   ]) {
     const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
     assert.ok(
-      runs.includes("mise run test-agent-runtime"),
-      `${name} runs no mise run test-agent-runtime, so the Agent runtime tests never run there. Add a step with run: mise run test-agent-runtime`,
+      runs.includes(command),
+      `${name} runs no ${command}, so the Agent runtime tests never run there. Add a step with run: ${command}`,
     );
     const count = text.match(
       /- name: Count the Agent runtime tests from the Gradle results\n {8}if: always\(\)\n {8}run: \|\n([\s\S]*?)(?=\n {6}- name:|\n\S|\n {2}\S|$)/,
@@ -514,12 +516,12 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "npm exec -- playwright-core install chromium-headless-shell",
     "npm run test:layout",
-    "mise run test-flagger",
-    "mise run test-session-mapper",
-    "mise run test-grants",
     "mise run test-lanes",
+    "mise run test-grants",
+    "mise run test-session-mapper",
+    "mise run test-agent-runtime-parallel",
+    "mise run test-flagger",
     "mise run test-credential-provider",
-    "mise run test-agent-runtime",
     "npm ci --prefix tools/kore",
     "npm ci --prefix tools/harness",
     "mise run test-barrel-rule",
@@ -1297,7 +1299,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 11],
+    [check(), 13],
     [full(), 8],
   ]) {
     const jobs = text
