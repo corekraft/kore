@@ -94,7 +94,7 @@ class GrantsIdentityConfigurationTest {
     }
 
     @Test
-    fun `a value with the environment name agentruntime.grants.baseurl gives a worker identity port`() {
+    fun `a value with the environment name AGENTRUNTIME_GRANTS_BASEURL gives a worker identity port`() {
         val port =
             configuration.grantsWorkerIdentity(
                 settings(
