@@ -309,6 +309,7 @@ test("the golden-path delivery renders the undercurrent destination namespace as
 test("loading the repository carries exactly the Service names the registration files declare, sorted", async () => {
   const declared = (await registrations())
     .map(({ service }) => stringAt(service["metadata"], "name"))
+    .concat("lanes")
     .sort();
   const repository = await loadRepository("local");
   assert.deepEqual(

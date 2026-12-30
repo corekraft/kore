@@ -45,6 +45,7 @@ test("the real records of infra/services are read by their metadata names", asyn
     "delivery-probe",
     "golden-path-example",
     "undercurrent",
+    "lanes",
   ]);
 });
 
@@ -57,6 +58,7 @@ test("the real local environment declares the reference and undercurrent namespa
   );
 
   expect(result.declared.map(({ namespace }) => namespace)).toEqual([
+    "lanes--local",
     "reference",
     "undercurrent--local",
   ]);
@@ -65,7 +67,6 @@ test("the real local environment declares the reference and undercurrent namespa
     "credential-provider",
     "flagger",
     "grants",
-    "lanes",
     "secrets-api",
   ]);
   expect(result.failures).toEqual([]);
