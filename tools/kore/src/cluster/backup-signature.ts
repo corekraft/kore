@@ -92,13 +92,21 @@ function keyOf(
 }
 
 function publicKeyOf(key: SigningKey, environment: string) {
+  let publicKey;
   try {
-    return createPublicKey(key.publicKey);
+    publicKey = createPublicKey(key.publicKey);
   } catch {
     throw new Error(
       `the public key of ${key.name} version ${key.version} in the signing key list of ${environment} is not a PEM public key; fix its entry in tools/kore/src/cluster/backup-signing-keys.ts, then run the restore again`,
     );
   }
+  const curve = publicKey.asymmetricKeyDetails?.namedCurve ?? "none";
+  if (publicKey.asymmetricKeyType !== "ec" || curve !== "prime256v1") {
+    throw new Error(
+      `the public key of ${key.name} version ${key.version} in the signing key list of ${environment} is not an EC P-256 public key: its key type is ${publicKey.asymmetricKeyType ?? "unknown"} and its curve is ${curve}; fix its entry in tools/kore/src/cluster/backup-signing-keys.ts, then run the restore again`,
+    );
+  }
+  return publicKey;
 }
 
 export function verifySignedManifest(
@@ -120,7 +128,7 @@ export function verifySignedManifest(
   }
   const key = keyOf(keys, environment, file);
   const holds = verify(
-    "RSA-SHA256",
+    "SHA256",
     Buffer.from(file.manifestSha256),
     publicKeyOf(key, environment),
     Buffer.from(file.signature, "base64"),

@@ -34,12 +34,22 @@ export interface BackupJob {
   now: Date;
 }
 
+export interface BackupSignature {
+  keyName: string;
+  keyVersion: number;
+  manifestSha256: string;
+  signature: string;
+}
+
+export type BackupSigner = (manifest: string) => Promise<BackupSignature>;
+
 export interface BackupDeps {
   dump: (database: string) => Promise<DumpResult>;
   encrypt: (
     recipients: readonly string[],
     plaintext: string,
   ) => Promise<string>;
+  sign: BackupSigner;
   store: ObjectStore;
   record?: (manifest: BackupManifest, body: Buffer) => Promise<void>;
 }
@@ -237,10 +247,24 @@ export async function runBackup(
     header: dump.header,
   });
   const body = Buffer.from(ciphertext);
+  const manifestText = `${JSON.stringify(manifest, null, 2)}\n`;
   await deps.store.put(names.object, body, "application/octet-stream");
+  const { SIGNATURE_SUFFIX, sha256 } = await import("./export-manifest.js");
+  const signature = await deps.sign(manifestText);
+  const expectedDigest = sha256(manifestText);
+  if (signature.manifestSha256 !== expectedDigest) {
+    throw new Error(
+      `the signer returned manifestSha256 ${signature.manifestSha256}, which does not match the SHA-256 ${expectedDigest} of the manifest text; no signature or manifest was stored, so fix the signer and run the backup again`,
+    );
+  }
+  await deps.store.put(
+    `${names.manifest}${SIGNATURE_SUFFIX}`,
+    Buffer.from(`${JSON.stringify(signature, null, 2)}\n`),
+    "application/json",
+  );
   await deps.store.put(
     names.manifest,
-    Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`),
+    Buffer.from(manifestText),
     "application/json",
   );
   await deps.record?.(manifest, body);

@@ -9,7 +9,7 @@ export const MANIFEST_KEY =
   "vps/golden-path/pg-main/app/2026-11-23T04-05-06Z.sql.age.manifest.json";
 
 function madeUpPair(): { privateKey: KeyObject; publicKey: string } {
-  const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   return {
     privateKey: pair.privateKey,
     publicKey: pair.publicKey
@@ -45,7 +45,7 @@ export function signatureFor(
     keyVersion: options.keyVersion ?? 1,
     manifestSha256: digest,
     signature: sign(
-      "RSA-SHA256",
+      "SHA256",
       Buffer.from(digest),
       options.by ?? listed.privateKey,
     ).toString("base64"),

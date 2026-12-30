@@ -16,7 +16,7 @@ function madeUpPair(): {
   publicKey: string;
   privateKey: KeyObject;
 } {
-  const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   return {
     publicKey: pair.publicKey
       .export({ type: "spki", format: "pem" })
@@ -35,11 +35,9 @@ function signatureText(
   privateKey: KeyObject,
 ): string {
   const digest = sha256(manifest);
-  const signature = sign(
-    "RSA-SHA256",
-    Buffer.from(digest),
-    privateKey,
-  ).toString("base64");
+  const signature = sign("SHA256", Buffer.from(digest), privateKey).toString(
+    "base64",
+  );
   return JSON.stringify({
     keyName,
     keyVersion,
@@ -79,19 +77,14 @@ const CONTRACT_MANIFEST =
 const CONTRACT_SHA256 =
   "0732debe1504b75ba4317cb246d89f13b801f71d75514c3067295f280fc46418";
 const CONTRACT_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAywqVgtoj2pQh/0npmBqj
-C3PH3s6RwvruOy93KIqsfMlSxBmnNi8/Yp44f/0bPlTAspRJ5akRXhStUsfpPAzY
-aJxAhd0x7ld8/R0SFpBCGXLrVP1tB/nKG8vi6Ry8atY9+ttWrCYROFdnJdXvHRfF
-zKz+AMiC7PHhMWFy2Go7Ve+Bd0OzuDwMi0rcHXcmXkJXHGl7THpw1DNNinZtQiN3
-SN8QolVMSH3M449R22uY9LSEdD3UFwaNbbBLtfDuR54P07k2mxgGRVboI/wP4Kme
-JoA1rWMUngIFqzFGjRLDjIXjHBN6yA99FrRJDYhytTea2IiHPrHzAdMiuATewGKv
-AwIDAQAB
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEerE3GVZdT8CLqxGT5mqpxQNArwEG
+8wNuTvGgMyorITvra+ngCoToGj18AwBe5qMaPTrpbsvHVQR82ldve71dLA==
 -----END PUBLIC KEY-----
 `;
 const CONTRACT_SIGNATURE =
-  "bYBWe5E8It8ZcbEhPfzFYol6fsYXCOggdR0Uuv6RfQh1RD/UMkL0k1Wc9y2pnEIp4pVSSJiZRaGQP+JtV53iTzkeE8QVlZ0mOxpDguOTx7tEZwhcGLqXvP45GJIqCtRwwFMvtlcaJkeejJGoLcN/P6xBz7eXGAm17PcERoazbhBxAZ1z1d0wEVCq+pZ7Hg/ldHYX+DPtEZCERH47w1WwxhExbpskDIu124YVpV5IwvsIe3eEaCDGJeSiogxjLTgSBHFhqMw7Ll2vWax47qMY6q62pS4DnNwBpntmCMSpnbluD/RCHvwFZVsSJDVHjBWlpL1VKYZL1GSJnOKFNGTj4g==";
-const CONTRACT_PSS_SIGNATURE =
-  "kOfpUKXAD9fw5r+CA+oAW6MZ6L0Sqc/UA/f8ZSjm20bEZtOxZbFuMGHMrLIkbw480GqVD4x2uKbk5nK8ffBI6auKpXAIpsaRK0VElBEvdMjtyWPx+zDVqWHuhK8dHoSC+SMYIL8FnwTLq6AqHuYpJoxXCt5mjmp1+PrFlD9kLQx4f35Vdg0Z8E8QHHF2OcFI+tr0ostZbIzEadUuAeRdUwcEU5uAPFuji5C99S8GQTCBn0Eo0AsBv7Hy+PrqSDajGQKwoKYPUwEdT1FETG4ocnZjXmDFms0uDjyGxAWb0wsvBVUXXzV/1hIyfwXwyRqsnb4kmU+NAh3N9eE07/gLgg==";
+  "MEUCIQDiJecyMmOX0AVSf3tam+C//k1vpBaPbIqrTUB315igSQIgTXV90J0a1r9dPnpczOtGPAf+O9QYKmIKozBH4hOXNf0=";
+const CONTRACT_RAW_SIGNATURE =
+  "MEUCIQCl4gltpiCNIVuqIvjEkgI5bp5CtWv07r2JotxrKN7ozAIgR1S5cPh8FTYcHTt0WQleuLHpc6usrPb0qHecl80HHQU=";
 
 function contractSignature(manifestSha256: string, signature: string): string {
   return JSON.stringify({
@@ -108,7 +101,7 @@ const contractKeys: SigningKeyList = {
   ],
 };
 
-test("the job signs the lower-case hex SHA-256 of the exact manifest bytes with RSA-SHA256 and PKCS#1 v1.5, so the fixed signature verifies and a changed byte or a PSS signature does not", () => {
+test("the job signs the lower-case hex SHA-256 of the exact manifest bytes with ECDSA P-256 and SHA-256, so the fixed signature verifies and a changed byte or a signature over the raw manifest bytes does not", () => {
   expect(sha256(CONTRACT_MANIFEST)).toBe(CONTRACT_SHA256);
   expect(CONTRACT_SHA256).toMatch(/^[0-9a-f]{64}$/);
   const check = (
@@ -134,8 +127,25 @@ test("the job signs the lower-case hex SHA-256 of the exact manifest bytes with 
     SignatureRefusedError,
   );
   expect(() =>
-    check(CONTRACT_MANIFEST, CONTRACT_SHA256, CONTRACT_PSS_SIGNATURE),
+    check(CONTRACT_MANIFEST, CONTRACT_SHA256, CONTRACT_RAW_SIGNATURE),
   ).toThrow(SignatureRefusedError);
+});
+
+test("a public key that is not an EC P-256 key is refused, naming the key and the fix", () => {
+  const wrongCurve = generateKeyPairSync("ec", { namedCurve: "secp384r1" });
+  const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const signature = signatureText("backup-bad", 1, MANIFEST, vps.privateKey);
+  for (const publicKey of [
+    wrongCurve.publicKey.export({ type: "spki", format: "pem" }).toString(),
+    rsa.publicKey.export({ type: "spki", format: "pem" }).toString(),
+  ]) {
+    const list: SigningKeyList = {
+      vps: [{ name: "backup-bad", version: 1, publicKey }],
+    };
+    expect(verifying(signature, MANIFEST, "vps", list)).toThrow(
+      "the public key of backup-bad version 1 in the signing key list of vps is not an EC P-256 public key",
+    );
+  }
 });
 
 test("a signature file that is missing is refused with the reason and the object key", () => {

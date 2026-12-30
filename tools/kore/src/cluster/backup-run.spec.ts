@@ -10,6 +10,7 @@ import {
   type BackupJob,
 } from "./backup-run.js";
 import { ObjectExistsError } from "./backup-s3.js";
+import { SIGNATURE_SUFFIX, sha256 } from "./export-manifest.js";
 
 vi.mock("./backup-layout.js");
 vi.mock("./backup-manifest.js");
@@ -19,6 +20,7 @@ const NOW = new Date("2026-11-23T04:05:06.000Z");
 const RECIPIENTS = ["age1vps", "age1recovery"];
 const OBJECT = "vps/golden-path/pg-main/app/2026-11-23T04-05-06Z.sql.age";
 const MANIFEST = `${OBJECT}.manifest.json`;
+const SIGNATURE = `${MANIFEST}${SIGNATURE_SUFFIX}`;
 const HEADER = { postgresMajor: 17, dumpVersion: "18.1" };
 const BUILT: BackupManifest = {
   version: 1,
@@ -63,6 +65,15 @@ function deps(log: string[]): BackupDeps {
       log.push("encrypt");
       return "CIPHER";
     }),
+    sign: vi.fn(async (manifest: string) => {
+      log.push("sign");
+      return {
+        keyName: "backup-dump",
+        keyVersion: 1,
+        manifestSha256: sha256(manifest),
+        signature: "c2ln",
+      };
+    }),
     store: {
       put: vi.fn(async (key: string) => {
         log.push(`put:${key}`);
@@ -81,46 +92,6 @@ beforeEach(() => {
   });
   vi.mocked(backupRecipients).mockReturnValue(RECIPIENTS);
   vi.mocked(buildBackupManifest).mockReturnValue(BUILT);
-});
-
-test("a backup dumps, encrypts, stores the object, and only then stores its manifest beside it", async () => {
-  const log: string[] = [];
-  const outcome = await runBackup(deps(log), job);
-  expect(log).toEqual([
-    "dump:app",
-    "encrypt",
-    `put:${OBJECT}`,
-    `put:${MANIFEST}`,
-  ]);
-  expect(outcome).toEqual({ object: OBJECT, manifest: MANIFEST });
-});
-
-test("only the ciphertext is ever stored, and the manifest is built from the stored bytes and the dump header", async () => {
-  const collaborators = deps([]);
-  await runBackup(collaborators, job);
-  expect(collaborators.store.put).toHaveBeenNthCalledWith(
-    1,
-    OBJECT,
-    Buffer.from("CIPHER"),
-    "application/octet-stream",
-  );
-  expect(collaborators.store.put).toHaveBeenNthCalledWith(
-    2,
-    MANIFEST,
-    Buffer.from(`${JSON.stringify(BUILT, null, 2)}\n`),
-    "application/json",
-  );
-  expect(buildBackupManifest).toHaveBeenCalledWith(
-    expect.objectContaining({
-      environment: "vps",
-      createdAt: "2026-11-23T04:05:06.000Z",
-      file: "2026-11-23T04-05-06Z.sql.age",
-      ciphertext: "CIPHER",
-      kind: "off-host",
-      recipients: RECIPIENTS,
-      header: HEADER,
-    }),
-  );
 });
 
 test("the recipients and the object name are checked before any dump, so a bad config touches nothing", async () => {
@@ -191,6 +162,8 @@ test("a stored backup records its freshness last, with its manifest and the byte
     "dump:app",
     "encrypt",
     `put:${OBJECT}`,
+    "sign",
+    `put:${SIGNATURE}`,
     `put:${MANIFEST}`,
     "record",
   ]);

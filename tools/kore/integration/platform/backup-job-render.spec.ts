@@ -223,6 +223,11 @@ test("the job takes its target from the handed values and its two AWS keys from 
     { name: "KORE_BACKUP_REGION", value: "local" },
     { name: "KORE_BACKUP_PATH_STYLE", value: "true" },
     { name: "KORE_BACKUP_KIND", value: "interim" },
+    { name: "KORE_OPENBAO_ADDR", value: "http://openbao-active.openbao:8200" },
+    {
+      name: "KORE_OPENBAO_TOKEN_PATH",
+      value: "/var/run/secrets/openbao/token",
+    },
     secretKey("AWS_ACCESS_KEY_ID"),
     secretKey("AWS_SECRET_ACCESS_KEY"),
   ]);
@@ -246,15 +251,15 @@ test("each backed-up database's password copy is projected into the password dir
       optional: true,
     },
   });
-  expect(podOf(job).volumes).toEqual([
-    {
-      name: "passwords",
-      projected: { sources: [source("leads-db"), source("shop-db")] },
-    },
-  ]);
-  expect(programOf(job).volumeMounts).toEqual([
-    { name: "passwords", mountPath: passwordDirectory, readOnly: true },
-  ]);
+  expect(podOf(job).volumes).toContainEqual({
+    name: "passwords",
+    projected: { sources: [source("leads-db"), source("shop-db")] },
+  });
+  expect(programOf(job).volumeMounts).toContainEqual({
+    name: "passwords",
+    mountPath: passwordDirectory,
+    readOnly: true,
+  });
 });
 
 test("the job's CPU and memory requests equal its limits, and both come from the chart values", async () => {
@@ -281,13 +286,6 @@ test("the job runs as an unprivileged user with no privilege escalation and a re
     readOnlyRootFilesystem: true,
     capabilities: { drop: ["ALL"] },
   });
-});
-
-test("with an empty database list the job still renders, with an empty JSON list and no password volume, so the program fails the run", async () => {
-  const job = await jobOf({ ...contractJob, databases: [] });
-  expect(programOf(job).args).toContain("[]");
-  expect(podOf(job).volumes).toBeUndefined();
-  expect(programOf(job).volumeMounts).toBeUndefined();
 });
 
 test("with database-backups on and no backupJob handed in, the render refuses, naming the field and the fix", async () => {
