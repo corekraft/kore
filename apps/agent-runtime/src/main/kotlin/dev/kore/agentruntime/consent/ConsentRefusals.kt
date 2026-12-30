@@ -51,6 +51,12 @@ class NotAClient : ConsentRefused(
         "Send the token of that person or of that client, or ask the owner of agent-runtime to name the client in the consent.",
 )
 
+class ClientCallNotUnderConsent : ConsentRefused(
+    "The consent covers only three calls of a client that it names: give a ticket, read its state and read its result. " +
+        "The flag $TICKET_WORK_LANES guards those three calls. Send this call with the token of the person who holds " +
+        "the agent sandbox, or ask the owner of agent-runtime to change the service.",
+)
+
 class StateReadsOnlyByClient(sandbox: String) : ConsentRefused(
     "Only the client that a consent names reads the state of a ticket on this route. " +
         "The person reads the state by sending the ticket again with POST /api/v1/agent-sandboxes/$sandbox/work, such as {\"ticket\": 1234}.",

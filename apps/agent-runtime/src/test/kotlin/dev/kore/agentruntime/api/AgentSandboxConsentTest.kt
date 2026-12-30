@@ -29,10 +29,13 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -88,8 +91,11 @@ private class Gives(private val labels: List<String> = listOf(QUEUE)) : TicketWo
         return WorkStatus(ticket, WorkState.WORKING, null, null)
     }
 
-    override fun resultBytes(sandbox: String): ByteArray =
-        """{"ticket": ${current ?: throw WorkNotStarted()}}""".toByteArray()
+    override fun resultBytes(sandbox: String, admit: (Int) -> Unit): ByteArray {
+        val ticket = current ?: throw WorkNotStarted()
+        admit(ticket)
+        return """{"ticket": $ticket}""".toByteArray()
+    }
 
     override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
@@ -177,6 +183,34 @@ class AgentSandboxConsentTest {
             give(clientToken(), id, 1234, "key-1").andExpect(status().isOk).andExpect(jsonPath("$.state").value("working"))
             state(clientToken(), id, 1234).andExpect(status().isOk).andExpect(jsonPath("$.state").value("checked"))
             result(clientToken(), id).andExpect(status().isOk).andExpect(jsonPath("$.ticket").value(1234))
+        }
+    }
+
+    @Test
+    fun `the service refuses each other route that a client that the consent names calls`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            val routes = listOf(
+                Triple("GET", "$ROUTE?suborg=factory", ""),
+                Triple("GET", "$ROUTE/owner-notices", ""),
+                Triple("POST", ROUTE, startBody("factory", CLIENT)),
+                Triple("GET", "$ROUTE/$id", ""),
+                Triple("DELETE", "$ROUTE/$id", ""),
+                Triple("POST", "$ROUTE/$id/suspend", """{"requestId":"req-1","runVersion":0}"""),
+                Triple("POST", "$ROUTE/$id/resume", """{"requestId":"req-1","runVersion":0}"""),
+                Triple("POST", "$ROUTE/$id/commands", """{"command":"id"}"""),
+                Triple("GET", "$ROUTE/$id/terminal", ""),
+                Triple("POST", "$ROUTE/$id/work/close", """{"ticket":1234}"""),
+                Triple("POST", "$CONSENTS/1/stop", ""),
+            )
+            routes.forEach { (verb, path, body) ->
+                val call = request(HttpMethod.valueOf(verb), path).header("Authorization", "Bearer ${clientToken()}")
+                    .header("Idempotency-Key", "route-key")
+                if (body.isNotEmpty()) call.contentType(MediaType.APPLICATION_JSON).content(body)
+                mvc.perform(call).refusedByConsent()
+            }
+            assertEquals(1, service.list("factory").size, "Another route created an agent sandbox.")
         }
     }
 
@@ -432,6 +466,30 @@ class AgentSandboxConsentTest {
         withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock)) {
             val id = personSandbox()
             give(clientToken(), id, 2, "key-2").refusedByConsent()
+        }
+    }
+
+    @Test
+    fun `after the stop the service refuses each named client, and a restart keeps that`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        val clients = setOf(CLIENT, OTHER_CLIENT)
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock, clients = clients)) {
+            val id = personSandbox()
+            give(clientToken(), id, 1, "key-1").andExpect(status().isOk)
+            stop(personToken(PERSON), 1).andExpect(status().isOk)
+            clients.forEach { client ->
+                give(clientToken(client), id, 2, "key-$client").refusedByConsent()
+                state(clientToken(client), id, 1).refusedByConsent()
+                result(clientToken(client), id).refusedByConsent()
+            }
+        }
+        withRealm(person = person, ticketFlags = consentOn, tickets = Gives(), consent = consentFor(volume, clock, clients = clients)) {
+            val id = personSandbox()
+            clients.forEach { client ->
+                give(clientToken(client), id, 2, "again-$client").refusedByConsent()
+                state(clientToken(client), id, 1).refusedByConsent()
+                result(clientToken(client), id).refusedByConsent()
+            }
         }
     }
 

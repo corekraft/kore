@@ -159,6 +159,34 @@ class ConsentLedgerTest {
     }
 
     @Test
+    fun `refuses the 26th ticket even when the configured highest number is higher`() {
+        val higher = consent.copy(maxTickets = 30)
+        val ledger = ConsentLedger(directory, higher, clock)
+        repeat(25) { ledger.give("req-$it", CLIENT, 1000 + it, SHA) { hook -> hook(); answered(1000 + it) } }
+
+        assertThrows(TicketLimit::class.java) {
+            ledger.give("req-26", CLIENT, 2000, SHA) { hook -> hook(); answered(2000) }
+        }
+        assertEquals(25, countOnDisk())
+    }
+
+    @Test
+    fun `never starts a count again from zero when the count file is gone after a give in the first hour`() {
+        give("req-1", 1234)
+        Files.delete(file)
+
+        assertThrows(CountMissing::class.java) { give("req-2", 1235) }
+        assertFalse(Files.exists(file), "The service made a new count file after the first one was gone.")
+    }
+
+    @Test
+    fun `refuses each give when the count file cannot be read`() {
+        Files.createDirectory(file)
+
+        assertThrows(CountUnreadable::class.java) { give("req-1", 1234) }
+    }
+
+    @Test
     fun `refuses a request id that is already used for another ticket`() {
         give("req-1", 1234)
 
@@ -284,4 +312,5 @@ class ConsentLedgerTest {
 
         assertThrows(ConsentStopUnreadable::class.java) { ledger(blocked).requireRunning() }
     }
+
 }

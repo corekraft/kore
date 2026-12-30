@@ -6,7 +6,9 @@ import java.nio.file.Path
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 
 private const val BASE = "0123456789abcdef0123456789abcdef01234567"
@@ -53,5 +55,21 @@ class StoredTicketWorkBeforeStartTest {
         work.call("sbx-1", 1234, false, false) { events += "hook again" }
 
         assertEquals(listOf("hook, work record on disk=true", "relay starts, work record on disk=true"), events)
+    }
+
+    @Test
+    fun `a before-start hook that refuses leaves no work record, and the relay starts no ticket`() {
+        val work = StoredTicketWork(
+            volume,
+            TicketSources { TicketSource("Add the note", "Body text", BASE, archive()) },
+            relay,
+        ) { _, _ -> }
+
+        assertThrows<IllegalStateException> {
+            work.call("sbx-1", 1234, false, false) { throw IllegalStateException("made-up refusal") }
+        }
+
+        assertFalse(recordOnDisk("sbx-1"), "The refused give left a work record on disk.")
+        assertEquals(emptyList<String>(), events)
     }
 }

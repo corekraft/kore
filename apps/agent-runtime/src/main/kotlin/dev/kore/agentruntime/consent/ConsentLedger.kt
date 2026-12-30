@@ -25,23 +25,27 @@ class ConsentLedger(
 ) {
     private val file = directory.resolve("${consent.number}.count.json")
     private val stopFile = directory.resolve("${consent.number}.stop.json")
+    private val startedFile = directory.resolve("${consent.number}.started.json")
     private val mapper = JsonMapper.builder().build()
+    private val giveLock = Any()
+    private val countLock = Any()
+    private val most = minOf(consent.maxTickets, Consent.MOST_TICKETS)
 
-    @Synchronized
     fun stop() {
         if (!stopFileExists()) {
             durably(stopFile, mapper.writeValueAsBytes(mapOf("number" to consent.number, "stoppedAt" to clock.instant().toString())))
         }
-        val before =
-            try {
-                if (Files.exists(file)) read() else Count(0, emptyMap(), emptyList())
-            } catch (unreadable: CountUnreadable) {
-                throw StopWrittenCountUnreadable(consent.number)
-            }
-        if (!before.stopped) write(before.copy(stopped = true))
+        synchronized(countLock) {
+            val before =
+                try {
+                    if (Files.exists(file)) read() else Count(0, emptyMap(), emptyList())
+                } catch (unreadable: CountUnreadable) {
+                    throw StopWrittenCountUnreadable(consent.number)
+                }
+            if (!before.stopped) write(before.copy(stopped = true))
+        }
     }
 
-    @Synchronized
     fun requireRunning() {
         if (stopFileExists()) throw ConsentStopped(consent.number)
         if (Files.exists(file) && read().stopped) throw ConsentStopped(consent.number)
@@ -58,50 +62,53 @@ class ConsentLedger(
             throw ConsentStopUnreadable(consent.number, stopFile)
         }
 
-    @Synchronized
     fun holds(ticket: Int): Boolean {
         if (!Files.exists(file)) return false
         return read().requests.values.contains(ticket)
     }
 
-    @Synchronized
     fun give(
         requestId: String,
         client: String,
         ticket: Int,
         sha256: String,
         work: (beforeStart: () -> Unit) -> WorkStatus,
-    ): WorkStatus {
-        requireRunning()
-        val now = clock.instant()
-        if (now.isBefore(consent.start)) throw ConsentNotStarted(consent.number, consent.start)
-        if (!now.isBefore(consent.end)) throw ConsentEnded(consent.number, consent.end)
-        val before = load(now)
-        val known = before.requests[requestId]
-        if (known != null && known != ticket) throw RequestIdUsed(requestId, known)
-        val isNew = ticket !in before.requests.values
-        if (isNew && before.count >= consent.maxTickets) throw TicketLimit(consent.number, consent.maxTickets)
-        var charged = false
-        val status =
-            try {
-                work {
-                    if (isNew && !charged) {
-                        val give = Give(requestId, ticket, client, sha256, now.toString())
-                        write(Count(before.count + 1, before.requests + (requestId to ticket), before.gives + give))
-                        charged = true
+    ): WorkStatus =
+        synchronized(giveLock) {
+            requireRunning()
+            val now = clock.instant()
+            if (now.isBefore(consent.start)) throw ConsentNotStarted(consent.number, consent.start)
+            if (!now.isBefore(consent.end)) throw ConsentEnded(consent.number, consent.end)
+            val before = load(now)
+            val known = before.requests[requestId]
+            if (known != null && known != ticket) throw RequestIdUsed(requestId, known)
+            val isNew = ticket !in before.requests.values
+            if (isNew && before.count >= most) throw TicketLimit(consent.number, most)
+            var charged = false
+            val status =
+                try {
+                    work {
+                        requireRunning()
+                        if (isNew && !charged) {
+                            val give = Give(requestId, ticket, client, sha256, now.toString())
+                            write(Count(before.count + 1, before.requests + (requestId to ticket), before.gives + give))
+                            charged = true
+                        }
                     }
+                } catch (refused: WorkRefused) {
+                    if (charged) write(before)
+                    throw refused
                 }
-            } catch (refused: WorkRefused) {
-                if (charged) write(before)
-                throw refused
-            }
-        if (!charged && !before.requests.values.contains(ticket)) throw TicketHeldOutsideConsent(consent.number, ticket)
-        return status
-    }
+            if (!charged && !before.requests.values.contains(ticket)) throw TicketHeldOutsideConsent(consent.number, ticket)
+            status
+        }
 
     private fun load(now: Instant): Count {
         if (!Files.exists(file)) {
-            if (!now.isBefore(consent.start.plus(FIRST_WINDOW))) throw CountMissing(consent.number)
+            if (Files.exists(startedFile) || !now.isBefore(consent.start.plus(FIRST_WINDOW))) {
+                throw CountMissing(consent.number)
+            }
+            durably(startedFile, mapper.writeValueAsBytes(mapOf("number" to consent.number)))
             return Count(0, emptyMap(), emptyList()).also(::write)
         }
         return read()
@@ -147,20 +154,22 @@ class ConsentLedger(
     }
 
     private fun write(count: Count) {
-        durably(
-            file,
-            mapper.writeValueAsBytes(
-                mapOf(
-                    "number" to consent.number,
-                    "count" to count.count,
-                    "stopped" to count.stopped,
-                    "requests" to count.requests,
-                    "gives" to count.gives.map {
-                        mapOf("requestId" to it.requestId, "ticket" to it.ticket, "client" to it.client, "sha256" to it.sha256, "at" to it.at)
-                    },
+        synchronized(countLock) {
+            durably(
+                file,
+                mapper.writeValueAsBytes(
+                    mapOf(
+                        "number" to consent.number,
+                        "count" to count.count,
+                        "stopped" to (count.stopped || Files.exists(stopFile)),
+                        "requests" to count.requests,
+                        "gives" to count.gives.map {
+                            mapOf("requestId" to it.requestId, "ticket" to it.ticket, "client" to it.client, "sha256" to it.sha256, "at" to it.at)
+                        },
+                    ),
                 ),
-            ),
-        )
+            )
+        }
     }
 
     private fun durably(target: Path, bytes: ByteArray) {

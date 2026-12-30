@@ -505,6 +505,28 @@ class StoredTicketWorkTest {
     }
 
     @Test
+    fun `resultBytes checks the consent on the ticket of the record whose bytes it reads`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        work().call("sb", 1234)
+        val checked = mutableListOf<Int>()
+
+        val result = work().resultBytes("sb") { ticket -> checked += ticket }
+
+        assertEquals(listOf(1234), checked)
+        assertArrayEquals(Files.readAllBytes(file("result.json")), result)
+    }
+
+    @Test
+    fun `resultBytes whose consent check refuses leaves the result untaken, so no further ticket starts`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        work().call("sb", 1234)
+
+        assertThrows<IllegalStateException> { work().resultBytes("sb") { throw IllegalStateException("made-up refusal") } }
+
+        assertThrows<WorkBusy> { furtherWork().call("sb", 5678, false, true) }
+    }
+
+    @Test
     fun `resultBytes of a working state throws WorkNoResult`() {
         relay.startState = RelayState.Working
         work().call("sb", 1234)
