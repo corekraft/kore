@@ -25,6 +25,22 @@ async function operatorTokenOf(calls: ProofCalls): Promise<string> {
   return login.token;
 }
 
+function errorsIn(text: string): string[] | undefined {
+  try {
+    const body = JSON.parse(text) as { errors?: unknown };
+    return Array.isArray(body.errors) ? body.errors.map(String) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function storeErrorsOf(result: {
+  stdout: string;
+  stderr: string;
+}): string[] | undefined {
+  return errorsIn(result.stderr) ?? errorsIn(result.stdout);
+}
+
 export function revokeSelfCheck(): void {
   test(
     "the operator token revokes itself, a second login of its role still works, and that token is refused a revoke of another token",
@@ -35,12 +51,12 @@ export function revokeSelfCheck(): void {
       await calls.bao(["token", "revoke", "-self"], first);
       const second = await operatorTokenOf(calls);
       await calls.bao(["token", "lookup"], second);
-      await expect(
-        calls.bao(
-          ["write", "auth/token/revoke", "token=made-up-target-token"],
-          second,
-        ),
-      ).rejects.toThrow(/permission denied/);
+      const refused = await calls.podRun(
+        `read -r BAO_TOKEN && export BAO_TOKEN && ${serverEnv()} bao write -format=json auth/token/revoke token=made-up-target-token`,
+        `${second}\n`,
+      );
+      expect(refused.code).not.toBe(0);
+      expect(storeErrorsOf(refused)).toEqual(["permission denied"]);
     },
     longTest,
   );
