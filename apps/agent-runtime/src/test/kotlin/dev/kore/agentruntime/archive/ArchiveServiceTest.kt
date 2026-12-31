@@ -6,9 +6,12 @@ import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.SandboxSize
 import java.io.IOException
+import java.security.MessageDigest
 import java.time.Instant
+import java.util.HexFormat
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -17,28 +20,32 @@ import org.junit.jupiter.api.Test
 
 private const val ID = "3f0c6a1e-9b1d-4c52-8f7e-2a6d5b9c1e40"
 private const val SUBORG = "suborg-a"
-private const val KEY = "$SUBORG/$ID/transcript.jsonl"
 private const val TELEMETRY_BASE = "https://telemetry.example.test/"
 private const val TELEMETRY_POINTER = "https://telemetry.example.test/$SUBORG/$ID"
 private val TRANSCRIPT = """{"event":"made-up line"}""".toByteArray()
+private val KEY = keyOf(TRANSCRIPT)
+
+private fun keyOf(bytes: ByteArray): String =
+    "$SUBORG/$ID/${HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))}.jsonl"
 
 class ArchiveServiceTest {
     @Test
-    @DisplayName("put writes the transcript to the key <suborg>/<id>/transcript.jsonl through the ObjectStore port")
+    @DisplayName("put writes the transcript to the suborg-id key of the SHA-256 of the bytes through the ObjectStore port")
     fun `put writes the transcript to the suborg-id key through the ObjectStore port`() {
         val store = RecordingObjectStore()
         service(store = store).archive(recordOf())
         assertEquals(listOf(KEY), store.keys)
         assertArrayEquals(TRANSCRIPT, store.bytesAt(KEY))
 
+        val emptyKey = keyOf(ByteArray(0))
         val empty = RecordingObjectStore()
         val confirmedEmpty = service(
             store = empty,
             transcript = FakeTranscriptSource { ByteArray(0) },
         ).archive(recordOf())
-        assertTrue(confirmedEmpty is ArchiveResult.Confirmed)
-        assertEquals(listOf(KEY), empty.keys)
-        assertArrayEquals(ByteArray(0), empty.bytesAt(KEY))
+        assertEquals(ArchiveResult.Confirmed(emptyKey, TELEMETRY_POINTER), confirmedEmpty)
+        assertEquals(listOf(emptyKey), empty.keys)
+        assertArrayEquals(ByteArray(0), empty.bytesAt(emptyKey))
 
         val unreadable = RecordingObjectStore()
         val refusedRead = service(
@@ -170,6 +177,59 @@ class ArchiveServiceTest {
     }
 
     @Test
+    fun `a late old archive leaves a newer transcript for the same id in place`() {
+        val newer = """{"event":"made-up newer transcript line"}""".toByteArray()
+        val older = """{"event":"made-up older transcript line"}""".toByteArray()
+        val store = RecordingObjectStore()
+        val confirmed = service(
+            store = store,
+            transcript = FakeTranscriptSource { newer },
+        ).archive(recordOf()) as ArchiveResult.Confirmed
+        val newerKey = confirmed.transcript
+        assertArrayEquals(newer, store.bytesAt(newerKey))
+
+        service(store = store, transcript = FakeTranscriptSource { older }).archive(recordOf())
+        assertArrayEquals(newer, store.bytesAt(newerKey))
+    }
+
+    @Test
+    fun `the same bytes archived twice give one object and the same key`() {
+        val store = RecordingObjectStore()
+        val archive = service(store = store)
+        val first = archive.archive(recordOf()) as ArchiveResult.Confirmed
+        val second = archive.archive(recordOf()) as ArchiveResult.Confirmed
+        assertEquals(first.transcript, second.transcript)
+        assertArrayEquals(TRANSCRIPT, store.bytesAt(first.transcript))
+        assertEquals(1, store.objectCount)
+    }
+
+    @Test
+    fun `other bytes give another key`() {
+        val other = """{"event":"made-up other transcript line"}""".toByteArray()
+        val store = RecordingObjectStore()
+        val first = service(store = store).archive(recordOf()) as ArchiveResult.Confirmed
+        val second = service(
+            store = store,
+            transcript = FakeTranscriptSource { other },
+        ).archive(recordOf()) as ArchiveResult.Confirmed
+        assertNotEquals(first.transcript, second.transcript)
+        assertArrayEquals(TRANSCRIPT, store.bytesAt(first.transcript))
+        assertArrayEquals(other, store.bytesAt(second.transcript))
+    }
+
+    @Test
+    fun `the size check reads the new key, and a head that returns another size still gives Failed`() {
+        val store = RecordingObjectStore()
+        val confirmed = service(store = store).archive(recordOf()) as ArchiveResult.Confirmed
+        assertEquals(listOf(confirmed.transcript), store.headKeys)
+
+        val shorter = RecordingObjectStore { it - 1 }
+        val failed = service(store = shorter).archive(recordOf())
+        assertTrue(failed is ArchiveResult.Failed)
+        assertEquals(listOf(confirmed.transcript), shorter.headKeys)
+    }
+
+    @Test
     fun `a repeat of the archive for the same id writes the same key and gives the same Confirmed answer`() {
         val store = RecordingObjectStore()
         val archive = service(store = store)
@@ -230,14 +290,19 @@ class ArchiveServiceTest {
 
 private class RecordingObjectStore(private val reportedSize: (Long) -> Long? = { it }) : ObjectStore {
     val keys = mutableListOf<String>()
+    val headKeys = mutableListOf<String>()
     private val stored = HashMap<String, ByteArray>()
+    val objectCount: Int get() = stored.size
 
     override fun put(key: String, bytes: ByteArray) {
         keys += key
         stored[key] = bytes
     }
 
-    override fun head(key: String): Long? = stored[key]?.size?.toLong()?.let(reportedSize)
+    override fun head(key: String): Long? {
+        headKeys += key
+        return stored[key]?.size?.toLong()?.let(reportedSize)
+    }
 
     fun bytesAt(key: String): ByteArray? = stored[key]
 }

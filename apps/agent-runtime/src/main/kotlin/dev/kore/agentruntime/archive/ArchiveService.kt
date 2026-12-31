@@ -4,6 +4,8 @@ import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import java.io.IOException
+import java.security.MessageDigest
+import java.util.HexFormat
 
 private val UUID_FORM = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 private val SUBORG_FORM = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
@@ -41,7 +43,8 @@ class ArchiveService(
             "the transcript could not be read",
             "Check that the transcript source can read the transcript, then archive again.",
         ) { transcripts.read(record) }
-        val key = "$suborg/$id/transcript.jsonl"
+        val digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+        val key = "$suborg/$id/$digest.jsonl"
         step(
             "the transcript could not be written",
             "Check that the store accepts the transcript, then archive again.",
