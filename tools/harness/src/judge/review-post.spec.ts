@@ -43,6 +43,7 @@ const comment = (body: string): PrComment => ({
 
 const request = (findings: string[] = [], dryRun = false): ReviewRequest => ({
   pr: 42,
+  head: HEAD,
   findings,
   dryRun,
   sender: WHO,
@@ -78,7 +79,7 @@ describe("postReview posts only the head the reviewer read", () => {
     await expect(
       postReview({ ...request(), head: OLD_HEAD }, view(), post),
     ).rejects.toThrow(
-      `PR #42's present head is ${HEAD}, not the named head ${OLD_HEAD} that the reviewer read. Nothing was posted. Review the new head ${HEAD}, then rerun \`harness review post 42 --head ${HEAD}\`.`,
+      `PR #42's present head is ${HEAD}, not the named head ${OLD_HEAD} that the reviewer read. Nothing was posted. Review the new head ${HEAD} first. Then post that verdict with the head of that review.`,
     );
     expect(post).not.toHaveBeenCalled();
   });

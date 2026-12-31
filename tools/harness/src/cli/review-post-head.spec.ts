@@ -91,14 +91,16 @@ beforeEach(() => {
 });
 
 describe("harness review post takes the head the reviewer read", () => {
-  it("reads the present head directly once more just before the post", async () => {
+  it("reads the present head once, directly before the post, after listing the reviewers", async () => {
     const f = fixture({});
     expect(await reviewPostRun(f.context, f.load)).toBe(0);
-    expect(f.io.view).toHaveBeenCalledTimes(2);
-    expect(f.io.view.mock.calls).toEqual([[42], [42]]);
-    const secondRead = f.io.view.mock.invocationCallOrder[1] ?? 0;
+    expect(f.io.view).toHaveBeenCalledTimes(1);
+    expect(f.io.view).toHaveBeenCalledWith(42);
+    const reviewers = f.io.reviewers.mock.invocationCallOrder[0] ?? 0;
+    const read = f.io.view.mock.invocationCallOrder[0] ?? 0;
     const post = vi.mocked(postReview).mock.invocationCallOrder[0] ?? 0;
-    expect(secondRead).toBeLessThan(post);
+    expect(reviewers).toBeLessThan(read);
+    expect(read).toBeLessThan(post);
   });
 });
 
@@ -112,24 +114,23 @@ describe("harness review post refuses a head that is not the present head", () =
     expect(failed).toHaveBeenCalledWith(
       f.context,
       expect.objectContaining({
-        message: `PR #42's present head is ${HEAD}, not the named head ${MOVED} that the reviewer read. Nothing was posted. Review the new head ${HEAD}, then rerun \`harness review post 42 --head ${HEAD}\`.`,
+        message: `PR #42's present head is ${HEAD}, not the named head ${MOVED} that the reviewer read. Nothing was posted. Review the new head ${HEAD} first. Then post that verdict with the head of that review.`,
       }),
     );
   });
 
-  it("refuses when the head moves between the check and the post, posting nothing", async () => {
+  it("refuses when the head moved before the read, posting nothing", async () => {
     const f = fixture({});
-    f.io.view
-      .mockResolvedValueOnce(VIEW)
-      .mockResolvedValueOnce({ headSha: MOVED } as unknown as PrView);
+    f.io.view.mockResolvedValue({ headSha: MOVED } as unknown as PrView);
     expect(await reviewPostRun(f.context, f.load)).toBe(1);
-    expect(f.io.view).toHaveBeenCalledTimes(2);
+    expect(f.io.view).toHaveBeenCalledTimes(1);
     expect(postReview).not.toHaveBeenCalled();
     expect(f.io.comment).not.toHaveBeenCalled();
+    expect(f.io.record).not.toHaveBeenCalled();
     expect(failed).toHaveBeenCalledWith(
       f.context,
       expect.objectContaining({
-        message: `PR #42's present head is ${MOVED}, not the named head ${HEAD} that the reviewer read. Nothing was posted. Review the new head ${MOVED}, then rerun \`harness review post 42 --head ${MOVED}\`.`,
+        message: `PR #42's present head is ${MOVED}, not the named head ${HEAD} that the reviewer read. Nothing was posted. Review the new head ${MOVED} first. Then post that verdict with the head of that review.`,
       }),
     );
   });

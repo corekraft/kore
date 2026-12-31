@@ -20,6 +20,7 @@ vi.mock("../judge/index.js", () => ({
   findingsFrom: vi.fn<(stdin: string, none: boolean) => string[]>(),
   ruleLabels: vi.fn<(findings: readonly string[]) => string[]>(),
   postReview: vi.fn<(...args: unknown[]) => Promise<ReviewPosted>>(),
+  requirePresentHead: vi.fn(),
 }));
 vi.mock("../sender/index.js", () => ({
   senderFrom: vi.fn<(...args: unknown[]) => Sender>(),

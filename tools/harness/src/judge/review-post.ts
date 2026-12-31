@@ -11,7 +11,7 @@ import {
 
 export interface ReviewRequest {
   pr: number;
-  head?: string | undefined;
+  head: string;
   findings: readonly string[];
   dryRun: boolean;
   sender: Sender;
@@ -29,10 +29,14 @@ export interface ReviewPosted {
   url?: string;
 }
 
-function requirePresentHead(pr: number, named: string, present: string): void {
+export function requirePresentHead(
+  pr: number,
+  named: string,
+  present: string,
+): void {
   if (named.toLowerCase() !== present.toLowerCase()) {
     throw new JudgeError(
-      `PR #${pr}'s present head is ${present}, not the named head ${named} that the reviewer read. Nothing was posted. Review the new head ${present}, then rerun \`harness review post ${pr} --head ${present}\`.`,
+      `PR #${pr}'s present head is ${present}, not the named head ${named} that the reviewer read. Nothing was posted. Review the new head ${present} first. Then post that verdict with the head of that review.`,
     );
   }
 }
@@ -42,10 +46,8 @@ export async function postReview(
   view: PrView,
   comment: (body: string) => Promise<string>,
 ): Promise<ReviewPosted> {
-  if (request.head !== undefined) {
-    requirePresentHead(request.pr, request.head, view.headSha);
-  }
-  const headSha = request.head ?? view.headSha;
+  requirePresentHead(request.pr, request.head, view.headSha);
+  const headSha = request.head;
   const verdict = [
     reviewBody(headSha, request.findings),
     ...(request.runLine === undefined ? [] : [request.runLine]),

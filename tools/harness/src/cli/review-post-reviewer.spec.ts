@@ -12,6 +12,7 @@ vi.mock("../judge/index.js", () => ({
   findingsFrom: vi.fn(() => []),
   ruleLabels: vi.fn(() => []),
   postReview: vi.fn<(...args: unknown[]) => Promise<ReviewPosted>>(),
+  requirePresentHead: vi.fn(),
 }));
 vi.mock("../sender/index.js", () => ({
   senderFrom: vi.fn(() => ({ command: "review post" })),

@@ -2,6 +2,7 @@ import {
   findingsFrom,
   JudgeError,
   postReview,
+  requirePresentHead,
   ruleLabels,
   type ReviewPosted,
 } from "../judge/index.js";
@@ -35,14 +36,6 @@ function headFromFlag(value: string | boolean | undefined, pr: number): string {
     );
   }
   return value.toLowerCase();
-}
-
-function requirePresentHead(pr: number, named: string, present: string): void {
-  if (named.toLowerCase() !== present.toLowerCase()) {
-    throw new JudgeError(
-      `PR #${pr}'s present head is ${present}, not the named head ${named} that the reviewer read. Nothing was posted. Review the new head ${present}, then rerun \`harness review post ${pr} --head ${present}\`.`,
-    );
-  }
 }
 
 function summaryOf(
@@ -81,8 +74,6 @@ export async function reviewPostRun(
         ? undefined
         : await targetOf(context);
     const io = await load();
-    const checked = await io.view(pr);
-    requirePresentHead(pr, head, checked.headSha);
     const reviewers = await io.reviewers();
     const present = await io.view(pr);
     requirePresentHead(pr, head, present.headSha);
@@ -107,7 +98,7 @@ export async function reviewPostRun(
 
 const postHelp: CommandHelp = {
   purpose:
-    "Posts a principles-review verdict on the PR head the reviewer read, as a comment in the format the judge's precheck reads: the findings, one per line on stdin, or --none for a clean review. --head is required and names the 40 hex head the reviewer read. When it equals the present head, the verdict names that head and posts as before; the command reads the present head again just before posting. It refuses, posts nothing and exits 1 when --head is missing or is not the present head, naming both heads and saying to review the new head, or when the head moves between the check and the post. It posts nothing when the identical verdict is already on that head. With --repo, it posts to the pull request of that repository and prints one head line after the verdict.",
+    "Posts a principles-review verdict on the PR head the reviewer read, as a comment in the format the judge's precheck reads: the findings, one per line on stdin, or --none for a clean review. --head is required and names the 40 hex head the reviewer read. When it equals the present head, the verdict names that head and posts as before; the command reads the present head just before posting. It refuses, posts nothing and exits 1 when --head is missing or is not the present head, naming both heads and saying to review the new head. It posts nothing when the identical verdict is already on that head. With --repo, it posts to the pull request of that repository and prints one head line after the verdict.",
   when: "After a principles-review Reviewer reports on a PR at a named head and the caller holds its findings, so a tool formats and posts the verdict for the head the reviewer read.",
   whenNot:
     "When no Reviewer has run yet, use review run, which runs the Reviewer and posts its verdict itself. Do not write a verdict comment with gh by hand.",
