@@ -3,7 +3,8 @@ set -u
 
 CONTEXT=k3d-kore-local
 RUN_COMMIT=237715f6ab133c46c9df7be24cb4806b09fe3bf2
-IMAGE_REPO=ghcr.io/corekraft/agent-runtime/service
+BEFORE_TAG=kore-local/agent-runtime:before-449fcc43
+AFTER_TAG=kore-local/agent-runtime:after-237715f6
 CONTAINER_PORT=8080
 BEFORE_POD=shared-before
 AFTER_POD=shared-after
@@ -31,6 +32,7 @@ NS_MADE=0
 BEFORE_MADE=0
 AFTER_MADE=0
 PF_PIDS=
+TAGS_MADE=
 
 refuse() {
   printf 'REFUSED %s: %s\n' "$1" "$2"
@@ -82,8 +84,12 @@ grep -F -q -- "$ARG_SLOT_LINE" "$ARG_SLOT_FILE" || refuse "check 4 slot" "The sl
 printf 'PASS check 4 slot line is in %s\n' "$ARG_SLOT_FILE"
 
 load_image() {
-  k3d image import "$IMAGE_REPO@$1" -c kore-local || refuse "image load" "k3d could not load $IMAGE_REPO@$1 into kore-local. Read the k3d error above, then run again."
-  printf 'PASS image load %s into kore-local\n' "$1"
+  docker tag "$1" "$2" || refuse "image load" "docker could not tag image id $1 as $2. Read the docker error above, then run again."
+  TAGS_MADE="$TAGS_MADE $2"
+  TAG_ID=$(docker image inspect "$2" --format '{{.Id}}') || refuse "image load" "docker image inspect $2 failed. Read the docker error above, then run again."
+  [ "$TAG_ID" = "$1" ] || refuse "image load" "The tag $2 holds image id $TAG_ID, not $1. Pass the full image id that docker image inspect $2 prints, then run again."
+  k3d image import "$2" -c kore-local || refuse "image load" "k3d could not load $2 into kore-local. Read the k3d error above, then run again."
+  printf 'PASS image load %s into kore-local\n' "$2"
 }
 
 pod_manifest() {
@@ -91,7 +97,7 @@ pod_manifest() {
 {"apiVersion":"v1","kind":"Pod","metadata":{"name":"$1","labels":{"app":"shared-pod-run"}},"spec":{
 "restartPolicy":"Never","automountServiceAccountToken":false,
 "securityContext":{"runAsNonRoot":true,"seccompProfile":{"type":"RuntimeDefault"}},
-"containers":[{"name":"service","image":"$IMAGE_REPO@$2","imagePullPolicy":"IfNotPresent","env":[{"name":"OTEL_SDK_DISABLED","value":"true"}],"ports":[{"containerPort":$CONTAINER_PORT}],
+"containers":[{"name":"service","image":"$2","imagePullPolicy":"Never","env":[{"name":"OTEL_SDK_DISABLED","value":"true"}],"ports":[{"containerPort":$CONTAINER_PORT}],
 "securityContext":$SECURITY_CONTEXT,"resources":$RESOURCES,
 "volumeMounts":[{"name":"tmp","mountPath":"/tmp"}]}],
 "volumes":[{"name":"tmp","emptyDir":{}}]}}
@@ -108,6 +114,8 @@ cleanup() {
   if [ "$AFTER_MADE" = 1 ]; then
     remove_pod "$AFTER_POD"
   fi
+  remove_tag "$BEFORE_TAG"
+  remove_tag "$AFTER_TAG"
   if [ "$NS_MADE" = 1 ]; then
     read_back
   fi
@@ -118,6 +126,18 @@ remove_pod() {
     printf 'REMOVED pod %s\n' "$1"
   else
     printf 'REMOVE FAILED pod %s. Run kubectl delete pod %s --namespace %s by hand.\n' "$1" "$1" "$ARG_NAMESPACE"
+  fi
+}
+
+remove_tag() {
+  case " $TAGS_MADE " in
+    *" $1 "*) ;;
+    *) printf 'NOT TAGGED %s: this run made no tag of that name, so it removes nothing.\n' "$1"; return ;;
+  esac
+  if docker rmi "$1" >/dev/null; then
+    printf 'REMOVED tag %s\n' "$1"
+  else
+    printf 'REMOVE FAILED tag %s. Run docker rmi %s by hand.\n' "$1" "$1"
   fi
 }
 
@@ -177,10 +197,26 @@ check_restarts() {
   printf 'restart count %s = %s\n' "$1" "$RESTARTS"
 }
 
+server_node() {
+  NODE_LIST=$(k3d node list) || refuse "node name" "k3d node list failed. Read the k3d error above, then run again."
+  NODE=$(printf '%s\n' "$NODE_LIST" | awk '$2 == "server" && $3 == "kore-local" { print $1 }')
+  case "$NODE" in
+    '') refuse "node name" "k3d node list holds no server node of kore-local. Run k3d node list to read the nodes, then run again." ;;
+    *"$NL"*) refuse "node name" "k3d node list holds more than one server node of kore-local. Run k3d node list to read the nodes, then run again." ;;
+  esac
+}
+
 check_image_id() {
-  IMAGE_ID=$(kubectl get pod "$1" --namespace "$ARG_NAMESPACE" -o 'jsonpath={.status.containerStatuses[0].imageID}') || refuse "image id" "kubectl get pod $1 failed. Read the kubectl error above, then run again."
-  [ "${IMAGE_ID##*@}" = "$2" ] || refuse "image id" "pod/$1 runs image id $IMAGE_ID, not the digest $2. Run kubectl describe pod $1 --namespace $ARG_NAMESPACE to read why."
-  printf 'image id %s = %s\n' "$1" "$2"
+  server_node
+  NODE_JSON=$(docker exec "$NODE" crictl inspecti -o json "$2") || refuse "image id on the node" "docker exec $NODE crictl inspecti -o json $2 failed. Read the docker error above, then run again."
+  NODE_ID=$(printf '%s\n' "$NODE_JSON" | jq -er '.status.id') || refuse "image id on the node" "The crictl output for $2 on $NODE has no status.id. Run docker exec $NODE crictl inspecti -o json $2 to read it."
+  NODE_DIGESTS=$(printf '%s\n' "$NODE_JSON" | jq -r '(.status.repoDigests // [])[]') || refuse "image id on the node" "The crictl output for $2 on $NODE does not parse. Run docker exec $NODE crictl inspecti -o json $2 to read it."
+  IMAGE_ID=$(kubectl get pod "$1" --namespace "$ARG_NAMESPACE" -o 'jsonpath={.status.containerStatuses[0].imageID}') || refuse "image id of the pod" "kubectl get pod $1 failed. Read the kubectl error above, then run again."
+  printf 'image id of %s: docker=%s node=%s pod=%s\n' "$1" "$3" "$NODE_ID" "$IMAGE_ID"
+  [ "$NODE_ID" = "$3" ] || refuse "image id on the node" "The node holds $2 with status.id $NODE_ID, not the Docker id $3. Run docker exec $NODE crictl inspecti -o json $2 to read why."
+  if [ "$IMAGE_ID" != "$NODE_ID" ] && ! printf '%s\n' "$NODE_DIGESTS" | grep -F -x -q -- "$IMAGE_ID"; then
+    refuse "image id of the pod" "pod/$1 runs image id $IMAGE_ID, which is neither the status.id $NODE_ID nor a repoDigest of $2 on $NODE. Run kubectl describe pod $1 --namespace $ARG_NAMESPACE to read why."
+  fi
 }
 
 check_logs() {
@@ -192,27 +228,29 @@ check_logs() {
     *) refuse "log error lines" "$1 holds $ERROR_LINES line(s) with ERROR. Run kubectl logs $1 --namespace $ARG_NAMESPACE to read them." ;;
   esac
   printf 'log error lines %s = %s\n' "$1" "$ERROR_LINES"
+  AOT_LINES=$(printf '%s\n' "$LOGS" | grep -c -F '[error][aot]')
+  printf 'log lines with [error][aot] %s = %s\n' "$1" "$AOT_LINES"
 }
 
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-load_image "$ARG_BEFORE_DIGEST"
-load_image "$ARG_AFTER_DIGEST"
+load_image "$ARG_BEFORE_DIGEST" "$BEFORE_TAG"
+load_image "$ARG_AFTER_DIGEST" "$AFTER_TAG"
 
 kubectl create namespace "$ARG_NAMESPACE" >/dev/null || refuse "namespace create" "kubectl create namespace $ARG_NAMESPACE failed. Read the kubectl error above, then run again."
 NS_MADE=1
 
-pod_manifest "$BEFORE_POD" "$ARG_BEFORE_DIGEST" | kubectl create --namespace "$ARG_NAMESPACE" -f - >/dev/null || refuse "pod make" "kubectl create of pod $BEFORE_POD failed. Read the kubectl error above, then run again."
+pod_manifest "$BEFORE_POD" "$BEFORE_TAG" | kubectl create --namespace "$ARG_NAMESPACE" -f - >/dev/null || refuse "pod make" "kubectl create of pod $BEFORE_POD failed. Read the kubectl error above, then run again."
 BEFORE_MADE=1
-pod_manifest "$AFTER_POD" "$ARG_AFTER_DIGEST" | kubectl create --namespace "$ARG_NAMESPACE" -f - >/dev/null || refuse "pod make" "kubectl create of pod $AFTER_POD failed. Read the kubectl error above, then run again."
+pod_manifest "$AFTER_POD" "$AFTER_TAG" | kubectl create --namespace "$ARG_NAMESPACE" -f - >/dev/null || refuse "pod make" "kubectl create of pod $AFTER_POD failed. Read the kubectl error above, then run again."
 AFTER_MADE=1
 printf 'PASS pod make %s and %s in %s with the same settings\n' "$BEFORE_POD" "$AFTER_POD" "$ARG_NAMESPACE"
 
 kubectl wait --for=condition=Ready "pod/$BEFORE_POD" --namespace "$ARG_NAMESPACE" --timeout=180s >/dev/null || refuse "pod ready" "pod/$BEFORE_POD did not become Ready. Run kubectl describe pod $BEFORE_POD --namespace $ARG_NAMESPACE to read why."
-check_image_id "$BEFORE_POD" "$ARG_BEFORE_DIGEST"
+check_image_id "$BEFORE_POD" "$BEFORE_TAG" "$ARG_BEFORE_DIGEST"
 kubectl wait --for=condition=Ready "pod/$AFTER_POD" --namespace "$ARG_NAMESPACE" --timeout=180s >/dev/null || refuse "pod ready" "pod/$AFTER_POD did not become Ready. Run kubectl describe pod $AFTER_POD --namespace $ARG_NAMESPACE to read why."
-check_image_id "$AFTER_POD" "$ARG_AFTER_DIGEST"
+check_image_id "$AFTER_POD" "$AFTER_TAG" "$ARG_AFTER_DIGEST"
 
 kubectl port-forward --namespace "$ARG_NAMESPACE" "pod/$BEFORE_POD" "$BEFORE_PORT:$CONTAINER_PORT" >/dev/null 2>&1 &
 PF_PIDS="$PF_PIDS $!"

@@ -16,7 +16,12 @@ RUN_COMMIT=237715f6ab133c46c9df7be24cb4806b09fe3bf2
 BASE_COMMIT=449fcc43bb75f54c2d3cb7b5509810108982e499
 BEFORE_DIGEST=sha256:$(printf '%064d' 1)
 AFTER_DIGEST=sha256:$(printf '%064d' 2)
+BEFORE_REPO_DIGEST=sha256:$(printf '%064d' 3)
+AFTER_REPO_DIGEST=sha256:$(printf '%064d' 4)
+BEFORE_TAG=kore-local/agent-runtime:before-449fcc43
+AFTER_TAG=kore-local/agent-runtime:after-237715f6
 export STUB_BEFORE_DIGEST=$BEFORE_DIGEST STUB_AFTER_DIGEST=$AFTER_DIGEST
+export STUB_BEFORE_REPO_DIGEST=$BEFORE_REPO_DIGEST STUB_AFTER_REPO_DIGEST=$AFTER_REPO_DIGEST
 NAMESPACE=shared-pod-proof
 SLOT_LINE="slot 7 is held by the proof"
 SLOT_FILE=$STUB_DIR/slots.txt
@@ -51,9 +56,9 @@ case "$1" in
         case "$*" in
           *imageID*)
             if [ "$3" = shared-after ]; then
-              printf '%s\n' "${STUB_AFTER_IMAGE_ID:-ghcr.io/corekraft/agent-runtime/service@$STUB_AFTER_DIGEST}"
+              printf '%s\n' "${STUB_AFTER_IMAGE_ID:-kore-local/agent-runtime@$STUB_AFTER_REPO_DIGEST}"
             else
-              printf '%s\n' "${STUB_BEFORE_IMAGE_ID:-ghcr.io/corekraft/agent-runtime/service@$STUB_BEFORE_DIGEST}"
+              printf '%s\n' "${STUB_BEFORE_IMAGE_ID:-kore-local/agent-runtime@$STUB_BEFORE_REPO_DIGEST}"
             fi
             ;;
           *)
@@ -142,10 +147,53 @@ if [ "${STUB_K3D_FAIL:-0}" = 1 ]; then
   printf '%s\n' "error: the stub refuses the image load" >&2
   exit 1
 fi
+if [ "$1 $2" = "node list" ]; then
+  if [ -n "${STUB_NODE_LIST:-}" ]; then
+    printf '%s\n' "$STUB_NODE_LIST"
+  else
+    printf '%s\n' "NAME ROLE CLUSTER STATUS" "k3d-other-server-0 server other running" "k3d-kore-local-agent-0 agent kore-local running" "k3d-kore-local-server-0 server kore-local running"
+  fi
+fi
 exit 0
 STUB
 
-chmod +x "$STUB_DIR/kubectl" "$STUB_DIR/curl" "$STUB_DIR/k3d"
+write_file "$STUB_DIR/docker" <<'STUB'
+#!/bin/sh
+printf 'docker %s\n' "$*" >> "$STUB_CALLS"
+case "$1" in
+  tag)
+    if [ "${STUB_DOCKER_TAG_FAIL:-0}" = 1 ]; then
+      printf '%s\n' "Error: the stub refuses the tag" >&2
+      exit 1
+    fi
+    ;;
+  image)
+    case "$3" in
+      kore-local/agent-runtime:before-449fcc43) printf '%s\n' "${STUB_TAG_BEFORE_ID:-$STUB_BEFORE_DIGEST}" ;;
+      kore-local/agent-runtime:after-237715f6) printf '%s\n' "${STUB_TAG_AFTER_ID:-$STUB_AFTER_DIGEST}" ;;
+    esac
+    ;;
+  exec)
+    case "$7" in
+      kore-local/agent-runtime:before-449fcc43)
+        printf '{"status":{"id":"%s","repoDigests":["kore-local/agent-runtime@%s"]}}\n' "${STUB_NODE_BEFORE_ID:-$STUB_BEFORE_DIGEST}" "$STUB_BEFORE_REPO_DIGEST"
+        ;;
+      kore-local/agent-runtime:after-237715f6)
+        printf '{"status":{"id":"%s","repoDigests":["kore-local/agent-runtime@%s"]}}\n' "${STUB_NODE_AFTER_ID:-$STUB_AFTER_DIGEST}" "$STUB_AFTER_REPO_DIGEST"
+        ;;
+    esac
+    ;;
+  rmi)
+    if [ "${STUB_DOCKER_RMI_FAIL:-0}" = 1 ]; then
+      printf '%s\n' "Error: the stub refuses the removal" >&2
+      exit 1
+    fi
+    ;;
+esac
+exit 0
+STUB
+
+chmod +x "$STUB_DIR/kubectl" "$STUB_DIR/curl" "$STUB_DIR/k3d" "$STUB_DIR/docker"
 write_file "$SLOT_FILE" <<'SLOTS'
 slot 7 is held by the proof
 SLOTS
@@ -191,8 +239,14 @@ expect_no_calls() {
   if [ -s "$STUB_CALLS" ]; then fail "$1" "the stubs were called"; else pass "$1"; fi
 }
 
+expect_order() {
+  FIRST=$(grep -n -F -- "$2" "$STUB_CALLS" | head -1 | cut -d: -f1)
+  SECOND=$(grep -n -F -- "$3" "$STUB_CALLS" | head -1 | cut -d: -f1)
+  if [ -n "$FIRST" ] && [ -n "$SECOND" ] && [ "$FIRST" -lt "$SECOND" ]; then pass "$1"; else fail "$1" "$2 is not called before $3"; fi
+}
+
 reset_env() {
-  unset STUB_CONTEXT STUB_NS_EXISTS STUB_RESTARTS STUB_LOGS STUB_REMAINING STUB_RUN_FAIL_POD STUB_AFTER_OTHER_STATUS STUB_AFTER_SANDBOX_STATUS STUB_AFTER_SANDBOX_BODY STUB_BEFORE_SANDBOX_BODY STUB_K3D_FAIL STUB_BEFORE_IMAGE_ID STUB_AFTER_IMAGE_ID
+  unset STUB_CONTEXT STUB_NS_EXISTS STUB_RESTARTS STUB_LOGS STUB_REMAINING STUB_RUN_FAIL_POD STUB_AFTER_OTHER_STATUS STUB_AFTER_SANDBOX_STATUS STUB_AFTER_SANDBOX_BODY STUB_BEFORE_SANDBOX_BODY STUB_K3D_FAIL STUB_BEFORE_IMAGE_ID STUB_AFTER_IMAGE_ID STUB_TAG_BEFORE_ID STUB_TAG_AFTER_ID STUB_NODE_BEFORE_ID STUB_NODE_AFTER_ID STUB_DOCKER_TAG_FAIL STUB_DOCKER_RMI_FAIL STUB_NODE_LIST
   : > "$STUB_CALLS"
 }
 
@@ -287,9 +341,11 @@ expect_out "prints the proof line at the base" "PASS shared pod run at base $BAS
 expect_out "reads back the namespace with no objects left" "remaining in $NAMESPACE: none"
 expect_no_call "runs no kubectl run" "kubectl run"
 expect_call "creates the pods from a manifest in the namespace" "kubectl create --namespace $NAMESPACE -f -"
-expect_call_pair "creates the before pod from the before digest" '"name":"shared-before"' "service@$BEFORE_DIGEST"
-expect_call_pair "creates the after pod from the after digest" '"name":"shared-after"' "service@$AFTER_DIGEST"
-if [ "$(grep -c -F -- '"imagePullPolicy":"IfNotPresent"' "$STUB_CALLS")" = 2 ]; then pass "both pods use an image the node holds"; else fail "both pods use an image the node holds" "a pod may pull its image"; fi
+expect_call_pair "creates the before pod from the before tag" '"name":"shared-before"' "$BEFORE_TAG"
+expect_call_pair "creates the after pod from the after tag" '"name":"shared-after"' "$AFTER_TAG"
+if [ "$(grep -c -F -- '"imagePullPolicy":"Never"' "$STUB_CALLS")" = 2 ]; then pass "both pods use an image the node holds"; else fail "both pods use an image the node holds" "a pod may pull its image"; fi
+expect_call_pair "the before pod runs the image by its tag" '"name":"shared-before"' "$BEFORE_TAG"
+expect_call_pair "the after pod runs the image by its tag" '"name":"shared-after"' "$AFTER_TAG"
 expect_call_pair "the before pod does not escalate privilege" '"name":"shared-before"' '"allowPrivilegeEscalation":false'
 expect_call_pair "the before pod drops all capabilities" '"name":"shared-before"' '"capabilities":{"drop":["ALL"]}'
 expect_call_pair "the before pod has a read-only root filesystem" '"name":"shared-before"' '"readOnlyRootFilesystem":true'
@@ -302,10 +358,26 @@ expect_call "calls the health path on the before pod" "curl http://127.0.0.1:180
 expect_call "calls the sandbox path with the suborg query on the after pod" "curl http://127.0.0.1:18082/api/v1/agent-sandboxes?suborg=made-up"
 expect_call_pair "reads the image id of the before pod after it is ready" "kubectl get pod shared-before" "imageID"
 expect_call_pair "reads the image id of the after pod after it is ready" "kubectl get pod shared-after" "imageID"
-expect_call_pair "loads the before image into the node by digest" "k3d image import" "service@$BEFORE_DIGEST"
-expect_call_pair "loads the after image into the node by digest" "k3d image import" "service@$AFTER_DIGEST"
+expect_call "tags the before image id by its tag" "docker tag $BEFORE_DIGEST $BEFORE_TAG"
+expect_call "tags the after image id by its tag" "docker tag $AFTER_DIGEST $AFTER_TAG"
+expect_call "loads the before tag into the node" "k3d image import $BEFORE_TAG -c kore-local"
+expect_call "loads the after tag into the node" "k3d image import $AFTER_TAG -c kore-local"
+expect_no_call "loads no image into the node by its id" "k3d image import sha256:"
+expect_call "reads the nodes of the cluster" "k3d node list"
+expect_call "reads the node's view of the before tag from the server node" "docker exec k3d-kore-local-server-0 crictl inspecti -o json $BEFORE_TAG"
+expect_call "reads the node's view of the after tag from the server node" "docker exec k3d-kore-local-server-0 crictl inspecti -o json $AFTER_TAG"
+expect_no_call "reads no node view of another cluster" "docker exec k3d-other-server-0"
 expect_call "removes the before pod by name" "kubectl delete pod shared-before"
 expect_call "removes the after pod by name" "kubectl delete pod shared-after"
+expect_order "removes the before tag after the pods are removed" "kubectl delete pod shared-after" "docker rmi $BEFORE_TAG"
+expect_order "removes the after tag after the pods are removed" "kubectl delete pod shared-after" "docker rmi $AFTER_TAG"
+expect_call "removes the before tag by name" "docker rmi $BEFORE_TAG"
+expect_call "removes the after tag by name" "docker rmi $AFTER_TAG"
+expect_no_call "removes no image in the node" "crictl rmi"
+expect_out "prints one line per removed tag" "REMOVED tag $AFTER_TAG"
+if [ "$(printf '%s\n' "$OUT" | grep -c -F 'REMOVED tag')" = 2 ]; then pass "prints one removed line per tag"; else fail "prints one removed line per tag" "the tags are not both reported"; fi
+expect_out "prints the Docker id, the status id and the pod image id of the before pod" "image id of shared-before: docker=$BEFORE_DIGEST node=$BEFORE_DIGEST pod=kore-local/agent-runtime@$BEFORE_REPO_DIGEST"
+expect_out "prints the Docker id, the status id and the pod image id of the after pod" "image id of shared-after: docker=$AFTER_DIGEST node=$AFTER_DIGEST pod=kore-local/agent-runtime@$AFTER_REPO_DIGEST"
 expect_no_call "never removes the namespace" "kubectl delete namespace"
 expect_call_pair "the before pod turns the telemetry exporter off" '"name":"shared-before"' '{"name":"OTEL_SDK_DISABLED","value":"true"}'
 expect_call_pair "the after pod turns the telemetry exporter off" '"name":"shared-after"' '{"name":"OTEL_SDK_DISABLED","value":"true"}'
@@ -364,12 +436,63 @@ expect_out "says the body has no code field" "no code field"
 
 reset_env
 reset_args
-export STUB_AFTER_IMAGE_ID="ghcr.io/corekraft/agent-runtime/service@sha256:$(printf '%064d' 9)"
+export STUB_AFTER_IMAGE_ID="kore-local/agent-runtime@sha256:$(printf '%064d' 9)"
 run_valid
-expect_rc "refuses a pod whose image id is not its digest" 1
-expect_out "names the image id check" "REFUSED image id"
+expect_rc "refuses a pod whose image id is neither a repo digest nor the status id" 1
+expect_out "names the image id of the pod" "REFUSED image id of the pod"
 expect_out "names the pod with the other image id" "pod/shared-after runs image id"
 expect_call "removes the pods after an image id difference" "kubectl delete pod shared-after"
+
+reset_env
+reset_args
+export STUB_BEFORE_IMAGE_ID=$BEFORE_DIGEST STUB_AFTER_IMAGE_ID=$AFTER_DIGEST
+run_valid
+expect_rc "passes when each pod names the node's status id as its image id" 0
+expect_out "prints the proof line with the status id form" "PASS shared pod run at base $BASE_COMMIT"
+
+reset_env
+reset_args
+export STUB_NODE_AFTER_ID=sha256:$(printf '%064d' 8)
+run_valid
+expect_rc "refuses a node whose status id is not the Docker id" 1
+expect_out "names the image id on the node" "REFUSED image id on the node"
+expect_out "names the Docker id the node should hold" "not the Docker id $AFTER_DIGEST"
+expect_call "removes the after pod after a node id refusal" "kubectl delete pod shared-after"
+
+reset_env
+reset_args
+export STUB_TAG_BEFORE_ID=sha256:$(printf '%064d' 7)
+run_valid
+expect_rc "refuses a tag that holds another image id than the one passed" 1
+expect_out "names the image load check for the tag" "REFUSED image load"
+expect_out "names the tag and the image id it holds" "The tag $BEFORE_TAG holds image id sha256:$(printf '%064d' 7), not $BEFORE_DIGEST"
+expect_no_call "imports no image after a tag mismatch" "k3d image import"
+expect_no_call "creates no namespace after a tag mismatch" "kubectl create namespace"
+expect_call "removes the tag it made after a tag mismatch" "docker rmi $BEFORE_TAG"
+
+reset_env
+reset_args
+export STUB_DOCKER_TAG_FAIL=1
+run_valid
+expect_rc "refuses when docker cannot tag the image id" 1
+expect_out "names the image load check when the tag fails" "REFUSED image load"
+expect_no_call "imports no image after a failed tag" "k3d image import"
+expect_no_call "removes no tag that this run did not make" "docker rmi $BEFORE_TAG"
+expect_out "says the tag was not made by this run" "NOT TAGGED $BEFORE_TAG"
+
+reset_env
+reset_args
+export STUB_NODE_LIST=$(printf '%s\n%s' "NAME ROLE CLUSTER STATUS" "k3d-kore-local-agent-0 agent kore-local running")
+run_valid
+expect_rc "refuses when k3d lists no server node of kore-local" 1
+expect_out "names the node name check" "REFUSED node name"
+expect_no_call "reads no node view without a server node" "docker exec"
+
+reset_env
+reset_args
+export STUB_DOCKER_RMI_FAIL=1
+run_valid
+expect_out "reports a tag that cannot be removed with its removal command" "REMOVE FAILED tag $AFTER_TAG. Run docker rmi $AFTER_TAG by hand."
 
 reset_env
 reset_args
@@ -395,6 +518,21 @@ run_valid
 expect_rc "refuses a log with an error line" 1
 expect_out "names the log error check" "REFUSED log error lines"
 expect_no_out "prints no log text" "boom"
+
+reset_env
+reset_args
+export STUB_LOGS="2026-12-31 [error][aot] startup retried once"
+run_valid
+expect_rc "passes a log whose only [error][aot] line is not an ERROR line" 0
+expect_out "counts the [error][aot] lines of the before pod" "log lines with [error][aot] shared-before = 1"
+expect_out "counts the [error][aot] lines of the after pod" "log lines with [error][aot] shared-after = 1"
+
+reset_env
+reset_args
+export STUB_LOGS="ERROR [error][aot] boom"
+run_valid
+expect_rc "refuses an ERROR line that also holds an [error][aot] tag" 1
+expect_out "names the log error check for the ERROR line" "REFUSED log error lines"
 
 reset_env
 reset_args
