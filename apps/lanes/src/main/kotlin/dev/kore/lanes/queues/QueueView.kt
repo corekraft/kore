@@ -27,14 +27,15 @@ class QueueView(
 
     fun read(product: String, orderedLeaves: List<Int>? = null): GitHubResult<QueueAnswer> {
         val ordered = orderedLeaves ?: queueOrder.orderedLeaves(product)
-        val current = now()
         val slot = slotOf(product)
-        val round = synchronized(slot) {
+        val (round, current) = synchronized(slot) {
+            val current = now()
             val held = slot.round?.takeIf { Duration.between(it.readAt, current) < ROUND_LENGTH }
-            held ?: when (val result = readRound(product, current)) {
+            val round = held ?: when (val result = readRound(product, current)) {
                 is GitHubResult.Done -> result.value.also { slot.round = it }
                 is GitHubResult.Refused -> return result
             }
+            round to current
         }
         val openNumbers = round.open.map { it.number }
         val leaves = ordered + openNumbers.filterNot { it in ordered }

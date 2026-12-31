@@ -11,6 +11,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -197,6 +198,52 @@ class QueueViewTest {
         } finally {
             release.countDown()
             pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `takes the round age when the caller gets the slot lock, not when it started waiting`() {
+        val product = "alpha-lock-clock"
+        val fake = holdingOneLeafOf(product)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val github = object : GitHubPort by fake {
+            override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> {
+                entered.countDown()
+                release.await(10, TimeUnit.SECONDS)
+                return fake.openLeaves(productSlug)
+            }
+        }
+        val clock = SteppedClock(START)
+        val view = QueueView(FakeQueueOrder(), github, now = clock::now)
+        val holder = Executors.newSingleThreadExecutor()
+        val waitingAnswer = AtomicReference<GitHubResult<QueueAnswer>>()
+        val waiter = Thread { waitingAnswer.set(view.read(product)) }
+        try {
+            holder.submit(Callable { view.read(product) })
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue()
+
+            waiter.start()
+            awaitBlocked(waiter)
+            clock.advance(Duration.ofSeconds(10))
+            release.countDown()
+            waiter.join(5_000)
+
+            val answer = done(waitingAnswer.get())
+            assertThat(answer.roundAgeSeconds).isEqualTo(10L)
+        } finally {
+            release.countDown()
+            holder.shutdownNow()
+        }
+    }
+
+    private fun awaitBlocked(thread: Thread) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (thread.state != Thread.State.BLOCKED) {
+            check(System.nanoTime() < deadline) {
+                "The waiting read did not reach the slot lock within 5 seconds. Check that QueueView.read waits on the slot before it reads the clock."
+            }
+            Thread.sleep(1)
         }
     }
 
