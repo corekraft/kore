@@ -79,7 +79,7 @@ class LanesShadowReadersTest {
     }
 
     @Test
-    fun `runs a bd read command that ends normally and reads both outputs`() {
+    fun `returns exit code 0 and both outputs of a bd read command that ends normally`() {
         val result = runProcess(
             listOf("sh", "-c", "printf '[{\"id\":\"kore-11\",\"assignee\":\"sbx-1\"}]'; printf 'note' >&2"),
             timeoutSeconds = 1,
@@ -148,7 +148,7 @@ class LanesShadowReadersTest {
     }
 
     @Test
-    fun `reads the open claims from a real local claims API`() {
+    fun `returns the open claims from a real local claims API`() {
         val requested = AtomicReference<String>()
         val authorization = AtomicReference<String>()
         val server = TestClaimsServer { exchange ->
