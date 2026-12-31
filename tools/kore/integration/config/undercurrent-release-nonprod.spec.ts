@@ -21,11 +21,47 @@ const releaseSets = [
     environment: "nonprod",
     releasePath: nonprodReleasePath,
     beforeReleasePath: nonprodBeforeReleasePath,
+    previousReleaseCommit: "d21906d6fb2db960f6f0e456bd18222f57be843e",
+    committed: {
+      commit: "7daee1d0a915f2bbf679859a9e2f046320099170",
+      components: {
+        frontend: {
+          digest:
+            "sha256:72f891d56cf318635b9a2d8b1f23cd82a46d27b5971c2120d291d0ff1d5386dc",
+          attestation:
+            "ghcr.io/corekraft/undercurrent/frontend@sha256:7616e8c944df64f704e38a2e3795a81f3244c9fc8a014bb6ed5db7f91c8cae6e",
+        },
+        bff: {
+          digest:
+            "sha256:af1765bb87edac0d2e06eebd61754f52d725b2035deb541f8a76b53fdb3ff344",
+          attestation:
+            "ghcr.io/corekraft/undercurrent/bff@sha256:06643cbfe5aa435e57ab9b5dbc78253e3dc60ea1b9336299dbe9d36a075f0723",
+        },
+      },
+    },
   },
   {
     environment: "prod",
     releasePath: prodReleasePath,
     beforeReleasePath: prodBeforeReleasePath,
+    previousReleaseCommit: "2834ba59c1ec9022b9768e397ecef5e77bd2d9a8",
+    committed: {
+      commit: "25ce6d43d005614d6383414c423ccf8432c5b383",
+      components: {
+        frontend: {
+          digest:
+            "sha256:1113a1b6f865bf73ed035198d50a8529ce871a67dc74a9f7adbe30613829e396",
+          attestation:
+            "ghcr.io/corekraft/undercurrent/frontend@sha256:cc489e7c4ea8feeeebe38ac52a88f5d6e5a57e2c79a9f37e94e5dfb7d20fa27a",
+        },
+        bff: {
+          digest:
+            "sha256:84b792724c8771d1c23f7c342460452ca2b421df2b6167729f7cf1939c337635",
+          attestation:
+            "ghcr.io/corekraft/undercurrent/bff@sha256:c70e6904052aeeccc6338f19149436b1938e038aa14977af9dd27544df9b8936",
+        },
+      },
+    },
   },
 ] as const;
 
@@ -267,7 +303,13 @@ test("an older commit is the same commit as itself and an ancestor of a later co
   }
 });
 
-for (const { environment, releasePath, beforeReleasePath } of releaseSets) {
+for (const {
+  environment,
+  releasePath,
+  beforeReleasePath,
+  previousReleaseCommit,
+  committed,
+} of releaseSets) {
   test(`the committed ${environment} release of undercurrent changes only the commit, digest and attestation of each image`, async () => {
     const root = await findRoot();
     const before = await releaseFrom(join(root, beforeReleasePath));
@@ -281,15 +323,15 @@ for (const { environment, releasePath, beforeReleasePath } of releaseSets) {
       "frontend.digest",
     ]);
     expect(outsideContract(changed)).toEqual([]);
+    expect(after).toEqual(committed);
   });
 
   test(`the old ${environment} release commit is the same commit as, or an ancestor of, the committed ${environment} release commit in the history of kore`, async () => {
     const root = await findRoot();
-    const before = await releaseFrom(join(root, beforeReleasePath));
     const after = await releaseFrom(join(root, releasePath));
-    fetchCommitHistory(root, before.commit);
+    fetchCommitHistory(root, previousReleaseCommit);
     fetchCommitHistory(root, after.commit);
-    expect(isSameOrAncestor(root, before.commit, after.commit)).toBe(true);
+    expect(isSameOrAncestor(root, previousReleaseCommit, after.commit)).toBe(true);
   });
 
   test(`the ${environment} release file of undercurrent exists and carries a digest and an attestation for the frontend and the bff`, async () => {
