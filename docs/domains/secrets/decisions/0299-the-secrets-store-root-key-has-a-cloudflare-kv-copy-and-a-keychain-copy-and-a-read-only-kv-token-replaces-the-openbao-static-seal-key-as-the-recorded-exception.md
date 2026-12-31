@@ -20,7 +20,14 @@ Proposed on 2026-12-17, from [Decide the secrets store root key: a cloud copy in
 
 The owner decided it on 2026-12-17. The decision is [Decide the secrets store root key: a cloud copy in Cloudflare KV and a local copy in the owner's keychain](https://github.com/corekraft/kore/issues/5703).
 
-The owner accepted this record on 2026-12-29. The [comment that holds the acceptance](https://github.com/corekraft/kore/pull/9724#issuecomment-8251086468) records the owner's answer. The status is `accepted` from that date. The owner accepted these four points of the decision. These are a read-only token in a root-only file on each server, and own key and token for each environment. The other two are yearly change by hand, and key copy in the memory of the store.
+On 2026-12-29 the owner answered "Yes" to "the two secrets questions". Another session of the owner passed the answer on. The owner-main session recorded it as the acceptance of these four points, and wrote the four points back to the owner on the same day. The status is `accepted` from that date. The four points are:
+
+- a read-only token in a root-only file on each server
+- own key and token for each environment
+- yearly change by hand
+- key copy in the memory of the store
+
+The [comment that holds the answer](https://github.com/corekraft/kore/pull/9724#issuecomment-8251086468) records the answer.
 
 - [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) holds until the boot step is live. That boot step is [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621). It becomes superseded only then, and the read token takes the place of the seal key.
 - The principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) names this record as its recorded exception.
@@ -41,7 +48,7 @@ The Cloudflare account already exists. This record adds no new spend.
 
 ## Decision
 
-The owner accepted these four points on 2026-12-29. These are a read-only token in a root-only file on each server, and own key and token for each environment. The other two are yearly change by hand, and key copy in the memory of the store. The list below sets out the points.
+The [Status section above](#status) records the owner's acceptance of these four points. The list below sets out the points.
 
 - **Two copies of the root key.**
   - **The cloud copy** is one value in one Cloudflare KV namespace. The owner makes the namespace in the existing Cloudflare account. This copy is the off-box copy that the superseded record asks the owner to hold.
