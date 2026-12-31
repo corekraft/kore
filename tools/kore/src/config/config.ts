@@ -59,6 +59,7 @@ export type {
   SeedManifest,
   Versions,
 } from "./types.js";
+export { checkedValuesPath } from "./checked-values-path.js";
 export { orderedComponents } from "./order.js";
 export { exemptionCheckMode, validateRepository } from "./validate.js";
 

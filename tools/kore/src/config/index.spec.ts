@@ -41,6 +41,7 @@ const entryPoints = [
   "checkCrdOwnership",
   "checkCrossFileRules",
   "checkOrganizationRecords",
+  "checkedValuesPath",
   "committedEnvironment",
   "committedFraction",
   "componentGatedOff",

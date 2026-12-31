@@ -1,5 +1,6 @@
 import { readdir } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { join } from "node:path";
+import { checkedValuesPath } from "./checked-values-path.js";
 import { exists } from "./files.js";
 import type { Repository } from "./types.js";
 
@@ -56,21 +57,14 @@ export async function applicationValuesErrors(
       continue;
     }
     for (const path of paths) {
-      if (isAbsolute(path)) {
+      const checked = checkedValuesPath(repository.root, path);
+      if (typeof checked !== "string") {
         pathErrors.push(
-          `${application}: environment application values path is absolute: ${path}; use a path relative to the repository root, or remove the entry`,
+          `${application}: environment application values ${checked.reason}`,
         );
         continue;
       }
-      const resolved = resolve(repository.root, path);
-      const inner = relative(repository.root, resolved);
-      if (inner.startsWith("..") || isAbsolute(inner)) {
-        pathErrors.push(
-          `${application}: environment application values path leaves the repository root: ${path}; use a path inside the repository, or remove the entry`,
-        );
-        continue;
-      }
-      candidates.push({ application, path, resolved });
+      candidates.push({ application, path, resolved: checked });
     }
   }
   const present = await Promise.all(

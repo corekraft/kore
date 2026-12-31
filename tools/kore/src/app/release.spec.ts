@@ -13,7 +13,14 @@ import {
   releaseArgs,
 } from "./release.js";
 
-vi.mock("../config/index.js");
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
+  absolute: vi.fn(),
+  internalGateway: vi.fn(),
+  isLocalProvider: vi.fn(),
+  platformPlan: vi.fn(),
+  registryPlan: vi.fn(),
+}));
 
 const repository = fakeRepository();
 
