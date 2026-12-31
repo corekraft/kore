@@ -21,7 +21,7 @@ class AgentRuntimeBaseUrlTest {
     }
 
     @Test
-    fun `accepts http for localhost, 127.0.0.1, ::1 and a name ending in svc or svc.cluster.local`() {
+    fun `accepts http for localhost, loopback, a name ending in svc and a name ending in svc-cluster-local`() {
         val accepted = listOf(
             "http://localhost:8080",
             "http://127.0.0.1:8080",
