@@ -64,6 +64,7 @@ function world(
     failOn?: string;
     listFailure?: string;
     removeFailure?: string;
+    store?: Set<string>;
   } = {},
 ) {
   const log: string[] = [];
@@ -84,7 +85,7 @@ function world(
       if (options.listFailure !== undefined) {
         throw new Error(options.listFailure);
       }
-      return LISTING;
+      return options.store === undefined ? LISTING : [...options.store];
     },
     remove: async (key) => {
       log.push(`remove:${credentials.accessKeyId}:${key}`);
@@ -94,6 +95,7 @@ function world(
             `removing ${key} from backups failed with HTTP 500`,
         );
       }
+      options.store?.delete(key);
     },
   }));
   const confirm = vi.fn(async (_question: string) => {
@@ -210,19 +212,16 @@ test("only the backups retention selects are removed, each manifest before its o
 });
 
 test("no file of a pruned backup stays", async () => {
-  const { deps, log } = world();
-  const files = new Set([
-    OLDER,
+  const store = new Set([
+    ...LISTING,
     `${OLDER}${MANIFEST_SUFFIX}`,
     `${OLDER}${MANIFEST_SUFFIX}${SIGNATURE_SUFFIX}`,
   ]);
+  const { deps } = world({ store });
+  const filesOfOlder = () => [...store].filter((key) => key.startsWith(OLDER));
+  expect(filesOfOlder()).toHaveLength(3);
   await pruneBackups(repository(), deps);
-  for (const entry of log) {
-    if (entry.startsWith("remove:AK-DELETE:")) {
-      files.delete(entry.slice("remove:AK-DELETE:".length));
-    }
-  }
-  expect([...files]).toEqual([]);
+  expect(filesOfOlder()).toEqual([]);
 });
 
 test("prune keeps the copies its overlay names, so a nonprod run keeps 3 and its consent question says 3", async () => {

@@ -88,12 +88,12 @@ test("a key that does not carry the backup layout is never selected and does not
     `${PREFIX}/2026-11-01T02-00-00Z.sql.age.manifest.json${SIGNATURE_SUFFIX}`,
     `${PREFIX}/latest`,
   ];
-  expect(
-    prunableBackups(
-      [...complete(sixteenDays().slice(2)), ...stray],
-      PROD_COPIES,
-    ),
-  ).toEqual([]);
+  const sixFullSets = complete(sixteenDays().slice(10));
+  const keys = [...sixFullSets, ...stray];
+  expect(prunableBackups(keys, 7)).toEqual([]);
+  expect(retentionReason(keys, 7)).toBe(
+    `only 6 of 7 full sets exist under ${PREFIX}: nothing in that group was selected; a backup counts only as a full set, so check that the backup job signs and uploads its manifest and signature, then rerun kore backup prune`,
+  );
 });
 
 test("a backup in a folder for its day counts toward its database, not toward its day", () => {

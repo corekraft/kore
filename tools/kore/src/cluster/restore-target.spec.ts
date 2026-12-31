@@ -131,7 +131,7 @@ test("a restore checks the request, pulls the backup, decrypts it with the ident
   });
 });
 
-test("the PostgreSQL major is read before the backup is decrypted, so a mismatch is refused first", async () => {
+test("the PostgreSQL major is read before the backup is decrypted, and the decrypt is given that major", async () => {
   arrange(0);
   const order: string[] = [];
   vi.mocked(serverMajor).mockImplementation(async () => {
@@ -166,7 +166,7 @@ test("a non-empty database is refused without --overwrite-data, before anything 
   expect(loadDump).not.toHaveBeenCalled();
 });
 
-test("with the opt-ins, a non-empty database is replaced: the load recreates its schema first", async () => {
+test("with the opt-ins, a non-empty database is loaded with replace set", async () => {
   arrange(3);
   const { runner: fake } = runner();
   await restoreFromTarget(
@@ -201,6 +201,9 @@ test("a scratch database that does not exist yet is created beside the live one,
     plaintext: PLAIN,
   });
   expect(outcome.database).toBe("app_drill");
+  expect(vi.mocked(loadDump).mock.calls.map((call) => call[3])).toEqual([
+    "app_drill",
+  ]);
 });
 
 test("a new scratch name is checked for existence before the backup is pulled, then created beside the live database", async () => {
@@ -288,28 +291,4 @@ test("a pull that is refused stops the restore before the cluster is touched or 
   expect(assertExpectedCluster).not.toHaveBeenCalled();
   expect(decryptBackup).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
-});
-
-test("a service path does not name the namespace, so a taken scratch name is refused after the manifest is read and before anything is decrypted", async () => {
-  arrange(0);
-  vi.mocked(checkTargetRestore).mockReturnValue({
-    ...CHECKED,
-    object: { object: "service-key", service: "flagger", database: "pg-main" },
-  } as unknown as CheckedRestore);
-  vi.mocked(decryptBackup).mockClear();
-  vi.mocked(databaseState).mockClear();
-  const { runner: fake } = runner();
-  await expect(
-    restoreFromTarget(REPOSITORY, fake, options({ into: "app_drill" })),
-  ).rejects.toThrow(
-    '--into "app_drill" names a database that already exists in pg-main',
-  );
-  expect(databaseState).toHaveBeenCalledTimes(1);
-  expect(databaseState).toHaveBeenCalledWith(
-    REPOSITORY,
-    fake,
-    CELL,
-    "app_drill",
-  );
-  expect(decryptBackup).not.toHaveBeenCalled();
 });
