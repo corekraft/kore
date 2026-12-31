@@ -1,5 +1,4 @@
 ---
-# Source: grants-workload/templates/grants.yaml
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -7,7 +6,6 @@ metadata:
 automountServiceAccountToken: false
 
 ---
-# Source: grants-workload/templates/grants.yaml
 apiVersion: v1
 kind: Service
 metadata:
@@ -17,7 +15,6 @@ spec:
   ports: [{name: https, port: 443, targetPort: http}]
 
 ---
-# Source: grants-workload/templates/grants.yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -90,7 +87,6 @@ spec:
             capabilities: {drop: [ALL]}
       volumes: [{name: tmp, emptyDir: {}}, {name: tls, secret: {secretName: grants-tls}}]
 ---
-# Source: grants-workload/templates/migrate.yaml
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -102,7 +98,6 @@ metadata:
 automountServiceAccountToken: false
 
 ---
-# Source: grants-workload/templates/migrate.yaml
 apiVersion: batch/v1
 kind: Job
 metadata:
