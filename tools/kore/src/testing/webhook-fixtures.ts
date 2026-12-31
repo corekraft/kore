@@ -27,6 +27,7 @@ const gatedOffReleases = [
   "kore-agent-substrate",
   "kore-agent-runtime",
   "kore-agent-runtime-certificate",
+  "kore-grants-certificate",
   "external-dns",
   "openbao",
   "kore-openbao-listener-certificate",

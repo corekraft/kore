@@ -1777,4 +1777,9 @@
       "home": "data-protection",
       "why": "Signs each backup dump with OpenBao transit, so a restore, a drill and a prune refuse a dump with no valid signature.",
     },
+  "0487":
+    {
+      "home": "identity",
+      "why": "Sets that Grants serves only HTTPS and that the platform component kore-grants-certificate owns its Certificate, which the identity domain owns.",
+    },
 }

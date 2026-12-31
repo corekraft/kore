@@ -1,9 +1,3 @@
-{{- $issuer := .Values.tls.issuer | default "" | toString }}
-{{- if $issuer }}
-{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" $issuer) }}
-{{- fail (printf "tls.issuer %q does not name a ClusterIssuer: set tls.issuer to one lowercase DNS label naming the ClusterIssuer that signs the Grants certificate, for example kore-local-ca, or leave it empty to serve plain HTTP." $issuer) }}
-{{- end }}
-{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -49,7 +43,6 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.database.secretName }}
                   key: password
-            {{- if $issuer }}
             - name: SERVER_SSL_BUNDLE
               value: serving
             - name: SPRING_SSL_BUNDLE_PEM_SERVING_KEYSTORE_CERTIFICATE
@@ -58,17 +51,16 @@ spec:
               value: file:/var/run/secrets/grants-tls/tls.key
             - name: SPRING_SSL_BUNDLE_PEM_SERVING_RELOADONUPDATE
               value: "true"
-            {{- end }}
           livenessProbe:
-            httpGet: {path: /actuator/health/liveness, port: http{{ if $issuer }}, scheme: HTTPS{{ end }}}
+            httpGet: {path: /actuator/health/liveness, port: http, scheme: HTTPS}
             initialDelaySeconds: 10
             periodSeconds: 10
           readinessProbe:
-            httpGet: {path: /actuator/health/readiness, port: http{{ if $issuer }}, scheme: HTTPS{{ end }}}
+            httpGet: {path: /actuator/health/readiness, port: http, scheme: HTTPS}
             initialDelaySeconds: 5
             periodSeconds: 5
           resources: {{ toYaml .Values.resources | nindent 12 }}
-          volumeMounts: [{name: tmp, mountPath: /tmp}{{- if $issuer }}, {name: tls, mountPath: /var/run/secrets/grants-tls, readOnly: true}{{- end }}]
+          volumeMounts: [{name: tmp, mountPath: /tmp}, {name: tls, mountPath: /var/run/secrets/grants-tls, readOnly: true}]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -76,7 +68,7 @@ spec:
             runAsUser: 1000
             runAsGroup: 1000
             capabilities: {drop: [ALL]}
-      volumes: [{name: tmp, emptyDir: {}}{{- if $issuer }}, {name: tls, secret: {secretName: grants-tls}}{{- end }}]
+      volumes: [{name: tmp, emptyDir: {}}, {name: tls, secret: {secretName: grants-tls}}]
 ---
 apiVersion: v1
 kind: Service
@@ -84,21 +76,4 @@ metadata:
   name: grants
 spec:
   selector: {app.kubernetes.io/name: grants}
-  ports: [{name: http, port: 8080, targetPort: http}{{- if $issuer }}, {name: https, port: 443, targetPort: http}{{- end }}]
-{{- if $issuer }}
----
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: grants-tls
-  namespace: {{ .Release.Namespace }}
-spec:
-  secretName: grants-tls
-  duration: 24h
-  renewBefore: 8h
-  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
-  dnsNames:
-    - grants.{{ .Release.Namespace }}.svc
-    - grants.{{ .Release.Namespace }}.svc.cluster.local
-  issuerRef: {kind: ClusterIssuer, name: {{ $issuer | quote }}}
-{{- end }}
+  ports: [{name: https, port: 443, targetPort: http}]

@@ -159,8 +159,8 @@ description = "Run the config spec of the Grants image: its Jib plugin, base ima
 run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image.spec.ts"
 
 [tasks.test-integration-grants-layout]
-description = "Run the Grants image layout spec, the Grants charts spec and the Grants resources chart spec: the Dockerfile unpacks the jar so the class path of the migration Job matches, and the charts render. Renders with helm, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/grants-image-layout.spec.ts integration/grants-charts.spec.ts integration/grants-resources-chart.spec.ts"
+description = "Run the Grants image layout spec, the Grants charts spec, the Grants certificate chart spec and the Grants resources chart spec: the Dockerfile unpacks the jar so the class path of the migration Job matches, the app chart serves only HTTPS and renders no Certificate, and the certificate chart renders one only while grants-service is on. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/grants-image-layout.spec.ts integration/grants-charts.spec.ts integration/config/grants-certificate.spec.ts integration/grants-resources-chart.spec.ts"
 
 [tasks.test-integration-credential-provider]
 description = "Run the config specs of the credential provider: its chart renders with helm and refuses an empty or plain http value while its flag is on, its image starts from the Grants base digest and the Gradle release that Grants pins, runs as user 65532, and no publish list or release list takes it. No cluster and no Docker"

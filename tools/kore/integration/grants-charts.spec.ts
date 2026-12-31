@@ -5,24 +5,29 @@ import { test } from "vitest";
 import { parseAllDocuments } from "yaml";
 import { loadRepository } from "../src/config/index.js";
 import { ProcessRunner } from "../src/runtime/index.js";
-import { withoutSourceHeaders } from "./config/golden-source-headers-support.js";
 
 const DEFAULT_GOLDEN =
   "tools/kore/integration/config/fixtures/grants-workload-default.golden.yaml";
 const TLS_DIRECTORY = "/var/run/secrets/grants-tls";
 
+function withoutSourceHeaders(rendered: string): string {
+  return rendered.replace(/^# Source: .*\n/gm, "");
+}
+
 interface Manifest {
+  apiVersion?: string;
   kind?: string;
+  automountServiceAccountToken?: boolean;
   metadata?: { name?: string; namespace?: string };
   spec?: {
     secretName?: string;
-    issuerRef?: { kind?: string; name?: string };
-    dnsNames?: string[];
     ports?: { name?: string; port?: number; targetPort?: string | number }[];
     template?: {
       spec?: {
+        automountServiceAccountToken?: boolean;
         containers?: {
           env?: { name: string; value?: string }[];
+          ports?: { name: string; containerPort: number }[];
           livenessProbe?: { httpGet?: { scheme?: string } };
           readinessProbe?: { httpGet?: { scheme?: string } };
           volumeMounts?: {
@@ -31,7 +36,11 @@ interface Manifest {
             readOnly?: boolean;
           }[];
         }[];
-        volumes?: { name: string; secret?: { secretName?: string } }[];
+        volumes?: {
+          name: string;
+          emptyDir?: object;
+          secret?: { secretName?: string; optional?: boolean };
+        }[];
       };
     };
   };
@@ -55,11 +64,11 @@ async function renderedWorkload(...args: string[]): Promise<string> {
 async function manifests(...args: string[]): Promise<Manifest[]> {
   return parseAllDocuments(await renderedWorkload(...args))
     .map((document) => document.toJS() as Manifest | null)
-    .filter((manifest): manifest is Manifest => manifest !== null);
+    .filter((value): value is Manifest => value !== null);
 }
 
-function manifest(manifests: Manifest[], kind: string): Manifest {
-  const found = manifests.find(({ kind: foundKind }) => foundKind === kind);
+function manifest(objects: Manifest[], kind: string): Manifest {
+  const found = objects.find(({ kind: foundKind }) => foundKind === kind);
   assert.ok(found, `the chart renders one ${kind}`);
   return found;
 }
@@ -96,10 +105,19 @@ test("the grants migrate job reads the database password only from the grants-db
 });
 
 test("the grants deployment mounts an empty directory at the temporary folder", async () => {
-  const deployment = singleDocument(await renderedWorkload(), "Deployment");
+  const deployment = manifest(await manifests(), "Deployment");
+  const pod = deployment.spec?.template?.spec;
 
-  assert.match(deployment, /volumeMounts: \[\{name: tmp, mountPath: \/tmp\}\]/);
-  assert.match(deployment, /volumes: \[\{name: tmp, emptyDir: \{\}\}\]/);
+  assert.ok(
+    pod?.containers?.[0]?.volumeMounts?.some(
+      (mount) => mount.name === "tmp" && mount.mountPath === "/tmp",
+    ),
+  );
+  assert.ok(
+    pod?.volumes?.some(
+      (volume) => volume.name === "tmp" && volume.emptyDir !== undefined,
+    ),
+  );
 });
 
 test("the grants deployment reads the datasource URL only from the grants-db-app secret", async () => {
@@ -111,52 +129,26 @@ test("the grants deployment reads the datasource URL only from the grants-db-app
   );
 });
 
-test("with tls.issuer empty the grants workload renders byte for byte as main renders it and no Certificate", async () => {
+test("the grants workload renders byte for byte as its checked-in golden and renders no cert-manager object", async () => {
   const repository = await loadRepository("local");
-  const main = await readFile(join(repository.root, DEFAULT_GOLDEN), "utf8");
+  const golden = await readFile(join(repository.root, DEFAULT_GOLDEN), "utf8");
   const rendered = await renderedWorkload();
 
-  assert.equal(withoutSourceHeaders(rendered), withoutSourceHeaders(main));
-  assert.equal(documents(rendered, "Certificate").length, 0);
+  assert.equal(withoutSourceHeaders(rendered), withoutSourceHeaders(golden));
+  assert.doesNotMatch(
+    rendered,
+    /^kind: (Certificate|CertificateRequest|Issuer|ClusterIssuer)$/m,
+  );
+  for (const object of await manifests()) {
+    assert.ok(
+      !(object.apiVersion ?? "").startsWith("cert-manager.io/"),
+      `the app chart renders cert-manager object ${object.kind ?? "unknown"}`,
+    );
+  }
 });
 
-test("with tls.issuer set, the render has one grants-tls Certificate for the grants Service, issued by tls.issuer", async () => {
-  const rendered = await renderedWorkload(
-    "--namespace",
-    "grants",
-    "--set",
-    "tls.issuer=kore-local-ca",
-  );
-  const certificates = documents(rendered, "Certificate");
-
-  assert.equal(certificates.length, 1);
-  const certificate = manifest(
-    await manifests(
-      "--namespace",
-      "grants",
-      "--set",
-      "tls.issuer=kore-local-ca",
-    ),
-    "Certificate",
-  );
-  assert.equal(certificate.metadata?.name, "grants-tls");
-  assert.equal(certificate.metadata?.namespace, "grants");
-  assert.equal(certificate.spec?.secretName, "grants-tls");
-  assert.deepEqual(certificate.spec?.issuerRef, {
-    kind: "ClusterIssuer",
-    name: "kore-local-ca",
-  });
-  assert.ok(
-    certificate.spec?.dnsNames?.includes("grants.grants.svc"),
-    "the Certificate names the grants Service host",
-  );
-});
-
-test("with tls.issuer set, the grants container serves https from the grants-tls synchronised Secret, and each probe asks https", async () => {
-  const deployment = manifest(
-    await manifests("--set", "tls.issuer=kore-local-ca"),
-    "Deployment",
-  );
+test("the grants container serves https from the grants-tls synchronised Secret, and each probe asks https", async () => {
+  const deployment = manifest(await manifests(), "Deployment");
   const pod = deployment.spec?.template?.spec;
   const container = pod?.containers?.[0];
   const settings = Object.fromEntries(
@@ -171,46 +163,25 @@ test("with tls.issuer set, the grants container serves https from the grants-tls
     SPRING_SSL_BUNDLE_PEM_SERVING_KEYSTORE_PRIVATEKEY: `file:${TLS_DIRECTORY}/tls.key`,
     SPRING_SSL_BUNDLE_PEM_SERVING_RELOADONUPDATE: "true",
   });
-  assert.ok(
-    container?.volumeMounts?.some(
-      (mount) =>
-        mount.name === "tls" &&
-        mount.mountPath === TLS_DIRECTORY &&
-        mount.readOnly === true,
-    ),
-    "the container mounts the grants-tls Secret read only",
-  );
-  assert.ok(
-    pod?.volumes?.some(
-      (volume) =>
-        volume.name === "tls" && volume.secret?.secretName === "grants-tls",
-    ),
-    "the pod reads the grants-tls Secret",
-  );
   assert.equal(container?.livenessProbe?.httpGet?.scheme, "HTTPS");
   assert.equal(container?.readinessProbe?.httpGet?.scheme, "HTTPS");
 });
 
-test("with tls.issuer set, the grants Service keeps its http port and gains the https port", async () => {
-  const service = manifest(
-    await manifests("--set", "tls.issuer=kore-local-ca"),
-    "Service",
-  );
+test("the grants Service exposes only port 443 mapped to the container port", async () => {
+  const service = manifest(await manifests(), "Service");
+  const deployment = manifest(await manifests(), "Deployment");
+  const container = deployment.spec?.template?.spec?.containers?.[0];
 
   assert.equal(service.metadata?.name, "grants");
   assert.deepEqual(service.spec?.ports, [
-    { name: "http", port: 8080, targetPort: "http" },
     { name: "https", port: 443, targetPort: "http" },
   ]);
+  assert.deepEqual(container?.ports, [{ name: "http", containerPort: 8080 }]);
 });
 
-test("the grants container mounts the grants-tls Secret read only, and the pod mounts no ServiceAccount token with or without tls.issuer", async () => {
-  const withIssuer = await renderedWorkload("--set", "tls.issuer=kore-local-ca");
-  const withoutIssuer = await renderedWorkload();
-  const deployment = manifest(
-    await manifests("--set", "tls.issuer=kore-local-ca"),
-    "Deployment",
-  );
+test("the grants container mounts the grants-tls Secret read only, and the pod mounts no ServiceAccount token", async () => {
+  const rendered = await renderedWorkload();
+  const deployment = manifest(await manifests(), "Deployment");
   const pod = deployment.spec?.template?.spec;
   const container = pod?.containers?.[0];
   const mount = container?.volumeMounts?.find(
@@ -219,38 +190,17 @@ test("the grants container mounts the grants-tls Secret read only, and the pod m
 
   assert.ok(mount, "the container mounts the grants-tls Secret");
   assert.equal(mount.readOnly, true);
-  assert.ok(
-    pod?.volumes?.some(
-      (volume) =>
-        volume.name === "tls" && volume.secret?.secretName === "grants-tls",
-    ),
-    "the pod reads the grants-tls Secret",
+  assert.deepEqual(
+    pod?.volumes?.find(({ name }) => name === "tls"),
+    { name: "tls", secret: { secretName: "grants-tls" } },
   );
-  for (const [state, rendered] of [
-    ["tls.issuer set", withIssuer],
-    ["tls.issuer empty", withoutIssuer],
-  ] as const) {
-    assert.doesNotMatch(
-      rendered,
-      /automountServiceAccountToken:\s*true/,
-      `${state} mounts a ServiceAccount token automatically`,
-    );
-    assert.doesNotMatch(
-      rendered,
-      /\bprojected:/,
-      `${state} has a projected volume`,
-    );
-    assert.doesNotMatch(
-      rendered,
-      /\bserviceAccountToken:/,
-      `${state} has a ServiceAccount token volume`,
-    );
-  }
+  assert.equal(
+    manifest(await manifests(), "ServiceAccount").automountServiceAccountToken,
+    false,
+  );
+  assert.equal(pod?.automountServiceAccountToken, false);
+  assert.doesNotMatch(rendered, /automountServiceAccountToken:\s*true/);
+  assert.doesNotMatch(rendered, /\bprojected:/);
+  assert.doesNotMatch(rendered, /\bserviceAccountToken:/);
 });
 
-test("a tls.issuer that is not a ClusterIssuer name fails and names what to set", async () => {
-  await assert.rejects(
-    renderedWorkload("--set", "tls.issuer=Not_A_ClusterIssuer"),
-    /tls\.issuer .*ClusterIssuer.*kore-local-ca/s,
-  );
-});

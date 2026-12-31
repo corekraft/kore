@@ -556,7 +556,7 @@
       {
         "name": "grants-service",
         "kind": "feature",
-        "applies": ["local", "vps", "nonprod", "prod"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["app-delivery", "golden-path-databases"],
         "gates": ["apps/grants/**"]
       },

@@ -1,0 +1,18 @@
+{{- if index (.Values.features | default dict) "grants-service" }}
+{{- $issuer := required "set issuer in the values of kore-grants-certificate to the ClusterIssuer that signs the Grants certificate, for example kore-local-ca, or turn grants-service off" .Values.issuer }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: grants-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: grants-tls
+  duration: 24h
+  renewBefore: 8h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  dnsNames:
+    - grants.{{ .Release.Namespace }}.svc
+    - grants.{{ .Release.Namespace }}.svc.cluster.local
+  issuerRef: {kind: ClusterIssuer, name: {{ $issuer | quote }}}
+{{- end }}

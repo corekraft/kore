@@ -8,4 +8,3 @@ database:
   passwordSecret: { name: grants-db-app, key: password }
 migrate:
   activeDeadlineSeconds: 600
-tls: { issuer: "" }

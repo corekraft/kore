@@ -14,7 +14,7 @@ metadata:
   name: grants
 spec:
   selector: {app.kubernetes.io/name: grants}
-  ports: [{name: http, port: 8080, targetPort: http}]
+  ports: [{name: https, port: 443, targetPort: http}]
 
 ---
 # Source: grants-workload/templates/grants.yaml
@@ -57,12 +57,20 @@ spec:
                 secretKeyRef:
                   name: grants-db-app
                   key: password
+            - name: SERVER_SSL_BUNDLE
+              value: serving
+            - name: SPRING_SSL_BUNDLE_PEM_SERVING_KEYSTORE_CERTIFICATE
+              value: file:/var/run/secrets/grants-tls/tls.crt
+            - name: SPRING_SSL_BUNDLE_PEM_SERVING_KEYSTORE_PRIVATEKEY
+              value: file:/var/run/secrets/grants-tls/tls.key
+            - name: SPRING_SSL_BUNDLE_PEM_SERVING_RELOADONUPDATE
+              value: "true"
           livenessProbe:
-            httpGet: {path: /actuator/health/liveness, port: http}
+            httpGet: {path: /actuator/health/liveness, port: http, scheme: HTTPS}
             initialDelaySeconds: 10
             periodSeconds: 10
           readinessProbe:
-            httpGet: {path: /actuator/health/readiness, port: http}
+            httpGet: {path: /actuator/health/readiness, port: http, scheme: HTTPS}
             initialDelaySeconds: 5
             periodSeconds: 5
           resources: 
@@ -72,7 +80,7 @@ spec:
             requests:
               cpu: 25m
               memory: 64Mi
-          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          volumeMounts: [{name: tmp, mountPath: /tmp}, {name: tls, mountPath: /var/run/secrets/grants-tls, readOnly: true}]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -80,7 +88,7 @@ spec:
             runAsUser: 1000
             runAsGroup: 1000
             capabilities: {drop: [ALL]}
-      volumes: [{name: tmp, emptyDir: {}}]
+      volumes: [{name: tmp, emptyDir: {}}, {name: tls, secret: {secretName: grants-tls}}]
 ---
 # Source: grants-workload/templates/migrate.yaml
 apiVersion: v1
