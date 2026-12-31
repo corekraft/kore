@@ -21,9 +21,20 @@ const identityCorrection = {
   identityTest: "tests/bff-build.test.mjs",
   ticket: "https://github.com/corekraft/kore/issues/9736",
 };
+const LANE_SUBJECTS_SHA = "430dcf5d4b65983c9b67af0dd21afce5b4b4ab84";
+const laneIdentityCorrection = {
+  sha: LANE_SUBJECTS_SHA,
+  identityTest:
+    "bff/src/test/kotlin/dev/kore/bff/cockpit/SnapshotLaneSubjectsTest.kt",
+  ticket: "https://github.com/corekraft/kore/issues/9892",
+};
 
-test("the list holds the correction of the credential filter and the Identity-test correction of the undercurrent build, and both are valid", () => {
-  expect(PATTERN_CORRECTIONS).toEqual([correction, identityCorrection]);
+test("the list holds the correction of the credential filter and the Identity-test corrections of both undercurrent commits, and all are valid", () => {
+  expect(PATTERN_CORRECTIONS).toEqual([
+    correction,
+    identityCorrection,
+    laneIdentityCorrection,
+  ]);
   expect(correctionFailures(PATTERN_CORRECTIONS)).toEqual([]);
 });
 

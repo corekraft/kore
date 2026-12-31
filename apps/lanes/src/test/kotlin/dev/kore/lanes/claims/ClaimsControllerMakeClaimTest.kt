@@ -196,6 +196,24 @@ class ClaimsControllerMakeClaimTest {
     }
 
     @Test
+    fun `answers 409 leaf-already-claimed and reads no issue from GitHub when another claim holds the leaf`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        admit()
+        val portSpy = mock(GitHubPort::class.java)
+        given(store.byRequest("idempotency-key-3")).willReturn(null)
+        given(store.list(ClaimFilter(open = true, leaf = 11)))
+            .willReturn(listOf(claim(role = Role.ENVOY).copy(holder = "other-holder")))
+
+        val response = controller(port = portSpy).makeClaim("Bearer t", validBody, "idempotency-key-3")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("leaf-already-claimed")
+        verifyNoInteractions(portSpy)
+        assertThat(sandboxAsk.asks).isEmpty()
+    }
+
+    @Test
     fun `returns 409 with code request-id-reused when the stored request names another leaf or role`() {
         given(storeProvider.getIfUnique()).willReturn(store)
         admit()

@@ -1,5 +1,11 @@
 import { expect, test, vi } from "vitest";
 import {
+  keys,
+  MANIFEST_SUFFIX,
+  SIGNATURE_SUFFIX,
+  signatureFor,
+} from "./backup-restore-fixtures.js";
+import {
   restorableBackup,
   runBackup,
   runWeeklyRestoreDrill,
@@ -24,13 +30,33 @@ import {
   healthyAudit,
 } from "./backup-weekly-drill-support.js";
 
+function signEvery(objects: Map<string, string>): Map<string, string> {
+  for (const [key, body] of objects) {
+    if (key.endsWith(MANIFEST_SUFFIX)) {
+      objects.set(`${key}${SIGNATURE_SUFFIX}`, signatureFor(body));
+    }
+  }
+  return objects;
+}
+
+async function storeSigned(): Promise<Map<string, string>> {
+  return signEvery(await storeWithBackups());
+}
+
+function canaryOf(
+  objects: Map<string, string>,
+  overrides: Parameters<typeof canaryDeps>[1] = {},
+) {
+  return { ...canaryDeps(objects, overrides), signingKeys: keys };
+}
+
 test("a weekly drill restores the newest canary backup, checks its rows and records a passed weekly-canary drill of the canary database", async () => {
-  const objects = await storeWithBackups();
+  const objects = await storeSigned();
   const evidence = memoryEvidence();
 
   const verdict = await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
-    canary: canaryDeps(objects),
+    canary: canaryOf(objects),
     refuseOutsidePrefix: REFUSED_OUTSIDE_PREFIX,
     environment: VPS_ENVIRONMENT,
     evidence,
@@ -53,8 +79,8 @@ test("a weekly drill restores the newest canary backup, checks its rows and reco
 });
 
 test("the weekly drill reads only the canary prefix, so a real-data backup is never fetched, decrypted or restored", async () => {
-  const objects = await storeWithBackups();
-  const deps = canaryDeps(objects);
+  const objects = await storeSigned();
+  const deps = canaryOf(objects);
 
   await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
@@ -77,12 +103,12 @@ test("the weekly drill reads only the canary prefix, so a real-data backup is ne
 });
 
 test("a canary whose restored rows differ from the fixed rows is recorded as a failed weekly-canary drill, and the verdict names the rows read", async () => {
-  const objects = await storeWithBackups();
+  const objects = await storeSigned();
   const evidence = memoryEvidence();
 
   const verdict = await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
-    canary: canaryDeps(objects, {
+    canary: canaryOf(objects, {
       restore: async () => ({
         rows: [{ id: 1, label: "alpha" }],
         audit: healthyAudit,
@@ -115,8 +141,9 @@ test("a canary prefix with no backup is recorded as a failed weekly-canary drill
     backupDeps(objects, "real customer rows"),
     backupJob("app", APP_TIME, false),
   );
+  signEvery(objects);
   const evidence = memoryEvidence();
-  const deps = canaryDeps(objects);
+  const deps = canaryOf(objects);
 
   const verdict = await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
@@ -136,11 +163,11 @@ test("a canary prefix with no backup is recorded as a failed weekly-canary drill
 });
 
 test("a passed weekly drill makes the canary's newest backup restorable through the rule", async () => {
-  const objects = await storeWithBackups();
+  const objects = await storeSigned();
   const evidence = memoryEvidence();
   await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
-    canary: canaryDeps(objects),
+    canary: canaryOf(objects),
     refuseOutsidePrefix: REFUSED_OUTSIDE_PREFIX,
     environment: VPS_ENVIRONMENT,
     evidence,
@@ -158,7 +185,7 @@ test("a passed weekly drill makes the canary's newest backup restorable through 
 });
 
 test("a weekly run that never ran leaves the canary's backup not restorable, and the verdict names the missing passing drill", async () => {
-  const objects = await storeWithBackups();
+  const objects = await storeSigned();
 
   const verdict = await restorableBackup("canary", {
     environment: VPS_ENVIRONMENT,
@@ -174,11 +201,11 @@ test("a weekly run that never ran leaves the canary's backup not restorable, and
 });
 
 test("a weekly run that failed leaves the canary's backup not restorable, and the verdict names the missing passing drill", async () => {
-  const objects = await storeWithBackups();
+  const objects = await storeSigned();
   const evidence = memoryEvidence();
   await runWeeklyRestoreDrill({
     job: WEEKLY_JOB,
-    canary: canaryDeps(objects, { serverMajor: async () => 16 }),
+    canary: canaryOf(objects, { serverMajor: async () => 16 }),
     refuseOutsidePrefix: REFUSED_OUTSIDE_PREFIX,
     environment: VPS_ENVIRONMENT,
     evidence,

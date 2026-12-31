@@ -69,6 +69,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "k3dClusterInfo",
     "newestVerifiedExport",
     "openbaoClient",
+    "openbaoDumpSigner",
     "pruneBackups",
     "purgeRetainedResources",
     "r2BackupLock",
@@ -91,6 +92,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "serializeCanaryRecord",
     "stageLedgerCopy",
     "startBackupRun",
+    "verifySignedManifest",
   ]);
 });
 

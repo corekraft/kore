@@ -110,3 +110,22 @@ export function argOf(job: Container, flag: string): string {
   const args = job.containers![0]!.args;
   return args[args.indexOf(flag) + 1]!;
 }
+
+export interface CredentialVariable {
+  name: string;
+  valueFrom?: { secretKeyRef: { name: string; key: string } };
+}
+
+export function awsVariablesOf(job: Container): CredentialVariable[] {
+  const env = job.containers![0]!.env as CredentialVariable[];
+  return env.filter((variable) => variable.name.startsWith("AWS_"));
+}
+
+interface Resources {
+  requests: Record<string, string>;
+  limits: Record<string, string>;
+}
+
+export function resourcesOf(job: Container): Resources {
+  return (job.containers![0] as unknown as { resources: Resources }).resources;
+}

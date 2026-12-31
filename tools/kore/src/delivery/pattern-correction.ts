@@ -27,6 +27,12 @@ export const PATTERN_CORRECTIONS: readonly Correction[] = [
     identityTest: "tests/bff-build.test.mjs",
     ticket: "https://github.com/corekraft/kore/issues/9736",
   },
+  {
+    sha: "430dcf5d4b65983c9b67af0dd21afce5b4b4ab84",
+    identityTest:
+      "bff/src/test/kotlin/dev/kore/bff/cockpit/SnapshotLaneSubjectsTest.kt",
+    ticket: "https://github.com/corekraft/kore/issues/9892",
+  },
 ];
 
 const FULL_SHA = /^[0-9a-f]{40}$/;
