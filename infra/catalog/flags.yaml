@@ -939,6 +939,16 @@
         "kind": "feature",
         "applies": ["local", "nonprod"]
       },
+      {
+        "name": "agent-runtime-service-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
+        "name": "credential-provider-service-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
@@ -1081,6 +1091,11 @@
       },
       {
         "name": "pr-from-result",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "pr-from-result-ticket-gate",
         "kind": "harness",
         "applies": ["local"]
       },
