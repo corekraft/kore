@@ -168,7 +168,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/creden
 
 [tasks.test-integration-agent-runtime-managed-settings]
 description = "Run the config spec of the agent sandbox image: the Dockerfile creates the folder of the Claude managed settings for root alone and copies the settings file into it, and the settings file turns off the claude.ai connectors, Artifacts, and the nonessential traffic and telemetry of Claude Code. No cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-managed-settings.spec.ts"
+run = "mise run test-related tools/kore/src/config/agent-runtime-managed-settings.spec.ts"
 
 [tasks.test-integration-certificate-capture-sops]
 description = "Run the config spec of the certificate capture: the creation rules of nonprod and prod in .sops.yaml list exactly two recipients, the environment's own first and the owner recovery recipient second, and the capture encrypts to that second recipient. It reads the real .sops.yaml through the real parser. No cluster and no network"
@@ -211,8 +211,12 @@ description = "Run the config spec of the flag service image: its Jib plugin, ba
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
 
 [tasks.test-integration-base-image-pins]
-description = "Run the config specs that pin the Node base images of the Backstage, kore-backup, canary-prober and uptime-publisher Dockerfiles and the reference app Dockerfile by digest, and the version catalog that records them. Reads files only; no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-dockerfile.spec.ts integration/config/kore-backup-dockerfile.spec.ts integration/config/canary-prober-dockerfile.spec.ts integration/config/kore-uptime-publisher-image.spec.ts integration/config/config-pins.spec.ts integration/config/image-pins.spec.ts integration/config/base-image-node-version.spec.ts"
+description = "Run the integration config specs that pin the Node base images of the canary-prober Dockerfile and the reference app Dockerfile by digest, and the version catalog that records them. Reads files only; no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/canary-prober-dockerfile.spec.ts integration/config/config-pins.spec.ts integration/config/image-pins.spec.ts integration/config/base-image-node-version.spec.ts"
+
+[tasks.test-unit-base-image-pins]
+description = "Run the unit config specs that pin the Node base images of the Backstage and kore-backup Dockerfiles and the release steps of the uptime publisher image. Reads files only; no cluster and no Docker"
+run = "mise run test-related tools/kore/src/config/backstage-dockerfile.spec.ts tools/kore/src/config/kore-backup-dockerfile.spec.ts tools/kore/src/config/kore-uptime-publisher-image.spec.ts"
 
 [tasks.test-integration-lanes-image]
 description = "Run the config spec of the lanes image: its Jib plugin, base image, Spring Boot pins in the lanes build and its mcp subproject, and its user. No cluster and no Docker"
@@ -254,6 +258,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/agent-
 description = "Run the config spec of the Lanes service client in the platform Keycloak chart, rendered by helm alone: the flag is off in local and nonprod and in no other overlay, with the flag off, only the local render holds the Kubernetes identity provider, for its test clients, and with the flag on the client takes federated-jwt with no client secret, the client credentials grant only, a 300-second access token, the audience agent-runtime, the claim kore_suborg, a Kubernetes identity provider, and no authentication step, because a new realm already holds federated-jwt in the clients flow. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-lanes-service-client.spec.ts"
 
+[tasks.test-integration-platform-keycloak-service-clients]
+description = "Run the config spec of the agent-runtime and credential-provider service clients in the platform Keycloak chart, rendered by helm alone: both flags are off in every overlay, with both flags off no object of the two clients renders, the Lanes objects stay the same with the new flags on or off, each client takes federated-jwt with no secret, the client credentials grant only, a 300-second token, the audience grants and the exact SPIFFE subject, only agent-runtime renders kore_suborg from the chart value, a Kubernetes identity provider trusts the local issuer, and the disabled value renders each Client with enabled false with its flag on or off. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-service-clients.spec.ts integration/config/platform-keycloak-service-clients-refusals.spec.ts"
+
 [tasks.test-integration-agent-runtime-owner-client]
 description = "Run the config spec of the kore-terminal client in the platform Keycloak chart, rendered by helm alone: the device grant only, an access token of five minutes with refresh tokens on, one audience mapper for agent-runtime, the default scopes of basic only, optional scopes without offline_access, and nothing rendered with the flag off. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-owner-client.spec.ts"
@@ -280,7 +288,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 
 [tasks.test-integration-platform-changes-draft]
 description = "Run the config spec of the draft list of platform changes that reach all users: nine gap rows, each with its no-staged-path reason and its owner, the dormant and unclear owners named as such, no secret-shaped text, and records named by title. No cluster and no host"
-run = "npm --prefix tools/kore run test:integration -- integration/config/platform-changes-draft.spec.ts"
+run = "mise run test-related tools/kore/src/config/platform-changes-draft.spec.ts"
 
 [tasks.test-integration-vps-agents-drill-setup-flag]
 description = "Run the config spec of the drill-setup flag on kore-agents: the setup gate reads drill-setup on the loop host, the run gate reads database-backups, the three on and off rows hold, and the flag is off in local and vps. No cluster and no host"
@@ -685,15 +693,15 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ho
 
 [tasks.test-integration-vps-incus-removal]
 description = "Run the config spec of the incus role removal alone: the vps host holds no incus role directory, and the kore-epyc playbook names no incus role and keeps its epyc roles. No cluster and no host"
-run = "npm --prefix tools/kore run test:integration -- integration/config/vps-incus-removal.spec.ts"
+run = "mise run test-related tools/kore/src/config/vps-incus-removal.spec.ts"
 
 [tasks.test-integration-vps-judge-vm]
 description = "Run the config spec of the judge VM alone: its size, bridge and cloud-init template, that no task deletes it, that its start waits for the agent, and that the root apply holds no judge file. Reads the role files, no cluster and no host"
-run = "npm --prefix tools/kore run test:integration -- integration/config/vps-judge-vm.spec.ts"
+run = "mise run test-related tools/kore/src/config/vps-judge-vm.spec.ts"
 
 [tasks.test-integration-vps-k3s-epyc-vms]
 description = "Run the integration spec of the kore-prod and kore-nonprod play alone: the k3s maintenance window is held weekly on Sunday at 03:00 UTC and marked confirmed, and the upgrade window stays off. No cluster and no host"
-run = "npm --prefix tools/kore run test:integration -- integration/config/vps-k3s-epyc-vms.spec.ts"
+run = "mise run test-related tools/kore/src/config/vps-k3s-epyc-vms.spec.ts"
 
 [tasks.test-integration-vps-k3s-upgrade-window]
 description = "Run the integration spec of the k3s upgrade window alone: the window refusals name the VM play of epyc.yaml, the window is read only while k3s_upgrade_window is true, and an upgrade outside the window is refused. No cluster and no host"

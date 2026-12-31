@@ -32,7 +32,7 @@
       }
     },
     "features": {
-      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal, keycloak-public-route, agent-runtime-owner-client, lanes-token-scopes and lanes-service-client are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders; agent-runtime-owner-client on, the public client kore-terminal renders with its audience mapper and scopes; lanes-token-scopes on, the realm declares the eight Lanes scopes, an agent client that names scopes gets them as optional scopes, and each test client of agentClients renders with its ServiceAccount, its default scope and its Kubernetes identity provider;lanes-service-client on, the realm declares the Lanes service client, its Kubernetes identity provider and its federated-jwt step.",
+      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal, keycloak-public-route, agent-runtime-owner-client, lanes-token-scopes, lanes-service-client, agent-runtime-service-client and credential-provider-service-client are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders; agent-runtime-owner-client on, the public client kore-terminal renders with its audience mapper and scopes; lanes-token-scopes on, the realm declares the eight Lanes scopes, an agent client that names scopes gets them as optional scopes, and each test client of agentClients renders with its ServiceAccount, its default scope and its Kubernetes identity provider; lanes-service-client on, the realm declares the Lanes service client, its Kubernetes identity provider and its federated-jwt step; agent-runtime-service-client on, the realm declares the agent-runtime service client with its audience mapper, its suborg claim and its Kubernetes identity provider; credential-provider-service-client on, the realm declares the credential-provider service client with its audience mapper and its Kubernetes identity provider.",
       "type": "object"
     },
     "publicGateway": {
@@ -262,6 +262,39 @@
           "type": "string"
         },
         "suborg": {
+          "type": "string"
+        }
+      }
+    },
+    "agentRuntimeServiceClient": {
+      "description": "The confidential Keycloak client of the agent-runtime service in the platform realm. It has no stored secret: the pod proves who it is with its projected ServiceAccount token, through the Kubernetes identity provider, which reads the issuer of the cluster's ServiceAccount tokens from lanesServiceClient.issuer. The chart renders it while the flag agent-runtime-service-client is on, or while disabled is true. clientId is the SPIFFE id of the agent-runtime ServiceAccount, set per environment, and the chart reads the namespace and the ServiceAccount from it. suborg is the home suborg of the client, which the access token carries in kore_suborg. The access token has the audience grants.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["disabled", "clientId", "suborg"],
+      "properties": {
+        "disabled": {
+          "description": "True renders the agent-runtime service Client with enabled false, with the flag on or off. Its objects keep their names, their orphan rule and the Prune=false annotation. The flag alone does not end the client.",
+          "type": "boolean"
+        },
+        "clientId": {
+          "type": "string"
+        },
+        "suborg": {
+          "type": "string"
+        }
+      }
+    },
+    "credentialProviderServiceClient": {
+      "description": "The confidential Keycloak client of the credential-provider service in the platform realm. It has no stored secret: the pod proves who it is with its projected ServiceAccount token, through the Kubernetes identity provider, which reads the issuer of the cluster's ServiceAccount tokens from lanesServiceClient.issuer. The chart renders it while the flag credential-provider-service-client is on, or while disabled is true. clientId is the SPIFFE id of the credential-provider ServiceAccount, set per environment, and the chart reads the namespace and the ServiceAccount from it. The client carries no kore_suborg claim. The access token has the audience grants.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["disabled", "clientId"],
+      "properties": {
+        "disabled": {
+          "description": "True renders the credential-provider service Client with enabled false, with the flag on or off. Its objects keep their names, their orphan rule and the Prune=false annotation. The flag alone does not end the client.",
+          "type": "boolean"
+        },
+        "clientId": {
           "type": "string"
         }
       }
