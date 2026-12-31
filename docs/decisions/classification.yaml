@@ -1792,4 +1792,9 @@
       "home": "images",
       "why": "An image scan ignore entry names its image by name or by digest, and applies only to findings of that image, which the images domain owns.",
     },
+  "0492":
+    {
+      "home": "lanes",
+      "why": "Keeps the queue orders of Lanes, their retry keys and their versions in the database when the database exists, lifting the limit of The queue orders, their retry keys and their versions live in memory until a durable queue store holds them, and keeps the flag lanes-weights off in every environment.",
+    },
 }
