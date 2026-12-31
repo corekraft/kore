@@ -37,7 +37,7 @@ class EventStreamStuckReaderRouteTest {
     @Test
     fun `keeps every event for another caller, and appends fast, while a reader never reads`() {
         val heard = CopyOnWriteArrayList<Long>()
-        val healthy = readStreamInto(port, readToken, LANE_PRODUCT, lastEventId = null, count = ROUTE_EVENT_COUNT, heard = heard)
+        val healthy = readStreamInto(port, readToken, LANE_PRODUCT, lastEventId = newestIdOnLane(), count = ROUTE_EVENT_COUNT, heard = heard)
         awaitSubscriptions(1, limitMillis = WAIT_LIMIT_MILLIS)
         val stuck = connectRawStream(port, readToken, LANE_PRODUCT, lastEventId = null, receiveBufferBytes = SMALL_RECEIVE_BUFFER_BYTES)
 
@@ -107,6 +107,8 @@ class EventStreamStuckReaderRouteTest {
         }
         return false
     }
+
+    private fun newestIdOnLane(): String? = store.after(LANE_PRODUCT, afterId = 0L).lastOrNull()?.id?.toString()
 
     private fun awaitSubscriptions(expected: Int, limitMillis: Long) {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(limitMillis)

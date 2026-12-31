@@ -121,7 +121,7 @@ abstract class EventStoreSubscriberContract {
             )
         first.start()
 
-        val appended = appendMoreThanAnyLaneHolds(store)
+        val appended = appendMoreThanAnyLaneHolds(store, kind = STREAMED_KIND)
         try {
             assertThat(ended.await(WAIT_LIMIT_MILLIS, TimeUnit.MILLISECONDS)).isTrue()
         } finally {
@@ -139,13 +139,13 @@ abstract class EventStoreSubscriberContract {
         assertThat(held + resumed).containsExactlyElementsOf(appended)
     }
 
-    private fun appendMoreThanAnyLaneHolds(store: EventStore, pace: (Int) -> Unit = {}): List<Long> {
+    private fun appendMoreThanAnyLaneHolds(store: EventStore, kind: String = CLAIM_KIND, pace: (Int) -> Unit = {}): List<Long> {
         val appender: ExecutorService = Executors.newSingleThreadExecutor()
         try {
             return appender.submit<List<Long>> {
                 val ids = mutableListOf<Long>()
                 while (ids.size < MORE_THAN_ANY_LANE_HOLDS) {
-                    ids += store.append(event())!!.id
+                    ids += store.append(event(kind))!!.id
                     if (ids.size % APPENDS_PER_PACE == 0) pace(ids.size)
                 }
                 ids
@@ -155,8 +155,8 @@ abstract class EventStoreSubscriberContract {
         }
     }
 
-    private fun event() =
-        NewEvent(kind = "claim-made", product = "alpha", at = "2026-12-31T09:00:00Z", detail = mapOf("claim" to "c-1"))
+    private fun event(kind: String) =
+        NewEvent(kind = kind, product = "alpha", at = "2026-12-31T09:00:00Z", detail = mapOf("claim" to "c-1"))
 
     private fun waitUntil(limitMillis: Long, condition: () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(limitMillis)
@@ -166,6 +166,8 @@ abstract class EventStoreSubscriberContract {
     private companion object {
         const val MORE_THAN_ANY_LANE_HOLDS = 1_500
         const val APPENDS_PER_PACE = 500
+        const val CLAIM_KIND = "claim-made"
+        const val STREAMED_KIND = "slot-free"
         const val BLOCK_LIMIT_SECONDS = 10L
         const val APPEND_LIMIT_SECONDS = 10L
         const val WAIT_LIMIT_MILLIS = 5_000L
