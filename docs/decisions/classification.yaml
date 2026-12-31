@@ -1787,4 +1787,9 @@
       "home": "identity",
       "why": "Sets that Grants serves only HTTPS and that the platform component kore-grants-certificate owns its Certificate, which the identity domain owns.",
     },
+  "0490":
+    {
+      "home": "identity",
+      "why": "Decides that the Grants client of the credential provider trusts only the CA file in a setting, which the identity domain owns.",
+    },
 }
