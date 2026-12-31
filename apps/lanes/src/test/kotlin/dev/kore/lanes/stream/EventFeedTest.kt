@@ -253,6 +253,35 @@ class EventFeedTest {
         assertThat(pulses.get()).isEqualTo(pulsesAtClose)
     }
 
+    @Test
+    fun `sends a keepalive at each configured interval while the stream is open`() {
+        val intervalMillis = 10L
+        val pulsedAt = CopyOnWriteArrayList<Long>()
+        val threePulses = CountDownLatch(3)
+        val feed =
+            EventFeed(
+                store,
+                "alpha",
+                afterId = 0L,
+                send = {},
+                onSendFailed = {},
+                heartbeat = {
+                    pulsedAt += System.nanoTime()
+                    threePulses.countDown()
+                },
+                heartbeatIntervalMillis = intervalMillis,
+            )
+        feed.start()
+
+        try {
+            assertThat(threePulses.await(2, TimeUnit.SECONDS)).isTrue()
+            val gapsNanos = pulsedAt.zipWithNext { earlier, later -> later - earlier }
+            assertThat(gapsNanos).allMatch { it >= TimeUnit.MILLISECONDS.toNanos(intervalMillis) }
+        } finally {
+            feed.close()
+        }
+    }
+
     private fun awaitListeners(expected: Int) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
         while (System.nanoTime() < deadline && store.listenerCount() != expected) {
