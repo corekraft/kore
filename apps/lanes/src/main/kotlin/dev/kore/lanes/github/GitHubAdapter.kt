@@ -215,7 +215,7 @@ class GitHubAdapter(
     private fun pageLimitReached(productSlug: String): GitHubResult.Refused =
         GitHubResult.Refused(
             code = "page-limit",
-            message = "Lanes cannot list more than 5000 open leaves of the product `$productSlug`. Close or relabel the finished leaves of the product, then read again.",
+            message = "Lanes cannot list 5000 or more open leaves of the product `$productSlug`. Close or relabel the finished leaves of the product, then read again.",
         )
 
     private fun tooManyBlockers(number: Int): GitHubResult.Refused =
