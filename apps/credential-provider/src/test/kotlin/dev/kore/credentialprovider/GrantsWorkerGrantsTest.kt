@@ -403,8 +403,8 @@ class GrantsWorkerGrantsTest {
                 settings.workerGrants().findBySandbox("alpha")
             }
 
-            assertTrue(failure.message!!.contains(GrantsSettings.CA_FILE), failure.message)
-            assertTrue(failure.message!!.contains("CA that signs the certificate of Grants"), failure.message)
+            assertTrue(failure.fix.orEmpty().contains(GrantsSettings.CA_FILE), failure.fix)
+            assertTrue(failure.fix.orEmpty().contains("CA that signs the certificate of Grants"), failure.fix)
         } finally {
             https.close()
         }
@@ -453,6 +453,7 @@ class GrantsWorkerGrantsTest {
             }
 
             assertEquals(tlsFailureText("SSLHandshakeException"), failure.message)
+            assertEquals(tlsFailureFix(), failure.fix)
         } finally {
             https.close()
         }
@@ -478,15 +479,18 @@ class GrantsWorkerGrantsTest {
             }
 
             assertEquals(tlsFailureText("SSLHandshakeException"), failure.message)
+            assertEquals(tlsFailureFix(), failure.fix)
         } finally {
             https.close()
         }
     }
 
     private fun tlsFailureText(reason: String): String =
-        "The TLS connection to Grants was refused: $reason. Check that the file in ${GrantsSettings.CA_FILE} " +
-            "holds the CA that signs the certificate of Grants, that the certificate names the host of " +
-            "${GrantsSettings.URL}, and that it has not expired."
+        "The TLS connection to Grants was refused: $reason."
+
+    private fun tlsFailureFix(): String =
+        "Check that the file in ${GrantsSettings.CA_FILE} holds the CA that signs the certificate of Grants, " +
+            "that the certificate names the host of ${GrantsSettings.URL}, and that it has not expired."
 
     private fun grantsHttps(pki: TestPki): GrantsHttps = GrantsHttps(pki)
 

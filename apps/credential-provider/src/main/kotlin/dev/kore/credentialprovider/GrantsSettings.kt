@@ -9,7 +9,7 @@ data class GrantsSettings(val url: URI, val tokenFile: Path?, val caFile: Path? 
     fun workerGrants(): WorkerGrants = GrantsWorkerGrants(
         baseUrl = url,
         bearerToken = { tokenFile?.let(::readToken) },
-        http = grantsHttpClient(caFile, url.host),
+        http = grantsHttpClient(caFile),
         caFile = caFile,
     )
 
