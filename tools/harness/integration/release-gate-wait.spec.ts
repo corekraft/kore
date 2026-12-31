@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cancelledRun,
   concluded,
   fixture,
   FORK_REPO,
@@ -81,7 +82,9 @@ describe("the release gate wait script", () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toBe(concluded("check.yml", "check", "cancelled"));
+    expect(result.stderr).toBe(
+      cancelledRun("check.yml", "check", "cancelled"),
+    );
   });
 
   it("fails at once when integration-harness has conclusion cancelled", () => {
@@ -98,7 +101,66 @@ describe("the release gate wait script", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      concluded("integration.yml", "integration-harness", "cancelled"),
+      cancelledRun("integration.yml", "integration-harness", "cancelled"),
+    );
+  });
+
+  it("names the cancelled run when check fails and a sibling job has conclusion cancelled", () => {
+    const result = wait(
+      fixture({
+        checkJobs: [
+          job("fast", "completed", "cancelled"),
+          job("scan", "completed", "cancelled"),
+          job("knowledge-base", "completed", "cancelled"),
+          job("changes", "completed", "cancelled"),
+          job("check", "completed", "failure"),
+          job("static-checks", "completed", "cancelled"),
+        ],
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      cancelledRun("check.yml", "check", "failure"),
+    );
+  });
+
+  it("prints the old line when a job fails and no job has conclusion cancelled", () => {
+    const result = wait(
+      fixture({
+        checkJobs: [
+          job("static-checks"),
+          job("check", "completed", "failure"),
+        ],
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(concluded("check.yml", "check", "failure"));
+  });
+
+  it("prints both lines when integration has a cancelled job and check fails", () => {
+    const result = wait(
+      fixture({
+        integrationJobs: [
+          job("integration-kore", "completed", "failure"),
+          job("integration-harness"),
+          job("integration", "completed", "cancelled"),
+        ],
+        checkJobs: [
+          job("static-checks"),
+          job("check", "completed", "failure"),
+        ],
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      cancelledRun("integration.yml", "integration-kore", "failure") +
+        concluded("check.yml", "check", "failure"),
     );
   });
 });

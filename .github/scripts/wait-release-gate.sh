@@ -100,6 +100,17 @@ fetch_jobs() {
   return 0
 }
 
+run_is_cancelled() {
+  local jobs_json="$1"
+  local out status=0
+  out="$(jq -r 'any(.jobs[]; .conclusion == "cancelled")' 2>&1 <<<"$jobs_json")" || status=$?
+  if [ "$status" -ne 0 ]; then
+    error_text="jobs answer is unreadable: $(one_line "$out")"
+    return 1
+  fi
+  [ "$out" = true ]
+}
+
 job_state() {
   local jobs_json="$1"
   local wanted="$2"
@@ -141,10 +152,12 @@ require_job() {
     waiting+=("$workflow job $wanted is still $status")
     return
   fi
-  if [ "$conclusion" = cancelled ]; then
-    failures+=("cancelled $workflow $wanted")
-  elif [ "$conclusion" != success ]; then
-    failures+=("$workflow job $wanted concluded $conclusion")
+  if [ "$conclusion" != success ]; then
+    if run_is_cancelled "$jobs_json"; then
+      failures+=("cancelled $workflow|$wanted|$conclusion")
+    else
+      failures+=("$workflow job $wanted concluded $conclusion")
+    fi
   fi
 }
 
@@ -212,9 +225,11 @@ while :; do
       case "$failure" in
         "cancelled "*)
           rest="${failure#cancelled }"
-          workflow="${rest%% *}"
-          job="${rest#* }"
-          echo "::error::$workflow job $job concluded cancelled on commit $sha. A newer commit on main most likely replaced this run; its own release run goes on and there is nothing to do. If no newer commit exists, rerun the cancelled run, then start release.yaml again." >&2
+          workflow="${rest%%|*}"
+          rest="${rest#*|}"
+          job="${rest%%|*}"
+          conclusion="${rest#*|}"
+          echo "::error::$workflow job $job concluded $conclusion in a cancelled run on commit $sha. A newer commit on main most likely replaced this run; its own release run goes on and there is nothing to do. If no newer commit exists, rerun the cancelled run, then start release.yaml again." >&2
           ;;
         *)
           echo "::error::$failure on commit $sha. Get the job green on this commit, then start release.yaml again; a fix needs a new commit." >&2

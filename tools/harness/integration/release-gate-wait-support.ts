@@ -211,7 +211,12 @@ export const passedLine = `Commit ${SHA} passed integration.yml integration-kore
 export const timedOut = (waiting: string) =>
   `::error::The release gate timed out after 0 seconds on commit ${SHA}: ${waiting}. Inspect the push runs of integration.yml and check.yml on ${SHA}, fix what blocks them, or rerun the release.\n`;
 
+export const cancelledRun = (
+  workflow: string,
+  name: string,
+  conclusion: string,
+) =>
+  `::error::${workflow} job ${name} concluded ${conclusion} in a cancelled run on commit ${SHA}. A newer commit on main most likely replaced this run; its own release run goes on and there is nothing to do. If no newer commit exists, rerun the cancelled run, then start release.yaml again.\n`;
+
 export const concluded = (workflow: string, name: string, conclusion: string) =>
-  conclusion === "cancelled"
-    ? `::error::${workflow} job ${name} concluded cancelled on commit ${SHA}. A newer commit on main most likely replaced this run; its own release run goes on and there is nothing to do. If no newer commit exists, rerun the cancelled run, then start release.yaml again.\n`
-    : `::error::${workflow} job ${name} concluded ${conclusion} on commit ${SHA}. Get the job green on this commit, then start release.yaml again; a fix needs a new commit.\n`;
+  `::error::${workflow} job ${name} concluded ${conclusion} on commit ${SHA}. Get the job green on this commit, then start release.yaml again; a fix needs a new commit.\n`;
