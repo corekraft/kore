@@ -53,7 +53,7 @@ owns:
     "tools/kore/integration/config/fixtures/golden-path-workload-shared-gateway.golden.yaml",
     "tools/kore/integration/config/external-dns-flag.spec.ts",
     "tools/kore/integration/config/platform-dns-*",
-    "tools/kore/integration/diagnostics/cloudflare-stack.spec.ts",
+    "tools/kore/src/config/cloudflare-stack.spec.ts",
     "tools/kore/integration/platform/cluster-name-resolution*",
     "tools/kore/integration/platform/external-dns-scrape-upstream.spec.ts",
     "tools/kore/integration/platform/internal-zone-render.spec.ts",
