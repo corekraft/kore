@@ -24,26 +24,158 @@ const sealHostPath = "/run/kore/openbao";
 type Volume = { name: string; hostPath?: { path: string; type: string } };
 type VolumeMount = { name: string; mountPath: string; readOnly?: boolean };
 type Section = { header: string; text: string };
+type NamedDifference = { header: string; text: string; reason: string };
 
-const restoreDifferences: Record<string, string> = {
-  'initialize "restore-auth"':
-    "Self-initialization enables the restore login's own Kubernetes auth mount before OpenTofu can log in on a rebuild.",
-  'initialize "restore-config"':
-    "Self-initialization points the restore login at the Kubernetes API before OpenTofu can log in on a rebuild.",
-  'initialize "restore-policy"':
-    "Self-initialization writes the snapshot-only policy that limits the restore login to a restore.",
-  'initialize "restore-role"':
-    "Self-initialization writes the restore role that binds the restore ServiceAccount before OpenTofu runs.",
-};
 const auditReason =
   "The audit block writes the audit log; OpenBao 2.7.3 refuses the audit request in self-initialization.";
+const clusterReason =
+  "Only the restore layer sets cluster_name to kore-nonprod. The nonprod OpenBao reports that name so its OpenTofu stack accepts it.";
+
+const restoreDifferences: NamedDifference[] = [
+  {
+    header: 'cluster_name = "kore-nonprod"',
+    text: 'cluster_name = "kore-nonprod"',
+    reason: clusterReason,
+  },
+  {
+    header: 'audit "file" "file"',
+    text: [
+      'audit "file" "file" {',
+      "  options {",
+      '    file_path = "/openbao/audit/audit.log"',
+      "  }",
+      "}",
+    ].join("\n"),
+    reason: auditReason,
+  },
+  {
+    header: 'initialize "restore-auth"',
+    text: [
+      'initialize "restore-auth" {',
+      '  request "enable-restore-auth" {',
+      '    operation = "update"',
+      '    path = "sys/auth/kore-backup-restore"',
+      "    data = {",
+      '      type = "kubernetes"',
+      "    }",
+      "  }",
+      "}",
+    ].join("\n"),
+    reason:
+      "Self-initialization enables the restore login's own Kubernetes auth mount before OpenTofu can log in on a rebuild.",
+  },
+  {
+    header: 'initialize "restore-config"',
+    text: [
+      'initialize "restore-config" {',
+      '  request "configure-restore-auth" {',
+      '    operation = "update"',
+      '    path = "auth/kore-backup-restore/config"',
+      "    data = {",
+      '      kubernetes_host = "https://kubernetes.default.svc"',
+      "    }",
+      "  }",
+      "}",
+    ].join("\n"),
+    reason:
+      "Self-initialization points the restore login at the Kubernetes API before OpenTofu can log in on a rebuild.",
+  },
+  {
+    header: 'initialize "restore-policy"',
+    text: [
+      'initialize "restore-policy" {',
+      '  request "write-restore-policy" {',
+      '    operation = "update"',
+      '    path = "sys/policies/acl/kore-backup-openbao-restore"',
+      "    data = {",
+      String.raw`      policy = "path \"sys/storage/raft/snapshot\" {\n  capabilities = [\"update\"]\n}\n"`,
+      '      ttl = "8h"',
+      "    }",
+      "  }",
+      "}",
+    ].join("\n"),
+    reason:
+      "Self-initialization writes the snapshot-only policy that limits the restore login to a restore.",
+  },
+  {
+    header: 'initialize "restore-role"',
+    text: [
+      'initialize "restore-role" {',
+      '  request "write-restore-role" {',
+      '    operation = "update"',
+      '    path = "auth/kore-backup-restore/role/kore-backup-openbao-restore"',
+      "    data = {",
+      '      bound_service_account_names = ["kore-backup-openbao-restore"]',
+      '      bound_service_account_namespaces = ["kore-backup"]',
+      '      audience = "openbao-restore"',
+      '      token_policies = ["kore-backup-openbao-restore"]',
+      "      token_ttl = 900",
+      "      token_max_ttl = 900",
+      "      token_no_default_policy = true",
+      "    }",
+      "  }",
+      "}",
+    ].join("\n"),
+    reason:
+      "Self-initialization writes the restore role that binds the restore ServiceAccount before OpenTofu runs.",
+  },
+];
+const memorySealDifferences: NamedDifference[] = [
+  {
+    header: 'initialize "audit"',
+    text: [
+      'initialize "audit" {',
+      '  request "enable-audit" {',
+      '    operation = "update"',
+      '    path = "sys/audit/file"',
+      "    data = {",
+      '      type = "file"',
+      "      options = {",
+      '        file_path = "/openbao/audit/audit.log"',
+      "      }",
+      "    }",
+      "  }",
+      "}",
+    ].join("\n"),
+    reason: auditReason,
+  },
+];
+const allNamedDifferences = [...restoreDifferences, ...memorySealDifferences];
 
 function differenceReason(header: string): string | undefined {
-  if (header in restoreDifferences) return restoreDifferences[header];
-  if (header.startsWith("audit ") || header === 'initialize "audit"') {
-    return auditReason;
+  return allNamedDifferences.find(
+    (difference) => difference.header === header,
+  )?.reason;
+}
+
+function assertNamedDifferences(
+  items: Section[],
+  expected: NamedDifference[],
+  layer: string,
+): void {
+  for (const difference of expected) {
+    const matches = items.filter(({ header }) => header === difference.header);
+    assert.equal(
+      matches.length,
+      1,
+      `${layer} must hold exactly one ${difference.header} section: ${difference.reason}`,
+    );
+    assert.equal(
+      matches[0]?.text,
+      difference.text,
+      `${layer} ${difference.header} must hold its exact value: ${difference.reason}`,
+    );
   }
-  return undefined;
+  const expectedHeaders = expected.map(({ header }) => header).sort();
+  const namedHeaders = items
+    .map(({ header }) => header)
+    .filter((header) => differenceReason(header) !== undefined)
+    .sort();
+  assert.deepEqual(
+    namedHeaders,
+    expectedHeaders,
+    `${layer} must hold only its named differences. The named differences are: ${expectedHeaders.join(" ")}`,
+  );
 }
 
 function sections(config: string): Section[] {
@@ -259,28 +391,12 @@ test("mounts the static seal key read-only at the path the restore layer reads i
   assert.deepEqual(volume.hostPath, { path: sealHostPath, type: "Directory" });
 });
 
-test("keeps the restore layer seal parts equal to the memory seal layer and copies the nonprod base config outside the audit and restore blocks", async () => {
+test("keeps the restore layer seal parts equal to the memory seal layer and nothing else differs outside the named differences", async () => {
   const repository = await loadRepository("nonprod");
   const restore = await readValues(repository, restoreLayer);
   const memorySeal = await readValues(repository, memorySealLayer);
-  const clusterName = repository.environment.kubeContext;
-  const base = {
-    ...memorySeal,
-    server: {
-      ...memorySeal.server,
-      ha: {
-        raft: {
-          config: memorySeal.server.ha.raft.config.replace(
-            "disable_mlock = true\n",
-            `disable_mlock = true\n\ncluster_name = "${clusterName}"\n`,
-          ),
-        },
-      },
-    },
-  };
   const restoreSections = sections(restore.server.ha.raft.config);
   const memorySealSections = sections(memorySeal.server.ha.raft.config);
-  const baseSections = sections(base.server.ha.raft.config);
   const seal = (items: Section[]): string => {
     const found = items.find(({ header }) =>
       header.startsWith('seal "static"'),
@@ -306,33 +422,25 @@ test("keeps the restore layer seal parts equal to the memory seal layer and copi
     memorySeal.server.volumeMounts,
     `The restore layer volume mounts must equal ${memorySealLayer} volume mounts. The restore container reads the seal key at ${sealMountPath}.`,
   );
-  for (const [header, reason] of Object.entries(restoreDifferences)) {
-    assert.ok(
-      restoreSections.some(({ header: candidate }) => candidate === header),
-      `Missing ${header}: ${reason}`,
-    );
-  }
-  assert.ok(
-    restoreSections.some(({ header }) => differenceReason(header) === auditReason),
-    `Missing the audit block: ${auditReason}`,
+  assertNamedDifferences(restoreSections, restoreDifferences, restoreLayer);
+  assertNamedDifferences(
+    memorySealSections,
+    memorySealDifferences,
+    memorySealLayer,
   );
-  const namedDifferences = [
-    ...new Set(
-      [...restoreSections, ...baseSections]
-        .map(({ header }) => header)
-        .filter((header) => differenceReason(header) !== undefined),
-    ),
-  ];
-  const described = namedDifferences
-    .map((header) => `${header} (${differenceReason(header)})`)
+  const namedHeaders = new Set(
+    allNamedDifferences.map(({ header }) => header),
+  );
+  const described = allNamedDifferences
+    .map(({ header, reason }) => `${header} (${reason})`)
     .join(" ");
   const remainder = (items: Section[]): string[] =>
     items
-      .filter(({ header }) => differenceReason(header) === undefined)
+      .filter(({ header }) => !namedHeaders.has(header))
       .map(({ text }) => text);
   assert.deepEqual(
     remainder(restoreSections),
-    remainder(baseSections),
-    `The restore layer differs from the nonprod base config outside the named differences. The named differences are: ${described}. Keep the restore layer in step with the nonprod base config.`,
+    remainder(memorySealSections),
+    `The restore layer differs from ${memorySealLayer} outside the named differences. The named differences are: ${described}. Keep the restore layer in step with ${memorySealLayer}.`,
   );
 });

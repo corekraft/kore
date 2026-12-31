@@ -38,5 +38,5 @@ The nonprod OpenBao render had one Kubernetes auth path. A restore of the raft s
 ## Consequences
 
 - The integration test `tools/kore/integration/config/nonprod-openbao-restore-login.spec.ts` renders and tests the layer.
-- The base-equality test is in this pull request, in `tools/kore/integration/config/nonprod-openbao-restore-login.spec.ts`. The bootstrap-exclusivity test is in [`feat(secrets): the OpenBao restore login is rendered only while its value is on`](https://github.com/corekraft/kore/pull/9801), in `tools/kore/src/config/flag-manifest-login-pair.spec.ts`. The throwaway container proof is not built yet.
+- The base-equality test is in this pull request, in `tools/kore/integration/config/nonprod-openbao-restore-login.spec.ts`. It compares the restore layer sections with `infra/environments/common/values/openbao-memory-seal.yaml` outside the named differences. The bootstrap-exclusivity test is in [`feat(secrets): the OpenBao restore login is rendered only while its value is on`](https://github.com/corekraft/kore/pull/9801), in `tools/kore/src/config/flag-manifest-login-pair.spec.ts`. The throwaway container proof is not built yet.
 - This record gives no consent to apply the layer to a cluster.
