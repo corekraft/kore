@@ -20,12 +20,15 @@ The flag `openbao-listener-tls` selects the TLS listener. The vps TLS layer is t
 - **What.** With the flag `openbao-listener-tls` on, the OpenBao listener serves TLS. The listener uses the certificate `openbao-listener-tls`, which the chart `openbao-listener-certificate` issues from the cluster CA.
 - **Readiness.** The vps TLS layer sets `global.tlsDisable` to false, so the readiness probe speaks TLS. The certificate covers the IP address 127.0.0.1, so the `bao` command in the pod verifies it with `BAO_CACERT`.
 - **Flag state.** The flag stays off in every overlay. It is not applicable to `local`, `managed-example`, `nonprod` and `prod`, because only the vps overlay carries the TLS layer.
+- **Dependency.** `openbao` depends on the listener certificate `kore-openbao-listener-certificate` only while the listener flag `openbao-listener-tls` is on, through `withOpenbaoListenerAfterConfig`.
 
 ## Reason
 
-A listener that speaks TLS must be probed over TLS. A readiness probe that speaks plain HTTP to a TLS listener never passes. The IP address 127.0.0.1 lets the probe inside the pod verify the certificate, so the probe does not skip verification. The flag keeps the TLS listener out of every running environment until its live proof is recorded.
+The engine refuses an enabled component that depends on a component gated off by another flag. `openbao` takes the dependency only while the listener flag is on.
+
+The readiness probe must probe a TLS listener over TLS. A readiness probe that speaks plain HTTP to a TLS listener never passes. The IP address 127.0.0.1 lets the probe inside the pod verify the certificate, so the probe does not skip verification. The flag keeps the TLS listener out of every running environment until its live proof exists.
 
 ## Consequences
 
-- Turning the flag on changes the listener of vps, which is a live change. It goes through the normal gates, and no flag is turned on by this change.
+- Turning the flag on changes the listener of vps, which is a live change. It goes through the normal gates, and this change turns on no flag.
 - `nonprod` and `prod` need their own TLS layer before the flag can apply there. Until then, the flag is not applicable there.

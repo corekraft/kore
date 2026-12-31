@@ -8,9 +8,12 @@ import {
   componentValues,
   enabledComponents,
   loadRepository,
+  orderedComponents,
+  withOpenbaoListenerAfterConfig,
   type Component,
   type Repository,
 } from "./index.js";
+import { overlayErrors } from "./overlay-errors.js";
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const flag = "openbao-listener-tls";
@@ -83,6 +86,61 @@ function listenerBlock(config: string): string {
   assert.ok(block, "the raft config holds one tcp listener");
   return block;
 }
+
+test("with the listener flag off, openbao keeps the catalog unchanged", async () => {
+  const loaded = await loadRepository("vps");
+  const repository = {
+    ...loaded,
+    environment: {
+      ...loaded.environment,
+      features: {
+        ...loaded.environment.features,
+        openbao: true,
+        [flag]: false,
+      },
+    },
+  };
+  const catalog = withOpenbaoListenerAfterConfig(
+    repository.catalog,
+    repository.environment,
+  );
+  assert.equal(catalog, repository.catalog);
+  assert.deepEqual(await overlayErrors(repository), []);
+  assert.deepEqual(
+    orderedComponents(catalog).map(({ name }) => name),
+    orderedComponents(repository.catalog).map(({ name }) => name),
+  );
+});
+
+test("with the listener flag on, the listener certificate comes before openbao", async () => {
+  const loaded = await loadRepository("vps");
+  const repository = {
+    ...loaded,
+    environment: {
+      ...loaded.environment,
+      features: {
+        ...loaded.environment.features,
+        openbao: true,
+        [flag]: true,
+      },
+    },
+  };
+  const catalog = withOpenbaoListenerAfterConfig(
+    repository.catalog,
+    repository.environment,
+  );
+  const order = orderedComponents(catalog).map(({ name }) => name);
+  assert.ok(
+    order.indexOf(certificateComponent) < order.indexOf("openbao"),
+    `${certificateComponent} comes before openbao`,
+  );
+  const errors = await overlayErrors({ ...repository, catalog });
+  assert.equal(
+    errors.some((error) => error.includes("depends on")),
+    false,
+    `no gated dependency error: ${errors.join("; ")}`,
+  );
+});
 
 test("with the listener flag off, the openbao listener keeps tls_disable, and no certificate, secret mount or CA path reaches the pod", async () => {
   const repository = withFlag(await loadRepository("vps"), false);
@@ -181,6 +239,16 @@ test("with the listener flag on, the certificate component is enabled in the ope
   assert.equal(component.namespace, "openbao");
   assert.equal(component.featureFlag, flag);
   assert.deepEqual(component.dependencies, ["cert-manager", "kore-local-tls"]);
+  const catalog = withOpenbaoListenerAfterConfig(
+    repository.catalog,
+    repository.environment,
+  );
+  const openbao = catalog.components.find(({ name }) => name === "openbao");
+  assert.ok(openbao, "openbao is a catalog component");
+  assert.ok(
+    openbao.dependencies.includes(certificateComponent),
+    `openbao lists ${certificateComponent} in its dependencies`,
+  );
 });
 
 test("the listener flag is declared in the manifest, requires openbao, and is off in every overlay", async () => {

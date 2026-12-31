@@ -207,6 +207,7 @@ const entryPoints = [
   "trustedSigners",
   "validateRepository",
   "withBackstageAfterConfig",
+  "withOpenbaoListenerAfterConfig",
 ];
 
 test("the config barrel exposes exactly the entry points other domains use", () =>
