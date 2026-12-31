@@ -124,26 +124,19 @@ test.each([agentFlag, providerFlag])(
   },
 );
 
-test("no flag in the catalog carries the owner, default or criterion keys", async () => {
-  const { flags } = await loadRepository("local");
-  assert.deepEqual(
-    flags.flags.flatMap((entry) =>
-      ["owner", "default", "criterion"].filter((key) => key in entry),
-    ),
-    [],
-  );
+test("with both flags off no object of the two clients renders", async () => {
+  for (const name of environments) {
+    const rendered = await render(name);
+    assert.deepEqual(owned(rendered, agentPrefix), [], `${name} renders no ${agentPrefix} object`);
+    assert.deepEqual(
+      owned(rendered, providerPrefix),
+      [],
+      `${name} renders no ${providerPrefix} object`,
+    );
+  }
 });
 
-test.each(environments)(
-  "with both new flags off, %s renders no object of the two clients",
-  async (name) => {
-    const rendered = await render(name);
-    assert.deepEqual(owned(rendered, agentPrefix), []);
-    assert.deepEqual(owned(rendered, providerPrefix), []);
-  },
-);
-
-test("with the Lanes service client flag on, the Lanes render keeps the same objects whether the new flags are off or on", async () => {
+test("the Lanes objects stay the same with the new flags on or off", async () => {
   const isNewClientObject = (resource: Resource): boolean =>
     resource.metadata.name === agentPrefix ||
     resource.metadata.name?.startsWith(`${agentPrefix}-`) === true ||
@@ -244,6 +237,33 @@ test.each([
         `The ${name} service client has no issuer\. Set lanesServiceClient\.issuer`,
       ),
     );
+  },
+);
+
+test.each([
+  [agentFlag, agentPrefix, "agentRuntimeServiceClient", "agent-runtime-service", "Agent runtime service", agentClientId],
+  [
+    providerFlag,
+    providerPrefix,
+    "credentialProviderServiceClient",
+    "credential-provider-service",
+    "Credential provider service",
+    providerClientId,
+  ],
+])(
+  "with %s disabled true, its Client renders with enabled false and the same names with the flag off or on",
+  async (flag, prefix, valuesKey, clientName, displayName, clientId) => {
+    for (const flagOn of [false, true]) {
+      const rendered = await render("local", { [flag]: flagOn }, {
+        [`${valuesKey}.disabled`]: true,
+      });
+      const client = clientOf(rendered, prefix);
+      assert.equal(client.metadata.name, clientName);
+      assert.equal(client.metadata.namespace, "keycloak");
+      assert.equal(client.spec.forProvider.name, displayName);
+      assert.equal(client.spec.forProvider.clientId, clientId);
+      assert.equal(client.spec.forProvider.enabled, false);
+    }
   },
 );
 

@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The agent runtime and credential provider service clients have exact SPIFFE client ids and ServiceAccount subjects, take the audience grants and client credentials only with no secret, use a 300-second access token, and each ends when its flag takes the disabled value; the agent runtime gets the local CA ConfigMap only with its flag and platform DNS on, and its token carries one suborg, acme.
+summary: The agent runtime and credential provider service clients have exact SPIFFE client ids and ServiceAccount subjects, take the audience grants and client credentials only with no secret, and use a 300-second access token. A flag that is off renders no object of the client, but the client in Keycloak stays: the object has Prune false and no Delete in its management policies. A client ends only when its disabled value is true; the Client object then renders with enabled false, with the flag on or off. Disabled true is the way back. The agent runtime gets the local CA ConfigMap only with its flag and platform DNS on, and its token carries one suborg, acme.
 date: 2026-12-31
 last-verified: 2026-12-31
 ---
@@ -29,5 +29,18 @@ The agent runtime also needs the local CA ConfigMap in its namespace. The flag `
 - The file `agent-clients.yaml` keeps the rule that only test clients use the federated authenticator. The two service clients are not agents. Their own template holds them. This record does not loosen the rule.
 - The code writes the ConfigMap `kore-local-ca` in the agent runtime namespace. It writes the ConfigMap only when the flag `agent-runtime-service-client` is on. Platform DNS must also be on.
 - The access token of each client lives 300 seconds.
-- Each client ends when its flag takes the disabled value. The chart then renders no object of that client.
+- A flag that is off renders no object of the client. But the client in Keycloak stays. The object has `Prune=false` and no `Delete` in its management policies.
+- Each client ends only when its disabled value is true. The `Client` object then renders with `enabled` false, with the flag on or off. Disabled true is the way back.
 - The agent runtime has one suborg in its token, `acme`. It can issue worker identities for one suborg only. More suborgs need their own decision before kore-nonprod.
+
+### Reasons
+
+- One Kubernetes identity provider, `lanes-service-kubernetes`, serves all clients.
+- The realm has one issuer and one alias.
+- The issuer comes only from `lanesServiceClient.issuer`.
+
+## Consequences
+
+- `nonprod` has no values yet.
+- A flag on there fails the render with its message, until `nonprod` has its own decision.
+- The limit of one suborg applies to the agent runtime.
