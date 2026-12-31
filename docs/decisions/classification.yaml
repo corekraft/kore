@@ -1762,4 +1762,9 @@
       "home": "images",
       "why": "Decides the temporary exception for the live runs of the pull request that pins glob, js-yaml and ws past the new scan advisories: the local portal image comes from a run branch and the proof has no agent-sandbox archive; the exception ends when that pull request merges.",
     },
+  "0484":
+    {
+      "home": "data-protection",
+      "why": "Signs each backup dump with OpenBao transit, so a restore, a drill and a prune refuse a dump with no valid signature.",
+    },
 }
