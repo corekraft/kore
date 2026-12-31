@@ -63,11 +63,16 @@ class ClaimStoreOpenClaimCounterTest {
     }
 
     @Test
-    fun `returns no counts when the claim store is not available`() {
+    fun `refuses the count with no-durable-store when the claim store is not available`() {
         given(storeProvider.getIfUnique()).willReturn(null)
 
         assertThat(ClaimStoreOpenClaimCounter(storeProvider, port, flagOn).openClaimsByProduct())
-            .isEqualTo(GitHubResult.Done(emptyMap<String, Int>()))
+            .isEqualTo(
+                GitHubResult.Refused(
+                    code = "no-durable-store",
+                    message = "This Lanes install has no claim database",
+                ),
+            )
     }
 
     private fun claim(leaf: Int, role: Role) =

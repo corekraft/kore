@@ -116,6 +116,12 @@
         "components": ["openbao"]
       },
       {
+        "name": "openbao-listener-tls",
+        "step": 8,
+        "capability": "health-condition",
+        "components": ["kore-openbao-listener-certificate"]
+      },
+      {
         "name": "sealed-secrets",
         "step": 8,
         "capability": "health-condition",
