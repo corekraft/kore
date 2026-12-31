@@ -32,7 +32,7 @@ class FlagGatedGitHubPortTest {
                 FakeGitHubPort()
             }
 
-        assertThat(port.openLeaves("alpha")).isEqualTo(GitHubResult.Done(emptyList<Int>()))
+        assertThat(port.openLeaves("alpha")).isEqualTo(GitHubResult.Done(emptyList<OpenLeaf>()))
         assertThat(selections).isEqualTo(0)
     }
 

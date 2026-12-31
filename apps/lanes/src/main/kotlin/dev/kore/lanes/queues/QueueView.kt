@@ -17,15 +17,12 @@ class QueueView(
             is GitHubResult.Done -> result.value
             is GitHubResult.Refused -> return result
         }
-        val leaves = ordered + open.filterNot { it in ordered }
+        val openNumbers = open.map { it.number }
+        val leaves = ordered + openNumbers.filterNot { it in ordered }
         val missingLabels = mutableListOf<MissingLabel>()
-        for (number in open) {
-            val labels = when (val result = port.issue(number)) {
-                is GitHubResult.Done -> result.value.labels
-                is GitHubResult.Refused -> return result
-            }
-            val missing = missingOf(labels)
-            if (missing.isNotEmpty()) missingLabels += MissingLabel(number, missing)
+        for (leaf in open) {
+            val missing = missingOf(leaf.labels)
+            if (missing.isNotEmpty()) missingLabels += MissingLabel(leaf.number, missing)
         }
         return GitHubResult.Done(QueueAnswer(product, leaves, missingLabels))
     }
