@@ -5,6 +5,7 @@ import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.OpenLeaf
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.FakeAuthorizer
 import org.assertj.core.api.Assertions.assertThat
@@ -332,6 +333,39 @@ class QueueBoardTest {
         assertThat(nextSteps[3]).contains("leaf number").contains("must exist on GitHub")
             .contains("product label of this product")
         assertThat(nextSteps[4]).contains("blockers").contains("leaf 11")
+    }
+
+    @Test
+    fun `a caller without a credential cannot push out the kept round of a product with a credential`() {
+        val fake = FakeGitHubPort()
+        fake.hold(41, labels = listOf("product-alpha", "shape:impl", "rank:now"))
+        var openLeavesReads = 0
+        val github = object : GitHubPort by fake {
+            override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> {
+                openLeavesReads += 1
+                return fake.openLeaves(productSlug)
+            }
+        }
+        val authorizer = FakeAuthorizer()
+        authorizer.grant("token", "alpha-envoy/lead", setOf("read"))
+        val readController = QueuesController(
+            board = board,
+            queueView = QueueView(FakeQueueOrder(), github),
+            envoys = EnvoyOf(emptyMap()),
+            gate = BearerGate(authorizer),
+            flags = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" },
+        )
+
+        readController.readQueue(product = "alpha", authorization = "Bearer token")
+        assertThat(openLeavesReads).isEqualTo(1)
+
+        for (index in 1..QueueView.MAX_KEPT_ROUNDS + 5) {
+            val refused = readController.readQueue(product = "probe-$index", authorization = null)
+            assertThat(refused.statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
+        }
+
+        readController.readQueue(product = "alpha", authorization = "Bearer token")
+        assertThat(openLeavesReads).isEqualTo(1)
     }
 
     private fun controller(

@@ -20,16 +20,21 @@ class QueueView(
     private val port: GitHubPort,
     private val now: () -> Instant = Instant::now,
 ) {
-    private val rounds = mutableMapOf<String, Round>()
+    private val slots = object : LinkedHashMap<String, ProductSlot>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ProductSlot>?): Boolean =
+            size > MAX_KEPT_ROUNDS
+    }
 
-    @Synchronized
     fun read(product: String, orderedLeaves: List<Int>? = null): GitHubResult<QueueAnswer> {
         val ordered = orderedLeaves ?: queueOrder.orderedLeaves(product)
         val current = now()
-        val held = rounds[product]?.takeIf { Duration.between(it.readAt, current) < ROUND_LENGTH }
-        val round = held ?: when (val result = readRound(product, current)) {
-            is GitHubResult.Done -> result.value.also { rounds[product] = it }
-            is GitHubResult.Refused -> return result
+        val slot = slotOf(product)
+        val round = synchronized(slot) {
+            val held = slot.round?.takeIf { Duration.between(it.readAt, current) < ROUND_LENGTH }
+            held ?: when (val result = readRound(product, current)) {
+                is GitHubResult.Done -> result.value.also { slot.round = it }
+                is GitHubResult.Refused -> return result
+            }
         }
         val openNumbers = round.open.map { it.number }
         val leaves = ordered + openNumbers.filterNot { it in ordered }
@@ -58,12 +63,21 @@ class QueueView(
         return missing
     }
 
+    private fun slotOf(product: String): ProductSlot = synchronized(slots) {
+        slots.getOrPut(product) { ProductSlot() }
+    }
+
     private class Round(val open: List<OpenLeaf>, val missingLabels: List<MissingLabel>, val readAt: Instant)
 
-    private companion object {
-        const val SHAPE_PREFIX = "shape:"
-        const val RANK_PREFIX = "rank:"
-        val NO_RANK_KINDS = setOf("wayfinder:map", "spec", "tracking")
-        val ROUND_LENGTH: Duration = Duration.ofMinutes(5)
+    private class ProductSlot {
+        var round: Round? = null
+    }
+
+    companion object {
+        internal const val MAX_KEPT_ROUNDS = 32
+        private const val SHAPE_PREFIX = "shape:"
+        private const val RANK_PREFIX = "rank:"
+        private val NO_RANK_KINDS = setOf("wayfinder:map", "spec", "tracking")
+        private val ROUND_LENGTH: Duration = Duration.ofMinutes(5)
     }
 }

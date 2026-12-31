@@ -7,6 +7,10 @@ import dev.kore.lanes.github.IssueView
 import dev.kore.lanes.github.OpenLeaf
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -160,6 +164,40 @@ class QueueViewTest {
 
         assertThat(github.openLeavesReads).isEqualTo(2)
         assertThat(answer.leaves).containsExactly(31)
+    }
+
+    @Test
+    fun `answers a read of one product while a slow GitHub read of another product is still waiting`() {
+        val slow = "alpha-slow"
+        val quick = "alpha-quick"
+        val fake = FakeGitHubPort()
+        fake.hold(51, labels = listOf("product-$quick", "shape:impl", "rank:now"))
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val github = object : GitHubPort by fake {
+            override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> {
+                if (productSlug == slow) {
+                    entered.countDown()
+                    release.await(10, TimeUnit.SECONDS)
+                }
+                return fake.openLeaves(productSlug)
+            }
+        }
+        val view = QueueView(FakeQueueOrder(), github, now = SteppedClock(START)::now)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val slowRead = pool.submit(Callable { view.read(slow) })
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue()
+
+            val quickRead = pool.submit(Callable { view.read(quick) })
+            val answer = done(quickRead.get(5, TimeUnit.SECONDS))
+
+            assertThat(answer.leaves).containsExactly(51)
+            assertThat(slowRead.isDone).isFalse()
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
     }
 
     private fun holdingOneLeafOf(product: String): FakeGitHubPort {
