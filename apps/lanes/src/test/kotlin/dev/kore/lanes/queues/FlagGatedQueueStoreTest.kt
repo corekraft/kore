@@ -22,15 +22,20 @@ class FlagGatedQueueStoreTest {
     }
 
     @Test
-    fun `reads an order written with lanes-weights off after lanes-weights is turned on`() {
+    fun `does not read an order written with lanes-weights off after lanes-weights is turned on, and accepts a new order at version 0`() {
         var flagOn = false
         val store = FlagGatedQueueStore({ flagOn }, InMemoryQueueStore(), JdbcQueueStore(ClaimsDatabase.migratedJdbc()))
-        val entry = QueueEntry("alpha", listOf(11, 12), "envoy order", "key-written-off", 0)
+        val offEntry = QueueEntry("alpha", listOf(11, 12), "envoy order", "key-written-off", 0)
+        val newEntry = QueueEntry("alpha", listOf(13), "envoy order", "key-written-on-at-version-0", 0)
 
-        store.append(entry)
+        store.append(offEntry)
         flagOn = true
 
-        assertThat(store.entries()).containsExactly(entry)
+        assertThat(store.entries()).isEmpty()
+
+        store.append(newEntry)
+
+        assertThat(store.entries()).containsExactly(newEntry)
     }
 
     @Test
