@@ -6,6 +6,9 @@ import dev.kore.lanes.push.SubjectBuild
 import dev.kore.lanes.push.buildSubject
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -110,6 +113,36 @@ class LineFieldsReaderTest {
         assertThat(fields).isEqualTo(SourceFields())
         assertThat(rest.paths).isEmpty()
         assertThat(subject.subject.toJson()).doesNotContain("currentWork", "blockers", "pullRequests", "asks", "fieldsReadAt")
+    }
+
+    @Test
+    fun `a GitHub read does not hold the lock, so another caller returns while GitHub is blocked`() {
+        val readStarted = CountDownLatch(1)
+        val releaseRead = CountDownLatch(1)
+        val rest =
+            FakeLineRest { path ->
+                if (path == "issues/100/sub_issues?per_page=100&page=1") {
+                    readStarted.countDown()
+                    releaseRead.await(5, TimeUnit.SECONDS)
+                }
+                FakeLineRest.done("[]")
+            }
+        val reader = reader(rest)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val blocked = pool.submit<SourceFields> { reader.fieldsFor("lanes", listOf(request(100))) }
+            assertThat(readStarted.await(5, TimeUnit.SECONDS)).isTrue()
+            val second = pool.submit<SourceFields> { reader.fieldsFor("lanes", listOf(request(100))) }
+
+            val fields = second.get(5, TimeUnit.SECONDS)
+
+            assertThat(fields).isEqualTo(SourceFields())
+            assertThat(blocked.isDone).isFalse()
+        } finally {
+            releaseRead.countDown()
+            pool.shutdown()
+            if (!pool.awaitTermination(5, TimeUnit.SECONDS)) pool.shutdownNow()
+        }
     }
 
     @Test
