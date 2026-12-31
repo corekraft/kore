@@ -37,39 +37,6 @@ capabilities:
       environments: { local: "idea 0051 outcome, live run on #1210" },
     },
     {
-      id: local-nightly-clean-up-proof,
-      title: "The nightly proof of a clean local up",
-      status: decided,
-      flag: none,
-      flag-reason: "The nightly proof names no flag",
-      products: [local-environment],
-      items: [356, 363],
-      decided-by: [93],
-      environments: {},
-    },
-    {
-      id: local-loopback-host-ports,
-      title: "The ports of the local cluster answer only on the developer’s own machine",
-      status: decided,
-      flag: none,
-      flag-reason: "The loopback host addresses name no flag",
-      products: [local-environment],
-      items: [],
-      decided-by: [131],
-      environments: {},
-    },
-    {
-      id: local-stop-and-down,
-      title: "A developer removes the local platform with kore local down and down --prune",
-      status: decided,
-      flag: none,
-      flag-reason: "The down command names no flag",
-      products: [local-environment],
-      items: [],
-      decided-by: [],
-      environments: {},
-    },
-    {
       id: local-image-tag-reuse,
       title: "A local run reuses the published image of an app whose source is unchanged",
       status: decided,
@@ -174,52 +141,11 @@ removed, so only the node port and the 443 mapping are this capability's.
 - **Environments:** local, on idea 0051's confirmed live run (#1210), the
   activation of `platform-dns` that this mapping rides.
 
-## local-nightly-clean-up-proof
-
-`nightly.yml` runs `tools/kore/scripts/nightly.sh` once a night on a hosted
-Linux runner. The script creates a scratch overlay, purges any old profile,
-runs `kore local up` and checks that a second `local up` converges, then runs
-the `test:live:*` suites that `tools/kore/package.json` names, skipping the
-measurement-only suites and running the destructive suites last, and purges
-last, under bounded stage timeouts.
-
-- **Decided by** [The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)
-  (proposed).
-- **Flag:** none. No flag is named for it.
-- **Products:** Local environment.
-- **Items:** [The nightly runs on the free hosted Linux runner](https://github.com/corekraft/kore/issues/356) and [The nightly brings up a scratch environment with an ephemeral age key and generated secrets](https://github.com/corekraft/kore/issues/363), which the ADR names.
-- **Environments:** none activated; it has no flag.
-
-## local-loopback-host-ports
-
-Each `k3d.ports` entry carries a `hostAddress` in 127.0.0.0/8, and the drift
-check compares it.
-
-- **Decided by** [k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)
-  (proposed).
-- **Flag:** none. No flag is named for it.
-- **Products:** Local environment.
-- **Items:** none linked.
-- **Environments:** none activated; it has no flag.
-
-## local-stop-and-down
-
-`kore local down` and `down --prune` are built commands.
-[The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md) names `down` as composing the same domains as
-`local up`, and [k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)
-names `down --prune` for recreating a cluster.
-
-- **Decided by** no accepted ADR.
-- **Flag:** none. No flag is named for them.
-- **Products:** Local environment.
-- **Items:** none linked.
-- **Environments:** none activated; they have no flag.
-
 ## local-image-tag-reuse
 
 When the source of an app is unchanged, a local run reuses the published image
-instead of building it again. Its owner and code are open
-([charter](CHARTER.md), Open questions).
+instead of building it again. Its owner is open; its code is Images', named in
+the charter's Open questions ([charter](CHARTER.md), Open questions).
 
 - **Decided by** [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
   (accepted).
@@ -231,8 +157,8 @@ instead of building it again. Its owner and code are open
 ## local-registry-tag-pruning
 
 `kore local up` deletes old per-run image tags from the local registry, under
-the host lease. Its owner and code are open
-([charter](CHARTER.md), Open questions).
+the host lease. Its owner is open; its code is Images', named in the charter's
+Open questions ([charter](CHARTER.md), Open questions).
 
 - **Decided by** [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
   (accepted).

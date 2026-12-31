@@ -65,15 +65,16 @@ spawn` refuses a writer while it is held
   port, which reaches the Gateway's node port; the mapping rides `platform-dns`
   ([The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)).
 
-The five items below are capabilities in [CAPABILITIES.md](CAPABILITIES.md). Two
-have proposed ADRs only: the nightly proof of a clean local up, proposed in
+Three items below have no entry in [CAPABILITIES.md](CAPABILITIES.md). Two of
+them have proposed ADRs only: the nightly proof of a clean local up, proposed in
 [The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md),
 and the loopback address for each host port, proposed in
 [k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md).
 The `down` command has no accepted ADR.
 [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
-decides the image tag reuse and registry tag pruning. Only their owner and
-code are open (see Open questions).
+decides the image tag reuse and registry tag pruning, which are capabilities in
+[CAPABILITIES.md](CAPABILITIES.md). Their owner is open; their code is Images'
+(see Open questions).
 
 ## What it does not offer
 
