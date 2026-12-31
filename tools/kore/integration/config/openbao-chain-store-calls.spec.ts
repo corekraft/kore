@@ -62,10 +62,15 @@ const bootstrapAccountKey = `${openbaoNamespace}/openbao-bootstrap`;
 interface ReasonCheck {
   says: string[];
   doesNotSay?: string[];
+  note?: string;
 }
 const reasonsOfStep: Record<string, ReasonCheck> = {
   "apply-with-wrong-cluster-name": {
-    says: ['"kore-local"', '"kore-nonprod"'],
+    says: [
+      "applies only to the cluster that expected_cluster_name names",
+      'other than "kore-nonprod"',
+    ],
+    note: "The reported name is ephemeral, so the text names no cluster. The open-then-apply step (step 5) applies with kore-local on the same store and passes.",
   },
   "prepare-then-close": {
     says: ["cannot read"],
@@ -81,10 +86,11 @@ const reasonsOfStep: Record<string, ReasonCheck> = {
 
 function expectReason(stepName: string, message: string): void {
   const reasons = reasonsOfStep[stepName];
+  const note = reasons?.note ? ` ${reasons.note}` : "";
   for (const text of reasons?.says ?? []) {
     expect(
       message,
-      `The message of the step ${stepName} does not contain ${JSON.stringify(text)}. The message: ${message}`,
+      `The message of the step ${stepName} does not contain ${JSON.stringify(text)}. The message: ${message}.${note}`,
     ).toContain(text);
   }
   for (const text of reasons?.doesNotSay ?? []) {

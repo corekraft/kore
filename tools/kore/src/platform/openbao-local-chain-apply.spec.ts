@@ -108,7 +108,7 @@ describe("applyStack: a refusal by the stack's guard", () => {
     });
     vi.mocked(applyVaultStack).mockRejectedValueOnce(
       new Error(
-        'tofu plan failed with exit code 1: This stack applies only to the cluster that expected_cluster_name names. The OpenBao at vault_address reports the cluster name "kore-local".',
+        'tofu plan failed with exit code 1: This stack applies only to the cluster that expected_cluster_name names. The OpenBao at vault_address reports a cluster name other than "kore-nonprod", or no name at all.',
       ),
     );
 
