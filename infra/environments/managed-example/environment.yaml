@@ -157,7 +157,9 @@
       "agent-sandbox-runtime-classes": false,
       "image-digest-check": false,
       "agent-substrate": false,
-      "agent-runtime-owner-client": false
+      "agent-runtime-owner-client": false,
+      "agent-runtime-service-client": false,
+      "credential-provider-service-client": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

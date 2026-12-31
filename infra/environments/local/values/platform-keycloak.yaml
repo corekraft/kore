@@ -30,3 +30,10 @@ lanesServiceClient:
   clientId: spiffe://cluster.local/ns/lanes--local/sa/lanes
   issuer: https://kubernetes.default.svc.cluster.local
   suborg: factory
+agentRuntimeServiceClient:
+  clientId: spiffe://cluster.local/ns/agent-runtime--nonprod/sa/agent-runtime
+  issuer: https://kubernetes.default.svc.cluster.local
+  suborg: acme
+credentialProviderServiceClient:
+  clientId: spiffe://cluster.local/ns/kore-credential-provider/sa/credential-provider
+  issuer: https://kubernetes.default.svc.cluster.local

@@ -939,6 +939,22 @@
         "kind": "feature",
         "applies": ["local", "nonprod"]
       },
+      {
+        "name": "agent-runtime-service-client",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "owner": "identity-lead",
+        "default": false,
+        "criterion": "a live run on kore-nonprod signs in with the projected ServiceAccount token of agent-runtime and gets a token with audience grants and the claim kore_suborg"
+      },
+      {
+        "name": "credential-provider-service-client",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "owner": "identity-lead",
+        "default": false,
+        "criterion": "a live run on kore-nonprod signs in with the projected ServiceAccount token of credential-provider and gets a token with audience grants and no claim kore_suborg"
+      },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },

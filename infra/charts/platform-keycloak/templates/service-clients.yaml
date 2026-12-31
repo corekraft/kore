@@ -1,0 +1,203 @@
+{{- $features := .Values.features | default dict }}
+{{- $agentBlock := or (index $features "agent-runtime-service-client") .Values.agentRuntimeServiceClient.disabled }}
+{{- $providerBlock := or (index $features "credential-provider-service-client") .Values.credentialProviderServiceClient.disabled }}
+{{- $alias := "kubernetes-serviceaccounts" }}
+{{- $agentIssuer := .Values.agentRuntimeServiceClient.issuer | default .Values.lanesServiceClient.issuer }}
+{{- $providerIssuer := .Values.credentialProviderServiceClient.issuer | default .Values.lanesServiceClient.issuer }}
+{{- if $agentBlock }}
+{{- $clientId := .Values.agentRuntimeServiceClient.clientId | default "" }}
+{{- if not (regexMatch "^spiffe://[^/]+/ns/[^/]+/sa/[^/]+$" $clientId) }}
+{{- fail "The agent-runtime service client has no SPIFFE client id. Set agentRuntimeServiceClient.clientId to spiffe://cluster.local/ns/<namespace>/sa/<serviceaccount> in the environment's infra/environments/<env>/values/platform-keycloak.yaml, as the local overlay does." }}
+{{- end }}
+{{- if not .Values.agentRuntimeServiceClient.suborg }}
+{{- fail "The agent-runtime service client has no suborg. Set agentRuntimeServiceClient.suborg to the home suborg of the client, as the local overlay does." }}
+{{- end }}
+{{- if not $agentIssuer }}
+{{- fail "The agent-runtime service client has no issuer. Set agentRuntimeServiceClient.issuer to the issuer of the cluster's ServiceAccount tokens. In the local environment, that is https://kubernetes.default.svc.cluster.local." }}
+{{- end }}
+{{- $parts := splitList "/" $clientId }}
+{{- $subject := printf "system:serviceaccount:%s:%s" (index $parts 4) (index $parts 6) }}
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: Client
+metadata:
+  name: agent-runtime-service
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientId: {{ $clientId | quote }}
+    name: Agent runtime service
+    enabled: {{ not .Values.agentRuntimeServiceClient.disabled }}
+    accessType: CONFIDENTIAL
+    clientAuthenticatorType: federated-jwt
+    standardFlowEnabled: false
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    oauth2DeviceAuthorizationGrantEnabled: false
+    standardTokenExchangeEnabled: false
+    fullScopeAllowed: false
+    accessTokenLifespan: "300"
+    extraConfig:
+      jwt.credential.issuer: {{ $alias | quote }}
+      jwt.credential.sub: {{ $subject | quote }}
+---
+apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
+kind: AudienceProtocolMapper
+metadata:
+  name: agent-runtime-service-audience
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: agent-runtime-service
+    name: agent-runtime-service audience
+    includedCustomAudience: grants
+    addToAccessToken: true
+    addToIdToken: false
+---
+apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
+kind: HardcodedClaimProtocolMapper
+metadata:
+  name: agent-runtime-service-suborg
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: agent-runtime-service
+    name: agent-runtime-service suborg
+    claimName: kore_suborg
+    claimValue: {{ .Values.agentRuntimeServiceClient.suborg | quote }}
+    claimValueType: String
+    addToAccessToken: true
+    addToIdToken: false
+    addToUserinfo: false
+{{- end }}
+{{- if $providerBlock }}
+{{- $clientId := .Values.credentialProviderServiceClient.clientId | default "" }}
+{{- if not (regexMatch "^spiffe://[^/]+/ns/[^/]+/sa/[^/]+$" $clientId) }}
+{{- fail "The credential-provider service client has no SPIFFE client id. Set credentialProviderServiceClient.clientId to spiffe://cluster.local/ns/<namespace>/sa/<serviceaccount> in the environment's infra/environments/<env>/values/platform-keycloak.yaml, as the local overlay does." }}
+{{- end }}
+{{- if not $providerIssuer }}
+{{- fail "The credential-provider service client has no issuer. Set credentialProviderServiceClient.issuer to the issuer of the cluster's ServiceAccount tokens. In the local environment, that is https://kubernetes.default.svc.cluster.local." }}
+{{- end }}
+{{- $parts := splitList "/" $clientId }}
+{{- $subject := printf "system:serviceaccount:%s:%s" (index $parts 4) (index $parts 6) }}
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: Client
+metadata:
+  name: credential-provider-service
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientId: {{ $clientId | quote }}
+    name: Credential provider service
+    enabled: {{ not .Values.credentialProviderServiceClient.disabled }}
+    accessType: CONFIDENTIAL
+    clientAuthenticatorType: federated-jwt
+    standardFlowEnabled: false
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    oauth2DeviceAuthorizationGrantEnabled: false
+    standardTokenExchangeEnabled: false
+    fullScopeAllowed: false
+    accessTokenLifespan: "300"
+    extraConfig:
+      jwt.credential.issuer: {{ $alias | quote }}
+      jwt.credential.sub: {{ $subject | quote }}
+---
+apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
+kind: AudienceProtocolMapper
+metadata:
+  name: credential-provider-service-audience
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: credential-provider-service
+    name: credential-provider-service audience
+    includedCustomAudience: grants
+    addToAccessToken: true
+    addToIdToken: false
+{{- end }}
+{{- if or $agentBlock $providerBlock }}
+{{- $testClientNeedsProvider := false }}
+{{- if .Values.agentClients.enabled }}
+{{- range .Values.agentClients.clients }}
+{{- if eq .credential "federated-jwt" }}
+{{- $testClientNeedsProvider = true }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $testProviderOn := and $testClientNeedsProvider (index $features "lanes-token-scopes") }}
+{{- $lanesProvider := or (index $features "lanes-service-client") .Values.lanesServiceClient.disabled $testProviderOn }}
+{{- if not $lanesProvider }}
+{{- if and $agentBlock $providerBlock (ne $agentIssuer $providerIssuer) }}
+{{- fail (printf "The agent-runtime service client and the credential-provider service client name different issuers (%q and %q). Set agentRuntimeServiceClient.issuer and credentialProviderServiceClient.issuer to the same issuer of the cluster's ServiceAccount tokens." $agentIssuer $providerIssuer) }}
+{{- end }}
+{{- $providerName := "agent-runtime-service-kubernetes" }}
+{{- if and $providerBlock (not $agentBlock) }}
+{{- $providerName = "credential-provider-service-kubernetes" }}
+{{- end }}
+{{- $realmIssuer := $agentIssuer }}
+{{- if not $agentBlock }}
+{{- $realmIssuer = $providerIssuer }}
+{{- end }}
+---
+apiVersion: identityprovider.keycloak.m.crossplane.io/v1alpha1
+kind: KubernetesIdentityProvider
+metadata:
+  name: {{ $providerName }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realm: platform
+    alias: {{ $alias | quote }}
+    providerId: kubernetes
+    displayName: Kubernetes service accounts
+    issuer: {{ $realmIssuer | quote }}
+    enabled: true
+{{- end }}
+{{- end }}

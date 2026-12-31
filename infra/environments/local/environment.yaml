@@ -270,6 +270,8 @@
       "agent-runtime-sandbox-reports": false,
       "lanes-token-scopes": false,
       "lanes-service-client": false,
+      "agent-runtime-service-client": false,
+      "credential-provider-service-client": false,
       "proof-run-gate": true,
       "verdict-carry": true,
       "judge-close-tickets": false,

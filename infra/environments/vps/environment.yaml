@@ -189,6 +189,8 @@
       "image-digest-check": false,
       "agent-substrate": false,
       "agent-runtime-owner-client": false,
+      "agent-runtime-service-client": false,
+      "credential-provider-service-client": false,
       "judge-host": false,
       "host-update-shadow": true,
       "local-up-skip-without-identity": false,
