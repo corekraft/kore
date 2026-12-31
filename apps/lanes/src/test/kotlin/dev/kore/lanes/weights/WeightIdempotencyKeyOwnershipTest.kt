@@ -24,6 +24,7 @@ class WeightIdempotencyKeyOwnershipTest {
             SetWeightOutcome.Written,
             SetWeightOutcome.Repeated,
         )
+        assertThat(entries).hasSize(2)
     }
 
     @Test
@@ -38,6 +39,7 @@ class WeightIdempotencyKeyOwnershipTest {
             SetWeightOutcome.Written,
             SetWeightOutcome.KeyReused,
         )
+        assertThat(entries).hasSize(1)
     }
 
     private fun boardOver(entries: CopyOnWriteArrayList<WeightEntry>): WeightBoard {
