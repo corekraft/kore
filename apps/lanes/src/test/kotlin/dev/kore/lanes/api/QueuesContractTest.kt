@@ -257,6 +257,14 @@ class QueuesContractTest {
     }
 
     @Test
+    fun `names the keepalive comment and says the client ignores it and it has no id`() {
+        val description = dig("paths", "/events/stream", "get", "responses", "200", "description").toString()
+        assertThat(description)
+            .contains("keepalive")
+            .contains("A client ignores the comment and the comment has no id.")
+    }
+
+    @Test
     fun `resumes the stream after the Last-Event-ID header`() {
         val parameters = operation("get", "/events/stream")["parameters"].asList().map { it.asMap() }
         val header = parameters.single { it["name"] == "Last-Event-ID" }

@@ -146,6 +146,15 @@ class WeightsRouteTest {
     }
 
     @Test
+    fun `answers 400 and writes no audit entry when the body of a weight change has no reason`() {
+        val response = put("/weights/audit-no-reason", setWeightToken, """{"weight":3,"version":0}""")
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"", "reason")
+        assertThat(audits.entries().filter { it.subject == "weight/audit-no-reason" }).isEmpty()
+    }
+
+    @Test
     fun `answers 400 and writes no audit entry for a reason with a joined token`() {
         val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
         val response = put("/weights/audit-gamma", setWeightToken, """{"weight":3,"reason":"$token","version":0}""")

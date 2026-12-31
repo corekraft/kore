@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { createHash } from "node:crypto";
 import {
   runBackup,
   runWeeklyRestoreDrill,
@@ -85,6 +86,12 @@ export function backupDeps(objects: Map<string, string>, plaintext: string) {
     }),
     encrypt: async (recipients: readonly string[], text: string) =>
       `AGE ${recipients.join(" ")}\n${text}`,
+    sign: async (manifest: string) => ({
+      keyName: "backup-dump",
+      keyVersion: 1,
+      manifestSha256: createHash("sha256").update(manifest).digest("hex"),
+      signature: "c2ln",
+    }),
     store: {
       put: async (key: string, body: Buffer<ArrayBuffer>) => {
         objects.set(key, body.toString("utf8"));
