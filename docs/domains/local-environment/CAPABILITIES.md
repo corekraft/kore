@@ -36,26 +36,6 @@ capabilities:
       decided-by: [85],
       environments: { local: "idea 0051 outcome, live run on #1210" },
     },
-    {
-      id: local-image-tag-reuse,
-      title: "A local run reuses the published image of an app whose source is unchanged",
-      status: decided,
-      flag: local-image-reuse,
-      products: [local-environment],
-      items: [],
-      decided-by: [94],
-      environments: { local: "idea 0006 outcome, live run on #344" },
-    },
-    {
-      id: local-registry-tag-pruning,
-      title: "A local run deletes old image tags from the local registry",
-      status: decided,
-      flag: registry-tag-pruning,
-      products: [local-environment],
-      items: [],
-      decided-by: [94],
-      environments: {},
-    },
   ]
 ---
 
@@ -140,29 +120,3 @@ removed, so only the node port and the 443 mapping are this capability's.
 - **Items:** none open.
 - **Environments:** local, on idea 0051's confirmed live run (#1210), the
   activation of `platform-dns` that this mapping rides.
-
-## local-image-tag-reuse
-
-When the source of an app is unchanged, a local run reuses the published image
-instead of building it again. Its owner is open; its code is Images', named in
-the charter's Open questions ([charter](CHARTER.md), Open questions).
-
-- **Decided by** [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
-  (accepted).
-- **Flag:** `local-image-reuse`.
-- **Products:** Local environment.
-- **Items:** none linked.
-- **Environments:** local, on [Reuse the signed local image on a rerun of kore local up](../../ideas/0006-reuse-the-signed-local-image-on-a-rerun-of-kore-local-up.md)'s confirmed live run ([A rerun of kore local up rebuilds the reference image with a new digest and upgrades its release](https://github.com/corekraft/kore/issues/344)), the activation of local-image-reuse.
-
-## local-registry-tag-pruning
-
-`kore local up` deletes old per-run image tags from the local registry, under
-the host lease. Its owner is open; its code is Images', named in the charter's
-Open questions ([charter](CHARTER.md), Open questions).
-
-- **Decided by** [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
-  (accepted).
-- **Flag:** `registry-tag-pruning`.
-- **Products:** Local environment.
-- **Items:** none linked.
-- **Environments:** none activated.
