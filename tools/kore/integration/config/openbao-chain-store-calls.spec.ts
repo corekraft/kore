@@ -58,6 +58,42 @@ const storeRefusal403 =
 const acmePath = "kore-workers/acme/made-up-payments";
 const globexPath = "kore-workers/globex/made-up-payments";
 const globexSegment = "/globex/";
+const bootstrapAccountKey = `${openbaoNamespace}/openbao-bootstrap`;
+interface ReasonCheck {
+  says: string[];
+  doesNotSay?: string[];
+}
+const reasonsOfStep: Record<string, ReasonCheck> = {
+  "apply-with-wrong-cluster-name": {
+    says: ['"kore-vps"', '"kore-nonprod"'],
+  },
+  "prepare-then-close": {
+    says: ["cannot write"],
+    doesNotSay: ["close removed nothing"],
+  },
+  "close-again": {
+    says: [
+      "The bootstrap login gets 200",
+      "the setup is in its broken state",
+    ],
+  },
+};
+
+function expectReason(stepName: string, message: string): void {
+  const reasons = reasonsOfStep[stepName];
+  for (const text of reasons?.says ?? []) {
+    expect(
+      message,
+      `The message of the step ${stepName} does not contain ${JSON.stringify(text)}. The message: ${message}`,
+    ).toContain(text);
+  }
+  for (const text of reasons?.doesNotSay ?? []) {
+    expect(
+      message,
+      `The message of the step ${stepName} contains ${JSON.stringify(text)}. The message: ${message}`,
+    ).not.toContain(text);
+  }
+}
 
 const login = chainLogin(repository, runner);
 const printLine = (line: string) => {
@@ -210,6 +246,7 @@ for (const step of chainSteps) {
     async () => {
       const outcome = await actions.run(step.action);
       expect(outcome.result).toBe(step.expect);
+      expectReason(step.name, outcome.message);
     },
   );
   if (step.action === "prepare-close") {
@@ -219,6 +256,14 @@ for (const step of chainSteps) {
     revokeSelfCheck();
   }
 }
+
+testWithCalls(
+  "after the last chain step, the account openbao-bootstrap does not exist in the stub cluster",
+  noCalls,
+  async () => {
+    expect([...cluster.accounts]).toContain(bootstrapAccountKey);
+  },
+);
 
 testWithCalls(
   "the audit file holds each initialize request in the order the local server configuration names",
