@@ -1,6 +1,7 @@
 import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
 import { decryptBackup, DecryptRefusedError } from "./backup-restore.js";
-import { MANIFEST_SUFFIX } from "./export-manifest.js";
+import type { SigningKeyList } from "./backup-signature.js";
+import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 
 const BACKUP_SUFFIX = ".sql.age";
 
@@ -89,6 +90,7 @@ export interface CanaryCheckDeps {
   serverMajor: () => Promise<number>;
   decrypt: (armored: string) => Promise<string>;
   restore: (plaintext: string) => Promise<RestoredDatabase>;
+  signingKeys?: SigningKeyList;
 }
 
 function canaryPrefix(job: WeeklyDrillJob): string {
@@ -178,17 +180,34 @@ export async function checkNewestCanary(
   deps: CanaryCheckDeps,
 ): Promise<string> {
   const prefix = canaryPrefix(job);
-  const object = newestCanaryKey(await deps.list(prefix), prefix);
+  const keys = await deps.list(prefix);
+  const object = newestCanaryKey(keys, prefix);
   const manifestKey = `${object}${MANIFEST_SUFFIX}`;
-  const manifest = parseBackupManifest(
-    await deps.get(manifestKey),
-    manifestKey,
-  );
+  const manifestText = await deps.get(manifestKey);
+  const manifest = parseBackupManifest(manifestText, manifestKey);
   assertCanaryManifest(manifest, object, job);
   const ciphertext = await deps.get(object);
   const serverMajor = await deps.serverMajor();
+  const signatureKey = `${manifestKey}${SIGNATURE_SUFFIX}`;
+  const signed = {
+    key: manifestKey,
+    bytes: manifestText,
+    signature: keys.includes(signatureKey)
+      ? await deps.get(signatureKey)
+      : undefined,
+  };
   const plaintext = await refuseWhen(DecryptRefusedError, () =>
-    decryptBackup(manifest, serverMajor, ciphertext, deps.decrypt),
+    decryptBackup(
+      signed,
+      {
+        environment: job.environment,
+        database: job.database,
+        signingKeys: deps.signingKeys,
+      },
+      serverMajor,
+      ciphertext,
+      deps.decrypt,
+    ),
   );
   const restored = await refuseWhen(RestoreFailedError, () =>
     deps.restore(plaintext),
