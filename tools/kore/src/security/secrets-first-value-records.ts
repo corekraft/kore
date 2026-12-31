@@ -7,13 +7,13 @@ import {
 
 export interface DrillRecord {
   fact: FirstValueFact;
+  // The environment name, in the form of the platform config: nonprod, local.
   environment: string;
-  drill: string;
+  drillName: string;
   date: string;
   snapshotId: string;
   sealKeyId: string;
   passed?: boolean;
-  result?: string;
 }
 
 export interface DrillRecordsPort {
@@ -45,6 +45,10 @@ export interface RecordedFactsInputs {
 const maxRecordAgeMs = 30 * 24 * 60 * 60 * 1000;
 const snapshotIdShape = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z$/;
 
+function isText(value: string | undefined): boolean {
+  return typeof value === "string" && value !== "";
+}
+
 function isFresh(date: string, now: Date): boolean {
   const at = Date.parse(date);
   if (Number.isNaN(at)) {
@@ -54,11 +58,16 @@ function isFresh(date: string, now: Date): boolean {
   return age >= 0 && age <= maxRecordAgeMs;
 }
 
-function didPass(record: DrillRecord): boolean {
-  return (
-    record.passed === true &&
-    (record.result === undefined || record.result === "passed")
+function snapshotNotAfterRecord(snapshotId: string, date: string): boolean {
+  const at = Date.parse(
+    snapshotId.replace(/T(\d{2})-(\d{2})-(\d{2})Z$/, "T$1:$2:$3Z"),
   );
+  const recordedAt = Date.parse(date);
+  return !Number.isNaN(at) && !Number.isNaN(recordedAt) && at <= recordedAt;
+}
+
+function didPass(record: DrillRecord): boolean {
+  return record.passed === true;
 }
 
 function holdsFact(
@@ -70,15 +79,18 @@ function holdsFact(
 ): boolean {
   return (
     record.fact === fact &&
-    record.environment !== "" &&
+    isText(record.environment) &&
     record.environment === environment &&
-    record.drill !== "" &&
+    isText(record.drillName) &&
     currentKeyId !== undefined &&
     currentKeyId !== "" &&
+    isText(record.sealKeyId) &&
     record.sealKeyId === currentKeyId &&
+    isText(record.snapshotId) &&
     snapshotIdShape.test(record.snapshotId) &&
     didPass(record) &&
-    isFresh(record.date, now)
+    isFresh(record.date, now) &&
+    snapshotNotAfterRecord(record.snapshotId, record.date)
   );
 }
 
