@@ -1762,4 +1762,9 @@
       "home": "agent-runtime",
       "why": "Sets how the egress gateway routes the grant host of one sandbox.",
     },
+  "0482":
+    {
+      "home": "images",
+      "why": "Decides the temporary exception for the live runs of the pull request that pins glob, js-yaml and ws past the new scan advisories: the local portal image comes from a run branch and the proof has no agent-sandbox archive; the exception ends when that pull request merges.",
+    },
 }
