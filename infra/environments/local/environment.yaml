@@ -236,7 +236,7 @@
       "decision-charter-matcher": true,
       "decision-unreadable-verdict": false,
       "marker-known-authors": false,
-      "pr-from-result": false,
+      "pr-from-result": true,
       "pr-from-result-ticket-gate": false,
       "decision-brief-dedupe": true,
       "session-stuck-start-frees": false,

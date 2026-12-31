@@ -71,4 +71,16 @@ class GitHubRefusalsTest {
                 "The leaf has no issue on GitHub. End its claim, or have the envoy remove it from the queue, then call this route again.",
             )
     }
+
+    @Test
+    fun `tells the caller to set spring datasource url and restart when the claim database is absent`() {
+        val error = githubRefusalBody(GitHubResult.Refused("no-durable-store", "This Lanes install has no claim database"))
+
+        assertThat(error.code).isEqualTo("no-durable-store")
+        assertThat(error.next)
+            .isEqualTo(
+                "Set the setting spring.datasource.url to the claim database, restart the service, then call this route again.",
+            )
+        assertThat(error.next).doesNotContain("GitHub")
+    }
 }

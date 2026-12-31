@@ -15,7 +15,12 @@ class ClaimStoreOpenClaimCounter(
 ) : OpenClaimCounter {
     override fun openClaimsByProduct(): GitHubResult<Map<String, Int>> {
         if (!isOn(CLAIMS_FLAG, flags)) return GitHubResult.Done(emptyMap())
-        val store = storeProvider.getIfUnique() ?: return GitHubResult.Done(emptyMap())
+        val store =
+            storeProvider.getIfUnique()
+                ?: return GitHubResult.Refused(
+                    code = "no-durable-store",
+                    message = "This Lanes install has no claim database",
+                )
         val counts = mutableMapOf<String, Int>()
         for (claim in store.list(ClaimFilter(open = true)).filter { it.role == Role.WORKER }) {
             when (val product = productOf(claim.leaf)) {

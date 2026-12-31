@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { environments, readOverlay, type Overlay } from "../flag/index.js";
 import type { Command, CommandContext, CliDeps } from "../runtime/index.js";
 import { sessionCommands } from "../session/index.js";
 import { ticketTakeGate } from "./pr-from-result-ticket-gate.js";
@@ -7,9 +8,23 @@ import {
   gatedSpawnCommand,
 } from "./session-spawn-gate.js";
 
-vi.mock("./pr-from-result-ticket-gate.js", () => ({
+vi.mock("../flag/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flag/index.js")>()),
+  environments: vi.fn(),
+  readOverlay: vi.fn(),
+}));
+
+vi.mock("./pr-from-result-ticket-gate.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./pr-from-result-ticket-gate.js")>()),
   ticketTakeGate: vi.fn(),
 }));
+
+const overlayWith = (features: Record<string, boolean>): Overlay => ({
+  environment: "local",
+  path: "local",
+  text: "",
+  features,
+});
 
 const REFUSAL =
   "Ticket #9793 cannot be taken by `harness pr from-result`: the ticket has no `Safety pattern:` line. Add the line to the ticket on GitHub, then rerun.";
@@ -37,20 +52,23 @@ function contextOf(
 ): {
   context: CommandContext;
   run: ReturnType<typeof vi.fn>;
+  runnerRun: ReturnType<typeof vi.fn>;
   stderr: ReturnType<typeof vi.fn<(text: string) => void>>;
 } {
   const run = vi.fn(async () => 0);
+  const runnerRun = vi.fn();
   const stderr = vi.fn<(text: string) => void>();
   const deps = {
     stderr,
     stdout: vi.fn(),
-    runner: { run: vi.fn() },
+    runner: { run: runnerRun },
     fs: {},
     root: vi.fn(async () => "/repo"),
   } as unknown as CliDeps;
   return {
     context: { json, options, deps },
     run,
+    runnerRun,
     stderr,
   };
 }
@@ -61,6 +79,31 @@ beforeEach(() => {
 });
 
 describe("spawn with the ticket gate off or not for a ticket", () => {
+  it("runs the same spawn path as main when pr-from-result is on and the ticket gate is off", async () => {
+    vi.mocked(environments).mockResolvedValue(["local"]);
+    vi.mocked(readOverlay).mockResolvedValue(
+      overlayWith({
+        "pr-from-result": true,
+        "pr-from-result-ticket-gate": false,
+      }),
+    );
+    const actual = await vi.importActual<
+      typeof import("./pr-from-result-ticket-gate.js")
+    >("./pr-from-result-ticket-gate.js");
+    vi.mocked(ticketTakeGate).mockImplementation(actual.ticketTakeGate);
+    const { context, run, runnerRun } = contextOf({
+      role: "writer",
+      idea: "#9793",
+      name: "writer-ticket-9793",
+    });
+    const gated = gatedSpawnCommand(commandOf(run));
+
+    await expect(gated.run(context)).resolves.toBe(0);
+
+    expect(runnerRun).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledExactlyOnceWith(context);
+  });
+
   it("runs the old spawn path when the ticket gate refuses no ticket", async () => {
     const { context, run } = contextOf({
       role: "writer",
