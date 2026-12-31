@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Undercurrent lane record",
-  "description": "One redacted record that a lane posts to the ingest API of Undercurrent. Text fields hold at most 80 characters and hold no path and no token. A document is at most 16 KiB. Unknown fields are refused.",
+  "description": "One redacted record that a lane posts to the ingest API of Undercurrent. Text fields hold at most 80 characters and hold no path and no token. A lane record is at most 6144 bytes. Unknown fields are refused.",
   "x-maxFileBytes": 16384,
   "x-schemaFile": "schema/lane-record.schema.json",
   "type": "object",

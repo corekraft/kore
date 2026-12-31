@@ -29,6 +29,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
 internal const val LANE_FLAG = "undercurrent.cockpit-lanes"
+internal const val LANE_LIMITS_FLAG = "undercurrent.cockpit-lane-limits"
 internal const val LANE_PATH = "/api/cockpit/lanes"
 internal const val LANE_RATE_BUCKET = "cockpit-lane-post"
 const val LANE_JOB_WORKFLOW_REF =
@@ -66,14 +67,19 @@ class LaneRoute(
     private val appender: LaneAppender,
     private val rate: (String) -> RateDecision,
     private val textCheck: CockpitTextCheck = CockpitTextCheck({ emptySet() }),
+    private val limitsOn: () -> Boolean = { false },
 ) {
     fun admit(): RateDecision = rate(LANE_RATE_BUCKET)
 
     fun post(json: JsonNode): IngestResult {
-        val errors = LaneRecordCheck.check(json, textCheck.isOn())
-        if (errors.isNotEmpty()) return IngestResult.Invalid(errors)
-        val record = "lane ${json.get("name").stringValue()}"
-        return textCheck.redactionOf(record, json) ?: handOn(json)
+        val limits = limitsOn()
+        val errors = LaneRecordCheck.check(json, textCheck.isOn(), limits)
+        val name = if (errors.isEmpty()) json.get("name").stringValue() else ""
+        return when {
+            errors.isNotEmpty() -> IngestResult.Invalid(errors)
+            limits && name !in ALLOWED_LANE_NAMES -> IngestResult.Invalid(listOf("/name"))
+            else -> textCheck.redactionOf("lane $name", json) ?: handOn(json)
+        }
     }
 
     private fun handOn(json: JsonNode): IngestResult =
@@ -108,7 +114,9 @@ class CockpitLaneConfiguration {
             LaneRecordAppender(pool, states),
             RateLimit(pool)::admit,
             CockpitTextCheck(states::onNames),
-        )
+        ) {
+            LANE_LIMITS_FLAG in states.onNames()
+        }
     }
 }
 

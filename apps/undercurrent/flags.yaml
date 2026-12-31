@@ -98,6 +98,18 @@
       }
     },
     {
+      "name": "undercurrent.cockpit-lane-limits",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod refuses a sixth lane name and a lane record over 6144 bytes with 422, and accepts a record within the limits"],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "undercurrent.cockpit-factory",
       "default": false,
       "owner": "undercurrent-lead",

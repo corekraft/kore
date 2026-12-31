@@ -29,7 +29,7 @@ describe("the cockpit lane post workflow runs on dispatch only", () => {
     expect(inputs.match(/^ {6}[\w-]+:$/gm)).toEqual(["      record:"]);
     expect(inputs).toMatch(/^ {8}required: true$/m);
     expect(inputs).toMatch(/^ {8}type: string$/m);
-    expect(inputs).toMatch(/16 KiB/);
+    expect(inputs).toMatch(/6144 bytes/);
   });
 
   it("runs the job only on the main branch with the variable on", () => {

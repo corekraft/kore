@@ -95,6 +95,28 @@ private val LANE_BODY: String = File(LANE_BODY_PATH).readText()
 private fun laneText(edit: ObjectNode.() -> Unit = {}): String =
     (JsonMapper.builder().build().readTree(LANE_BODY) as ObjectNode).apply(edit).toString()
 
+private fun largeLaneText(): String = laneText {
+    val pulls = putArray("pulls")
+    repeat(10) { i ->
+        pulls.addObject().apply {
+            put("title", "x".repeat(80))
+            put("url", "https://github.com/corekraft/kore/pull/${8000 + i}")
+            put("checks", "passing")
+            put("waitingOn", "owner-main")
+        }
+    }
+    val bench = putArray("bench")
+    repeat(20) {
+        bench.addObject().apply {
+            put("row", "x".repeat(80))
+            put("writers", 1)
+            put("startMs", 1000)
+            put("memoryMb", 100)
+            put("outcome", "x".repeat(80))
+        }
+    }
+}
+
 private class LaneRecorder(private val answer: AppendResult = AppendResult.Appended) :
     LaneAppender {
     val posts = mutableListOf<LanePost>()
@@ -272,6 +294,85 @@ class LaneRouteTest :
                 result.response.status shouldBe 422
                 result.response.contentAsString shouldBe """{"pointers":["/now"]}"""
                 recorder.posts.isEmpty() shouldBe true
+            }
+
+            it(
+                "refuses a lane name that is not one of the five with 422 and stores nothing when the limits flag is on"
+            ) {
+                val recorder = LaneRecorder()
+
+                val result =
+                    laneMvc(
+                            LANES_ON,
+                            LaneRoute(recorder, RateGate(), limitsOn = { true }),
+                        )
+                        .postLane("Bearer ${laneToken()}", laneText { put("name", "sixth") })
+
+                result.response.status shouldBe 422
+                result.response.contentAsString shouldBe """{"pointers":["/name"]}"""
+                recorder.posts.isEmpty() shouldBe true
+            }
+
+            it("accepts a lane name that is not one of the five when the limits flag is off") {
+                val recorder = LaneRecorder()
+
+                val result =
+                    laneMvc(
+                            LANES_ON,
+                            LaneRoute(recorder, RateGate(), limitsOn = { false }),
+                        )
+                        .postLane("Bearer ${laneToken()}", laneText { put("name", "sixth") })
+
+                result.response.status shouldBe 202
+                recorder.posts.size shouldBe 1
+            }
+
+            it("accepts a post under each of the five lane names when the limits flag is on") {
+                for (name in
+                    listOf("undercurrent", "agent-runtime", "lanes", "identity", "secrets")) {
+                    val recorder = LaneRecorder()
+
+                    val result =
+                        laneMvc(
+                                LANES_ON,
+                                LaneRoute(recorder, RateGate(), limitsOn = { true }),
+                            )
+                            .postLane("Bearer ${laneToken()}", laneText { put("name", name) })
+
+                    result.response.status shouldBe 202
+                    recorder.posts.size shouldBe 1
+                }
+            }
+
+            it(
+                "refuses a record over 6144 bytes with the empty pointer and stores nothing when the limits flag is on"
+            ) {
+                val recorder = LaneRecorder()
+
+                val result =
+                    laneMvc(
+                            LANES_ON,
+                            LaneRoute(recorder, RateGate(), limitsOn = { true }),
+                        )
+                        .postLane("Bearer ${laneToken()}", largeLaneText())
+
+                result.response.status shouldBe 422
+                result.response.contentAsString shouldBe """{"pointers":[""]}"""
+                recorder.posts.isEmpty() shouldBe true
+            }
+
+            it("accepts a record over 6144 bytes and under 16 KiB when the limits flag is off") {
+                val recorder = LaneRecorder()
+
+                val result =
+                    laneMvc(
+                            LANES_ON,
+                            LaneRoute(recorder, RateGate(), limitsOn = { false }),
+                        )
+                        .postLane("Bearer ${laneToken()}", largeLaneText())
+
+                result.response.status shouldBe 202
+                recorder.posts.size shouldBe 1
             }
 
             it("answers 413 to a body over 16 KiB and stores nothing") {

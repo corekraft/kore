@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       record:
-        description: "The lane record, as JSON. At most 16 KiB. The layout is apps/undercurrent/schema/lane-record.schema.json."
+        description: "The lane record, as JSON. At most 6144 bytes. The layout is apps/undercurrent/schema/lane-record.schema.json."
         required: true
         type: string
 
