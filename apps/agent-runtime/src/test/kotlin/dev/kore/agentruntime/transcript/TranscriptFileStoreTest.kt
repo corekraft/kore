@@ -9,6 +9,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermission
+import java.security.MessageDigest
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -50,6 +51,9 @@ class TranscriptFileStoreTest {
     )
 
     private fun corrupted(path: Path): ByteArray = Files.readAllBytes(path).also { it[0] = (it[0] + 1).toByte() }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     @Test
     fun `confirms the archive once the file reads back the same size and hash`() {
@@ -304,11 +308,82 @@ class TranscriptFileStoreTest {
     }
 
     @Test
-    fun `a confirmed archive of an ended agent sandbox removes its transcript and confirmation`() {
+    fun `a confirmed archive of an ended agent sandbox keeps its transcript and confirmation`() {
         store().write(SANDBOX_ID, transcript)
 
         assertTrue(store().archive(record(state = SandboxState.ARCHIVING)) is ArchiveResult.Confirmed)
-        assertEquals(0L, Files.list(directory).use { it.count() })
+        assertTrue(Files.exists(directory.resolve(FILE_NAME)))
+        assertTrue(Files.exists(directory.resolve(CONFIRMATION_NAME)))
+    }
+
+    @Test
+    fun `a repeated archive of an ended agent sandbox confirms again`() {
+        val store = store()
+        store.write(SANDBOX_ID, transcript)
+        store.archive(record(state = SandboxState.ARCHIVING))
+
+        assertTrue(store.archive(record(state = SandboxState.ARCHIVING)) is ArchiveResult.Confirmed)
+    }
+
+    @Test
+    fun `a new store confirms an ended agent sandbox over the same directory`() {
+        store().write(SANDBOX_ID, transcript)
+        store().archive(record(state = SandboxState.ARCHIVING))
+
+        assertTrue(store().archive(record(state = SandboxState.ARCHIVING)) is ArchiveResult.Confirmed)
+    }
+
+    @Test
+    fun `the confirmation file holds the new size and digest, then the size and digest before the write`() {
+        val store = store()
+        val before = "one\n".toByteArray(Charsets.UTF_8)
+        val after = "one\ntwo\n".toByteArray(Charsets.UTF_8)
+        store.write(SANDBOX_ID, before)
+
+        store.write(SANDBOX_ID, after)
+
+        assertEquals(
+            listOf("${after.size} ${sha256Hex(after)}", "${before.size} ${sha256Hex(before)}"),
+            Files.readAllLines(directory.resolve(CONFIRMATION_NAME)),
+        )
+    }
+
+    @Test
+    fun `a restarted store confirms the file after a stop between the two renames`() {
+        store().write(SANDBOX_ID, transcript)
+        val restarted = store()
+        val blocker = Files.createDirectory(directory.resolve("$SANDBOX_ID.transcript.tmp"))
+        Files.createFile(blocker.resolve("held"))
+        assertThrows(IOException::class.java) { restarted.write(SANDBOX_ID, "next\n".toByteArray(Charsets.UTF_8)) }
+        Files.delete(blocker.resolve("held"))
+        Files.delete(blocker)
+
+        assertEquals(transcript.toList(), Files.readAllBytes(directory.resolve(FILE_NAME)).toList())
+        assertTrue(store().archive(record()) is ArchiveResult.Confirmed)
+    }
+
+    @Test
+    fun `a restarted store confirms the new file after a stop after the second rename`() {
+        store().write(SANDBOX_ID, transcript)
+        val failing = store { throw IOException("the process stopped") }
+
+        assertThrows(IOException::class.java) { failing.write(SANDBOX_ID, "next\n".toByteArray(Charsets.UTF_8)) }
+
+        assertTrue(store().archive(record()) is ArchiveResult.Confirmed)
+    }
+
+    @Test
+    fun `a restarted store writes its restart line into a file that filled the room it keeps`() {
+        val reserved = RESTART_NOTICE.toByteArray(Charsets.UTF_8).size +
+            "\n".toByteArray(Charsets.UTF_8).size +
+            TRUNCATION_NOTICE.toByteArray(Charsets.UTF_8).size
+        store().write(SANDBOX_ID, ByteArray(TRANSCRIPT_LIMIT_BYTES - reserved) { 'a'.code.toByte() })
+
+        store().write(SANDBOX_ID, "b\n".toByteArray(Charsets.UTF_8))
+
+        val text = Files.readString(directory.resolve(FILE_NAME))
+        assertTrue(text.contains(RESTART_NOTICE), "the restart line is missing")
+        assertTrue(text.endsWith(TRUNCATION_NOTICE), "the file does not end with the cut notice")
     }
 
     @Test
