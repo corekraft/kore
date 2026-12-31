@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Import
 @Timeout(value = ROUTE_TEST_LIMIT_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @Import(FakeAuthorizerSeam::class, DisconnectFlagOnSeam::class, CountingEventStoreSeam::class)
-class EventStreamResumeRouteTest {
+class EventStreamReconnectRouteTest {
     @LocalServerPort
     private var port: Int = 0
 
@@ -36,7 +36,7 @@ class EventStreamResumeRouteTest {
     }
 
     @Test
-    fun `resumes a caller whose lane filled with its last id, and it gets each missing event once, in order`() {
+    fun `resumes a caller that lost its connection, and it gets each missing event once, in order`() {
         val appended = mutableListOf<Long>()
         (1..RECEIVED_BEFORE_STALL).forEach { appended += store.append(routeEvent(RESUME_PRODUCT))!!.id }
         val received = mutableListOf<Long>()

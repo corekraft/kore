@@ -59,8 +59,8 @@ class EventStreamLongWriteLimitRouteTest {
     }
 
     private companion object {
-        const val LANE_PRODUCT = "long-limit-lane"
-        const val EMPTY_PRODUCT = "long-limit-empty"
+        const val LANE_PRODUCT = "admits-no-caller-within-slack-lane"
+        const val EMPTY_PRODUCT = "admits-no-caller-within-slack-empty"
         const val MAX_OPEN_STREAMS = 64
     }
 }
