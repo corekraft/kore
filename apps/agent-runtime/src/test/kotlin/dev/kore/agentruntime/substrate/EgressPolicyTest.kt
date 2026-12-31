@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 
 class EgressPolicyTest {
     private val grantHost = "recording-api.kore-credential-provider.svc"
-    private val grant = Grant("made-up-payments", grantHost, 80, "Authorization")
+    private val grant = Grant("recording-api", grantHost, 80, "Authorization")
 
     @Test
     fun `refuses a wildcard, a port, an address and a line that is no host name, and says what to write`() {
@@ -41,7 +41,7 @@ class EgressPolicyTest {
         for (host in refused) {
             val failed = assertThrows(
                 IllegalArgumentException::class.java,
-                { EgressPolicy(listOf("claude.ai"), mapOf("made-up-payments" to grant.copy(host = host))) },
+                { EgressPolicy(listOf("claude.ai"), mapOf("recording-api" to grant.copy(host = host))) },
                 host,
             )
 
@@ -72,13 +72,13 @@ class EgressPolicyTest {
 
     @Test
     fun `a sandbox with the grant gets one http rule for that host and port with the grant header`() {
-        val uri = "ate-secret://kore/acme/made-up-payments"
+        val uri = "ate-secret://kore/acme/recording-api"
 
         assertEquals(
             """{"metadata":{"atespace":"trial-space","name":"default"},"rules":[""" +
                 """{"tlsPassthrough":{"hostnames":["api.anthropic.com","claude.ai","platform.claude.com","downloads.claude.ai"],"ports":{"numbers":[443]}}},""" +
                 """{"http":{"hostnames":["$grantHost"],"ports":{"numbers":[80]},"effects":{"replaceHeaders":[{"header":"Authorization","prefix":"Bearer ","credentialUri":"$uri"}]}}}]}""",
-            EgressPolicy.listed().manifest("trial-space", "made-up-payments", uri),
+            EgressPolicy.listed().manifest("trial-space", "recording-api", uri),
         )
     }
 
@@ -94,7 +94,7 @@ class EgressPolicyTest {
     @Test
     fun `the grant list and the actor policy use the same host and port form`() {
         val text = checkNotNull(javaClass.getResource("/sandbox-grants.yaml")).readText()
-        val manifest = EgressPolicy.listed().manifest("trial-space", "made-up-payments")
+        val manifest = EgressPolicy.listed().manifest("trial-space", "recording-api")
 
         assertTrue("host: $grantHost" in text, text)
         assertTrue("port: 80" in text, text)
@@ -108,7 +108,7 @@ class EgressPolicyTest {
                 EgressPolicy.readGrants(
                     """
                     grants:
-                      made-up-payments:
+                      recording-api:
                         host: $grantHost
                         port: $port
                         header: Authorization
@@ -117,7 +117,7 @@ class EgressPolicyTest {
             }
 
             assertEquals(
-                "sandbox-grants.yaml gives grant made-up-payments no port. Write a TCP port from 1 to 65535 on the port line.",
+                "sandbox-grants.yaml gives grant recording-api no port. Write a TCP port from 1 to 65535 on the port line.",
                 failed.message,
             )
         }
@@ -126,7 +126,7 @@ class EgressPolicyTest {
     @Test
     fun `refuses a start with a grant that the list does not name, and says what to do`() {
         val failed = assertThrows(IllegalArgumentException::class.java) {
-            EgressPolicy(listOf("claude.ai"), mapOf("made-up-payments" to grant)).manifest("trial-space", "other")
+            EgressPolicy(listOf("claude.ai"), mapOf("recording-api" to grant)).manifest("trial-space", "other")
         }
 
         assertTrue("No grant named \"other\"" in failed.message.orEmpty(), failed.message)

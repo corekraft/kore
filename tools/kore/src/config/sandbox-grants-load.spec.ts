@@ -9,7 +9,7 @@ import { loadSandboxGrants } from "./sandbox-grants-load.js";
 
 const list = "/repo/apps/agent-runtime/src/main/resources/sandbox-grants.yaml";
 const valid = `grants:
-  made-up-payments:
+  recording-api:
     host: recording-api.kore-credential-provider.svc
     port: 80
     podPort: 8080
@@ -44,7 +44,7 @@ beforeEach(() => {
 test("gives the grant host, Service port, pod port, fixed address and header while agent-runtime-grants is on", async () => {
   expect(await load(true)).toEqual([
     {
-      name: "made-up-payments",
+      name: "recording-api",
       host: "recording-api.kore-credential-provider.svc",
       port: 80,
       podPort: 8080,
@@ -97,7 +97,7 @@ test.each([
   "recording-api.kore-credential-provider",
 ])("refuses the grant host %s, and names it", async (host) => {
   listHolds(
-    `grants:\n  made-up-payments:\n    host: ${host}\n    port: 80\n    header: Authorization\n`,
+    `grants:\n  recording-api:\n    host: ${host}\n    port: 80\n    header: Authorization\n`,
   );
 
   await expect(load(true)).rejects.toThrow(`holds the host "${host}"`);
@@ -107,7 +107,7 @@ test.each(["0", "65536", "80.5", "eighty", "true"])(
   "refuses the grant port %s, and names it",
   async (port) => {
     listHolds(
-      `grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: ${port}\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n`,
+      `grants:\n  recording-api:\n    host: receiver.ns.svc\n    port: ${port}\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n`,
     );
 
     await expect(load(true)).rejects.toThrow(`holds the port "${port}"`);
@@ -118,22 +118,22 @@ test.each(["0", "65536", "80.5", "eighty", "true"])(
   "refuses the pod port %s, and names it",
   async (podPort) => {
     listHolds(
-      `grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    podPort: ${podPort}\n    address: 10.96.0.60\n    header: Authorization\n`,
+      `grants:\n  recording-api:\n    host: receiver.ns.svc\n    port: 80\n    podPort: ${podPort}\n    address: 10.96.0.60\n    header: Authorization\n`,
     );
 
     await expect(load(true)).rejects.toThrow(
-      `holds the pod port "${podPort}" in grant made-up-payments`,
+      `holds the pod port "${podPort}" in grant recording-api`,
     );
   },
 );
 
 test("refuses a grant with no pod port, and names the grant", async () => {
   listHolds(
-    "grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    address: 10.96.0.60\n    header: Authorization\n",
+    "grants:\n  recording-api:\n    host: receiver.ns.svc\n    port: 80\n    address: 10.96.0.60\n    header: Authorization\n",
   );
 
   await expect(load(true)).rejects.toThrow(
-    'holds the pod port "undefined" in grant made-up-payments',
+    'holds the pod port "undefined" in grant recording-api',
   );
 });
 
@@ -145,11 +145,11 @@ test.each([
   "ten.ninety.six.sixty",
 ])("refuses the address %s, and names it", async (address) => {
   listHolds(
-    `grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    address: ${address}\n    header: Authorization\n`,
+    `grants:\n  recording-api:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    address: ${address}\n    header: Authorization\n`,
   );
 
   await expect(load(true)).rejects.toThrow(
-    `holds the address "${address}" in grant made-up-payments`,
+    `holds the address "${address}" in grant recording-api`,
   );
 });
 
@@ -157,18 +157,18 @@ test.each(["127.0.0.1", "127.0.53.7", "169.254.169.254", "169.254.0.1"])(
   "refuses the loopback or link-local address %s of a grant, and names it",
   async (address) => {
     listHolds(
-      `grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    address: ${address}\n    header: Authorization\n`,
+      `grants:\n  recording-api:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    address: ${address}\n    header: Authorization\n`,
     );
 
     await expect(load(true)).rejects.toThrow(
-      `holds the address "${address}" in grant made-up-payments, which is a loopback or link-local address`,
+      `holds the address "${address}" in grant recording-api, which is a loopback or link-local address`,
     );
   },
 );
 
 test("refuses a wildcard host of a grant, and names it", async () => {
   listHolds(
-    "grants:\n  made-up-payments:\n    host: '*.kore-credential-provider.svc'\n    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n",
+    "grants:\n  recording-api:\n    host: '*.kore-credential-provider.svc'\n    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n",
   );
 
   await expect(load(true)).rejects.toThrow(
@@ -178,20 +178,20 @@ test("refuses a wildcard host of a grant, and names it", async () => {
 
 test("refuses a grant with no address, and names the grant", async () => {
   listHolds(
-    "grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    header: Authorization\n",
+    "grants:\n  recording-api:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    header: Authorization\n",
   );
 
   await expect(load(true)).rejects.toThrow(
-    'holds the address "undefined" in grant made-up-payments',
+    'holds the address "undefined" in grant recording-api',
   );
 });
 
 test("refuses a grant with no header, and names the grant", async () => {
   listHolds(
-    "grants:\n  made-up-payments:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n",
+    "grants:\n  recording-api:\n    host: receiver.ns.svc\n    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n",
   );
 
   await expect(load(true)).rejects.toThrow(
-    'holds the header "undefined" in grant made-up-payments',
+    'holds the header "undefined" in grant recording-api',
   );
 });
