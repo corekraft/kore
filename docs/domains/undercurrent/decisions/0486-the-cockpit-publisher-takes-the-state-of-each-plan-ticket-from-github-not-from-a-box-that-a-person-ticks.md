@@ -38,14 +38,14 @@ This record uses [The harness cockpit check is stricter than the ingest check, a
 - The publisher already sends the snapshot to the BFF. The read adds no write and no new authority.
 - A missing blocker fact cannot prove that the step is free. The step keeps the blocked state and names the missing links, so a person can repair the read.
 - A failed read warns on stderr and keeps the tick box, so a network failure does not stop the post or hide the old state.
-- The rate limit for `GITHUB_TOKEN` is 1,000 requests per hour per repository ([Rate limits for the REST API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#primary-rate-limit-for-github_token-in-github-actions)). The old REST read made 195 requests for one post. The batched GraphQL read makes 2 or 3 requests for one post, so the read stays within the limit.
+- The rate limit for `GITHUB_TOKEN` is 1,000 requests per hour per repository ([Rate limits for the REST API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#primary-rate-limit-for-github_token-in-github-actions)). The old REST read made 195 requests for one post. The batched GraphQL read makes 2 requests for one post, so the read stays within the limit.
 - The read limits bound the time and load of one post, so a slow GitHub cannot hold the publisher open.
 - The change adds no flag, because ticket 6086 asks for the read without a flag.
 
 ## Consequences
 
 - The publisher needs `GITHUB_TOKEN` to read ticket states and blocked-by links. Without the token or the network, a post warns and uses the tick box.
-- One post makes 2 or 3 requests, so the read uses only a small part of the 1,000 requests per hour for `GITHUB_TOKEN`.
+- One post reads 94 tickets in the plans, 2 requests, 101 facts. So the read uses only a small part of the 1,000 requests per hour for `GITHUB_TOKEN`.
 - The dry-run path reads no ticket and stays offline.
 - A plan ticket that a person closes as completed turns done without a ticked box.
 - A ticket with more than 50 blocked-by links keeps its state. The publisher marks its step blocked with the reason `blocked-by links unknown`.

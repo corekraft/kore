@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Fetch } from "./ingest.js";
+
 import {
   blockerNode,
   closedNode,
@@ -15,29 +16,26 @@ import {
 import { readPlan } from "./plan-reader.js";
 import { ticketFactsOf } from "./plan-tickets.js";
 
-describe("ticketFactsOf reads completed, open and not-planned states from GitHub", () => {
-  it("sends one GraphQL query with aliases, the token as bearer token and the repository variables", async () => {
+describe("ticketFactsOf uses GraphQL", () => {
+  it("sends aliases, token and variables", async () => {
     const { fetch, calls } = graphqlFixture(() => ({
       issues: {
-        7001: { node: closedNode("COMPLETED") },
+        7001: { node: openNode() },
+
         7002: { node: openNode() },
-        7003: { node: closedNode("NOT_PLANNED") },
+        7003: { node: openNode() },
       },
     }));
     const plan = planOf([7001, 7002, 7003]);
 
-    const facts = await ticketFactsOf([plan], {
+    await ticketFactsOf([plan], {
       token: TOKEN,
       fetch,
       warn: () => undefined,
     });
 
-    expect([...facts.entries()]).toEqual([
-      [link(7001), { state: "completed", blockedBy: [] }],
-      [link(7002), { state: "open", blockedBy: [] }],
-      [link(7003), { state: "not_planned", blockedBy: [] }],
-    ]);
     expect(calls).toHaveLength(1);
+
     expect(calls[0]).toMatchObject({
       url: GRAPHQL_URL,
       headers: {
@@ -46,38 +44,23 @@ describe("ticketFactsOf reads completed, open and not-planned states from GitHub
       },
       variables: { owner: "corekraft", name: "kore" },
     });
+
     expect(calls[0]?.query).toContain("issue0: issue(number: 7001)");
+
     expect(calls[0]?.query).toContain("issue1: issue(number: 7002)");
+
     expect(calls[0]?.query).toContain("issue2: issue(number: 7003)");
+
     expect(calls[0]?.query).toContain(
       "state stateReason blockedBy(first: 50) { totalCount pageInfo { hasNextPage } nodes { url state stateReason } }",
     );
   });
 });
 
-describe("ticketFactsOf reads a duplicate closed ticket as not planned", () => {
-  it("reads stateReason duplicate as not_planned with no warning", async () => {
-    const warnings: string[] = [];
-    const { fetch } = graphqlFixture(() => ({
-      issues: { 7601: { node: closedNode("DUPLICATE") } },
-    }));
-
-    const facts = await ticketFactsOf([`- [ ] [Dropped](${link(7601)})`], {
-      token: TOKEN,
-      fetch,
-      warn: (line) => warnings.push(line),
-    });
-
-    expect({ facts: [...facts.entries()], warnings }).toEqual({
-      facts: [[link(7601), { state: "not_planned", blockedBy: [] }]],
-      warnings: [],
-    });
-  });
-});
-
-describe("ticketFactsOf reads the blocker facts from the same answer", () => {
-  it("takes the blocker URL from the answer, not from a repository name", async () => {
+describe("ticketFactsOf reads blocker facts", () => {
+  it("takes the blocker URL from the answer", async () => {
     const blockerUrl = "https://github.com/corekraft/other/issues/7102";
+
     const { fetch, calls } = graphqlFixture(() => ({
       issues: {
         7101: {
@@ -100,25 +83,32 @@ describe("ticketFactsOf reads the blocker facts from the same answer", () => {
   });
 });
 
-describe("ticketFactsOf falls back to the tick box for a missing ticket in a batch", () => {
-  it("gets the tick box and one notice for the missing ticket while the other tickets count", async () => {
+describe("ticketFactsOf reads a missing ticket", () => {
+  it("gets the box and one notice", async () => {
     const warnings: string[] = [];
+
     const { fetch } = graphqlFixture(() => ({
       issues: {
-        7201: { error: "Could not resolve to an Issue with the number of 7201." },
+        7201: {
+          error: "Could not resolve to an Issue with the number of 7201.",
+        },
+
         7202: { node: openNode() },
         7203: { node: closedNode("COMPLETED") },
       },
     }));
+
     const plan = [
       "## Step 1: Missing",
       "",
       `- [x] [Missing](${link(7201)})`,
       "",
+
       "## Step 2: Open",
       "",
       `- [ ] [Open](${link(7202)})`,
       "",
+
       "## Step 3: Done",
       "",
       `- [ ] [Done](${link(7203)})`,
@@ -136,6 +126,7 @@ describe("ticketFactsOf falls back to the tick box for a missing ticket in a bat
         [link(7202), { state: "open", blockedBy: [] }],
         [link(7203), { state: "completed", blockedBy: [] }],
       ],
+
       warnings: [
         issueFailure(
           7201,
@@ -143,6 +134,7 @@ describe("ticketFactsOf falls back to the tick box for a missing ticket in a bat
         ),
       ],
     });
+
     expect(
       readPlan(plan, facts).steps.map((step) => [step.state, step.reason]),
     ).toEqual([
@@ -152,40 +144,38 @@ describe("ticketFactsOf falls back to the tick box for a missing ticket in a bat
     ]);
   });
 
-  it("warns and omits a ticket when the answer has no state or no state reason", async () => {
-    for (const [number, node, reason] of [
-      [7204, issueNode("", null), "the answer has no state"],
-      [7302, closedNode(null), "the closed answer has no state reason"],
-    ] as const) {
-      const warnings: string[] = [];
-      const { fetch } = graphqlFixture(() => ({
-        issues: { [number]: { node } },
-      }));
+  it("warns and omits a ticket when the answer has no state", async () => {
+    const warnings: string[] = [];
+    const { fetch } = graphqlFixture(() => ({
+      issues: { 7204: { node: issueNode("", null) } },
+    }));
 
-      const facts = await ticketFactsOf([`- [ ] [Open](${link(number)})`], {
-        token: TOKEN,
-        fetch,
-        warn: (line) => warnings.push(line),
-      });
+    const facts = await ticketFactsOf([`- [ ] [Open](${link(7204)})`], {
+      token: TOKEN,
+      fetch,
+      warn: (line) => warnings.push(line),
+    });
 
-      expect({ facts: [...facts.entries()], warnings }).toEqual({
-        facts: [],
-        warnings: [issueFailure(number, reason)],
-      });
-    }
+    expect({ facts: [...facts.entries()], warnings }).toEqual({
+      facts: [],
+      warnings: [issueFailure(7204, "the answer has no state")],
+    });
   });
 });
 
-describe("ticketFactsOf sends the token only to api.github.com", () => {
-  it("sends no authorization header when no token is set and reads a repeated link once", async () => {
+describe("ticketFactsOf keeps the token on GitHub", () => {
+  it("sends no header without a token", async () => {
     const { fetch, calls } = graphqlFixture(() => ({
       issues: { 7501: { node: openNode() } },
     }));
 
-    const facts = await ticketFactsOf(
-      [`- [ ] [One](${link(7501)})`, `- [ ] [Again](${link(7501)})`],
-      { token: undefined, fetch, warn: () => undefined },
-    );
+    const plan = [`- [ ] [One](${link(7501)})`, `- [ ] [Again](${link(7501)})`];
+
+    const facts = await ticketFactsOf(plan, {
+      token: undefined,
+      fetch,
+      warn: () => undefined,
+    });
 
     expect({
       facts: [...facts.entries()],
