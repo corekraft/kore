@@ -7,11 +7,11 @@ last-verified: 2026-12-31
 
 # ADR 0482: The live run of the portal image takes the image from a run branch and has no agent-sandbox archive
 
-Source: [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) and its live-run proof on kore-local
+Source: [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) and its live-run proof on kore-local
 
 ## Context
 
-The code change of pull request [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) changes five files. It moves the portal image to newer dependency versions. Main keeps the old portal image pinned. The live run must prove the new image on kore-local.
+The code change of pull request [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) changes five files. It moves the portal image to newer dependency versions. Main keeps the old portal image pinned. The live run must prove the new image on kore-local.
 
 `kore local up` has no path for a platform image. It builds and signs application images and records their digests in `.kore/state/environments/local/local-images.lock.json`. Platform image digests stay in committed chart values, such as `infra/environments/common/values/platform-backstage.yaml`. The live run therefore changes only that portal image line on a temporary run branch.
 
@@ -19,13 +19,13 @@ The run branch goes to origin because local Argo CD reads its revision from GitH
 
 The portal is a platform component on kore-local. No agent sandbox runs the portal, so the proof has no agent-sandbox archive.
 
-The record goes into pull request [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842). It covers each live run of this pull request until it merges. The proof comment of each live run names its head, its image and its tree. A record-only commit changes no file under `images/backstage`.
+The record goes into pull request [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842). It covers each live run of this pull request until it merges. The proof comment of each live run names its head, its image and its tree. A record-only commit changes no file under `images/backstage`.
 
 The record keeps the same safety pattern in the pull request body, the commit trailer and the declaration.
 
 ## Decision
 
-- **Only pull request [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842), until it merges.** During the live run, the run takes the locally built portal image from a run branch. `kore local up` has no path for a platform image. The run branch changes only the portal image line and uses the signed local digest. The branch never merges; delete it after the way back. `infra/catalog/images.lock.json` and the main branch stay unchanged.
+- **Only pull request [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842), until it merges.** During the live run, the run takes the locally built portal image from a run branch. `kore local up` has no path for a platform image. The run branch changes only the portal image line and uses the signed local digest. The branch never merges; delete it after the way back. `infra/catalog/images.lock.json` and the main branch stay unchanged.
 - **Exception.** This record is an exception, permitted by the owner of the platform on `2026-12-31`. Until that word exists, this record stays open and permits no run. The exception also covers the first live run on run commit `331a2eec1814d85d279233757a9b9e226b6796be` from 00:42Z to 01:03Z.
 - **Rules it departs from.** It departs from the invariant [A local build never alters the release lock](../CHARTER.md#invariants) in [Images: supply and trust](../CHARTER.md). The local signature and the local digest stay in the local cluster. It departs from the archive line of [Try it, then observe it](../../../principles/testing/try-it-then-observe-it.md#the-runtime-proof): the pull request links the archive of the agent sandbox.
 - **Checks stay on.** The image stays pinned by digest. The normal local signer signs it. Signature checks, image policy, Argo CD delivery and the feature flags stay as they are. The run never hand edits a workload and never switches off a check. If a check refuses the image, the run stops and goes back.
@@ -42,8 +42,8 @@ The record keeps the same safety pattern in the pull request body, the commit tr
 
 ## Consequences
 
-- The temporary run branch leaves one local registry manifest and its signature after cleanup. The host image stays until pull request [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) merges. The lasting repair can remove this residue.
-- Pull request [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) moves no portal digest into a running environment. No cluster runs the new portal image until a later change moves the digest in its environment.
+- The temporary run branch leaves one local registry manifest and its signature after cleanup. The host image stays until pull request [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) merges. The lasting repair can remove this residue.
+- Pull request [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) moves no portal digest into a running environment. No cluster runs the new portal image until a later change moves the digest in its environment.
 - The safety pattern is `no-behaviour-change`, with the live run as proof. A revert returns main to the old image. Each environment keeps the old digest until a later move.
-- The lasting repair ticket must land before another platform image live run needs a run branch. Until then, this record applies only to pull request [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842).
-- This record ends when pull request [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) merges. It covers no other change.
+- The lasting repair ticket must land before another platform image live run needs a run branch. Until then, this record applies only to pull request [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842).
+- This record ends when pull request [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) merges. It covers no other change.
