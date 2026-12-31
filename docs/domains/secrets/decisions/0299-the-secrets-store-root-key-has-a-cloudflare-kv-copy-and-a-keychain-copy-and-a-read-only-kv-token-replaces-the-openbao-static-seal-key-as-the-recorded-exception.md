@@ -20,7 +20,7 @@ Proposed on 2026-12-17, from [Decide the secrets store root key: a cloud copy in
 
 The owner decided it on 2026-12-17. The decision is [Decide the secrets store root key: a cloud copy in Cloudflare KV and a local copy in the owner's keychain](https://github.com/corekraft/kore/issues/5703).
 
-On 2026-12-29 the owner answered "Yes" to "the two secrets questions". Another session of the owner passed the answer on. The owner-main session recorded it as the acceptance of these four points, and wrote the four points back to the owner on the same day. The status is `accepted` from that date. The four points are:
+On 2026-12-29 the owner answered "Yes" to "the two secrets questions". The owner-main session recorded this answer and mapped it to the four points below. The owner did not name the four points. The status is `accepted` from that date. The four points are:
 
 - a read-only token in a root-only file on each server
 - own key and token for each environment
@@ -48,7 +48,7 @@ The Cloudflare account already exists. This record adds no new spend.
 
 ## Decision
 
-The [Status section above](#status) records the owner's acceptance of these four points. The list below sets out the points.
+The [Status section above](#status) records the four points that owner-main mapped to the answer of the owner. The list below sets out the points.
 
 - **Two copies of the root key.**
   - **The cloud copy** is one value in one Cloudflare KV namespace. The owner makes the namespace in the existing Cloudflare account. This copy is the off-box copy that the superseded record asks the owner to hold.
@@ -63,13 +63,17 @@ The [Status section above](#status) records the owner's acceptance of these four
   - The owner rotates and revokes the token once a year. The owner rotates by hand. The owner makes a new token, places it in the root-only file, and then revokes the old token. The owner does the same at once on a suspected exposure.
   - The token is the recorded exception, in place of the OpenBao static seal key.
 - **Own key and token for each environment.** kore-nonprod has its own root key. That key is never the root key of prod. Each environment also has its own KV namespace and its own read token. So the read token of kore-nonprod cannot read the root key of prod.
-- **Key copy in the memory of the store.** At boot, the host reads the root key from the KV namespace with the read token. It writes the key to a memory-only file, a file on a tmpfs. OpenBao reads the key from that file to unseal. After OpenBao unseals, the host deletes the file. Swap can carry the root key to disk, and no exception covers this.
+- **Key copy in the memory of the store.** At boot, the host reads the root key from the KV namespace with the read token. It writes the key to a memory-only file, a file on a tmpfs. OpenBao reads the key from that file to unseal. After OpenBao unseals, the host deletes the file.
+
+  No exception allows a root key in swap. The boot step must refuse to read the root key on a host of kore-nonprod or kore-prod whose swap is on and not encrypted. The refusal is part of the boot step and has its own test.
   - The gate forbids a real secret value. The team completes [Turn off or encrypt the swap of kore-epyc before a real secret value enters a store](https://github.com/corekraft/kore/issues/9731) first. Until the swap fix is in place, no root key, no read token and no boot step run on kore-epyc, for kore-nonprod and kore-prod. Tests on kore-local with a made-up key stay allowed.
 - **How a rebuilt host gets the key.** The owner places the read token in the root-only file on the rebuilt host. The host then reads the root key from the KV namespace at boot, as described above. If the host cannot read the KV copy, the owner hands the keychain copy to the host by hand, in the same memory-only way. No agent takes part in either path.
 - **Limit.** Whoever holds the read token can read the root key from KV. A compromise of the host reads the token, and so the root key. The exception protects against a stolen data volume or a stolen snapshot, as the seal key did. It gives no protection against a host compromise.
   - After the cut-over the key no longer sits on disk. A leaked key file on disk is then no longer a risk.
   - **Known limit: swap.** The memory that holds the root key can reach the disk of kore-epyc through swap. The swap fix is [Turn off or encrypt the swap of kore-epyc before a real secret value enters a store](https://github.com/corekraft/kore/issues/9731).
-- **Gate.** No real secret value goes into kore-nonprod or kore-prod. The swap fix, [Turn off or encrypt the swap of kore-epyc before a real secret value enters a store](https://github.com/corekraft/kore/issues/9731), must be in place first. Until the swap fix is in place, no root key, no read token and no boot step run on kore-epyc, for kore-nonprod and kore-prod. Tests on kore-local with a made-up key stay allowed.
+- **Gate.** No real secret value goes into kore-nonprod or kore-prod. The swap fix, [Turn off or encrypt the swap of kore-epyc before a real secret value enters a store](https://github.com/corekraft/kore/issues/9731), must be in place first.
+
+  No exception allows a root key in swap. The boot step must refuse to read the root key on a host of kore-nonprod or kore-prod whose swap is on and not encrypted. The refusal is part of the boot step and has its own test. Until the swap fix is in place, no root key, no read token and no boot step run on kore-epyc, for kore-nonprod and kore-prod. Tests on kore-local with a made-up key stay allowed.
 - **The exceptions in the list change only when the boot step is live.** Until the boot step is live, the list names both exceptions. That boot step is [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621). They are [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [`The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception`](0299-the-secrets-store-root-key-has-a-cloudflare-kv-copy-and-a-keychain-copy-and-a-read-only-kv-token-replaces-the-openbao-static-seal-key-as-the-recorded-exception.md). The static seal key record becomes superseded only then, and the read token takes the place of the seal key. The rule "secrets live only in the secrets store" gives the read token the place of the seal key, and no other exception changes.
 
 ## Consequences
@@ -88,7 +92,7 @@ The [Status section above](#status) records the owner's acceptance of these four
 
 ## Owner steps
 
-The owner does these steps by hand. The list reaches the owner after the owner accepts this record. No agent reads, moves or prints a key.
+The owner does these steps by hand. The list reaches the owner. No agent reads, moves or prints a key.
 
 1. Make the KV namespace in the existing Cloudflare account. Write the root key into it as one value.
 2. Make the read token. Limit it to read rights on that one KV namespace. Place it in the root-only file on the host, with mode 0400.
