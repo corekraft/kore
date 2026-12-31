@@ -3,3 +3,6 @@ tracing:
 disk:
   volumeFillPercent: 85
   nodeFilesystemCriticalPercent: 90
+failedJobNamespaces:
+  - kore-signin-test
+  - kore-backup

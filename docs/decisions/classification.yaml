@@ -1762,6 +1762,11 @@
       "home": "images",
       "why": "Decides the temporary exception for the live runs of the pull request that pins glob, js-yaml and ws past the new scan advisories: the local portal image comes from a run branch and the proof has no agent-sandbox archive; the exception ends when that pull request merges.",
     },
+  "0483":
+    {
+      "home": "identity",
+      "why": "Sets when the credential provider chart renders, and the pod token and trust settings it fixes, which the identity domain owns.",
+    },
   "0485":
     {
       "home": "platform-releases",
