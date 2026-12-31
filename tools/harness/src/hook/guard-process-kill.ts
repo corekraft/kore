@@ -71,11 +71,7 @@ function unnamedFinding(found: Run[]): Finding {
     : null;
 }
 
-function refusalOf(
-  found: Run[],
-  command: string,
-  table: ProcessTable,
-): Finding {
+function mainRefusal(found: Run[]): Finding {
   const byName = found.map(stopsByName).find((what) => what !== undefined);
   if (byName !== undefined) {
     return refusal(byName, match.OWN_PID);
@@ -86,33 +82,45 @@ function refusalOf(
       match.OWN_PID,
     );
   }
+  return unnamedFinding(found);
+}
+
+function targetRefusal(
+  found: Run[],
+  command: string,
+  table: ProcessTable,
+): Finding {
   if (!found.some(isSignal)) {
     return null;
   }
   const values: Values = boundValues(found);
   return (
-    killFinding(found, command, values, table) ??
-    serviceFinding(found, values) ??
-    unnamedFinding(found)
+    killFinding(found, command, values, table) ?? serviceFinding(found, values)
   );
 }
 
 export function processKill(
   command: string,
   table: ProcessTable = PROCFS,
-): { refusal: Finding; warning: Finding } {
+): { refusal: Finding; target: Finding; warning: Finding } {
   const found = runs(command);
   return {
-    refusal: refusalOf(found, command, table),
+    refusal: mainRefusal(found),
+    target: targetRefusal(found, command, table),
     warning: found.some(isSignal)
       ? unresolvedWarning(found, boundValues(found))
       : null,
   };
 }
 
-export function checkProcessKill(
+export function checkProcessKill(command: string): Finding {
+  return mainRefusal(runs(command));
+}
+
+export function checkProcessKillTarget(
   command: string,
   table: ProcessTable = PROCFS,
 ): Finding {
-  return processKill(command, table).refusal;
+  const found = runs(command);
+  return targetRefusal(found, command, table);
 }

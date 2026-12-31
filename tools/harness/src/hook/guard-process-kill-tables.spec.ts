@@ -141,6 +141,19 @@ describe("the text that holds names and runs no program", () => {
   });
 });
 
+describe("a unit that holds the sessions", () => {
+  it.each([
+    ["a .service unit", "systemd-logind.service"],
+    ["a .service unit with no suffix", "systemd-logind"],
+    ["a .scope unit", "session-3.scope"],
+    ["a .slice unit", "user-1000.slice"],
+    ["the user manager instance with .service", "user@1000.service"],
+    ["the user manager instance with no suffix", "user@1000"],
+  ])("matches %s: %s", (_form, unit) => {
+    expect(tables.SESSION_UNIT.test(unit)).toBe(true);
+  });
+});
+
 describe("the advice of a refusal", () => {
   it("tells the agent how to stop its own process without a search", () => {
     expect(tables.ADVICE).toContain("task id");

@@ -9,11 +9,19 @@ export type ReadProc = (path: string) => string | undefined;
 
 const MAX_DEPTH = 64;
 
+const missing = (error: unknown): boolean => {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "ENOENT" || code === "ESRCH";
+};
+
 const readProc: ReadProc = (path) => {
   try {
     return readFileSync(path, "utf8");
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (missing(error)) {
+      return undefined;
+    }
+    throw error;
   }
 };
 

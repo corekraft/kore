@@ -72,7 +72,7 @@ export async function evaluateBash(
   }
   found.push(domainLeak(command, ctx.platformDomain));
   const kill = processKill(command);
-  found.push(kill.refusal);
+  found.push(kill.refusal, kill.target);
   return weigh([
     ...found.map((finding) => applyMode(finding, ctx)),
     kill.warning,

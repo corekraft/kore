@@ -1,8 +1,14 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { procfsTable } from "./guard-process-table.js";
 
+vi.mock("node:fs", () => ({ readFileSync: vi.fn() }));
+
 const files = (entries: Record<string, string>) =>
   vi.fn((path: string): string | undefined => entries[path]);
+
+const errno = (code: string) =>
+  Object.assign(new Error(`${code}: /proc/7/comm`), { code });
 
 describe("the process table read from /proc", () => {
   it("names a process by the command name in its comm file", () => {
@@ -41,4 +47,26 @@ describe("the process table read from /proc", () => {
     procfsTable(read, 500);
     expect(read).not.toHaveBeenCalled();
   });
+});
+
+describe("the default reader of /proc", () => {
+  it.each(["ENOENT", "ESRCH"])(
+    "treats %s as an entry that does not exist",
+    (code) => {
+      vi.mocked(readFileSync).mockImplementation(() => {
+        throw errno(code);
+      });
+      expect(procfsTable().nameOf(7)).toBeUndefined();
+    },
+  );
+
+  it.each(["EACCES", "EMFILE"])(
+    "throws %s so the guard fails closed",
+    (code) => {
+      vi.mocked(readFileSync).mockImplementation(() => {
+        throw errno(code);
+      });
+      expect(() => procfsTable().nameOf(7)).toThrow(`${code}: /proc/7/comm`);
+    },
+  );
 });

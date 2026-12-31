@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkProcessKill, processKill } from "./guard-process-kill.js";
+import { checkProcessKillTarget, processKill } from "./guard-process-kill.js";
 import { madeUp, rule, WAY } from "./guard-process-kill-support.js";
 import { procfsTable, type ProcessTable } from "./guard-process-table.js";
 
-const refused = (text: string) => `[guard:process-kill] ${text} ${WAY}`;
+const refused = (text: string) => `[guard:process-kill-target] ${text} ${WAY}`;
 
 describe("a stop of pid 0 or pid 1", () => {
   it.each(["kill 0", "kill -9 0", "kill -- 1", "kill -s TERM 1", "kill 1 2"])(
     "is refused: %s",
     (command) => {
-      expect(rule(command)).toBe("process-kill");
+      expect(rule(command)).toBe("process-kill-target");
     },
   );
 });
@@ -24,7 +24,7 @@ describe("a stop of systemd, of its group, or of an ancestor of the session", ()
     "for p in 4242 1127; do kill $p; done",
     "kill 9001",
   ])("is refused: %s", (command) => {
-    expect(rule(command)).toBe("process-kill");
+    expect(rule(command)).toBe("process-kill-target");
   });
 
   it.each([
@@ -48,7 +48,7 @@ describe("a kill whose target a parent read gives", () => {
     "p=$(pgrep -P 601783); kill $p",
     "pgrep -P 601783 | xargs kill",
   ])("is refused: %s", (command) => {
-    expect(rule(command)).toBe("process-kill");
+    expect(rule(command)).toBe("process-kill-target");
   });
 
   it.each([
@@ -63,7 +63,7 @@ describe("a kill whose target a parent read gives", () => {
 
 describe("the refusal of a stop that names what, why and the way out", () => {
   it("refuses pid 0 as the group of this shell", () => {
-    expect(checkProcessKill("kill 0", madeUp)?.message).toBe(
+    expect(checkProcessKillTarget("kill 0", madeUp)?.message).toBe(
       refused(
         "`kill 0` sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.",
       ),
@@ -71,7 +71,7 @@ describe("the refusal of a stop that names what, why and the way out", () => {
   });
 
   it("refuses pid 1 as the init of the host", () => {
-    expect(checkProcessKill("kill 1", madeUp)?.message).toBe(
+    expect(checkProcessKillTarget("kill 1", madeUp)?.message).toBe(
       refused(
         "`kill 1` stops pid 1, the init of the host, which holds every session, timer and writer.",
       ),
@@ -79,7 +79,7 @@ describe("the refusal of a stop that names what, why and the way out", () => {
   });
 
   it("refuses an ancestor of the session", () => {
-    expect(checkProcessKill("kill 9001", madeUp)?.message).toBe(
+    expect(checkProcessKillTarget("kill 9001", madeUp)?.message).toBe(
       refused(
         "`kill 9001` stops pid 9001, an ancestor of this session, so it stops this session and the sessions above it.",
       ),
@@ -88,8 +88,10 @@ describe("the refusal of a stop that names what, why and the way out", () => {
 
   it("refuses the incident shape, a parent id read in the same command", () => {
     expect(
-      checkProcessKill('ppid=$(ps -o ppid= -p 601783); kill "$ppid"', madeUp)
-        ?.message,
+      checkProcessKillTarget(
+        'ppid=$(ps -o ppid= -p 601783); kill "$ppid"',
+        madeUp,
+      )?.message,
     ).toBe(
       refused(
         "`kill` takes its target from a parent id that this command reads (`ps -o ppid`, `PPid` in /proc, `$PPID` or `pgrep -P`). A parent can be the user service of systemd, which holds the sessions, timers and writers of your user.",
@@ -104,9 +106,9 @@ describe("a pid that the guard cannot resolve from a variable", () => {
     expect(found.refusal).toBeNull();
     expect(found.warning).toEqual({
       action: "warn",
-      rule: "process-kill",
+      rule: "process-kill-target",
       message:
-        "[guard:process-kill] `kill $PID` names a pid that this command does not set, so the guard cannot check it. The command runs. Run `kill <pid>` only with a pid that you started and whose command line you just read.",
+        "[guard:process-kill-target] `kill $PID` names a pid that this command does not set, so the guard cannot check it. The command runs. Run `kill <pid>` only with a pid that you started and whose command line you just read.",
     });
   });
 
@@ -134,6 +136,7 @@ describe("a kill of an own child", () => {
     (command) => {
       expect(processKill(command, madeUp)).toEqual({
         refusal: null,
+        target: null,
         warning: null,
       });
     },
@@ -145,12 +148,12 @@ describe("the process table", () => {
     const nameOf = vi.fn((_pid: number): string | undefined => undefined);
     const ancestorsOfSession = vi.fn((): readonly number[] => []);
     const spied: ProcessTable = { nameOf, ancestorsOfSession };
-    checkProcessKill("git status", spied);
-    checkProcessKill("kill $PID", spied);
-    checkProcessKill("systemctl --user stop writer.service", spied);
+    checkProcessKillTarget("git status", spied);
+    checkProcessKillTarget("kill $PID", spied);
+    checkProcessKillTarget("systemctl --user stop writer.service", spied);
     expect(nameOf).not.toHaveBeenCalled();
     expect(ancestorsOfSession).not.toHaveBeenCalled();
-    checkProcessKill("kill 4242", spied);
+    checkProcessKillTarget("kill 4242", spied);
     expect(nameOf).toHaveBeenCalledWith(4242);
     expect(ancestorsOfSession).toHaveBeenCalled();
   });
@@ -160,16 +163,27 @@ describe("a process table that cannot read /proc", () => {
   const unreadable = procfsTable(() => undefined);
 
   it("keeps a kill of pid 1 refused, with no throw", () => {
-    expect(() => checkProcessKill("kill 1", unreadable)).not.toThrow();
-    expect(checkProcessKill("kill 1", unreadable)?.message).toBe(
+    expect(() => checkProcessKillTarget("kill 1", unreadable)).not.toThrow();
+    expect(checkProcessKillTarget("kill 1", unreadable)?.message).toBe(
       refused(
         "`kill 1` stops pid 1, the init of the host, which holds every session, timer and writer.",
       ),
     );
   });
 
-  it("allows a kill of a pid that it cannot name, with no throw", () => {
-    expect(() => checkProcessKill("kill 4242", unreadable)).not.toThrow();
-    expect(checkProcessKill("kill 4242", unreadable)).toBeNull();
+  it("allows a kill of a pid whose entry does not exist, with no throw", () => {
+    expect(() => checkProcessKillTarget("kill 4242", unreadable)).not.toThrow();
+    expect(checkProcessKillTarget("kill 4242", unreadable)).toBeNull();
+  });
+
+  it("throws the reason of a read error that is not a missing entry, so the guard fails closed", () => {
+    const denied = procfsTable(() => {
+      throw Object.assign(new Error("EACCES: permission denied"), {
+        code: "EACCES",
+      });
+    });
+    expect(() => checkProcessKillTarget("kill 4242", denied)).toThrow(
+      "EACCES: permission denied",
+    );
   });
 });

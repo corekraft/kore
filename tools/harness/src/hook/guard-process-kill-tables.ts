@@ -38,7 +38,7 @@ export const SENDS_NOTHING = /^-[0lL]$/;
 export const PARENT_READ =
   /\bps\b[^\n;|&]*\bppid\b|\$\{?PPID\}?|\bPPid\b|\bpgrep\b[^\n;|&]*\s(?:-P|--parent)\b/;
 export const SESSION_UNIT =
-  /^(?:user@[\d.]*\.service|user-\d+\.slice|user\.slice|session-[\w.-]+\.scope|init\.scope|-\.slice|systemd-logind\.service)$/;
+  /^(?:user@[\d.]*(?:\.service)?|user-\d+\.slice|user\.slice|session-[\w.-]+\.scope|init\.scope|-\.slice|systemd-logind(?:\.service)?)$/;
 export const LOGIN_KILLS = /^(?:terminate-.+|kill-user|kill-session)$/;
 export const WAY =
   "Instead, run `hc kill <own terminal>` to stop one of your own terminals, or run `kill <pid>` with a pid that you started, after you read its command line with `ps -p <pid> -o args=`. If you do not know the pid, ask your lead.";

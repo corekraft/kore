@@ -16,6 +16,7 @@ export const KNOWN_GUARD_RULES: readonly string[] = [
   "image-digest",
   "no-verify",
   "process-kill",
+  "process-kill-target",
   "role-no-merge",
   "role-worktree",
   "secret-path",

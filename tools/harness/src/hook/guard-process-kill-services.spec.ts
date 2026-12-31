@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { checkProcessKill, processKill } from "./guard-process-kill.js";
+import { checkProcessKillTarget, processKill } from "./guard-process-kill.js";
 import { madeUp, rule, WAY } from "./guard-process-kill-support.js";
 
-const refused = (text: string) => `[guard:process-kill] ${text} ${WAY}`;
+const refused = (text: string) => `[guard:process-kill-target] ${text} ${WAY}`;
 
 describe("a stop of the user service, of a unit that holds the sessions, or of the logins", () => {
   it.each([
@@ -11,6 +11,7 @@ describe("a stop of the user service, of a unit that holds the sessions, or of t
     "systemctl --user kill --signal=KILL user@1000.service",
     "systemctl --user stop user-1000.slice",
     "systemctl --user stop session-3.scope",
+    "systemctl --user stop user@1000",
     "systemctl --user exit",
     "u=user@1000.service; systemctl --user stop $u",
     "loginctl terminate-user agent",
@@ -18,7 +19,24 @@ describe("a stop of the user service, of a unit that holds the sessions, or of t
     "loginctl kill-user agent",
     "loginctl kill-session 3",
   ])("is refused: %s", (command) => {
-    expect(rule(command)).toBe("process-kill");
+    expect(rule(command)).toBe("process-kill-target");
+  });
+
+  it.each([
+    ["a .service unit", "systemctl stop systemd-logind.service"],
+    ["a .service unit with no suffix", "systemctl stop systemd-logind"],
+    ["a .scope unit", "systemctl stop session-3.scope"],
+    ["a .slice unit", "systemctl stop user-1000.slice"],
+    [
+      "the user manager instance with .service",
+      "systemctl --user stop user@1000.service",
+    ],
+    [
+      "the user manager instance with no suffix",
+      "systemctl --user stop user@1000",
+    ],
+  ])("refuses %s: %s", (_form, command) => {
+    expect(rule(command)).toBe("process-kill-target");
   });
 
   it.each([
@@ -34,7 +52,9 @@ describe("a stop of the user service, of a unit that holds the sessions, or of t
 
 describe("the refusal of a stop of a service or a login", () => {
   it("names the exit of the user service and why it stops every session", () => {
-    expect(checkProcessKill("systemctl --user exit", madeUp)?.message).toBe(
+    expect(
+      checkProcessKillTarget("systemctl --user exit", madeUp)?.message,
+    ).toBe(
       refused(
         "`systemctl --user exit` ends the user service of systemd, which holds the sessions, timers and writers of your user.",
       ),
@@ -43,7 +63,7 @@ describe("the refusal of a stop of a service or a login", () => {
 
   it("names the unit that holds the sessions", () => {
     expect(
-      checkProcessKill("systemctl --user stop user@1000.service", madeUp)
+      checkProcessKillTarget("systemctl --user stop user@1000.service", madeUp)
         ?.message,
     ).toBe(
       refused(
@@ -54,7 +74,7 @@ describe("the refusal of a stop of a service or a login", () => {
 
   it("names a system-wide stop of a unit that holds the sessions", () => {
     expect(
-      checkProcessKill("systemctl kill user-1000.slice", madeUp)?.message,
+      checkProcessKillTarget("systemctl kill user-1000.slice", madeUp)?.message,
     ).toBe(
       refused(
         "`systemctl kill user-1000.slice` stops a unit that holds the sessions of your user.",
@@ -71,7 +91,7 @@ describe("a system-wide stop or kill of a unit that holds the sessions, without 
     "systemctl kill --signal=KILL user@1000.service",
     "u=user@1000.service; systemctl stop $u",
   ])("is refused: %s", (command) => {
-    expect(rule(command)).toBe("process-kill");
+    expect(rule(command)).toBe("process-kill-target");
   });
 
   it.each([
@@ -90,15 +110,16 @@ describe("a stop of a unit from a variable that the command does not set", () =>
       const found = processKill(command, madeUp);
       expect(found.refusal).toBeNull();
       expect(found.warning?.action).toBe("warn");
+      expect(found.warning?.rule).toBe("process-kill-target");
     },
   );
 
   it("warns in one line that names the unit, and says the command runs", () => {
     expect(processKill("systemctl --user stop $unit", madeUp).warning).toEqual({
       action: "warn",
-      rule: "process-kill",
+      rule: "process-kill-target",
       message:
-        "[guard:process-kill] `systemctl --user stop $unit` names a unit that this command does not set, so the guard cannot check it. The command runs. Name the unit in the command, such as `systemctl --user stop <unit>`, so the guard can check it.",
+        "[guard:process-kill-target] `systemctl --user stop $unit` names a unit that this command does not set, so the guard cannot check it. The command runs. Name the unit in the command, such as `systemctl --user stop <unit>`, so the guard can check it.",
     });
   });
 

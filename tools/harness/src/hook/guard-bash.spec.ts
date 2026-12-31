@@ -65,7 +65,11 @@ beforeEach(() => {
   vi.mocked(rawWords).mockReturnValue([]);
   vi.mocked(unquotedGlob).mockReturnValue(null);
   vi.mocked(bareGlob).mockResolvedValue(null);
-  vi.mocked(processKill).mockReturnValue({ refusal: null, warning: null });
+  vi.mocked(processKill).mockReturnValue({
+    refusal: null,
+    target: null,
+    warning: null,
+  });
   vi.mocked(checkBashSegment).mockResolvedValue([]);
   vi.mocked(applyMode).mockImplementation((finding: Finding) => finding);
   vi.mocked(weigh).mockReturnValue(ALLOW);
@@ -98,6 +102,7 @@ describe("evaluateBash weighing", () => {
       null,
       null,
       null,
+      null,
     ]);
   });
 
@@ -116,20 +121,16 @@ describe("evaluateBash weighing", () => {
     "weighs a stop by name or by process search, with a verified bash: %s",
     async (verifiedBash) => {
       const stop = hit("process-kill");
-      vi.mocked(processKill).mockReturnValue({ refusal: stop, warning: null });
+      vi.mocked(processKill).mockReturnValue({
+        refusal: stop,
+        target: null,
+        warning: null,
+      });
       await evaluateBash("pkill x", { ...ctx, verifiedBash });
       expect(processKill).toHaveBeenCalledWith("pkill x");
       expect(vi.mocked(weigh).mock.calls[0]?.[0]).toContain(stop);
     },
   );
-
-  it("weighs a warning for an unresolved pid after the modes, so no mode turns it into a block", async () => {
-    const warning: Hit = { action: "warn", rule: "process-kill", message: "w" };
-    vi.mocked(processKill).mockReturnValue({ refusal: null, warning });
-    await evaluateBash("kill $PID", ctx);
-    expect(applyMode).not.toHaveBeenCalledWith(warning, ctx);
-    expect(vi.mocked(weigh).mock.calls[0]?.[0]).toContain(warning);
-  });
 
   it("applies each finding's mode before weighing it", async () => {
     vi.mocked(unquotedGlob).mockReturnValue(hit("unquoted-glob"));
@@ -149,6 +150,36 @@ describe("evaluateBash weighing", () => {
   });
 });
 
+describe("the target rule of the process-kill guard", () => {
+  it("weighs a warning for an unresolved pid after the modes, so no mode turns it into a block", async () => {
+    const warning: Hit = {
+      action: "warn",
+      rule: "process-kill-target",
+      message: "w",
+    };
+    vi.mocked(processKill).mockReturnValue({
+      refusal: null,
+      target: null,
+      warning,
+    });
+    await evaluateBash("kill $PID", ctx);
+    expect(applyMode).not.toHaveBeenCalledWith(warning, ctx);
+    expect(vi.mocked(weigh).mock.calls[0]?.[0]).toContain(warning);
+  });
+
+  it("applies the mode of the target rule to its refusal before weighing it", async () => {
+    const target = hit("process-kill-target");
+    vi.mocked(processKill).mockReturnValue({
+      refusal: null,
+      target,
+      warning: null,
+    });
+    await evaluateBash("kill $PPID", ctx);
+    expect(applyMode).toHaveBeenCalledWith(target, ctx);
+    expect(vi.mocked(weigh).mock.calls[0]?.[0]).toContain(target);
+  });
+});
+
 describe("the zsh rules under a verified bash", () => {
   const bash: GuardContext = { ...ctx, verifiedBash: true };
 
@@ -163,6 +194,7 @@ describe("the zsh rules under a verified bash", () => {
     expect(bareGlob).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
     expect(vi.mocked(weigh).mock.calls[0]?.[0]).toEqual([
+      null,
       null,
       null,
       null,
@@ -186,6 +218,7 @@ describe("the zsh rules under a verified bash", () => {
       null,
       hit("unquoted-glob"),
       segmentFinding,
+      null,
       null,
       null,
       null,

@@ -24,7 +24,7 @@ export function targets(args: string[]): string[] {
 }
 
 const stop = (what: string): Finding =>
-  block("process-kill", `${what} ${match.WAY}`);
+  block("process-kill-target", `${what} ${match.WAY}`);
 
 const PARENT_TARGET = stop(
   "`kill` takes its target from a parent id that this command reads (`ps -o ppid`, `PPid` in /proc, `$PPID` or `pgrep -P`). A parent can be the user service of systemd, which holds the sessions, timers and writers of your user.",
@@ -189,7 +189,7 @@ const unset = (word: string, values: Values): boolean => {
 
 const unitWarning = ({ prefix, unit }: UnitStop): Finding =>
   warn(
-    "process-kill",
+    "process-kill-target",
     `\`${prefix} ${unit}\` names a unit that this command does not set, so the guard cannot check it. The command runs. Name the unit in the command, such as \`${prefix} <unit>\`, so the guard can check it.`,
   );
 
@@ -199,7 +199,7 @@ export function unresolvedWarning(found: Run[], values: Values): Finding {
   );
   if (word !== undefined) {
     return warn(
-      "process-kill",
+      "process-kill-target",
       `\`kill ${word}\` names a pid that this command does not set, so the guard cannot check it. The command runs. Run \`kill <pid>\` only with a pid that you started and whose command line you just read.`,
     );
   }

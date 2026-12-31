@@ -1,4 +1,4 @@
-import { checkProcessKill } from "./guard-process-kill.js";
+import { checkProcessKillTarget } from "./guard-process-kill.js";
 import type { ProcessTable } from "./guard-process-table.js";
 
 export function table(
@@ -21,7 +21,7 @@ export const madeUp = table(
 );
 
 export const rule = (command: string) =>
-  checkProcessKill(command, madeUp)?.rule;
+  checkProcessKillTarget(command, madeUp)?.rule;
 
 export const WAY =
   "Instead, run `hc kill <own terminal>` to stop one of your own terminals, or run `kill <pid>` with a pid that you started, after you read its command line with `ps -p <pid> -o args=`. If you do not know the pid, ask your lead.";
