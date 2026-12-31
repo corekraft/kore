@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { runQuickChecks } from "./quick-checks.js";
-import { contextWith, VALID_BODY } from "./quick-checks-support.js";
+import { contextWith, VALID_BODY, WORKTREES } from "./quick-checks-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
@@ -171,6 +171,46 @@ describe("quick checks check the named base, and say when prettier cannot start"
     });
     await expect(runQuickChecks(context, VALID_BODY)).rejects.toThrow(
       "npm --prefix tools/kore ci",
+    );
+  });
+});
+
+describe("quick checks name the rerun command the caller passes in each repair", () => {
+  it("names the caller's rerun command in a refusal without --head", async () => {
+    const file = "tools/harness/src/cli/example.ts";
+    const { context } = contextWith([file], {
+      [`tools/kore/node_modules/.bin/prettier --check ${file}`]: {
+        code: 1,
+        stdout: "",
+        stderr: `[warn] ${file}`,
+      },
+    });
+    await expect(
+      runQuickChecks(context, VALID_BODY, "harness pr quick-checks"),
+    ).rejects.toThrow(
+      "tools/harness/src/cli/example.ts fails the format check. Run `mise run format tools/harness/src/cli/example.ts`, commit and push the fix, then rerun `harness pr quick-checks`.",
+    );
+  });
+
+  it("names the caller's rerun command and the --head branch in a refusal for a named --head", async () => {
+    const file = "tools/harness/src/cli/example.ts";
+    const { context } = contextWith(
+      [file],
+      {
+        "git worktree list --porcelain": WORKTREES,
+        [`tools/kore/node_modules/.bin/prettier --check ${file}`]: {
+          code: 1,
+          stdout: "",
+          stderr: `[warn] ${file}`,
+        },
+      },
+      [],
+      { head: "other-branch" },
+    );
+    await expect(
+      runQuickChecks(context, VALID_BODY, "harness pr quick-checks"),
+    ).rejects.toThrow(
+      "tools/harness/src/cli/example.ts fails the format check. In /wt/other, the checkout of other-branch, run `mise run format tools/harness/src/cli/example.ts`, commit and push the fix, then rerun `harness pr quick-checks --head other-branch`.",
     );
   });
 });

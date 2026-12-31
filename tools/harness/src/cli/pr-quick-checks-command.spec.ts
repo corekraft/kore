@@ -9,11 +9,16 @@ import { prQuickChecksRun } from "./pr-quick-checks-command.js";
 vi.mock("../quick-checks/index.js", () => ({
   runQuickChecks:
     vi.fn<
-      (context: CommandContext, body: string | undefined) => Promise<void>
+      (
+        context: CommandContext,
+        body: string | undefined,
+        rerun?: string,
+      ) => Promise<void>
     >(),
 }));
 vi.mock("./pr-open-quick-checks.js", () => ({
-  quickChecksFlagOn: vi.fn<(context: CommandContext) => Promise<boolean>>(),
+  quickChecksFlagOn:
+    vi.fn<(context: CommandContext, command?: string) => Promise<boolean>>(),
 }));
 
 const BODY = "Summary.\n\nSafety pattern: no-behaviour-change\n";
@@ -62,7 +67,12 @@ describe("harness pr quick-checks checks the open pull request before a later pu
       ["pr", "view", "--json", "body,state"],
       { cwd: "/repo" },
     );
-    expect(runQuickChecks).toHaveBeenCalledWith(context, BODY);
+    expect(quickChecksFlagOn).toHaveBeenCalledWith(context, "pr quick-checks");
+    expect(runQuickChecks).toHaveBeenCalledWith(
+      context,
+      BODY,
+      "harness pr quick-checks",
+    );
   });
 
   it("checks the open pull request of the branch --head names in the checkout that holds it", async () => {
@@ -73,7 +83,11 @@ describe("harness pr quick-checks checks the open pull request before a later pu
       ["pr", "view", "other-branch", "--json", "body,state"],
       { cwd: "/repo" },
     );
-    expect(runQuickChecks).toHaveBeenCalledWith(context, BODY);
+    expect(runQuickChecks).toHaveBeenCalledWith(
+      context,
+      BODY,
+      "harness pr quick-checks",
+    );
     expect(context.options["head"]).toBe("other-branch");
   });
 
@@ -111,7 +125,7 @@ describe("harness pr quick-checks checks the open pull request before a later pu
 describe("harness pr quick-checks refuses a later push whose check fails", () => {
   it("prints the check's repair and exits 1 when a quick check fails", async () => {
     const repair =
-      "The branch conflicts with origin/main in notes/a.txt. Run `git merge origin/main`, fix the conflicts in those files, commit and push, then rerun `harness pr open`.";
+      "The branch conflicts with origin/main in notes/a.txt. Run `git merge origin/main`, fix the conflicts in those files, commit and push, then rerun `harness pr quick-checks`.";
     vi.mocked(runQuickChecks).mockRejectedValue(new JudgeError(repair));
     const { context, stderr } = fixture();
     expect(await prQuickChecksRun(context)).toBe(1);

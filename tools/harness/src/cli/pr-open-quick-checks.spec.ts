@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { localFlagOn } from "./pr-open-review.js";
-import { quickChecksOf } from "./pr-open-quick-checks.js";
+import { quickChecksFlagOn, quickChecksOf } from "./pr-open-quick-checks.js";
 
 vi.mock("./pr-open-review.js", () => ({
   localFlagOn:
@@ -68,6 +68,19 @@ describe("pr open quick checks, behind the pr-open-quick-checks flag", () => {
     expect(run).not.toHaveBeenCalled();
     expect(stderr).toHaveBeenCalledWith(
       expect.stringContaining("pr-open-quick-checks was not read"),
+    );
+  });
+
+  it("names the command that called it in the warning when the flag cannot be read", async () => {
+    vi.mocked(localFlagOn).mockRejectedValue(
+      new FlagError("the local overlay is malformed"),
+    );
+    const { context, stderr } = contextOf();
+    await expect(quickChecksFlagOn(context, "pr quick-checks")).resolves.toBe(
+      false,
+    );
+    expect(stderr).toHaveBeenCalledWith(
+      "pr-open-quick-checks was not read, so pr quick-checks skips the quick checks: the local overlay is malformed. Fix the local overlay to use it.\n",
     );
   });
 

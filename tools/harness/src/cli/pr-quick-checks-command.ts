@@ -5,6 +5,7 @@ import { failed } from "./judge-shared.js";
 import { quickChecksFlagOn } from "./pr-open-quick-checks.js";
 
 const NO_PR = "no pull requests found for branch";
+const RERUN = "harness pr quick-checks";
 
 function headOf(context: CommandContext): string | undefined {
   const head = context.options["head"];
@@ -76,14 +77,14 @@ export async function prQuickChecksRun(
   context: CommandContext,
 ): Promise<number> {
   try {
-    if (!(await quickChecksFlagOn(context))) {
+    if (!(await quickChecksFlagOn(context, "pr quick-checks"))) {
       return 0;
     }
     const body = await openPrBody(context);
     if (body === undefined) {
       return 0;
     }
-    await runQuickChecks(context, body);
+    await runQuickChecks(context, body, RERUN);
     return 0;
   } catch (error) {
     return failed(context, error);

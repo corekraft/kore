@@ -50,7 +50,7 @@ function repo({ bundle = true, withMise = true, fail = false } = {}) {
     `echo "node $*" >> "${log}"
 ${
   fail
-    ? `echo "The branch conflicts with origin/main in notes/a.txt. Run \\\`git merge origin/main\\\`, fix the conflicts in those files, commit and push, then rerun \\\`harness pr open\\\`." >&2
+    ? `echo "The branch conflicts with origin/main in notes/a.txt. Run \\\`git merge origin/main\\\`, fix the conflicts in those files, commit and push, then rerun \\\`harness pr quick-checks\\\`." >&2
 exit 1`
     : "exit 0"
 }`,
@@ -144,7 +144,7 @@ test("a failed quick check refuses the push and prints its repair", () => {
     assert.equal(result.status, 1);
     assert.equal(
       result.stderr,
-      "The branch conflicts with origin/main in notes/a.txt. Run `git merge origin/main`, fix the conflicts in those files, commit and push, then rerun `harness pr open`.\n",
+      "The branch conflicts with origin/main in notes/a.txt. Run `git merge origin/main`, fix the conflicts in those files, commit and push, then rerun `harness pr quick-checks`.\n",
     );
     assert.match(r.calls(), /pr quick-checks/);
   } finally {
