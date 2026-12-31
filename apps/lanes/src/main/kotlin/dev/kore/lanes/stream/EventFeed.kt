@@ -1,5 +1,6 @@
 package dev.kore.lanes.stream
 
+import dev.kore.lanes.LanesSettings
 import java.io.IOException
 import org.slf4j.LoggerFactory
 
@@ -9,10 +10,13 @@ class EventFeed(
     afterId: Long,
     private val send: (StoredEvent) -> Unit,
     private val onSendFailed: (Exception) -> Unit,
+    private val heartbeat: (() -> Unit)? = null,
+    private val heartbeatIntervalMillis: Long = LanesSettings.DEFAULT_EVENT_STREAM_KEEPALIVE_INTERVAL.toMillis(),
 ) : AutoCloseable {
     private var sentUpTo = afterId
     private var closed = false
     private var subscription: AutoCloseable? = null
+    private var heartbeatThread: Thread? = null
 
     @Synchronized
     fun start() {
@@ -22,6 +26,47 @@ class EventFeed(
         } catch (failure: Exception) {
             close()
             throw failure
+        }
+        startHeartbeat()
+    }
+
+    private fun startHeartbeat() {
+        val pulse = heartbeat ?: return
+        if (closed) return
+        heartbeatThread =
+            Thread.ofVirtual()
+                .name("lanes-event-feed-heartbeat-$product")
+                .start {
+                    try {
+                        while (!isClosed()) {
+                            Thread.sleep(heartbeatIntervalMillis)
+                            keepAlive(pulse)
+                        }
+                    } catch (interrupted: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                    }
+                }
+    }
+
+    @Synchronized
+    private fun isClosed(): Boolean = closed
+
+    private fun keepAlive(pulse: () -> Unit) {
+        try {
+            synchronized(this) {
+                if (closed) return
+                pulse()
+            }
+        } catch (failure: IOException) {
+            close()
+        } catch (failure: IllegalStateException) {
+            close()
+        } catch (failure: Exception) {
+            log.error(
+                "Sending the keepalive of product {} failed. The feed stays open. If the same keepalive fails again, repair the cause in this log.",
+                product,
+                failure,
+            )
         }
     }
 
@@ -50,6 +95,8 @@ class EventFeed(
     override fun close() {
         if (closed) return
         closed = true
+        heartbeatThread?.interrupt()
+        heartbeatThread = null
         subscription?.close()
     }
 

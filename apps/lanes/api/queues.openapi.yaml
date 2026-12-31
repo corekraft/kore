@@ -44,7 +44,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
-          description: Lanes could not read the open leaves or the labels of the product from GitHub. The code is credential-absent, github-unavailable, not-enabled, too-many-blockers or issue-not-found.
+          description: Lanes could not read the open leaves or the labels of the product from GitHub. The code is credential-absent, github-unavailable, not-enabled, too-many-blockers, page-limit or issue-not-found.
           content:
             application/json:
               schema:
@@ -183,7 +183,7 @@ paths:
                   - $ref: '#/components/schemas/NotYourTurnError'
                   - $ref: '#/components/schemas/Error'
         '503':
-          description: The claim store is not available, the flag lanes-claims is off, or GitHub did not give a leaf or the open leaves. The code is no-durable-store, not-enabled, or the GitHub refusal code.
+          description: The claim store is not available, the flag lanes-claims is off, or GitHub did not give a leaf or the open leaves. The code is no-durable-store, not-enabled, or the GitHub refusal code, including page-limit.
           content:
             application/json:
               schema:
@@ -210,7 +210,7 @@ paths:
             type: string
       responses:
         '200':
-          description: A stream of events. Each event is one message whose data field holds the event as JSON.
+          description: A stream of events. Each event is one message whose data field holds the event as JSON. Lanes sends the comment keepalive as a sign of life. A client ignores the comment and the comment has no id.
           content:
             text/event-stream:
               schema:
@@ -446,6 +446,7 @@ components:
             - github-unavailable
             - too-many-blockers
             - issue-not-found
+            - page-limit
         message:
           type: string
           description: What went wrong.

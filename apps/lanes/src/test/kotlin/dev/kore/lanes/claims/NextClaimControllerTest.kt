@@ -1145,6 +1145,144 @@ class NextClaimControllerTest {
         verify(store, never()).open(anyInt(), anyString(), any(Role::class.java) ?: Role.WORKER, anyString(), anyString(), any())
     }
 
+    @Test
+    fun `answers the next claim with the leaf labelled product-Alpha for the product alpha`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-Alpha", "product-alpha"))
+        wire()
+        given(store.list(ClaimFilter(open = true)))
+            .willReturn(emptyList())
+            .willReturn(listOf(claim(key = "c-claimed-alpha", leaf = 11)))
+        val expected = claim(key = "c-alpha-upper", leaf = 11)
+        openAnswers(expected)
+        val realOpenClaims = ClaimStoreOpenClaimCounter(storeProvider, port, flagOn)
+        val labelledController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                realOpenClaims,
+                queueOrder,
+                lastGrantTimes,
+                slugCheckedPort(),
+                gate,
+                flagOn,
+            )
+
+        val response = labelledController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-alpha-upper",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(response.body).isEqualTo(expected)
+    }
+
+    @Test
+    fun `answers the next claim for a good product when a leaf has the label product-foo_bar`() {
+        weights.append(WeightEntry("alpha", 3, "test"))
+        port.hold(20, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-foo_bar"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-alpha"))
+        val realStore = storeOn()
+        realStore.open(20, "sbx-other", Role.WORKER, "key-other", "other-user", "foo_bar")
+        wire()
+        given(storeProvider.getIfUnique()).willReturn(realStore)
+        val realOpenClaims = ClaimStoreOpenClaimCounter(storeProvider, port, flagOn)
+        val goodProductController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                realOpenClaims,
+                queueOrder,
+                lastGrantTimes,
+                slugCheckedPort(),
+                gate,
+                flagOn,
+            )
+
+        val response = goodProductController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-foo-bar",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(response.body).isInstanceOf(Claim::class.java)
+        assertThat((response.body as Claim).leaf).isEqualTo(11)
+    }
+
+    @Test
+    fun `answers the leaf of lanes when the weights hold Alpha beside lanes`() {
+        weights.append(WeightEntry("Alpha", 3, "test"))
+        weights.append(WeightEntry("lanes", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-Alpha"))
+        port.hold(21, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-lanes"))
+        wire()
+        val expected = claim(key = "c-lanes", leaf = 21)
+        openAnswers(expected)
+        val labelledController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                queueOrder,
+                lastGrantTimes,
+                slugCheckedPort(),
+                gate,
+                flagOn,
+            )
+
+        val response = labelledController.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-alpha-beside-lanes",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat((response.body as Claim).leaf).isEqualTo(21)
+    }
+
+    @Test
+    fun `answers the normal no-eligible-leaf answer, not a refusal, when the only stored product is Alpha`() {
+        weights.append(WeightEntry("Alpha", 3, "test"))
+        wire()
+        val labelledController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                queueOrder,
+                lastGrantTimes,
+                slugCheckedPort(),
+                gate,
+                flagOn,
+            )
+
+        val response = labelledController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-only-alpha-weight",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(response.statusCode).isNotEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as NotYourTurnBody
+        assertThat(error.code).isEqualTo("not-your-turn")
+        assertThat(error.nextProduct).isNull()
+    }
+
+    private fun slugCheckedPort(): GitHubPort {
+        val slug = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
+        return object : GitHubPort by port {
+            override fun openLeaves(productSlug: String): GitHubResult<List<Int>> =
+                if (slug.matches(productSlug)) {
+                    port.openLeaves(productSlug)
+                } else {
+                    GitHubResult.Refused("bad-request", "The product is not a slug. Send a lower-case slug such as `lanes`.")
+                }
+        }
+    }
+
     private fun openAnswers(vararg claims: Claim) {
         doAnswer { invocation ->
             val leaf = invocation.getArgument<Int>(0)

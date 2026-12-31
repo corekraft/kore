@@ -38,6 +38,8 @@ The provider reads one value with `read(suborg, grantName)`. The store adapter o
 
 The provider refuses the request when the store holds no value.
 
+The provider refuses a value that does not start with `made-up-`, with TLS and with no TLS, until a further decision record permits more. See [The credential provider gives out only a made-up value](../../identity/decisions/0472-the-credential-provider-gives-out-only-a-made-up-value.md).
+
 The provider reports the request as unavailable when:
 
 - The store fails, or it does not answer in time.
