@@ -1,5 +1,7 @@
 package dev.kore.agentruntime.config
 
+import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
+import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.identity.GrantsSignIn
 import dev.kore.agentruntime.identity.GrantsWorkerIdentityPort
 import dev.kore.agentruntime.identity.HttpGrantsTransport
@@ -12,6 +14,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
+const val GRANTS_FLAG = "agent-runtime-grants"
+
 @Configuration(proxyBeanMethods = false)
 class GrantsIdentityConfiguration {
     @Bean
@@ -20,7 +24,9 @@ class GrantsIdentityConfiguration {
         @Value("\${agent-runtime.grants.base-url}") baseUrl: String,
         @Value("\${agent-runtime.grants.ca-file:}") caFile: String,
         signIns: ObjectProvider<GrantsSignIn>,
-    ): WorkerIdentityPort {
+        flags: FlagSource,
+    ): WorkerIdentityPort? {
+        if (!flags.isOn(GRANTS_FLAG, CLUSTER_SUBJECT)) return null
         val signIn = signIns.getIfAvailable() ?: NO_GRANTS_SIGN_IN
         return GrantsWorkerIdentityPort(HttpGrantsTransport(baseUrl, grantsHttpClient(caFile)), signIn)
     }

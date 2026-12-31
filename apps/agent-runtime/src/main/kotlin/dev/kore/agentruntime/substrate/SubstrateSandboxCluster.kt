@@ -1,6 +1,9 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.Refusal
+import dev.kore.agentruntime.config.GRANTS_FLAG
+import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
+import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.grpcCodeOf
 import dev.kore.agentruntime.sandbox.ActorFault
 import dev.kore.agentruntime.sandbox.ActorNotListening
@@ -95,6 +98,7 @@ class SubstrateSandboxCluster(
     private val records: SandboxRecordFiles,
     private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
     private val resumeWaits: () -> Boolean = { false },
+    private val flags: FlagSource = FlagSource { _, _ -> false },
 ) : SandboxCluster, SandboxActions {
     private val log = LoggerFactory.getLogger(SubstrateSandboxCluster::class.java)
 
@@ -158,7 +162,7 @@ class SubstrateSandboxCluster(
     }
 
     private val json = JsonMapper.builder().build()
-    private val egress = EgressPolicy.listed()
+    private val egress = EgressPolicy.listed(flags.isOn(GRANTS_FLAG, CLUSTER_SUBJECT))
 
     fun workRelay(): WorkRelay? =
         (channel as? RouterChannel)?.let { RouterWorkRelay(it) { id -> requirePolicy(actorOf(id)) } }
