@@ -43,7 +43,7 @@ class WeightBoardTest {
 
         assertThat(outcome).isEqualTo(SetWeightOutcome.Written)
         verify(store).entries()
-        verify(store).append(WeightEntry("alpha", 3, "a reason", key = "key-1", version = 0))
+        verify(store).append(WeightEntry("alpha", 3, "a reason", key = "key-1", version = 0, caller = "caller"))
         verifyNoMoreInteractions(store)
     }
 
@@ -55,7 +55,7 @@ class WeightBoardTest {
 
         assertThat(outcome).isEqualTo(SetWeightOutcome.Written)
         verify(store).entries()
-        verify(store).append(WeightEntry("alpha", 5, "second", key = "key-2", version = 1))
+        verify(store).append(WeightEntry("alpha", 5, "second", key = "key-2", version = 1, caller = "caller"))
         verifyNoMoreInteractions(store)
     }
 
@@ -67,7 +67,7 @@ class WeightBoardTest {
 
         assertThat(outcome).isEqualTo(SetWeightOutcome.Unchanged)
         verify(store).entries()
-        verify(store).append(WeightEntry("alpha", 3, "x", key = "key-3", version = 1, changed = false))
+        verify(store).append(WeightEntry("alpha", 3, "x", key = "key-3", version = 1, changed = false, caller = "caller"))
         verifyNoMoreInteractions(store)
     }
 
@@ -79,7 +79,7 @@ class WeightBoardTest {
 
         assertThat(outcome).isEqualTo(SetWeightOutcome.Written)
         verify(store).entries()
-        verify(store).append(WeightEntry("alpha", 3, "x", key = "key-4", version = 2))
+        verify(store).append(WeightEntry("alpha", 3, "x", key = "key-4", version = 2, caller = "caller"))
         verifyNoMoreInteractions(store)
     }
 
@@ -95,12 +95,12 @@ class WeightBoardTest {
         val retry = board.setWeight("key-5", "alpha", 3, "x", 0, "caller")
 
         assertThat(retry).isEqualTo(SetWeightOutcome.Written)
-        verify(store, times(2)).append(WeightEntry("alpha", 3, "x", key = "key-5", version = 0))
+        verify(store, times(2)).append(WeightEntry("alpha", 3, "x", key = "key-5", version = 0, caller = "caller"))
     }
 
     @Test
     fun `answers a retry that comes after the weight was stored before the stop as repeated, and writes nothing`() {
-        given(store.entries()).willReturn(listOf(WeightEntry("alpha", 3, "x", key = "key-10", version = 0)))
+        given(store.entries()).willReturn(listOf(WeightEntry("alpha", 3, "x", key = "key-10", version = 0, caller = "caller")))
 
         val retry = board.setWeight("key-10", "alpha", 3, "x", 0, "caller")
 
@@ -112,7 +112,7 @@ class WeightBoardTest {
 
     @Test
     fun `answers a second send of a stored key as repeated, and writes nothing`() {
-        given(store.entries()).willReturn(listOf(WeightEntry("alpha", 3, "x", key = "key-6", version = 0)))
+        given(store.entries()).willReturn(listOf(WeightEntry("alpha", 3, "x", key = "key-6", version = 0, caller = "caller")))
 
         val outcome = board.setWeight("key-6", "alpha", 3, "x", 0, "caller")
 
@@ -125,7 +125,7 @@ class WeightBoardTest {
     @Test
     fun `answers a late repeat of a stored key as repeated while a newer weight stands, and writes nothing`() {
         given(store.entries()).willReturn(
-            listOf(WeightEntry("alpha", 3, "x", key = "key-7", version = 0), WeightEntry("alpha", 5, "y")),
+            listOf(WeightEntry("alpha", 3, "x", key = "key-7", version = 0, caller = "caller"), WeightEntry("alpha", 5, "y")),
         )
 
         val outcome = board.setWeight("key-7", "alpha", 3, "x", 0, "caller")
@@ -141,7 +141,7 @@ class WeightBoardTest {
         given(store.entries()).willReturn(
             listOf(
                 WeightEntry("alpha", 3, "x"),
-                WeightEntry("alpha", 3, "x", key = "key-11", version = 1, changed = false),
+                WeightEntry("alpha", 3, "x", key = "key-11", version = 1, changed = false, caller = "caller"),
                 WeightEntry("alpha", 5, "y"),
             ),
         )
@@ -159,7 +159,7 @@ class WeightBoardTest {
         given(store.entries()).willReturn(
             listOf(
                 WeightEntry("alpha", 3, "x"),
-                WeightEntry("alpha", 3, "x", key = "key-12", version = 1, changed = false),
+                WeightEntry("alpha", 3, "x", key = "key-12", version = 1, changed = false, caller = "caller"),
             ),
         )
 
@@ -176,7 +176,7 @@ class WeightBoardTest {
         given(store.entries()).willReturn(
             listOf(
                 WeightEntry("alpha", 3, "x"),
-                WeightEntry("alpha", 3, "x", key = "key-13", version = 1, changed = false),
+                WeightEntry("alpha", 3, "x", key = "key-13", version = 1, changed = false, caller = "caller"),
             ),
         )
 
@@ -184,13 +184,13 @@ class WeightBoardTest {
 
         assertThat(outcome).isEqualTo(SetWeightOutcome.Written)
         verify(store).entries()
-        verify(store).append(WeightEntry("alpha", 5, "y", key = "key-14", version = 1))
+        verify(store).append(WeightEntry("alpha", 5, "y", key = "key-14", version = 1, caller = "caller"))
         verifyNoMoreInteractions(store)
     }
 
     @Test
     fun `refuses a stored key that comes with other content, and writes nothing`() {
-        given(store.entries()).willReturn(listOf(WeightEntry("alpha", 3, "x", key = "key-8", version = 0)))
+        given(store.entries()).willReturn(listOf(WeightEntry("alpha", 3, "x", key = "key-8", version = 0, caller = "caller")))
 
         val outcome = board.setWeight("key-8", "alpha", 5, "x", 0, "caller")
 
@@ -254,7 +254,7 @@ class WeightBoardTest {
 
         board.setWeight("key-a3", "alpha", 3, "owner sets alpha", 0, "caller")
 
-        verify(store).append(WeightEntry("alpha", 3, "owner sets alpha", key = "key-a3", version = 0))
+        verify(store).append(WeightEntry("alpha", 3, "owner sets alpha", key = "key-a3", version = 0, caller = "caller"))
         verify(audit, times(2)).audit(anyString(), anyString(), anyString(), anyString(), anyString(), anyString())
     }
 
@@ -281,7 +281,7 @@ class WeightBoardTest {
 
     @Test
     fun `writes no audit entry for a repeat of a stored key, since it changes nothing`() {
-        given(store.entries()).willReturn(listOf(WeightEntry("alpha", 3, "owner sets alpha", key = "key-c1", version = 0)))
+        given(store.entries()).willReturn(listOf(WeightEntry("alpha", 3, "owner sets alpha", key = "key-c1", version = 0, caller = "caller")))
 
         val outcome = board.setWeight("key-c1", "alpha", 3, "owner sets alpha", 0, "caller")
 
@@ -394,7 +394,7 @@ class WeightBoardTest {
 
     @Test
     fun `refuses a key that a call for another product already used, since one key space covers the whole board`() {
-        given(store.entries()).willReturn(listOf(WeightEntry("beta", 1, "x", key = "key-s", version = 0)))
+        given(store.entries()).willReturn(listOf(WeightEntry("beta", 1, "x", key = "key-s", version = 0, caller = "caller")))
 
         val outcome = board.setWeight("key-s", "alpha", 3, "x", 0, "caller")
 
@@ -417,7 +417,7 @@ class WeightBoardTest {
         val outcome = secondBoard.setWeight("key-r", "alpha", 3, "x", 0, "caller")
 
         assertThat(outcome).isEqualTo(SetWeightOutcome.Repeated)
-        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-r", version = 0))
+        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-r", version = 0, caller = "caller"))
     }
 
     @Test
