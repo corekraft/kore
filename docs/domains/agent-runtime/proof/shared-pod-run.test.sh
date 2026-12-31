@@ -16,6 +16,7 @@ RUN_COMMIT=237715f6ab133c46c9df7be24cb4806b09fe3bf2
 BASE_COMMIT=449fcc43bb75f54c2d3cb7b5509810108982e499
 BEFORE_DIGEST=sha256:$(printf '%064d' 1)
 AFTER_DIGEST=sha256:$(printf '%064d' 2)
+export STUB_BEFORE_DIGEST=$BEFORE_DIGEST STUB_AFTER_DIGEST=$AFTER_DIGEST
 NAMESPACE=shared-pod-proof
 SLOT_LINE="slot 7 is held by the proof"
 SLOT_FILE=$STUB_DIR/slots.txt
@@ -47,15 +48,33 @@ case "$1" in
         printf '%s\n' "${STUB_REMAINING:-}"
         ;;
       pod)
-        printf '%s\n' "${STUB_RESTARTS:-0}"
+        case "$*" in
+          *imageID*)
+            if [ "$3" = shared-after ]; then
+              printf '%s\n' "${STUB_AFTER_IMAGE_ID:-ghcr.io/corekraft/agent-runtime/service@$STUB_AFTER_DIGEST}"
+            else
+              printf '%s\n' "${STUB_BEFORE_IMAGE_ID:-ghcr.io/corekraft/agent-runtime/service@$STUB_BEFORE_DIGEST}"
+            fi
+            ;;
+          *)
+            printf '%s\n' "${STUB_RESTARTS:-0}"
+            ;;
+        esac
         ;;
     esac
     ;;
-  run)
-    if [ "$2" = "${STUB_RUN_FAIL_POD:-none}" ]; then
-      printf '%s\n' "error: the stub refuses pod $2" >&2
-      exit 1
+  create)
+    if [ "$2" = namespace ]; then
+      exit 0
     fi
+    MANIFEST=$(cat | tr -d '\n')
+    printf 'manifest %s\n' "$MANIFEST" >> "$STUB_CALLS"
+    case "$MANIFEST" in
+      *"\"name\":\"${STUB_RUN_FAIL_POD:-none}\""*)
+        printf '%s\n' "error: the stub refuses the manifest of ${STUB_RUN_FAIL_POD}" >&2
+        exit 1
+        ;;
+    esac
     ;;
   logs)
     printf '%s\n' "${STUB_LOGS:-started}"
@@ -81,6 +100,7 @@ REST=${URL#http://}
 HOSTPORT=${REST%%/*}
 PORT=${HOSTPORT##*:}
 PATH_PART=/${REST#*/}
+PATH_PART=${PATH_PART%%'?'*}
 BODY='{"status":"UP"}'
 STATUS=200
 case "$PATH_PART" in
@@ -96,6 +116,7 @@ if [ "$PORT" = 18082 ]; then
   case "$PATH_PART" in
     /api/v1/agent-sandboxes)
       if [ -n "${STUB_AFTER_SANDBOX_STATUS:-}" ]; then STATUS=$STUB_AFTER_SANDBOX_STATUS; fi
+      if [ -n "${STUB_AFTER_SANDBOX_BODY:-}" ]; then BODY=$STUB_AFTER_SANDBOX_BODY; fi
       ;;
     /actuator/health/readiness)
       if [ -n "${STUB_AFTER_OTHER_STATUS:-}" ]; then STATUS=$STUB_AFTER_OTHER_STATUS; fi
@@ -107,7 +128,17 @@ POST=${FORMAT#*'%{http_code}'}
 printf '%s%s%s%s' "$BODY" "$PRE" "$STATUS" "$POST"
 STUB
 
-chmod +x "$STUB_DIR/kubectl" "$STUB_DIR/curl"
+write_file "$STUB_DIR/k3d" <<'STUB'
+#!/bin/sh
+printf 'k3d %s\n' "$*" >> "$STUB_CALLS"
+if [ "${STUB_K3D_FAIL:-0}" = 1 ]; then
+  printf '%s\n' "error: the stub refuses the image load" >&2
+  exit 1
+fi
+exit 0
+STUB
+
+chmod +x "$STUB_DIR/kubectl" "$STUB_DIR/curl" "$STUB_DIR/k3d"
 write_file "$SLOT_FILE" <<'SLOTS'
 slot 7 is held by the proof
 SLOTS
@@ -154,7 +185,7 @@ expect_no_calls() {
 }
 
 reset_env() {
-  unset STUB_CONTEXT STUB_NS_EXISTS STUB_RESTARTS STUB_LOGS STUB_REMAINING STUB_RUN_FAIL_POD STUB_AFTER_OTHER_STATUS STUB_AFTER_SANDBOX_STATUS
+  unset STUB_CONTEXT STUB_NS_EXISTS STUB_RESTARTS STUB_LOGS STUB_REMAINING STUB_RUN_FAIL_POD STUB_AFTER_OTHER_STATUS STUB_AFTER_SANDBOX_STATUS STUB_AFTER_SANDBOX_BODY STUB_K3D_FAIL STUB_BEFORE_IMAGE_ID STUB_AFTER_IMAGE_ID
   : > "$STUB_CALLS"
 }
 
@@ -212,7 +243,7 @@ export STUB_NS_EXISTS=1
 run_valid
 expect_rc "refuses a namespace that already exists" 1
 expect_out "names check 3 for the namespace" "REFUSED check 3 namespace"
-expect_no_call "creates no pod in an existing namespace" "kubectl run"
+expect_no_call "creates no pod in an existing namespace" "kubectl create --namespace"
 expect_no_call "removes nothing in an existing namespace" "kubectl delete"
 
 reset_env
@@ -247,11 +278,25 @@ run_valid
 expect_rc "passes the four checks and the pod proof" 0
 expect_out "prints the proof line at the base" "PASS shared pod run at base $BASE_COMMIT"
 expect_out "reads back the namespace with no objects left" "remaining in $NAMESPACE: none"
-expect_call_pair "runs the before pod from the before digest" "kubectl run shared-before" "@$BEFORE_DIGEST"
-expect_call_pair "runs the after pod from the after digest" "kubectl run shared-after" "@$AFTER_DIGEST"
-if [ "$(grep -c -F -- "--restart=Never" "$STUB_CALLS")" = 2 ]; then pass "starts both pods with the same settings"; else fail "starts both pods with the same settings" "the two runs differ"; fi
+expect_no_call "runs no kubectl run" "kubectl run"
+expect_call "creates the pods from a manifest in the namespace" "kubectl create --namespace $NAMESPACE -f -"
+expect_call_pair "creates the before pod from the before digest" '"name":"shared-before"' "service@$BEFORE_DIGEST"
+expect_call_pair "creates the after pod from the after digest" '"name":"shared-after"' "service@$AFTER_DIGEST"
+if [ "$(grep -c -F -- '"imagePullPolicy":"IfNotPresent"' "$STUB_CALLS")" = 2 ]; then pass "both pods use an image the node holds"; else fail "both pods use an image the node holds" "a pod may pull its image"; fi
+expect_call_pair "the before pod does not escalate privilege" '"name":"shared-before"' '"allowPrivilegeEscalation":false'
+expect_call_pair "the before pod drops all capabilities" '"name":"shared-before"' '"capabilities":{"drop":["ALL"]}'
+expect_call_pair "the before pod has a read-only root filesystem" '"name":"shared-before"' '"readOnlyRootFilesystem":true'
+expect_call_pair "the before pod sets a memory limit" '"name":"shared-before"' '"limits":{"memory":"1Gi"}'
+expect_call_pair "the after pod does not escalate privilege" '"name":"shared-after"' '"allowPrivilegeEscalation":false'
+expect_call_pair "the after pod drops all capabilities" '"name":"shared-after"' '"capabilities":{"drop":["ALL"]}'
+expect_call_pair "the after pod has a read-only root filesystem" '"name":"shared-after"' '"readOnlyRootFilesystem":true'
+expect_call_pair "the after pod sets a memory limit" '"name":"shared-after"' '"limits":{"memory":"1Gi"}'
 expect_call "calls the health path on the before pod" "curl http://127.0.0.1:18081/actuator/health/liveness"
-expect_call "calls the sandbox path without a token on the after pod" "curl http://127.0.0.1:18082/api/v1/agent-sandboxes"
+expect_call "calls the sandbox path with the suborg query on the after pod" "curl http://127.0.0.1:18082/api/v1/agent-sandboxes?suborg=made-up"
+expect_call_pair "reads the image id of the before pod after it is ready" "kubectl get pod shared-before" "imageID"
+expect_call_pair "reads the image id of the after pod after it is ready" "kubectl get pod shared-after" "imageID"
+expect_call_pair "loads the before image into the node by digest" "k3d image import" "service@$BEFORE_DIGEST"
+expect_call_pair "loads the after image into the node by digest" "k3d image import" "service@$AFTER_DIGEST"
 expect_call "removes the before pod by name" "kubectl delete pod shared-before"
 expect_call "removes the after pod by name" "kubectl delete pod shared-after"
 expect_no_call "never removes the namespace" "kubectl delete namespace"
@@ -260,9 +305,10 @@ reset_env
 reset_args
 export STUB_AFTER_OTHER_STATUS=503
 run_valid
-expect_rc "refuses a second pod that answers another status" 1
-expect_out "names the status and body check" "REFUSED status and body match"
-expect_out "names the call without a flag" "The call without a flag differs"
+expect_rc "refuses a second pod that answers another readiness status" 1
+expect_out "names the readiness status check" "REFUSED status match"
+expect_out "names the readiness call" "The readiness call differs"
+expect_out "prints the reason of the 503 in one line" 'readiness of shared-after answered 503: {"flags":"off"}'
 expect_call "removes the pods after a status difference" "kubectl delete pod shared-after"
 
 reset_env
@@ -272,6 +318,47 @@ run_valid
 expect_rc "refuses a second pod whose sandbox call is not 401" 1
 expect_out "names the sandbox call without a token" "REFUSED sandbox call without token"
 expect_out "gives the status of the second pod" "answered 500, not 401"
+
+reset_env
+reset_args
+export STUB_AFTER_SANDBOX_BODY='{"code":"CALLER_UNKNOWN","message":"request req-2 at 2026-12-31T10:00:00Z was refused"}'
+run_valid
+expect_rc "passes a sandbox body that differs only in its message and time" 0
+expect_out "prints the proof line when only the message differs" "PASS shared pod run at base $BASE_COMMIT"
+
+reset_env
+reset_args
+export STUB_AFTER_SANDBOX_BODY='{"code":"SUBORG_UNKNOWN","message":"no suborg"}'
+run_valid
+expect_rc "refuses a sandbox call whose code differs" 1
+expect_out "names the sandbox status and code check" "REFUSED status and code match"
+expect_out "names the sandbox call with the differing code" "The sandbox call without token differs"
+
+reset_env
+reset_args
+export STUB_AFTER_SANDBOX_BODY='{"message":"no code field"}'
+run_valid
+expect_rc "refuses a sandbox body with no code field" 1
+expect_out "names the sandbox call without a token" "REFUSED sandbox call without token"
+expect_out "says the body has no code field" "no code field"
+
+reset_env
+reset_args
+export STUB_AFTER_IMAGE_ID="ghcr.io/corekraft/agent-runtime/service@sha256:$(printf '%064d' 9)"
+run_valid
+expect_rc "refuses a pod whose image id is not its digest" 1
+expect_out "names the image id check" "REFUSED image id"
+expect_out "names the pod with the other image id" "pod/shared-after runs image id"
+expect_call "removes the pods after an image id difference" "kubectl delete pod shared-after"
+
+reset_env
+reset_args
+export STUB_K3D_FAIL=1
+run_valid
+expect_rc "refuses when an image cannot be loaded into the node" 1
+expect_out "names the image load check" "REFUSED image load"
+expect_no_call "makes no namespace after a failed image load" "kubectl create namespace"
+expect_no_call "makes no pod after a failed image load" "kubectl create --namespace"
 
 reset_env
 reset_args

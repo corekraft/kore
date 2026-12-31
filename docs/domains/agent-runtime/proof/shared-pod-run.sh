@@ -10,8 +10,11 @@ AFTER_POD=shared-after
 BEFORE_PORT=18081
 AFTER_PORT=18082
 HEALTH_PATH=/actuator/health/liveness
-SANDBOX_PATH=/api/v1/agent-sandboxes
-FLAGLESS_PATH=/actuator/health/readiness
+SANDBOX_PATH='/api/v1/agent-sandboxes?suborg=made-up'
+SANDBOX_STATUS_WANTED=401
+READINESS_PATH=/actuator/health/readiness
+SECURITY_CONTEXT='{"allowPrivilegeEscalation":false,"readOnlyRootFilesystem":true,"capabilities":{"drop":["ALL"]}}'
+RESOURCES='{"requests":{"cpu":"100m","memory":"384Mi"},"limits":{"memory":"1Gi"}}'
 NL=$(printf '\nx')
 NL=${NL%x}
 
@@ -77,6 +80,23 @@ printf 'PASS check 3 namespace %s does not exist yet\n' "$ARG_NAMESPACE"
 grep -F -q -- "$ARG_SLOT_LINE" "$ARG_SLOT_FILE" || refuse "check 4 slot" "The slot file $ARG_SLOT_FILE does not hold the slot line. Pass --slot-line with the exact line it holds."
 printf 'PASS check 4 slot line is in %s\n' "$ARG_SLOT_FILE"
 
+load_image() {
+  k3d image import "$IMAGE_REPO@$1" -c kore-local || refuse "image load" "k3d could not load $IMAGE_REPO@$1 into kore-local. Read the k3d error above, then run again."
+  printf 'PASS image load %s into kore-local\n' "$1"
+}
+
+pod_manifest() {
+  cat <<EOF
+{"apiVersion":"v1","kind":"Pod","metadata":{"name":"$1","labels":{"app":"shared-pod-run"}},"spec":{
+"restartPolicy":"Never","automountServiceAccountToken":false,
+"securityContext":{"runAsNonRoot":true,"seccompProfile":{"type":"RuntimeDefault"}},
+"containers":[{"name":"service","image":"$IMAGE_REPO@$2","imagePullPolicy":"IfNotPresent","ports":[{"containerPort":$CONTAINER_PORT}],
+"securityContext":$SECURITY_CONTEXT,"resources":$RESOURCES,
+"volumeMounts":[{"name":"tmp","mountPath":"/tmp"}]}],
+"volumes":[{"name":"tmp","emptyDir":{}}]}}
+EOF
+}
+
 cleanup() {
   for PF in $PF_PIDS; do
     kill "$PF" 2>/dev/null
@@ -134,20 +154,32 @@ call_pod() {
 
   fetch "$PORT" "$SANDBOX_PATH"
   [ "$FETCH_RC" -eq 0 ] || refuse "sandbox call without token" "The sandbox call to $POD failed with curl exit $FETCH_RC. Run kubectl logs $POD --namespace $ARG_NAMESPACE, then run again."
-  [ "$FETCH_STATUS" = 401 ] || refuse "sandbox call without token" "The sandbox call to $POD answered $FETCH_STATUS, not 401."
-  printf 'sandbox call %s status=%s sha256=%s\n' "$POD" "$FETCH_STATUS" "$FETCH_DIGEST"
-  POD_RESULT="$POD_RESULT $FETCH_STATUS $FETCH_DIGEST"
+  [ "$FETCH_STATUS" = "$SANDBOX_STATUS_WANTED" ] || refuse "sandbox call without token" "The sandbox call to $POD answered $FETCH_STATUS, not $SANDBOX_STATUS_WANTED."
+  SANDBOX_CODE=$(printf '%s' "$FETCH_BODY" | tr -d '\n' | sed -n 's/.*"code":"\([^"]*\)".*/\1/p')
+  [ -n "$SANDBOX_CODE" ] || refuse "sandbox call without token" "The sandbox call to $POD answered $FETCH_STATUS with no code field. Run curl http://127.0.0.1:$PORT$SANDBOX_PATH by hand to read the body."
+  printf 'sandbox call %s status=%s code=%s\n' "$POD" "$FETCH_STATUS" "$SANDBOX_CODE"
+  POD_RESULT="$POD_RESULT $FETCH_STATUS $SANDBOX_CODE"
 
-  fetch "$PORT" "$FLAGLESS_PATH"
-  [ "$FETCH_RC" -eq 0 ] || refuse "call without a flag" "The call without a flag to $POD failed with curl exit $FETCH_RC. Run kubectl logs $POD --namespace $ARG_NAMESPACE, then run again."
-  printf 'call without a flag %s status=%s sha256=%s\n' "$POD" "$FETCH_STATUS" "$FETCH_DIGEST"
-  POD_RESULT="$POD_RESULT $FETCH_STATUS $FETCH_DIGEST"
+  fetch "$PORT" "$READINESS_PATH"
+  [ "$FETCH_RC" -eq 0 ] || refuse "readiness call" "The readiness call to $POD failed with curl exit $FETCH_RC. Run kubectl logs $POD --namespace $ARG_NAMESPACE, then run again."
+  printf 'readiness call %s status=%s\n' "$POD" "$FETCH_STATUS"
+  if [ "$FETCH_STATUS" = 503 ]; then
+    REASON=$(printf '%s' "$FETCH_BODY" | tr '\n' ' ')
+    printf 'readiness of %s answered 503: %s\n' "$POD" "${REASON:-no body}"
+  fi
+  POD_RESULT="$POD_RESULT $FETCH_STATUS"
 }
 
 check_restarts() {
   RESTARTS=$(kubectl get pod "$1" --namespace "$ARG_NAMESPACE" -o 'jsonpath={.status.containerStatuses[0].restartCount}') || refuse "restart count" "kubectl get pod $1 failed. Read the kubectl error above, then run again."
   [ "$RESTARTS" = 0 ] || refuse "restart count" "$1 restarted $RESTARTS time(s), not 0."
   printf 'restart count %s = %s\n' "$1" "$RESTARTS"
+}
+
+check_image_id() {
+  IMAGE_ID=$(kubectl get pod "$1" --namespace "$ARG_NAMESPACE" -o 'jsonpath={.status.containerStatuses[0].imageID}') || refuse "image id" "kubectl get pod $1 failed. Read the kubectl error above, then run again."
+  [ "${IMAGE_ID##*@}" = "$2" ] || refuse "image id" "pod/$1 runs image id $IMAGE_ID, not the digest $2. Run kubectl describe pod $1 --namespace $ARG_NAMESPACE to read why."
+  printf 'image id %s = %s\n' "$1" "$2"
 }
 
 check_logs() {
@@ -164,17 +196,22 @@ check_logs() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
+load_image "$ARG_BEFORE_DIGEST"
+load_image "$ARG_AFTER_DIGEST"
+
 kubectl create namespace "$ARG_NAMESPACE" >/dev/null || refuse "namespace create" "kubectl create namespace $ARG_NAMESPACE failed. Read the kubectl error above, then run again."
 NS_MADE=1
 
-kubectl run "$BEFORE_POD" --namespace "$ARG_NAMESPACE" --image="$IMAGE_REPO@$ARG_BEFORE_DIGEST" --restart=Never --labels=app=shared-pod-run >/dev/null || refuse "pod make" "kubectl run $BEFORE_POD failed. Read the kubectl error above, then run again."
+pod_manifest "$BEFORE_POD" "$ARG_BEFORE_DIGEST" | kubectl create --namespace "$ARG_NAMESPACE" -f - >/dev/null || refuse "pod make" "kubectl create of pod $BEFORE_POD failed. Read the kubectl error above, then run again."
 BEFORE_MADE=1
-kubectl run "$AFTER_POD" --namespace "$ARG_NAMESPACE" --image="$IMAGE_REPO@$ARG_AFTER_DIGEST" --restart=Never --labels=app=shared-pod-run >/dev/null || refuse "pod make" "kubectl run $AFTER_POD failed. Read the kubectl error above, then run again."
+pod_manifest "$AFTER_POD" "$ARG_AFTER_DIGEST" | kubectl create --namespace "$ARG_NAMESPACE" -f - >/dev/null || refuse "pod make" "kubectl create of pod $AFTER_POD failed. Read the kubectl error above, then run again."
 AFTER_MADE=1
 printf 'PASS pod make %s and %s in %s with the same settings\n' "$BEFORE_POD" "$AFTER_POD" "$ARG_NAMESPACE"
 
 kubectl wait --for=condition=Ready "pod/$BEFORE_POD" --namespace "$ARG_NAMESPACE" --timeout=180s >/dev/null || refuse "pod ready" "pod/$BEFORE_POD did not become Ready. Run kubectl describe pod $BEFORE_POD --namespace $ARG_NAMESPACE to read why."
+check_image_id "$BEFORE_POD" "$ARG_BEFORE_DIGEST"
 kubectl wait --for=condition=Ready "pod/$AFTER_POD" --namespace "$ARG_NAMESPACE" --timeout=180s >/dev/null || refuse "pod ready" "pod/$AFTER_POD did not become Ready. Run kubectl describe pod $AFTER_POD --namespace $ARG_NAMESPACE to read why."
+check_image_id "$AFTER_POD" "$ARG_AFTER_DIGEST"
 
 kubectl port-forward --namespace "$ARG_NAMESPACE" "pod/$BEFORE_POD" "$BEFORE_PORT:$CONTAINER_PORT" >/dev/null 2>&1 &
 PF_PIDS="$PF_PIDS $!"
@@ -187,14 +224,14 @@ call_pod "$AFTER_POD" "$AFTER_PORT"
 AFTER_RESULT=$POD_RESULT
 
 set -- $BEFORE_RESULT
-B_HEALTH_STATUS=$1; B_HEALTH_DIGEST=$2; B_SANDBOX_STATUS=$3; B_SANDBOX_DIGEST=$4; B_FLAGLESS_STATUS=$5; B_FLAGLESS_DIGEST=$6
+B_HEALTH_STATUS=$1; B_HEALTH_DIGEST=$2; B_SANDBOX_STATUS=$3; B_SANDBOX_CODE=$4; B_READINESS_STATUS=$5
 set -- $AFTER_RESULT
-A_HEALTH_STATUS=$1; A_HEALTH_DIGEST=$2; A_SANDBOX_STATUS=$3; A_SANDBOX_DIGEST=$4; A_FLAGLESS_STATUS=$5; A_FLAGLESS_DIGEST=$6
+A_HEALTH_STATUS=$1; A_HEALTH_DIGEST=$2; A_SANDBOX_STATUS=$3; A_SANDBOX_CODE=$4; A_READINESS_STATUS=$5
 
 [ "$B_HEALTH_STATUS $B_HEALTH_DIGEST" = "$A_HEALTH_STATUS $A_HEALTH_DIGEST" ] || refuse "status and body match" "The health call differs between $BEFORE_POD and $AFTER_POD in status or body."
-[ "$B_SANDBOX_STATUS $B_SANDBOX_DIGEST" = "$A_SANDBOX_STATUS $A_SANDBOX_DIGEST" ] || refuse "status and body match" "The sandbox call without token differs between $BEFORE_POD and $AFTER_POD in status or body."
-[ "$B_FLAGLESS_STATUS $B_FLAGLESS_DIGEST" = "$A_FLAGLESS_STATUS $A_FLAGLESS_DIGEST" ] || refuse "status and body match" "The call without a flag differs between $BEFORE_POD and $AFTER_POD in status or body."
-printf 'PASS status and body match on all three calls\n'
+[ "$B_SANDBOX_STATUS $B_SANDBOX_CODE" = "$A_SANDBOX_STATUS $A_SANDBOX_CODE" ] || refuse "status and code match" "The sandbox call without token differs between $BEFORE_POD and $AFTER_POD in status or code."
+[ "$B_READINESS_STATUS" = "$A_READINESS_STATUS" ] || refuse "status match" "The readiness call differs between $BEFORE_POD and $AFTER_POD in status."
+printf 'PASS status and body match on the health call, status and code match on the sandbox call, status match on the readiness call\n'
 
 check_restarts "$BEFORE_POD"
 check_restarts "$AFTER_POD"
