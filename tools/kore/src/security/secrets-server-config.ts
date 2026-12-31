@@ -69,6 +69,14 @@ function flagSetting(variables: Variables): () => boolean {
       `SECRETS_API_FLAG must be \`on\` or \`off\`, not "${value}". Set the chart value \`flag\`, which sets it, to on or off, then restart the server.`,
     );
   }
+  if (value === "on") {
+    const environment = variables.SECRETS_API_ENVIRONMENT ?? "";
+    if (environment === "") {
+      throw new Error(
+        "SECRETS_API_FLAG is on, but no environment is named. Set the chart value `environment`, which sets `SECRETS_API_ENVIRONMENT`, to the environment name, then restart the server.",
+      );
+    }
+  }
   return () => value === "on";
 }
 
@@ -234,6 +242,7 @@ export function secretsServerSettings(
         records: noDrillRecords,
         currentKey: noCurrentKeyId,
         now: () => new Date(deps.now()),
+        log: deps.log,
       }),
       restorableBackup: refusesEveryRestorableBackup,
       log: deps.log,

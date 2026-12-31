@@ -63,6 +63,7 @@ function gateWith(
     records: recordsPort,
     currentKey: keyPort,
     now: () => now,
+    log: vi.fn(),
   });
 }
 
@@ -249,31 +250,31 @@ function apiDeps(
   options: { flagOn?: boolean } = {},
 ) {
   const write = vi.fn(async () => ({ version: 1 }));
+  const log = vi.fn();
   const records = firstValue;
-  return {
-    deps: {
-      verifier: {
-        verify: async (candidate: string) =>
-          candidate === token ? caller : undefined,
-      },
-      store: {
-        write,
-        list: vi.fn(async () => []),
-        currentVersion: vi.fn(async () => undefined),
-        delete: vi.fn(async () => {}),
-      },
-      log: vi.fn(),
-      flagOn: () => options.flagOn ?? true,
-      environment,
-      firstValue: recordedFirstValueFacts({
-        records,
-        currentKey: { read: async () => currentKey },
-        now: () => now,
-      }),
-      restorableBackup: refusesEveryRestorableBackup,
+  const deps = {
+    verifier: {
+      verify: async (candidate: string) =>
+        candidate === token ? caller : undefined,
     },
-    write,
+    store: {
+      write,
+      list: vi.fn(async () => []),
+      currentVersion: vi.fn(async () => undefined),
+      delete: vi.fn(async () => {}),
+    },
+    log,
+    flagOn: () => options.flagOn ?? true,
+    environment,
+    firstValue: recordedFirstValueFacts({
+      records,
+      currentKey: { read: async () => currentKey },
+      now: () => now,
+      log,
+    }),
+    restorableBackup: refusesEveryRestorableBackup,
   };
+  return { deps, write, log };
 }
 
 test("the API passes its environment to the first-value port, so a record of another environment refuses the write", async () => {
@@ -296,6 +297,22 @@ test("the API accepts the first value when the record of its own environment hol
     "acme/billing/api-key",
     "value-under-test-7f3a",
   );
+});
+
+test("the API refuses the write and logs the source and the cause when the drill records read fails", async () => {
+  const { deps, write, log } = apiDeps({
+    read: async () => {
+      throw new Error("drill store unavailable");
+    },
+  });
+  const response = await handleSecretsRequest(put, deps);
+  expect(response.status).toBe(409);
+  expect(write).not.toHaveBeenCalled();
+  const lines = log.mock.calls.map(([entry]) => String(entry));
+  const sourceLines = lines.filter((line) => line.includes("drill records"));
+  expect(sourceLines).toHaveLength(1);
+  expect(sourceLines[0]).toContain("drill store unavailable");
+  expect(lines.join("\n")).not.toContain("value-under-test-7f3a");
 });
 
 test("the API reads no drill record while the secrets-api flag is off", async () => {

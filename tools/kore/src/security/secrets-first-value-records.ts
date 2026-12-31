@@ -39,6 +39,7 @@ export interface RecordedFactsInputs {
   records: DrillRecordsPort;
   currentKey: CurrentKeyIdPort;
   now: () => Date;
+  log: (line: string) => void;
 }
 
 const maxRecordAgeMs = 30 * 24 * 60 * 60 * 1000;
@@ -100,10 +101,16 @@ function holdsFact(
 async function readOrNothing<T>(
   read: () => Promise<T>,
   nothing: T,
+  source: "drill records" | "current key",
+  log: (line: string) => void,
 ): Promise<T> {
   try {
     return await read();
-  } catch {
+  } catch (error: unknown) {
+    const cause = error instanceof Error ? error.message : String(error);
+    log(
+      `The read of the ${source} failed with ${cause}. The first-value gate counts the facts as missing.`,
+    );
     return nothing;
   }
 }
@@ -114,8 +121,18 @@ export function recordedFirstValueFacts(
   return {
     async read(environment: string): Promise<FirstValueFacts> {
       const [records, currentKeyId] = await Promise.all([
-        readOrNothing(() => inputs.records.read(), []),
-        readOrNothing(() => inputs.currentKey.read(), undefined),
+        readOrNothing(
+          () => inputs.records.read(),
+          [],
+          "drill records",
+          inputs.log,
+        ),
+        readOrNothing(
+          () => inputs.currentKey.read(),
+          undefined,
+          "current key",
+          inputs.log,
+        ),
       ]);
       const now = inputs.now();
       const facts: FirstValueFacts = {};

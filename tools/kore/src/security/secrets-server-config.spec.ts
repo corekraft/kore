@@ -136,8 +136,9 @@ describe("secretsServerSettings flags and port", () => {
   });
 
   test("turns the flag on only for the value on", () => {
+    const on = { ...variables, SECRETS_API_FLAG: "on" };
     const settings = secretsServerSettings(
-      { ...variables, SECRETS_API_FLAG: "on" },
+      { ...on, SECRETS_API_ENVIRONMENT: "nonprod" },
       depsWith(),
     );
     expect(settings.options.flagOn()).toBe(true);
