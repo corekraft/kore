@@ -8,10 +8,15 @@ last-verified: 2026-12-31
 # ADR 0486: The cockpit publisher takes the state of each plan ticket from GitHub, not from a box that a person ticks
 
 Source: [feat(cockpit): the publisher takes the state of each plan ticket from GitHub, not from a box that a person ticks](https://github.com/corekraft/kore/issues/6086)
+Refines: [Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots](../../../decisions/0281-undercurrent-shows-each-service-as-a-cockpit-of-progress-activation-and-uptime-and-a-publisher-sends-it-redacted-snapshots.md)
 
 ## Context
 
-[Undercurrent shows each service as a cockpit of progress, activation and uptime and a publisher sends it redacted snapshots](../../../decisions/0281-undercurrent-shows-each-service-as-a-cockpit-of-progress-activation-and-uptime-and-a-publisher-sends-it-redacted-snapshots.md) sets the publisher and its snapshot. [The harness cockpit check is stricter than the ingest check and one title or link does not stop a post](../../../decisions/0401-the-harness-cockpit-check-is-stricter-than-the-ingest-check-and-one-title-or-link-does-not-stop-a-post.md) sets the cockpit check that the publisher uses. The publisher took the done state of each plan ticket from the tick box of the plan, so a ticket that a person closed on GitHub kept a wrong state until a person ticked the box.
+[Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots](../../../decisions/0281-undercurrent-shows-each-service-as-a-cockpit-of-progress-activation-and-uptime-and-a-publisher-sends-it-redacted-snapshots.md) sets the publisher and its snapshot. [The harness cockpit check is stricter than the ingest check, and one title or link does not stop a post](../../../decisions/0401-the-harness-cockpit-check-is-stricter-than-the-ingest-check-and-one-title-or-link-does-not-stop-a-post.md) sets the cockpit check that the publisher uses. The publisher took the done state of each plan ticket from the tick box of the plan, so a ticket that a person closed on GitHub kept a wrong state until a person ticked the box.
+
+This record refines [Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots](../../../decisions/0281-undercurrent-shows-each-service-as-a-cockpit-of-progress-activation-and-uptime-and-a-publisher-sends-it-redacted-snapshots.md). It changes the done state of a plan step. The done state now comes from the GitHub ticket state, with the tick box as fallback. Record 0281 took the done state from the tick box. A ticket that a person closed on GitHub kept a wrong state until a person ticked the box.
+
+This record uses [The harness cockpit check is stricter than the ingest check, and one title or link does not stop a post](../../../decisions/0401-the-harness-cockpit-check-is-stricter-than-the-ingest-check-and-one-title-or-link-does-not-stop-a-post.md) without change. It does not refine that record.
 
 ## Decision
 

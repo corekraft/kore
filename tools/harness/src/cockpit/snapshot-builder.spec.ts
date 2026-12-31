@@ -105,6 +105,33 @@ describe("buildSnapshot turns each plan file into a plan block", () => {
       ),
     ).toThrow(/infra\/plans\/demo\.md/u);
   });
+
+  it("accepts a blocked step with the blocked-by links unknown cause", () => {
+    const url = "https://github.com/corekraft/kore/issues/1001";
+    const text = [
+      "## Purpose",
+      "",
+      "Show the demo service to its owner.",
+      "",
+      "### Step 0: Wait",
+      "",
+      `- [ ] [Unknown blockers](${url})`,
+      "",
+    ].join("\n");
+    const tickets: TicketFacts = new Map([
+      [url, { state: "open", blockedBy: null }],
+    ]);
+
+    const [plan] = buildSnapshot(
+      input({
+        plans: [{ service: "demo", planFile: "demo.md", text }],
+        tickets,
+      }),
+    ).plans;
+
+    expect(plan?.steps[0]?.state).toBe("blocked");
+    expect(plan?.steps[0]?.blockedCause).toBe("blocked-by links unknown");
+  });
 });
 
 describe("buildSnapshot reads each plan step state from the ticket facts it is given", () => {
