@@ -68,6 +68,20 @@ class GitHubLineRestTest {
     }
 
     @Test
+    fun `refuses with credential-absent and makes no call when the credential is absent`() {
+        val result = rest { null }.get("pulls?state=open&per_page=100&page=1")
+
+        assertThat(result).isInstanceOfSatisfying(GitHubResult.Refused::class.java) { refused ->
+            assertThat(refused.code).isEqualTo("credential-absent")
+            assertThat(refused.message)
+                .contains("lanes-github")
+                .contains("LANES_GITHUB")
+                .contains("lanes.github.credential-file")
+        }
+        verifyNoInteractions(http)
+    }
+
+    @Test
     fun `refuses with credential-unreadable without a call when the credential cannot be read`() {
         val result = rest { throw CredentialUnreadable("/run/lanes/github") }.get("pulls?state=open&per_page=100&page=1")
 
