@@ -4,6 +4,7 @@ import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RecordingKubernetesApi
+import dev.kore.agentruntime.consent.ConsentWork
 import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
@@ -28,6 +29,7 @@ import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.undercurrent.SandboxReports
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -81,6 +83,8 @@ fun withApi(
     results: ResultsPort? = null,
     credentialFilter: CredentialFilter = FakeCredentialFilter,
     tickets: TicketWork? = null,
+    reports: SandboxReports? = null,
+    consent: ConsentWork? = null,
     sources: TicketSources? = null,
     check: Api.() -> Unit,
 ) {
@@ -105,10 +109,12 @@ fun withApi(
         .withBean(SandboxService::class.java, Supplier { service })
         .withBean(CallerResolver::class.java, Supplier { callers })
         .withBean(FlagSource::class.java, Supplier { flags })
-        .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
+        .withUserConfiguration(AgentSandboxController::class.java, ConsentController::class.java, ApiErrors::class.java)
     val withTickets = tickets?.let { runner.withBean(TicketWork::class.java, Supplier { it }) } ?: runner
-    val withSources = sources?.let { withTickets.withBean(TicketSources::class.java, Supplier { it }) } ?: withTickets
-    withSources
+    val withConsent = consent?.let { withTickets.withBean(ConsentWork::class.java, Supplier { it }) } ?: withTickets
+    val withSources = sources?.let { withConsent.withBean(TicketSources::class.java, Supplier { it }) } ?: withConsent
+    val withReports = reports?.let { withSources.withBean(SandboxReports::class.java, Supplier { it }) } ?: withSources
+    withReports
         .run { context ->
             val mvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters<DefaultMockMvcBuilder>(PersonRefusalAudit(callers))

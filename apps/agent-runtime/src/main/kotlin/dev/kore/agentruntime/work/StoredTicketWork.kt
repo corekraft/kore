@@ -31,9 +31,10 @@ class StoredTicketWork(
     private val log = LoggerFactory.getLogger(StoredTicketWork::class.java)
 
     @Synchronized
-    override fun resultBytes(sandbox: String): ByteArray {
+    override fun resultBytes(sandbox: String, admit: (Int) -> Unit): ByteArray {
         val dir = dirOf(sandbox)
         val record = readWork(dir) ?: throw WorkNotStarted()
+        admit(record.ticket)
         if (record.state != WorkState.CHECKED) throw WorkNoResult()
         val resultFile = dir.resolve(RESULT)
         if (!Files.exists(resultFile)) throw WorkNoResult()
@@ -43,29 +44,50 @@ class StoredTicketWork(
     }
 
     @Synchronized
+    override fun state(sandbox: String, ticket: Int): WorkStatus {
+        val dir = dirOf(sandbox)
+        val record = readWork(dir) ?: throw WorkNotStarted()
+        if (record.ticket != ticket) throw WorkNotHeld(ticket, record.ticket)
+        if (record.settled || record.code == NOT_STARTED) return record.status()
+        val state = relay.read(sandbox, record.run)
+        if (state == null && !record.confirmed) return record.status()
+        return settle(sandbox, dir, record, state, record.files != null).status()
+    }
+
+    @Synchronized
+    override fun currentTicket(sandbox: String): Int? = readWork(dirOf(sandbox))?.ticket
+
+    @Synchronized
+    override fun storedStatus(sandbox: String): WorkStatus? = readWork(dirOf(sandbox))?.status()
+
+    @Synchronized
     override fun call(
         sandbox: String,
         ticket: Int,
         files: Boolean,
         furtherTickets: Boolean,
+        admit: (TicketSource) -> Unit,
+        beforeStart: () -> Unit,
     ): WorkStatus {
         val dir = dirOf(sandbox)
-        val record = readWork(dir) ?: return startWork(sandbox, dir, ticket, null, FIRST_RUN, files)
+        val record = readWork(dir) ?: return startWork(sandbox, dir, ticket, null, FIRST_RUN, files, admit, beforeStart)
         if (record.code == SECRET && record.ticket != ticket) throw SecretInResult()
         if (record.closed.any { it.ticket == ticket }) throw WorkTicketTaken()
         if (record.ticket != ticket) {
             if (ticket in record.takenTickets) throw WorkTicketTaken()
             if (!furtherTickets || !record.released) throw WorkBusy(furtherTicket = furtherTickets)
-            return startWork(sandbox, dir, ticket, record, record.run + 1, files)
+            return startWork(sandbox, dir, ticket, record, record.run + 1, files, admit, beforeStart)
         }
         if (record.settled) return record.status()
         if (record.code == NOT_STARTED) {
             val notStarted = relay.read(sandbox, record.run)
-            if (notStarted == null || notStarted == RelayState.NotStarted) return startWork(sandbox, dir, ticket, record, record.run, files)
+            if (notStarted == null || notStarted == RelayState.NotStarted) {
+                return startWork(sandbox, dir, ticket, record, record.run, files, admit, beforeStart)
+            }
             return settle(sandbox, dir, record, notStarted, files).status()
         }
         val state = relay.read(sandbox, record.run)
-        if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record, record.run, files)
+        if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record, record.run, files, admit, beforeStart)
         return settle(sandbox, dir, record, state, files).status()
     }
 
@@ -117,8 +139,11 @@ class StoredTicketWork(
         previous: Record?,
         run: Int,
         files: Boolean,
+        admit: (TicketSource) -> Unit,
+        beforeStart: () -> Unit,
     ): WorkStatus {
         val source = if (files) sources.readFromTicketFiles(ticket) else sources.read(ticket)
+        admit(source)
         if (!COMMIT.matches(source.base)) {
             log.warn("The source base commit does not match the commit ID pattern, so the ticket is not usable: base {}", sanitize(source.base))
             throw TicketNotUsable()
@@ -132,6 +157,7 @@ class StoredTicketWork(
         val resultBefore = if (Files.exists(dir.resolve(RESULT))) Files.readAllBytes(dir.resolve(RESULT)) else null
         writeAtomic(dir.resolve(PATHS), paths.joinToString("\n").toByteArray())
         save(dir, record, null)
+        runBeforeStart(dir, previous, pathsBefore, resultBefore, beforeStart)
         val state =
             try {
                 relay.start(sandbox, "${source.title}\n\n${source.body}", source.archive, run)
@@ -149,6 +175,21 @@ class StoredTicketWork(
         return settle(sandbox, dir, record, state, files).status()
     }
 
+    private fun runBeforeStart(
+        dir: Path,
+        previous: Record?,
+        pathsBefore: ByteArray?,
+        resultBefore: ByteArray?,
+        beforeStart: () -> Unit,
+    ) {
+        try {
+            beforeStart()
+        } catch (refusal: Exception) {
+            restore(dir, previous, pathsBefore, resultBefore)
+            throw refusal
+        }
+    }
+
     private fun refuse(
         dir: Path,
         previous: Record?,
@@ -156,6 +197,16 @@ class StoredTicketWork(
         resultBefore: ByteArray?,
         reason: WorkRefusal,
     ): Nothing {
+        restore(dir, previous, pathsBefore, resultBefore)
+        throw WorkRefused(reason)
+    }
+
+    private fun restore(
+        dir: Path,
+        previous: Record?,
+        pathsBefore: ByteArray?,
+        resultBefore: ByteArray?,
+    ) {
         if (previous != null && (previous.confirmed || previous.takenTickets.isNotEmpty()) && pathsBefore != null) {
             save(dir, previous, resultBefore)
             writeAtomic(dir.resolve(PATHS), pathsBefore)
@@ -163,7 +214,6 @@ class StoredTicketWork(
             Files.deleteIfExists(dir.resolve(WORK))
             Files.deleteIfExists(dir.resolve(PATHS))
         }
-        throw WorkRefused(reason)
     }
 
     private fun settle(

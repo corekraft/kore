@@ -37,6 +37,7 @@ vi.mock("./helm.js", () => ({
   manifestSource: vi.fn(),
   withAbsoluteChart: vi.fn(),
 }));
+vi.mock("./helm-values-input.js", () => ({ helmValuesInput: vi.fn() }));
 vi.mock("./render-redaction.js", () => ({ redactManifest: vi.fn() }));
 vi.mock("./suborg-delivery.js", () => ({ composeSuborgDelivery: vi.fn() }));
 

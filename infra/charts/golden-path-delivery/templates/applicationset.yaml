@@ -52,6 +52,9 @@
 {{- if not .Values.undercurrentDelivery }}
 {{- $excluded = append $excluded "undercurrent" }}
 {{- end }}
+{{- if not .Values.flagServiceDelivery }}
+{{- $excluded = append $excluded "flag-service" }}
+{{- end }}
 {{- $services := printf "infra/environments/%s/services" .Values.environment }}
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet

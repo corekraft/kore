@@ -60,11 +60,12 @@ class GrantService(
         }
     }
 
-    fun read(id: String): GrantRequest =
-        store.findRequest(id)
-            ?: throw NoSuchElementException(
-                "No grant request has the id `$id`. List the grant requests of a provider to find an id.",
-            )
+    fun read(id: String): GrantRequest = store.findRequest(id) ?: throw unknownRequest(id)
+
+    fun unknownRequest(id: String): NoSuchElementException =
+        NoSuchElementException(
+            "No grant request has the id `$id`. List the grant requests of a provider to find an id.",
+        )
 
     fun list(provider: String): List<GrantRequest> = store.listRequests().filter { it.provider == provider }
 

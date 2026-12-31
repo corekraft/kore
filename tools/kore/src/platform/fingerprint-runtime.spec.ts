@@ -11,6 +11,9 @@ vi.mock("../config/index.js", () => ({
 vi.mock("./helm.js", () => ({
   helmUpgradeArgs: vi.fn(),
 }));
+vi.mock("./helm-values-input.js", () => ({
+  helmValuesInput: vi.fn(),
+}));
 
 const repository = fakeRepository();
 const kindLocal = fakeRepository({

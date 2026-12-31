@@ -17,6 +17,11 @@
 {{- $issuer = .Values.tls.issuer }}
 {{- end }}
 {{- $substrate := index (.Values.features | default dict) "agent-substrate" }}
+{{- $reports := index (.Values.features | default dict) "agent-runtime-sandbox-reports" }}
+{{- $undercurrentBase := ((.Values.undercurrent | default dict).base | default "") }}
+{{- if and $reports (not $undercurrentBase) }}
+{{- fail "The feature agent-runtime-sandbox-reports is on, and undercurrent.base is empty. Set undercurrent.base to the base address of the Undercurrent registration route in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -41,10 +46,13 @@ spec:
         app.kubernetes.io/part-of: agent-runtime
         platform.kore.dev/service-account: agent-runtime
         istio.io/dataplane-mode: ambient
-      {{- if or (kindIs "map" .Values.flags) .Values.substrateSetupVersion }}
+      {{- if or (kindIs "map" .Values.flags) (kindIs "map" .Values.consent) .Values.substrateSetupVersion }}
       annotations:
         {{- if kindIs "map" .Values.flags }}
         checksum/flags: {{ toJson .Values.flags | sha256sum }}
+        {{- end }}
+        {{- if kindIs "map" .Values.consent }}
+        checksum/consent: {{ toJson .Values.consent | sha256sum }}
         {{- end }}
         {{- with .Values.substrateSetupVersion }}
         checksum/actor-template: {{ . | quote }}
@@ -64,6 +72,10 @@ spec:
               value: "false"
             - name: AGENTRUNTIME_SUBSTRATE_RECORDS
               value: /var/lib/agent-runtime/records
+            {{- if kindIs "map" .Values.consent }}
+            - name: AGENTRUNTIME_CONSENTFILE
+              value: /etc/agent-runtime/consent/consent.json
+            {{- end }}
             - name: AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS
               value: {{ .Values.substrate.installTimeoutSeconds | quote }}
             {{- if $substrate }}
@@ -81,6 +93,12 @@ spec:
               value: /var/run/secrets/agent-runtime-substrate/router-ca.pem
             - name: AGENTRUNTIME_SUBSTRATE_TEMPLATEFILE
               value: /var/run/secrets/agent-runtime-substrate/actor-template.json
+            {{- end }}
+            {{- if $reports }}
+            - name: AGENTRUNTIME_UNDERCURRENT_BASE
+              value: {{ $undercurrentBase | quote }}
+            - name: AGENTRUNTIME_UNDERCURRENT_TOKENFILE
+              value: /var/run/secrets/undercurrent/token
             {{- end }}
             {{- if kindIs "map" .Values.flags }}
             - name: AGENTRUNTIME_FLAGSFILE
@@ -137,10 +155,16 @@ spec:
             {{- if $substrate }}
             - {name: substrate, mountPath: /var/run/secrets/agent-runtime-substrate, readOnly: true}
             {{- end }}
+            {{- if $reports }}
+            - {name: undercurrent, mountPath: /var/run/secrets/undercurrent, readOnly: true}
+            {{- end }}
             {{- if kindIs "map" .Values.flags }}
             - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
             {{- end }}
             - {name: person, mountPath: /etc/agent-runtime/person, readOnly: true}
+            {{- if kindIs "map" .Values.consent }}
+            - {name: consent, mountPath: /etc/agent-runtime/consent, readOnly: true}
+            {{- end }}
             {{- if $issuer }}
             - {name: tls, mountPath: /var/run/secrets/agent-runtime-tls, readOnly: true}
             {{- end }}
@@ -179,6 +203,15 @@ spec:
                     matchLabels: {podcert.ate.dev/canarying: live}
                   path: router-ca.pem
         {{- end }}
+        {{- if $reports }}
+        - name: undercurrent
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: undercurrent-registration
+                  expirationSeconds: 3600
+                  path: token
+        {{- end }}
         {{- if kindIs "map" .Values.flags }}
         - name: flags
           configMap:
@@ -186,6 +219,10 @@ spec:
         {{- end }}
         - name: person
           configMap: {name: agent-runtime-person, optional: true}
+        {{- if kindIs "map" .Values.consent }}
+        - name: consent
+          configMap: {name: agent-runtime-consent}
+        {{- end }}
         {{- if $issuer }}
         - name: tls
           secret: {secretName: agent-runtime-tls}
@@ -262,6 +299,15 @@ metadata:
   name: agent-runtime-flags
 data:
   flags.json: {{ dict "flags" .Values.flags | toJson | quote }}
+{{- end }}
+{{- if kindIs "map" .Values.consent }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-runtime-consent
+data:
+  consent.json: {{ .Values.consent | toJson | quote }}
 {{- end }}
 ---
 apiVersion: v1

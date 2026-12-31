@@ -1,13 +1,18 @@
 package dev.kore.agentruntime.work
 
 import dev.kore.agentruntime.result.FileChange
+import java.security.MessageDigest
+import java.util.HexFormat
 
 class TicketSource(
     val title: String,
     val body: String,
     val base: String,
     val archive: ByteArray,
-)
+    val labels: List<String> = emptyList(),
+) {
+    fun textSha256(): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest("$title\n$body".toByteArray()))
+}
 
 fun interface TicketSources {
     fun read(ticket: Int): TicketSource
@@ -86,6 +91,8 @@ interface TicketWork {
         ticket: Int,
         files: Boolean = false,
         furtherTickets: Boolean = false,
+        admit: (TicketSource) -> Unit = {},
+        beforeStart: () -> Unit = {},
     ): WorkStatus
 
     fun close(
@@ -94,7 +101,13 @@ interface TicketWork {
         files: Boolean = false,
     ): WorkStatus
 
-    fun resultBytes(sandbox: String): ByteArray
+    fun resultBytes(sandbox: String, admit: (Int) -> Unit = {}): ByteArray
+
+    fun state(sandbox: String, ticket: Int): WorkStatus
+
+    fun currentTicket(sandbox: String): Int? = null
+
+    fun storedStatus(sandbox: String): WorkStatus? = null
 }
 
 class SandboxRefusesWork : RuntimeException()
@@ -114,6 +127,11 @@ enum class WorkRefusal { CLAUDE_NOT_WAITING, SOURCE_REFUSED, RELAY_NOT_STARTED }
 class WorkNoResult : RuntimeException()
 
 class WorkNotStarted : RuntimeException()
+
+class WorkNotHeld(ticket: Int, held: Int) : RuntimeException(
+    "The agent sandbox holds the state of the ticket $held, not the ticket $ticket, so the state of the ticket $ticket is no longer available. " +
+        "The ticket $ticket cannot be given again in this sandbox. Do not read the state of the ticket $ticket again; go on with the next ticket of the queue.",
+)
 
 class WorkRuns : RuntimeException()
 

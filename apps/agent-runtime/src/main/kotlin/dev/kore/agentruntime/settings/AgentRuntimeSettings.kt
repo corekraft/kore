@@ -21,8 +21,10 @@ class AgentRuntimeSettings(
     val serviceImageRepository: String = "ghcr.io/cloudnative-pg",
     val flagger: Flagger = Flagger(),
     val flagsFile: String = "",
+    val consentFile: String = "",
     val substrate: Substrate = Substrate(),
     val suspendEnabled: Boolean = false,
+    val undercurrent: Undercurrent = Undercurrent(),
 ) {
     init {
         require(guestExecStdinChunkBytes in 1..65535) {
@@ -59,6 +61,8 @@ class AgentRuntimeSettings(
     class Pod(val namespace: String, val runtimeClassName: String, val image: String)
 
     class Flagger(val baseUrl: String = "", val keyFile: String = "")
+
+    class Undercurrent(val base: String = "", val tokenFile: String = "")
 
     data class Substrate(
         val command: String = "kubectl-ate",

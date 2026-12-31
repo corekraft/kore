@@ -50,6 +50,11 @@ const FORWARDS: Record<string, readonly string[]> = {
   ],
   "../config/overlay-files.js": ["loadBackupFacts"],
   "./registry-tls-fixtures.js": ["registryCaPem", "registryTlsSecret"],
+  "../cluster/backup-openbao-snapshot.fixtures.js": [
+    "completeEntries",
+    "snapshotOf",
+    "tarOf",
+  ],
   "./platform-readiness.fixtures.js": ["readyRows"],
   "./platform-resilience.fixtures.js": ["healthyClusterOutput"],
   "./local-profile.js": ["localSetup"],
@@ -101,6 +106,7 @@ const FORWARDS: Record<string, readonly string[]> = {
     "helmTemplateArgs",
     "helmUpgradeArgs",
   ],
+  "../platform/helm-values-input.js": ["helmValuesInput"],
   "../platform/k3d-fixtures.js": [
     "nodePortService",
     "runningK3d",

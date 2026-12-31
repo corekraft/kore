@@ -55,11 +55,13 @@
   "features":
     {
       "agent-runtime-images": false,
+      "credential-provider": false,
       "secret-reference-kind": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
+      "application-admission-deny": false,
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
@@ -75,6 +77,7 @@
       "signin-test-user-proof": false,
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
+      "image-digest-check": false,
       "agent-substrate": false,
       "agent-runtime-owner-client": false,
       "database-backups": false,
@@ -85,6 +88,7 @@
       "kore-login": false,
       "certificate-capture": false,
       "event-push-target": false,
+      "failed-job-alerts": false,
       "external-dns": false,
       "ingress-agentgateway": false,
       "managed-empty-target-check": false,
@@ -147,6 +151,7 @@
       "postgresql-image-mirror": true,
       "overlay-mirror-values": true,
       "overlay-real-domain": false,
+      "t3-code": false,
       "overlay-real-domain-prod": true
     },
   "backup":

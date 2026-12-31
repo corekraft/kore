@@ -115,6 +115,12 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "failed-job-alerts",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "reason": "The rule raises a notify-only alert when a Job fails in the namespaces in failedJobNamespaces. In vps, nonprod and prod it needs observability-query-data, and the chart refuses it without that flag."
+      },
+      {
         "name": "platform-alert-keep",
         "kind": "feature",
         "applies": ["local", "vps"]
@@ -516,6 +522,13 @@
         "applies": ["local"]
       },
       {
+        "name": "secrets-api-test-client",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "The two Keycloak test clients exist only in kore-local and kore-nonprod. They must never exist in prod, so the flag does not apply to vps, managed-example or prod."
+      },
+      {
         "name": "shadow-migration",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -548,6 +561,12 @@
         "gates": ["apps/grants/**"]
       },
       {
+        "name": "credential-provider",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "gates": ["apps/credential-provider/**"]
+      },
+      {
         "name": "app-delivery-bump-checklist",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
@@ -561,6 +580,11 @@
         "name": "app-delivery-queue",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "application-admission-deny",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "app-sizing",
@@ -628,6 +652,13 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "managed-example"],
         "reason": "The secrets API takes application secret values in a request body, behind a least-role token, and writes them to the OpenBao that holds application secrets on vps; it stays off until its live proof is recorded ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md))."
+      },
+      {
+        "name": "secrets-api-made-up-values",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "The secrets API takes a made-up value while a first-value fact is missing. The owner allowed that only in kore-local and kore-nonprod (2026-12-28). Activation turns it on in kore-local first, then in kore-nonprod after a recorded kore-local run. The step in kore-local waits until the flag `secrets-api` applies there."
       },
       {
         "name": "database-backups",
@@ -853,6 +884,11 @@
         "applies": ["local", "nonprod"]
       },
       {
+        "name": "agent-nonprod-lane-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "signin-test-user-proof",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
@@ -866,6 +902,12 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "agent-runtime-sandbox-reports",
+        "kind": "feature",
+        "pending": true,
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "lanes-token-scopes",
         "kind": "feature",
         "applies": ["local", "nonprod"]
@@ -876,6 +918,18 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["vps", "managed-example", "prod"],
         "reason": "the egress gateway is part of Agent Substrate, which those environments do not run."
+      },
+      {
+        "name": "image-digest-check",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "nonprod", "prod"],
+        "reason": "the check lists the OPA authorizer image of kore-local only, in the namespace opa-system that kore-local creates by default. Each other environment keeps the key false until the check lists its own images."
+      },
+      {
+        "name": "lanes-service-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
       },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
@@ -898,6 +952,11 @@
       },
       {
         "name": "agent-runner-prune-finds-hc",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
+      {
+        "name": "t3-code",
         "kind": "feature",
         "applies": ["prod"]
       },
@@ -1096,6 +1155,11 @@
       { "name": "review-at-open", "kind": "harness", "applies": ["local"] },
       { "name": "review-delta", "kind": "harness", "applies": ["local"] },
       {
+        "name": "runner-access-token",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "unit-spec-mock-lint",
         "kind": "harness",
         "applies": ["local"]
@@ -1114,6 +1178,11 @@
       },
       {
         "name": "flag-activate-accepts-merge-run",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "flag-activate-refuses-not-applicable",
         "kind": "harness",
         "applies": ["local"]
       },
@@ -1179,6 +1248,11 @@
         "applies": ["local"]
       },
       { "name": "evidence-in-ci", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "pr-open-quick-checks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       {
         "name": "type-aware-lint-in-ci",
         "kind": "harness",

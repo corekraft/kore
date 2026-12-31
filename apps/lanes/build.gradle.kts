@@ -6,7 +6,7 @@ import java.time.Instant
 plugins {
     id("org.jetbrains.kotlin.jvm") version "2.4.21"
     id("org.jetbrains.kotlin.plugin.spring") version "2.4.21"
-    id("org.springframework.boot") version "4.1.2"
+    id("org.springframework.boot") version "4.1.4"
     id("com.google.cloud.tools.jib") version "3.5.4"
 }
 
@@ -20,13 +20,18 @@ springBoot {
 
 dependencies {
     implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
+    constraints {
+        implementation("com.fasterxml.jackson.core:jackson-core:2.22.3")
+        implementation("com.fasterxml.jackson.core:jackson-databind:2.22.3")
+        implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.22.3")
+    }
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
-    implementation("org.springframework.boot:spring-boot-starter-security:4.1.2")
-    implementation("org.springframework.boot:spring-boot-starter-oauth2-client:4.1.2")
-    implementation("org.springframework.boot:spring-boot-starter-jdbc:4.1.2")
-    implementation("org.springframework.boot:spring-boot-starter-session-jdbc:4.1.2")
+    implementation("org.springframework.boot:spring-boot-starter-security:4.1.4")
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-client:4.1.4")
+    implementation("org.springframework.boot:spring-boot-starter-jdbc:4.1.4")
+    implementation("org.springframework.boot:spring-boot-starter-session-jdbc:4.1.4")
     implementation("org.flywaydb:flyway-core:12.4.0")
     implementation("org.flywaydb:flyway-database-postgresql:12.4.0")
     implementation("org.postgresql:postgresql:42.7.14")
@@ -41,7 +46,7 @@ dependencies {
         }
     }
     testImplementation("com.h2database:h2:2.4.240")
-    testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.2")
+    testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.4")
     testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
 }
 
@@ -55,7 +60,7 @@ tasks.processResources {
 }
 
 val graalvmBase =
-    "ghcr.io/graalvm/jdk-community:25.0.2-ol9@sha256:3a9d4b5ef050893a6bfd683ecff0b0de3da3b89d40fda513c9acf9932dec0d9d"
+    "ghcr.io/graalvm/jdk-community:25i6-25.0.5.1-ol9@sha256:d143925e6a183eb378a75e36e92cae1a1a971546e2180d9c08d55048a003ab49"
 val otelAgentVersion = "2.33.1"
 val otelAgentSha256 =
     "e43a270df53c6f423e0ab157be9c27ccc01d5dc3232e162fe54777573db2f149"
@@ -192,3 +197,4 @@ jib {
 
 tasks.named("jib") { dependsOn(stageExtras) }
 tasks.named("jibDockerBuild") { dependsOn(stageExtras) }
+tasks.named("jibBuildTar") { dependsOn(stageExtras) }

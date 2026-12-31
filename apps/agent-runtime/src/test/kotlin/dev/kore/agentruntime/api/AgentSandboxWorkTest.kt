@@ -60,7 +60,14 @@ private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
     val calls = mutableListOf<Pair<String, Int>>()
     val filesFlags = mutableListOf<Boolean>()
 
-    override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus {
+    override fun call(
+        sandbox: String,
+        ticket: Int,
+        files: Boolean,
+        furtherTickets: Boolean,
+        admit: (dev.kore.agentruntime.work.TicketSource) -> Unit,
+        beforeStart: () -> Unit,
+    ): WorkStatus {
         calls += sandbox to ticket
         filesFlags += files
         return answer(ticket)
@@ -68,15 +75,27 @@ private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
 
     override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
-    override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
+    override fun resultBytes(sandbox: String, admit: (Int) -> Unit): ByteArray = throw WorkNotStarted()
+
+    override fun state(sandbox: String, ticket: Int): WorkStatus = throw WorkNotStarted()
 }
 
 private class SizedBy : TicketWork {
-    override fun call(sandbox: String, ticket: Int, files: Boolean, furtherTickets: Boolean): WorkStatus = throw SourceTooLarge(files)
+    override fun call(
+        sandbox: String,
+        ticket: Int,
+        files: Boolean,
+        furtherTickets: Boolean,
+        admit: (dev.kore.agentruntime.work.TicketSource) -> Unit,
+        beforeStart: () -> Unit,
+    ): WorkStatus =
+        throw SourceTooLarge(files)
 
     override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
-    override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
+    override fun resultBytes(sandbox: String, admit: (Int) -> Unit): ByteArray = throw WorkNotStarted()
+
+    override fun state(sandbox: String, ticket: Int): WorkStatus = throw WorkNotStarted()
 }
 
 private class MovingClock(var now: Instant) : Clock() {
