@@ -6,6 +6,7 @@ import {
 } from "./image-scan-ignore.js";
 
 const accepted = {
+  image: "reference",
   vulnerability: "CVE-2026-0001",
   reason:
     "No fixed version exists, and the owner accepted the risk until the expiry date",
@@ -24,6 +25,7 @@ test("reads an ignore file with no entries as no accepted findings", () => {
 
 test("refuses an ignore entry with no expiry date, and names the vulnerability", () => {
   const entry = {
+    image: accepted.image,
     vulnerability: accepted.vulnerability,
     reason: accepted.reason,
   };
@@ -36,6 +38,7 @@ test("refuses an ignore entry with no expiry date, and names the vulnerability",
 
 test("refuses an ignore entry with no reason, and names the vulnerability", () => {
   const entry = {
+    image: accepted.image,
     vulnerability: accepted.vulnerability,
     expires: accepted.expires,
   };
@@ -89,6 +92,27 @@ test("refuses an ignore file that is not JSON, and says how to write it", () => 
 
 test("refuses an ignore entry that is not an object, and says what an entry holds", () => {
   expect(() => parseImageScanIgnore('{"entries": [null]}')).toThrow(
-    "An ignore entry must be an object with vulnerability, reason and expires.",
+    "An ignore entry must be an object with image, vulnerability, reason and expires.",
   );
+});
+
+test("refuses an ignore entry with no image, and says to name the image by name or digest", () => {
+  const entry = {
+    vulnerability: accepted.vulnerability,
+    reason: accepted.reason,
+    expires: accepted.expires,
+  };
+  expect(() =>
+    parseImageScanIgnore(JSON.stringify({ entries: [entry] })),
+  ).toThrow(
+    'Ignore entry CVE-2026-0001 has no image. Name the image by name or digest, such as "reference" or "sha256:...".',
+  );
+});
+
+test("names an image by its name or by its digest", () => {
+  const digest = `sha256:${"a".repeat(64)}`;
+  const byDigest = { ...accepted, image: digest };
+  expect(
+    parseImageScanIgnore(JSON.stringify({ entries: [accepted, byDigest] })),
+  ).toEqual([accepted, byDigest]);
 });

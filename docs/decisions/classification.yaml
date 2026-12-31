@@ -1787,4 +1787,9 @@
       "home": "platform-releases",
       "why": "The check run of a release pull request builds the release job's images, and a failed build blocks the merge: the job pushes nothing and refines the release checks decision.",
     },
+  "0491":
+    {
+      "home": "images",
+      "why": "An image scan ignore entry names its image by name or by digest, and applies only to findings of that image, which the images domain owns.",
+    },
 }
