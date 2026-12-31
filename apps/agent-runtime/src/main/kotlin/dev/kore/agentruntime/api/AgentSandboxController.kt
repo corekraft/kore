@@ -3,6 +3,7 @@ package dev.kore.agentruntime.api
 import com.fasterxml.jackson.annotation.JsonInclude
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
+import dev.kore.agentruntime.consent.ClientCallNotUnderConsent
 import dev.kore.agentruntime.consent.ConsentOff
 import dev.kore.agentruntime.consent.ConsentWork
 import dev.kore.agentruntime.consent.NotAClient
@@ -35,10 +36,12 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
+import dev.kore.agentruntime.undercurrent.SandboxReports
 import dev.kore.agentruntime.work.WorkNotStarted
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import java.time.Instant
+import java.util.concurrent.locks.ReentrantLock
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -155,11 +158,25 @@ class AgentSandboxController(
     private val callers: CallerResolver,
     private val flags: FlagSource,
     private val tickets: TicketWork? = null,
+    private val reports: SandboxReports? = null,
     private val consent: ConsentWork? = null,
     private val sources: TicketSources? = null,
 ) {
+    private val workLocks = Array(64) { ReentrantLock() }
+
+    private fun <T> withWorkLock(id: String, action: () -> T): T {
+        val lock = workLocks[Math.floorMod(id.hashCode(), workLocks.size)]
+        lock.lock()
+        try {
+            return action()
+        } finally {
+            lock.unlock()
+        }
+    }
+
     @GetMapping
     fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
+        refuseNamedClientOtherCall(request)
         if (suborg.isNullOrBlank()) {
             throw FieldInvalid(
                 "suborg",
@@ -176,6 +193,7 @@ class AgentSandboxController(
 
     @GetMapping("/owner-notices")
     fun ownerNotices(request: HttpServletRequest): OwnerNotices {
+        refuseNamedClientOtherCall(request)
         val suborg = callers.resolve(request).suborg
         return OwnerNotices(
             suborg,
@@ -186,11 +204,14 @@ class AgentSandboxController(
     }
 
     @GetMapping("/{id}")
-    fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView =
-        if (isThePerson(request)) marked(id) else seen(id, request)
+    fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView {
+        refuseNamedClientOtherCall(request)
+        return if (isThePerson(request)) marked(id) else seen(id, request)
+    }
 
     @DeleteMapping("/{id}")
     fun stop(@PathVariable id: String, request: HttpServletRequest): SandboxView {
+        refuseNamedClientOtherCall(request)
         seen(id, request)
         return service.stop(id)
     }
@@ -201,6 +222,7 @@ class AgentSandboxController(
         @RequestBody(required = false) body: RunCallRequest?,
         request: HttpServletRequest,
     ): SandboxRunState {
+        refuseNamedClientOtherCall(request)
         seen(id, request)
         val call = body?.toRunCall() ?: run {
             service.checkSuspend(id)
@@ -215,6 +237,7 @@ class AgentSandboxController(
         @RequestBody(required = false) body: RunCallRequest?,
         request: HttpServletRequest,
     ): SandboxRunState {
+        refuseNamedClientOtherCall(request)
         seen(id, request)
         val call = body?.toRunCall() ?: run {
             service.checkResume(id)
@@ -236,6 +259,7 @@ class AgentSandboxController(
         @RequestBody body: CommandRequest,
         request: HttpServletRequest,
     ): CommandResult {
+        refuseNamedClientOtherCall(request)
         requireHolder(id, request)
         if (body.command.isBlank()) {
             throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
@@ -253,6 +277,7 @@ class AgentSandboxController(
         request: HttpServletRequest,
         response: HttpServletResponse,
     ) {
+        refuseNamedClientOtherCall(request)
         val person = isThePerson(request)
         if (!person) requireHolder(id, request)
         if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person)
@@ -310,7 +335,11 @@ class AgentSandboxController(
         val ticket = ticketOf(body)
         val source = tickets ?: throw WorkOff()
         service.countAsWork(id)
-        val status = source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg))
+        val status = withWorkLock(id) {
+            val called = source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg))
+            reports?.workChanged(sandbox.suborg, id, sandbox.product, sandbox.lane, sandbox.idea, called)
+            called
+        }
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
 
@@ -382,11 +411,15 @@ class AgentSandboxController(
         if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
         if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
         val source = tickets ?: throw WorkOff()
-        val status = named.consent.give(key, named.client.id, ticket, sum) { hook, admit ->
-            source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg), admit) {
-                hook()
-                service.countAsWork(id)
+        val status = withWorkLock(id) {
+            val given = named.consent.give(key, named.client.id, ticket, sum) { hook, admit ->
+                source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg), admit) {
+                    service.countAsWork(id)
+                    hook()
+                }
             }
+            reports?.workChanged(sandbox.suborg, id, sandbox.product, sandbox.lane, sandbox.idea, given)
+            given
         }
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
@@ -396,11 +429,16 @@ class AgentSandboxController(
         val sandbox = namedSandbox(named.consent, id)
         if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
         val source = tickets ?: throw WorkOff()
-        named.consent.requireGiven(source.currentTicket(id) ?: throw WorkNotStarted(), heldBySandbox = true)
-        val result = source.resultBytes(id)
+        val result = source.resultBytes(id) { ticket -> named.consent.requireGiven(ticket, heldBySandbox = true) }
         response.contentType = "application/json"
         response.outputStream.write(result)
         response.outputStream.flush()
+    }
+
+    private fun refuseNamedClientOtherCall(request: HttpServletRequest) {
+        if (consent == null || isThePerson(request)) return
+        val client = callers.resolve(request)
+        if (consent.names(client.id)) throw ClientCallNotUnderConsent()
     }
 
     private fun namedSandbox(consent: ConsentWork, id: String): SandboxView {
@@ -413,7 +451,8 @@ class AgentSandboxController(
     }
 
     private fun requireConsentOn(suborg: String) {
-        if (!runCatching { flags.isOn(TICKET_WORK_LANES, suborg) }.getOrDefault(false)) throw ConsentOff()
+        val consentOn = runCatching { flags.isOn(TICKET_WORK_LANES, suborg) }.getOrDefault(false)
+        if (!consentOn) throw ConsentOff()
     }
 
     private fun startWithWorkOn(suborg: String): Boolean =
@@ -439,9 +478,17 @@ class AgentSandboxController(
         @RequestBody(required = false) body: Map<String, Any?>?,
         request: HttpServletRequest,
     ): WorkAnswer {
+        refuseNamedClientOtherCall(request)
         val sandbox = requireCloser(id, request)
         val ticket = ticketOf(body)
-        val status = (tickets ?: throw WorkOff()).close(id, ticket, ticketPathsOn(sandbox.suborg))
+        val source = tickets ?: throw WorkOff()
+        val status = withWorkLock(id) {
+            val closed = source.close(id, ticket, ticketPathsOn(sandbox.suborg))
+            if (closed.ticket == source.currentTicket(id)) {
+                reports?.workChanged(sandbox.suborg, id, sandbox.product, sandbox.lane, sandbox.idea, closed)
+            }
+            closed
+        }
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest)
     }
 
@@ -513,6 +560,7 @@ class AgentSandboxController(
         @RequestHeader(REQUEST_KEY_HEADER, required = false) requestKey: String?,
         request: HttpServletRequest,
     ): SandboxView {
+        refuseNamedClientOtherCall(request)
         val caller = callers.resolve(request)
         if (requestKey == null) {
             throw FieldInvalid(

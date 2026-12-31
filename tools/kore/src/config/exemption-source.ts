@@ -91,8 +91,21 @@ export class FileExemptionSource implements ExemptionSource {
     return (JSON.parse(text) as { exemptions: ListedExemption[] }).exemptions;
   }
 
+  private readonly statuses = new Map<string, Promise<string | undefined>>();
+  private homesRead?: Promise<Map<string, string>>;
+  private adrFilesRead?: Promise<AdrFile[]>;
+
   async adrStatus(adr: number): Promise<string | undefined> {
     const number = String(adr).padStart(4, "0");
+    let status = this.statuses.get(number);
+    if (status === undefined) {
+      status = this.readAdrStatus(number);
+      this.statuses.set(number, status);
+    }
+    return status;
+  }
+
+  private async readAdrStatus(number: string): Promise<string | undefined> {
     const homes = await this.homes();
     const file = (await this.adrFiles()).find((f) => f.number === number);
     if (file === undefined) {
@@ -119,12 +132,22 @@ export class FileExemptionSource implements ExemptionSource {
     return /^status:\s*(\S+)/m.exec(text)?.[1];
   }
 
-  private async homes(): Promise<Map<string, string>> {
+  private homes(): Promise<Map<string, string>> {
+    this.homesRead ??= this.readHomes();
+    return this.homesRead;
+  }
+
+  private async readHomes(): Promise<Map<string, string>> {
     const path = join(this.root, CLASSIFICATION);
     return adrHomes(await reading(path, () => readFile(path, "utf8")));
   }
 
-  private async adrFiles(): Promise<AdrFile[]> {
+  private adrFiles(): Promise<AdrFile[]> {
+    this.adrFilesRead ??= this.listAdrFiles();
+    return this.adrFilesRead;
+  }
+
+  private async listAdrFiles(): Promise<AdrFile[]> {
     const folders = ["docs/decisions"];
     for (const slug of (
       await listIfPresent(join(this.root, "docs/domains"))

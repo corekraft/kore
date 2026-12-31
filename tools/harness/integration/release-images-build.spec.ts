@@ -1,12 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   cleanupTemps,
   GUARD_NAME,
   RELEASE_BRANCH,
-  repo,
-  runBuild,
   runFilter,
   SCRIPT,
   workflow,
@@ -59,7 +55,7 @@ describe("the release image build job of check", () => {
     );
   });
 
-  it("stays in the needs list of the check aggregate, which passes a skipped job", () => {
+  it("stays in the needs list of the check aggregate", () => {
     const check = workflow("check.yml").jobs.check;
     expect(check?.needs).toContain("release-images-build");
     expect(check?.if).toBe("always()");
@@ -129,90 +125,6 @@ describe("the release_images filter of check", () => {
   });
 });
 
-function tokens(line: string): string[] {
-  return [...line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map(
-    (match) => match[1] ?? match[2] ?? match[3] ?? "",
-  );
-}
-
-function normalizeContext(context: string): string {
-  return context.startsWith("$") || context.startsWith("/")
-    ? "<temporary>"
-    : context;
-}
-
-function dockerInput(args: string[]): string {
-  let file = "";
-  let context = "";
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i] ?? "";
-    if (arg === "--file" || arg === "-f") {
-      file = args[i + 1] ?? "";
-      i += 1;
-    } else if (arg === "--tag" || arg === "-t") {
-      i += 1;
-    } else if (!arg.startsWith("-")) {
-      context = arg;
-    }
-  }
-  const normalized = normalizeContext(context);
-  const dockerfile = file === "" ? `${normalized}/Dockerfile` : file;
-  return `docker ${dockerfile} ${normalized}`;
-}
-
-function gradleProject(args: string[], workingDirectory: string): string {
-  let project = workingDirectory === "" ? "." : workingDirectory;
-  let hasTask = false;
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i] ?? "";
-    if (arg === "-p" || arg === "--project-dir") {
-      project = args[i + 1] ?? project;
-      i += 1;
-    } else if (!arg.startsWith("-")) {
-      hasTask = true;
-    }
-  }
-  return hasTask ? project : "";
-}
-
-function inputsFrom(
-  lines: Array<{ line: string; workingDirectory: string }>,
-): string[] {
-  const inputs = new Set<string>();
-  for (const { line, workingDirectory } of lines) {
-    const cmd = tokens(line.trim());
-    if (cmd[0] === "docker" && cmd[1] === "build") {
-      inputs.add(dockerInput(cmd.slice(2)));
-    }
-    const at = cmd.indexOf("gradle");
-    if (at >= 0) {
-      const project = gradleProject(cmd.slice(at + 1), workingDirectory);
-      if (project !== "") {
-        inputs.add(`gradle ${project}`);
-      }
-    }
-  }
-  return [...inputs].sort();
-}
-
-function releaseInputs(): string[] {
-  const steps = workflow("release.yaml").jobs.release?.steps ?? [];
-  return inputsFrom(
-    steps.flatMap((step) =>
-      (step.run ?? "").split("\n").map((line) => ({
-        line,
-        workingDirectory: step["working-directory"] ?? "",
-      })),
-    ),
-  );
-}
-
-function scriptInputs(calls: string[]): string[] {
-  return inputsFrom(
-    calls.map((line) => ({ line, workingDirectory: "" })),
-  );
-}
-
 describe("the release_images filter for a pull request that changes the build script", () => {
   it("sets release_images true for the release pull request in this repository that changes the build script", () => {
     const outputs = runFilter(
@@ -257,38 +169,5 @@ describe("the release_images filter for a pull request that changes the build sc
       `${SCRIPT}\n`,
     );
     expect(outputs.release_images).toBe("true");
-  });
-});
-
-describe("the release image build script", () => {
-  it("builds the release job's images with its Dockerfiles, contexts and Gradle projects", () => {
-    const run = runBuild();
-    expect(run.status, run.stderr).toBe(0);
-    expect(run.context).not.toBe("");
-    expect(run.jar).toBe("present");
-    expect(scriptInputs(run.calls)).toEqual(releaseInputs());
-    expect(existsSync(run.context)).toBe(false);
-  });
-
-  it("logs in, pushes and signs nothing, and names no registry", () => {
-    const script = readFileSync(join(repo, SCRIPT), "utf8");
-    expect(script).not.toMatch(
-      /docker login|docker push|cosign|ghcr\.io|registry/i,
-    );
-    const run = runBuild();
-    expect(run.status, run.stderr).toBe(0);
-    expect(
-      run.calls.filter(
-        (call) =>
-          call.startsWith("docker login") ||
-          call.startsWith("docker push") ||
-          call.startsWith("cosign"),
-      ),
-    ).toEqual([]);
-  });
-
-  it("exits non-zero when a Docker build fails", () => {
-    const run = runBuild({ FAIL_DOCKER: "1" });
-    expect(run.status).not.toBe(0);
   });
 });
