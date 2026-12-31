@@ -24,6 +24,7 @@ PROVIDER_START_CONTAINER=
 PROVIDER_BEFORE_START_CONTAINER=
 PROVIDER_RUN_START_CONTAINER=
 PORT_FORWARD_PIDS=
+GRANTS_PF_PID=
 TAGS_MADE=
 NAMESPACE_MADE=0
 TLS_SECRET_MADE=0
@@ -32,6 +33,10 @@ GRANTS_APPLIED=0
 
 refuse() {
   printf 'REFUSED %s: %s\n' "$1" "$2"
+  if [ -n "$TMP" ] && [ -f "$TMP/grants-port-forward.log" ]; then
+    printf 'PORT-FORWARD LOG last 5 lines:\n'
+    tail -n 5 "$TMP/grants-port-forward.log" 2>/dev/null || true
+  fi
   exit 1
 }
 
@@ -265,29 +270,53 @@ free_port() {
 
 command -v python3 >/dev/null 2>&1 || refuse "ports" "python3 is not on PATH, and the script uses it to pick free local ports. Install python3, then run again."
 GRANTS_LOCAL_PORT=$(free_port) || refuse "ports" "python3 could not pick a free local port. Check python3, then run again."
-kubectl --context "$CONTEXT" --namespace "$NAMESPACE" port-forward "$PF_TARGET" "$GRANTS_LOCAL_PORT:$PF_PORT" > "$TMP/grants-port-forward.log" 2>&1 &
-GRANTS_PF_PID=$!
-PORT_FORWARD_PIDS="$GRANTS_PF_PID"
 RESOLVE="$SERVER_HOST:$GRANTS_LOCAL_PORT:127.0.0.1"
+
+port_open() {
+  python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(0.5); sys.exit(0 if s.connect_ex(("127.0.0.1", int(sys.argv[1]))) == 0 else 1)' "$1"
+}
+
+ensure_port_forward() {
+  if [ -n "$GRANTS_PF_PID" ] && kill -0 "$GRANTS_PF_PID" 2>/dev/null; then
+    return 0
+  fi
+  kubectl --context "$CONTEXT" --namespace "$NAMESPACE" port-forward "$PF_TARGET" "$GRANTS_LOCAL_PORT:$PF_PORT" >> "$TMP/grants-port-forward.log" 2>&1 &
+  GRANTS_PF_PID=$!
+  PORT_FORWARD_PIDS="$PORT_FORWARD_PIDS $GRANTS_PF_PID"
+  PF_WAIT_I=0
+  while [ "$PF_WAIT_I" -lt 10 ]; do
+    if port_open "$GRANTS_LOCAL_PORT"; then
+      return 0
+    fi
+    if ! kill -0 "$GRANTS_PF_PID" 2>/dev/null; then
+      break
+    fi
+    sleep 1
+    PF_WAIT_I=$((PF_WAIT_I + 1))
+  done
+  return 0
+}
+
+ensure_port_forward
 
 LIVE_STATUS=000
 LIVE_RC=1
 i=0
 while [ "$i" -lt 180 ]; do
+  ensure_port_forward
   LIVE_STATUS=$(curl --silent --show-error --max-time 5 --cacert "$TMP/ca1.crt" --resolve "$RESOLVE" --output /dev/null --write-out '%{http_code}' "https://$SERVER_HOST:$GRANTS_LOCAL_PORT/actuator/health/liveness" 2>"$TMP/liveness.err")
   LIVE_RC=$?
   if [ "$LIVE_RC" -eq 0 ] && [ "$LIVE_STATUS" = 200 ]; then
     break
   fi
-  if ! kill -0 "$GRANTS_PF_PID" 2>/dev/null; then
-    refuse "port-forward" "The port-forward to $PF_TARGET in $NAMESPACE stopped before the liveness check answered. Run kubectl --context $CONTEXT --namespace $NAMESPACE logs $POD to read why."
-  fi
   sleep 1
   i=$((i + 1))
 done
-[ "$LIVE_RC" -eq 0 ] || refuse "liveness" "The liveness call to https://$SERVER_HOST:$GRANTS_LOCAL_PORT/actuator/health/liveness failed with curl exit $LIVE_RC. Read $TMP/liveness.err and run kubectl --context $CONTEXT --namespace $NAMESPACE logs $POD, then run again."
-[ "$LIVE_STATUS" = 200 ] || refuse "liveness" "The liveness check answered $LIVE_STATUS, not 200. Run kubectl --context $CONTEXT --namespace $NAMESPACE logs $POD to read why."
+if [ "$LIVE_RC" -ne 0 ] || [ "$LIVE_STATUS" != 200 ]; then
+  refuse "liveness" "The liveness check to https://$SERVER_HOST:$GRANTS_LOCAL_PORT/actuator/health/liveness got no 200 answer within 180 seconds (last curl exit $LIVE_RC, status $LIVE_STATUS). Read $TMP/liveness.err and run kubectl --context $CONTEXT --namespace $NAMESPACE logs $POD, then run again."
+fi
 
+ensure_port_forward
 READY_STATUS=$(curl --silent --show-error --max-time 5 --cacert "$TMP/ca1.crt" --resolve "$RESOLVE" --output "$TMP/readiness.body" --write-out '%{http_code}' "https://$SERVER_HOST:$GRANTS_LOCAL_PORT/actuator/health/readiness" 2>"$TMP/readiness.err")
 READY_RC=$?
 [ "$READY_RC" -eq 0 ] || refuse "readiness" "The readiness call to https://$SERVER_HOST:$GRANTS_LOCAL_PORT/actuator/health/readiness failed with curl exit $READY_RC. Read $TMP/readiness.err and run kubectl --context $CONTEXT --namespace $NAMESPACE logs $POD, then run again."
@@ -297,6 +326,7 @@ case "$READY_STATUS" in
 esac
 record "PASS start probe liveness=$LIVE_STATUS readiness=$READY_STATUS target=$PF_TARGET"
 
+ensure_port_forward
 PLAIN_STATUS=$(curl --silent --max-time 5 --resolve "$RESOLVE" --output /dev/null --write-out '%{http_code}' "http://$SERVER_HOST:$GRANTS_LOCAL_PORT/actuator/health/liveness" 2>"$TMP/plain.err")
 PLAIN_RC=$?
 if [ "$PLAIN_RC" -eq 0 ]; then
@@ -369,6 +399,7 @@ PROVIDER_JAVA="java"
 PROVIDER_LIBS="/app/libs/*"
 RUN_MOUNT="/run/grants-run"
 
+ensure_port_forward
 FIRST_OUT=$(docker run --rm --network host --user "$HOST_UID:$HOST_GID" --workdir /tmp --volume "$TMP:$RUN_MOUNT:ro" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_URL=https://127.0.0.1:$GRANTS_LOCAL_PORT" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE=$RUN_MOUNT/ca1.crt" "$PROVIDER_IMAGE" "$PROVIDER_JAVA" --class-path "$PROVIDER_LIBS" "$RUN_MOUNT/ProviderProbe.java" grants 2>&1)
 FIRST_RC=$?
 [ "$FIRST_RC" -eq 0 ] || refuse "provider trust first authority" "The provider call with the first authority exited $FIRST_RC: $FIRST_OUT. Read the output above and fix the provider image or the Grants call, then run again."
@@ -385,6 +416,7 @@ record "PASS provider trusts first authority detail=$FIRST_OUT"
 LOGS_BEFORE_TEXT=$(kubectl --context "$CONTEXT" --namespace "$NAMESPACE" logs "$POD" 2>/dev/null) || refuse "grants logs" "kubectl logs $POD failed in $NAMESPACE. Read the kubectl error above, then run again."
 LOGS_BEFORE=$(printf '%s\n' "$LOGS_BEFORE_TEXT" | wc -l | tr -d ' ')
 
+ensure_port_forward
 SECOND_OUT=$(docker run --rm --network host --user "$HOST_UID:$HOST_GID" --workdir /tmp --volume "$TMP:$RUN_MOUNT:ro" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_URL=https://127.0.0.1:$GRANTS_LOCAL_PORT" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE=$RUN_MOUNT/ca2.crt" "$PROVIDER_IMAGE" "$PROVIDER_JAVA" --class-path "$PROVIDER_LIBS" "$RUN_MOUNT/ProviderProbe.java" grants 2>&1)
 SECOND_RC=$?
 [ "$SECOND_RC" -eq 0 ] || refuse "provider trust second authority" "The provider call with the second authority exited $SECOND_RC: $SECOND_OUT. Read the output above and fix the provider image or the Grants call, then run again."
@@ -403,10 +435,7 @@ cat "$TMP/server.crt" "$TMP/server.key" > "$TMP/provider-bundle.pem"
 PROVIDER_PORT=$(free_port) || refuse "ports" "python3 could not pick a free port for the provider. Check python3, then run again."
 PROVIDER_START_CONTAINER="grants-provider-run-start-$$"
 
-port_open() {
-  python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(0.5); sys.exit(0 if s.connect_ex(("127.0.0.1", int(sys.argv[1]))) == 0 else 1)' "$1"
-}
-
+ensure_port_forward
 docker run -d --rm --network host --user "$HOST_UID:$HOST_GID" --name "$PROVIDER_START_CONTAINER" --volume "$TMP:$RUN_MOUNT:ro" -e "KORE_CREDENTIAL_PROVIDER_ENABLED=true" -e "KORE_CREDENTIAL_PROVIDER_PORT=$PROVIDER_PORT" -e "KORE_CREDENTIAL_PROVIDER_TLS_BUNDLE=$RUN_MOUNT/provider-bundle.pem" -e "KORE_CREDENTIAL_PROVIDER_CLIENT_CA=$RUN_MOUNT/ca1.crt" -e "KORE_CREDENTIAL_PROVIDER_ATESPACE=made-up-atespace" -e "KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS=https://openbao.made-up.invalid:8200" -e "KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE=$RUN_MOUNT/openbao-token" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_URL=https://127.0.0.1:$GRANTS_LOCAL_PORT" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE=$RUN_MOUNT/ca1.crt" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT=https://keycloak.platform.kore.internal/realms/platform/protocol/openid-connect/token" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_CLIENT_ID=spiffe://cluster.local/ns/kore-credential-provider/sa/credential-provider" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_SERVICE_ACCOUNT_TOKEN_FILE=$RUN_MOUNT/projected-token" "$PROVIDER_IMAGE" >/dev/null || refuse "provider start" "docker run of the provider with complete token exchange settings failed to start. Read the docker error above, then run again."
 
 STARTPROBE_RC=1
@@ -431,6 +460,7 @@ record "PASS provider start complete settings port=$PROVIDER_PORT"
 docker rm -f "$PROVIDER_START_CONTAINER" >/dev/null 2>&1 || refuse "provider start" "docker rm -f $PROVIDER_START_CONTAINER failed. Run docker rm -f $PROVIDER_START_CONTAINER by hand, then run again."
 PROVIDER_START_CONTAINER=
 
+ensure_port_forward
 if MISSING_OUT=$(docker run --rm --network none --user "$HOST_UID:$HOST_GID" --volume "$TMP:$RUN_MOUNT:ro" -e "KORE_CREDENTIAL_PROVIDER_ENABLED=true" -e "KORE_CREDENTIAL_PROVIDER_PORT=$PROVIDER_PORT" -e "KORE_CREDENTIAL_PROVIDER_TLS_BUNDLE=$RUN_MOUNT/provider-bundle.pem" -e "KORE_CREDENTIAL_PROVIDER_CLIENT_CA=$RUN_MOUNT/ca1.crt" -e "KORE_CREDENTIAL_PROVIDER_ATESPACE=made-up-atespace" -e "KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS=https://openbao.made-up.invalid:8200" -e "KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE=$RUN_MOUNT/openbao-token" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_URL=https://127.0.0.1:$GRANTS_LOCAL_PORT" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE=$RUN_MOUNT/ca1.crt" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT=https://keycloak.platform.kore.internal/realms/platform/protocol/openid-connect/token" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_SERVICE_ACCOUNT_TOKEN_FILE=$RUN_MOUNT/projected-token" "$PROVIDER_IMAGE" 2>&1); then
   MISSING_RC=0
 else
@@ -445,6 +475,7 @@ record "PASS token exchange missing setting refused clearly setting=KORE_CREDENT
 
 PROVIDER_BEFORE_START_CONTAINER="grants-provider-run-before-start-$$"
 BEFORE_PROVIDER_PORT=$(free_port) || refuse "ports" "python3 could not pick a free port for the before-image provider. Check python3, then run again."
+ensure_port_forward
 docker run -d --rm --network host --user "$HOST_UID:$HOST_GID" --name "$PROVIDER_BEFORE_START_CONTAINER" --volume "$TMP:$RUN_MOUNT:ro" -e "KORE_CREDENTIAL_PROVIDER_ENABLED=true" -e "KORE_CREDENTIAL_PROVIDER_PORT=$BEFORE_PROVIDER_PORT" -e "KORE_CREDENTIAL_PROVIDER_TLS_BUNDLE=$RUN_MOUNT/provider-bundle.pem" -e "KORE_CREDENTIAL_PROVIDER_CLIENT_CA=$RUN_MOUNT/ca1.crt" -e "KORE_CREDENTIAL_PROVIDER_ATESPACE=made-up-atespace" -e "KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS=https://openbao.made-up.invalid:8200" -e "KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE=$RUN_MOUNT/openbao-token" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_URL=https://127.0.0.1:$GRANTS_LOCAL_PORT" "$PROVIDER_BEFORE_IMAGE" >/dev/null || refuse "provider before start" "docker run of the before-image provider with the settings main knows failed to start. Read the docker error above, then run again."
 
 BEFORESTARTPROBE_RC=1
@@ -471,6 +502,7 @@ PROVIDER_BEFORE_START_CONTAINER=
 
 PROVIDER_RUN_START_CONTAINER="grants-provider-run-run-start-$$"
 RUN_PROVIDER_PORT=$(free_port) || refuse "ports" "python3 could not pick a free port for the run-image provider. Check python3, then run again."
+ensure_port_forward
 docker run -d --rm --network host --user "$HOST_UID:$HOST_GID" --name "$PROVIDER_RUN_START_CONTAINER" --volume "$TMP:$RUN_MOUNT:ro" -e "KORE_CREDENTIAL_PROVIDER_ENABLED=true" -e "KORE_CREDENTIAL_PROVIDER_PORT=$RUN_PROVIDER_PORT" -e "KORE_CREDENTIAL_PROVIDER_TLS_BUNDLE=$RUN_MOUNT/provider-bundle.pem" -e "KORE_CREDENTIAL_PROVIDER_CLIENT_CA=$RUN_MOUNT/ca1.crt" -e "KORE_CREDENTIAL_PROVIDER_ATESPACE=made-up-atespace" -e "KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS=https://openbao.made-up.invalid:8200" -e "KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE=$RUN_MOUNT/openbao-token" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_URL=https://127.0.0.1:$GRANTS_LOCAL_PORT" "$PROVIDER_IMAGE" >/dev/null || refuse "provider run start" "docker run of the run-image provider with the settings main knows failed to start. Read the docker error above, then run again."
 
 RUNSTARTPROBE_RC=1
@@ -495,15 +527,35 @@ record "PASS provider run-image start main settings port=$RUN_PROVIDER_PORT"
 docker rm -f "$PROVIDER_RUN_START_CONTAINER" >/dev/null 2>&1 || refuse "provider run start" "docker rm -f $PROVIDER_RUN_START_CONTAINER failed. Run docker rm -f $PROVIDER_RUN_START_CONTAINER by hand, then run again."
 PROVIDER_RUN_START_CONTAINER=
 
-BEFORE_OUT=$(docker run --rm --network host --user "$HOST_UID:$HOST_GID" --workdir /tmp --volume "$TMP:$RUN_MOUNT:ro" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_URL=https://127.0.0.1:$GRANTS_LOCAL_PORT" "$PROVIDER_BEFORE_IMAGE" "$PROVIDER_JAVA" --class-path "$PROVIDER_LIBS" "$RUN_MOUNT/ProviderProbe.java" grants 2>&1)
-BEFORE_RC=$?
+PAIR_ATTEMPT=1
+while :; do
+  ensure_port_forward
+  BEFORE_OUT=$(docker run --rm --network host --user "$HOST_UID:$HOST_GID" --workdir /tmp --volume "$TMP:$RUN_MOUNT:ro" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_URL=https://127.0.0.1:$GRANTS_LOCAL_PORT" "$PROVIDER_BEFORE_IMAGE" "$PROVIDER_JAVA" --class-path "$PROVIDER_LIBS" "$RUN_MOUNT/ProviderProbe.java" grants 2>&1)
+  BEFORE_RC=$?
+  BEFORE_PF_ALIVE=1
+  if ! kill -0 "$GRANTS_PF_PID" 2>/dev/null; then
+    BEFORE_PF_ALIVE=0
+  fi
+  ensure_port_forward
+  RUN_MAIN_OUT=$(docker run --rm --network host --user "$HOST_UID:$HOST_GID" --workdir /tmp --volume "$TMP:$RUN_MOUNT:ro" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_URL=https://127.0.0.1:$GRANTS_LOCAL_PORT" "$PROVIDER_IMAGE" "$PROVIDER_JAVA" --class-path "$PROVIDER_LIBS" "$RUN_MOUNT/ProviderProbe.java" grants 2>&1)
+  RUN_MAIN_RC=$?
+  RUN_PF_ALIVE=1
+  if ! kill -0 "$GRANTS_PF_PID" 2>/dev/null; then
+    RUN_PF_ALIVE=0
+  fi
+  if [ "$BEFORE_PF_ALIVE" = 1 ] && [ "$RUN_PF_ALIVE" = 1 ]; then
+    break
+  fi
+  if [ "$PAIR_ATTEMPT" -ge 2 ]; then
+    refuse "port-forward" "The port-forward to $PF_TARGET in $NAMESPACE stopped during the before-image and run-image comparison after one repeat. Run kubectl --context $CONTEXT --namespace $NAMESPACE logs $POD to read why."
+  fi
+  PAIR_ATTEMPT=$((PAIR_ATTEMPT + 1))
+done
 [ "$BEFORE_RC" -eq 0 ] || refuse "provider before-image answer" "The before-image probe call exited $BEFORE_RC: $BEFORE_OUT. Read the output above and fix the before-image provider or the Grants call, then run again."
 case "$BEFORE_OUT" in
   "ANSWER "*) ;;
   *) refuse "provider before-image answer" "The before-image probe call printed no HTTP answer line: $BEFORE_OUT. Check the before-image provider and Grants, then run again." ;;
 esac
-RUN_MAIN_OUT=$(docker run --rm --network host --user "$HOST_UID:$HOST_GID" --workdir /tmp --volume "$TMP:$RUN_MOUNT:ro" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_URL=https://127.0.0.1:$GRANTS_LOCAL_PORT" "$PROVIDER_IMAGE" "$PROVIDER_JAVA" --class-path "$PROVIDER_LIBS" "$RUN_MOUNT/ProviderProbe.java" grants 2>&1)
-RUN_MAIN_RC=$?
 [ "$RUN_MAIN_RC" -eq 0 ] || refuse "provider before-image answer" "The run-image probe call with the settings main knows exited $RUN_MAIN_RC: $RUN_MAIN_OUT. Read the output above and fix the run provider image or the Grants call, then run again."
 case "$RUN_MAIN_OUT" in
   "ANSWER "*) ;;
