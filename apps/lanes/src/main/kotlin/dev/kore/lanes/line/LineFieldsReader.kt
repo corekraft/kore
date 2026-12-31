@@ -63,7 +63,7 @@ class LineFieldsReader(
     @Synchronized
     fun fieldsFor(product: String, allRequests: List<SourceRequest>): SourceFields {
         if (!fieldsEnabled) return SourceFields()
-        if (!isOn(FLAG, flags)) return SourceFields()
+        if (!isOn("lanes-view", flags)) return SourceFields()
         val readAt = now()
         val lastAttempt = attemptedAt
         if (lastAttempt == null || Duration.between(lastAttempt, readAt) >= READ_EVERY) {
@@ -328,7 +328,6 @@ class LineFieldsReader(
         )
 
     private companion object {
-        const val FLAG = "lanes-view"
         const val PAGE_SIZE = 100
         const val PAGE_LIMIT = 50
         const val PRODUCT_LABEL_PREFIX = "product-"
