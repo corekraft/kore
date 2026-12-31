@@ -1,10 +1,10 @@
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   openbaoDumpSigner,
   verifySignedManifest,
   type SigningKeyList,
 } from "../../src/cluster/index.js";
-import { sha256 } from "../../src/cluster/export-manifest.js";
 import {
   rootToken,
   startBao,
@@ -20,6 +20,10 @@ const JWT = ["made", "up", "service-account-jwt"].join(".");
 const MANIFEST = '{\n  "version": 1,\n  "environment": "vps"\n}\n';
 const OBJECT =
   "vps/golden-path/pg-main/app/2026-12-29T04-05-06Z.sql.age.manifest.json";
+
+function sha256(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
 
 async function mountTransit(address: string): Promise<void> {
   const answer = await fetch(`${address}/v1/sys/mounts/${MOUNT}`, {
