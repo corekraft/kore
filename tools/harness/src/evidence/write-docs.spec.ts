@@ -28,6 +28,7 @@ vi.mock("./section.js", async (importOriginal) => ({
   digestOf: vi.fn(() => "sha256:digest"),
   hasDeclaration: vi.fn(() => true),
   renderSection: vi.fn(() => "## Evidence\n"),
+  runSectionOf: vi.fn(() => ({})),
   spliceSection: vi.fn((body: string) => ({ body })),
 }));
 vi.mock("./scan.js", async (importOriginal) => ({
@@ -37,6 +38,7 @@ vi.mock("./scan.js", async (importOriginal) => ({
 }));
 vi.mock("./status.js", () => ({
   postEvidenceStatus: vi.fn(),
+  runStatusOf: vi.fn(() => ({})),
   stateOf: vi.fn(() => "success"),
 }));
 
