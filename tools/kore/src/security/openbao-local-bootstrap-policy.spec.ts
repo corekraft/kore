@@ -5,6 +5,8 @@ import { repoRoot } from "./openbao-bootstrap-removal-fixtures.js";
 
 const localLoginPath =
   "infra/environments/local/values/openbao-operator-login.yaml";
+const nonprodLoginPath =
+  "infra/environments/nonprod/values/openbao-operator-login.yaml";
 
 async function bootstrapPolicyOf(path: string): Promise<string> {
   const values = JSON.parse(await readFile(join(repoRoot, path), "utf8")) as {
@@ -79,5 +81,27 @@ describe("the local bootstrap policy reads and deletes its own policy", () => {
       "read",
       "delete",
     ]);
+  });
+});
+
+describe("the local bootstrap policy lets the operator token revoke only itself", () => {
+  test("the bootstrap login gets exactly the update capability on auth/token/revoke-self", async () => {
+    const policy = await bootstrapPolicyOf(localLoginPath);
+    expect(capabilitiesOf(policy, "auth/token/revoke-self")).toEqual([
+      "update",
+    ]);
+  });
+
+  test("the bootstrap policy names no revoke of another token, by id or by accessor", async () => {
+    const policy = await bootstrapPolicyOf(localLoginPath);
+    expect(capabilitiesOf(policy, "auth/token/revoke")).toBeUndefined();
+    expect(
+      capabilitiesOf(policy, "auth/token/revoke-accessor"),
+    ).toBeUndefined();
+  });
+
+  test("the nonprod bootstrap policy names no revoke-self, so the nonprod login stays unchanged", async () => {
+    const policy = await bootstrapPolicyOf(nonprodLoginPath);
+    expect(capabilitiesOf(policy, "auth/token/revoke-self")).toBeUndefined();
   });
 });

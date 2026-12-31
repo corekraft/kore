@@ -124,5 +124,14 @@ export {
 } from "./openbao-local-chain-made-up.js";
 export { nodeFiles, runLocalLoginProof } from "./openbao-local-login-live.js";
 export { ProofCalls } from "./openbao-local-login-calls.js";
-export { sealPath } from "./openbao-local-login-names.js";
+export { bootstrapLogin } from "./openbao-local-login-bootstrap.js";
+export {
+  loginAudience,
+  loginMount,
+  loginRole,
+  sealPath,
+  serverEnv,
+} from "./openbao-local-login-names.js";
+export { madeUpAccount } from "./openbao-made-up-values.js";
+export { madeUpNamespace } from "./openbao-local-chain-made-up.js";
 export { SealKey } from "./openbao-local-login-seal.js";

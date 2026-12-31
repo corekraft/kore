@@ -26,6 +26,10 @@ import {
 } from "./openbao-chain-store-calls-environment.js";
 import { callDifference } from "./openbao-chain-store-calls-diff.js";
 import {
+  mountStandsCheck,
+  revokeSelfCheck,
+} from "./openbao-chain-store-calls-checks.js";
+import {
   auditDenials,
   initializePaths,
   localServerConfig,
@@ -205,6 +209,12 @@ for (const step of chainSteps) {
       expect(outcome.result).toBe(step.expect);
     },
   );
+  if (step.action === "prepare-close") {
+    mountStandsCheck();
+  }
+  if (step.action === "read-first-start") {
+    revokeSelfCheck();
+  }
 }
 
 testWithCalls(
