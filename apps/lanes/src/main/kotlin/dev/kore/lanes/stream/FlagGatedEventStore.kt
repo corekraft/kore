@@ -12,8 +12,8 @@ class FlagGatedEventStore(
     override fun after(product: String, afterId: Long): List<StoredEvent> =
         if (isOn(FLAG, flags)) inner.after(product, afterId) else emptyList()
 
-    override fun subscribe(listener: (StoredEvent) -> Unit): AutoCloseable =
-        if (isOn(FLAG, flags)) inner.subscribe(listener) else AutoCloseable {}
+    override fun subscribe(listener: (StoredEvent) -> Unit, onEnded: () -> Unit): AutoCloseable =
+        if (isOn(FLAG, flags)) inner.subscribe(listener, onEnded) else AutoCloseable {}
 
     companion object {
         const val FLAG = "lanes-weights"

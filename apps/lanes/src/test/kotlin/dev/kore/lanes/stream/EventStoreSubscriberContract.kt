@@ -5,6 +5,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -28,7 +29,9 @@ abstract class EventStoreSubscriberContract {
         store.subscribe { secondHeard += it.id }
 
         try {
-            val appended = appendMoreThanAnyLaneHolds(store)
+            val appended = appendMoreThanAnyLaneHolds(store) { appendedSoFar ->
+                waitUntil(WAIT_LIMIT_MILLIS) { secondHeard.size == appendedSoFar }
+            }
             waitUntil(WAIT_LIMIT_MILLIS) { secondHeard.size == appended.size }
             release.countDown()
             waitUntil(SETTLE_LIMIT_MILLIS) { blockedHeard.size == appended.size }
@@ -56,11 +59,33 @@ abstract class EventStoreSubscriberContract {
         }
     }
 
-    private fun appendMoreThanAnyLaneHolds(store: EventStore): List<Long> {
+    @Test
+    fun `tells a blocked caller once that its stream ended`() {
+        val store = newStore()
+        val release = CountDownLatch(1)
+        val endedCalls = AtomicInteger()
+        store.subscribe({ release.await(BLOCK_LIMIT_SECONDS, TimeUnit.SECONDS) }, { endedCalls.incrementAndGet() })
+
+        try {
+            appendMoreThanAnyLaneHolds(store)
+            waitUntil(WAIT_LIMIT_MILLIS) { endedCalls.get() > 0 }
+
+            assertThat(endedCalls.get()).isEqualTo(1)
+        } finally {
+            release.countDown()
+        }
+    }
+
+    private fun appendMoreThanAnyLaneHolds(store: EventStore, pace: (Int) -> Unit = {}): List<Long> {
         val appender: ExecutorService = Executors.newSingleThreadExecutor()
         try {
             return appender.submit<List<Long>> {
-                List(MORE_THAN_ANY_LANE_HOLDS) { store.append(event())!!.id }
+                val ids = mutableListOf<Long>()
+                while (ids.size < MORE_THAN_ANY_LANE_HOLDS) {
+                    ids += store.append(event())!!.id
+                    if (ids.size % APPENDS_PER_PACE == 0) pace(ids.size)
+                }
+                ids
             }.get(APPEND_LIMIT_SECONDS, TimeUnit.SECONDS)
         } finally {
             appender.shutdownNow()
@@ -77,6 +102,7 @@ abstract class EventStoreSubscriberContract {
 
     private companion object {
         const val MORE_THAN_ANY_LANE_HOLDS = 1_500
+        const val APPENDS_PER_PACE = 500
         const val BLOCK_LIMIT_SECONDS = 10L
         const val APPEND_LIMIT_SECONDS = 10L
         const val WAIT_LIMIT_MILLIS = 5_000L

@@ -73,6 +73,7 @@ class EventStreamController(
                     }
                 },
                 heartbeatIntervalMillis = settings.eventStreamKeepaliveInterval.toMillis(),
+                onStreamEnded = { emitter.complete() },
             )
         val ended = AtomicBoolean(false)
         val endStream = {

@@ -2,18 +2,14 @@ package dev.kore.lanes.stream
 
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
-import java.util.concurrent.CopyOnWriteArrayList
-import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
-
-private val log = LoggerFactory.getLogger("dev.kore.lanes.stream")
 
 class PostgresEventStore(
     private val jdbc: JdbcTemplate,
     private val keptLimit: Int = DEFAULT_KEPT_LIMIT,
 ) : EventStore {
-    private val listeners = CopyOnWriteArrayList<(StoredEvent) -> Unit>()
+    private val lanes = SubscriberLanes()
     private val json = ObjectMapper()
 
     init {
@@ -32,17 +28,15 @@ class PostgresEventStore(
         }
         val stored = insert(event)
         jdbc.update(DROP_OLDEST_SQL, stored.id - keptLimit)
-        listeners.toList().forEach { notifyOne(it, stored) }
+        lanes.publish(stored)
         return stored
     }
 
     override fun after(product: String, afterId: Long): List<StoredEvent> =
         jdbc.query(AFTER_SQL, eventRow, product, afterId)
 
-    override fun subscribe(listener: (StoredEvent) -> Unit): AutoCloseable {
-        listeners += listener
-        return AutoCloseable { listeners -= listener }
-    }
+    override fun subscribe(listener: (StoredEvent) -> Unit, onEnded: () -> Unit): AutoCloseable =
+        lanes.subscribe(listener, onEnded)
 
     private fun storedByKey(key: String): StoredEvent? = jdbc.query(BY_KEY_SQL, eventRow, key).singleOrNull()
 
@@ -80,18 +74,6 @@ class PostgresEventStore(
 
     private fun readDetail(text: String): Map<String, Any?> =
         json.readValue(text, object : TypeReference<Map<String, Any?>>() {})
-
-    private fun notifyOne(listener: (StoredEvent) -> Unit, stored: StoredEvent) {
-        try {
-            listener(stored)
-        } catch (failure: Exception) {
-            log.error(
-                "A listener of the event store failed on event {}. The event stays stored, and the other listeners still hear it. Fix the listener that threw. The cause follows.",
-                stored.id,
-                failure,
-            )
-        }
-    }
 
     companion object {
         const val DEFAULT_KEPT_LIMIT = 100_000

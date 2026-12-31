@@ -12,6 +12,7 @@ class EventFeed(
     private val onSendFailed: (Exception) -> Unit,
     private val heartbeat: (() -> Unit)? = null,
     private val heartbeatIntervalMillis: Long = LanesSettings.DEFAULT_EVENT_STREAM_KEEPALIVE_INTERVAL.toMillis(),
+    private val onStreamEnded: () -> Unit = {},
 ) : AutoCloseable {
     private var sentUpTo = afterId
     private var closed = false
@@ -20,7 +21,7 @@ class EventFeed(
 
     @Synchronized
     fun start() {
-        subscription = store.subscribe { catchUp() }
+        subscription = store.subscribe({ catchUp() }, onStreamEnded)
         try {
             catchUp()
         } catch (failure: Exception) {

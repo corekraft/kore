@@ -314,7 +314,7 @@ private class ListEventStore : EventStore {
     override fun after(product: String, afterId: Long): List<StoredEvent> =
         events.filter { it.product == product && it.id > afterId }
 
-    override fun subscribe(listener: (StoredEvent) -> Unit): AutoCloseable {
+    override fun subscribe(listener: (StoredEvent) -> Unit, onEnded: () -> Unit): AutoCloseable {
         listeners += listener
         return AutoCloseable { listeners -= listener }
     }
