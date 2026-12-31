@@ -211,4 +211,25 @@ class ProviderSettingsTest {
 
         assertEquals("http://openbao:8200", settings.openBao!!.address.toString())
     }
+
+    @Test
+    fun `stops at start with a plain http token endpoint and names the setting`() {
+        val value = "http://keycloak.example:8443/realms/platform/protocol/openid-connect/token"
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(
+                env(projectedToken) + mapOf(
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT" to value,
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_CLIENT_ID" to "credential-provider",
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_SERVICE_ACCOUNT_TOKEN_FILE" to "/run/keycloak/token",
+                ),
+            )
+        }
+
+        assertTrue(
+            failure.message!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT"),
+            failure.message,
+        )
+        assertTrue(failure.message!!.contains("plain http"), failure.message)
+        assertFalse(failure.message!!.contains(value), failure.message)
+    }
 }
