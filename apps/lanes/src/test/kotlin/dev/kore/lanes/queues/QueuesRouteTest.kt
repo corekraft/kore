@@ -139,10 +139,9 @@ class QueuesRouteTest {
     }
 
     @Test
-    fun `answers 503 with the refusal code when GitHub refuses the read of an open issue`() {
+    fun `answers 503 with the refusal code when GitHub refuses the read of the open leaves`() {
         val product = "queue-alpha-refusal"
-        github.hold(31, labels = listOf("product-$product", "shape:impl", "rank:now"))
-        github.refuseIssue("github-unavailable")
+        github.refuseOpenLeaves("github-unavailable")
 
         val read = get("/queues/$product", readToken)
 

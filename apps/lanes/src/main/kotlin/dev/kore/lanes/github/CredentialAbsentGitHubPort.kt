@@ -15,7 +15,7 @@ class CredentialAbsentGitHubPort(private val reference: String, private val vari
 
     override fun openPullRequests(): GitHubResult<List<PullRequestView>> = refused()
 
-    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> = refused()
+    override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> = refused()
 
     private fun <T> refused(): GitHubResult<T> =
         GitHubResult.Refused(
