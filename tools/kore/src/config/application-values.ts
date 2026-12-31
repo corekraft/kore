@@ -1,5 +1,5 @@
 import { readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { exists } from "./files.js";
 import type { Repository } from "./types.js";
 
@@ -19,6 +19,9 @@ async function applicationNames(root: string): Promise<Set<string>> {
   }
 }
 
+const isPathList = (paths: unknown): paths is string[] =>
+  Array.isArray(paths) && paths.every((path) => typeof path === "string");
+
 export async function applicationValuesErrors(
   repository: Pick<Repository, "root" | "environment">,
 ): Promise<string[]> {
@@ -35,13 +38,36 @@ export async function applicationValuesErrors(
       ([application]) =>
         `environment.applicationValues names unknown application ${application}; use the name of a folder below apps/, or remove the entry`,
     );
-  const candidates = entries
-    .filter(([application]) => known.has(application))
-    .flatMap(([application, paths]) =>
-      paths.map((path) => ({ application, path })),
-    );
+  const candidates: {
+    application: string;
+    path: string;
+    resolved: string;
+  }[] = [];
+  const pathErrors: string[] = [];
+  for (const [application, paths] of entries) {
+    if (!known.has(application) || !isPathList(paths)) {
+      continue;
+    }
+    for (const path of paths) {
+      if (isAbsolute(path)) {
+        pathErrors.push(
+          `${application}: environment application values path is absolute: ${path}; use a path relative to the repository root, or remove the entry`,
+        );
+        continue;
+      }
+      const resolved = resolve(repository.root, path);
+      const inner = relative(repository.root, resolved);
+      if (inner.startsWith("..") || isAbsolute(inner)) {
+        pathErrors.push(
+          `${application}: environment application values path leaves the repository root: ${path}; use a path inside the repository, or remove the entry`,
+        );
+        continue;
+      }
+      candidates.push({ application, path, resolved });
+    }
+  }
   const present = await Promise.all(
-    candidates.map(({ path }) => exists(join(repository.root, path))),
+    candidates.map(({ resolved }) => exists(resolved)),
   );
   const missing = candidates
     .filter((_, index) => !present[index])
@@ -49,5 +75,5 @@ export async function applicationValuesErrors(
       ({ application, path }) =>
         `${application}: environment application values file does not exist: ${path}; create the file, or remove the entry`,
     );
-  return [...unknown, ...missing];
+  return [...unknown, ...pathErrors, ...missing];
 }

@@ -179,3 +179,23 @@ test("the local pull policy is never Always or IfNotPresent", () => {
     "image.pullPolicy=Never",
   ]);
 });
+
+test("a values path that is absolute is refused, naming the path, the cause and the fix", () => {
+  expect(() =>
+    releaseArgs(repository, "grants", "grants", "/charts/w", {
+      values: ["/etc/passwd"],
+    }),
+  ).toThrow(
+    "application values path is absolute: /etc/passwd; use a path relative to the repository root, or remove the entry",
+  );
+});
+
+test("a values path that leaves the repository root is refused, naming the path, the cause and the fix", () => {
+  expect(() =>
+    releaseArgs(repository, "grants", "grants", "/charts/w", {
+      values: ["../outside.yaml"],
+    }),
+  ).toThrow(
+    "application values path leaves the repository root: ../outside.yaml; use a path inside the repository, or remove the entry",
+  );
+});

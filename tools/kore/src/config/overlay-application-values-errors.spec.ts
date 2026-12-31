@@ -23,7 +23,10 @@ vi.mock("node:fs/promises", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:fs/promises")>()),
   readdir: vi.fn(),
 }));
-vi.mock("node:path");
+vi.mock("node:path", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:path")>()),
+  join: vi.fn(),
+}));
 vi.mock("./alert-email.js");
 vi.mock("./backup-endpoint.js", () => ({ backupEndpointErrors: vi.fn() }));
 vi.mock("./backup-target.js", () => ({ backupTargetErrors: vi.fn() }));
@@ -94,6 +97,46 @@ test("application values that name a known application with an existing file pas
   const environment = fakeEnvironment({
     applicationValues: {
       grants: ["infra/environments/local/values/grants.yaml"],
+    },
+  });
+  expect(await overlayErrors(repository([], environment))).toEqual([]);
+});
+
+test("an absolute application values path is refused, naming the path, the cause and the fix", async () => {
+  vi.mocked(readdir).mockResolvedValue([
+    { name: "grants", isDirectory: () => true },
+  ] as never);
+  const environment = fakeEnvironment({
+    applicationValues: {
+      grants: ["/etc/passwd"],
+    },
+  });
+  expect(await overlayErrors(repository([], environment))).toEqual([
+    "grants: environment application values path is absolute: /etc/passwd; use a path relative to the repository root, or remove the entry",
+  ]);
+});
+
+test("an application values path with .. that leaves the repository root is refused, naming the path, the cause and the fix", async () => {
+  vi.mocked(readdir).mockResolvedValue([
+    { name: "grants", isDirectory: () => true },
+  ] as never);
+  const environment = fakeEnvironment({
+    applicationValues: {
+      grants: ["../outside.yaml"],
+    },
+  });
+  expect(await overlayErrors(repository([], environment))).toEqual([
+    "grants: environment application values path leaves the repository root: ../outside.yaml; use a path inside the repository, or remove the entry",
+  ]);
+});
+
+test("an application values path inside the repository still passes, even with a step that stays below the root", async () => {
+  vi.mocked(readdir).mockResolvedValue([
+    { name: "grants", isDirectory: () => true },
+  ] as never);
+  const environment = fakeEnvironment({
+    applicationValues: {
+      grants: ["infra/environments/local/values/../values/grants.yaml"],
     },
   });
   expect(await overlayErrors(repository([], environment))).toEqual([]);

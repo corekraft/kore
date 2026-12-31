@@ -1,3 +1,4 @@
+import { isAbsolute, relative, resolve } from "node:path";
 import {
   absolute,
   isLocalProvider,
@@ -7,6 +8,22 @@ import {
   internalGateway,
 } from "../config/index.js";
 import type { LockedImage } from "../images/index.js";
+
+function valuesFilePath(repository: Repository, path: string): string {
+  if (isAbsolute(path)) {
+    throw new Error(
+      `application values path is absolute: ${path}; use a path relative to the repository root, or remove the entry`,
+    );
+  }
+  const resolved = resolve(repository.root, path);
+  const inner = relative(repository.root, resolved);
+  if (inner.startsWith("..") || isAbsolute(inner)) {
+    throw new Error(
+      `application values path leaves the repository root: ${path}; use a path inside the repository, or remove the entry`,
+    );
+  }
+  return absolute(repository, path);
+}
 
 export function releaseArgs(
   repository: Repository,
@@ -27,7 +44,7 @@ export function releaseArgs(
     chartPath,
     ...(values ?? []).flatMap((path) => [
       "--values",
-      absolute(repository, path),
+      valuesFilePath(repository, path),
     ]),
     "--namespace",
     name,
