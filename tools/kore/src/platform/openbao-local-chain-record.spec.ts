@@ -130,6 +130,7 @@ describe("openChainRecord: the namespaces the run made", () => {
   test("refuses a namespace entry that holds no uid text, and changes the record not", async () => {
     const files = memoryFiles({
       "/repo/.kore/openbao-local-chain/record.json": JSON.stringify({
+        version: 2,
         passed: [],
         namespaces: { openbao: { createdByRun: true } },
       }),
@@ -263,6 +264,7 @@ describe("openChainRecord: the kept list of written paths", () => {
   test("refuses a kept list whose paths are not text, and changes the record not", async () => {
     const files = memoryFiles({
       "/repo/.kore/openbao-local-chain/record.json": JSON.stringify({
+        version: 2,
         passed: [],
         keptWritten: { namespaceUid: "uid-openbao", paths: [1] },
       }),
@@ -314,6 +316,7 @@ describe("openChainRecord: the paths the run wrote", () => {
   test("refuses a record whose written paths are not a list of text", async () => {
     const files = memoryFiles({
       "/repo/.kore/openbao-local-chain/record.json": JSON.stringify({
+        version: 2,
         passed: [],
         written: "kore-workers/acme/made-up-payments",
       }),

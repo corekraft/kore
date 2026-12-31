@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import type { StepResult } from "./openbao-local-chain-actions.js";
+import { chainSteps } from "./openbao-local-chain-steps.js";
 import {
   parseChainArgs,
   runChainCommand,
@@ -196,7 +197,7 @@ describe("runChainCommand with --apply: the run", () => {
     const code = await runChainCommand(["--apply"], deps);
 
     expect(code).toBe(0);
-    expect(record.keys.size).toBe(9);
+    expect(record.keys.size).toBe(chainSteps.length);
   });
 
   test("exits 1, prints the step to start again at, and keeps the steps that passed", async () => {
