@@ -100,6 +100,19 @@ class QueueViewTest {
         assertThat(answer.missingLabels).isEmpty()
     }
 
+    @Test
+    fun `names the missing label of an open leaf from the list, with no read of that issue`() {
+        val product = "alpha-list-labels"
+        val github = FakeGitHubPort()
+        github.hold(107, labels = listOf("product-$product", "rank:now"))
+        github.refuseIssue("issue-read-refused")
+
+        val answer = done(QueueView(FakeQueueOrder(), github).read(product))
+
+        assertThat(answer.leaves).containsExactly(107)
+        assertThat(answer.missingLabels).containsExactly(MissingLabel(107, listOf("shape")))
+    }
+
     private fun done(result: GitHubResult<QueueAnswer>): QueueAnswer =
         (result as? GitHubResult.Done)?.value
             ?: error("The unit refused the read: ${(result as GitHubResult.Refused).code}")

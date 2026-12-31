@@ -24,7 +24,7 @@ class FlagGatedGitHubPort(
 
     override fun openPullRequests(): GitHubResult<List<PullRequestView>> = current().openPullRequests()
 
-    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> = current().openLeaves(productSlug)
+    override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> = current().openLeaves(productSlug)
 
     @Synchronized
     private fun current(): GitHubPort {

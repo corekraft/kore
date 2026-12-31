@@ -105,7 +105,7 @@ class WeightBoardConcurrencyTest {
             second.join()
         }
 
-        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-a", version = 0))
+        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-a", version = 0, caller = "caller"))
         assertThat(outcomes).containsExactlyInAnyOrder(SetWeightOutcome.Written, SetWeightOutcome.StaleVersion(current = 1))
     }
 
@@ -146,7 +146,7 @@ class WeightBoardConcurrencyTest {
             writer.join()
         }
 
-        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-w", version = 0))
+        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-w", version = 0, caller = "caller"))
     }
 
     private fun statefulStore(entries: CopyOnWriteArrayList<WeightEntry>): WeightStore {

@@ -76,7 +76,7 @@ export async function restoreFromTarget(
   if (options.into !== undefined && "namespace" in checked.object) {
     await refuseTakenScratch(repository, runner, checked.object, options.into);
   }
-  const { manifest, ciphertext } = await pullBackup(
+  const { manifest, signed, ciphertext } = await pullBackup(
     repository,
     runner,
     checked,
@@ -102,7 +102,11 @@ export async function restoreFromTarget(
   }
   const major = await serverMajor(repository, runner, cell);
   const plaintext = await decryptBackup(
-    manifest,
+    signed,
+    {
+      environment: checked.object.environment,
+      database: checked.object.database,
+    },
     major,
     ciphertext,
     (armored) => decryptWithAge(runner, checked.identity, armored),
