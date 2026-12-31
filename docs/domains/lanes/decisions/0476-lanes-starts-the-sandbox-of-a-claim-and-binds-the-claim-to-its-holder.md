@@ -32,6 +32,13 @@ sandbox from the request body.
 - The single-flight lock is in process and needs one Lanes replica.
   [fix(lanes): two Lanes replicas can start two sandboxes for one leaf or key](https://github.com/corekraft/kore/issues/9751)
   follows.
+- The next-claim turn lock is in process and needs one Lanes replica.
+  `POST /next-claim` takes the sandbox lock first, then the turn lock. It holds
+  the turn lock through the turn decision and the open of the claim. All
+  next-claim calls wait for this lock. That wait includes their GitHub label
+  reads.
+  [fix(lanes): two calls at the same time can each get a claim from one turn](https://github.com/corekraft/kore/issues/9745)
+  added this lock.
 - A crash or store error between the ask and the claim row leaves one sandbox
   unattached. [fix(lanes): a crash between the sandbox ask and the claim row leaves one sandbox unattached](https://github.com/corekraft/kore/issues/9744)
   follows.
@@ -49,6 +56,8 @@ sandbox from the request body.
 - The derived ask key lets a repeat with the same caller key reuse the same
   agent-runtime request, and avoids a key conflict with the internal claim key.
 - The stored refusal makes a late repeat safe after the holding claim ends.
+- The turn lock makes the open-claim count and the claim insert one step. Two
+  callers cannot both act on a stale turn snapshot.
 
 ## Consequences
 
@@ -62,3 +71,7 @@ sandbox from the request body.
   because the caller source port answers fail-closed until then.
 - A repeat of a stored leaf-already-claimed refusal gets the same 409 body after
   the holding claim ends, opens no new claim, and asks for no sandbox.
+- The ticket
+  [fix(lanes): two Lanes replicas can start two sandboxes for one leaf or key](https://github.com/corekraft/kore/issues/9751)
+  follows this limit. Until it lands, two Lanes replicas can each open a claim
+  from one turn.

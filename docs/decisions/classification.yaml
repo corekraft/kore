@@ -1757,6 +1757,11 @@
       "home": "lanes",
       "why": "Starts one agent sandbox for a claim, binds the claim and its Idempotency-Key to the holder, and stores the leaf-already-claimed refusal so a late repeat gets the stored 409.",
     },
+  "0482":
+    {
+      "home": "images",
+      "why": "Decides the temporary exception for the live runs of the pull request that pins glob, js-yaml and ws past the new scan advisories: the local portal image comes from a run branch and the proof has no agent-sandbox archive; the exception ends when that pull request merges.",
+    },
   "0483":
     {
       "home": "identity",

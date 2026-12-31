@@ -6,6 +6,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpHeaders
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Duration
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -15,6 +16,7 @@ internal class GitHubRestClient(
     private val repository: String,
     private val credential: String?,
     private val client: HttpClient,
+    private val requestTimeout: Duration = Duration.ofSeconds(10),
 ) {
     fun get(path: String): JsonNode? {
         val response = send(path)
@@ -35,6 +37,7 @@ internal class GitHubRestClient(
         request.header("X-GitHub-Api-Version", "2022-11-28")
         request.header("Content-Type", "application/json")
         if (credential != null) request.header("Authorization", "Bearer $credential")
+        request.timeout(requestTimeout)
         request.POST(HttpRequest.BodyPublishers.ofString(body))
         return try {
             val response = client.send(request.build(), HttpResponse.BodyHandlers.ofString())
@@ -88,6 +91,7 @@ internal class GitHubRestClient(
         request.header("Accept", "application/vnd.github+json")
         request.header("X-GitHub-Api-Version", "2022-11-28")
         if (credential != null) request.header("Authorization", "Bearer $credential")
+        request.timeout(requestTimeout)
         request.GET()
         return try {
             client.send(request.build(), HttpResponse.BodyHandlers.ofString())

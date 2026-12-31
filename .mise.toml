@@ -390,6 +390,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/contracts/pol
 description = "Run the integration spec of the OpenBao component on kore-nonprod and kore-prod alone: the openbao flag is off in every overlay, with the flag off the OpenBao render has no memory-only seal path, the memory-only seal file names its path and no key file under /etc, and the readiness is its StatefulSet. The overlay wiring and the flag-on render tests come in a later pull request. Renders the OpenBao chart with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-memory-seal.spec.ts"
 
+[tasks.test-integration-vps-openbao-seal-init]
+description = "Run the Docker spec of the OpenBao seal key init container: the real script and the pinned image from the values, run as user 0 with drop ALL, add CHOWN, a read-only root and no network, on a made-up key under .kore/tmp. Asserts exit 0, owner 100:1000 and mode 0400 for the seal key. Needs Docker and no cluster"
+run = "KORE_CHECK_OPENBAO_SEAL_INIT=1 npm --prefix tools/kore run test:integration -- integration/config/vps-openbao-seal-init.docker.spec.ts"
+
 [tasks.test-integration-suborg-api-token-openbao]
 description = "Run the suborg API token store against a scratch OpenBao of the pinned image in Docker, with made-up values: the subkeys read returns the key names of a token and no value, the request key is written in the same check-and-set write as the value, and the real server refuses a write at a stale version. Starts and stops its own container by id. Needs Docker"
 run = "KORE_CHECK_SUBORG_TOKEN_OPENBAO=1 npm --prefix tools/kore run test:integration -- integration/secrets/suborg-api-token-openbao.docker.spec.ts"
@@ -561,6 +565,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/agent-
 [tasks.test-integration-agent-runtime-nonprod-flags]
 description = "Run the config spec of the nonprod flag file of agent-runtime: the file names exactly the flags that apps/agent-runtime/flags.yaml declares, and each flag has its nonprod value. Reads files only, no helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-nonprod-flags.spec.ts"
+
+[tasks.test-integration-agent-runtime-sandbox-reports]
+description = "Run the config spec of the sandbox reports of agent-runtime, rendered by helm alone with the feature on and the kore-local values: the route address and the projected token, the egress to the Undercurrent pods on port 8080, nothing rendered with the feature off, and a refusal without the address or the namespace. Needs Helm, no cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-sandbox-reports.spec.ts"
 
 [tasks.test-integration-agent-runtime-chart]
 description = "Run the config spec of the agent-runtime chart, rendered by helm alone: the pod mounts the ConfigMap of the person as optional and read only at the directory that the service reads, and grants no right on pods or Secrets. No cluster and no Docker"

@@ -84,7 +84,12 @@ class NextClaimController(
         val sandboxLock = locks.lockSandbox(request.sandbox)
         sandboxLock.lock()
         try {
-            return makeNextClaimLocked(store, request, key, caller)
+            locks.turnLock.lock()
+            try {
+                return makeNextClaimLocked(store, request, key, caller)
+            } finally {
+                locks.turnLock.unlock()
+            }
         } finally {
             sandboxLock.unlock()
         }
