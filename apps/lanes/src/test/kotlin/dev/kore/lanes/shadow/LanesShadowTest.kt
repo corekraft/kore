@@ -63,10 +63,17 @@ class LanesShadowTest {
     }
 
     @Test
-    fun `records no bd write`() {
-        val bd = FakeBdClaimReader(listOf(ShadowClaim(11, "sbx-1")))
-        lanesShadow(bd, FakeClaimsApiClient(emptyList()), out = {})
-        assertThat(bd.writes).isEmpty()
+    fun `writes nothing to bd when it compares claims through the real bd reader`() {
+        val calls = mutableListOf<List<String>>()
+        val runner = CommandRunner { args ->
+            calls.add(args)
+            if (args.getOrNull(1) != "list") throw AssertionError("lanes-shadow wrote to bd: ${args.joinToString(" ")}")
+            CommandResult(0, """[{"id":"kore-11","assignee":"sbx-1"}]""", "")
+        }
+        val bd = BdCommandClaimReader(runner = runner)
+        val exit = lanesShadow(bd, FakeClaimsApiClient(listOf(ShadowClaim(11, "sbx-1"))), out = {})
+        assertThat(exit).isEqualTo(0)
+        assertThat(calls).containsExactly(listOf("bd", "list", "--status", "in_progress", "--flat", "--brief", "--json", "--limit", "0"))
     }
 
     private fun runShadow(bd: List<ShadowClaim>, api: List<ShadowClaim>, explained: Map<Int, String> = emptyMap()): Pair<Int, List<String>> {
@@ -77,12 +84,7 @@ class LanesShadowTest {
 }
 
 private class FakeBdClaimReader(private val claims: List<ShadowClaim>) : BdClaimReader {
-    val writes = mutableListOf<String>()
     override fun openClaims(): List<ShadowClaim> = claims
-    fun write(command: String): Nothing {
-        writes.add(command)
-        throw AssertionError("lanes-shadow wrote to bd with $command")
-    }
 }
 
 private class FakeClaimsApiClient(private val claims: List<ShadowClaim>) : ClaimsApiClient {
