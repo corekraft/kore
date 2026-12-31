@@ -2,7 +2,7 @@
 set -euo pipefail
 
 timeout="${RELEASE_GATE_TIMEOUT_SECONDS:-3000}"
-poll="${RELEASE_GATE_POLL_SECONDS:-60}"
+poll="${RELEASE_GATE_POLL_SECONDS:-180}"
 repo="$GH_REPO"
 sha="$SHA"
 deadline=$(( $(date +%s) + timeout ))
@@ -141,7 +141,9 @@ require_job() {
     waiting+=("$workflow job $wanted is still $status")
     return
   fi
-  if [ "$conclusion" != success ]; then
+  if [ "$conclusion" = cancelled ]; then
+    failures+=("cancelled $workflow $wanted")
+  elif [ "$conclusion" != success ]; then
     failures+=("$workflow job $wanted concluded $conclusion")
   fi
 }
@@ -159,38 +161,65 @@ join_by() {
   printf '%s' "$joined"
 }
 
+integration_run_id=""
+check_run_id=""
+
 while :; do
   waiting=()
   failures=()
 
-  if find_run integration.yml "integration.yml push run"; then
-    if [ -z "$run_id" ]; then
-      waiting+=("integration.yml has no push run on $sha")
-    elif fetch_jobs "integration.yml jobs" "$run_id"; then
+  if [ -z "$integration_run_id" ]; then
+    if find_run integration.yml "integration.yml push run"; then
+      integration_run_id="$run_id"
+      if [ -z "$integration_run_id" ]; then
+        waiting+=("integration.yml has no push run on $sha")
+      fi
+    else
+      waiting+=("$error_text")
+    fi
+  fi
+
+  if [ -n "$integration_run_id" ]; then
+    if fetch_jobs "integration.yml jobs" "$integration_run_id"; then
       require_job integration.yml "$jobs_text" integration-kore
       require_job integration.yml "$jobs_text" integration-harness
     else
       waiting+=("$error_text")
     fi
-  else
-    waiting+=("$error_text")
   fi
 
-  if find_run check.yml "check.yml push run"; then
-    if [ -z "$run_id" ]; then
-      waiting+=("check.yml has no push run on $sha")
-    elif fetch_jobs "check.yml jobs" "$run_id"; then
+  if [ -z "$check_run_id" ]; then
+    if find_run check.yml "check.yml push run"; then
+      check_run_id="$run_id"
+      if [ -z "$check_run_id" ]; then
+        waiting+=("check.yml has no push run on $sha")
+      fi
+    else
+      waiting+=("$error_text")
+    fi
+  fi
+
+  if [ -n "$check_run_id" ]; then
+    if fetch_jobs "check.yml jobs" "$check_run_id"; then
       require_job check.yml "$jobs_text" check
     else
       waiting+=("$error_text")
     fi
-  else
-    waiting+=("$error_text")
   fi
 
   if [ "${#failures[@]}" -gt 0 ]; then
     for failure in "${failures[@]}"; do
-      echo "::error::$failure on commit $sha. Get the job green on this commit, then start release.yaml again; a fix needs a new commit." >&2
+      case "$failure" in
+        "cancelled "*)
+          rest="${failure#cancelled }"
+          workflow="${rest%% *}"
+          job="${rest#* }"
+          echo "::error::$workflow job $job concluded cancelled on commit $sha. A newer commit on main most likely replaced this run; its own release run goes on and there is nothing to do. If no newer commit exists, rerun the cancelled run, then start release.yaml again." >&2
+          ;;
+        *)
+          echo "::error::$failure on commit $sha. Get the job green on this commit, then start release.yaml again; a fix needs a new commit." >&2
+          ;;
+      esac
     done
     exit 1
   fi

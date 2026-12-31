@@ -22,6 +22,21 @@ export const FORK_REPO = { full_name: "someone/kore" };
 const INT = 101;
 const CHECK = 202;
 
+const FAKE_DATE = `#!/usr/bin/env bash
+set -euo pipefail
+counter="$FAKE_COUNTS/date"
+count=0
+if [ -f "$counter" ]; then count="$(cat "$counter")"; fi
+printf '%s' "$((count + 1))" > "$counter"
+printf '%s\\n' "$count"
+`;
+
+const FAKE_SLEEP = `#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\\n' "$1" >> "$FAKE_SLEEP_LOG"
+exit 0
+`;
+
 const FAKE_GH = `#!/usr/bin/env bash
 set -euo pipefail
 printf '%s\\n' "$*" >> "$FAKE_LOG"
@@ -131,31 +146,49 @@ export function fixture({
 export function wait(
   data: unknown,
   env: Record<string, string> = {},
-): { status: number | null; stdout: string; stderr: string; calls: string[] } {
+  options: { unset?: string[] } = {},
+): {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+  calls: string[];
+  sleeps: string[];
+} {
   const dir = mkdtempSync(join(tmpdir(), "harness-release-gate-wait-"));
   try {
     const dataPath = join(dir, "data.json");
     const logPath = join(dir, "calls.log");
+    const sleepLogPath = join(dir, "sleeps.log");
     const countsPath = join(dir, "counts");
     mkdirSync(countsPath);
     writeFileSync(dataPath, JSON.stringify(data));
     writeFileSync(logPath, "");
+    writeFileSync(sleepLogPath, "");
     writeFileSync(join(dir, "gh"), FAKE_GH);
+    writeFileSync(join(dir, "date"), FAKE_DATE);
+    writeFileSync(join(dir, "sleep"), FAKE_SLEEP);
     chmodSync(join(dir, "gh"), 0o755);
+    chmodSync(join(dir, "date"), 0o755);
+    chmodSync(join(dir, "sleep"), 0o755);
+    const scriptEnv: Record<string, string | undefined> = {
+      ...process.env,
+      PATH: `${dir}:${process.env.PATH ?? ""}`,
+      GH_REPO: "corekraft/kore",
+      SHA,
+      RELEASE_GATE_TIMEOUT_SECONDS: "0",
+      RELEASE_GATE_POLL_SECONDS: "0",
+      FAKE_DATA: dataPath,
+      FAKE_LOG: logPath,
+      FAKE_COUNTS: countsPath,
+      FAKE_SLEEP_LOG: sleepLogPath,
+      ...env,
+    };
+    for (const name of options.unset ?? []) {
+      delete scriptEnv[name];
+    }
     const result = spawnSync("bash", [join(repo, SCRIPT)], {
       cwd: dir,
-      env: cleanGitEnv({
-        ...process.env,
-        PATH: `${dir}:${process.env.PATH ?? ""}`,
-        GH_REPO: "corekraft/kore",
-        SHA,
-        RELEASE_GATE_TIMEOUT_SECONDS: "0",
-        RELEASE_GATE_POLL_SECONDS: "0",
-        FAKE_DATA: dataPath,
-        FAKE_LOG: logPath,
-        FAKE_COUNTS: countsPath,
-        ...env,
-      }),
+      env: cleanGitEnv(scriptEnv),
       encoding: "utf8",
     });
     return {
@@ -163,6 +196,10 @@ export function wait(
       stdout: result.stdout,
       stderr: result.stderr,
       calls: readFileSync(logPath, "utf8").trim().split("\n").filter(Boolean),
+      sleeps: readFileSync(sleepLogPath, "utf8")
+        .trim()
+        .split("\n")
+        .filter(Boolean),
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -175,4 +212,6 @@ export const timedOut = (waiting: string) =>
   `::error::The release gate timed out after 0 seconds on commit ${SHA}: ${waiting}. Inspect the push runs of integration.yml and check.yml on ${SHA}, fix what blocks them, or rerun the release.\n`;
 
 export const concluded = (workflow: string, name: string, conclusion: string) =>
-  `::error::${workflow} job ${name} concluded ${conclusion} on commit ${SHA}. Get the job green on this commit, then start release.yaml again; a fix needs a new commit.\n`;
+  conclusion === "cancelled"
+    ? `::error::${workflow} job ${name} concluded cancelled on commit ${SHA}. A newer commit on main most likely replaced this run; its own release run goes on and there is nothing to do. If no newer commit exists, rerun the cancelled run, then start release.yaml again.\n`
+    : `::error::${workflow} job ${name} concluded ${conclusion} on commit ${SHA}. Get the job green on this commit, then start release.yaml again; a fix needs a new commit.\n`;

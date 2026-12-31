@@ -83,6 +83,63 @@ describe("the release gate wait script", () => {
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(concluded("check.yml", "check", "cancelled"));
   });
+
+  it("fails at once when integration-harness has conclusion cancelled", () => {
+    const result = wait(
+      fixture({
+        integrationJobs: [
+          job("integration-kore"),
+          job("integration-harness", "completed", "cancelled"),
+          job("integration"),
+        ],
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      concluded("integration.yml", "integration-harness", "cancelled"),
+    );
+  });
+});
+
+describe("the release gate wait script polling", () => {
+  it("keeps both run ids and makes four calls on the first poll and two on each later poll", () => {
+    const result = wait(
+      fixture({
+        integrationJobs: [
+          job("integration-kore", "in_progress", null),
+          job("integration-harness", "in_progress", null),
+          job("integration"),
+        ],
+        checkJobs: [job("check", "in_progress", null)],
+      }),
+      { RELEASE_GATE_TIMEOUT_SECONDS: "3", RELEASE_GATE_POLL_SECONDS: "0" },
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.calls).toHaveLength(8);
+    expect(
+      result.calls.filter((call) => call.includes("integration.yml/runs")),
+    ).toHaveLength(1);
+    expect(
+      result.calls.filter((call) => call.includes("check.yml/runs")),
+    ).toHaveLength(1);
+    expect(
+      result.calls.filter((call) => call.includes("/jobs?per_page=100")),
+    ).toHaveLength(6);
+  });
+
+  it("sleeps 180 seconds between polls by default", () => {
+    const result = wait(
+      fixture({ checkJobs: [job("check", "in_progress", null)] }),
+      { RELEASE_GATE_TIMEOUT_SECONDS: "3" },
+      { unset: ["RELEASE_GATE_POLL_SECONDS"] },
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.sleeps).toEqual(["180", "180"]);
+  });
 });
 
 describe("the release gate wait script time limit", () => {
