@@ -101,7 +101,7 @@ interface TicketWork {
         files: Boolean = false,
     ): WorkStatus
 
-    fun resultBytes(sandbox: String): ByteArray
+    fun resultBytes(sandbox: String, admit: (Int) -> Unit = {}): ByteArray
 
     fun state(sandbox: String, ticket: Int): WorkStatus
 

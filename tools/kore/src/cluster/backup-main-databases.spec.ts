@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { canaryClaim, canaryDrillRecipient } from "../config/index.js";
 import { backupProgram } from "./backup-main.js";
 import { backupConfigFromEnv } from "./backup-config.js";
+import { dumpSignerFromEnv } from "./backup-dump-signing.js";
 import {
   freshnessRecorder,
   parseBatchDatabases,
@@ -15,6 +16,7 @@ import { dumpDatabase, readPassword } from "./backup-tools.js";
 import { fakeRunner } from "./cluster-support.js";
 
 vi.mock("./backup-config.js");
+vi.mock("./backup-dump-signing.js");
 vi.mock("./backup-run.js");
 vi.mock("./backup-s3.js");
 vi.mock("./backup-tools.js");
@@ -28,6 +30,7 @@ const TARGET = {
   pathStyle: true,
 };
 const CREDENTIALS = { accessKeyId: "AK", secretAccessKey: "SK" };
+const SIGNER = vi.fn();
 
 const LEADS: BatchDatabase = {
   namespace: "leads--vps",
@@ -117,6 +120,7 @@ function backupOne() {
 }
 
 beforeEach(() => {
+  vi.mocked(dumpSignerFromEnv).mockReturnValue(SIGNER);
   vi.mocked(backupConfigFromEnv).mockReturnValue({
     target: TARGET,
     credentials: CREDENTIALS,
@@ -170,6 +174,16 @@ test("a database's backup run records its freshness through the recorder the bat
   expect(runBackup).toHaveBeenCalledWith(
     expect.objectContaining({ record }),
     expect.objectContaining({ cluster: "leads-db" }),
+  );
+});
+
+test("each database's backup signs manifests with the signer from the batch environment", async () => {
+  await batch();
+  await backupOne()(ORDERS);
+  expect(dumpSignerFromEnv).toHaveBeenCalledWith({});
+  expect(runBackup).toHaveBeenCalledWith(
+    expect.objectContaining({ sign: SIGNER }),
+    expect.objectContaining({ cluster: "orders-db" }),
   );
 });
 

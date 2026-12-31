@@ -23,6 +23,20 @@ class FlagGatedGitHubPortTest {
     }
 
     @Test
+    fun `answers an empty openLeaves and selects no leaf while the flag is off`() {
+        val flag = MutableFlag(on = false)
+        var selections = 0
+        val port =
+            FlagGatedGitHubPort(flag.source) {
+                selections++
+                FakeGitHubPort()
+            }
+
+        assertThat(port.openLeaves("alpha")).isEqualTo(GitHubResult.Done(emptyList<Int>()))
+        assertThat(selections).isEqualTo(0)
+    }
+
+    @Test
     fun `switches to the port that the selection chose on the first call after the flag turns on`() {
         val flag = MutableFlag(on = false)
         val port = FlagGatedGitHubPort(flag.source) { FakeGitHubPort().apply { hold(11) } }
