@@ -3,8 +3,11 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { atLeast, lockCopyFailures } from "./lock-copies.test-support.js";
 
-const FIXED = "14.0.6";
+const FIXED = "15.0.20";
+const ADVISORIES =
+  "GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v, GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3";
 const EXACT = /^\d+\.\d+\.\d+$/;
 const CARET = /^\^\d+\.\d+\.\d+$/;
 
@@ -14,28 +17,129 @@ const lockfile = JSON.parse(
   readFileSync(join(root, "package-lock.json"), "utf8"),
 );
 
-function atLeast(version, floor) {
-  const got = version.split(".").map(Number);
-  const want = floor.split(".").map(Number);
-  for (let i = 0; i < 3; i += 1) {
-    if (got[i] !== want[i]) {
-      return got[i] > want[i];
-    }
-  }
-  return true;
-}
-
-test("glob is pinned to an exact version at or past the GHSA-qxr8-q827-836c fix", () => {
+test(`glob is pinned to an exact version at or past its advisory fixes (${ADVISORIES})`, () => {
   const pin = manifest.overrides?.glob;
   assert.ok(pin !== undefined, "package.json overrides must pin glob");
   assert.match(pin, EXACT, "the glob pin is an exact version, not a range");
   assert.ok(atLeast(pin, FIXED), `glob ${pin} is below the fixed ${FIXED}`);
 });
 
-test("the lockfile resolves glob to the version the override pins", () => {
+test(`glob in the lockfile: every copy is the pin, at or past the fix (pin ${manifest.overrides?.glob}, fix ${FIXED})`, () => {
   const pin = manifest.overrides?.glob;
-  const resolved = lockfile.packages["node_modules/glob"]?.version;
-  assert.equal(resolved, pin, "package-lock.json must match the glob pin");
+  assert.equal(
+    lockfile.packages["node_modules/glob"]?.version,
+    pin,
+    "package-lock.json must match the glob pin",
+  );
+  assert.deepEqual(
+    lockCopyFailures(lockfile.packages, "glob", {
+      pinOf: () => pin,
+      fixedOf: () => FIXED,
+    }),
+    [],
+  );
+});
+
+test("refuses a nested glob copy at 14.0.2", () => {
+  const pin = manifest.overrides?.glob;
+  const path = "node_modules/x/node_modules/glob";
+  assert.deepEqual(
+    lockCopyFailures(
+      { [path]: { version: "14.0.2" } },
+      "glob",
+      { pinOf: () => pin, fixedOf: () => FIXED },
+    ),
+    [
+      `${path} is 14.0.2, not the pin ${pin}`,
+      `${path} is 14.0.2, below the fixed ${FIXED}`,
+    ],
+  );
+});
+
+test("takes a nested glob copy at 15.0.20", () => {
+  const pin = manifest.overrides?.glob;
+  const path = "node_modules/x/node_modules/glob";
+  assert.deepEqual(
+    lockCopyFailures(
+      { [path]: { version: "15.0.20" } },
+      "glob",
+      { pinOf: () => pin, fixedOf: () => FIXED },
+    ),
+    [],
+  );
+});
+
+test("refuses a nested glob copy at 15.0.21 because the pin is 15.0.20", () => {
+  const pin = manifest.overrides?.glob;
+  const path = "node_modules/x/node_modules/glob";
+  assert.deepEqual(
+    lockCopyFailures(
+      { [path]: { version: "15.0.21" } },
+      "glob",
+      { pinOf: () => pin, fixedOf: () => FIXED },
+    ),
+    [`${path} is 15.0.21, not the pin ${pin}`],
+  );
+});
+
+test("refuses a deeper nested glob copy at 14.0.2", () => {
+  const pin = manifest.overrides?.glob;
+  const path = "node_modules/x/node_modules/y/node_modules/glob";
+  assert.deepEqual(
+    lockCopyFailures(
+      { [path]: { version: "14.0.2" } },
+      "glob",
+      { pinOf: () => pin, fixedOf: () => FIXED },
+    ),
+    [
+      `${path} is 14.0.2, not the pin ${pin}`,
+      `${path} is 14.0.2, below the fixed ${FIXED}`,
+    ],
+  );
+});
+
+test("refuses a glob alias node_modules/zz-alias at 14.0.2", () => {
+  const pin = manifest.overrides?.glob;
+  const path = "node_modules/zz-alias";
+  assert.deepEqual(
+    lockCopyFailures(
+      { [path]: { name: "glob", version: "14.0.2" } },
+      "glob",
+      { pinOf: () => pin, fixedOf: () => FIXED },
+    ),
+    [
+      `${path} is 14.0.2, not the pin ${pin}`,
+      `${path} is 14.0.2, below the fixed ${FIXED}`,
+    ],
+  );
+});
+
+test("refuses a nested glob alias at 14.0.2", () => {
+  const pin = manifest.overrides?.glob;
+  const path = "node_modules/x/node_modules/zz-alias";
+  assert.deepEqual(
+    lockCopyFailures(
+      { [path]: { name: "glob", version: "14.0.2" } },
+      "glob",
+      { pinOf: () => pin, fixedOf: () => FIXED },
+    ),
+    [
+      `${path} is 14.0.2, not the pin ${pin}`,
+      `${path} is 14.0.2, below the fixed ${FIXED}`,
+    ],
+  );
+});
+
+test("takes node_modules/@s/glob at 14.0.2 because it is another package", () => {
+  const pin = manifest.overrides?.glob;
+  assert.deepEqual(
+    lockCopyFailures(
+      { "node_modules/@s/glob": { version: "14.0.2" } },
+      "glob",
+      { pinOf: () => pin, fixedOf: () => FIXED },
+    ),
+    [],
+  );
 });
 
 test("minimatch is pinned to an exact version that satisfies glob's minimatch range", () => {
