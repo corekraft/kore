@@ -1,6 +1,13 @@
 # Lanes MCP server module
 
-This folder is the Gradle module `mcp` of the [Lanes service](../README.md). It holds the MCP server class of Lanes. The server holds no state and no credential. It has no tool yet, so its tool list is empty.
+This folder is the Gradle module `mcp` of the [Lanes service](../README.md). It holds the MCP server class of Lanes. The server holds no state and no credential.
+
+The server has two tools while `lanesMcpEnabled` is true:
+
+- `read_weights` sends one `GET /weights` call and answers with its status and body, including `version`.
+- `read_queue` sends one `GET /queues/{product}` call with the `product` argument and answers with its status and body, including `version`.
+
+Each tool sends one API call. A tool never sends two.
 
 The server lists tools only while the setting `lanesMcpEnabled` is true. The setting defaults to false. The module is not wired into the Lanes application, so it changes no running behaviour.
 
@@ -23,4 +30,5 @@ The command exits 0 when every test passes.
 ## Layout
 
 - `src/main/kotlin/dev/kore/lanes/mcp/LanesMcpServer.kt` holds the server class.
+- `src/main/kotlin/dev/kore/lanes/mcp/LanesReadTools.kt` holds the two read tools and the default tool list.
 - `src/test/kotlin/dev/kore/lanes/mcp/` holds the tests. They are plain JUnit 5 and AssertJ tests with no Spring context and no process.

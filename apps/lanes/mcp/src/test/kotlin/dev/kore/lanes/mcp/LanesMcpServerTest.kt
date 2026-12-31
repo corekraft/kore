@@ -12,10 +12,17 @@ class LanesMcpServerTest {
     }
 
     @Test
-    fun `lists no tools while lanesMcpEnabled is true, because the server has no tool yet`() {
+    fun `lists exactly read_weights and read_queue while lanesMcpEnabled is true`() {
         val server = LanesMcpServer(lanesMcpEnabled = true)
 
-        assertThat(server.toolList()).isEmpty()
+        assertThat(server.toolList()).containsExactly("read_weights", "read_queue")
+    }
+
+    @Test
+    fun `lists none of the read tools while lanesMcpEnabled is false`() {
+        val server = LanesMcpServer(lanesMcpEnabled = false)
+
+        assertThat(server.toolList()).doesNotContain("read_weights", "read_queue")
     }
 
     @Test

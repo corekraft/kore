@@ -3,7 +3,7 @@ package dev.kore.lanes.mcp
 class LanesMcpServer(
     val lanesMcpEnabled: Boolean = false,
     val lanesApiBase: String = "",
-    private val tools: List<LanesMcpTool> = emptyList(),
+    private val tools: List<LanesMcpTool> = defaultTools(),
     private val api: LanesApi = HttpLanesApi(lanesApiBase),
     private val log: McpLog = McpLog.Stderr,
 ) {
