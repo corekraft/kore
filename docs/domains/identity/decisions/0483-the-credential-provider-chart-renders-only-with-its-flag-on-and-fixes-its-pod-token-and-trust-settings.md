@@ -5,7 +5,7 @@ date: 2026-12-29
 last-verified: 2026-12-29
 ---
 
-# ADR 0477: The credential provider chart renders only with its flag on, and sets the pod, token and trust settings described here
+# ADR 0483: The credential provider chart renders only with its flag on, and sets the pod, token and trust settings described here
 
 Source: [feat(identity): the credential provider gets its image and chart, off](https://github.com/corekraft/kore/issues/9533)
 
