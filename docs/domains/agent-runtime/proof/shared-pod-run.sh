@@ -1,0 +1,205 @@
+#!/bin/sh
+set -u
+
+CONTEXT=k3d-kore-local
+RUN_COMMIT=237715f6ab133c46c9df7be24cb4806b09fe3bf2
+IMAGE_REPO=ghcr.io/corekraft/agent-runtime/service
+CONTAINER_PORT=8080
+BEFORE_POD=shared-before
+AFTER_POD=shared-after
+BEFORE_PORT=18081
+AFTER_PORT=18082
+HEALTH_PATH=/actuator/health/liveness
+SANDBOX_PATH=/api/v1/agent-sandboxes
+FLAGLESS_PATH=/actuator/health/readiness
+NL=$(printf '\nx')
+NL=${NL%x}
+
+ARG_RUN_COMMIT=
+ARG_BASE_COMMIT=
+ARG_BEFORE_DIGEST=
+ARG_AFTER_DIGEST=
+ARG_NAMESPACE=
+ARG_SLOT_FILE=
+ARG_SLOT_LINE=
+
+NS_MADE=0
+BEFORE_MADE=0
+AFTER_MADE=0
+PF_PIDS=
+
+refuse() {
+  printf 'REFUSED %s: %s\n' "$1" "$2"
+  exit 1
+}
+
+while [ $# -gt 0 ]; do
+  if [ $# -lt 2 ]; then
+    refuse "arguments" "Missing value for $1. Pass $1 <value> after it."
+  fi
+  case "$1" in
+    --run-commit) ARG_RUN_COMMIT=$2 ;;
+    --base-commit) ARG_BASE_COMMIT=$2 ;;
+    --before-digest) ARG_BEFORE_DIGEST=$2 ;;
+    --after-digest) ARG_AFTER_DIGEST=$2 ;;
+    --namespace) ARG_NAMESPACE=$2 ;;
+    --slot-file) ARG_SLOT_FILE=$2 ;;
+    --slot-line) ARG_SLOT_LINE=$2 ;;
+    *) refuse "arguments" "No flag named $1. Run the script with --run-commit, --base-commit, --before-digest, --after-digest, --namespace, --slot-file and --slot-line." ;;
+  esac
+  shift 2
+done
+
+[ -n "$ARG_RUN_COMMIT" ] || refuse "arguments" "Missing argument --run-commit. Pass --run-commit $RUN_COMMIT."
+[ -n "$ARG_BASE_COMMIT" ] || refuse "arguments" "Missing argument --base-commit. Pass --base-commit <full commit hash of origin/main>."
+[ -n "$ARG_BEFORE_DIGEST" ] || refuse "arguments" "Missing argument --before-digest. Pass --before-digest sha256:<64 hex characters>."
+[ -n "$ARG_AFTER_DIGEST" ] || refuse "arguments" "Missing argument --after-digest. Pass --after-digest sha256:<64 hex characters>."
+[ -n "$ARG_NAMESPACE" ] || refuse "arguments" "Missing argument --namespace. Pass --namespace <a namespace that does not exist yet>."
+[ -n "$ARG_SLOT_FILE" ] || refuse "arguments" "Missing argument --slot-file. Pass --slot-file <the file that holds the slot line>."
+[ -n "$ARG_SLOT_LINE" ] || refuse "arguments" "Missing argument --slot-line. Pass --slot-line <the exact line the slot file holds>."
+
+CURRENT_CONTEXT=$(kubectl config current-context) || refuse "check 1 kubectl context" "kubectl could not read the current context. Read the kubectl error above, then run again."
+[ "$CURRENT_CONTEXT" = "$CONTEXT" ] || refuse "check 1 kubectl context" "The current context is $CURRENT_CONTEXT, not $CONTEXT. Run kubectl config use-context $CONTEXT, then run again."
+printf 'PASS check 1 kubectl context is %s\n' "$CONTEXT"
+
+[ "$ARG_RUN_COMMIT" = "$RUN_COMMIT" ] || refuse "check 2 run commit" "--run-commit is $ARG_RUN_COMMIT, not $RUN_COMMIT. Pass --run-commit $RUN_COMMIT."
+printf 'PASS check 2 run commit is %s\n' "$RUN_COMMIT"
+
+NS_ANSWER=$(kubectl get namespace "$ARG_NAMESPACE" 2>&1 >/dev/null)
+NS_RC=$?
+if [ "$NS_RC" -eq 0 ]; then
+  refuse "check 3 namespace" "Namespace $ARG_NAMESPACE already exists. Pass a namespace that does not exist yet. This script never removes a namespace."
+fi
+printf '%s\n' "$NS_ANSWER" | grep -q NotFound || refuse "check 3 namespace" "kubectl get namespace $ARG_NAMESPACE failed with exit $NS_RC and no NotFound answer. Fix the cluster access, then run again."
+printf 'PASS check 3 namespace %s does not exist yet\n' "$ARG_NAMESPACE"
+
+[ -r "$ARG_SLOT_FILE" ] || refuse "check 4 slot" "The slot file $ARG_SLOT_FILE cannot be read. Pass --slot-file with the file that holds the slot line."
+grep -F -q -- "$ARG_SLOT_LINE" "$ARG_SLOT_FILE" || refuse "check 4 slot" "The slot file $ARG_SLOT_FILE does not hold the slot line. Pass --slot-line with the exact line it holds."
+printf 'PASS check 4 slot line is in %s\n' "$ARG_SLOT_FILE"
+
+cleanup() {
+  for PF in $PF_PIDS; do
+    kill "$PF" 2>/dev/null
+  done
+  if [ "$BEFORE_MADE" = 1 ]; then
+    remove_pod "$BEFORE_POD"
+  fi
+  if [ "$AFTER_MADE" = 1 ]; then
+    remove_pod "$AFTER_POD"
+  fi
+  if [ "$NS_MADE" = 1 ]; then
+    read_back
+  fi
+}
+
+remove_pod() {
+  if kubectl delete pod "$1" --namespace "$ARG_NAMESPACE" --ignore-not-found >/dev/null; then
+    printf 'REMOVED pod %s\n' "$1"
+  else
+    printf 'REMOVE FAILED pod %s. Run kubectl delete pod %s --namespace %s by hand.\n' "$1" "$1" "$ARG_NAMESPACE"
+  fi
+}
+
+read_back() {
+  REMAINING=$(kubectl get all --namespace "$ARG_NAMESPACE" -o name 2>/dev/null) || {
+    printf 'READ BACK FAILED in %s. Run kubectl get all --namespace %s by hand.\n' "$ARG_NAMESPACE" "$ARG_NAMESPACE"
+    return
+  }
+  set -- $REMAINING
+  if [ $# -eq 0 ]; then
+    printf 'remaining in %s: none\n' "$ARG_NAMESPACE"
+  else
+    printf 'remaining in %s: %s\n' "$ARG_NAMESPACE" "$*"
+  fi
+}
+
+fetch() {
+  FETCH_OUT=$(curl --silent --show-error --retry 30 --retry-delay 1 --retry-connrefused --write-out "$NL%{http_code}" "http://127.0.0.1:$1$2")
+  FETCH_RC=$?
+  FETCH_STATUS=${FETCH_OUT##*"$NL"}
+  FETCH_BODY=${FETCH_OUT%"$NL"*}
+  set -- $(printf '%s' "$FETCH_BODY" | sha256sum)
+  FETCH_DIGEST=$1
+}
+
+call_pod() {
+  POD=$1
+  PORT=$2
+
+  fetch "$PORT" "$HEALTH_PATH"
+  [ "$FETCH_RC" -eq 0 ] || refuse "health call" "The health call to $POD failed with curl exit $FETCH_RC. Run kubectl logs $POD --namespace $ARG_NAMESPACE, then run again."
+  [ "$FETCH_STATUS" = 200 ] || refuse "health call" "The health call to $POD answered $FETCH_STATUS, not 200. Run kubectl logs $POD --namespace $ARG_NAMESPACE to read why."
+  printf 'health call %s status=%s sha256=%s\n' "$POD" "$FETCH_STATUS" "$FETCH_DIGEST"
+  POD_RESULT="$FETCH_STATUS $FETCH_DIGEST"
+
+  fetch "$PORT" "$SANDBOX_PATH"
+  [ "$FETCH_RC" -eq 0 ] || refuse "sandbox call without token" "The sandbox call to $POD failed with curl exit $FETCH_RC. Run kubectl logs $POD --namespace $ARG_NAMESPACE, then run again."
+  [ "$FETCH_STATUS" = 401 ] || refuse "sandbox call without token" "The sandbox call to $POD answered $FETCH_STATUS, not 401."
+  printf 'sandbox call %s status=%s sha256=%s\n' "$POD" "$FETCH_STATUS" "$FETCH_DIGEST"
+  POD_RESULT="$POD_RESULT $FETCH_STATUS $FETCH_DIGEST"
+
+  fetch "$PORT" "$FLAGLESS_PATH"
+  [ "$FETCH_RC" -eq 0 ] || refuse "call without a flag" "The call without a flag to $POD failed with curl exit $FETCH_RC. Run kubectl logs $POD --namespace $ARG_NAMESPACE, then run again."
+  printf 'call without a flag %s status=%s sha256=%s\n' "$POD" "$FETCH_STATUS" "$FETCH_DIGEST"
+  POD_RESULT="$POD_RESULT $FETCH_STATUS $FETCH_DIGEST"
+}
+
+check_restarts() {
+  RESTARTS=$(kubectl get pod "$1" --namespace "$ARG_NAMESPACE" -o 'jsonpath={.status.containerStatuses[0].restartCount}') || refuse "restart count" "kubectl get pod $1 failed. Read the kubectl error above, then run again."
+  [ "$RESTARTS" = 0 ] || refuse "restart count" "$1 restarted $RESTARTS time(s), not 0."
+  printf 'restart count %s = %s\n' "$1" "$RESTARTS"
+}
+
+check_logs() {
+  LOGS=$(kubectl logs "$1" --namespace "$ARG_NAMESPACE") || refuse "log error lines" "kubectl logs $1 failed. Read the kubectl error above, then run again."
+  ERROR_LINES=$(printf '%s\n' "$LOGS" | grep -c -w ERROR)
+  case "$ERROR_LINES" in
+    0) ;;
+    '') refuse "log error lines" "The ERROR count of $1 could not be read. Run kubectl logs $1 --namespace $ARG_NAMESPACE by hand." ;;
+    *) refuse "log error lines" "$1 holds $ERROR_LINES line(s) with ERROR. Run kubectl logs $1 --namespace $ARG_NAMESPACE to read them." ;;
+  esac
+  printf 'log error lines %s = %s\n' "$1" "$ERROR_LINES"
+}
+
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+kubectl create namespace "$ARG_NAMESPACE" >/dev/null || refuse "namespace create" "kubectl create namespace $ARG_NAMESPACE failed. Read the kubectl error above, then run again."
+NS_MADE=1
+
+kubectl run "$BEFORE_POD" --namespace "$ARG_NAMESPACE" --image="$IMAGE_REPO@$ARG_BEFORE_DIGEST" --restart=Never --labels=app=shared-pod-run >/dev/null || refuse "pod make" "kubectl run $BEFORE_POD failed. Read the kubectl error above, then run again."
+BEFORE_MADE=1
+kubectl run "$AFTER_POD" --namespace "$ARG_NAMESPACE" --image="$IMAGE_REPO@$ARG_AFTER_DIGEST" --restart=Never --labels=app=shared-pod-run >/dev/null || refuse "pod make" "kubectl run $AFTER_POD failed. Read the kubectl error above, then run again."
+AFTER_MADE=1
+printf 'PASS pod make %s and %s in %s with the same settings\n' "$BEFORE_POD" "$AFTER_POD" "$ARG_NAMESPACE"
+
+kubectl wait --for=condition=Ready "pod/$BEFORE_POD" --namespace "$ARG_NAMESPACE" --timeout=180s >/dev/null || refuse "pod ready" "pod/$BEFORE_POD did not become Ready. Run kubectl describe pod $BEFORE_POD --namespace $ARG_NAMESPACE to read why."
+kubectl wait --for=condition=Ready "pod/$AFTER_POD" --namespace "$ARG_NAMESPACE" --timeout=180s >/dev/null || refuse "pod ready" "pod/$AFTER_POD did not become Ready. Run kubectl describe pod $AFTER_POD --namespace $ARG_NAMESPACE to read why."
+
+kubectl port-forward --namespace "$ARG_NAMESPACE" "pod/$BEFORE_POD" "$BEFORE_PORT:$CONTAINER_PORT" >/dev/null 2>&1 &
+PF_PIDS="$PF_PIDS $!"
+kubectl port-forward --namespace "$ARG_NAMESPACE" "pod/$AFTER_POD" "$AFTER_PORT:$CONTAINER_PORT" >/dev/null 2>&1 &
+PF_PIDS="$PF_PIDS $!"
+
+call_pod "$BEFORE_POD" "$BEFORE_PORT"
+BEFORE_RESULT=$POD_RESULT
+call_pod "$AFTER_POD" "$AFTER_PORT"
+AFTER_RESULT=$POD_RESULT
+
+set -- $BEFORE_RESULT
+B_HEALTH_STATUS=$1; B_HEALTH_DIGEST=$2; B_SANDBOX_STATUS=$3; B_SANDBOX_DIGEST=$4; B_FLAGLESS_STATUS=$5; B_FLAGLESS_DIGEST=$6
+set -- $AFTER_RESULT
+A_HEALTH_STATUS=$1; A_HEALTH_DIGEST=$2; A_SANDBOX_STATUS=$3; A_SANDBOX_DIGEST=$4; A_FLAGLESS_STATUS=$5; A_FLAGLESS_DIGEST=$6
+
+[ "$B_HEALTH_STATUS $B_HEALTH_DIGEST" = "$A_HEALTH_STATUS $A_HEALTH_DIGEST" ] || refuse "status and body match" "The health call differs between $BEFORE_POD and $AFTER_POD in status or body."
+[ "$B_SANDBOX_STATUS $B_SANDBOX_DIGEST" = "$A_SANDBOX_STATUS $A_SANDBOX_DIGEST" ] || refuse "status and body match" "The sandbox call without token differs between $BEFORE_POD and $AFTER_POD in status or body."
+[ "$B_FLAGLESS_STATUS $B_FLAGLESS_DIGEST" = "$A_FLAGLESS_STATUS $A_FLAGLESS_DIGEST" ] || refuse "status and body match" "The call without a flag differs between $BEFORE_POD and $AFTER_POD in status or body."
+printf 'PASS status and body match on all three calls\n'
+
+check_restarts "$BEFORE_POD"
+check_restarts "$AFTER_POD"
+check_logs "$BEFORE_POD"
+check_logs "$AFTER_POD"
+
+printf 'PASS shared pod run at base %s: both pods answer the same on three calls, restart count 0, no ERROR line.\n' "$ARG_BASE_COMMIT"
+exit 0
