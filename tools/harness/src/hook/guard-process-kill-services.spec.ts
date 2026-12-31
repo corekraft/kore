@@ -50,4 +50,34 @@ describe("the refusal of a stop of a service or a login", () => {
       ),
     );
   });
+
+  it("names a system-wide stop of a unit that holds the sessions", () => {
+    expect(
+      checkProcessKill("systemctl kill user-1000.slice", madeUp)?.message,
+    ).toBe(
+      refused(
+        "`systemctl kill user-1000.slice` stops a unit that holds the sessions of your user.",
+      ),
+    );
+  });
+});
+
+describe("a system-wide stop or kill of a unit that holds the sessions, without --user", () => {
+  it.each([
+    "systemctl stop user@1000.service",
+    "systemctl kill user-1000.slice",
+    "systemctl stop session-3.scope",
+    "systemctl kill --signal=KILL user@1000.service",
+    "u=user@1000.service; systemctl stop $u",
+  ])("is refused: %s", (command) => {
+    expect(rule(command)).toBe("process-kill");
+  });
+
+  it.each([
+    "systemctl stop writer-9864.service",
+    "systemctl status user@1000.service",
+    "systemctl stop $unit",
+  ])("is allowed: %s", (command) => {
+    expect(rule(command)).toBeUndefined();
+  });
 });

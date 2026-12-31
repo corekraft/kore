@@ -139,9 +139,10 @@ function namesOf(word: string, values: Values): string[] {
 
 export function serviceFinding(found: Run[], values: Values): Finding {
   for (const run of found) {
-    if (run.name === "systemctl" && run.args.includes("--user")) {
+    if (run.name === "systemctl") {
+      const user = run.args.includes("--user");
       const [verb = "", ...units] = operands(run.args);
-      if (verb === "exit") {
+      if (user && verb === "exit") {
         return stop(
           "`systemctl --user exit` ends the user service of systemd, which holds the sessions, timers and writers of your user.",
         );
@@ -151,7 +152,7 @@ export function serviceFinding(found: Run[], values: Values): Finding {
         .find((name) => match.SESSION_UNIT.test(name));
       if ((verb === "stop" || verb === "kill") && unit !== undefined) {
         return stop(
-          `\`systemctl --user ${verb} ${unit}\` stops a unit that holds the sessions of your user.`,
+          `\`systemctl${user ? " --user" : ""} ${verb} ${unit}\` stops a unit that holds the sessions of your user.`,
         );
       }
     }
