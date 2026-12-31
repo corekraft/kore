@@ -65,9 +65,15 @@ test("refuses the same grant host name at another private address, because the g
   expect(await grantSockets(values)).toEqual([
     { address: "10.96.0.60", port_value: 80 },
   ]);
-  expect(dnsCaches(await envoy(values)).map(({ name }) => name)).not.toContain(
-    "egress_grant_dns_cache",
-  );
+  const clusters = (await envoy(values)).static_resources.clusters;
+  expect(
+    clusters.filter(
+      ({ type }) => type === "STRICT_DNS" || type === "LOGICAL_DNS",
+    ),
+  ).toEqual([]);
+  expect(
+    await grantSockets(grantsOn([{ ...grant!, address: "10.96.0.61" }])),
+  ).toEqual([{ address: "10.96.0.61", port_value: 80 }]);
 });
 
 test("routes the grant host to its fixed address with the name lookup off on that route", async () => {
