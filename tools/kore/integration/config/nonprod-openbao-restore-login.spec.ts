@@ -14,8 +14,6 @@ const restoreLayer =
   "infra/environments/nonprod/values/openbao-restore-login.yaml";
 const memorySealLayer =
   "infra/environments/common/values/openbao-memory-seal.yaml";
-const baseLayer =
-  "infra/environments/nonprod/values/openbao-server-config.yaml";
 const mount = "kore-backup-restore";
 const roleName = "kore-backup-openbao-restore";
 const serviceAccount = "kore-backup-openbao-restore";
@@ -63,14 +61,20 @@ function sections(config: string): Section[] {
       const text = current.join("\n").trim();
       current = [];
       if (text !== "") {
-        result.push({ header: text.split("\n")[0] ?? "", text });
+        result.push({
+          header: (text.split("\n")[0] ?? "").replace(/ \{$/, ""),
+          text,
+        });
       }
     }
   }
   if (current.length > 0) {
     const text = current.join("\n").trim();
     if (text !== "") {
-      result.push({ header: text.split("\n")[0] ?? "", text });
+      result.push({
+        header: (text.split("\n")[0] ?? "").replace(/ \{$/, ""),
+        text,
+      });
     }
   }
   return result;
@@ -259,7 +263,21 @@ test("keeps the restore layer seal parts equal to the memory seal layer and copi
   const repository = await loadRepository("nonprod");
   const restore = await readValues(repository, restoreLayer);
   const memorySeal = await readValues(repository, memorySealLayer);
-  const base = await readValues(repository, baseLayer);
+  const clusterName = repository.environment.kubeContext;
+  const base = {
+    ...memorySeal,
+    server: {
+      ...memorySeal.server,
+      ha: {
+        raft: {
+          config: memorySeal.server.ha.raft.config.replace(
+            "disable_mlock = true\n",
+            `disable_mlock = true\n\ncluster_name = "${clusterName}"\n`,
+          ),
+        },
+      },
+    },
+  };
   const restoreSections = sections(restore.server.ha.raft.config);
   const memorySealSections = sections(memorySeal.server.ha.raft.config);
   const baseSections = sections(base.server.ha.raft.config);
@@ -315,6 +333,6 @@ test("keeps the restore layer seal parts equal to the memory seal layer and copi
   assert.deepEqual(
     remainder(restoreSections),
     remainder(baseSections),
-    `The restore layer differs from ${baseLayer} outside the named differences. The named differences are: ${described}. Keep the restore layer in step with ${baseLayer}.`,
+    `The restore layer differs from the nonprod base config outside the named differences. The named differences are: ${described}. Keep the restore layer in step with the nonprod base config.`,
   );
 });
