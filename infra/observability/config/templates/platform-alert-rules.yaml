@@ -45,6 +45,9 @@
 {{- $groups = append $groups (dict "name" "kore.platform.event-push" "alerts" $alerts) }}
 {{- end }}
 {{- if index $features "failed-job-alerts" }}
+{{- if and (hasKey $features "observability-query-data") (not (index $features "observability-query-data")) }}
+{{- fail "failed-job-alerts is on, but observability-query-data is off, so the rule has no data source. Turn observability-query-data on in this environment first, or turn failed-job-alerts off." }}
+{{- end }}
 {{- if not .Values.failedJobNamespaces }}
 {{- fail "failed-job-alerts is on, but failedJobNamespaces is missing or empty. List the namespaces where Jobs run in failedJobNamespaces in infra/observability/config/values.yaml, or turn failed-job-alerts off." }}
 {{- end }}

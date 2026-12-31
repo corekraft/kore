@@ -19,6 +19,10 @@ import {
 } from "./platform-alert-rules-support.js";
 
 const failedJobFlag = "failed-job-alerts";
+const queryDataFlag = "observability-query-data";
+const prerequisiteMessage =
+  "failed-job-alerts is on, but observability-query-data is off, so the rule has no data source. Turn observability-query-data on in this environment first, or turn failed-job-alerts off.";
+const environmentNames = ["local", "vps", "managed-example", "nonprod", "prod"];
 const groupName = "kore.platform.failed-jobs";
 const ruleTitle = "KoreJobFailed";
 const ruleUid = "kore-platform-job-failed";
@@ -31,6 +35,19 @@ function jobRule(rules: PlatformAlert[]): PlatformAlert {
   const rule = rules.find((r) => r.title === ruleTitle);
   assert.ok(rule, `${ruleTitle} is rendered`);
   return rule;
+}
+
+async function features(
+  name: string,
+  overrides: Record<string, boolean>,
+): Promise<Record<string, boolean>> {
+  return { ...(await loadRepository(name)).environment.features, ...overrides };
+}
+
+async function renderFeatures(
+  values: Record<string, boolean>,
+): Promise<string> {
+  return render(await chartDir(), JSON.stringify({ features: values }));
 }
 
 test("failed-job-alerts applies to local, vps, managed-example, nonprod and prod, with its reason", async () => {
@@ -46,26 +63,49 @@ test("failed-job-alerts applies to local, vps, managed-example, nonprod and prod
   ]);
   assert.equal(
     entry?.reason,
-    "The rule raises a notify-only alert when a Job fails in the namespaces in failedJobNamespaces.",
+    "The rule raises a notify-only alert when a Job fails in the namespaces in failedJobNamespaces. In vps, nonprod and prod it needs observability-query-data, and the chart refuses it without that flag.",
   );
 });
 
-test("every overlay sets failed-job-alerts off", async () => {
-  for (const name of [
-    "local",
-    "vps",
-    "managed-example",
-    "nonprod",
-    "prod",
-  ]) {
+test("every overlay sets failed-job-alerts off and renders no failed-job rule", async () => {
+  for (const name of environmentNames) {
     const { environment } = await loadRepository(name);
     assert.equal(environment.features?.[failedJobFlag], false, name);
+    const rendered = await renderFeatures(environment.features ?? {});
+    assert.equal(
+      alertDocument(rendered)
+        ? allRules(rendered).some((rule) => rule.title === ruleTitle)
+        : false,
+      false,
+      name,
+    );
   }
 });
 
 test("with failed-job-alerts off no platform alert file renders the failed-job rule", async () => {
   const rendered = await renderWithFlags({ [failedJobFlag]: false });
   assert.equal(alertDocument(rendered), undefined);
+});
+
+test("in vps, nonprod and prod failed-job-alerts on needs observability-query-data on in the same environment", async () => {
+  for (const name of ["vps", "nonprod", "prod"]) {
+    const off = await features(name, {
+      [failedJobFlag]: true,
+      [queryDataFlag]: false,
+    });
+    await assert.rejects(renderFeatures(off), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.ok(error.message.includes(prerequisiteMessage), error.message);
+      return true;
+    });
+    jobRule(allRules(await renderFeatures({ ...off, [queryDataFlag]: true })));
+  }
+});
+
+test("in local failed-job-alerts on without an observability-query-data key renders the job rule", async () => {
+  const on = await features("local", { [failedJobFlag]: true });
+  assert.equal(on[queryDataFlag], undefined);
+  jobRule(allRules(await renderFeatures(on)));
 });
 
 test("with failed-job-alerts off the chart renders byte-identical to the chart without the platform alert template", async () => {
