@@ -19,6 +19,7 @@
     "default",
     "external-secrets",
     "gatekeeper-system",
+    "grants",
     "imap",
     "internal",
     "istio-system",
