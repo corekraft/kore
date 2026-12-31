@@ -93,6 +93,7 @@ export const vpsAppliedFlags = [
   "host-published-ports",
   "gateway-namespace-marks",
   "openbao",
+  "openbao-listener-tls",
   "secrets-api",
   "database-backups",
   "drill-setup",
