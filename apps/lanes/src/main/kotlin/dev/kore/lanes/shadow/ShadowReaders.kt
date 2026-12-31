@@ -2,6 +2,7 @@ package dev.kore.lanes.shadow
 
 import java.io.IOException
 import java.net.URI
+import java.net.URISyntaxException
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
@@ -90,7 +91,7 @@ class BdCommandClaimReader(
         return root.values().map { item ->
             if (!item.isObject) throw ShadowRefusal("bd list returned a row that is not a JSON object. Run bd list --status in_progress --json by hand, fix the database, then rerun lanes-shadow.")
             val id = textOf(item, "id") ?: "(no id)"
-            val leaf = leafOf(item) ?: throw ShadowRefusal("bd list returned the item $id with no leaf number in its id or labels. Run `bd show $id` to check its id and labels, then rerun lanes-shadow.")
+            val leaf = leafOf(item) ?: throw ShadowRefusal("bd list returned the item $id with no leaf number in its id. Run `bd show $id` to check its id, then rerun lanes-shadow.")
             val sandbox = sandboxOf(item) ?: throw ShadowRefusal("The bd claim of leaf $leaf has no sandbox. Set metadata.sandbox or an assignee on bd item $id, then rerun lanes-shadow.")
             ShadowClaim(leaf, sandbox)
         }
@@ -117,7 +118,7 @@ fun interface ClaimsHttpTransport { fun get(url: String, headers: Map<String, St
 private fun requireSecureApiBase(apiBase: String): String {
     val uri = try {
         URI(apiBase)
-    } catch (failure: IllegalArgumentException) {
+    } catch (failure: URISyntaxException) {
         throw ShadowRefusal("The option --api value `$apiBase` is not a URL. Pass an https URL, or http://localhost or http://127.0.0.1 for a local API, then rerun lanes-shadow.")
     }
     val scheme = uri.scheme?.lowercase()

@@ -61,6 +61,15 @@ class LanesShadowReadersTest {
     }
 
     @Test
+    fun `refuses a bd item whose id has no leaf number and names only the item id`() {
+        val runner = FakeCommandRunner(CommandResult(0, """[{"id":"not-a-leaf","labels":["kore-11"],"assignee":"sbx-1"}]""", ""))
+        assertThatThrownBy { BdCommandClaimReader("/repo/.beads", runner).openClaims() }
+            .isInstanceOf(ShadowRefusal::class.java)
+            .hasMessageContaining("not-a-leaf")
+            .hasMessageNotContaining("label")
+    }
+
+    @Test
     fun `parses the api, token file, bd database and explained file options`() {
         val settings = parseShadowArguments(
             listOf("--api", "https://lanes.test", "--token-file", "/tmp/token", "--bd", "/repo/.beads", "--explained", "/tmp/explained.txt"),

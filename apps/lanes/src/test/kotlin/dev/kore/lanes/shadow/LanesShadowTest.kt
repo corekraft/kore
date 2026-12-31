@@ -2,9 +2,19 @@ package dev.kore.lanes.shadow
 
 import java.nio.file.Path
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class LanesShadowTest {
+    @Test
+    fun `refuses a broken api address with an actionable refusal instead of a stack trace`() {
+        assertThatThrownBy { parseShadowArguments(listOf("--api", "https://a b", "--token-file", "/tmp/token"), { null }) }
+            .isInstanceOf(ShadowRefusal::class.java)
+            .hasMessageContaining("--api")
+            .hasMessageContaining("not a URL")
+            .hasMessageNotContaining("URISyntaxException")
+    }
+
     @Test
     fun `prints no differences and exits 0 when bd and the API hold equal open claims`() {
         val (exit, lines) = runShadow(listOf(ShadowClaim(11, "sbx-1"), ShadowClaim(12, "sbx-2")), listOf(ShadowClaim(11, "sbx-1"), ShadowClaim(12, "sbx-2")))
