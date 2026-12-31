@@ -3,6 +3,7 @@ package dev.kore.agentruntime.archive
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.SandboxRecord
+import java.io.IOException
 
 private val UUID_FORM = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 private val SUBORG_FORM = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
@@ -36,19 +37,41 @@ class ArchiveService(
                     "underscores and dots. Pass the suborg of the agent sandbox.",
             )
         }
-        val bytes = step("the transcript could not be read") { transcripts.read(record) }
+        val bytes = step(
+            "the transcript could not be read",
+            "Check that the transcript source can read the transcript, then archive again.",
+        ) { transcripts.read(record) }
         val key = "$suborg/$id/transcript.jsonl"
-        step("the transcript could not be written") { objects.put(key, bytes) }
-        val size = step("the transcript could not be read back") { objects.head(key) }
-        if (size != bytes.size.toLong()) throw StepFailed("the transcript read back a different size than it wrote")
-        val confirmed = step("the telemetry check failed") { telemetry.confirmed(id) }
-        if (!confirmed) throw StepFailed("telemetry not confirmed")
+        step(
+            "the transcript could not be written",
+            "Check that the store accepts the transcript, then archive again.",
+        ) { objects.put(key, bytes) }
+        val size = step(
+            "the transcript could not be read back",
+            "Check that the store answers the size of the transcript, then archive again.",
+        ) { objects.head(key) }
+        if (size != bytes.size.toLong()) {
+            throw StepFailed(
+                "the head returned a different size. " +
+                    "Check that the store received the whole transcript, then archive again.",
+            )
+        }
+        val confirmed = step(
+            "the telemetry check failed",
+            "Check that telemetry answers the check, then archive again.",
+        ) { telemetry.confirmed(id) }
+        if (!confirmed) {
+            throw StepFailed(
+                "telemetry not confirmed. " +
+                    "Check that telemetry received the agent sandbox id, then archive again.",
+            )
+        }
         return ArchiveResult.Confirmed(key, "${telemetryBase.trimEnd('/')}/$suborg/$id")
     }
 
-    private fun <T> step(reason: String, call: () -> T): T = try {
+    private fun <T> step(reason: String, fix: String, call: () -> T): T = try {
         call()
-    } catch (failure: Exception) {
-        throw StepFailed(reason)
+    } catch (failure: IOException) {
+        throw StepFailed("$reason: ${failure.message}. $fix")
     }
 }

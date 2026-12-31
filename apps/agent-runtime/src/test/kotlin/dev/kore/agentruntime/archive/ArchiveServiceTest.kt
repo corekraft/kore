@@ -5,9 +5,12 @@ import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.SandboxSize
+import java.io.IOException
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -40,9 +43,15 @@ class ArchiveServiceTest {
         val unreadable = RecordingObjectStore()
         val refusedRead = service(
             store = unreadable,
-            transcript = FakeTranscriptSource { throw IllegalStateException("made-up read failure") },
+            transcript = FakeTranscriptSource { throw IOException("made-up read failure") },
         ).archive(recordOf())
-        assertTrue(refusedRead is ArchiveResult.Failed)
+        assertEquals(
+            ArchiveResult.Failed(
+                "the transcript could not be read: made-up read failure. " +
+                    "Check that the transcript source can read the transcript, then archive again.",
+            ),
+            refusedRead,
+        )
         assertTrue(unreadable.keys.isEmpty())
     }
 
@@ -51,32 +60,98 @@ class ArchiveServiceTest {
         val matching = service(store = RecordingObjectStore()).archive(recordOf())
         assertTrue(matching is ArchiveResult.Confirmed)
 
+        val sizeReason = ArchiveResult.Failed(
+            "the head returned a different size. " +
+                "Check that the store received the whole transcript, then archive again.",
+        )
         val shorter = service(store = RecordingObjectStore { it - 1 }).archive(recordOf())
-        assertTrue(shorter is ArchiveResult.Failed)
+        assertEquals(sizeReason, shorter)
 
         val missing = service(store = RecordingObjectStore { null }).archive(recordOf())
-        assertTrue(missing is ArchiveResult.Failed)
+        assertEquals(sizeReason, missing)
 
         val thrown = service(
-            store = RecordingObjectStore { throw IllegalStateException("made-up head failure") },
+            store = RecordingObjectStore { throw IOException("made-up head failure") },
         ).archive(recordOf())
-        assertTrue(thrown is ArchiveResult.Failed)
+        assertEquals(
+            ArchiveResult.Failed(
+                "the transcript could not be read back: made-up head failure. " +
+                    "Check that the store answers the size of the transcript, then archive again.",
+            ),
+            thrown,
+        )
     }
 
     @Test
-    fun `the telemetry check must also confirm, and a missing telemetry confirmation gives Failed("telemetry not confirmed")`() {
+    fun `the telemetry check must also confirm, and a missing telemetry confirmation gives Failed with its reason and fix`() {
         val telemetry = FakeTelemetryCheck { false }
         val refused = service(telemetry = telemetry).archive(recordOf())
-        assertEquals(ArchiveResult.Failed("telemetry not confirmed"), refused)
+        assertEquals(
+            ArchiveResult.Failed(
+                "telemetry not confirmed. Check that telemetry received the agent sandbox id, then archive again.",
+            ),
+            refused,
+        )
         assertEquals(listOf(ID), telemetry.asked)
 
         val thrown = service(
-            telemetry = FakeTelemetryCheck { throw IllegalStateException("made-up telemetry failure") },
+            telemetry = FakeTelemetryCheck { throw IOException("made-up telemetry failure") },
         ).archive(recordOf())
-        assertTrue(thrown is ArchiveResult.Failed)
+        assertEquals(
+            ArchiveResult.Failed(
+                "the telemetry check failed: made-up telemetry failure. " +
+                    "Check that telemetry answers the check, then archive again.",
+            ),
+            thrown,
+        )
 
         val confirmed = service(telemetry = FakeTelemetryCheck { true }).archive(recordOf())
         assertTrue(confirmed is ArchiveResult.Confirmed)
+    }
+
+    @Test
+    @DisplayName("a non-I/O exception propagates instead of giving Failed")
+    fun `an exception that is not IOException propagates and is not caught`() {
+        val failure = IllegalStateException("made-up failure that is not an I/O failure")
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            service(transcript = FakeTranscriptSource { throw failure }).archive(recordOf())
+        }
+        assertSame(failure, thrown)
+    }
+
+    @Test
+    fun `head failing after the put gives Failed, and a second archive of the same record gives Confirmed with the same key`() {
+        var headCalls = 0
+        val store = RecordingObjectStore { size ->
+            headCalls += 1
+            if (headCalls == 1) throw IOException("made-up head failure") else size
+        }
+        val archive = service(store = store)
+        val first = archive.archive(recordOf())
+        assertTrue(first is ArchiveResult.Failed)
+        assertArrayEquals(TRANSCRIPT, store.bytesAt(KEY))
+
+        val second = archive.archive(recordOf())
+        assertEquals(ArchiveResult.Confirmed(KEY, TELEMETRY_POINTER), second)
+        assertArrayEquals(TRANSCRIPT, store.bytesAt(KEY))
+    }
+
+    /** A late call reads the transcript at the time of the call. An old transcript cannot arrive. */
+    @Test
+    fun `a late repeat gives Failed when the service cannot read the transcript now`() {
+        var reads = 0
+        val transcript = FakeTranscriptSource {
+            reads += 1
+            if (reads == 1) TRANSCRIPT else throw IOException("made-up read failure")
+        }
+        val store = RecordingObjectStore()
+        val archive = service(store = store, transcript = transcript)
+        assertEquals(ArchiveResult.Confirmed(KEY, TELEMETRY_POINTER), archive.archive(recordOf()))
+
+        val late = archive.archive(recordOf())
+        assertTrue(late is ArchiveResult.Failed)
+        assertArrayEquals(TRANSCRIPT, store.bytesAt(KEY))
+        assertEquals(listOf(KEY), store.keys)
     }
 
     @Test
