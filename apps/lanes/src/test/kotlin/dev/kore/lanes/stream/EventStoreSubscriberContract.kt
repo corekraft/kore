@@ -22,11 +22,11 @@ abstract class EventStoreSubscriberContract {
         val release = CountDownLatch(1)
         val blockedHeard = CopyOnWriteArrayList<Long>()
         val secondHeard = CopyOnWriteArrayList<Long>()
-        store.subscribe {
+        store.subscribe(listener = {
             blockedHeard += it.id
             release.await(BLOCK_LIMIT_SECONDS, TimeUnit.SECONDS)
-        }
-        store.subscribe { secondHeard += it.id }
+        })
+        store.subscribe(listener = { secondHeard += it.id })
 
         try {
             val appended = appendMoreThanAnyLaneHolds(store) { appendedSoFar ->
@@ -47,7 +47,7 @@ abstract class EventStoreSubscriberContract {
     fun `logs once, with the reason, when it ends a blocked caller`(output: CapturedOutput) {
         val store = newStore()
         val release = CountDownLatch(1)
-        store.subscribe { release.await(BLOCK_LIMIT_SECONDS, TimeUnit.SECONDS) }
+        store.subscribe(listener = { release.await(BLOCK_LIMIT_SECONDS, TimeUnit.SECONDS) })
 
         try {
             appendMoreThanAnyLaneHolds(store)
@@ -64,7 +64,10 @@ abstract class EventStoreSubscriberContract {
         val store = newStore()
         val release = CountDownLatch(1)
         val endedCalls = AtomicInteger()
-        store.subscribe({ release.await(BLOCK_LIMIT_SECONDS, TimeUnit.SECONDS) }, { endedCalls.incrementAndGet() })
+        store.subscribe(
+            listener = { release.await(BLOCK_LIMIT_SECONDS, TimeUnit.SECONDS) },
+            onEnded = { endedCalls.incrementAndGet() },
+        )
 
         try {
             appendMoreThanAnyLaneHolds(store)

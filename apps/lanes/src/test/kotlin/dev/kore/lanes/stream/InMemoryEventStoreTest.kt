@@ -56,7 +56,7 @@ class InMemoryEventStoreTest : EventStoreSubscriberContract() {
     @Test
     fun `tells a subscriber each event appended after it subscribed, until it closes the subscription`() {
         val seen = CopyOnWriteArrayList<Long>()
-        val subscription = store.subscribe { seen += it.id }
+        val subscription = store.subscribe(listener = { seen += it.id })
 
         val first = store.append(event("alpha"))
         waitUntil { seen.size == 1 }
@@ -71,11 +71,11 @@ class InMemoryEventStoreTest : EventStoreSubscriberContract() {
         val release = CountDownLatch(1)
         val slowFinished = AtomicBoolean(false)
         val fastHeard = CopyOnWriteArrayList<Long>()
-        store.subscribe {
+        store.subscribe(listener = {
             release.await(5, TimeUnit.SECONDS)
             slowFinished.set(true)
-        }
-        store.subscribe { fastHeard += it.id }
+        })
+        store.subscribe(listener = { fastHeard += it.id })
 
         try {
             val stored = store.append(event("alpha"))
@@ -91,8 +91,8 @@ class InMemoryEventStoreTest : EventStoreSubscriberContract() {
     @Test
     fun `a listener that throws neither stops the other listeners nor fails the append`() {
         val seen = CopyOnWriteArrayList<Long>()
-        store.subscribe { throw IllegalStateException("the listener is broken") }
-        store.subscribe { seen += it.id }
+        store.subscribe(listener = { throw IllegalStateException("the listener is broken") })
+        store.subscribe(listener = { seen += it.id })
 
         val stored = store.append(event("alpha"))
         waitUntil { seen.isNotEmpty() }
@@ -103,7 +103,7 @@ class InMemoryEventStoreTest : EventStoreSubscriberContract() {
 
     @Test
     fun `logs the fix of a listener that throws, and that a resume sends the event again`(output: CapturedOutput) {
-        store.subscribe { throw IllegalStateException("the listener is broken") }
+        store.subscribe(listener = { throw IllegalStateException("the listener is broken") })
 
         store.append(event("alpha"))
         waitUntil { output.all.contains("Fix the listener that threw.") }
@@ -125,8 +125,8 @@ class InMemoryEventStoreTest : EventStoreSubscriberContract() {
     @Test
     fun `a run that stopped after its append, run again with the same key, tells no listener twice`() {
         val heard = CopyOnWriteArrayList<Long>()
-        store.subscribe { throw IllegalStateException("the listener is broken") }
-        store.subscribe { heard += it.id }
+        store.subscribe(listener = { throw IllegalStateException("the listener is broken") })
+        store.subscribe(listener = { heard += it.id })
         val first = store.append(keyed("k-2"))
         waitUntil { heard.isNotEmpty() }
 
