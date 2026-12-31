@@ -1,0 +1,175 @@
+import { describe, expect, it, vi } from "vitest";
+import { checkProcessKill, processKill } from "./guard-process-kill.js";
+import { madeUp, rule, WAY } from "./guard-process-kill-support.js";
+import { procfsTable, type ProcessTable } from "./guard-process-table.js";
+
+const refused = (text: string) => `[guard:process-kill] ${text} ${WAY}`;
+
+describe("a stop of pid 0 or pid 1", () => {
+  it.each(["kill 0", "kill -9 0", "kill -- 1", "kill -s TERM 1", "kill 1 2"])(
+    "is refused: %s",
+    (command) => {
+      expect(rule(command)).toBe("process-kill");
+    },
+  );
+});
+
+describe("a stop of systemd, of its group, or of an ancestor of the session", () => {
+  it.each([
+    "kill 1127",
+    "kill -9 1127",
+    "kill -s TERM 1127",
+    "kill -- -1127",
+    "pid=1127; kill $pid",
+    "for p in 4242 1127; do kill $p; done",
+    "kill 9001",
+  ])("is refused: %s", (command) => {
+    expect(rule(command)).toBe("process-kill");
+  });
+
+  it.each([
+    "kill 4242",
+    "kill 9999",
+    "kill -9 -- -4321",
+    "sleep 60 & pid=$!; kill $pid",
+  ])("is allowed: %s", (command) => {
+    expect(rule(command)).toBeUndefined();
+  });
+});
+
+describe("a kill whose target a parent read gives", () => {
+  it.each([
+    'ppid=$(ps -o ppid= -p 601783); kill "$ppid"',
+    "kill $(ps -o ppid= -p 601783)",
+    "ps -o pid,ppid -p 601783 | xargs -r kill",
+    "kill $PPID",
+    'kill -9 "${PPID}"',
+    "ppid=$(awk '/PPid/ {print $2}' /proc/601783/status); kill $ppid",
+    "p=$(pgrep -P 601783); kill $p",
+    "pgrep -P 601783 | xargs kill",
+  ])("is refused: %s", (command) => {
+    expect(rule(command)).toBe("process-kill");
+  });
+
+  it.each([
+    "ps -o ppid= -p 601783; kill 4242",
+    "ps -o ppid= -p 601783",
+    "echo $PPID",
+    "pgrep -P 601783",
+  ])("is allowed: %s", (command) => {
+    expect(rule(command)).toBeUndefined();
+  });
+});
+
+describe("the refusal of a stop that names what, why and the way out", () => {
+  it("refuses pid 0 as the group of this shell", () => {
+    expect(checkProcessKill("kill 0", madeUp)?.message).toBe(
+      refused(
+        "`kill 0` sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.",
+      ),
+    );
+  });
+
+  it("refuses pid 1 as the init of the host", () => {
+    expect(checkProcessKill("kill 1", madeUp)?.message).toBe(
+      refused(
+        "`kill 1` stops pid 1, the init of the host, which holds every session, timer and writer.",
+      ),
+    );
+  });
+
+  it("refuses an ancestor of the session", () => {
+    expect(checkProcessKill("kill 9001", madeUp)?.message).toBe(
+      refused(
+        "`kill 9001` stops pid 9001, an ancestor of this session, so it stops this session and the sessions above it.",
+      ),
+    );
+  });
+
+  it("refuses the incident shape, a parent id read in the same command", () => {
+    expect(
+      checkProcessKill('ppid=$(ps -o ppid= -p 601783); kill "$ppid"', madeUp)
+        ?.message,
+    ).toBe(
+      refused(
+        "`kill` takes its target from a parent id that this command reads (`ps -o ppid`, `PPid` in /proc, `$PPID` or `pgrep -P`). A parent can be the user service of systemd, which holds the sessions, timers and writers of your user.",
+      ),
+    );
+  });
+});
+
+describe("a pid that the guard cannot resolve from a variable", () => {
+  it("warns in one line and lets the command run", () => {
+    const found = processKill("kill $PID", madeUp);
+    expect(found.refusal).toBeNull();
+    expect(found.warning).toEqual({
+      action: "warn",
+      rule: "process-kill",
+      message:
+        "[guard:process-kill] `kill $PID` names a pid that this command does not set, so the guard cannot check it. The command runs. Run `kill <pid>` only with a pid that you started and whose command line you just read.",
+    });
+  });
+
+  it.each(["kill $(cat run.txt)", "pid=$(cat run.txt); kill $pid"])(
+    "warns: %s",
+    (command) => {
+      expect(processKill(command, madeUp).warning?.action).toBe("warn");
+    },
+  );
+
+  it.each([
+    "sleep 30 & pid=$!; kill $pid",
+    "kill $(cat server.pid)",
+    "kill %1",
+    "pid=4242; kill $pid",
+    "kill -s 0 $PID",
+  ])("does not warn: %s", (command) => {
+    expect(processKill(command, madeUp).warning).toBeNull();
+  });
+});
+
+describe("a kill of an own child", () => {
+  it.each(["sleep 30 & pid=$!; kill $pid", "sleep 30 & kill $!"])(
+    "is allowed with no warning: %s",
+    (command) => {
+      expect(processKill(command, madeUp)).toEqual({
+        refusal: null,
+        warning: null,
+      });
+    },
+  );
+});
+
+describe("the process table", () => {
+  it("is read only for a kill that names a pid", () => {
+    const nameOf = vi.fn((_pid: number): string | undefined => undefined);
+    const ancestorsOfSession = vi.fn((): readonly number[] => []);
+    const spied: ProcessTable = { nameOf, ancestorsOfSession };
+    checkProcessKill("git status", spied);
+    checkProcessKill("kill $PID", spied);
+    checkProcessKill("systemctl --user stop writer.service", spied);
+    expect(nameOf).not.toHaveBeenCalled();
+    expect(ancestorsOfSession).not.toHaveBeenCalled();
+    checkProcessKill("kill 4242", spied);
+    expect(nameOf).toHaveBeenCalledWith(4242);
+    expect(ancestorsOfSession).toHaveBeenCalled();
+  });
+});
+
+describe("a process table that cannot read /proc", () => {
+  const unreadable = procfsTable(() => undefined);
+
+  it("keeps a kill of pid 1 refused, with no throw", () => {
+    expect(() => checkProcessKill("kill 1", unreadable)).not.toThrow();
+    expect(checkProcessKill("kill 1", unreadable)?.message).toBe(
+      refused(
+        "`kill 1` stops pid 1, the init of the host, which holds every session, timer and writer.",
+      ),
+    );
+  });
+
+  it("allows a kill of a pid that it cannot name, with no throw", () => {
+    expect(() => checkProcessKill("kill 4242", unreadable)).not.toThrow();
+    expect(checkProcessKill("kill 4242", unreadable)).toBeNull();
+  });
+});
