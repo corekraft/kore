@@ -67,12 +67,19 @@ class PostgresEventStore(
                 kind = rs.getString("kind"),
                 product = rs.getString("product"),
                 at = rs.getString("recorded_at"),
-                detail = json.readValue(rs.getString("detail"), object : TypeReference<Map<String, Any?>>() {}),
+                detail = readDetail(rs.getString("detail")),
             )
         }
 
     private fun StoredEvent.sameContentAs(event: NewEvent): Boolean =
-        kind == event.kind && product == event.product && at == event.at && detail == event.detail
+        kind == event.kind && product == event.product && at == event.at &&
+            detail == normalDetail(event.detail)
+
+    private fun normalDetail(detail: Map<String, Any?>): Map<String, Any?> =
+        readDetail(json.writeValueAsString(detail))
+
+    private fun readDetail(text: String): Map<String, Any?> =
+        json.readValue(text, object : TypeReference<Map<String, Any?>>() {})
 
     private fun notifyOne(listener: (StoredEvent) -> Unit, stored: StoredEvent) {
         try {
