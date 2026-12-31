@@ -260,7 +260,7 @@ spec:
         - protocol: TCP
           port: 443
         - protocol: TCP
-          port: 8443
+          port: __GATEWAY_PORT__
   egress:
     - to:
         - namespaceSelector:
@@ -273,7 +273,7 @@ spec:
         - protocol: TCP
           port: 443
         - protocol: TCP
-          port: 8443
+          port: __GATEWAY_PORT__
     - to:
         - namespaceSelector:
             matchLabels:
@@ -1808,7 +1808,7 @@ spec:
   - name: https
     port: 443
     protocol: TCP
-    targetPort: 8443
+    targetPort: __GATEWAY_PORT__
   - name: connect-tls
     port: 8444
     protocol: TCP
@@ -2399,7 +2399,7 @@ spec:
         - --port-extproc=50051
         - --extproc-address=127.0.0.1
         - --status-port=4040
-        - --port-https=8443
+        - --port-https=__GATEWAY_PORT__
         - --envoy-cert-path=/run/servicedns.podcert.ate.dev/credential-bundle.pem
         - --port-connect-tls=8444
         - --ingress-client-ca-file=/run/podidentity.podcert.ate.dev/trust-bundle.pem
@@ -2485,7 +2485,7 @@ spec:
               - while [ ! -f /var/run/atenet/drain-complete ]; do sleep 0.5; done
         name: envoy
         ports:
-        - containerPort: 8443
+        - containerPort: __GATEWAY_PORT__
           name: https
         - containerPort: 8444
           name: connect-tls

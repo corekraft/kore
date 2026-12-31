@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { parse } from "yaml";
-import { loadRepository } from "../../src/config/index.js";
+import { internalGateway, loadRepository } from "../../src/config/index.js";
 import {
   sandboxEgressHelmArgs,
   sandboxGrantsHelmArgs,
@@ -22,6 +22,7 @@ import {
   grantsOn,
   listedGrants,
   outboundPolicy,
+  replaceGatewayPort,
   root,
   stringValue,
 } from "./agent-substrate-egress-grants-support.js";
@@ -31,9 +32,13 @@ const golden =
   "tools/kore/integration/config/agent-substrate-egress-grants.golden.yaml";
 
 test("renders the gateway byte for byte as before with agent-runtime-grants off and an empty grant list", async () => {
-  expect(await renderText(grantsOff)).toBe(
-    await readFile(join(root, golden), "utf8"),
-  );
+  const { environment } = await loadRepository("local", root);
+  expect(
+    replaceGatewayPort(
+      await renderText(grantsOff),
+      internalGateway(environment).port,
+    ),
+  ).toBe(await readFile(join(root, golden), "utf8"));
   expect(await cleartextChain(grantsOff)).toBeUndefined();
   expect(await renderText(grantsOff)).not.toContain("egress_cleartext");
 });
