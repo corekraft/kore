@@ -1,8 +1,4 @@
-import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { expect, test } from "vitest";
-import { findRoot } from "../../src/config/index.js";
 import {
   argOf,
   dailyTemplate,
@@ -13,6 +9,7 @@ import {
   jobName,
   jobNamespace,
   renderTemplate,
+  resourcesOf,
   snapshotJob,
   snapshotTemplate,
 } from "./openbao-snapshot-job-support.js";
@@ -20,26 +17,6 @@ import {
   copyFacts,
   vpsRepository,
 } from "../contracts/secrets/backup-copy-support.js";
-
-async function openbaoSealKeyId(): Promise<string> {
-  const values = JSON.parse(
-    await readFile(
-      join(await findRoot(), "infra/environments/vps/values/openbao.yaml"),
-      "utf8",
-    ),
-  ) as { server: { ha: { raft: { config: string } } } };
-  const match = /seal "static" \{[^}]*current_key_id = "([^"]+)"/.exec(
-    values.server.ha.raft.config,
-  );
-  assert.ok(match, "the vps OpenBao config names a current_key_id");
-  return match[1]!;
-}
-
-test("the seal key id the job is given is the current_key_id of the OpenBao config the environment gives to OpenBao", async () => {
-  expect(argOf(await snapshotJob(), "--seal-key-id")).toBe(
-    await openbaoSealKeyId(),
-  );
-});
 
 test("with openbao-snapshots off, the whole chart renders no ServiceAccount, RoleBinding, NetworkPolicy or CronJob named for the snapshot job", async () => {
   const documents = documentsOf(
@@ -206,17 +183,6 @@ test("an egress entry with no cidr refuses the render and names the cidr to set"
   );
 });
 
-test("with openbao-snapshots on and no seal key id, the render refuses before the job is written", async () => {
-  const repository = await flagOn();
-  expect(() =>
-    renderTemplate(repository, snapshotTemplate, [
-      ...egress,
-      "--set-string",
-      "backupJob.openbaoSealKeyId=",
-    ]),
-  ).toThrow(/backupJob\.openbaoSealKeyId must be handed in by kore/);
-});
-
 test("the job runs the snapshot mode for the OpenBao namespace and cluster, with both recipients", async () => {
   const job = await snapshotJob();
   const args = job.containers![0]!.args;
@@ -276,4 +242,22 @@ test("the snapshot ServiceAccount is bound to the daily job's freshness Role, in
       { kind: "ServiceAccount", name: jobName, namespace: jobNamespace },
     ],
   });
+});
+
+test("the snapshot job's CPU and memory requests equal its limits", async () => {
+  const { requests, limits } = resourcesOf(await snapshotJob());
+  expect(Object.keys(requests).sort()).toEqual(["cpu", "memory"]);
+  expect(requests).toEqual(limits);
+});
+
+test("the golden render holds no age identity and no OpenBao static seal key", async () => {
+  const golden = renderTemplate(await flagOn(), undefined, egress);
+  expect(golden).not.toMatch(/AGE-SECRET-KEY/);
+  expect(golden).not.toContain("static-seal.key");
+  expect(golden).not.toContain("seal-host");
+  expect(golden).not.toContain("/openbao/seal");
+  const keys = [...golden.matchAll(/^\s*-?\s*"?([A-Za-z0-9_./-]+)"?:/gm)].map(
+    (match) => match[1]!,
+  );
+  expect(keys.filter((key) => /identity|seal/i.test(key))).toEqual([]);
 });
