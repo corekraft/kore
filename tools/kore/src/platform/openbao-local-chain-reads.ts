@@ -1,16 +1,18 @@
 import type { StepResult } from "./openbao-local-chain-actions.js";
 import { madeUpNamespace } from "./openbao-local-chain-made-up.js";
-import {
-  bootstrapLogin,
-  loginWithToken,
-  type LoginCalls,
-} from "./openbao-local-login-bootstrap.js";
+import { bootstrapLogin } from "./openbao-local-login-bootstrap.js";
 import {
   reasonOf,
   redact,
   type ProofCalls,
 } from "./openbao-local-login-calls.js";
-import { loginAudience, loginSeconds } from "./openbao-local-login-names.js";
+import {
+  loginAudience,
+  loginMount,
+  loginRole,
+  loginSeconds,
+  serverEnv,
+} from "./openbao-local-login-names.js";
 import { madeUpAccount } from "./openbao-made-up-values.js";
 
 export type ReadCalls = Pick<ProofCalls, "kubectl" | "bao" | "podRun">;
@@ -21,6 +23,7 @@ export interface ReadDeps {
 }
 
 export const bootstrapPolicyName = "bootstrap";
+const wrongAccountRefusal = "service account name not authorized";
 const wayBack = "Way back: mise run secrets-local-chain-way-back";
 
 type Outcome = { ok: true; value: StepResult } | { ok: false; message: string };
@@ -29,7 +32,7 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function otherAccountToken(calls: LoginCalls): Promise<string> {
+async function otherAccountToken(calls: ReadCalls): Promise<string> {
   return (
     await calls.kubectl("create token", [
       "create",
@@ -54,19 +57,39 @@ async function readsOf(deps: ReadDeps, token: string): Promise<StepResult> {
       `The policy ${bootstrapPolicyName} read back differs from the policy file. Nothing is written. ${wayBack}`,
     );
   }
-  const other = await loginWithToken(
+  const refusal = await wrongAccountLoginRefusal(
     deps.calls,
     await otherAccountToken(deps.calls),
   );
-  if (other.accepted) {
+  return {
+    result: "read",
+    message: `The operator login works. The policy ${bootstrapPolicyName} equals the file. The login with ${madeUpAccount} is refused: ${refusal}`,
+  };
+}
+
+async function wrongAccountLoginRefusal(
+  calls: ReadCalls,
+  jwt: string,
+): Promise<string> {
+  const answer = await calls.podRun(
+    `${serverEnv()} bao write -format=json auth/${loginMount}/login role=${loginRole} jwt=-`,
+    jwt,
+  );
+  if (answer.code === 0) {
     throw new Error(
       `The login with the service account ${madeUpAccount} in ${madeUpNamespace} was accepted. It must be refused, because only the bootstrap account may log in. Nothing is written. ${wayBack}`,
     );
   }
-  return {
-    result: "read",
-    message: `The operator login works. The policy ${bootstrapPolicyName} equals the file. The login with ${madeUpAccount} is refused: ${other.reason}`,
-  };
+  const line = answer.stderr
+    .split("\n")
+    .map((text) => text.trim())
+    .find((text) => text.includes(wrongAccountRefusal));
+  if (line === undefined) {
+    throw new Error(
+      `The login with the service account ${madeUpAccount} in ${madeUpNamespace} was refused with another reason: ${redact(answer.stderr.trim(), jwt)}. The refusal that this read wants is "${wrongAccountRefusal}". Nothing is written. ${wayBack}`,
+    );
+  }
+  return redact(line, jwt);
 }
 
 async function attempt(deps: ReadDeps, token: string): Promise<Outcome> {

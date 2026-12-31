@@ -16,12 +16,21 @@ function accepted(token: string): RunResult {
   return { code: 0, stdout, stderr: "" };
 }
 
+const serviceAccountRefusal =
+  "Error writing data to auth/bootstrap/login: Error making API request. * service account name not authorized";
+
+function refusedWith(stderr: string): RunResult {
+  return { code: 2, stdout: "", stderr };
+}
+
 function refused(): RunResult {
-  return {
-    code: 2,
-    stdout: "",
-    stderr: "Error writing data: permission denied",
-  };
+  return refusedWith(serviceAccountRefusal);
+}
+
+function revokedTokens(fake: Fake): unknown[] {
+  return fake.bao.mock.calls
+    .filter(([args]) => args[0] === "token" && args[1] === "revoke")
+    .map(([, token]) => token);
 }
 
 interface Fake {
@@ -140,6 +149,49 @@ describe("readFirstStart: the three reads after the first start", () => {
       ["token", "revoke", "-self"],
       loginToken,
     );
+  });
+});
+
+describe("readFirstStart: the wrong-account refusal and the store that is down", () => {
+  test("reads the refusal 'service account name not authorized' as the result the read wants, and revokes only the operator login token", async () => {
+    const fake = fakeCalls({ wrongAccount: refused() });
+
+    const result = await read(fake);
+
+    expect(result.result).toBe("read");
+    expect(revokedTokens(fake)).toEqual([loginToken]);
+  });
+
+  test("fails the read when the wrong account gets another refusal, and names the refusal it got", async () => {
+    const fake = fakeCalls({
+      wrongAccount: refusedWith("Error writing data: permission denied"),
+    });
+
+    await expect(read(fake)).rejects.toThrow(
+      /service account name not authorized/,
+    );
+    await expect(read(fake)).rejects.toThrow(wayBack);
+  });
+
+  test("fails the read when the store is down during the wrong-account login, and revokes only the operator login token", async () => {
+    const fake = fakeCalls();
+    fake.podRun.mockResolvedValueOnce(accepted(loginToken));
+    fake.podRun.mockRejectedValueOnce(
+      new Error("dial tcp: connection refused"),
+    );
+
+    await expect(read(fake)).rejects.toThrow(/connection refused/);
+    expect(revokedTokens(fake)).toEqual([loginToken]);
+  });
+
+  test("fails the read when the store is down at the operator login, and revokes no token", async () => {
+    const fake = fakeCalls();
+    fake.podRun.mockRejectedValueOnce(
+      new Error("dial tcp: connection refused"),
+    );
+
+    await expect(read(fake)).rejects.toThrow(wayBack);
+    expect(revokedTokens(fake)).toEqual([]);
   });
 });
 

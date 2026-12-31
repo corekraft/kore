@@ -137,4 +137,16 @@ describe("BootstrapStage.removeLogin", () => {
     expect(stage.mountGone).toBe(true);
     expect(stage.accountOpen).toBe(false);
   });
+
+  test("gives an error, not a removal, when the login after the removal answers the service account refusal", async () => {
+    const { stage } = stageWith({
+      refusalAfterRemoval:
+        "Error writing data to auth/bootstrap/login: Error making API request. * service account name not authorized",
+    });
+    await stage.login();
+
+    await expect(stage.removeLogin()).rejects.toThrow(
+      /bao write login failed with exit code 2: .*service account name not authorized/,
+    );
+  });
 });

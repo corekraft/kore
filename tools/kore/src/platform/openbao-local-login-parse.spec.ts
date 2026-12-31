@@ -10,6 +10,19 @@ import {
 } from "./openbao-local-login-parse.js";
 
 describe("loginOf", () => {
+  test("reads a login that OpenBao refuses for a service account name it does not authorize as a failure, not as a refusal", () => {
+    expect(() =>
+      loginOf({
+        stdout: "",
+        stderr:
+          "Error writing data to auth/bootstrap/login: Error making API request. * service account name not authorized",
+        code: 2,
+      }),
+    ).toThrow(
+      /bao write login failed with exit code 2: .*service account name not authorized/,
+    );
+  });
+
   test("reads a login that OpenBao refuses for permission as a refusal, with the line that says why", () => {
     const login = loginOf({
       stdout: "",

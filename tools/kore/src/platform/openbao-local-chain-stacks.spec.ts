@@ -111,6 +111,14 @@ describe("suborgsOf", () => {
       /names the suborg stranger, which is not in the declared list \["acme","globex"\]/,
     );
   });
+
+  test("stops on a role that reads as a suborg but is none, such as secrets-api-proof-reader", () => {
+    expect(() =>
+      suborgsOf({ roles: ["secrets-api-proof-reader"], policies: [] }),
+    ).toThrow(
+      /names the suborg proof-reader, which is not in the declared list \["acme","globex"\]/,
+    );
+  });
 });
 
 describe("applySecretsApi: no stand-in log", () => {

@@ -20,9 +20,11 @@ import {
   cluster,
   dockerFile,
   kubectlCalls,
+  localLoginPath,
   resetCluster,
   seedAccounts,
 } from "./openbao-chain-store-calls-environment.js";
+import { callDifference } from "./openbao-chain-store-calls-diff.js";
 import {
   auditDenials,
   initializePaths,
@@ -32,7 +34,6 @@ import {
   runner,
   secondPlanOutput,
 } from "./openbao-chain-store-calls-support.js";
-import { writeSuborgRolesCopy } from "./openbao-chain-store-calls-copy.js";
 import {
   madeUpWriteCalls,
   noCalls,
@@ -47,7 +48,7 @@ import {
 } from "./openbao-chain-store-calls-store.js";
 
 const chainContext = "k3d-kore-local";
-const repository = repositoryOf(chainContext, await writeSuborgRolesCopy());
+const repository = repositoryOf(chainContext, localLoginPath);
 const storeRefusal403 =
   "refused: status 403. This store holds a value that the chain did not write. The way back does not remove it. Ask the lead.";
 const acmePath = "kore-workers/acme/made-up-payments";
@@ -126,9 +127,11 @@ async function withCalls(
   } catch (error) {
     failure = error;
   }
+  const ran = kubectlCalls();
+  const difference = callDifference(expected, ran);
   expect(
-    kubectlCalls(),
-    `The kubectl calls differ from the expected list. Expected, in order:\n${expected.join("\n")}`,
+    ran,
+    `The kubectl calls differ from the expected list: ${expected.length} expected, ${ran.length} ran. Lines marked - were expected and did not run, lines marked + ran and were not expected. In order:\n${difference.join("\n")}`,
   ).toEqual(expected);
   if (failure !== undefined) {
     throw failure;
@@ -244,17 +247,31 @@ testWithCalls(
   },
 );
 
+const approvedRoles = [
+  "kore-credential-provider",
+  "kore-openbao-snapshot",
+  "kore-signin-test-job",
+  "kore-signin-test-sweeper",
+  "kore-suborgs",
+  "made-up-payments",
+  "secrets-api-acme",
+  "secrets-api-globex",
+];
+const approvedPolicies = [...approvedRoles, "bootstrap"];
+
 testWithCalls(
-  "the close names 24 roles and 25 policies, and both sign-in roles are among the roles",
+  "the operator login names the approved roles and policies, and both sign-in roles are among them",
   noCalls,
   async () => {
     const names = await loginNamesOf(repository.root, repository.environment);
-    const summary = `${names.roles.length} roles and ${names.policies.length} policies`;
-    console.log(`openbao-bootstrap close: the operator login names ${summary}`);
     expect(
-      { roles: names.roles.length, policies: names.policies.length },
-      `The operator login names ${summary}, and the expected count is 24 roles and 25 policies. Add or remove the named roles and policies in infra/environments/local/values/openbao-operator-login.yaml, then run this test again.`,
-    ).toEqual({ roles: 24, policies: 25 });
+      [...names.roles].sort(),
+      `The operator login names ${names.roles.length} roles, and the approved list has ${approvedRoles.length}. Add or remove roles in ${localLoginPath}, then run this test again.`,
+    ).toEqual([...approvedRoles].sort());
+    expect(
+      [...names.policies].sort(),
+      `The operator login names ${names.policies.length} policies, and the approved list has ${approvedPolicies.length}. Add or remove policies in ${localLoginPath}, then run this test again.`,
+    ).toEqual([...approvedPolicies].sort());
     expect(names.roles).toEqual(
       expect.arrayContaining([
         "kore-signin-test-job",
