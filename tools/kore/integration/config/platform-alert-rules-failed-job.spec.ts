@@ -46,7 +46,7 @@ test("failed-job-alerts applies to local, vps, managed-example, nonprod and prod
   ]);
   assert.equal(
     entry?.reason,
-    "The rule goes on only after observability-query-data is on in the same environment. Without data sources the rule reports a fault and not a failed Job.",
+    "The rule raises a notify-only alert when a Job fails in the namespaces in failedJobNamespaces.",
   );
 });
 
