@@ -226,13 +226,29 @@ function assertBlocksInOrder(log: string): void {
   assert.deepEqual([...positions].sort((a, b) => a - b), positions, "the four initialize blocks run in order");
 }
 
-async function assertLoginRefusals(server: Server): Promise<void> {
+async function assertLoginRefusals(server: Server, report: string): Promise<void> {
   const real = await bao(server, ["write", "auth/bootstrap/login", "role=bootstrap", "jwt=made-up-token"]);
-  assert.notEqual(real, "", "the login with the real role bootstrap is refused");
-  assert.match(real, /review/i);
   const unknown = await bao(server, ["write", "auth/bootstrap/login", "role=made-up-unknown", "jwt=made-up-token"]);
+  await writeFile(join(report, "login-refusal-real.txt"), real);
+  await writeFile(join(report, "login-refusal-unknown.txt"), unknown);
+  assert.notEqual(real, "", "the login with the real role bootstrap is refused");
   assert.notEqual(unknown, "", "the login with an unknown role is refused");
-  assert.match(unknown, /role/i);
+  assert.match(real, /code:? 403/i);
+  assert.match(real, /permission denied/);
+  assert.match(unknown, /code:? 400/i);
+  assert.match(unknown, /invalid role name/);
+}
+
+const cannotFindPeer = /failed to unlock initialization lock.*cannot find peer/;
+
+function errorLines(log: string): string[] {
+  return log.split("\n").filter((line) => /\bERROR\b/.test(line));
+}
+
+function assertFirstStartErrors(log: string): void {
+  const errors = errorLines(log);
+  assert.deepEqual(errors.filter((line) => !cannotFindPeer.test(line)), []);
+  assert.ok(errors.length <= 1, "the first start prints at most one ERROR line");
 }
 
 async function clearFolder(image: string, folder: Folder): Promise<void> {
@@ -257,7 +273,7 @@ async function withCleanup(body: () => Promise<void>, cleanup: () => Promise<voi
   }
 }
 
-test.concurrent("local: with the openbao-operator-login flag on, the first start runs the four initialize blocks in order with no failed-to-initialize line, the audit log holds one write of each block, and a real-role and an unknown-role login are both refused; a second start on the same data runs none of them again (a made-up service-account folder stands in for the cluster)", async () => {
+test.concurrent("local: with the openbao-operator-login flag on, the first start runs the four initialize blocks in order with no failed-to-initialize line, the audit log holds one write of each bootstrap path, both login refusals are written to the report folder and match their codes and texts, and the first start prints at most one ERROR line, the failed-to-unlock line with cannot find peer that OpenBao v2.7.3 prints (init.go lines 269 and 303 to 307, raft.go line 773) (a made-up service-account folder stands in for the cluster)", async () => {
   const rendered = await render("local", { [operatorLogin]: true });
   initializeBlocks.forEach((block) => assert.match(rendered.hcl, new RegExp(`^initialize "${block}" \\{`, "m")));
   const folder = await makeFolder(rendered);
@@ -266,12 +282,25 @@ test.concurrent("local: with the openbao-operator-login flag on, the first start
       await startUntil(rendered, folder, "login-first", lastBlock, async (server, log, audit) => {
         assertBlocksInOrder(log);
         assert.deepEqual(bootstrapPaths.map((path) => audit.filter((line) => isRequest(line) && line.includes(`"${path}"`)).length), [1, 1, 1, 1]);
-        await assertLoginRefusals(server);
+        assertFirstStartErrors(log);
+        await assertLoginRefusals(server, join(rendered.root, ".kore", "report"));
       });
-      const second = await startUntil(rendered, folder, "login-second", "post-unseal setup");
+    },
+    () => clearFolder(rendered.image, folder),
+  );
+}, 900_000);
+
+test.concurrent("local: with the openbao-operator-login flag on, a second start on the same data runs none of the four initialize blocks again and writes no bootstrap path (a made-up service-account folder stands in for the cluster)", async () => {
+  const rendered = await render("local", { [operatorLogin]: true });
+  const folder = await makeFolder(rendered);
+  await withCleanup(
+    async () => {
+      assertFirstStartErrors((await startUntil(rendered, folder, "second-case-first", lastBlock)).log);
+      const second = await startUntil(rendered, folder, "second-case-second", "post-unseal setup");
       assert.doesNotMatch(second.log, /initialize\[\d+\]\.bootstrap-/);
       assert.doesNotMatch(second.log, /failed to initialize/);
       assert.deepEqual(second.audit.filter((line) => bootstrapPaths.some((path) => line.includes(`"${path}"`))), []);
+      assert.deepEqual(errorLines(second.log), []);
     },
     () => clearFolder(rendered.image, folder),
   );
