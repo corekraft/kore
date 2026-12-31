@@ -11,6 +11,10 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -159,6 +163,56 @@ class ConsentLedgerTest {
     }
 
     @Test
+    fun `refuses the 26th ticket even when the configured highest number is higher`() {
+        val higher = consent.copy(maxTickets = 30)
+        val ledger = ConsentLedger(directory, higher, clock)
+        repeat(25) { ledger.give("req-$it", CLIENT, 1000 + it, SHA) { hook -> hook(); answered(1000 + it) } }
+
+        assertThrows(TicketLimit::class.java) {
+            ledger.give("req-26", CLIENT, 2000, SHA) { hook -> hook(); answered(2000) }
+        }
+        assertEquals(25, countOnDisk())
+    }
+
+    @Test
+    fun `a give after a stop between the count file and the started marker goes on from the count`() {
+        give("req-1", 1234)
+        Files.delete(directory.resolve("1.started.json"))
+
+        give("req-2", 1235)
+
+        assertEquals(2, countOnDisk())
+        assertTrue(Files.exists(directory.resolve("1.started.json")))
+    }
+
+    @Test
+    fun `a new consent number counts in its own file, and the old number still refuses when its count file is gone`() {
+        give("req-1", 1234)
+        val next = ConsentLedger(directory, consent.copy(number = 2), clock)
+        next.give("req-2", CLIENT, 1235, SHA) { hook -> hook(); answered(1235) }
+
+        assertEquals(1, json.readTree(Files.readString(directory.resolve("2.count.json"))).path("count").asInt())
+        Files.delete(file)
+        assertThrows(CountMissing::class.java) { give("req-3", 1236) }
+    }
+
+    @Test
+    fun `never starts a count again from zero when the count file is gone after a give in the first hour`() {
+        give("req-1", 1234)
+        Files.delete(file)
+
+        assertThrows(CountMissing::class.java) { give("req-2", 1235) }
+        assertFalse(Files.exists(file), "The service made a new count file after the first one was gone.")
+    }
+
+    @Test
+    fun `refuses each give when the count file cannot be read`() {
+        Files.createDirectory(file)
+
+        assertThrows(CountUnreadable::class.java) { give("req-1", 1234) }
+    }
+
+    @Test
     fun `refuses a request id that is already used for another ticket`() {
         give("req-1", 1234)
 
@@ -269,6 +323,27 @@ class ConsentLedgerTest {
     }
 
     @Test
+    fun `a stop after the first hour with no count file creates no count file`() {
+        clock.now = start.plus(Duration.ofMinutes(61))
+
+        ledger().stop()
+
+        assertFalse(Files.exists(file), "The stop made a count file after the first hour.")
+        assertThrows(ConsentStopped::class.java) { give("req-1", 1234) }
+    }
+
+    @Test
+    fun `a stop with the start marker and no count file creates no count file`() {
+        give("req-1", 1234)
+        Files.delete(file)
+
+        ledger().stop()
+
+        assertFalse(Files.exists(file), "The stop made a count file when the start marker was present.")
+        assertThrows(ConsentStopped::class.java) { give("req-2", 1235) }
+    }
+
+    @Test
     fun `a stop whose count mark cannot be written still leaves the stop file first, so each call refuses`() {
         Files.createDirectory(file)
 
@@ -283,5 +358,84 @@ class ConsentLedgerTest {
         Files.writeString(blocked, "made-up text")
 
         assertThrows(ConsentStopUnreadable::class.java) { ledger(blocked).requireRunning() }
+    }
+
+    @Test
+    fun `a stop writes the stop file while a give is in its before-start hook, and the stop waits for the give`() {
+        val ledger = ledger()
+        val pool = Executors.newFixedThreadPool(2)
+        val inHook = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val stopFile = directory.resolve("1.stop.json")
+        try {
+            val give = pool.submit<WorkStatus> {
+                ledger.give("req-1", CLIENT, 1234, SHA) { hook ->
+                    hook()
+                    inHook.countDown()
+                    release.await(5, TimeUnit.SECONDS)
+                    answered(1234)
+                }
+            }
+            assertTrue(inHook.await(5, TimeUnit.SECONDS), "The give did not reach its before-start hook.")
+            val stop = pool.submit { ledger.stop() }
+
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!Files.exists(stopFile) && System.nanoTime() < deadline) Thread.sleep(10)
+            assertTrue(Files.exists(stopFile), "The stop file was not written while the give was in its before-start hook.")
+            assertThrows(TimeoutException::class.java) { stop.get(200, TimeUnit.MILLISECONDS) }
+            release.countDown()
+            assertEquals(WorkState.WORKING, give.get(5, TimeUnit.SECONDS).state)
+            stop.get(5, TimeUnit.SECONDS)
+            assertThrows(ConsentStopped::class.java) { ledger.requireRunning() }
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `a stop waits for a give in progress, and the next give sees the stop`() {
+        val ledger = ledger()
+        val pool = Executors.newFixedThreadPool(2)
+        val inHook = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        try {
+            val give = pool.submit<WorkStatus> {
+                ledger.give("req-1", CLIENT, 1234, SHA) { hook ->
+                    hook()
+                    inHook.countDown()
+                    release.await(5, TimeUnit.SECONDS)
+                    answered(1234)
+                }
+            }
+            assertTrue(inHook.await(5, TimeUnit.SECONDS), "The give did not reach its before-start hook.")
+            val stop = pool.submit { ledger.stop() }
+
+            assertThrows(TimeoutException::class.java) { stop.get(200, TimeUnit.MILLISECONDS) }
+            release.countDown()
+            assertEquals(WorkState.WORKING, give.get(5, TimeUnit.SECONDS).state)
+            stop.get(5, TimeUnit.SECONDS)
+            assertThrows(ConsentStopped::class.java) { give("req-2", 1235) }
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `a give whose stop arrives before the hook is refused at its start and counts nothing`() {
+        val ledger = ledger()
+        var started = false
+
+        assertThrows(ConsentStopped::class.java) {
+            ledger.give("req-1", CLIENT, 1234, SHA) { hook ->
+                ledger.stop()
+                hook()
+                started = true
+                answered(1234)
+            }
+        }
+        assertFalse(started, "The give started its work after the stop.")
+        assertEquals(0, countOnDisk())
     }
 }
