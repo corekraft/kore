@@ -65,16 +65,16 @@ interface ReasonCheck {
 }
 const reasonsOfStep: Record<string, ReasonCheck> = {
   "apply-with-wrong-cluster-name": {
-    says: ['"kore-vps"', '"kore-nonprod"'],
+    says: ['"kore-local"', '"kore-nonprod"'],
   },
   "prepare-then-close": {
-    says: ["cannot write"],
-    doesNotSay: ["close removed nothing"],
+    says: ["cannot read"],
+    doesNotSay: ["The ordinary login as the role"],
   },
   "close-again": {
     says: [
-      "The bootstrap login gets 200",
-      "the setup is in its broken state",
+      "The bootstrap login gets 403",
+      "the setup is in its normal state",
     ],
   },
 };
@@ -261,7 +261,7 @@ testWithCalls(
   "after the last chain step, the account openbao-bootstrap does not exist in the stub cluster",
   noCalls,
   async () => {
-    expect([...cluster.accounts]).toContain(bootstrapAccountKey);
+    expect([...cluster.accounts]).not.toContain(bootstrapAccountKey);
   },
 );
 
