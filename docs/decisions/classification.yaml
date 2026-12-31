@@ -1787,4 +1787,9 @@
       "home": "platform-releases",
       "why": "The check run of a release pull request builds the release job's images, and a failed build blocks the merge: the job pushes nothing and refines the release checks decision.",
     },
+  "0492":
+    {
+      "home": "lanes",
+      "why": "Keeps the queue orders of Lanes, their retry keys and their versions in the database when the database exists, lifting the limit of The queue orders, their retry keys and their versions live in memory until a durable queue store holds them, and keeps the flag lanes-weights off in every environment.",
+    },
 }
