@@ -4,9 +4,9 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const FIXED = "15.0.5";
+const FIXED = "15.0.20";
 const ADVISORIES =
-  "GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v, GHSA-ph72-6qx5-m2gq";
+  "GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v, GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3";
 const EXACT = /^\d+\.\d+\.\d+$/;
 const CARET = /^\^\d+\.\d+\.\d+$/;
 

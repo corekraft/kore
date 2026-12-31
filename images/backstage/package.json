@@ -28,9 +28,9 @@
     "@octokit/plugin-paginate-rest": "9.2.2",
     "@octokit/request": "8.4.1",
     "@octokit/request-error": "5.1.1",
-    "glob": "15.0.5",
+    "glob": "15.0.20",
     "js-yaml": "4.3.3",
-    "ws": "8.23.2",
+    "ws": "8.23.4",
     "read-yaml-file": {
       "js-yaml": "3.15.3"
     },

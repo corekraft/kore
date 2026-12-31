@@ -29,8 +29,9 @@ const PINNED = [
   },
   {
     name: "ws",
-    fixed: "8.23.2",
-    advisory: "GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr",
+    fixed: "8.23.4",
+    advisory:
+      "GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-25qv-j4h4-x525, GHSA-8862-65x6-997w",
   },
 ];
 const JS_YAML_ADVISORY = "GHSA-2xrw-5p2q-h55j";

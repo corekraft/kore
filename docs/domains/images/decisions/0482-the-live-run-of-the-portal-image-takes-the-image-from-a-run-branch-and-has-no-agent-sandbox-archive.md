@@ -11,7 +11,7 @@ Source: [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories
 
 ## Context
 
-The code change of pull request [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) changes five files. It moves the portal image to newer dependency versions. Main keeps the portal image pinned to `ghcr.io/corekraft/kore/backstage@sha256:a47f1b52eb19b2619305bf35c179885472a4b5fc50b4e9dd8c2fee5ececdd866`. The live run must prove the new image on kore-local.
+The code change of pull request [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) changes five files. It moves the portal image to newer dependency versions. Main keeps the old portal image pinned. The live run must prove the new image on kore-local.
 
 `kore local up` has no path for a platform image. It builds and signs application images and records their digests in `.kore/state/environments/local/local-images.lock.json`. Platform image digests stay in committed chart values, such as `infra/environments/common/values/platform-backstage.yaml`. The live run therefore changes only that portal image line on a temporary run branch.
 
@@ -19,9 +19,9 @@ The run branch goes to origin because local Argo CD reads its revision from GitH
 
 The portal is a platform component on kore-local. No agent sandbox runs the portal, so the proof has no agent-sandbox archive.
 
-The record goes into pull request [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) as a second commit. That commit changes no file under `images/backstage`. The tree hash of `images/backstage` stays `b0ef8a8aa63457d1aa74e192c3b1aaccad73e83e` from `d2280a92c8dac62964a55a5785081d4072c26508` to the new head. The image `sha256:b3dfe9cb626b7dcbd4bb90a09f04fec491470e3a553ec71ffb56c5208262013b` stays the image of the new head. The second live run uses the new head.
+The record goes into pull request [fix(deps): pin glob 15.0.5, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842). It covers each live run of this pull request until it merges. The proof comment of each live run names its head, its image and its tree. A record-only commit changes no file under `images/backstage`.
 
-The second commit keeps the same safety pattern in the pull request body, the commit trailer and the declaration.
+The record keeps the same safety pattern in the pull request body, the commit trailer and the declaration.
 
 ## Decision
 
