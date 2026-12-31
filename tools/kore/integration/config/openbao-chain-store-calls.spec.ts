@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "vitest";
+import { afterAll, beforeEach, expect, test } from "vitest";
 import {
   ChainActions,
   ProofCalls,
@@ -19,16 +19,26 @@ import {
   auditPath,
   cluster,
   dockerFile,
+  kubectlCalls,
+  resetCluster,
+  seedAccounts,
 } from "./openbao-chain-store-calls-environment.js";
 import {
   auditDenials,
   initializePaths,
   localServerConfig,
   logLines,
-  repository,
+  repositoryOf,
   runner,
   secondPlanOutput,
 } from "./openbao-chain-store-calls-support.js";
+import { writeSuborgRolesCopy } from "./openbao-chain-store-calls-copy.js";
+import {
+  madeUpWriteCalls,
+  noCalls,
+  stepCalls,
+  stepSeed,
+} from "./openbao-chain-store-calls-calls.js";
 import {
   restartStore,
   stackDeps,
@@ -36,6 +46,10 @@ import {
   stopAll,
 } from "./openbao-chain-store-calls-store.js";
 
+const chainContext = "k3d-kore-local";
+const repository = repositoryOf(chainContext, await writeSuborgRolesCopy());
+const storeRefusal403 =
+  "refused: status 403. This store holds a value that the chain did not write. The way back does not remove it. Ask the lead.";
 const acmePath = "kore-workers/acme/made-up-payments";
 const globexPath = "kore-workers/globex/made-up-payments";
 const globexSegment = "/globex/";
@@ -65,6 +79,10 @@ const deps: ChainDeps = {
   restart: restartStore,
 };
 const actions = new ChainActions(deps);
+
+beforeEach(() => {
+  resetCluster();
+});
 
 function memoryWritten() {
   const paths = new Set<string>();
@@ -98,9 +116,38 @@ async function withStoreLogs(body: () => Promise<void>): Promise<void> {
   }
 }
 
+async function withCalls(
+  expected: string[],
+  body: () => Promise<void>,
+): Promise<void> {
+  let failure: unknown;
+  try {
+    await body();
+  } catch (error) {
+    failure = error;
+  }
+  expect(
+    kubectlCalls(),
+    `The kubectl calls differ from the expected list. Expected, in order:\n${expected.join("\n")}`,
+  ).toEqual(expected);
+  if (failure !== undefined) {
+    throw failure;
+  }
+}
+
+function testWithCalls(
+  name: string,
+  expected: string[],
+  body: () => Promise<void>,
+): void {
+  test(name, () => withStoreLogs(() => withCalls(expected, body)), 900_000);
+}
+
 function madeUpWriteTests(step: ChainStep): void {
-  test(`${step.name}: a first try that breaks after acme leaves only acme in the record`, async () => {
-    await withStoreLogs(async () => {
+  testWithCalls(
+    `${step.name}: a first try that breaks after acme leaves only acme in the record`,
+    madeUpWriteCalls,
+    async () => {
       await expect(
         writeMadeUpStep({
           calls: new ProofCalls(runner),
@@ -111,11 +158,13 @@ function madeUpWriteTests(step: ChainStep): void {
         }),
       ).rejects.toThrow("The first try breaks after acme");
       expect(recordOfRun.paths()).toEqual([acmePath]);
-    });
-  }, 900_000);
+    },
+  );
 
-  test(`${step.name} gives ${step.expect} on a second start, which writes only globex`, async () => {
-    await withStoreLogs(async () => {
+  testWithCalls(
+    `${step.name} gives ${step.expect} on a second start, which writes only globex`,
+    madeUpWriteCalls,
+    async () => {
       const outcome = await actions.run("write-made-up-values", {
         written: recordOfRun,
       });
@@ -123,20 +172,20 @@ function madeUpWriteTests(step: ChainStep): void {
       expect(outcome.message).toContain(`${acmePath}: already written`);
       expect(outcome.message).toContain(`${globexPath}: written`);
       expect(recordOfRun.paths()).toEqual([acmePath, globexPath]);
-    });
-  }, 900_000);
+    },
+  );
 
-  test(`${step.name} stops on a value that somebody else made, and names the way back`, async () => {
-    await withStoreLogs(async () => {
+  testWithCalls(
+    `${step.name} stops on a value that somebody else made, and names the way back`,
+    madeUpWriteCalls,
+    async () => {
       const outcome = await actions.run("write-made-up-values", {
         written: memoryWritten(),
       });
       expect(outcome.result).toBe("refused");
-      expect(outcome.message).toContain(
-        "Run mise run secrets-local-chain-way-back, then start the chain new.",
-      );
-    });
-  }, 900_000);
+      expect(outcome.message).toContain(storeRefusal403);
+    },
+  );
 }
 
 for (const step of chainSteps) {
@@ -144,61 +193,76 @@ for (const step of chainSteps) {
     madeUpWriteTests(step);
     continue;
   }
-  test(`${step.name} gives ${step.expect}`, async () => {
-    await withStoreLogs(async () => {
+  testWithCalls(
+    `${step.name} gives ${step.expect}`,
+    stepCalls(step.name),
+    async () => {
+      seedAccounts(stepSeed(step.name));
       const outcome = await actions.run(step.action);
       expect(outcome.result).toBe(step.expect);
-    });
-  }, 900_000);
+    },
+  );
 }
 
-test("the audit file holds each initialize request in the order the local server configuration names", async () => {
-  const lines = await readAuditLines(dockerFile, cluster.container, auditPath);
-  const requests = lines
-    .map(
-      (line) =>
-        JSON.parse(line) as {
-          type?: string;
-          time?: string;
-          request?: { operation?: string; path?: string };
-        },
-    )
-    .filter((entry) => entry.type === "request")
-    .map((entry) => ({
-      operation: entry.request?.operation ?? "",
-      path: entry.request?.path ?? "",
-      time: entry.time ?? "",
-    }));
-  const expected = initializePaths(await localServerConfig());
-  const initialize = requests.filter(
-    (request) =>
-      ["create", "update"].includes(request.operation) &&
-      expected.includes(request.path),
-  );
-  const sequence = initialize
-    .map((request) => `${request.time} ${request.path}`)
-    .join("\n");
-  expect(
-    initialize.map((request) => request.path),
-    `initialize requests with times:\n${sequence}`,
-  ).toEqual(expected);
-});
+testWithCalls(
+  "the audit file holds each initialize request in the order the local server configuration names",
+  noCalls,
+  async () => {
+    const lines = await readAuditLines(
+      dockerFile,
+      cluster.container,
+      auditPath,
+    );
+    const requests = lines
+      .map(
+        (line) =>
+          JSON.parse(line) as {
+            type?: string;
+            time?: string;
+            request?: { operation?: string; path?: string };
+          },
+      )
+      .filter((entry) => entry.type === "request")
+      .map((entry) => ({
+        operation: entry.request?.operation ?? "",
+        path: entry.request?.path ?? "",
+        time: entry.time ?? "",
+      }));
+    const expected = initializePaths(await localServerConfig());
+    const initialize = requests.filter(
+      (request) =>
+        ["create", "update"].includes(request.operation) &&
+        expected.includes(request.path),
+    );
+    const sequence = initialize
+      .map((request) => `${request.time} ${request.path}`)
+      .join("\n");
+    expect(
+      initialize.map((request) => request.path),
+      `initialize requests with times:\n${sequence}`,
+    ).toEqual(expected);
+  },
+);
 
-test("the close names 24 roles and 25 policies, and both sign-in roles are among the roles", async () => {
-  const names = await loginNamesOf(repository.root, repository.environment);
-  const summary = `${names.roles.length} roles and ${names.policies.length} policies`;
-  console.log(`openbao-bootstrap close: the operator login names ${summary}`);
-  expect(
-    { roles: names.roles.length, policies: names.policies.length },
-    `The operator login names ${summary}, and the expected count is 24 roles and 25 policies. Add or remove the named roles and policies in infra/environments/local/values/openbao-operator-login.yaml, then run this test again.`,
-  ).toEqual({ roles: 24, policies: 25 });
-  expect(names.roles).toEqual(
-    expect.arrayContaining([
-      "kore-signin-test-job",
-      "kore-signin-test-sweeper",
-    ]),
-  );
-});
+testWithCalls(
+  "the close names 24 roles and 25 policies, and both sign-in roles are among the roles",
+  noCalls,
+  async () => {
+    const names = await loginNamesOf(repository.root, repository.environment);
+    const summary = `${names.roles.length} roles and ${names.policies.length} policies`;
+    console.log(`openbao-bootstrap close: the operator login names ${summary}`);
+    expect(
+      { roles: names.roles.length, policies: names.policies.length },
+      `The operator login names ${summary}, and the expected count is 24 roles and 25 policies. Add or remove the named roles and policies in infra/environments/local/values/openbao-operator-login.yaml, then run this test again.`,
+    ).toEqual({ roles: 24, policies: 25 });
+    expect(names.roles).toEqual(
+      expect.arrayContaining([
+        "kore-signin-test-job",
+        "kore-signin-test-sweeper",
+      ]),
+    );
+  },
+);
 
 afterAll(async () => {
   await stopAll();

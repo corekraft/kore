@@ -85,16 +85,21 @@ const runner: Runner = {
   },
 };
 
-const repository = {
-  root: repoRoot,
-  environment: {
-    name: "local",
-    provider: "k3d",
-    kubeContext: "k3d-kore-local",
-    features: { openbao: true },
-    componentValues: { openbao: [localLoginPath] },
-  },
-} as unknown as Repository;
+function repositoryOf(
+  kubeContext: string,
+  operatorLoginPath: string,
+): Repository {
+  return {
+    root: repoRoot,
+    environment: {
+      name: "local",
+      provider: "k3d",
+      kubeContext,
+      features: { openbao: true },
+      componentValues: { openbao: [operatorLoginPath] },
+    },
+  } as unknown as Repository;
+}
 
 async function localServerConfig(): Promise<string> {
   const values = JSON.parse(
@@ -262,7 +267,7 @@ async function auditDenials(): Promise<string> {
 
 export {
   repoRoot,
-  repository,
+  repositoryOf,
   runner,
   secondPlanOutput,
   localServerConfig,

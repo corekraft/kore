@@ -45,6 +45,7 @@ const standinScript = [
 const cluster = {
   accounts: new Set<string>(),
   namespaces: new Set<string>(),
+  calls: [] as string[],
   container: "",
   standin: "",
   network: "",
@@ -194,11 +195,57 @@ function forwardPort(
   });
 }
 
+export function resetCluster(): void {
+  cluster.accounts.clear();
+  cluster.namespaces.clear();
+  cluster.calls.length = 0;
+}
+
+export function kubectlCalls(): string[] {
+  return [...cluster.calls];
+}
+
+export function seedAccounts(keys: readonly string[]): void {
+  for (const key of keys) {
+    cluster.accounts.add(key);
+  }
+}
+
+function scriptLabel(script: string): string {
+  if (script.includes("auth disable bootstrap")) {
+    return "<removal>";
+  }
+  if (script.includes("auth/kubernetes/login")) {
+    return "<ordinary>";
+  }
+  if (script.includes("policy read kore-credential-provider")) {
+    return "<bao policy read kore-credential-provider>";
+  }
+  if (script.includes("policy read bootstrap")) {
+    return "<bao policy read bootstrap>";
+  }
+  if (script.includes("token revoke -self")) {
+    return "<bao token revoke -self>";
+  }
+  if (script.includes("auth/bootstrap/login role=bootstrap jwt=-")) {
+    return "<login>";
+  }
+  return "<unlabelled script>";
+}
+
+function describeCall(args: readonly string[]): string {
+  if (args.includes("exec")) {
+    return [...args.slice(0, -1), scriptLabel(args.at(-1) ?? "")].join(" ");
+  }
+  return args.join(" ");
+}
+
 async function kubectlStub(
   args: readonly string[],
   input: string,
   signal?: AbortSignal,
 ): Promise<RunResult> {
+  cluster.calls.push(describeCall(args));
   if (args.includes("port-forward")) {
     return forwardPort(args, signal);
   }

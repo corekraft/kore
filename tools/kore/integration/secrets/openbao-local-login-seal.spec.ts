@@ -3,9 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
-import { ProofCalls } from "../../src/platform/openbao-local-login-calls.js";
-import { sealPath } from "../../src/platform/openbao-local-login-names.js";
-import { SealKey } from "../../src/platform/openbao-local-login-seal.js";
+import { ProofCalls, SealKey, sealPath } from "../../src/platform/index.js";
 import type { Runner, RunResult } from "../../src/runtime/index.js";
 
 const ok: RunResult = { stdout: "", stderr: "", code: 0 };

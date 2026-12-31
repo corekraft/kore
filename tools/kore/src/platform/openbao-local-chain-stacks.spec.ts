@@ -202,12 +202,13 @@ describe("applyCredentialStack: the stack", () => {
   });
 
   test("stops when the stored policy names no suborg, as an empty list would leave it", async () => {
-    const calls = callsWith(made, "");
+    const bao = vi.fn(async () => "");
+    const calls = { kubectl: vi.fn(made), bao } as unknown as ProofCalls;
 
     await expect(applyCredentialStack(depsWith(calls))).rejects.toThrow(
       /names the suborgs \[\], and it must name exactly \["acme","globex"\]/,
     );
-    expect(calls.bao).toHaveBeenCalledWith(
+    expect(bao).toHaveBeenCalledWith(
       ["policy", "read", "kore-credential-provider"],
       "bootstrap-token",
     );
