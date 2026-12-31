@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { beforeEach, expect, test, vi } from "vitest";
-import { MANIFEST_SUFFIX } from "./export-manifest.js";
+import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
 import { decryptBackup, DecryptRefusedError } from "./backup-restore.js";
+import { keys, signatureFor } from "./backup-restore.fixtures.js";
 import {
   canaryRows,
   expectedAudit,
@@ -14,9 +15,6 @@ import {
 } from "./backup-drill-check.js";
 
 vi.mock("./backup-manifest.js");
-vi.mock("./export-manifest.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./export-manifest.js")>()),
-}));
 vi.mock("./backup-restore.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./backup-restore.js")>()),
   decryptBackup: vi.fn(),
@@ -109,7 +107,8 @@ beforeEach(() => {
   );
   vi.mocked(decryptBackup).mockReset();
   vi.mocked(decryptBackup).mockImplementation(
-    async (_manifest, _serverMajor, ciphertext, decrypt) => decrypt(ciphertext),
+    async (_signed, _request, _serverMajor, ciphertext, decrypt) =>
+      decrypt(ciphertext),
   );
 });
 
@@ -123,12 +122,15 @@ test("refuses a canary dump from another PostgreSQL major than the local server,
       bytes: Buffer.byteLength(ciphertext),
     },
   };
+  const manifestText = JSON.stringify(manifest);
   const deps = checkDeps(
     {
       [NEWEST]: ciphertext,
-      [`${NEWEST}${MANIFEST_SUFFIX}`]: JSON.stringify(manifest),
+      [`${NEWEST}${MANIFEST_SUFFIX}`]: manifestText,
+      [`${NEWEST}${MANIFEST_SUFFIX}${SIGNATURE_SUFFIX}`]:
+        signatureFor(manifestText),
     },
-    { serverMajor: vi.fn(async () => 17) },
+    { serverMajor: vi.fn(async () => 17), signingKeys: keys },
   );
   const actual = await vi.importActual<typeof import("./backup-restore.js")>(
     "./backup-restore.js",

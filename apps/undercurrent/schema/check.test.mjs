@@ -392,6 +392,13 @@ test('gives each plan step a subject key of its service, the planstep kind and i
   }
 });
 
+test('accepts a blocked plan step with the blocked-by links unknown cause', () => {
+  const snapshot = fixtureSnapshot('plan-undercurrent.json');
+  snapshot.plans[0].steps[0].state = 'blocked';
+  snapshot.plans[0].steps[0].blockedCause = 'blocked-by links unknown';
+  assert.deepEqual(checkSnapshot(schema, JSON.stringify(snapshot)), []);
+});
+
 test('keeps lastChange null on every plan step, and blockedCause null on every step that is not blocked', () => {
   for (const name of PLAN_FIXTURES) {
     const [plan] = fixtureSnapshot(name).plans;
