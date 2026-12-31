@@ -29,7 +29,7 @@ class TranscriptDiskFullTest {
     private val cluster = FakeSandboxCluster()
     private val alerts = mutableListOf<String>()
     private var usable = 0L
-    private val store = TranscriptFileStore(directory, "https://transcripts.example")
+    private val store by lazy { TranscriptFileStore(directory, "https://transcripts.example") }
     private val room = TranscriptRoom(FlagSource { _, _ -> true }, { usable }, AlertPort { alerts += it })
     private val unmarked = SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)
 

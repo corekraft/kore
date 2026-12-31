@@ -35,8 +35,8 @@ class TranscriptExpiryTest {
     private var deletionOn = true
     private val flags = FlagSource { flag, _ -> flag == TRANSCRIPT_DELETION && deletionOn }
     private var end: SandboxEnd = SandboxEnd.Ended("factory", ended)
-    private val store = TranscriptFileStore(directory, "https://transcripts.example")
-    private val expiry = TranscriptExpiry(store, clock, flags, SandboxEnds { end })
+    private val store by lazy { TranscriptFileStore(directory, "https://transcripts.example") }
+    private val expiry by lazy { TranscriptExpiry(store, clock, flags, SandboxEnds { end }) }
 
     private fun writeTranscript() {
         store.write(SANDBOX_ID, "\$ ls\na.txt\n".toByteArray(Charsets.UTF_8))
