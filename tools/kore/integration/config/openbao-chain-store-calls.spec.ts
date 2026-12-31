@@ -61,6 +61,7 @@ const deps: ChainDeps = {
       print: printLine,
       written,
     }),
+  readChecks: login.readChecks,
   restart: restartStore,
 };
 const actions = new ChainActions(deps);
