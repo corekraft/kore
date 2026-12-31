@@ -120,6 +120,21 @@ class ArchiveServiceTest {
     }
 
     @Test
+    @DisplayName("an I/O failure from the transcript source gives Failed with the cause and the fix")
+    fun `an IO failure from the transcript source gives Failed with the cause and the fix`() {
+        val result = service(
+            transcript = FakeTranscriptSource { throw IOException("made-up disk failure") },
+        ).archive(recordOf())
+        assertEquals(
+            ArchiveResult.Failed(
+                "the transcript could not be read: made-up disk failure. " +
+                    "Check that the transcript source can read the transcript, then archive again.",
+            ),
+            result,
+        )
+    }
+
+    @Test
     fun `head failing after the put gives Failed, and a second archive of the same record gives Confirmed with the same key`() {
         var headCalls = 0
         val store = RecordingObjectStore { size ->
@@ -136,9 +151,8 @@ class ArchiveServiceTest {
         assertArrayEquals(TRANSCRIPT, store.bytesAt(KEY))
     }
 
-    /** A late call reads the transcript at the time of the call. An old transcript cannot arrive. */
     @Test
-    fun `a late repeat gives Failed when the service cannot read the transcript now`() {
+    fun `a late repeat reads the transcript at the time of the call and gives Failed when that read fails`() {
         var reads = 0
         val transcript = FakeTranscriptSource {
             reads += 1
@@ -150,6 +164,7 @@ class ArchiveServiceTest {
 
         val late = archive.archive(recordOf())
         assertTrue(late is ArchiveResult.Failed)
+        assertEquals(2, reads)
         assertArrayEquals(TRANSCRIPT, store.bytesAt(KEY))
         assertEquals(listOf(KEY), store.keys)
     }
