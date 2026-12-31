@@ -16,7 +16,8 @@ export async function prepareConfigurationRelease(
   if (
     (component.name === "kore-platform-backstage" ||
       component.name === "kore-canary-prober" ||
-      component.name === "kore-signin-test-user") &&
+      component.name === "kore-signin-test-user" ||
+      component.name === "kore-agent-runtime") &&
     platformDnsOn(repository.environment)
   ) {
     await ensureLocalCaTrust(repository, runner, component.namespace);

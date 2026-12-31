@@ -28,6 +28,10 @@ const signInTestUser = fakeComponent({
   name: "kore-signin-test-user",
   namespace: "kore-signin-test",
 });
+const agentRuntime = fakeComponent({
+  name: "kore-agent-runtime",
+  namespace: "agent-runtime--nonprod",
+});
 const other = fakeComponent({ name: "policy", namespace: "kore-system" });
 
 let order: string[];
@@ -100,7 +104,31 @@ test("with the platform DNS left out, the sign-in test user writes no local CA",
   expect(ensureLocalCaTrust).not.toHaveBeenCalled();
 });
 
-test("the local CA is applied for no component but the portal, the canary prober and the sign-in test user, nor for any of them with the platform DNS left out", async () => {
+test("with the platform DNS on, the agent runtime's pods get the local CA, in its namespace, before its route is enrolled", async () => {
+  const { runner } = fakeRunner();
+  await prepareConfigurationRelease(repository, runner, agentRuntime);
+  expect(order).toEqual([
+    "ca:agent-runtime--nonprod",
+    "shared-gateway:kore-agent-runtime",
+  ]);
+  expect(ensureLocalCaTrust).toHaveBeenCalledWith(
+    repository,
+    runner,
+    "agent-runtime--nonprod",
+  );
+});
+
+test("with the platform DNS left out, the agent runtime writes no local CA", async () => {
+  vi.mocked(platformDnsOn).mockReturnValue(false);
+  await prepareConfigurationRelease(
+    repository,
+    fakeRunner().runner,
+    agentRuntime,
+  );
+  expect(ensureLocalCaTrust).not.toHaveBeenCalled();
+});
+
+test("the local CA is applied for no component but the portal, the canary prober, the sign-in test user and the agent runtime, nor for any of them with the platform DNS left out", async () => {
   await prepareConfigurationRelease(repository, fakeRunner().runner, other);
   vi.mocked(platformDnsOn).mockReturnValue(false);
   await prepareConfigurationRelease(repository, fakeRunner().runner, portal);
