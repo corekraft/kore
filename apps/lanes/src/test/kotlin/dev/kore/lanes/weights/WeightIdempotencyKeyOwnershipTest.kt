@@ -27,7 +27,7 @@ class WeightIdempotencyKeyOwnershipTest {
     }
 
     @Test
-    fun `gives no repeated answer for an entry with no caller to any caller`() {
+    fun `writes the weight for each of two callers when the entry has no caller, so no caller gets a repeated answer`() {
         listOf("caller-a", "caller-b").forEach { caller ->
             val entries = CopyOnWriteArrayList<WeightEntry>()
             entries.add(WeightEntry("alpha", 3, "owner sets alpha", key = "shared-key", version = 0, changed = false))
