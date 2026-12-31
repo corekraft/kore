@@ -20,6 +20,7 @@ private class SandboxClock(private val now: Instant) : Clock() {
 
 class WorkerIdentitySandboxTest {
     private val agent7 = WorkerCaller(azp = "agent-7", suborg = "acme")
+    private val reader = WorkerReader(azp = "sandbox-reader")
     private val service = WorkerIdentityService(
         clock = SandboxClock(SANDBOX_START),
         approvals = { mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token"))) },
@@ -27,6 +28,7 @@ class WorkerIdentitySandboxTest {
         newId = { "wid-sandbox" },
         generation = 1L,
         log = {},
+        sandboxReadingClients = setOf("sandbox-reader"),
     )
 
     private fun issue(sandboxId: String): WorkerIdentity = service.issue(
@@ -48,7 +50,7 @@ class WorkerIdentitySandboxTest {
     fun `finds the worker identity of a sandbox`() {
         val identity = issue("sandbox-1")
 
-        val view = service.readBySandbox("sandbox-1")
+        val view = service.readBySandbox(reader, "sandbox-1")
 
         assertEquals(identity.workerIdentityId, view?.identity?.workerIdentityId)
         assertEquals(WorkerIdentityState.ACTIVE, view?.state)
@@ -58,7 +60,7 @@ class WorkerIdentitySandboxTest {
     fun `gives nothing for an unknown sandbox`() {
         issue("sandbox-1")
 
-        assertNull(service.readBySandbox("sandbox-unknown"))
+        assertNull(service.readBySandbox(reader, "sandbox-unknown"))
     }
 
     @Test
@@ -67,6 +69,6 @@ class WorkerIdentitySandboxTest {
 
         service.revoke(agent7, identity.workerIdentityId)
 
-        assertEquals(WorkerIdentityState.REVOKED, service.readBySandbox("sandbox-1")?.state)
+        assertEquals(WorkerIdentityState.REVOKED, service.readBySandbox(reader, "sandbox-1")?.state)
     }
 }

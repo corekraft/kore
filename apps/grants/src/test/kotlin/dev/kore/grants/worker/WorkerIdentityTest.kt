@@ -35,11 +35,13 @@ class WorkerIdentityTest {
     )
     private val agent7 = WorkerCaller(azp = "agent-7", suborg = "acme")
     private val agent9OfBeta = WorkerCaller(azp = "agent-9", suborg = "beta")
+    private val reader = WorkerReader(azp = "sandbox-reader")
 
     private fun service(
         current: Map<String, SuborgApprovals> = approved,
         generation: Long = 1L,
         store: WorkerIdentityStore = InMemoryWorkerIdentityStore(),
+        readers: Set<String> = setOf("sandbox-reader"),
     ) =
         WorkerIdentityService(
             clock = clock,
@@ -49,6 +51,7 @@ class WorkerIdentityTest {
             log = { logLines += it },
             generation = generation,
             store = store,
+            sandboxReadingClients = readers,
         )
 
     private fun request(
@@ -116,7 +119,7 @@ class WorkerIdentityTest {
         }
 
         assertEquals(RefusalCode.SANDBOX_CONFLICT, refusal.code)
-        assertEquals(first, service.readBySandbox("sandbox-1")!!.identity)
+        assertEquals(first, service.readBySandbox(reader, "sandbox-1")!!.identity)
     }
 
     @Test
@@ -226,6 +229,20 @@ class WorkerIdentityTest {
         assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
         assertFalse(refusal.message.orEmpty().any { it.isISOControl() }, refusal.message)
         assertEquals(listOf("worker identity refused code=INVALID_SANDBOX_ID azp=agent-7"), logLines)
+    }
+
+    @Test
+    fun `refuses a sandbox id with a line or paragraph separator and keeps it out of the message`() {
+        val service = service()
+
+        for (separator in listOf('\u2028', '\u2029')) {
+            val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+                service.issue(agent7, request(sandboxId = "sandbox-1${separator}worker identity issued forged"))
+            }
+
+            assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
+            assertFalse(refusal.message.orEmpty().contains(separator), refusal.message)
+        }
     }
 
     @Test
@@ -377,7 +394,7 @@ class WorkerIdentityTest {
             .issue(agent7, request(secrets = setOf("github-token", "deploy-key")))
         val older = service(generation = 1L, store = store)
 
-        val refusal = assertThrows(WorkerIdentityRefused::class.java) { older.readBySandbox("sandbox-1") }
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) { older.readBySandbox(reader, "sandbox-1") }
 
         assertEquals(RefusalCode.APPROVALS_OUT_OF_DATE, refusal.code)
         assertEquals(503, refusal.code.status)
@@ -386,19 +403,97 @@ class WorkerIdentityTest {
     }
 
     @Test
-    fun `readBySandbox stores a revoke in a newer process and logs it with no azp, because no caller asked`() {
+    fun `readBySandbox stores a revoke in a newer process and logs it with the azp of the reader`() {
         val store = InMemoryWorkerIdentityStore()
         service(generation = 1L, store = store).issue(agent7, request())
         val newer = service(current = emptyMap(), generation = 2L, store = store)
 
-        val view = newer.readBySandbox("sandbox-1")
+        val view = newer.readBySandbox(reader, "sandbox-1")
 
         assertEquals(WorkerIdentityState.REVOKED, view?.state)
         assertTrue(
-            logLines.contains("worker identity revoked by a withdrawn approval workerIdentityId=wid-1 sandboxId=sandbox-1"),
+            logLines.contains("worker identity revoked by a withdrawn approval workerIdentityId=wid-1 sandboxId=sandbox-1 azp=sandbox-reader"),
             logLines.toString(),
         )
-        assertTrue(logLines.none { it.contains("withdrawn") && it.contains("azp=") }, logLines.toString())
+    }
+
+    @Test
+    fun `readBySandbox refuses a client that is not on the reading list before it reads the sandbox id`() {
+        val store = InMemoryWorkerIdentityStore()
+        service(store = store).issue(agent7, request())
+        val unlisted = service(store = store, readers = emptySet())
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) { unlisted.readBySandbox(reader, "") }
+
+        assertEquals(RefusalCode.READER_NOT_LISTED, refusal.code)
+        assertTrue(refusal.message.orEmpty().contains("grants.worker-identity.sandbox-reading-clients"), refusal.message)
+        assertTrue(logLines.any { it.contains("code=READER_NOT_LISTED azp=sandbox-reader") }, logLines.toString())
+    }
+
+    @Test
+    fun `refuses a sandbox id with a control character`() {
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service().readBySandbox(reader, "sandbox\u0007-secret-probe")
+        }
+
+        assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
+        assertTrue(logLines.none { it.contains("secret-probe") }, logLines.toString())
+        assertTrue(logLines.any { it.contains("code=INVALID_SANDBOX_ID azp=sandbox-reader") }, logLines.toString())
+    }
+
+    @Test
+    fun `readBySandbox gives the state expired at the end time of the identity`() {
+        val store = InMemoryWorkerIdentityStore()
+        service(store = store).issue(agent7, request(expiresAt = START.plus(Duration.ofHours(1))))
+
+        clock.now = START.plus(Duration.ofHours(1))
+
+        assertEquals(WorkerIdentityState.EXPIRED, service(store = store).readBySandbox(reader, "sandbox-1")?.state)
+    }
+
+    @Test
+    fun `the reading list and the issuing list refuse to start with one client on both, and name both settings`() {
+        check(TestDatabase.migrated) { "The test database did not migrate. Read the Flyway error in the test output." }
+        ApplicationContextRunner()
+            .withUserConfiguration(WorkerIdentityConfig::class.java)
+            .withBean(Clock::class.java, { clock })
+            .withBean(DataSource::class.java, { TestDatabase.dataSource() })
+            .withPropertyValues(
+                "grants.worker-identity.enabled=true",
+                "grants.worker-identity.issuing-clients=agent-7,agent-9",
+                "grants.worker-identity.sandbox-reading-clients=agent-9,sandbox-reader",
+                "grants.caller-tokens.issuer=$REALM_ISSUER",
+                "grants.caller-tokens.jwk-set-uri=$REALM_KEYS",
+            )
+            .run { context ->
+                val failure = checkNotNull(context.startupFailure) { "grants started with agent-9 on both lists" }
+                val messages = generateSequence<Throwable>(failure) { it.cause }
+                    .mapNotNull { it.message }
+                    .joinToString("\n")
+                assertTrue(messages.contains("grants.worker-identity.sandbox-reading-clients"), messages)
+                assertTrue(messages.contains("grants.worker-identity.issuing-clients"), messages)
+                assertTrue(messages.contains("agent-9"), messages)
+            }
+    }
+
+    @Test
+    fun `grants starts when the reading list names a client that is not on the issuing list`() {
+        check(TestDatabase.migrated) { "The test database did not migrate. Read the Flyway error in the test output." }
+        ApplicationContextRunner()
+            .withUserConfiguration(WorkerIdentityConfig::class.java)
+            .withBean(Clock::class.java, { clock })
+            .withBean(DataSource::class.java, { TestDatabase.dataSource() })
+            .withPropertyValues(
+                "grants.worker-identity.enabled=true",
+                "grants.worker-identity.issuing-clients=agent-7",
+                "grants.worker-identity.sandbox-reading-clients=sandbox-reader",
+                "grants.caller-tokens.issuer=$REALM_ISSUER",
+                "grants.caller-tokens.jwk-set-uri=$REALM_KEYS",
+            )
+            .run { context ->
+                assertNull(context.startupFailure, "grants did not start with a reading client that is not issuing")
+                assertTrue(context.containsBean("workerIdentityService"))
+            }
     }
 
     @Test

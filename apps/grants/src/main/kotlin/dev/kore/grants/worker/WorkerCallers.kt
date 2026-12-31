@@ -11,16 +11,26 @@ import org.springframework.security.oauth2.jwt.JwtValidationException
 
 private const val BEARER = "Bearer "
 
-data class WorkerCaller(val azp: String, val suborg: String)
+data class WorkerCaller(override val azp: String, val suborg: String) : WorkerClient
 
 class WorkerCallers(
     private val decoder: JwtDecoder,
     private val log: (String, Throwable) -> Unit = { message, cause -> logger.warn(message, cause) },
 ) {
     fun resolve(authorization: String?): WorkerCaller {
+        val jwt = verify(authorization)
+        return WorkerCaller(azp = jwt.required("azp"), suborg = jwt.required("kore_suborg"))
+    }
+
+    fun resolveReader(authorization: String?): WorkerReader {
+        val jwt = verify(authorization)
+        return WorkerReader(azp = jwt.required("azp"))
+    }
+
+    private fun verify(authorization: String?): Jwt {
         val token = authorization?.takeIf { it.startsWith(BEARER) }?.removePrefix(BEARER)?.takeIf { it.isNotBlank() }
             ?: throw refusal("The call has no token. Send the header `Authorization: Bearer <token>`, with a token of the realm platform.")
-        val jwt = try {
+        return try {
             decoder.decode(token)
         } catch (invalid: BadJwtException) {
             throw invalidToken()
@@ -37,7 +47,6 @@ class WorkerCallers(
                 "Grants could not read the key set of the realm, so it cannot check the token.",
             )
         }
-        return WorkerCaller(azp = jwt.required("azp"), suborg = jwt.required("kore_suborg"))
     }
 
     private fun Jwt.required(claim: String): String =
