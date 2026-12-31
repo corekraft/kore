@@ -5,7 +5,10 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 
 sealed interface GateVerdict {
-    data class Admitted(val identity: String) : GateVerdict
+    data class Admitted(
+        val identity: String,
+        val productClaim: ProductClaim = ProductClaim.Missing,
+    ) : GateVerdict
 
     data class Refused(val status: HttpStatus, val error: ErrorBody) : GateVerdict
 }
@@ -17,7 +20,7 @@ class BearerGate(private val authorizer: Authorizer) {
         val authorized = authorizer.authorize(token) ?: return refusedUnauthorized()
         if (authorized.identity.isBlank()) return refusedUnauthorized()
         return if (requiredScope in authorized.scopes) {
-            GateVerdict.Admitted(authorized.identity)
+            GateVerdict.Admitted(authorized.identity, authorized.productClaim)
         } else {
             GateVerdict.Refused(
                 HttpStatus.FORBIDDEN,

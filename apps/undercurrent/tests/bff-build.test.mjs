@@ -8,8 +8,8 @@ const wrapperPropertiesPath = new URL('../bff/gradle/wrapper/gradle-wrapper.prop
 const pinnedDeclarations = [
   ['Kotlin', 'id("org.jetbrains.kotlin.jvm") version "2.4.21"'],
   ['the Kotlin Spring plugin', 'id("org.jetbrains.kotlin.plugin.spring") version "2.4.21"'],
-  ['Spring Boot', 'id("org.springframework.boot") version "4.1.2"'],
-  ['PostgreSQL JDBC', '"org.postgresql:postgresql:42.7.14"'],
+  ['Spring Boot', 'id("org.springframework.boot") version "4.1.4"'],
+  ['PostgreSQL JDBC', '"org.postgresql:postgresql:42.7.15"'],
 ];
 
 function buildFile() {
@@ -25,7 +25,7 @@ test('the BFF build file pins Kotlin, Spring Boot and PostgreSQL JDBC to the exa
 
 test('the PostgreSQL JDBC driver is an implementation dependency, because the events listener opens its own connection with it', () => {
   const build = buildFile();
-  assert.ok(build.includes('implementation("org.postgresql:postgresql:42.7.14")'), 'PostgreSQL JDBC is not an implementation dependency');
+  assert.ok(build.includes('implementation("org.postgresql:postgresql:42.7.15")'), 'PostgreSQL JDBC is not an implementation dependency');
   assert.doesNotMatch(build, /runtimeOnly\("org\.postgresql:/, 'PostgreSQL JDBC is still runtime-only');
 });
 

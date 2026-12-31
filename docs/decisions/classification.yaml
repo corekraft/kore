@@ -1657,6 +1657,11 @@
       "home": "host-node",
       "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
     },
+  "0434":
+    {
+      "home": "identity",
+      "why": "The Lanes service signs in with its projected ServiceAccount token through one federated client of the realm platform and a Kubernetes identity provider, with no stored secret, behind the flag lanes-service-client, which is off in local and nonprod.",
+    },
   "0435":
     {
       "home": "identity",
@@ -1676,6 +1681,11 @@
     {
       "home": "images",
       "why": "Makes the image of apps/lanes a public package, because its sources are public and a public package cannot become private again.",
+    },
+  "0441":
+    {
+      "home": "agent-runtime",
+      "why": "Lets a marked agent sandbox hold one worker identity grant whose value the egress gateway adds from outside the sandbox, refining the install record for that one rule only.",
     },
   "0446":
     {
@@ -1721,5 +1731,30 @@
     {
       "home": "identity",
       "why": "Sets how Grants names the caller of each route from its bearer token, behind a flag that is off, which the identity domain owns.",
+    },
+  "0471":
+    {
+      "home": "lanes",
+      "why": "Keeps the queue orders of Lanes, their retry keys and their versions in memory, and keeps the flag lanes-weights off until a durable queue store holds them.",
+    },
+  "0472":
+    {
+      "home": "identity",
+      "why": "Sets which stored values the credential provider gives out, which the identity domain owns.",
+    },
+  "0473":
+    {
+      "home": "images",
+      "why": "Decides the recorded Identity-test correction that the publish evaluation applies to one commit's missing test line.",
+    },
+  "0475":
+    {
+      "home": "identity",
+      "why": "Sets when the chart takes the credential federated-jwt for an agent client, which the identity domain owns.",
+    },
+  "0476":
+    {
+      "home": "lanes",
+      "why": "Starts one agent sandbox for a claim, binds the claim and its Idempotency-Key to the holder, and stores the leaf-already-claimed refusal so a late repeat gets the stored 409.",
     },
 }

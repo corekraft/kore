@@ -12,7 +12,7 @@ class ClaimStoreFlagOffTest {
         val jdbc = mock(JdbcTemplate::class.java)
         val store = ClaimStore(jdbc) { false }
 
-        assertThatThrownBy { store.open(11, "sbx-1", Role.WORKER, "req-1") }
+        assertThatThrownBy { store.open(11, "sbx-1", Role.WORKER, "req-1", "holder") }
             .isInstanceOf(ClaimsFlagOff::class.java)
             .hasMessageContaining("lanes-claims")
 

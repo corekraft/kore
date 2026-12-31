@@ -1,7 +1,12 @@
 package dev.kore.lanes.github
 
+import com.sun.net.httpserver.HttpServer
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.redaction.refusal
+import java.net.InetSocketAddress
+import java.net.http.HttpClient
+import java.time.Duration
+import java.util.concurrent.Executors
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -96,6 +101,38 @@ class GitHubAdapterTest {
     }
 
     @Test
+    fun `refuses github-unavailable when GitHub does not answer within the request timeout`() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            try {
+                Thread.sleep(NEVER_ANSWER_MILLIS)
+            } catch (_: InterruptedException) {
+            } finally {
+                exchange.close()
+            }
+        }
+        server.executor = Executors.newSingleThreadExecutor { task -> Thread(task).apply { isDaemon = true } }
+        server.start()
+        try {
+            val port =
+                GitHubAdapter(
+                    baseUrl = "http://127.0.0.1:${server.address.port}",
+                    repository = "corekraft/kore",
+                    credential = credential,
+                    flagSource = flagOn,
+                    client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build(),
+                    requestTimeout = SHORT_REQUEST_TIMEOUT,
+                )
+
+            val result = port.issue(11)
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun `refuses not-enabled and makes no request to GitHub while lanes-claims is off`() {
         GitHubStub().use { stub ->
             val flagOff: FlagSource = { false }
@@ -129,5 +166,10 @@ class GitHubAdapterTest {
             }
             assertThat(stub.requests).isEmpty()
         }
+    }
+
+    private companion object {
+        const val NEVER_ANSWER_MILLIS = 5_000L
+        val SHORT_REQUEST_TIMEOUT: Duration = Duration.ofMillis(200)
     }
 }

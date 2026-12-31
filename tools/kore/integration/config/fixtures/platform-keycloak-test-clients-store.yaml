@@ -1,0 +1,2 @@
+secretsApiTestClient:
+  secretStore: test-clients-store

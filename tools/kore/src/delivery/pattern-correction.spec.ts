@@ -15,10 +15,28 @@ const correction: PatternCorrection = {
   right: "feature-flagged",
   ticket: "https://github.com/corekraft/kore/issues/9275",
 };
+const UNDER_CURRENT_SHA = "cc4ecb99e751ea665983b44a575dc64ee409974e";
+const identityCorrection = {
+  sha: UNDER_CURRENT_SHA,
+  identityTest: "tests/bff-build.test.mjs",
+  ticket: "https://github.com/corekraft/kore/issues/9736",
+};
 
-test("the list holds the one correction of the agent-runtime credential filter, and it is valid", () => {
-  expect(PATTERN_CORRECTIONS).toEqual([correction]);
+test("the list holds the correction of the credential filter and the Identity-test correction of the undercurrent build, and both are valid", () => {
+  expect(PATTERN_CORRECTIONS).toEqual([correction, identityCorrection]);
   expect(correctionFailures(PATTERN_CORRECTIONS)).toEqual([]);
+});
+
+test("an Identity-test correction with a full sha and its ticket is valid", () => {
+  expect(correctionFailures([identityCorrection])).toEqual([]);
+});
+
+test("refuses an Identity-test correction with an empty path", () => {
+  expect(
+    correctionFailures([{ ...identityCorrection, identityTest: "  " }]),
+  ).toEqual([
+    `pattern correction ${UNDER_CURRENT_SHA}: the identityTest is empty; name the test file that this commit adds or changes`,
+  ]);
 });
 
 test("a correction gives its right pattern to the commit with its full sha and its wrong trailer", () => {

@@ -87,6 +87,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          description: GitHub did not give the issues of the open claims. The body carries the refusal code and message of the GitHub port.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /slots:
     put:
       operationId: setSlots
@@ -244,6 +250,10 @@ components:
             - reason-invalid
             - reason-refused
             - version-stale
+            - credential-absent
+            - github-unavailable
+            - too-many-blockers
+            - issue-not-found
         message:
           type: string
           description: What went wrong.

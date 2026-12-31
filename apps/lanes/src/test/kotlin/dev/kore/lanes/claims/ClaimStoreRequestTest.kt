@@ -20,7 +20,7 @@ class ClaimStoreRequestTest {
         val jdbc = mock(JdbcTemplate::class.java)
         val store = ClaimStore(jdbc) { true }
 
-        assertThatThrownBy { store.open(11, "sbx-1", Role.WORKER, "  ") }
+        assertThatThrownBy { store.open(11, "sbx-1", Role.WORKER, "  ", "holder") }
             .isInstanceOf(IllegalArgumentException::class.java)
             .hasMessageContaining("request ID")
 
@@ -30,7 +30,7 @@ class ClaimStoreRequestTest {
     @Test
     fun `refuses an open with a request ID over 64 characters, and runs no SQL`() {
         val jdbc = mock(JdbcTemplate::class.java)
-        assertThatThrownBy { ClaimStore(jdbc) { true }.open(11, "sbx-1", Role.WORKER, "r".repeat(65)) }
+        assertThatThrownBy { ClaimStore(jdbc) { true }.open(11, "sbx-1", Role.WORKER, "r".repeat(65), "holder") }
             .isInstanceOf(IllegalArgumentException::class.java)
             .hasMessageContaining("64 characters")
         verifyNoInteractions(jdbc)

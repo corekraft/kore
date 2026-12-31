@@ -2,6 +2,7 @@ package dev.kore.lanes.weights
 
 import dev.kore.lanes.audit.AuditLog
 import dev.kore.lanes.audit.InMemoryAuditStore
+import dev.kore.lanes.github.GitHubResult
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -33,7 +34,7 @@ class WeightBoardTest {
         given(store.entries()).willReturn(emptyList())
         given(store.currentWeights()).willReturn(emptyMap())
         given(store.entries()).willReturn(emptyList())
-        given(claims.openClaimsByProduct()).willReturn(emptyMap())
+        given(claims.openClaimsByProduct()).willReturn(GitHubResult.Done(emptyMap()))
     }
 
     @Test
@@ -313,7 +314,7 @@ class WeightBoardTest {
     fun `shows each product with its weight and its share of all the weights`() {
         given(store.currentWeights()).willReturn(mapOf("alpha" to 3L, "beta" to 1L))
 
-        assertThat(board.listWeights()).containsExactly(
+        assertThat(listed()).containsExactly(
             ProductWeight(product = "alpha", weight = 3, share = 0.75, realShare = 0.0, version = 0),
             ProductWeight(product = "beta", weight = 1, share = 0.25, realShare = 0.0, version = 0),
         )
@@ -323,7 +324,7 @@ class WeightBoardTest {
     fun `shows a share of zero for every product while the total of the weights is zero`() {
         given(store.currentWeights()).willReturn(mapOf("alpha" to 0L, "beta" to 0L))
 
-        assertThat(board.listWeights()).containsExactly(
+        assertThat(listed()).containsExactly(
             ProductWeight(product = "alpha", weight = 0, share = 0.0, realShare = 0.0, version = 0),
             ProductWeight(product = "beta", weight = 0, share = 0.0, realShare = 0.0, version = 0),
         )
@@ -332,9 +333,9 @@ class WeightBoardTest {
     @Test
     fun `shows each product with its real share of the open claims`() {
         given(store.currentWeights()).willReturn(mapOf("alpha" to 3L, "beta" to 1L))
-        given(claims.openClaimsByProduct()).willReturn(mapOf("alpha" to 1, "beta" to 3))
+        given(claims.openClaimsByProduct()).willReturn(GitHubResult.Done(mapOf("alpha" to 1, "beta" to 3)))
 
-        assertThat(board.listWeights()).containsExactly(
+        assertThat(listed()).containsExactly(
             ProductWeight(product = "alpha", weight = 3, share = 0.75, realShare = 0.25, version = 0),
             ProductWeight(product = "beta", weight = 1, share = 0.25, realShare = 0.75, version = 0),
         )
@@ -344,7 +345,7 @@ class WeightBoardTest {
     fun `shows a real share of zero for every product while the claim port counts no open claim`() {
         given(store.currentWeights()).willReturn(mapOf("alpha" to 3L))
 
-        assertThat(board.listWeights()).containsExactly(
+        assertThat(listed()).containsExactly(
             ProductWeight(product = "alpha", weight = 3, share = 1.0, realShare = 0.0, version = 0),
         )
     }
@@ -352,9 +353,9 @@ class WeightBoardTest {
     @Test
     fun `lists a product that holds an open claim but has no weight, with weight zero`() {
         given(store.currentWeights()).willReturn(mapOf("alpha" to 3L))
-        given(claims.openClaimsByProduct()).willReturn(mapOf("beta" to 2))
+        given(claims.openClaimsByProduct()).willReturn(GitHubResult.Done(mapOf("beta" to 2)))
 
-        assertThat(board.listWeights()).containsExactly(
+        assertThat(listed()).containsExactly(
             ProductWeight(product = "alpha", weight = 3, share = 1.0, realShare = 0.0, version = 0),
             ProductWeight(product = "beta", weight = 0, share = 0.0, realShare = 1.0, version = 0),
         )
@@ -367,7 +368,7 @@ class WeightBoardTest {
         )
         given(store.currentWeights()).willReturn(mapOf("alpha" to 5L, "beta" to 1L))
 
-        assertThat(board.listWeights().map { it.product to it.version })
+        assertThat(listed().map { it.product to it.version })
             .containsExactly("alpha" to 2L, "beta" to 1L)
     }
 
@@ -381,14 +382,14 @@ class WeightBoardTest {
         )
         given(store.currentWeights()).willReturn(mapOf("alpha" to 3L))
 
-        assertThat(board.listWeights().single().version).isEqualTo(1L)
+        assertThat(listed().single().version).isEqualTo(1L)
     }
 
     @Test
     fun `lists the products in the order of their slug`() {
         given(store.currentWeights()).willReturn(mapOf("beta" to 1L, "alpha" to 1L))
 
-        assertThat(board.listWeights().map { it.product }).containsExactly("alpha", "beta")
+        assertThat(listed().map { it.product }).containsExactly("alpha", "beta")
     }
 
     @Test
@@ -432,6 +433,18 @@ class WeightBoardTest {
             key = "key-id1",
         )
     }
+
+    @Test
+    fun `passes a GitHub refusal from the open claim counter to the caller`() {
+        val refused = GitHubResult.Refused("github-unavailable", "GitHub is down.")
+        given(store.currentWeights()).willReturn(mapOf("alpha" to 3L))
+        given(claims.openClaimsByProduct()).willReturn(refused)
+
+        assertThat(board.listWeights()).isEqualTo(ListWeightsOutcome.Refused(refused))
+    }
+
+    private fun listed(): List<ProductWeight> =
+        (board.listWeights() as ListWeightsOutcome.Done).weights
 
     private fun anyEntry(): WeightEntry = any(WeightEntry::class.java) ?: WeightEntry("", 0, "")
 }

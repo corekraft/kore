@@ -48,6 +48,7 @@
   notify: Reload systemd-networkd
 
 - name: Create the agent account without sudo
+  tags: [t3-code]
   register: agents_account
   ansible.builtin.user:
     name: "{{ agents_user }}"
@@ -220,6 +221,7 @@
     creates: "/var/lib/systemd/linger/{{ agents_user }}"
 
 - name: Read the installed t3 version
+  tags: [t3-code]
   ansible.builtin.command:
     argv:
       - "/home/{{ agents_user }}/.local/bin/t3"
@@ -235,6 +237,7 @@
   when: agents_t3_enabled | bool
 
 - name: Download the pinned t3
+  tags: [t3-code]
   register: agents_t3_download
   ansible.builtin.get_url:
     url: "https://github.com/pingdotgg/t3code/releases/download/v{{ agents_t3_version }}/t3-{{ agents_t3_version }}-linux-x64.tar.gz"
@@ -248,6 +251,7 @@
     - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
 
 - name: Create the agent's t3 directory
+  tags: [t3-code]
   ansible.builtin.file:
     path: "/home/{{ agents_user }}/.t3"
     state: directory
@@ -257,6 +261,7 @@
   when: agents_t3_enabled | bool
 
 - name: Create the t3 runtime versions directory
+  tags: [t3-code]
   ansible.builtin.file:
     path: "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}"
     state: directory
@@ -268,6 +273,7 @@
     - agents_t3_installed.rc != 0 or agents_t3_version not in agents_t3_installed.stdout
 
 - name: Unpack the pinned t3 into its runtime version directory
+  tags: [t3-code]
   ansible.builtin.unarchive:
     src: "/var/cache/t3-{{ agents_t3_version }}-linux-x64.tar.gz"
     dest: "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}"
@@ -283,6 +289,7 @@
     - not (ansible_check_mode and agents_t3_download.changed)
 
 - name: Write the t3 install-complete marker
+  tags: [t3-code]
   ansible.builtin.copy:
     dest: "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}/.install-complete"
     content: "{{ agents_t3_version }}\n"
@@ -295,6 +302,7 @@
     - not (ansible_check_mode and agents_t3_download.changed)
 
 - name: Point the t3 launcher at the pinned runtime
+  tags: [t3-code]
   ansible.builtin.file:
     src: "/home/{{ agents_user }}/.t3/runtime/versions/{{ agents_t3_version }}/t3"
     dest: "/home/{{ agents_user }}/.local/bin/t3"
@@ -309,6 +317,7 @@
     - not (ansible_check_mode and agents_t3_download.changed)
 
 - name: Install the t3 user service
+  tags: [t3-code]
   ansible.builtin.command:
     argv:
       - "/home/{{ agents_user }}/.local/bin/t3"
