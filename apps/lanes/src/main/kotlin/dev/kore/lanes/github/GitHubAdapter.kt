@@ -165,7 +165,7 @@ class GitHubAdapter(
             var page = 1
             var hasMore = true
             while (hasMore) {
-                if (page > PAGE_LIMIT) return pageLimitReached()
+                if (page > PAGE_LIMIT) return pageLimitReached(productSlug)
                 val path = "issues?labels=product-$productSlug&state=open&per_page=100&page=$page"
                 val response = rest.get(path) ?: return unavailable(GitHubRequestFailed(path, 404, reason = "GitHub answered 404 to GET $path. Check the repository name and the read right of the credential, then read again.", method = "GET"))
                 if (!response.isArray) return unavailable(GitHubRequestFailed(path, null, reason = "response not array. The answer does not match the request. Read again later.", method = "GET"))
@@ -212,10 +212,10 @@ class GitHubAdapter(
             message = "The product is not a slug. Send a lower-case slug such as `lanes`.",
         )
 
-    private fun pageLimitReached(): GitHubResult.Refused =
+    private fun pageLimitReached(productSlug: String): GitHubResult.Refused =
         GitHubResult.Refused(
             code = "page-limit",
-            message = "The read needs more than $PAGE_LIMIT pages of GitHub issues, so it refuses with no list. Narrow the read, then read again.",
+            message = "Lanes cannot list more than 5000 open leaves of the product `$productSlug`. Close or relabel the finished leaves of the product, then read again.",
         )
 
     private fun tooManyBlockers(number: Int): GitHubResult.Refused =

@@ -19,7 +19,7 @@ class GitHubAdapterOpenLeavesSlugTest {
     }
 
     @Test
-    fun `refuses a product slug with upper-case letters and calls GitHub no time`() {
+    fun `refuses a product slug with upper-case letters as bad-request without calling GitHub`() {
         val port =
             GitHubAdapter(
                 baseUrl = stub.baseUrl,
