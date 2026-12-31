@@ -1,10 +1,13 @@
 import { describe, expect, test, vi } from "vitest";
 import type { RunResult } from "../runtime/index.js";
 import { readFirstStart, type ReadCalls } from "./openbao-local-chain-reads.js";
-import { loginAccount, loginAudience } from "./openbao-local-login-names.js";
-import { madeUpNamespace } from "./openbao-local-chain-made-up.js";
-import { madeUpAccount } from "./openbao-made-up-values.js";
+import {
+  loginAccount,
+  loginAudience,
+  proofNamespace,
+} from "./openbao-local-login-names.js";
 
+const wrongAccount = "default";
 const loginToken = "made-up-login-token";
 const policy = 'path "sys/auth/bootstrap" {\n  capabilities = ["delete"]\n}\n';
 const wayBack = "Way back: mise run secrets-local-chain-way-back";
@@ -47,10 +50,10 @@ function fakeCalls(
   } = {},
 ): Fake {
   const kubectl = vi.fn(async (_verb: string, args: string[]) =>
-    args.includes(madeUpAccount) ? "made-up-other-jwt\n" : "made-up-jwt\n",
+    args.includes(wrongAccount) ? "wrong-account-jwt\n" : "made-up-jwt\n",
   );
   const podRun = vi.fn(async (_script: string, input?: string) => {
-    if (input === "made-up-other-jwt") {
+    if (input === "wrong-account-jwt") {
       return overrides.wrongAccount ?? refused();
     }
     return accepted(loginToken);
@@ -87,7 +90,7 @@ describe("readFirstStart: the three reads after the first start", () => {
     );
     expect(fake.podRun).toHaveBeenCalledWith(
       expect.any(String),
-      "made-up-other-jwt",
+      "wrong-account-jwt",
     );
     expect(fake.bao).toHaveBeenLastCalledWith(
       ["token", "revoke", "-self"],
@@ -95,21 +98,22 @@ describe("readFirstStart: the three reads after the first start", () => {
     );
   });
 
-  test("uses the made-up service account of another namespace for the wrong-account login, with the bound audience", async () => {
+  test("asks for a 600 second token of the default service account of the openbao namespace for the wrong-account login, with the bound audience", async () => {
     const fake = fakeCalls();
 
     await read(fake);
 
-    expect(fake.calls.kubectl).toHaveBeenCalledWith(
-      "create token",
-      expect.arrayContaining([
-        madeUpAccount,
-        "--namespace",
-        madeUpNamespace,
-        "--audience",
-        loginAudience,
-      ]),
-    );
+    expect(fake.calls.kubectl).toHaveBeenCalledWith("create token", [
+      "create",
+      "token",
+      wrongAccount,
+      "--namespace",
+      proofNamespace,
+      "--audience",
+      loginAudience,
+      "--duration",
+      "600s",
+    ]);
     expect(fake.calls.kubectl).toHaveBeenCalledWith(
       "create token",
       expect.arrayContaining([loginAccount]),

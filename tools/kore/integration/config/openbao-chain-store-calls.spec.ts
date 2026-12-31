@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import {
   ChainActions,
   ProofCalls,
@@ -19,10 +19,10 @@ import {
   auditPath,
   cluster,
   dockerFile,
+  freshCluster,
+  installNamespace,
   kubectlCalls,
   localLoginPath,
-  resetCluster,
-  seedAccounts,
 } from "./openbao-chain-store-calls-environment.js";
 import { callDifference } from "./openbao-chain-store-calls-diff.js";
 import {
@@ -42,7 +42,6 @@ import {
   madeUpWriteCalls,
   noCalls,
   stepCalls,
-  stepSeed,
 } from "./openbao-chain-store-calls-calls.js";
 import {
   restartStore,
@@ -52,6 +51,7 @@ import {
 } from "./openbao-chain-store-calls-store.js";
 
 const chainContext = "k3d-kore-local";
+const openbaoNamespace = "openbao";
 const repository = repositoryOf(chainContext, localLoginPath);
 const storeRefusal403 =
   "refused: status 403. This store holds a value that the chain did not write. The way back does not remove it. Ask the lead.";
@@ -65,7 +65,10 @@ const printLine = (line: string) => {
 };
 const recordOfRun = memoryWritten();
 const deps: ChainDeps = {
-  installAndLogin: startStore,
+  installAndLogin: async () => {
+    await startStore();
+    installNamespace(openbaoNamespace);
+  },
   open: login.open,
   pause: login.pause,
   close: login.close,
@@ -85,8 +88,8 @@ const deps: ChainDeps = {
 };
 const actions = new ChainActions(deps);
 
-beforeEach(() => {
-  resetCluster();
+beforeAll(() => {
+  freshCluster();
 });
 
 function memoryWritten() {
@@ -125,13 +128,14 @@ async function withCalls(
   expected: string[],
   body: () => Promise<void>,
 ): Promise<void> {
+  const before = kubectlCalls().length;
   let failure: unknown;
   try {
     await body();
   } catch (error) {
     failure = error;
   }
-  const ran = kubectlCalls();
+  const ran = kubectlCalls().slice(before);
   const difference = callDifference(expected, ran);
   expect(
     ran,
@@ -204,7 +208,6 @@ for (const step of chainSteps) {
     `${step.name} gives ${step.expect}`,
     stepCalls(step.name),
     async () => {
-      seedAccounts(stepSeed(step.name));
       const outcome = await actions.run(step.action);
       expect(outcome.result).toBe(step.expect);
     },

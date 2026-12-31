@@ -1,5 +1,4 @@
 import type { StepResult } from "./openbao-local-chain-actions.js";
-import { madeUpNamespace } from "./openbao-local-chain-made-up.js";
 import { bootstrapLogin } from "./openbao-local-login-bootstrap.js";
 import {
   reasonOf,
@@ -11,9 +10,9 @@ import {
   loginMount,
   loginRole,
   loginSeconds,
+  proofNamespace,
   serverEnv,
 } from "./openbao-local-login-names.js";
-import { madeUpAccount } from "./openbao-made-up-values.js";
 
 export type ReadCalls = Pick<ProofCalls, "kubectl" | "bao" | "podRun">;
 
@@ -24,6 +23,9 @@ export interface ReadDeps {
 
 export const bootstrapPolicyName = "bootstrap";
 const wrongAccountRefusal = "service account name not authorized";
+const wrongAccount = "default";
+const wrongAccountName = `the service account ${wrongAccount} in namespace ${proofNamespace}`;
+const wrongAccountSeconds = "600s";
 const wayBack = "Way back: mise run secrets-local-chain-way-back";
 
 type Outcome = { ok: true; value: StepResult } | { ok: false; message: string };
@@ -37,11 +39,13 @@ async function otherAccountToken(calls: ReadCalls): Promise<string> {
     await calls.kubectl("create token", [
       "create",
       "token",
-      madeUpAccount,
+      wrongAccount,
       "--namespace",
-      madeUpNamespace,
+      proofNamespace,
       "--audience",
       loginAudience,
+      "--duration",
+      wrongAccountSeconds,
     ])
   ).trim();
 }
@@ -63,7 +67,7 @@ async function readsOf(deps: ReadDeps, token: string): Promise<StepResult> {
   );
   return {
     result: "read",
-    message: `The operator login works. The policy ${bootstrapPolicyName} equals the file. The login with ${madeUpAccount} is refused: ${refusal}`,
+    message: `The operator login works. The policy ${bootstrapPolicyName} equals the file. The login with ${wrongAccountName} is refused: ${refusal}`,
   };
 }
 
@@ -77,7 +81,7 @@ async function wrongAccountLoginRefusal(
   );
   if (answer.code === 0) {
     throw new Error(
-      `The login with the service account ${madeUpAccount} in ${madeUpNamespace} was accepted. It must be refused, because only the bootstrap account may log in. Nothing is written. ${wayBack}`,
+      `The login with ${wrongAccountName} was accepted. It must be refused, because only the bootstrap account may log in. Nothing is written. ${wayBack}`,
     );
   }
   const line = answer.stderr
@@ -86,7 +90,7 @@ async function wrongAccountLoginRefusal(
     .find((text) => text.includes(wrongAccountRefusal));
   if (line === undefined) {
     throw new Error(
-      `The login with the service account ${madeUpAccount} in ${madeUpNamespace} was refused with another reason: ${redact(answer.stderr.trim(), jwt)}. The refusal that this read wants is "${wrongAccountRefusal}". Nothing is written. ${wayBack}`,
+      `The login with ${wrongAccountName} was refused with another reason: ${redact(answer.stderr.trim(), jwt)}. The refusal that this read wants is "${wrongAccountRefusal}". Nothing is written. ${wayBack}`,
     );
   }
   return redact(line, jwt);

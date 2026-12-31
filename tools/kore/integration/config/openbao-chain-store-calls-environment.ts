@@ -148,12 +148,17 @@ function accountCommand(args: readonly string[]): RunResult {
   return ok(cluster.accounts.has(key) ? `serviceaccount/${name}\n` : "");
 }
 
+function addNamespace(name: string): void {
+  cluster.namespaces.add(name);
+  cluster.accounts.add(`${name}/default`);
+}
+
 function namespaceCommand(args: readonly string[]): RunResult {
   const name = argAfter(args, "namespace");
   if (cluster.namespaces.has(name)) {
     throw alreadyExists(args, `namespaces "${name}"`);
   }
-  cluster.namespaces.add(name);
+  addNamespace(name);
   return ok("");
 }
 
@@ -195,20 +200,28 @@ function forwardPort(
   });
 }
 
-export function resetCluster(): void {
+const freshNamespaces = [
+  "default",
+  "kube-node-lease",
+  "kube-public",
+  "kube-system",
+];
+
+export function freshCluster(): void {
   cluster.accounts.clear();
   cluster.namespaces.clear();
   cluster.calls.length = 0;
+  for (const name of freshNamespaces) {
+    addNamespace(name);
+  }
+}
+
+export function installNamespace(name: string): void {
+  addNamespace(name);
 }
 
 export function kubectlCalls(): string[] {
   return [...cluster.calls];
-}
-
-export function seedAccounts(keys: readonly string[]): void {
-  for (const key of keys) {
-    cluster.accounts.add(key);
-  }
 }
 
 function scriptLabel(script: string): string {

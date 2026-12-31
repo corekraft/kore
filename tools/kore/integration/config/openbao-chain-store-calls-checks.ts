@@ -5,21 +5,19 @@ import {
   loginAudience,
   loginMount,
   loginRole,
-  madeUpAccount,
-  madeUpNamespace,
   serverEnv,
 } from "../../src/platform/index.js";
 import {
   auditPath,
   cluster,
   dockerFile,
-  seedAccounts,
 } from "./openbao-chain-store-calls-environment.js";
 import { runner } from "./openbao-chain-store-calls-support.js";
-import { stepSeed } from "./openbao-chain-store-calls-calls.js";
 import { auditLines as readAuditLines } from "./openbao-audit-lines-support.js";
 
 const longTest = 900_000;
+const wrongAccount = "default";
+const wrongNamespace = "openbao";
 
 async function revokeErrorsInAudit(): Promise<string[]> {
   const lines = await readAuditLines(dockerFile, cluster.container, auditPath);
@@ -62,7 +60,6 @@ export function revokeSelfCheck(): void {
   test(
     "the operator token revokes itself, a second login of its role still works, and that token is refused a revoke of another token",
     async () => {
-      seedAccounts(stepSeed("read-back-first-start"));
       const calls = new ProofCalls(runner);
       const first = await operatorTokenOf(calls);
       await calls.bao(["token", "revoke", "-self"], first);
@@ -83,15 +80,14 @@ export function mountStandsCheck(): void {
   test(
     "the prepare-then-close step disables nothing: the bootstrap mount still answers a login, which refuses the wrong account by its service account name",
     async () => {
-      seedAccounts(stepSeed("read-back-first-start"));
       const calls = new ProofCalls(runner);
       const jwt = (
         await calls.kubectl("create token", [
           "create",
           "token",
-          madeUpAccount,
+          wrongAccount,
           "--namespace",
-          madeUpNamespace,
+          wrongNamespace,
           "--audience",
           loginAudience,
         ])
