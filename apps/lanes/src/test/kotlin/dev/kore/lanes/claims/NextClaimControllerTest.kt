@@ -1274,7 +1274,7 @@ class NextClaimControllerTest {
     private fun slugCheckedPort(): GitHubPort {
         val slug = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
         return object : GitHubPort by port {
-            override fun openLeaves(productSlug: String): GitHubResult<List<Int>> =
+            override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> =
                 if (slug.matches(productSlug)) {
                     port.openLeaves(productSlug)
                 } else {
