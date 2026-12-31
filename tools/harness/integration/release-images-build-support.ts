@@ -16,7 +16,8 @@ import { cleanGitEnv } from "../src/testing/index.js";
 const here = dirname(fileURLToPath(import.meta.url));
 export const repo = resolve(here, "../../..");
 export const SCRIPT = ".github/scripts/build-release-images.sh";
-export const GUARD_NAME = "Refuse a dispatch on a branch that check does not run on";
+export const GUARD_NAME =
+  "Refuse a dispatch on a branch that check does not run on";
 export const RELEASE_BRANCH = "release-please--branches--main";
 
 export type Step = {
@@ -112,11 +113,12 @@ exit 0
   writeFileSync(filter, script);
   const output = join(folder, "output");
   writeFileSync(output, "");
+  const inheritedPath = process.env.PATH ?? "";
   const run = spawnSync("bash", [filter], {
     cwd: folder,
     env: cleanGitEnv({
       ...process.env,
-      PATH: `${bin}:${process.env.PATH ?? ""}`,
+      PATH: `${bin}:${inheritedPath}`,
       GITHUB_OUTPUT: output,
       RANGE: range,
       BASE_SHA: "a".repeat(40),
@@ -197,11 +199,12 @@ export function runBuild(extraEnv: Record<string, string> = {}): BuildRun {
   const jarLog = join(folder, "jar.log");
   const contextLog = join(folder, "context.log");
   writeFileSync(log, "");
+  const inheritedPath = process.env.PATH ?? "";
   const run = spawnSync("bash", [join(repo, SCRIPT)], {
     cwd: folder,
     env: cleanGitEnv({
       ...process.env,
-      PATH: `${bin}:${process.env.PATH ?? ""}`,
+      PATH: `${bin}:${inheritedPath}`,
       FAKE_LOG: log,
       FAKE_JAR_LOG: jarLog,
       FAKE_CONTEXT_LOG: contextLog,
