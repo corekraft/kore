@@ -26,6 +26,15 @@ class GitHubRefusalsTest {
     }
 
     @Test
+    fun `tells the caller to close or relabel the finished leaves when GitHub refuses a page-limit`() {
+        val error = githubRefusalBody(GitHubResult.Refused("page-limit", "m"))
+
+        assertThat(error.code).isEqualTo("page-limit")
+        assertThat(error.next)
+            .isEqualTo("Close or relabel the finished leaves of the product on GitHub, then call this route again.")
+    }
+
+    @Test
     fun `asks to shorten the blocker list when GitHub refuses with too-many-blockers`() {
         val error = githubRefusalBody(GitHubResult.Refused("too-many-blockers", "m"))
 
