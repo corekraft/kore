@@ -18,8 +18,15 @@ data class Grant(val name: String, val host: String, val port: Int, val header: 
 class EgressPolicy(
     private val hosts: List<String>,
     private val grants: Map<String, Grant> = emptyMap(),
+    private val grantsFromFile: (() -> Map<String, Grant>)? = null,
 ) {
     private val json = JsonMapper.builder().build()
+
+    private val activeGrants: Map<String, Grant> by lazy {
+        val loaded = grantsFromFile?.invoke() ?: grants
+        requireGrants(loaded)
+        loaded
+    }
 
     init {
         require(hosts.isNotEmpty()) {
@@ -31,6 +38,10 @@ class EgressPolicy(
                     "An agent sandbox reaches each host on port $HTTPS only."
             }
         }
+        requireGrants(grants)
+    }
+
+    private fun requireGrants(grants: Map<String, Grant>) {
         grants.values.forEach { grant ->
             require(GRANT_HOST.matches(grant.host)) {
                 "$GRANTS holds \"${grant.host}\" in grant ${grant.name}. Write the full Service name of the receiver " +
@@ -51,7 +62,7 @@ class EgressPolicy(
             mapOf("tlsPassthrough" to mapOf("hostnames" to hosts, "ports" to mapOf("numbers" to listOf(HTTPS)))),
         )
         if (grantName != null) {
-            val grant = grants[grantName] ?: throw IllegalArgumentException(
+            val grant = activeGrants[grantName] ?: throw IllegalArgumentException(
                 "No grant named \"$grantName\" in $GRANTS, so no agent sandbox starts. " +
                     "Add the grant to $GRANTS or start the agent sandbox without it.",
             )
@@ -91,7 +102,7 @@ class EgressPolicy(
     }
 
     companion object {
-        fun listed(): EgressPolicy = EgressPolicy(readHosts(), readGrants())
+        fun listed(): EgressPolicy = EgressPolicy(readHosts(), grantsFromFile = { readGrants() })
 
         private fun readHosts(): List<String> {
             val list = checkNotNull(EgressPolicy::class.java.getResource("/$LIST")) {
