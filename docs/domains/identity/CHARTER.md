@@ -14,6 +14,7 @@ owns:
     "infra/charts/opa-authorizer/**",
     "infra/policies/opa/**",
     "tools/kore/src/config/identity*",
+    "tools/kore/src/config/undercurrent-access.spec.ts",
     "tools/kore/src/config/opa-authorizer*",
     "tools/kore/src/platform/identity*",
     "tools/kore/src/platform/keycloak-*",
