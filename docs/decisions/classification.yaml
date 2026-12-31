@@ -1777,6 +1777,11 @@
       "home": "data-protection",
       "why": "Signs each backup dump with OpenBao transit, so a restore, a drill and a prune refuse a dump with no valid signature.",
     },
+  "0485":
+    {
+      "home": "platform-releases",
+      "why": "The check run of a release pull request builds the release job's images, and a failed build blocks the merge: the job pushes nothing and refines the release checks decision.",
+    },
   "0489":
     {
       "home": "factory",
