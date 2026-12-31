@@ -43,6 +43,7 @@
       "egress-credential-provider": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
+      "secrets-api": false,
       "secrets-api-made-up-values": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,

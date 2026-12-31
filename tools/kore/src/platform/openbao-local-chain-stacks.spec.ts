@@ -22,7 +22,7 @@ vi.mock("../security/index.js", () => ({
       "kore-suborgs",
       "kore-credential-provider",
       "secrets-api-acme",
-      "secrets-api-proof",
+      "secrets-api-globex",
     ],
     policies: [],
   })),
@@ -82,31 +82,39 @@ beforeEach(() => {
 });
 
 describe("suborgsOf", () => {
-  test("gives the suborg of each secrets-api role, with its prefix removed", () => {
+  test("gives the declared suborgs when each secrets-api role names one of them", () => {
     expect(
       suborgsOf({
-        roles: ["secrets-api-acme", "kore-suborgs", "secrets-api-proof"],
+        roles: ["secrets-api-acme", "kore-suborgs", "secrets-api-globex"],
         policies: [],
       }),
-    ).toEqual(["acme", "proof"]);
+    ).toEqual(["acme", "globex"]);
   });
 
-  test("gives no suborgs when no secrets-api role stands", () => {
-    expect(suborgsOf({ roles: ["kore-suborgs"], policies: [] })).toEqual([]);
+  test("gives the declared suborgs when no secrets-api role stands", () => {
+    expect(suborgsOf({ roles: ["kore-suborgs"], policies: [] })).toEqual([
+      "acme",
+      "globex",
+    ]);
   });
 
-  test.fails(
-    "does not read a stand-in role as a suborg (fault, open for the lead, who decides the rights)",
-    () => {
-      expect(
-        suborgsOf({ roles: ["secrets-api-workers-acme"], policies: [] }),
-      ).toEqual([]);
-    },
-  );
+  test("does not read a stand-in role as a suborg, so it adds nothing to the declared suborgs", () => {
+    expect(
+      suborgsOf({ roles: ["secrets-api-workers-acme"], policies: [] }),
+    ).toEqual(["acme", "globex"]);
+  });
+
+  test("stops on a secrets-api role that names no declared suborg, and says why", () => {
+    expect(() =>
+      suborgsOf({ roles: ["secrets-api-stranger"], policies: [] }),
+    ).toThrow(
+      /names the suborg stranger, which is not in the declared list \["acme","globex"\]/,
+    );
+  });
 });
 
-describe("applySecretsApi: the stand-in log", () => {
-  test("logs each secrets-api role it reads as a suborg, and says it proves no right", async () => {
+describe("applySecretsApi: no stand-in log", () => {
+  test("prints no line for a stand-in role, because a role name gives no rights", async () => {
     vi.mocked(loginNamesOf).mockResolvedValueOnce({
       roles: ["secrets-api-workers-acme"],
       policies: [],
@@ -115,11 +123,7 @@ describe("applySecretsApi: the stand-in log", () => {
 
     await applySecretsApi(deps, repository);
 
-    expect(deps.print).toHaveBeenCalledWith(
-      expect.stringMatching(
-        /secrets-api-workers-acme.*stand-in of the name only, and it is not proof of rights/,
-      ),
-    );
+    expect(deps.print).not.toHaveBeenCalled();
   });
 });
 
@@ -189,6 +193,14 @@ describe("applyCredentialStack: the stack", () => {
     });
   });
 
+  test("reads the policy back, and its result names exactly acme and globex", async () => {
+    const result = await applyCredentialStack(depsWith(callsWith(made)));
+
+    expect(result.message).toContain(
+      "The policy kore-credential-provider names acme and globex.",
+    );
+  });
+
   test("stops when the stored policy names no suborg, as an empty list would leave it", async () => {
     const calls = callsWith(made, "");
 
@@ -214,7 +226,7 @@ describe("applyCredentialStack: the stack", () => {
 });
 
 describe("applySecretsApi", () => {
-  test("applies secrets-api with the suborgs of the names the login reads, and its service account", async () => {
+  test("applies secrets-api with the declared suborgs, and its service account", async () => {
     await applySecretsApi(depsWith(callsWith(made)), repository);
 
     expect(loginNamesOf).toHaveBeenCalledWith("/repo", repository.environment);
@@ -223,7 +235,7 @@ describe("applySecretsApi", () => {
       directory: "infra/tofu/stacks/secrets-api",
       expectedName: "kore-local",
       variables: {
-        suborgs: '["acme","proof"]',
+        suborgs: '["acme","globex"]',
         service_account_name: "secrets-api",
         service_account_namespace: "kore-secrets-api",
       },

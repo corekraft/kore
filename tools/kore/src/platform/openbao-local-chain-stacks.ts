@@ -29,8 +29,10 @@ export const secretsApiAccount = "secrets-api";
 export const secretsApiNamespace = "kore-secrets-api";
 export const madeUpValue = "made-up-payments";
 export const madeUpSuborgs = ["acme", "globex"];
+export const secretsApiSuborgs = ["acme", "globex"];
 const madeUpPrefix = "made-up-";
 const secretsApiPrefix = "secrets-api-";
+const secretsApiWorkersPrefix = "secrets-api-workers-";
 const alreadyMade = /AlreadyExists|already exists/;
 const workerPolicyPath = /secret\/data\/kore-workers\/([^/\s"]+)\/\+/g;
 
@@ -46,9 +48,18 @@ export function secretsApiRolesOf(names: LoginNames): string[] {
 }
 
 export function suborgsOf(names: LoginNames): string[] {
-  return secretsApiRolesOf(names).map((role) =>
-    role.slice(secretsApiPrefix.length),
-  );
+  for (const role of secretsApiRolesOf(names)) {
+    if (role.startsWith(secretsApiWorkersPrefix)) {
+      continue;
+    }
+    const suborg = role.slice(secretsApiPrefix.length);
+    if (!secretsApiSuborgs.includes(suborg)) {
+      throw new Error(
+        `The role ${role} names the suborg ${suborg}, which is not in the declared list ${JSON.stringify(secretsApiSuborgs)} on kore-local. A role name gives no rights, and nothing is applied. Remove the role ${role}, or add ${suborg} to the declared list, then run the chain again.`,
+      );
+    }
+  }
+  return [...secretsApiSuborgs];
 }
 
 export function suborgsOfPolicy(rules: string): string[] {
@@ -129,11 +140,6 @@ export async function applySecretsApi(
   repository: Repository,
 ): Promise<StepResult> {
   const names = await loginNamesOf(repository.root, repository.environment);
-  for (const role of secretsApiRolesOf(names)) {
-    deps.print(
-      `The role ${role} is read as the suborg ${role.slice(secretsApiPrefix.length)}. It is a stand-in of the name only, and it is not proof of rights. Its rights come from the suborg policy, and the rights are not checked here (open for the lead: the reading of every secrets-api role as a suborg).`,
-    );
-  }
   return applyStack(deps, {
     ...secretsApiStack,
     expectedName: vaultExpectedName,
