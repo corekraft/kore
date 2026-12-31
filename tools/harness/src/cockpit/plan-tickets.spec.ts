@@ -16,7 +16,7 @@ const issueFailure = (issue: number, reason: string) =>
   `Could not read issue #${issue} from GitHub (${reason}). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
 
 const blockersFailure = (issue: number, reason: string) =>
-  `Could not read the blocked-by links of issue #${issue} from GitHub (${reason}). The ticket keeps its state, and its step reads no blockers. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
+  `Could not read the blocked-by links of issue #${issue} from GitHub (${reason}). The ticket keeps its state, and its blockers stay unknown. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
 
 interface Route {
   status: number;
@@ -95,6 +95,27 @@ describe("ticketFactsOf reads completed, open and not-planned states from GitHub
         })),
       ),
     );
+  });
+});
+
+describe("ticketFactsOf reads a duplicate closed ticket as not planned", () => {
+  it("reads state_reason duplicate as not_planned with no warning", async () => {
+    const warnings: string[] = [];
+    const { fetch } = fixture({
+      [issueApi(7601)]: issue("closed", "duplicate"),
+      [blockedByApi(7601)]: blockers([]),
+    });
+
+    const facts = await ticketFactsOf([`- [ ] [Dropped](${link(7601)})`], {
+      token: TOKEN,
+      fetch,
+      warn: (line) => warnings.push(line),
+    });
+
+    expect({ facts: [...facts.entries()], warnings }).toEqual({
+      facts: [[link(7601), { state: "not_planned", blockedBy: [] }]],
+      warnings: [],
+    });
   });
 });
 
@@ -192,7 +213,7 @@ describe("ticketFactsOf keeps the ticket state when the blocked-by read fails", 
       calls: calls.map((call) => call.url),
       warnings,
     }).toEqual({
-      facts: [[link(7301), { state: "completed", blockedBy: [] }]],
+      facts: [[link(7301), { state: "completed", blockedBy: null }]],
       calls: [issueApi(7301), blockedByApi(7301)],
       warnings: [blockersFailure(7301, "status 404")],
     });
@@ -216,7 +237,7 @@ describe("ticketFactsOf keeps the ticket state when the blocked-by read fails", 
       });
 
       expect({ facts: [...facts.entries()], warnings }).toEqual({
-        facts: [[link(number), { state: "open", blockedBy: [] }]],
+        facts: [[link(number), { state: "open", blockedBy: null }]],
         warnings: [blockersFailure(number, reason)],
       });
     }

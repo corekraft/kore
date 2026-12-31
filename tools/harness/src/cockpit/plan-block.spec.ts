@@ -129,6 +129,52 @@ describe("planBlockOf reads each step state from the ticket facts it is given", 
   });
 });
 
+describe("planBlockOf reads a step with unknown blocked-by links as blocked", () => {
+  it("sets the blockedCause notice and does not name the step next", () => {
+    const url = (issue: number) =>
+      `https://github.com/corekraft/kore/issues/${issue}`;
+    const text = [
+      "## Purpose",
+      "",
+      "Show the demo cockpit.",
+      "",
+      "### Step 0: Add the probe",
+      "",
+      "Next: run the probe.",
+      "",
+      "- [ ] [Open work](" + url(5101) + ")",
+      "",
+      "### Step 1: Run the probe",
+      "",
+      "- [ ] [Unknown blockers](" + url(5102) + ")",
+      "",
+      "### Step 2: Prove it",
+      "",
+      "- [ ] [Open work](" + url(5103) + ")",
+      "",
+    ].join("\n");
+    const facts: TicketFacts = new Map([
+      [url(5101), { state: "open", blockedBy: [] }],
+      [url(5102), { state: "open", blockedBy: null }],
+      [url(5103), { state: "open", blockedBy: [] }],
+    ]);
+
+    expect(
+      planBlockOf(
+        { service: "demo", planFile: "demo.md", text },
+        facts,
+      ).steps.map((step) => ({
+        state: step.state,
+        blockedCause: step.blockedCause,
+      })),
+    ).toEqual([
+      { state: "now", blockedCause: null },
+      { state: "blocked", blockedCause: "blocked-by links unknown" },
+      { state: "next", blockedCause: null },
+    ]);
+  });
+});
+
 describe("planBlockOf names the service, its purpose line and the plan file it was read from", () => {
   it("gives the service, the first sentence of Purpose, and the file and digest of the plan text", () => {
     const block = planBlockOf({

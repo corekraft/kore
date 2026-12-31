@@ -6,7 +6,7 @@ export type TicketState = "open" | "completed" | "not_planned";
 
 export interface TicketFact {
   state: TicketState;
-  blockedBy: readonly string[];
+  blockedBy: readonly string[] | null;
 }
 
 export type TicketFacts = ReadonlyMap<string, TicketFact>;
@@ -16,7 +16,7 @@ export interface PlanStep {
   state: StepState;
   link: string | null;
   proofLink: string | null;
-  reason: "unticked" | null;
+  reason: "blocked-by links unknown" | null;
 }
 
 export interface PlanReading {
@@ -51,6 +51,7 @@ interface Judged {
   title: string;
   open: boolean;
   blocked: boolean;
+  blockedCause: "blocked-by links unknown" | null;
   now: boolean;
   link: string | null;
   proofLink: string | null;
@@ -63,7 +64,8 @@ export function readPlan(markdown: string, tickets: TicketFacts): PlanReading {
     nowIndex === -1
       ? -1
       : judged.findIndex(
-          (row, index) => index > nowIndex && row.open && !row.now,
+          (row, index) =>
+            index > nowIndex && row.open && !row.now && !row.blocked,
         );
   return {
     purpose: purposeOf(markdown),
@@ -72,7 +74,7 @@ export function readPlan(markdown: string, tickets: TicketFacts): PlanReading {
       state: stateOf(row, index === nextIndex),
       link: row.link,
       proofLink: row.proofLink,
-      reason: null,
+      reason: row.blockedCause,
     })),
   };
 }
@@ -121,10 +123,15 @@ function judge(row: Row, tickets: TicketFacts): Judged {
   const isOpen = open.length > 0;
   const blocked =
     isOpen && open.every((item) => waitsOnOpenBlocker(item, tickets));
+  const blockedCause =
+    blocked && open.some((item) => unknownBlockers(item, tickets))
+      ? "blocked-by links unknown"
+      : null;
   return {
     title: row.title,
     open: isOpen,
     blocked,
+    blockedCause,
     now: isOpen && row.holdsNext,
     link: open[0]?.link ?? null,
     proofLink: done.find((item) => item.link !== null)?.link ?? null,
@@ -144,8 +151,13 @@ function waitsOnOpenBlocker(item: Item, tickets: TicketFacts): boolean {
   const fact = factOf(item, tickets);
   return (
     fact !== undefined &&
-    fact.blockedBy.some((blocker) => tickets.get(blocker)?.state === "open")
+    (fact.blockedBy === null ||
+      fact.blockedBy.some((blocker) => tickets.get(blocker)?.state === "open"))
   );
+}
+
+function unknownBlockers(item: Item, tickets: TicketFacts): boolean {
+  return factOf(item, tickets)?.blockedBy === null;
 }
 
 function stateOf(row: Judged, isNext: boolean): StepState {

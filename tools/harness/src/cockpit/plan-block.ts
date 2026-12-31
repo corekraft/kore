@@ -66,7 +66,7 @@ function stepBlockOf(
     alias,
     title: step.title,
     state: step.state,
-    blockedCause: null,
+    blockedCause: step.reason,
     replaces: null,
     subjectKey: `${service}:planstep:${alias}`,
     lastChange: null,

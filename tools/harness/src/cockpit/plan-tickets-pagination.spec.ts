@@ -14,7 +14,7 @@ const blockedByApi = (issue: number) =>
   api(`issues/${issue}/dependencies/blocked_by`);
 
 const blockersFailure = (issue: number, reason: string) =>
-  `Could not read the blocked-by links of issue #${issue} from GitHub (${reason}). The ticket keeps its state, and its step reads no blockers. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
+  `Could not read the blocked-by links of issue #${issue} from GitHub (${reason}). The ticket keeps its state, and its blockers stay unknown. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
 
 interface Route {
   status: number;
@@ -128,6 +128,37 @@ describe("ticketFactsOf stops the blocked-by answer at a missing next link", () 
   });
 });
 
+describe("ticketFactsOf stops when the next link leaves api.github.com", () => {
+  it("sends no request to the other host and warns that the blockers are unknown", async () => {
+    const otherHost = "https://other.example.test/blocked-by?page=2";
+    const { fetch, calls } = fixture({
+      [issueApi(8400)]: issue("open", null),
+      [blockedByApi(8400)]: nextPage(otherHost, [{ number: 8401 }]),
+      [issueApi(8401)]: issue("open", null),
+    });
+    const plan = `## Step 1: Work\n\n- [ ] [Work](${link(8400)})`;
+
+    const { facts, entries, warnings } = await readFacts(plan, fetch);
+
+    expect({
+      facts: entries,
+      state: readPlan(plan, facts).steps[0]?.state,
+      calls,
+      warnings,
+    }).toEqual({
+      facts: [[link(8400), { state: "open", blockedBy: null }]],
+      state: "blocked",
+      calls: [issueApi(8400), blockedByApi(8400)],
+      warnings: [
+        blockersFailure(
+          8400,
+          "the next page link does not start with https://api.github.com/",
+        ),
+      ],
+    });
+  });
+});
+
 describe("ticketFactsOf stops the blocked-by answer at the page limit", () => {
   it("stops at the page limit when a server keeps naming a next link", async () => {
     const pageUrl = (page: number) => `${blockedByApi(8300)}?page=${page}`;
@@ -151,7 +182,7 @@ describe("ticketFactsOf stops the blocked-by answer at the page limit", () => {
       calls,
       warnings,
     }).toEqual({
-      facts: [[link(8300), { state: "open", blockedBy: [] }]],
+      facts: [[link(8300), { state: "open", blockedBy: null }]],
       calls: [
         issueApi(8300),
         blockedByApi(8300),

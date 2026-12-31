@@ -44,6 +44,9 @@ export async function ticketFactsOf(
     }
     const links = await blockedByOf(link, input, warn);
     facts.set(link.url, { state, blockedBy: links });
+    if (links === null) {
+      continue;
+    }
     for (const blocked of links) {
       if (!requested.has(blocked)) {
         blockers.set(blocked, parseCanonical(blocked, link));
@@ -121,7 +124,7 @@ function stateOf(body: unknown): StateRead {
     if (reason === "completed") {
       return { ok: true, state: "completed" };
     }
-    if (reason === "not_planned") {
+    if (reason === "not_planned" || reason === "duplicate") {
       return { ok: true, state: "not_planned" };
     }
     return { ok: false, reason: "the closed answer has no state reason" };
@@ -133,12 +136,21 @@ async function blockedByOf(
   link: IssueLink,
   input: PlanTicketRead,
   warn: (line: string) => void,
-): Promise<string[]> {
+): Promise<string[] | null> {
   const urls: string[] = [];
   let url: string | null =
     `${API}/repos/${link.owner}/${link.repo}/issues/${link.number}/dependencies/blocked_by`;
   let pages = 0;
   while (url !== null) {
+    if (!url.startsWith(`${API}/`)) {
+      warn(
+        blockersFailure(
+          link.number,
+          `the next page link does not start with ${API}/`,
+        ),
+      );
+      return null;
+    }
     if (pages >= BLOCKED_BY_PAGE_LIMIT) {
       warn(
         blockersFailure(
@@ -146,12 +158,12 @@ async function blockedByOf(
           `GitHub listed more than ${BLOCKED_BY_PAGE_LIMIT} pages of blocked-by links, the most one read follows (BLOCKED_BY_PAGE_LIMIT in tools/harness/src/cockpit/plan-tickets.ts)`,
         ),
       );
-      return [];
+      return null;
     }
     const reply = await get(input, url);
     if (!reply.ok) {
       warn(blockersFailure(link.number, reply.reason));
-      return [];
+      return null;
     }
     pages += 1;
     const links = blockerUrlsOf(
@@ -162,7 +174,7 @@ async function blockedByOf(
       warn,
     );
     if (links === null) {
-      return [];
+      return null;
     }
     urls.push(...links);
     url = reply.next;
@@ -171,7 +183,7 @@ async function blockedByOf(
 }
 
 function blockersFailure(issue: number, reason: string): string {
-  return `Could not read the blocked-by links of issue #${issue} from GitHub (${reason}). The ticket keeps its state, and its step reads no blockers. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
+  return `Could not read the blocked-by links of issue #${issue} from GitHub (${reason}). The ticket keeps its state, and its blockers stay unknown. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
 }
 
 function blockerUrlsOf(

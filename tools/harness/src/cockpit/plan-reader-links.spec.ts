@@ -60,6 +60,57 @@ describe("readPlan takes the links of each step", () => {
   });
 });
 
+describe("readPlan reads a step whose blocked-by links are unknown as blocked, not next", () => {
+  it("reads an open step with unknown blockers as blocked and the open step after it as next", () => {
+    const reading = readPlan(
+      planText(
+        "## Step 1: Ship",
+        "",
+        "Next: finish the reader.",
+        "",
+        unticked(301),
+        "",
+        "## Step 2: Show",
+        "",
+        unticked(302),
+        "",
+        "## Step 3: Prove",
+        "",
+        unticked(303),
+      ),
+      facts({
+        301: { state: "open" },
+        302: { state: "open", blockedBy: null },
+        303: { state: "open" },
+      }),
+    );
+
+    expect(reading.steps).toEqual([
+      {
+        title: "Ship",
+        state: "now",
+        link: url(301),
+        proofLink: null,
+        reason: null,
+      },
+      {
+        title: "Show",
+        state: "blocked",
+        link: url(302),
+        proofLink: null,
+        reason: "blocked-by links unknown",
+      },
+      {
+        title: "Prove",
+        state: "next",
+        link: url(303),
+        proofLink: null,
+        reason: null,
+      },
+    ]);
+  });
+});
+
 describe("readPlan gives the purpose line and no count", () => {
   it("gives the first sentence of the purpose paragraph", () => {
     const reading = readPlan(
