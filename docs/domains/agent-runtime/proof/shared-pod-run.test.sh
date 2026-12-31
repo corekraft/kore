@@ -12,14 +12,14 @@ trap 'rm -rf "$STUB_DIR"' EXIT
 STUB_CALLS=$STUB_DIR/calls.txt
 export STUB_CALLS
 
-RUN_COMMIT=237715f6ab133c46c9df7be24cb4806b09fe3bf2
+RUN_COMMIT=b5bd7a814df0075d2c83740e5c892f924efb5420
 BASE_COMMIT=449fcc43bb75f54c2d3cb7b5509810108982e499
 BEFORE_DIGEST=sha256:$(printf '%064d' 1)
 AFTER_DIGEST=sha256:$(printf '%064d' 2)
 BEFORE_REPO_DIGEST=sha256:$(printf '%064d' 3)
 AFTER_REPO_DIGEST=sha256:$(printf '%064d' 4)
 BEFORE_TAG=kore-local/agent-runtime:before-449fcc43
-AFTER_TAG=kore-local/agent-runtime:after-237715f6
+AFTER_TAG=kore-local/agent-runtime:after-b5bd7a81
 export STUB_BEFORE_DIGEST=$BEFORE_DIGEST STUB_AFTER_DIGEST=$AFTER_DIGEST
 export STUB_BEFORE_REPO_DIGEST=$BEFORE_REPO_DIGEST STUB_AFTER_REPO_DIGEST=$AFTER_REPO_DIGEST
 NAMESPACE=shared-pod-proof
@@ -35,9 +35,21 @@ write_file() {
 write_file "$STUB_DIR/kubectl" <<'STUB'
 #!/bin/sh
 printf 'kubectl %s\n' "$*" >> "$STUB_CALLS"
+if [ "${1:-}" != "--context" ]; then
+  printf '%s\n' "the stub refuses a kubectl call without --context" >&2
+  exit 1
+fi
+if [ "${2:-}" != "k3d-kore-local" ]; then
+  printf '%s\n' "the stub refuses the context ${2:-none}. Pass --context k3d-kore-local." >&2
+  exit 1
+fi
+shift 2
 case "$1" in
   config)
-    printf '%s\n' "${STUB_CONTEXT:-k3d-kore-local}"
+    case "$2" in
+      get-contexts) printf '%s\n' "${STUB_CONTEXTS:-k3d-kore-local}" ;;
+      *) printf '%s\n' "${STUB_CONTEXT:-k3d-kore-local}" ;;
+    esac
     ;;
   get)
     case "$2" in
@@ -170,7 +182,7 @@ case "$1" in
   image)
     case "$3" in
       kore-local/agent-runtime:before-449fcc43) printf '%s\n' "${STUB_TAG_BEFORE_ID:-$STUB_BEFORE_DIGEST}" ;;
-      kore-local/agent-runtime:after-237715f6) printf '%s\n' "${STUB_TAG_AFTER_ID:-$STUB_AFTER_DIGEST}" ;;
+      kore-local/agent-runtime:after-b5bd7a81) printf '%s\n' "${STUB_TAG_AFTER_ID:-$STUB_AFTER_DIGEST}" ;;
     esac
     ;;
   exec)
@@ -178,7 +190,7 @@ case "$1" in
       kore-local/agent-runtime:before-449fcc43)
         printf '{"status":{"id":"%s","repoDigests":["kore-local/agent-runtime@%s"]}}\n' "${STUB_NODE_BEFORE_ID:-$STUB_BEFORE_DIGEST}" "$STUB_BEFORE_REPO_DIGEST"
         ;;
-      kore-local/agent-runtime:after-237715f6)
+      kore-local/agent-runtime:after-b5bd7a81)
         printf '{"status":{"id":"%s","repoDigests":["kore-local/agent-runtime@%s"]}}\n' "${STUB_NODE_AFTER_ID:-$STUB_AFTER_DIGEST}" "$STUB_AFTER_REPO_DIGEST"
         ;;
     esac
@@ -246,7 +258,7 @@ expect_order() {
 }
 
 reset_env() {
-  unset STUB_CONTEXT STUB_NS_EXISTS STUB_RESTARTS STUB_LOGS STUB_REMAINING STUB_RUN_FAIL_POD STUB_AFTER_OTHER_STATUS STUB_AFTER_SANDBOX_STATUS STUB_AFTER_SANDBOX_BODY STUB_BEFORE_SANDBOX_BODY STUB_K3D_FAIL STUB_BEFORE_IMAGE_ID STUB_AFTER_IMAGE_ID STUB_TAG_BEFORE_ID STUB_TAG_AFTER_ID STUB_NODE_BEFORE_ID STUB_NODE_AFTER_ID STUB_DOCKER_TAG_FAIL STUB_DOCKER_RMI_FAIL STUB_NODE_LIST
+  unset STUB_CONTEXT STUB_CONTEXTS STUB_NS_EXISTS STUB_RESTARTS STUB_LOGS STUB_REMAINING STUB_RUN_FAIL_POD STUB_AFTER_OTHER_STATUS STUB_AFTER_SANDBOX_STATUS STUB_AFTER_SANDBOX_BODY STUB_BEFORE_SANDBOX_BODY STUB_K3D_FAIL STUB_BEFORE_IMAGE_ID STUB_AFTER_IMAGE_ID STUB_TAG_BEFORE_ID STUB_TAG_AFTER_ID STUB_NODE_BEFORE_ID STUB_NODE_AFTER_ID STUB_DOCKER_TAG_FAIL STUB_DOCKER_RMI_FAIL STUB_NODE_LIST
   : > "$STUB_CALLS"
 }
 
@@ -284,11 +296,21 @@ expect_out "names the flag with no value" "Missing value for --slot-line"
 
 reset_env
 reset_args
+export STUB_CONTEXTS=kind-kore-local
+run_valid
+expect_rc "refuses when the kubeconfig has no context k3d-kore-local" 1
+expect_out "names check 1 for the context" "REFUSED check 1 kubectl context"
+expect_no_call "creates no namespace without the context" "kubectl --context k3d-kore-local create namespace"
+expect_no_call "changes no kubeconfig context with use-context" "use-context"
+
+reset_env
+reset_args
 export STUB_CONTEXT=kind-kore-local
 run_valid
-expect_rc "refuses a context other than k3d-kore-local" 1
-expect_out "names check 1 for the context" "REFUSED check 1 kubectl context"
-expect_no_call "creates no namespace after a wrong context" "kubectl create namespace"
+expect_rc "passes when the shared current context is another context" 0
+expect_out "prints the proof line when the current context differs" "PASS shared pod run at base $BASE_COMMIT"
+expect_no_call "never changes the shared kubeconfig context with use-context" "use-context"
+expect_no_call "never changes the shared kubeconfig context with set-context" "set-context"
 
 reset_env
 reset_args
@@ -296,7 +318,8 @@ ARG_RUN_COMMIT=1234567890123456789012345678901234567890
 run_valid
 expect_rc "refuses a run commit other than the pinned one" 1
 expect_out "names check 2 for the run commit" "REFUSED check 2 run commit"
-expect_no_call "creates no namespace after a wrong run commit" "kubectl create namespace"
+expect_out "names the new run commit in the refusal" "$RUN_COMMIT"
+expect_no_call "creates no namespace after a wrong run commit" "kubectl --context k3d-kore-local create namespace"
 
 reset_env
 reset_args
@@ -304,8 +327,8 @@ export STUB_NS_EXISTS=1
 run_valid
 expect_rc "refuses a namespace that already exists" 1
 expect_out "names check 3 for the namespace" "REFUSED check 3 namespace"
-expect_no_call "creates no pod in an existing namespace" "kubectl create --namespace"
-expect_no_call "removes nothing in an existing namespace" "kubectl delete"
+expect_no_call "creates no pod in an existing namespace" "kubectl --context k3d-kore-local create --namespace"
+expect_no_call "removes nothing in an existing namespace" "kubectl --context k3d-kore-local delete"
 
 reset_env
 reset_args
@@ -323,7 +346,7 @@ expect_out "says the slot file cannot be read" "cannot be read"
 
 reset_env
 reset_args
-export STUB_CONTEXT=kind-kore-local
+export STUB_CONTEXTS=kind-kore-local
 ARG_RUN_COMMIT=1234567890123456789012345678901234567890
 export STUB_NS_EXISTS=1
 run_valid
@@ -339,8 +362,10 @@ run_valid
 expect_rc "passes the four checks and the pod proof" 0
 expect_out "prints the proof line at the base" "PASS shared pod run at base $BASE_COMMIT"
 expect_out "reads back the namespace with no objects left" "remaining in $NAMESPACE: none"
-expect_no_call "runs no kubectl run" "kubectl run"
-expect_call "creates the pods from a manifest in the namespace" "kubectl create --namespace $NAMESPACE -f -"
+expect_call "lists the kubeconfig contexts with the explicit context flag" "kubectl --context k3d-kore-local config get-contexts -o name"
+if [ "$(grep -c '^kubectl ' "$STUB_CALLS")" = "$(grep '^kubectl ' "$STUB_CALLS" | grep -c -F -- 'kubectl --context k3d-kore-local ')" ]; then pass "every kubectl call passes the context with --context"; else fail "every kubectl call passes the context with --context" "a kubectl call lacks --context k3d-kore-local"; fi
+expect_no_call "runs no kubectl run" "kubectl --context k3d-kore-local run"
+expect_call "creates the pods from a manifest in the namespace" "kubectl --context k3d-kore-local create --namespace $NAMESPACE -f -"
 expect_call_pair "creates the before pod from the before tag" '"name":"shared-before"' "$BEFORE_TAG"
 expect_call_pair "creates the after pod from the after tag" '"name":"shared-after"' "$AFTER_TAG"
 if [ "$(grep -c -F -- '"imagePullPolicy":"Never"' "$STUB_CALLS")" = 2 ]; then pass "both pods use an image the node holds"; else fail "both pods use an image the node holds" "a pod may pull its image"; fi
@@ -356,8 +381,8 @@ expect_call_pair "the after pod has a read-only root filesystem" '"name":"shared
 expect_call_pair "the after pod sets a memory limit" '"name":"shared-after"' '"limits":{"memory":"1Gi"}'
 expect_call "calls the health path on the before pod" "curl http://127.0.0.1:18081/actuator/health/liveness"
 expect_call "calls the sandbox path with the suborg query on the after pod" "curl http://127.0.0.1:18082/api/v1/agent-sandboxes?suborg=made-up"
-expect_call_pair "reads the image id of the before pod after it is ready" "kubectl get pod shared-before" "imageID"
-expect_call_pair "reads the image id of the after pod after it is ready" "kubectl get pod shared-after" "imageID"
+expect_call_pair "reads the image id of the before pod after it is ready" "kubectl --context k3d-kore-local get pod shared-before" "imageID"
+expect_call_pair "reads the image id of the after pod after it is ready" "kubectl --context k3d-kore-local get pod shared-after" "imageID"
 expect_call "tags the before image id by its tag" "docker tag $BEFORE_DIGEST $BEFORE_TAG"
 expect_call "tags the after image id by its tag" "docker tag $AFTER_DIGEST $AFTER_TAG"
 expect_call "loads the before tag into the node" "k3d image import $BEFORE_TAG -c kore-local"
@@ -367,10 +392,10 @@ expect_call "reads the nodes of the cluster" "k3d node list"
 expect_call "reads the node's view of the before tag from the server node" "docker exec k3d-kore-local-server-0 crictl inspecti -o json $BEFORE_TAG"
 expect_call "reads the node's view of the after tag from the server node" "docker exec k3d-kore-local-server-0 crictl inspecti -o json $AFTER_TAG"
 expect_no_call "reads no node view of another cluster" "docker exec k3d-other-server-0"
-expect_call "removes the before pod by name" "kubectl delete pod shared-before"
-expect_call "removes the after pod by name" "kubectl delete pod shared-after"
-expect_order "removes the before tag after the pods are removed" "kubectl delete pod shared-after" "docker rmi $BEFORE_TAG"
-expect_order "removes the after tag after the pods are removed" "kubectl delete pod shared-after" "docker rmi $AFTER_TAG"
+expect_call "removes the before pod by name" "kubectl --context k3d-kore-local delete pod shared-before"
+expect_call "removes the after pod by name" "kubectl --context k3d-kore-local delete pod shared-after"
+expect_order "removes the before tag after the pods are removed" "kubectl --context k3d-kore-local delete pod shared-after" "docker rmi $BEFORE_TAG"
+expect_order "removes the after tag after the pods are removed" "kubectl --context k3d-kore-local delete pod shared-after" "docker rmi $AFTER_TAG"
 expect_call "removes the before tag by name" "docker rmi $BEFORE_TAG"
 expect_call "removes the after tag by name" "docker rmi $AFTER_TAG"
 expect_no_call "removes no image in the node" "crictl rmi"
@@ -378,7 +403,8 @@ expect_out "prints one line per removed tag" "REMOVED tag $AFTER_TAG"
 if [ "$(printf '%s\n' "$OUT" | grep -c -F 'REMOVED tag')" = 2 ]; then pass "prints one removed line per tag"; else fail "prints one removed line per tag" "the tags are not both reported"; fi
 expect_out "prints the Docker id, the status id and the pod image id of the before pod" "image id of shared-before: docker=$BEFORE_DIGEST node=$BEFORE_DIGEST pod=kore-local/agent-runtime@$BEFORE_REPO_DIGEST"
 expect_out "prints the Docker id, the status id and the pod image id of the after pod" "image id of shared-after: docker=$AFTER_DIGEST node=$AFTER_DIGEST pod=kore-local/agent-runtime@$AFTER_REPO_DIGEST"
-expect_no_call "never removes the namespace" "kubectl delete namespace"
+expect_no_call "never removes the namespace" "kubectl --context k3d-kore-local delete namespace"
+expect_no_call "never deletes a namespace" "delete namespace"
 expect_call_pair "the before pod turns the telemetry exporter off" '"name":"shared-before"' '{"name":"OTEL_SDK_DISABLED","value":"true"}'
 expect_call_pair "the after pod turns the telemetry exporter off" '"name":"shared-after"' '{"name":"OTEL_SDK_DISABLED","value":"true"}'
 if [ "$(grep -c -F -- '{"name":"OTEL_SDK_DISABLED","value":"true"}' "$STUB_CALLS")" = 2 ]; then pass "both pods set the telemetry exporter off the same way"; else fail "both pods set the telemetry exporter off the same way" "a pod lacks OTEL_SDK_DISABLED=true"; fi
@@ -391,7 +417,7 @@ expect_rc "refuses a second pod that answers another readiness status" 1
 expect_out "names the readiness status check" "REFUSED status match"
 expect_out "names the readiness call" "The readiness call differs"
 expect_out "prints the reason of the 503 in one line" 'readiness of shared-after answered 503: {"flags":"off"}'
-expect_call "removes the pods after a status difference" "kubectl delete pod shared-after"
+expect_call "removes the pods after a status difference" "kubectl --context k3d-kore-local delete pod shared-after"
 
 reset_env
 reset_args
@@ -424,7 +450,7 @@ run_valid
 expect_rc "refuses a sandbox code that both pods agree on but that is not CALLER_UNKNOWN" 1
 expect_out "names the sandbox code check" "REFUSED sandbox code"
 expect_out "names the wanted code CALLER_UNKNOWN in the refusal" "not CALLER_UNKNOWN"
-expect_call "removes the after pod after a sandbox code refusal" "kubectl delete pod shared-after"
+expect_call "removes the after pod after a sandbox code refusal" "kubectl --context k3d-kore-local delete pod shared-after"
 
 reset_env
 reset_args
@@ -441,7 +467,7 @@ run_valid
 expect_rc "refuses a pod whose image id is neither a repo digest nor the status id" 1
 expect_out "names the image id of the pod" "REFUSED image id of the pod"
 expect_out "names the pod with the other image id" "pod/shared-after runs image id"
-expect_call "removes the pods after an image id difference" "kubectl delete pod shared-after"
+expect_call "removes the pods after an image id difference" "kubectl --context k3d-kore-local delete pod shared-after"
 
 reset_env
 reset_args
@@ -457,7 +483,7 @@ run_valid
 expect_rc "refuses a node whose status id is not the Docker id" 1
 expect_out "names the image id on the node" "REFUSED image id on the node"
 expect_out "names the Docker id the node should hold" "not the Docker id $AFTER_DIGEST"
-expect_call "removes the after pod after a node id refusal" "kubectl delete pod shared-after"
+expect_call "removes the after pod after a node id refusal" "kubectl --context k3d-kore-local delete pod shared-after"
 
 reset_env
 reset_args
@@ -467,7 +493,7 @@ expect_rc "refuses a tag that holds another image id than the one passed" 1
 expect_out "names the image load check for the tag" "REFUSED image load"
 expect_out "names the tag and the image id it holds" "The tag $BEFORE_TAG holds image id sha256:$(printf '%064d' 7), not $BEFORE_DIGEST"
 expect_no_call "imports no image after a tag mismatch" "k3d image import"
-expect_no_call "creates no namespace after a tag mismatch" "kubectl create namespace"
+expect_no_call "creates no namespace after a tag mismatch" "kubectl --context k3d-kore-local create namespace"
 expect_call "removes the tag it made after a tag mismatch" "docker rmi $BEFORE_TAG"
 
 reset_env
@@ -500,8 +526,8 @@ export STUB_K3D_FAIL=1
 run_valid
 expect_rc "refuses when an image cannot be loaded into the node" 1
 expect_out "names the image load check" "REFUSED image load"
-expect_no_call "makes no namespace after a failed image load" "kubectl create namespace"
-expect_no_call "makes no pod after a failed image load" "kubectl create --namespace"
+expect_no_call "makes no namespace after a failed image load" "kubectl --context k3d-kore-local create namespace"
+expect_no_call "makes no pod after a failed image load" "kubectl --context k3d-kore-local create --namespace"
 
 reset_env
 reset_args
@@ -509,7 +535,7 @@ export STUB_RESTARTS=1
 run_valid
 expect_rc "refuses a restart count above 0" 1
 expect_out "names the restart count check" "REFUSED restart count"
-expect_call "removes the pods after a restart" "kubectl delete pod shared-before"
+expect_call "removes the pods after a restart" "kubectl --context k3d-kore-local delete pod shared-before"
 
 reset_env
 reset_args
@@ -540,9 +566,9 @@ export STUB_RUN_FAIL_POD=shared-after
 run_valid
 expect_rc "refuses when the second pod cannot be made" 1
 expect_out "names the pod make check" "REFUSED pod make"
-expect_call "removes the first pod after the second fails" "kubectl delete pod shared-before"
-expect_no_call "removes no pod it did not make" "kubectl delete pod shared-after"
-expect_no_call "removes no namespace after a failed pod make" "kubectl delete namespace"
+expect_call "removes the first pod after the second fails" "kubectl --context k3d-kore-local delete pod shared-before"
+expect_no_call "removes no pod it did not make" "kubectl --context k3d-kore-local delete pod shared-after"
+expect_no_call "removes no namespace after a failed pod make" "kubectl --context k3d-kore-local delete namespace"
 expect_out "reads back the namespace after a failed pod make" "remaining in $NAMESPACE: none"
 
 reset_env
@@ -559,18 +585,18 @@ if [ "$(grep -c -F -- '"readinessProbe"' "$STUB_CALLS")" = 2 ]; then pass "both 
 reset_env
 reset_args
 run_valid
-expect_call "the before pod wait allows 360 seconds" "kubectl wait --for=condition=Ready pod/shared-before --namespace $NAMESPACE --timeout=360s"
-expect_call "the after pod wait allows 360 seconds" "kubectl wait --for=condition=Ready pod/shared-after --namespace $NAMESPACE --timeout=360s"
+expect_call "the before pod wait allows 360 seconds" "kubectl --context k3d-kore-local wait --for=condition=Ready pod/shared-before --namespace $NAMESPACE --timeout=360s"
+expect_call "the after pod wait allows 360 seconds" "kubectl --context k3d-kore-local wait --for=condition=Ready pod/shared-after --namespace $NAMESPACE --timeout=360s"
 if [ "$(grep -c -F -- '--timeout=360s' "$STUB_CALLS")" = 2 ]; then pass "both wait calls carry --timeout=360s"; else fail "both wait calls carry --timeout=360s" "the wait timeout count is not 2"; fi
 expect_no_call "no wait call keeps the old timeout" "--timeout=180s"
 
 reset_env
 reset_args
 run_valid
-expect_order "writes the before pod logs before removing it" "kubectl logs shared-before" "kubectl delete pod shared-before"
-expect_order "writes the before pod description before removing it" "kubectl describe pod shared-before" "kubectl delete pod shared-before"
-expect_order "writes the after pod logs before removing it" "kubectl logs shared-after" "kubectl delete pod shared-after"
-expect_order "writes the after pod description before removing it" "kubectl describe pod shared-after" "kubectl delete pod shared-after"
+expect_order "writes the before pod logs before removing it" "kubectl --context k3d-kore-local logs shared-before" "kubectl --context k3d-kore-local delete pod shared-before"
+expect_order "writes the before pod description before removing it" "kubectl --context k3d-kore-local describe pod shared-before" "kubectl --context k3d-kore-local delete pod shared-before"
+expect_order "writes the after pod logs before removing it" "kubectl --context k3d-kore-local logs shared-after" "kubectl --context k3d-kore-local delete pod shared-after"
+expect_order "writes the after pod description before removing it" "kubectl --context k3d-kore-local describe pod shared-after" "kubectl --context k3d-kore-local delete pod shared-after"
 if [ -d "$STUB_DIR/home/lanes/private/shared-pod-run-logs/$NAMESPACE" ]; then pass "creates the diagnostics folder when it is missing"; else fail "creates the diagnostics folder when it is missing" "the folder does not exist"; fi
 
 printf '%s passed, %s failed\n' "$PASSED" "$FAILED"

@@ -2,9 +2,9 @@
 set -u
 
 CONTEXT=k3d-kore-local
-RUN_COMMIT=237715f6ab133c46c9df7be24cb4806b09fe3bf2
+RUN_COMMIT=b5bd7a814df0075d2c83740e5c892f924efb5420
 BEFORE_TAG=kore-local/agent-runtime:before-449fcc43
-AFTER_TAG=kore-local/agent-runtime:after-237715f6
+AFTER_TAG=kore-local/agent-runtime:after-b5bd7a81
 CONTAINER_PORT=8080
 BEFORE_POD=shared-before
 AFTER_POD=shared-after
@@ -64,14 +64,14 @@ done
 [ -n "$ARG_SLOT_FILE" ] || refuse "arguments" "Missing argument --slot-file. Pass --slot-file <the file that holds the slot line>."
 [ -n "$ARG_SLOT_LINE" ] || refuse "arguments" "Missing argument --slot-line. Pass --slot-line <the exact line the slot file holds>."
 
-CURRENT_CONTEXT=$(kubectl config current-context) || refuse "check 1 kubectl context" "kubectl could not read the current context. Read the kubectl error above, then run again."
-[ "$CURRENT_CONTEXT" = "$CONTEXT" ] || refuse "check 1 kubectl context" "The current context is $CURRENT_CONTEXT, not $CONTEXT. Run kubectl config use-context $CONTEXT, then run again."
+CONTEXTS=$(kubectl --context "$CONTEXT" config get-contexts -o name) || refuse "check 1 kubectl context" "kubectl could not list the kubeconfig contexts. Read the kubectl error above, then run again."
+printf '%s\n' "$CONTEXTS" | grep -F -x -q -- "$CONTEXT" || refuse "check 1 kubectl context" "The kubeconfig has no context named $CONTEXT. Run kubectl config get-contexts to list the contexts, add $CONTEXT, then run again."
 printf 'PASS check 1 kubectl context is %s\n' "$CONTEXT"
 
 [ "$ARG_RUN_COMMIT" = "$RUN_COMMIT" ] || refuse "check 2 run commit" "--run-commit is $ARG_RUN_COMMIT, not $RUN_COMMIT. Pass --run-commit $RUN_COMMIT."
 printf 'PASS check 2 run commit is %s\n' "$RUN_COMMIT"
 
-NS_ANSWER=$(kubectl get namespace "$ARG_NAMESPACE" 2>&1 >/dev/null)
+NS_ANSWER=$(kubectl --context "$CONTEXT" get namespace "$ARG_NAMESPACE" 2>&1 >/dev/null)
 NS_RC=$?
 if [ "$NS_RC" -eq 0 ]; then
   refuse "check 3 namespace" "Namespace $ARG_NAMESPACE already exists. Pass a namespace that does not exist yet. This script never removes a namespace."
@@ -126,12 +126,12 @@ cleanup() {
 remove_pod() {
   LOG_DIR="$HOME/lanes/private/shared-pod-run-logs/$ARG_NAMESPACE"
   mkdir -p "$LOG_DIR"
-  kubectl logs "$1" --namespace "$ARG_NAMESPACE" > "$LOG_DIR/$1.logs" 2>&1
-  kubectl describe pod "$1" --namespace "$ARG_NAMESPACE" > "$LOG_DIR/$1.describe" 2>&1
-  if kubectl delete pod "$1" --namespace "$ARG_NAMESPACE" --ignore-not-found >/dev/null; then
+  kubectl --context "$CONTEXT" logs "$1" --namespace "$ARG_NAMESPACE" > "$LOG_DIR/$1.logs" 2>&1
+  kubectl --context "$CONTEXT" describe pod "$1" --namespace "$ARG_NAMESPACE" > "$LOG_DIR/$1.describe" 2>&1
+  if kubectl --context "$CONTEXT" delete pod "$1" --namespace "$ARG_NAMESPACE" --ignore-not-found >/dev/null; then
     printf 'REMOVED pod %s\n' "$1"
   else
-    printf 'REMOVE FAILED pod %s. Run kubectl delete pod %s --namespace %s by hand.\n' "$1" "$1" "$ARG_NAMESPACE"
+    printf 'REMOVE FAILED pod %s. Run kubectl --context %s delete pod %s --namespace %s by hand.\n' "$1" "$CONTEXT" "$1" "$ARG_NAMESPACE"
   fi
 }
 
@@ -148,8 +148,8 @@ remove_tag() {
 }
 
 read_back() {
-  REMAINING=$(kubectl get all --namespace "$ARG_NAMESPACE" -o name 2>/dev/null) || {
-    printf 'READ BACK FAILED in %s. Run kubectl get all --namespace %s by hand.\n' "$ARG_NAMESPACE" "$ARG_NAMESPACE"
+  REMAINING=$(kubectl --context "$CONTEXT" get all --namespace "$ARG_NAMESPACE" -o name 2>/dev/null) || {
+    printf 'READ BACK FAILED in %s. Run kubectl --context %s get all --namespace %s by hand.\n' "$ARG_NAMESPACE" "$CONTEXT" "$ARG_NAMESPACE"
     return
   }
   set -- $REMAINING
@@ -198,7 +198,7 @@ call_pod() {
 }
 
 check_restarts() {
-  RESTARTS=$(kubectl get pod "$1" --namespace "$ARG_NAMESPACE" -o 'jsonpath={.status.containerStatuses[0].restartCount}') || refuse "restart count" "kubectl get pod $1 failed. Read the kubectl error above, then run again."
+  RESTARTS=$(kubectl --context "$CONTEXT" get pod "$1" --namespace "$ARG_NAMESPACE" -o 'jsonpath={.status.containerStatuses[0].restartCount}') || refuse "restart count" "kubectl get pod $1 failed. Read the kubectl error above, then run again."
   [ "$RESTARTS" = 0 ] || refuse "restart count" "$1 restarted $RESTARTS time(s), not 0."
   printf 'restart count %s = %s\n' "$1" "$RESTARTS"
 }
@@ -217,7 +217,7 @@ check_image_id() {
   NODE_JSON=$(docker exec "$NODE" crictl inspecti -o json "$2") || refuse "image id on the node" "docker exec $NODE crictl inspecti -o json $2 failed. Read the docker error above, then run again."
   NODE_ID=$(printf '%s\n' "$NODE_JSON" | jq -er '.status.id') || refuse "image id on the node" "The crictl output for $2 on $NODE has no status.id. Run docker exec $NODE crictl inspecti -o json $2 to read it."
   NODE_DIGESTS=$(printf '%s\n' "$NODE_JSON" | jq -r '(.status.repoDigests // [])[]') || refuse "image id on the node" "The crictl output for $2 on $NODE does not parse. Run docker exec $NODE crictl inspecti -o json $2 to read it."
-  IMAGE_ID=$(kubectl get pod "$1" --namespace "$ARG_NAMESPACE" -o 'jsonpath={.status.containerStatuses[0].imageID}') || refuse "image id of the pod" "kubectl get pod $1 failed. Read the kubectl error above, then run again."
+  IMAGE_ID=$(kubectl --context "$CONTEXT" get pod "$1" --namespace "$ARG_NAMESPACE" -o 'jsonpath={.status.containerStatuses[0].imageID}') || refuse "image id of the pod" "kubectl get pod $1 failed. Read the kubectl error above, then run again."
   printf 'image id of %s: docker=%s node=%s pod=%s\n' "$1" "$3" "$NODE_ID" "$IMAGE_ID"
   [ "$NODE_ID" = "$3" ] || refuse "image id on the node" "The node holds $2 with status.id $NODE_ID, not the Docker id $3. Run docker exec $NODE crictl inspecti -o json $2 to read why."
   if [ "$IMAGE_ID" != "$NODE_ID" ] && ! printf '%s\n' "$NODE_DIGESTS" | grep -F -x -q -- "$IMAGE_ID"; then
@@ -226,7 +226,7 @@ check_image_id() {
 }
 
 check_logs() {
-  LOGS=$(kubectl logs "$1" --namespace "$ARG_NAMESPACE") || refuse "log error lines" "kubectl logs $1 failed. Read the kubectl error above, then run again."
+  LOGS=$(kubectl --context "$CONTEXT" logs "$1" --namespace "$ARG_NAMESPACE") || refuse "log error lines" "kubectl logs $1 failed. Read the kubectl error above, then run again."
   ERROR_LINES=$(printf '%s\n' "$LOGS" | grep -c -w ERROR)
   case "$ERROR_LINES" in
     0) ;;
@@ -244,23 +244,23 @@ trap 'exit 1' HUP INT TERM
 load_image "$ARG_BEFORE_DIGEST" "$BEFORE_TAG"
 load_image "$ARG_AFTER_DIGEST" "$AFTER_TAG"
 
-kubectl create namespace "$ARG_NAMESPACE" >/dev/null || refuse "namespace create" "kubectl create namespace $ARG_NAMESPACE failed. Read the kubectl error above, then run again."
+kubectl --context "$CONTEXT" create namespace "$ARG_NAMESPACE" >/dev/null || refuse "namespace create" "kubectl create namespace $ARG_NAMESPACE failed. Read the kubectl error above, then run again."
 NS_MADE=1
 
-pod_manifest "$BEFORE_POD" "$BEFORE_TAG" | kubectl create --namespace "$ARG_NAMESPACE" -f - >/dev/null || refuse "pod make" "kubectl create of pod $BEFORE_POD failed. Read the kubectl error above, then run again."
+pod_manifest "$BEFORE_POD" "$BEFORE_TAG" | kubectl --context "$CONTEXT" create --namespace "$ARG_NAMESPACE" -f - >/dev/null || refuse "pod make" "kubectl create of pod $BEFORE_POD failed. Read the kubectl error above, then run again."
 BEFORE_MADE=1
-pod_manifest "$AFTER_POD" "$AFTER_TAG" | kubectl create --namespace "$ARG_NAMESPACE" -f - >/dev/null || refuse "pod make" "kubectl create of pod $AFTER_POD failed. Read the kubectl error above, then run again."
+pod_manifest "$AFTER_POD" "$AFTER_TAG" | kubectl --context "$CONTEXT" create --namespace "$ARG_NAMESPACE" -f - >/dev/null || refuse "pod make" "kubectl create of pod $AFTER_POD failed. Read the kubectl error above, then run again."
 AFTER_MADE=1
 printf 'PASS pod make %s and %s in %s with the same settings\n' "$BEFORE_POD" "$AFTER_POD" "$ARG_NAMESPACE"
 
-kubectl wait --for=condition=Ready "pod/$BEFORE_POD" --namespace "$ARG_NAMESPACE" --timeout=360s >/dev/null || refuse "pod ready" "pod/$BEFORE_POD did not become Ready. Run kubectl describe pod $BEFORE_POD --namespace $ARG_NAMESPACE to read why."
+kubectl --context "$CONTEXT" wait --for=condition=Ready "pod/$BEFORE_POD" --namespace "$ARG_NAMESPACE" --timeout=360s >/dev/null || refuse "pod ready" "pod/$BEFORE_POD did not become Ready. Run kubectl describe pod $BEFORE_POD --namespace $ARG_NAMESPACE to read why."
 check_image_id "$BEFORE_POD" "$BEFORE_TAG" "$ARG_BEFORE_DIGEST"
-kubectl wait --for=condition=Ready "pod/$AFTER_POD" --namespace "$ARG_NAMESPACE" --timeout=360s >/dev/null || refuse "pod ready" "pod/$AFTER_POD did not become Ready. Run kubectl describe pod $AFTER_POD --namespace $ARG_NAMESPACE to read why."
+kubectl --context "$CONTEXT" wait --for=condition=Ready "pod/$AFTER_POD" --namespace "$ARG_NAMESPACE" --timeout=360s >/dev/null || refuse "pod ready" "pod/$AFTER_POD did not become Ready. Run kubectl describe pod $AFTER_POD --namespace $ARG_NAMESPACE to read why."
 check_image_id "$AFTER_POD" "$AFTER_TAG" "$ARG_AFTER_DIGEST"
 
-kubectl port-forward --namespace "$ARG_NAMESPACE" "pod/$BEFORE_POD" "$BEFORE_PORT:$CONTAINER_PORT" >/dev/null 2>&1 &
+kubectl --context "$CONTEXT" port-forward --namespace "$ARG_NAMESPACE" "pod/$BEFORE_POD" "$BEFORE_PORT:$CONTAINER_PORT" >/dev/null 2>&1 &
 PF_PIDS="$PF_PIDS $!"
-kubectl port-forward --namespace "$ARG_NAMESPACE" "pod/$AFTER_POD" "$AFTER_PORT:$CONTAINER_PORT" >/dev/null 2>&1 &
+kubectl --context "$CONTEXT" port-forward --namespace "$ARG_NAMESPACE" "pod/$AFTER_POD" "$AFTER_PORT:$CONTAINER_PORT" >/dev/null 2>&1 &
 PF_PIDS="$PF_PIDS $!"
 
 call_pod "$BEFORE_POD" "$BEFORE_PORT"
