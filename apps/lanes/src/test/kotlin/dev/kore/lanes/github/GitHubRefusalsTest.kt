@@ -18,6 +18,14 @@ class GitHubRefusalsTest {
     }
 
     @Test
+    fun `tells the caller to send a lower-case slug when GitHub refuses a bad-request`() {
+        val error = githubRefusalBody(GitHubResult.Refused("bad-request", "The product is not a slug."))
+
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.next).isEqualTo("Send the product as a lower-case slug such as lanes, then call this route again.")
+    }
+
+    @Test
     fun `asks to shorten the blocker list when GitHub refuses with too-many-blockers`() {
         val error = githubRefusalBody(GitHubResult.Refused("too-many-blockers", "m"))
 

@@ -34,12 +34,15 @@ class ClaimStoreOpenClaimCounter(
             issue.labels
                 .firstOrNull { it.startsWith(PRODUCT_LABEL_PREFIX) }
                 ?.removePrefix(PRODUCT_LABEL_PREFIX)
-                ?.takeIf { it.isNotBlank() }
+                ?.lowercase()
+                ?.takeIf { it.isNotBlank() && SLUG.matches(it) }
         return GitHubResult.Done(product)
     }
 
     private companion object {
         const val CLAIMS_FLAG = "lanes-claims"
         const val PRODUCT_LABEL_PREFIX = "product-"
+        // The slug pattern of GitHubAdapter.
+        val SLUG = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
     }
 }
