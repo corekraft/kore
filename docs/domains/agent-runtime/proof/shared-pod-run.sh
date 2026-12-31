@@ -98,6 +98,8 @@ pod_manifest() {
 "restartPolicy":"Never","automountServiceAccountToken":false,
 "securityContext":{"runAsNonRoot":true,"seccompProfile":{"type":"RuntimeDefault"}},
 "containers":[{"name":"service","image":"$2","imagePullPolicy":"Never","env":[{"name":"OTEL_SDK_DISABLED","value":"true"}],"ports":[{"containerPort":$CONTAINER_PORT}],
+"startupProbe":{"httpGet":{"path":"$HEALTH_PATH","port":$CONTAINER_PORT},"periodSeconds":5,"failureThreshold":60},
+"readinessProbe":{"httpGet":{"path":"$HEALTH_PATH","port":$CONTAINER_PORT},"periodSeconds":5},
 "securityContext":$SECURITY_CONTEXT,"resources":$RESOURCES,
 "volumeMounts":[{"name":"tmp","mountPath":"/tmp"}]}],
 "volumes":[{"name":"tmp","emptyDir":{}}]}}
@@ -122,6 +124,10 @@ cleanup() {
 }
 
 remove_pod() {
+  LOG_DIR="$HOME/lanes/private/shared-pod-run-logs/$ARG_NAMESPACE"
+  mkdir -p "$LOG_DIR"
+  kubectl logs "$1" --namespace "$ARG_NAMESPACE" > "$LOG_DIR/$1.logs" 2>&1
+  kubectl describe pod "$1" --namespace "$ARG_NAMESPACE" > "$LOG_DIR/$1.describe" 2>&1
   if kubectl delete pod "$1" --namespace "$ARG_NAMESPACE" --ignore-not-found >/dev/null; then
     printf 'REMOVED pod %s\n' "$1"
   else
@@ -247,9 +253,9 @@ pod_manifest "$AFTER_POD" "$AFTER_TAG" | kubectl create --namespace "$ARG_NAMESP
 AFTER_MADE=1
 printf 'PASS pod make %s and %s in %s with the same settings\n' "$BEFORE_POD" "$AFTER_POD" "$ARG_NAMESPACE"
 
-kubectl wait --for=condition=Ready "pod/$BEFORE_POD" --namespace "$ARG_NAMESPACE" --timeout=180s >/dev/null || refuse "pod ready" "pod/$BEFORE_POD did not become Ready. Run kubectl describe pod $BEFORE_POD --namespace $ARG_NAMESPACE to read why."
+kubectl wait --for=condition=Ready "pod/$BEFORE_POD" --namespace "$ARG_NAMESPACE" --timeout=360s >/dev/null || refuse "pod ready" "pod/$BEFORE_POD did not become Ready. Run kubectl describe pod $BEFORE_POD --namespace $ARG_NAMESPACE to read why."
 check_image_id "$BEFORE_POD" "$BEFORE_TAG" "$ARG_BEFORE_DIGEST"
-kubectl wait --for=condition=Ready "pod/$AFTER_POD" --namespace "$ARG_NAMESPACE" --timeout=180s >/dev/null || refuse "pod ready" "pod/$AFTER_POD did not become Ready. Run kubectl describe pod $AFTER_POD --namespace $ARG_NAMESPACE to read why."
+kubectl wait --for=condition=Ready "pod/$AFTER_POD" --namespace "$ARG_NAMESPACE" --timeout=360s >/dev/null || refuse "pod ready" "pod/$AFTER_POD did not become Ready. Run kubectl describe pod $AFTER_POD --namespace $ARG_NAMESPACE to read why."
 check_image_id "$AFTER_POD" "$AFTER_TAG" "$ARG_AFTER_DIGEST"
 
 kubectl port-forward --namespace "$ARG_NAMESPACE" "pod/$BEFORE_POD" "$BEFORE_PORT:$CONTAINER_PORT" >/dev/null 2>&1 &

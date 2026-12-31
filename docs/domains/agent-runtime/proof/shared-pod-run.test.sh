@@ -261,7 +261,7 @@ reset_args() {
 }
 
 run_script() {
-  OUT=$(PATH="$STUB_DIR:$PATH" sh "$SCRIPT" "$@" 2>&1)
+  OUT=$(HOME="$STUB_DIR/home" PATH="$STUB_DIR:$PATH" sh "$SCRIPT" "$@" 2>&1)
   RC=$?
 }
 
@@ -544,6 +544,34 @@ expect_call "removes the first pod after the second fails" "kubectl delete pod s
 expect_no_call "removes no pod it did not make" "kubectl delete pod shared-after"
 expect_no_call "removes no namespace after a failed pod make" "kubectl delete namespace"
 expect_out "reads back the namespace after a failed pod make" "remaining in $NAMESPACE: none"
+
+reset_env
+reset_args
+run_valid
+expect_rc "passes with the health probes" 0
+expect_call_pair "the before pod has a startup probe on the health path and container port" '"name":"shared-before"' '"startupProbe":{"httpGet":{"path":"/actuator/health/liveness","port":8080},"periodSeconds":5,"failureThreshold":60}'
+expect_call_pair "the before pod has a readiness probe on the health path and container port" '"name":"shared-before"' '"readinessProbe":{"httpGet":{"path":"/actuator/health/liveness","port":8080},"periodSeconds":5}'
+expect_call_pair "the after pod has a startup probe on the health path and container port" '"name":"shared-after"' '"startupProbe":{"httpGet":{"path":"/actuator/health/liveness","port":8080},"periodSeconds":5,"failureThreshold":60}'
+expect_call_pair "the after pod has a readiness probe on the health path and container port" '"name":"shared-after"' '"readinessProbe":{"httpGet":{"path":"/actuator/health/liveness","port":8080},"periodSeconds":5}'
+if [ "$(grep -c -F -- '"startupProbe"' "$STUB_CALLS")" = 2 ]; then pass "both pods carry a startup probe"; else fail "both pods carry a startup probe" "the startup probe count is not 2"; fi
+if [ "$(grep -c -F -- '"readinessProbe"' "$STUB_CALLS")" = 2 ]; then pass "both pods carry a readiness probe"; else fail "both pods carry a readiness probe" "the readiness probe count is not 2"; fi
+
+reset_env
+reset_args
+run_valid
+expect_call "the before pod wait allows 360 seconds" "kubectl wait --for=condition=Ready pod/shared-before --namespace $NAMESPACE --timeout=360s"
+expect_call "the after pod wait allows 360 seconds" "kubectl wait --for=condition=Ready pod/shared-after --namespace $NAMESPACE --timeout=360s"
+if [ "$(grep -c -F -- '--timeout=360s' "$STUB_CALLS")" = 2 ]; then pass "both wait calls carry --timeout=360s"; else fail "both wait calls carry --timeout=360s" "the wait timeout count is not 2"; fi
+expect_no_call "no wait call keeps the old timeout" "--timeout=180s"
+
+reset_env
+reset_args
+run_valid
+expect_order "writes the before pod logs before removing it" "kubectl logs shared-before" "kubectl delete pod shared-before"
+expect_order "writes the before pod description before removing it" "kubectl describe pod shared-before" "kubectl delete pod shared-before"
+expect_order "writes the after pod logs before removing it" "kubectl logs shared-after" "kubectl delete pod shared-after"
+expect_order "writes the after pod description before removing it" "kubectl describe pod shared-after" "kubectl delete pod shared-after"
+if [ -d "$STUB_DIR/home/lanes/private/shared-pod-run-logs/$NAMESPACE" ]; then pass "creates the diagnostics folder when it is missing"; else fail "creates the diagnostics folder when it is missing" "the folder does not exist"; fi
 
 printf '%s passed, %s failed\n' "$PASSED" "$FAILED"
 if [ "$FAILED" -ne 0 ]; then
