@@ -91,8 +91,7 @@ class EgressPolicy(
     }
 
     companion object {
-        fun listed(grantsOn: Boolean = true): EgressPolicy =
-            EgressPolicy(readHosts(), if (grantsOn) readGrants() else emptyMap())
+        fun listed(): EgressPolicy = EgressPolicy(readHosts(), readGrants())
 
         private fun readHosts(): List<String> {
             val list = checkNotNull(EgressPolicy::class.java.getResource("/$LIST")) {

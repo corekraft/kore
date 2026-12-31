@@ -32,7 +32,7 @@ Behind the flag `agent-runtime-grants`, which is off in each environment, for th
 2. The gateway dials only the fixed address of the grant entry, on the Service port of the entry. It does no name lookup at run time. Each loopback and link-local address stays refused. A test shows that the gateway refuses the same name at another private address.
 3. The gateway lists both the host and the `host:port` form in the cleartext virtual host, so a grant on a port other than 80 reaches its route.
 4. A network policy lets the gateway reach only the pods of the test receiver, by label, on the pod port of the grant entry. It refuses each other pod and port.
-5. The service reads the grant list and the host list once, at construction. It reads the grant list only when the flag `agent-runtime-grants` is on. A policy with another host or port starts nothing.
+5. The service reads the grant list and the host list once, at its start. Before each resume, each command and each terminal it reads the egress policy of the agent sandbox back and compares it with these lists. A policy with another host or port starts nothing.
 6. The flag is off in kore-local and kore-nonprod. It is not on in kore-prod. With the flag on, the render for kore-prod ends with an error. With the flag off, kore-prod renders as before.
 
 ## Consequences
