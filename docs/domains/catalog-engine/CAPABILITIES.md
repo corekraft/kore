@@ -136,39 +136,6 @@ capabilities:
       decided-by: [21],
       environments: {},
     },
-    {
-      id: partial-run-resume,
-      title: A rerun after a partial run converges what is left,
-      status: decided,
-      flag: none,
-      flag-reason: "Resume from a partial run names no flag",
-      products: [catalog-engine],
-      items: [],
-      decided-by: [],
-      environments: {},
-    },
-    {
-      id: staged-configuration,
-      title: The releases that start after the Argo CD delivery are reconciled in catalog order,
-      status: decided,
-      flag: none,
-      flag-reason: "Staged configuration names no flag",
-      products: [catalog-engine],
-      items: [],
-      decided-by: [],
-      environments: {},
-    },
-    {
-      id: platform-stop,
-      title: Stopping the platform also stops the registry forward,
-      status: decided,
-      flag: none,
-      flag-reason: "Platform stop names no flag",
-      products: [catalog-engine],
-      items: [],
-      decided-by: [],
-      environments: {},
-    },
   ]
 ---
 
@@ -180,14 +147,13 @@ from its evidence, never by hand
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
-None of the fifteen has a flag. Nine were decided before
+None of the twelve has a flag. Nine were decided before
 [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md)
 (2026-11-11) and name no feature flag. [Declarative probe patches through a Helm post-renderer](decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md) says outright that it is not
 flag-gated. Two more, [Resources-only releases do not wait on claims that bind later](decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md) and [Environments declare the CRD groups their provider owns](decisions/0088-provider-owned-crd-groups.md), are dated 2026-11-12, after
 [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md), and name no feature flag or safety pattern. No flag is declared for
 them, and the charter's open questions ask [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573)
-whether one should be. The last three have no deciding ADR and
-name no flag. None has a `shape:impl` item, so the status command
+whether one should be. None has a `shape:impl` item, so the status command
 counts none as `built` yet.
 
 ## catalog-install-order
@@ -350,43 +316,6 @@ before the rendered manifest is printed or written to disk.
 - **Items:** none filed.
 - **Environments:** none.
 
-## partial-run-resume
-
-A rerun after a partial run converges what is left.
-
-- **Decided by** no ADR. The rule is
-  [AGENTS.md](../../principles/safety/README.md)'s, Every operation is safe to
-  retry. The recovery decision behind a resume is
-  [Release-only `app up` and verified cleanup before resume](decisions/0063-lifecycle-resume-and-release-only-app-up.md),
-  which the charter links and does not claim; its code is Platform releases'.
-- **Flag:** none. See the reason in the front matter.
-- **Products:** the catalog engine.
-- **Items:** none filed.
-- **Environments:** none.
-
-## staged-configuration
-
-`reconcileConfiguration` reconciles the releases that start after the Argo CD
-delivery.
-
-- **Decided by** no accepted ADR. Its header cites
-  [Run a Keycloak for the platform organization's operators](../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
-  which decides a different thing.
-- **Flag:** none. See the reason in the front matter.
-- **Products:** the catalog engine.
-- **Items:** none filed.
-- **Environments:** none.
-
-## platform-stop
-
-`platformStop` in `platform/lifecycle*` stops the registry forward.
-
-- **Decided by** no accepted ADR.
-- **Flag:** none. See the reason in the front matter.
-- **Products:** the catalog engine.
-- **Items:** none filed.
-- **Environments:** none.
-
 ## Capability requests
 
 The two capability requests Platform releases has filed against this domain
@@ -394,5 +323,4 @@ The two capability requests Platform releases has filed against this domain
 
 ## Open questions
 
-Whether any of the fifteen needs a flag, and whether the three with no deciding
-ADR need one, are for [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573).
+Whether any of the twelve needs a flag is for [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573).
