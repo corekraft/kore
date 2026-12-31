@@ -122,7 +122,8 @@ private fun titleNoticeOf(source: SourceRequest): String? =
     if (isNameableByTitle(source.title)) {
         null
     } else {
-        "The title of ${ownerOf(source)} is not shown. The subject holds `#${source.key}: title not shown` in its place."
+        "The title of ${ownerOf(source)} is not shown. The subject holds `#${source.key}: title not shown` in its place. " +
+            "Remove the secret-like text from the title, or give a title of 1 to $MAX_TITLE_CHARACTERS characters without it, then push again."
     }
 
 private fun nameOf(source: SourceRequest): String {

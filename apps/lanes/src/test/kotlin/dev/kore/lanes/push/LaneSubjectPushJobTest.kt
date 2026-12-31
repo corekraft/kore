@@ -203,7 +203,8 @@ class LaneSubjectPushJobTest {
 
         assertThat(lines)
             .containsExactly(
-                "The title of the request at $validLink (key `7`) is not shown. The subject holds `#7: title not shown` in its place.",
+                "The title of the request at $validLink (key `7`) is not shown. The subject holds `#7: title not shown` in its place. " +
+                    "Remove the secret-like text from the title, or give a title of 1 to $MAX_TITLE_CHARACTERS characters without it, then push again.",
             )
     }
 
