@@ -36,6 +36,7 @@ class WorkerIdentityLauncher(
         newId = { "wid-${UUID.randomUUID()}" },
         generation = 1L,
         log = ::println,
+        sandboxReadingClients = setOf(LAUNCHER_CLIENT),
     )
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", port), 0)
 
@@ -82,9 +83,21 @@ class WorkerIdentityLauncher(
     }
 
     private fun bySandbox(exchange: HttpExchange, sandboxId: String) {
-        val view = service.readBySandbox(sandboxId)
+        val view = service.readBySandbox(WorkerReader(LAUNCHER_CLIENT), sandboxId)
         if (view == null) problem(exchange, 404, "No worker identity has sandbox id `$sandboxId`.", ISSUE_FIX)
-        else answer(exchange, 200, mapper.writeValueAsString(viewJson(view)))
+        else answer(exchange, 200, mapper.writeValueAsString(lookupJson(view)))
+    }
+
+    private fun lookupJson(view: WorkerIdentityView): Map<String, Any?> {
+        val request = view.identity.request
+        return mapOf(
+            "workerIdentityId" to view.identity.workerIdentityId,
+            "sandboxId" to request.sandboxId,
+            "suborg" to request.suborg,
+            "state" to view.state.name.lowercase(),
+            "expiresAt" to request.expiresAt.toString(),
+            "secrets" to request.secrets.sorted(),
+        )
     }
 
     private fun read(exchange: HttpExchange, workerIdentityId: String) {
@@ -160,6 +173,7 @@ class WorkerIdentityLauncher(
         RefusalCode.KEY_SET_UNREACHABLE -> "Send the call again."
         RefusalCode.APPROVALS_OUT_OF_DATE -> "Send the call again."
         RefusalCode.CALLER_NOT_LISTED -> "Send the call from the launcher client, which is the only client that may issue or revoke here."
+        RefusalCode.READER_NOT_LISTED -> "Send the lookup from the launcher client, which is the only client that may read by sandbox id here."
         RefusalCode.BODY_NOT_THE_CALLER -> "Send `requestedBy` as `$LAUNCHER_CLIENT`, and the suborg that the launcher started with."
         RefusalCode.INVALID_SANDBOX_ID -> "Send a sandbox id that is not blank and has no control character."
         RefusalCode.INVALID_EXPIRY -> "Send an expiresAt after now and at most 24 hours ahead."

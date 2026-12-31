@@ -740,6 +740,68 @@
             }
           }
         }
+      },
+      "get": {
+        "operationId": "readWorkerIdentityBySandbox",
+        "parameters": [
+          {
+            "name": "sandboxId",
+            "in": "query",
+            "required": true,
+            "description": "The sandbox id of the worker. It is not blank and has no control character.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The worker identity of the sandbox, with its state: active, revoked or expired. A revoked or expired identity answers 200 with that state.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkerIdentityLookup" }
+              }
+            }
+          },
+          "400": {
+            "description": "The sandboxId is blank or has a control character. The code is INVALID_SANDBOX_ID.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "401": {
+            "description": "The call has no token, the token is not valid for Grants, or the token has no azp claim. Send a token of the realm platform for the audience grants.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "403": {
+            "description": "The client is not on the list grants.worker-identity.sandbox-reading-clients. The code is READER_NOT_LISTED. The answer is the same for a known and an unknown sandbox id, and a refused call changes nothing.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "404": {
+            "description": "No worker identity has this sandbox id. The answer does not repeat the sandbox id.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "503": {
+            "description": "Grants could not read the key set of the realm, or this process of Grants has older approvals than the process that issued the identity. The code is KEY_SET_UNREACHABLE or APPROVALS_OUT_OF_DATE. Send the call again.",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/worker-identities/{workerIdentityId}": {
@@ -955,6 +1017,33 @@
             "enum": ["approve", "review", "refuse"]
           },
           "version": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "WorkerIdentityLookup": {
+        "type": "object",
+        "required": ["workerIdentityId", "sandboxId", "suborg", "state", "expiresAt", "secrets"],
+        "properties": {
+          "workerIdentityId": { "type": "string" },
+          "sandboxId": { "type": "string" },
+          "suborg": { "$ref": "#/components/schemas/WorkerIdentityText" },
+          "state": {
+            "type": "string",
+            "enum": ["active", "revoked", "expired"]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The time that the worker identity ends."
+          },
+          "secrets": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+            },
+            "description": "The names of the secrets that the identity holds, in each state. A name is never a value."
+          }
         }
       },
       "WorkerIdentityText": {

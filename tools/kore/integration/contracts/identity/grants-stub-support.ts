@@ -189,6 +189,7 @@ export function createGrantsStub(options: GrantsStubOptions) {
     readApprovalPolicy: async ({ provider, service }: { provider: string; service: string }) => ok(200, state.policies.get(policyKey(provider, service)) ?? unsetPolicy),
     issueWorkerIdentity: async (): Promise<never> => notBuilt("issueWorkerIdentity"),
     readWorkerIdentity: async (): Promise<never> => notBuilt("readWorkerIdentity"),
+    readWorkerIdentityBySandbox: async (): Promise<never> => notBuilt("readWorkerIdentityBySandbox"),
     revokeWorkerIdentity: async (): Promise<never> => notBuilt("revokeWorkerIdentity"),
   };
 }

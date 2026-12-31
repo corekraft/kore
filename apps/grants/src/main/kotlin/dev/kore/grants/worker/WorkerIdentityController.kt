@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.core.JacksonException
 import java.net.URI
@@ -76,9 +77,47 @@ data class WorkerIdentityJson(
     }
 }
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class WorkerIdentityLookupJson(
+    val workerIdentityId: String,
+    val sandboxId: String,
+    val suborg: String,
+    val state: String,
+    val expiresAt: Instant,
+    val secrets: List<String>,
+) {
+    companion object {
+        fun of(view: WorkerIdentityView): WorkerIdentityLookupJson {
+            val request = view.identity.request
+            return WorkerIdentityLookupJson(
+                workerIdentityId = view.identity.workerIdentityId,
+                sandboxId = request.sandboxId,
+                suborg = request.suborg,
+                state = view.state.name.lowercase(),
+                expiresAt = request.expiresAt,
+                secrets = request.secrets.sorted(),
+            )
+        }
+    }
+}
+
 @RestController
 @ConditionalOnProperty(name = ["grants.worker-identity.enabled"], havingValue = "true")
 class WorkerIdentityController(private val service: WorkerIdentityService, private val callers: WorkerCallers) {
+    @GetMapping("/api/v1/worker-identities")
+    fun readBySandbox(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestParam(name = "sandboxId", required = false) sandboxId: String?,
+    ): ResponseEntity<*> {
+        val view = service.readBySandbox(callers.resolveReader(authorization), sandboxId.orEmpty())
+            ?: return problem(
+                HttpStatus.NOT_FOUND,
+                "No worker identity has this sandbox id.",
+                "Send the sandboxId that the call to issue the worker identity sent.",
+            )
+        return ResponseEntity.ok(WorkerIdentityLookupJson.of(view))
+    }
+
     @PostMapping("/api/v1/worker-identities")
     fun issue(
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
@@ -214,10 +253,11 @@ class WorkerIdentityController(private val service: WorkerIdentityService, priva
 
     private fun fixFor(code: RefusalCode): String =
         when (code) {
-            RefusalCode.NO_VALID_TOKEN -> "Send the header `Authorization: Bearer <token>`, with a token of the realm platform for the audience `grants` whose client carries the claims `azp` and `kore_suborg`."
+            RefusalCode.NO_VALID_TOKEN -> "Send the header `Authorization: Bearer <token>`, with a token of the realm platform for the audience `grants`. Each call needs the claim `azp`. Only issue, revoke and read by id also need the claim `kore_suborg`."
             RefusalCode.KEY_SET_UNREACHABLE -> "Send the call again. If it fails again, ask the owner of Grants to check that Grants reaches `grants.caller-tokens.jwk-set-uri`."
             RefusalCode.APPROVALS_OUT_OF_DATE -> "Send the call again. If it fails again, ask the owner of Grants to finish the rollout of the new version."
             RefusalCode.CALLER_NOT_LISTED -> "Send the call from a client on the list `grants.worker-identity.issuing-clients`, or ask the owner of Grants to add the client to that list."
+            RefusalCode.READER_NOT_LISTED -> "Send the call from a client on the list `grants.worker-identity.sandbox-reading-clients`, or ask the owner of Grants to add the client to that list."
             RefusalCode.BODY_NOT_THE_CALLER -> "Send `requestedBy` as the `azp` of your token and `suborg` as its `kore_suborg` claim."
             RefusalCode.INVALID_SANDBOX_ID -> "Send a sandbox id that is not blank and has no control character."
             RefusalCode.INVALID_EXPIRY -> "Send an expiresAt after now and at most 24 hours after now."

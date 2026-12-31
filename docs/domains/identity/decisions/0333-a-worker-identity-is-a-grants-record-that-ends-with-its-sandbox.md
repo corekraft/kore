@@ -30,7 +30,7 @@ This record makes three changes to the records above for workers, and each has a
 
 ## Consequences
 
-- The Grants service adds three operations: issue, read and revoke a worker identity. No operation of today changes.
+- The Grants service adds four operations: issue, read and revoke a worker identity, and read a worker identity by sandbox ID, which is `GET /api/v1/worker-identities?sandboxId=<sandboxId>`. No operation of today changes.
 - A refusal of a grant name carries the code `GRANT_NOT_APPROVED` and names the grant. The Problem schema gets the optional field `code`.
 - The Grants service refuses an end time more than 24 hours after the request with 400. A lost revoke ends the identity at its end time.
 - No code reads the new operations yet. No flag turns them on.
@@ -51,3 +51,34 @@ This refinement records how the Grants routes decide who calls them. The Decisio
 - A newer process stores the revoke of an identity. Each process takes a number from a database sequence when it starts. Each identity keeps the number of the process that issued it. A process with a higher number than the issuer stores the revoke when the identity has a name that the process does not approve. Reason: the newer process holds the newer approvals.
 - An older process stores nothing. It answers 503 with the code APPROVALS_OUT_OF_DATE. The caller can send the call again. Reason: the older process cannot tell whether the name still holds, so it must not end the identity.
 - The limit: a process that starts during a rollout with the old approvals counts as newer. It can revoke a new identity, and the worker then needs a new sandbox. Reason: a process cannot tell at start which approvals are current.
+
+## Refinement of the sandbox lookup, 2026-12-27
+
+This refinement adds the read that the credential provider uses to find a worker identity by its sandbox ID. The Decision stands. The read is `GET /api/v1/worker-identities?sandboxId=<sandboxId>`. The ticket is [Grants reads a worker identity by sandbox ID for the credential provider](https://github.com/corekraft/kore/issues/8732).
+
+- A setting `grants.worker-identity.sandbox-reading-clients` lists the clients that may read by sandbox ID. The list is empty by default, so no client reads until a person adds it. Reason: a reader sees the identity of each suborg.
+- The claim `azp` of a token of the realm platform for the audience `grants` names the reader. Grants checks the token's signature, issuer and expiry. The reader needs no claim `kore_suborg`. Reason: the credential provider acts for many suborgs, so one suborg cannot be its claim.
+- A reader reads across suborgs. This narrows the rule of the 2026-12-27 refinement above that a caller reads only in its own suborg, for this read only. Reason: the credential provider must find the identity of the sandbox that calls it, in whichever suborg that sandbox runs.
+- Grants refuses to start when one client is on the reading list and on `grants.worker-identity.issuing-clients`. Reason: a client that can read and also issue or revoke mixes two duties.
+- The answer 200 has six fields: `workerIdentityId`, `sandboxId`, `suborg`, `state`, `expiresAt` and `secrets`. The field `secrets` lists the names that the identity holds, in each state. It never holds a value.
+- A revoked or expired identity answers 200 with its state. A withdrawn approval stores the revoke, as the other reads do.
+- The checks run in this order: the token, the reading list, the input, then the store.
+- 401 for no valid token and for a token with no `azp`.
+- 403 with the code `READER_NOT_LISTED` for a client that is not on the reading list. The fix names the list. The body is the same for a known and an unknown sandbox ID, and the store does not change.
+- 400 with the code `INVALID_SANDBOX_ID` for a blank sandbox ID or one with a control character.
+- 404 for an unknown sandbox ID. The body does not repeat the sandbox ID.
+- The retryable 503 answers `KEY_SET_UNREACHABLE` and `APPROVALS_OUT_OF_DATE` also apply to this read.
+- Each read writes `azp`, `sandboxId`, `workerIdentityId` and `suborg`. Each refusal writes `azp` and the code. A bad sandbox ID is never written as it arrived.
+
+The limits of this read:
+
+- A stolen reader token reads each identity with a known or guessed sandbox ID until the token expires. It gives names, never values.
+- Grants cannot tell that a read is a real fetch by the credential provider.
+- The key is the sandbox ID alone.
+- No list route exists. A reader cannot list the identities of a suborg.
+- This ticket makes no client and no audience mapper in the realm.
+- This ticket does not build how the credential provider gets and renews its token.
+
+## Built 2026-12-30
+
+The read by sandbox ID is in the Grants contract and the production routes, after the bullet "Not built" in the Consequences above. The Decision stands. The rules are in the refinement of the sandbox lookup, 2026-12-27, above.
