@@ -28,6 +28,7 @@ owns:
     "tools/kore/src/security/local-ca-trust*",
     "tools/kore/src/security/cloudflare-token*",
     "tools/kore/src/config/acme-*",
+    "tools/kore/src/config/cloudflare-stack-wildcards.spec.ts",
     "tools/kore/src/config/dns-helm-args*",
     "tools/kore/src/config/external-dns*",
     "tools/kore/src/config/foreign-certificates*",
