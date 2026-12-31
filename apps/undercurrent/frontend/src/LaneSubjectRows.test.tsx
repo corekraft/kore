@@ -184,31 +184,31 @@ test('a snapshot with no laneSubjects list renders the same screen as one with a
   expect(empty.container.innerHTML).toBe(absentMarkup);
 });
 
-test('the screen states the number of lane subjects left out, in the words the lanes use', () => {
+test('the screen states the number of lane subjects not shown', () => {
   const { getByText } = render(<LaneSubjectRows subjects={[subject()]} now={NOW} leftOut={3} />);
 
-  expect(getByText('Lane subjects left out to stay under the size limit: 3').className).toBe('lane-missing');
+  expect(getByText('Lane subjects not shown: 3').className).toBe('lane-missing');
 });
 
-test('a block with every lane subject left out states the number, and does not say nothing is shown', () => {
+test('a block with every lane subject not shown states the number, and does not say nothing is shown', () => {
   const { getByText, container } = render(<LaneSubjectRows subjects={[]} now={NOW} leftOut={2} />);
 
-  expect(getByText('Lane subjects left out to stay under the size limit: 2')).toBeTruthy();
+  expect(getByText('Lane subjects not shown: 2')).toBeTruthy();
   expect(container.querySelector('li.lane-row')).toBeNull();
 });
 
-test('a block with no lane subject left out says nothing about it', () => {
+test('a block with no lane subject not shown says nothing about it', () => {
   const { queryByText } = show([subject()]);
 
-  expect(queryByText(/left out/)).toBeNull();
+  expect(queryByText(/not shown/)).toBeNull();
 });
 
-test('the card list shows the number of lane subjects left out that the snapshot states', () => {
+test('the card list shows the number of lane subjects not shown that the snapshot states', () => {
   const { getByText } = render(
     <CardList snapshot={{ ...ALL_WELL, laneSubjects: [subject()], laneSubjectsLeftOut: 4 }} source="live" now={NOW} />,
   );
 
-  expect(getByText('Lane subjects left out to stay under the size limit: 4')).toBeTruthy();
+  expect(getByText('Lane subjects not shown: 4')).toBeTruthy();
 });
 
 test('the card list shows a lane subject row above the cards when the snapshot carries the list', () => {

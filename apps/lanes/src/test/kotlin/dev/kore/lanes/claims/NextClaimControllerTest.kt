@@ -7,6 +7,7 @@ import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueState
 import dev.kore.lanes.github.IssueView
+import dev.kore.lanes.github.OpenLeaf
 import dev.kore.lanes.github.PullRequestView
 import dev.kore.lanes.queues.FakeQueueOrder
 import dev.kore.lanes.queues.InMemoryQueueStore
@@ -1274,7 +1275,7 @@ class NextClaimControllerTest {
     private fun slugCheckedPort(): GitHubPort {
         val slug = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
         return object : GitHubPort by port {
-            override fun openLeaves(productSlug: String): GitHubResult<List<Int>> =
+            override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> =
                 if (slug.matches(productSlug)) {
                     port.openLeaves(productSlug)
                 } else {
