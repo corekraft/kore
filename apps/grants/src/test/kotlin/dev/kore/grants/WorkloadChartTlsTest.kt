@@ -65,8 +65,44 @@ class WorkloadChartTlsTest {
     fun `the TLS paths stay under the read-only tls mount of the grants-tls Secret`() {
         val paths = listOf(chartValue(CERTIFICATE_VARIABLE), chartValue(KEY_VARIABLE)).map { it.removePrefix("file:") }
         assertTrue(paths.all { it.startsWith("$MOUNT_PATH/") }, "A TLS path is outside $MOUNT_PATH: $paths")
-        assertTrue(template.contains("{name: tls, mountPath: $MOUNT_PATH, readOnly: true}"))
-        assertTrue(template.contains("{name: tls, secret: {secretName: grants-tls}}"))
+        val mount = listEntry("volumeMounts", "tls")
+        assertEquals("tls", entryField(mount, "name"))
+        assertEquals(MOUNT_PATH, entryField(mount, "mountPath"))
+        assertEquals("true", entryField(mount, "readOnly"))
+        val volume = listEntry("volumes", "tls")
+        assertEquals("tls", entryField(volume, "name"))
+        assertEquals("grants-tls", secretName(entryField(volume, "secret")))
+    }
+
+    private fun listEntry(listName: String, itemName: String): String {
+        val key = Regex("""(?m)^(\s*)${Regex.escape(listName)}:\s*(.*)$""").find(template)
+        val found = checkNotNull(key) { "The chart has no $listName list" }
+        val indent = found.groupValues[1].length
+        val inline = found.groupValues[2]
+        val after = template.substring(found.range.last + 1).removePrefix("\r").removePrefix("\n")
+        val body = if (inline.startsWith("[")) {
+            inline
+        } else {
+            after.lineSequence().takeWhile { line ->
+                line.isBlank() || line.takeWhile { it == ' ' }.length > indent
+            }.joinToString("\n")
+        }
+        val entries = if (body.trimStart().startsWith("[")) {
+            Regex("""\{[^{}]*(?:\{[^{}]*}[^{}]*)*}""").findAll(body).map { it.value.removeSurrounding("{", "}") }.toList()
+        } else {
+            body.split(Regex("""(?m)^\s*-\s+""")).filter { it.isNotBlank() }
+        }
+        return entries.first { Regex("""\bname:\s*${Regex.escape(itemName)}\b""").containsMatchIn(it) }
+    }
+
+    private fun entryField(entry: String, field: String): String {
+        val match = Regex("""\b${Regex.escape(field)}:\s*(\{[^}]*}|[^,}\n]+)""").find(entry)
+        return checkNotNull(match) { "The volume entry has no $field: $entry" }.groupValues[1].trim()
+    }
+
+    private fun secretName(secret: String): String {
+        val match = Regex("""\bsecretName:\s*([^,}\s]+)""").find(secret)
+        return checkNotNull(match) { "The volume secret has no secretName: $secret" }.groupValues[1]
     }
 
     private fun chartValue(name: String): String {
