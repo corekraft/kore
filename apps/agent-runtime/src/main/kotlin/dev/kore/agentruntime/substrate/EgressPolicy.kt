@@ -45,7 +45,7 @@ class EgressPolicy(
         grants.values.forEach { grant ->
             require(GRANT_HOST.matches(grant.host)) {
                 "$GRANTS holds \"${grant.host}\" in grant ${grant.name}. Write the full Service name of the receiver " +
-                    "on the host line, such as made-up-payments.kore-credential-provider.svc: no cluster.local, " +
+                    "on the host line, such as recording-api.kore-credential-provider.svc: no cluster.local, " +
                     "no dot at the end and no port."
             }
             require(grant.port in 1..65535) {

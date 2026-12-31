@@ -1,6 +1,6 @@
 grants:
-  made-up-payments:
-    host: made-up-payments.kore-credential-provider.svc
+  recording-api:
+    host: recording-api.kore-credential-provider.svc
     port: 80
     podPort: 8080
     address: 10.96.0.60

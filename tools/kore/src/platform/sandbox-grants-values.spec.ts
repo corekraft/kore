@@ -4,8 +4,8 @@ import { sandboxGrantsHelmArgs } from "./sandbox-grants-values.js";
 
 const substrate = "kore-agent-substrate";
 const grant = {
-  name: "made-up-payments",
-  host: "made-up-payments.kore-credential-provider.svc",
+  name: "recording-api",
+  host: "recording-api.kore-credential-provider.svc",
   port: 80,
   podPort: 8080,
   address: "10.96.0.60",
@@ -25,7 +25,7 @@ test("passes the host, Service port, pod port and fixed address of each grant to
     ),
   ).toEqual([
     "--set-json",
-    'egress.grants=[{"host":"made-up-payments.kore-credential-provider.svc","port":80,"podPort":8080,"address":"10.96.0.60"}]',
+    'egress.grants=[{"host":"recording-api.kore-credential-provider.svc","port":80,"podPort":8080,"address":"10.96.0.60"}]',
   ]);
 });
 
@@ -55,7 +55,7 @@ test("refuses a grant in prod, and says how to turn it off", () => {
       substrate,
     ),
   ).toThrow(
-    "The grant made-up-payments cannot render in prod. Turn agent-runtime-grants off in prod, or take the grant out of sandbox-grants.yaml.",
+    "The grant recording-api cannot render in prod. Turn agent-runtime-grants off in prod, or take the grant out of sandbox-grants.yaml.",
   );
 });
 
