@@ -39,6 +39,21 @@ class LanesMcpServerTest {
     }
 
     @Test
+    fun `tells the caller to ask lanes-lead about lanes-mcp when the flag is off`() {
+        val server = serverWithFlags(mapOf("lanes-mcp" to false))
+
+        assertThatThrownBy {
+            server.callTool("read_weights", emptyMap(), McpSession("tok-7f3a"))
+        }
+            .isInstanceOf(LanesMcpException::class.java)
+            .hasMessage(
+                "No tool named `read_weights` is registered, because the flag `lanes-mcp` is off. " +
+                    "Ask lanes-lead about `lanes-mcp`; the flag stays off until its criteria in " +
+                    "apps/lanes/flags.yaml hold.",
+            )
+    }
+
+    @Test
     fun `lists read_weights and read_queue when lanes-mcp is true`() {
         val server = serverWithFlags(mapOf("lanes-mcp" to true))
 

@@ -25,7 +25,8 @@ class LanesMcpServer internal constructor(
         } else {
             LanesMcpException(
                 "No tool named `$name` is registered, because the flag `$FLAG` is off. " +
-                    "Turn the flag `$FLAG` on to register the tools.",
+                    "Ask lanes-lead about `$FLAG`; the flag stays off until its criteria in " +
+                    "apps/lanes/flags.yaml hold.",
             )
         }
 
