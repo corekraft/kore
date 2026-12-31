@@ -1431,10 +1431,24 @@
             "infra/environments/common/values/openbao-memory-seal.yaml": "openbao",
             "infra/environments/common/values/openbao-auth-delegator.yaml": "openbao",
             "infra/environments/nonprod/values/openbao-server-config.yaml": "openbao",
-            "infra/environments/nonprod/values/openbao-restore-login.yaml": "openbao-restore-login"
+            "infra/environments/nonprod/values/openbao-restore-login.yaml": "openbao-restore-login",
+            "infra/environments/vps/values/openbao-listener-tls.yaml": "openbao-listener-tls"
           },
         "layersFilteredByValuesFlags": true,
         "readiness": ["statefulset/openbao"]
+      },
+      {
+        "name": "kore-openbao-listener-certificate",
+        "phase": "configuration",
+        "namespace": "openbao",
+        "kind": "local-chart",
+        "chart": "infra/charts/openbao-listener-certificate",
+        "version": "local",
+        "featureFlag": "openbao-listener-tls",
+        "ownsCRDs": [],
+        "dependencies": ["cert-manager", "kore-local-tls"],
+        "timeout": "5m",
+        "readiness": ["certificate/openbao-listener-tls"]
       },
       {
         "name": "sealed-secrets",

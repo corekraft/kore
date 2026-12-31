@@ -284,6 +284,41 @@ class ConsentCountTest {
     }
 
     @Test
+    fun `allows the ticket up to the highest and refuses the next ticket with CountExceeded`() {
+        val store = ConsentCountMemoryStore()
+        val config = mapOf(
+            "15" to ConsentConfig(
+                consentNumber = "15",
+                clientIds = listOf("client-a"),
+                highest = 1,
+                endTime = Instant.parse("2026-12-28T00:00:00Z"),
+                startTime = Instant.parse("2026-12-27T00:00:00Z")
+            )
+        )
+        val count = ConsentCount(store, config)
+
+        val time = Instant.parse("2026-12-27T12:00:00Z")
+
+        val first = count.checkAllowed(
+            consentNumber = "15",
+            clientId = "client-a",
+            requestId = "req-1",
+            ticketNumber = 123,
+            time = time
+        )
+        assertThat(first).isInstanceOf(ConsentCheckResult.Allowed::class.java)
+
+        val second = count.checkAllowed(
+            consentNumber = "15",
+            clientId = "client-a",
+            requestId = "req-2",
+            ticketNumber = 124,
+            time = time
+        )
+        assertThat(second).isInstanceOf(ConsentCheckResult.CountExceeded::class.java)
+    }
+
+    @Test
     fun `same request with different ticket returns RequestIdReused`() {
         val store = ConsentCountMemoryStore()
         val config = mapOf(
