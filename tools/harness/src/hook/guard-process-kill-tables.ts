@@ -35,6 +35,13 @@ export const PROCESS_ID = /^(?:-?\d+|%.*|\$[!$])$/;
 export const EVERY_PROCESS = /^-0*1$/;
 export const FUSER_KILLS = /^(?:-[a-z46]*k[a-z46]*|--kill)$/;
 export const SENDS_NOTHING = /^-[0lL]$/;
+export const PARENT_READ =
+  /\bps\b[^\n;|&]*\bppid\b|\$\{?PPID\}?|\bPPid\b|\bpgrep\b[^\n;|&]*\s(?:-P|--parent)\b/;
+export const SESSION_UNIT =
+  /^(?:user@[\d.]*\.service|user-\d+\.slice|user\.slice|session-[\w.-]+\.scope|init\.scope|-\.slice|systemd-logind\.service)$/;
+export const LOGIN_KILLS = /^(?:terminate-.+|kill-user)$/;
+export const WAY =
+  "Instead, run `hc kill <own terminal>` to stop one of your own terminals, or run `kill <pid>` with a pid that you started, after you read its command line with `ps -p <pid> -o args=`. If you do not know the pid, ask your lead.";
 
 export const ADVICE =
   "Instead, stop your own background command by its task id, or run `kill <pid>` with the pid that you started";

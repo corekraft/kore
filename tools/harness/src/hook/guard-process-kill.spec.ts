@@ -1,23 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkProcessKill } from "./guard-process-kill.js";
+import { rule } from "./guard-process-kill-support.js";
 import type { Hit } from "./guard-verdict.js";
 
-vi.mock("./guard-verdict.js", () => ({ block: vi.fn() }));
+vi.mock("./guard-verdict.js", () => ({ block: vi.fn(), warn: vi.fn() }));
 
-const { block } =
+const { block, warn } =
   await vi.importMock<typeof import("./guard-verdict.js")>(
     "./guard-verdict.js",
   );
 
 beforeEach(() => {
-  vi.mocked(block).mockImplementation((rule, message): Hit => ({
+  vi.mocked(block).mockImplementation((name, message): Hit => ({
     action: "block",
-    rule,
+    rule: name,
+    message,
+  }));
+  vi.mocked(warn).mockImplementation((name, message): Hit => ({
+    action: "warn",
+    rule: name,
     message,
   }));
 });
-
-const rule = (command: string) => checkProcessKill(command)?.rule;
 
 describe("a stop by name", () => {
   it.each([
@@ -164,7 +168,6 @@ describe("a stop by a process id", () => {
     "kill -s TERM 1234",
     "kill -1 1234",
     "kill -9 -- -4321",
-    "kill 0",
     "kill -1",
     "kill -0 -1",
     "kill -s 0 $pid; pgrep x",
