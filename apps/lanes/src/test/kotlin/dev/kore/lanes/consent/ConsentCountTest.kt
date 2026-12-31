@@ -284,7 +284,7 @@ class ConsentCountTest {
     }
 
     @Test
-    fun `a failed start counts a ticket in the consent count`() {
+    fun `allows the ticket up to the highest and refuses the next ticket with CountExceeded`() {
         val store = ConsentCountMemoryStore()
         val config = mapOf(
             "15" to ConsentConfig(

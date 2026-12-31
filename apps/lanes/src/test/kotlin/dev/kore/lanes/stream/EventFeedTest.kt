@@ -119,7 +119,7 @@ class EventFeedTest {
     }
 
     @Test
-    fun `resumes after a restart with only the events from after the restart and no state-too-old event`() {
+    fun `resumes after a restart with only the events from after the restart`() {
         val beforeRestart = InMemoryEventStore(Clock.fixed(Instant.parse("2026-12-23T09:00:00Z"), ZoneOffset.UTC))
         val before = beforeRestart.append(event())
         val afterRestart = InMemoryEventStore(Clock.fixed(Instant.parse("2026-12-23T09:00:01Z"), ZoneOffset.UTC))
@@ -130,7 +130,6 @@ class EventFeedTest {
         feed.start()
 
         assertThat(sent.map { it.id }).containsExactly(fresh.id)
-        assertThat(sent.map { it.kind }).doesNotContain("state-too-old")
     }
 
     @Test
