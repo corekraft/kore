@@ -81,6 +81,8 @@ const runtimeNames = [
   "readReleaseFiles",
   "readRunVersion",
   "routeHostErrors",
+  "sandboxEgressHelmArgs",
+  "sandboxGrantsHelmArgs",
   "shadowDigestPullRequest",
   "throwawayEnvironment",
   "uninstallGatedRelease",
