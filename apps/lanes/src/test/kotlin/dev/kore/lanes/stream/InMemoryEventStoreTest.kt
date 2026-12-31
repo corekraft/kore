@@ -15,8 +15,10 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 
 @ExtendWith(OutputCaptureExtension::class)
-class InMemoryEventStoreTest {
+class InMemoryEventStoreTest : EventStoreSubscriberContract() {
     private val store = InMemoryEventStore()
+
+    override fun newStore(): EventStore = InMemoryEventStore()
 
     private fun event(product: String, kind: String = "claim-made") =
         NewEvent(kind = kind, product = product, at = "2026-12-23T09:00:00Z", detail = mapOf("claim" to "c-1"))
