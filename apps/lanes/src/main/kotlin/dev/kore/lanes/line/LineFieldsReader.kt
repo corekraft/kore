@@ -71,8 +71,7 @@ class LineFieldsReader(
     private val blockedBy = BlockedByReader(rest, log)
 
     fun fieldsFor(product: String, allRequests: List<SourceRequest>): SourceFields {
-        if (!fieldsEnabled) return SourceFields()
-        if (!isOn("lanes-view", flags)) return SourceFields()
+        if (!fieldsEnabled || !isOn("lanes-view", flags)) return SourceFields()
         val readAt = now()
         var snapshot: LineFieldsSnapshot? = null
         val due =
