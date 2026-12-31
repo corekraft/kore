@@ -4,85 +4,76 @@ import dev.kore.lanes.claims.ClaimsDatabase
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
-import org.springframework.dao.DataAccessException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.DriverManagerDataSource
 
 class FlagGatedQueueStoreTest {
     @Test
-    fun `keeps the order the same as today while lanes-weights is off, even with a database set`() {
-        val memory = InMemoryQueueStore()
-        val store = FlagGatedQueueStore({ false }, memory, JdbcQueueStore(ClaimsDatabase.migratedJdbc()))
-        val entry = QueueEntry("alpha", listOf(11, 12), "envoy order", "key-off", 0)
+    fun `keeps version 1 after lanes-weights goes off and on, for the same store and after a restart`() {
+        val jdbc = ClaimsDatabase.migratedJdbc()
+        val leaves = leafProducts()
+        var flagOn = true
+        val board = QueueBoard(
+            FlagGatedQueueStore({ flagOn }, InMemoryQueueStore(), JdbcQueueStore(jdbc)),
+            leaves,
+        )
 
-        store.append(entry)
+        assertThat(board.orderQueue("key-first", "alpha", listOf(11, 12), "envoy order", 0))
+            .isEqualTo(SetQueueOutcome.Written(ProductQueue("alpha", listOf(11, 12), 1)))
 
-        assertThat(store.entries()).containsExactly(entry)
-        assertThat(memory.entries()).containsExactly(entry)
-    }
-
-    @Test
-    fun `does not read an order written with lanes-weights off after lanes-weights is turned on, and accepts a new order at version 0`() {
-        var flagOn = false
-        val store = FlagGatedQueueStore({ flagOn }, InMemoryQueueStore(), JdbcQueueStore(ClaimsDatabase.migratedJdbc()))
-        val offEntry = QueueEntry("alpha", listOf(11, 12), "envoy order", "key-written-off", 0)
-        val newEntry = QueueEntry("alpha", listOf(13), "envoy order", "key-written-on-at-version-0", 0)
-
-        store.append(offEntry)
+        flagOn = false
         flagOn = true
 
-        assertThat(store.entries()).isEmpty()
+        assertThat(board.readQueue("alpha")).isEqualTo(ProductQueue("alpha", listOf(11, 12), 1))
+        assertThat(board.orderQueue("key-late-same-store", "alpha", listOf(12), "envoy order", 0))
+            .isEqualTo(SetQueueOutcome.StaleVersion(1))
 
-        store.append(newEntry)
+        val afterRestart = QueueBoard(
+            FlagGatedQueueStore({ true }, InMemoryQueueStore(), JdbcQueueStore(jdbc)),
+            leaves,
+        )
 
-        assertThat(store.entries()).containsExactly(newEntry)
+        assertThat(afterRestart.readQueue("alpha")).isEqualTo(ProductQueue("alpha", listOf(11, 12), 1))
+        assertThat(afterRestart.orderQueue("key-late-after-restart", "alpha", listOf(12), "envoy order", 0))
+            .isEqualTo(SetQueueOutcome.StaleVersion(1))
     }
 
     @Test
-    fun `reads an order written with lanes-weights on after lanes-weights is turned off`() {
-        var flagOn = true
-        val store = FlagGatedQueueStore({ flagOn }, InMemoryQueueStore(), JdbcQueueStore(ClaimsDatabase.migratedJdbc()))
-        val entry = QueueEntry("alpha", listOf(11, 12), "envoy order", "key-written-on", 0)
-
-        store.append(entry)
-        flagOn = false
-
-        assertThat(store.entries()).containsExactly(entry)
-    }
-
-    @Test
-    fun `reads the same order after a restart while lanes-weights is on`() {
-        val jdbc = ClaimsDatabase.migratedJdbc()
-        val entry = QueueEntry("alpha", listOf(11, 12), "envoy order", "key-on", 0)
-        FlagGatedQueueStore({ true }, InMemoryQueueStore(), JdbcQueueStore(jdbc)).append(entry)
-
-        val afterRestart = FlagGatedQueueStore({ true }, InMemoryQueueStore(), JdbcQueueStore(jdbc))
-
-        assertThat(afterRestart.entries()).containsExactly(entry)
-    }
-
-    @Test
-    fun `writes only to memory while lanes-weights is off, so no SQL runs against an unreachable database`() {
-        val memory = InMemoryQueueStore()
+    fun `gives an empty list, runs no SQL and refuses an append while lanes-weights is off with a database set`() {
         val unreachable = JdbcTemplate(DriverManagerDataSource(unreachableDatabaseUrl()))
-        val store = FlagGatedQueueStore({ false }, memory, JdbcQueueStore(unreachable))
-        val entry = QueueEntry("alpha", listOf(11, 12), "envoy order", "key-off-memory-only", 0)
+        val store = FlagGatedQueueStore({ false }, InMemoryQueueStore(), JdbcQueueStore(unreachable))
+        val board = QueueBoard(store, leafProducts())
 
-        store.append(entry)
-
-        assertThat(memory.entries()).containsExactly(entry)
+        assertThat(board.readQueue("alpha")).isEqualTo(ProductQueue("alpha", emptyList(), 0))
+        assertThatThrownBy {
+            board.orderQueue("key-off", "alpha", listOf(11, 12), "envoy order", 0)
+        }
+            .isInstanceOf(QueueStoreRefused::class.java)
+            .hasMessageContaining("lanes-weights")
+            .hasMessageContaining("Turn lanes-weights on")
     }
 
     @Test
-    fun `writes to the database first while lanes-weights is on, and leaves memory unchanged when that write fails`() {
-        val memory = InMemoryQueueStore()
-        val unreachable = JdbcTemplate(DriverManagerDataSource(unreachableDatabaseUrl()))
-        val store = FlagGatedQueueStore({ true }, memory, JdbcQueueStore(unreachable))
-        val entry = QueueEntry("alpha", listOf(11, 12), "envoy order", "key-on-db-first", 0)
+    fun `uses memory when no database exists, as main does`() {
+        val leaves = leafProducts()
+        for (flagOn in listOf(true, false)) {
+            val board = QueueBoard(
+                FlagGatedQueueStore({ flagOn }, InMemoryQueueStore(), null),
+                leaves,
+            )
 
-        assertThatThrownBy { store.append(entry) }.isInstanceOf(DataAccessException::class.java)
+            assertThat(board.orderQueue("key-no-db", "alpha", listOf(11, 12), "envoy order", 0))
+                .isEqualTo(SetQueueOutcome.Written(ProductQueue("alpha", listOf(11, 12), 1)))
+            assertThat(board.readQueue("alpha")).isEqualTo(ProductQueue("alpha", listOf(11, 12), 1))
+            assertThat(board.replay("key-no-db", "alpha", listOf(11, 12), "envoy order", 0))
+                .isEqualTo(SetQueueOutcome.Repeated(ProductQueue("alpha", listOf(11, 12), 1)))
+            assertThat(board.orderQueue("key-no-db-late", "alpha", listOf(12), "envoy order", 0))
+                .isEqualTo(SetQueueOutcome.StaleVersion(1))
+        }
+    }
 
-        assertThat(memory.entries()).isEmpty()
+    private fun leafProducts(): LeafProducts = LeafProducts { leaf ->
+        if (leaf == 11 || leaf == 12) LeafProduct.Labelled("alpha") else LeafProduct.NoLabel
     }
 
     private fun unreachableDatabaseUrl(): String =
