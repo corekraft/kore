@@ -15,12 +15,7 @@ const PLAN_TEXT =
   "## Purpose\n\nShow the demo cockpit.\n\n### Step 0: Add the probe\n\n- [ ] [Open](https://github.com/corekraft/kore/issues/5002)\n";
 
 function isFileSystem(value: unknown): value is FileSystem {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "readdir" in value &&
-    "readFile" in value
-  );
+  return typeof value === "object" && value !== null && "readdir" in value && "readFile" in value;
 }
 
 function fileSystemWith(
@@ -35,17 +30,13 @@ function fileSystemWith(
 }
 
 function demoFileSystem(plan: unknown = PLAN_TEXT): FileSystem {
-  return fileSystemWith(
-    async () => ["demo.yaml"],
-    async (path) =>
-      path.endsWith(CATALOG_PATH_SUFFIX) ? "demo demo.md\n" : plan,
+  return fileSystemWith(async () => ["demo.yaml"], async (path) =>
+    path.endsWith(CATALOG_PATH_SUFFIX) ? "demo demo.md\n" : plan,
   );
 }
 
 const ISSUE_5002 = "https://github.com/corekraft/kore/issues/5002";
-const ISSUE_API_5002 =
-  "https://api.github.com/repos/corekraft/kore/issues/5002";
-const BLOCKED_BY_API_5002 = `${ISSUE_API_5002}/dependencies/blocked_by`;
+const GRAPHQL_URL = "https://api.github.com/graphql";
 const POST_ENV = {
   COCKPIT_INGEST_URL: "https://ingest.example.test/cockpit",
   ACTIONS_ID_TOKEN_REQUEST_URL: "https://token.example.test/oidc?run=7",
@@ -69,40 +60,51 @@ const POSTED_SNAPSHOT = {
   changes: [],
 };
 
+const issueNode = (state: string, stateReason: string | null) => ({
+  state,
+  stateReason,
+  blockedBy: { totalCount: 0, pageInfo: { hasNextPage: false }, nodes: [] },
+});
+
 function postFetch(
-  issue: { status: number; body?: unknown } = {
+  reply: { status: number; body?: unknown } = {
     status: 200,
-    body: { state: "open", state_reason: null },
+    body: issueNode("OPEN", null),
   },
 ) {
   const calls: { url: string; headers: Record<string, string> }[] = [];
   const fetch = async (input: string | URL, init?: RequestInit) => {
     const url = input.toString();
-    calls.push({
-      url,
-      headers: { ...(init?.headers as Record<string, string>) },
-    });
-    if (url === ISSUE_API_5002) {
-      return new Response(JSON.stringify(issue.body ?? {}), {
-        status: issue.status,
-      });
-    }
-    if (url === BLOCKED_BY_API_5002) {
-      return new Response("[]", { status: 200 });
+    calls.push({ url, headers: { ...(init?.headers as Record<string, string>) } });
+    if (url === GRAPHQL_URL) {
+      if (reply.status !== 200) {
+        return new Response(JSON.stringify(reply.body ?? {}), {
+          status: reply.status,
+        });
+      }
+      const raw = typeof init?.body === "string" ? init.body : "{}";
+      const query = (JSON.parse(raw) as { query?: string }).query ?? "";
+      const aliases = [...query.matchAll(/issue(\d+): issue\(number: \d+\)/gu)].map(
+        (match) => `issue${match[1]}`,
+      );
+      return new Response(
+        JSON.stringify({
+          data: {
+            repository: Object.fromEntries(aliases.map((alias) => [alias, reply.body ?? {}])),
+          },
+        }),
+        { status: 200 },
+      );
     }
     if (url.includes("token.example.test")) {
-      return new Response(JSON.stringify({ value: "invented" }), {
-        status: 200,
-      });
+      return new Response(JSON.stringify({ value: "invented" }), { status: 200 });
     }
     return new Response("", { status: 202 });
   };
   return { fetch, calls };
 }
 
-beforeEach(() => {
-  vi.mocked(buildSnapshot).mockReset();
-});
+beforeEach(() => { vi.mocked(buildSnapshot).mockReset(); });
 
 describe("dryRunOf refuses a catalog line whose plan file is missing", () => {
   it("names the missing plan file and the catalog line to fix, and never reaches the builder", async () => {
@@ -289,7 +291,7 @@ describe("publishOf reads each plan ticket from GitHub with GITHUB_TOKEN", () =>
     vi.mocked(buildSnapshot).mockReturnValue(POSTED_SNAPSHOT);
     const { fetch, calls } = postFetch({
       status: 200,
-      body: { state: "closed", state_reason: "completed" },
+      body: issueNode("CLOSED", "COMPLETED"),
     });
 
     await publishOf(demoFileSystem(), "/repo", NOW, POST_ENV, fetch);
@@ -297,7 +299,7 @@ describe("publishOf reads each plan ticket from GitHub with GITHUB_TOKEN", () =>
     const input = vi.mocked(buildSnapshot).mock.calls[0]?.[0];
     expect({
       facts: [...(input?.tickets ?? new Map()).entries()],
-      authorization: calls.find((call) => call.url === ISSUE_API_5002)?.headers
+      authorization: calls.find((call) => call.url === GRAPHQL_URL)?.headers
         .authorization,
     }).toEqual({
       facts: [[ISSUE_5002, { state: "completed", blockedBy: [] }]],

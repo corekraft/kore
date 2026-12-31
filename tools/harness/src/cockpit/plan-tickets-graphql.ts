@@ -1,0 +1,197 @@
+import type { Fetch } from "./ingest.js";
+import type { TicketState } from "./plan-reader.js";
+
+export interface GraphqlAccess {
+  token: string | undefined;
+  fetch: Fetch;
+}
+
+export type Fail = { ok: false; reason: string; timedOut: boolean };
+export type Reply = { ok: true; body: unknown } | Fail;
+export type StateRead = { ok: true; state: TicketState } | Fail;
+export type BlockerFact = { url: string; state: TicketState };
+export type BlockersRead =
+  | { ok: true; links: string[]; facts: BlockerFact[] }
+  | Fail;
+
+const API = "https://api.github.com";
+const GRAPHQL_URL = `${API}/graphql`;
+const REPO_OWNER = "corekraft";
+const REPO_NAME = "kore";
+const ACCEPT = "application/vnd.github+json";
+const BLOCKED_BY_LIMIT = 50;
+const BLOCKED_BY_LIMIT_REASON = `GitHub listed more than ${BLOCKED_BY_LIMIT} blocked-by links, the most one read returns (BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts)`;
+const QUERY_FIELDS = `state stateReason blockedBy(first: ${BLOCKED_BY_LIMIT}) { totalCount pageInfo { hasNextPage } nodes { url state stateReason } }`;
+const REQUEST_LIMIT_MS = 10_000;
+
+export async function requestBatch(
+  numbers: readonly number[],
+  input: GraphqlAccess,
+  deadline: number,
+): Promise<Reply> {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) {
+    return failed("the 60 s read limit was reached", true);
+  }
+  const limit = Math.min(REQUEST_LIMIT_MS, remaining);
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<Reply>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(failed("the time limit was reached", true));
+      controller.abort();
+    }, limit);
+  });
+  try {
+    return await Promise.race([
+      rawRequest(numbers, input, controller.signal),
+      timeout,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function graphqlQueryOf(numbers: readonly number[]): string {
+  const selections = numbers.map(
+    (number, index) =>
+      `issue${index}: issue(number: ${number}) { ${QUERY_FIELDS} }`,
+  );
+  return `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${selections.join(" ")} } }`;
+}
+
+async function rawRequest(
+  numbers: readonly number[],
+  input: GraphqlAccess,
+  signal: AbortSignal,
+): Promise<Reply> {
+  const headers: Record<string, string> = {
+    accept: ACCEPT,
+    "content-type": "application/json",
+  };
+  if (input.token !== undefined) {
+    headers["authorization"] = `Bearer ${input.token}`;
+  }
+  try {
+    const response = await input.fetch(GRAPHQL_URL, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        query: graphqlQueryOf(numbers),
+        variables: { owner: REPO_OWNER, name: REPO_NAME },
+      }),
+      signal,
+    });
+    if (response.status !== 200) {
+      return failed(`status ${response.status}`);
+    }
+    const body: unknown = await response.json().catch(() => null);
+    return record(body) === undefined
+      ? failed("the answer is not an object")
+      : { ok: true, body };
+  } catch (error) {
+    return failed(error instanceof Error ? error.message : String(error));
+  }
+}
+
+export function stateOf(fields: Record<string, unknown>): StateRead {
+  const state = fields["state"];
+  const reason = fields["stateReason"];
+  if (state === "OPEN") {
+    return { ok: true, state: "open" };
+  }
+  if (state === "CLOSED") {
+    if (reason === "COMPLETED") {
+      return { ok: true, state: "completed" };
+    }
+    if (reason === "NOT_PLANNED" || reason === "DUPLICATE") {
+      return { ok: true, state: "not_planned" };
+    }
+    return failed("the closed answer has no state reason");
+  }
+  return failed("the answer has no state");
+}
+
+export function blockersOf(fields: Record<string, unknown>): BlockersRead {
+  const blockedBy = record(fields["blockedBy"]);
+  if (blockedBy === undefined) {
+    return failed("the answer has no blocked-by links");
+  }
+  const pageInfo = record(blockedBy["pageInfo"]);
+  if (pageInfo?.["hasNextPage"] === true) {
+    return failed(BLOCKED_BY_LIMIT_REASON);
+  }
+  const nodes = blockedBy["nodes"];
+  if (!Array.isArray(nodes)) {
+    return failed("the answer is not a list");
+  }
+  const links: string[] = [];
+  const facts: BlockerFact[] = [];
+  for (const node of nodes) {
+    const item = record(node);
+    if (item === undefined) {
+      return failed("a blocked-by entry is not an object");
+    }
+    const url = item["url"];
+    if (typeof url !== "string") {
+      return failed("a blocked-by entry has no url");
+    }
+    const state = stateOf(item);
+    if (!state.ok) {
+      return failed(`a blocked-by entry cannot be read because ${state.reason}`);
+    }
+    links.push(url);
+    facts.push({ url, state: state.state });
+  }
+  return { ok: true, links, facts };
+}
+
+export function errorsOf(
+  body: Record<string, unknown> | undefined,
+): Record<string, unknown>[] {
+  const errors = body?.["errors"];
+  if (!Array.isArray(errors)) {
+    return [];
+  }
+  return errors.flatMap((error) => {
+    const fields = record(error);
+    return fields === undefined ? [] : [fields];
+  });
+}
+
+export function aliasFailureReason(
+  errors: readonly Record<string, unknown>[],
+  alias: string,
+): string | undefined {
+  const matched = errors.filter((error) => {
+    const path = error["path"];
+    return Array.isArray(path) && path.includes(alias);
+  });
+  return errorMessages(matched.length > 0 ? matched : errors);
+}
+
+export function errorMessages(
+  errors: readonly Record<string, unknown>[],
+): string | undefined {
+  if (errors.length === 0) {
+    return undefined;
+  }
+  return errors
+    .map((error) => {
+      const message = error["message"];
+      return typeof message === "string" ? message : "an unnamed error";
+    })
+    .join("; ");
+}
+
+export function failed(reason: string, timedOut = false): Fail {
+  return { ok: false, reason, timedOut };
+}
+
+export function record(
+  value: unknown,
+): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}

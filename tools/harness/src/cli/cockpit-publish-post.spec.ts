@@ -30,9 +30,26 @@ const POST_ENV = {
 };
 const OIDC_TOKEN = "oidc-token-secret";
 
+const GRAPHQL_URL = "https://api.github.com/graphql";
+const issueNode = (state: string, stateReason: string | null) => ({
+  state,
+  stateReason,
+  blockedBy: {
+    totalCount: 0,
+    pageInfo: { hasNextPage: false },
+    nodes: [],
+  },
+});
+
 interface IssueReply {
   status: number;
   body?: unknown;
+}
+
+function numbersOf(query: string): number[] {
+  return [...query.matchAll(/issue\d+: issue\(number: (\d+)\)/gu)].map(
+    (match) => Number(match[1]),
+  );
 }
 
 function fetchWithIngest(
@@ -40,16 +57,32 @@ function fetchWithIngest(
   issues: Record<number, IssueReply> = {
     5001: {
       status: 200,
-      body: { state: "closed", state_reason: "completed" },
+      body: issueNode("CLOSED", "COMPLETED"),
     },
   },
 ) {
-  return vi.fn(async (input: string | URL) => {
+  return vi.fn(async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
-    if (url.startsWith("https://api.github.com/")) {
-      if (url.endsWith("/dependencies/blocked_by")) {
-        return new Response("[]", { status: 200 });
+    if (url === GRAPHQL_URL) {
+      const raw = typeof init?.body === "string" ? init.body : "{}";
+      const query = (JSON.parse(raw) as { query?: string }).query ?? "";
+      const numbers = numbersOf(query);
+      const repository: Record<string, unknown> = {};
+      for (const [index, number] of numbers.entries()) {
+        const reply = issues[number] ?? { status: 500 };
+        if (reply.status !== 200) {
+          return new Response(JSON.stringify(reply.body ?? {}), {
+            status: reply.status,
+          });
+        }
+        repository[`issue${index}`] = reply.body;
       }
+      return new Response(
+        JSON.stringify({ data: { repository } }),
+        { status: 200 },
+      );
+    }
+    if (url.startsWith("https://api.github.com/")) {
       const number = Number(/\/issues\/(\d+)$/.exec(url)?.[1]);
       const reply = issues[number] ?? { status: 500 };
       return new Response(JSON.stringify(reply.body ?? {}), {
@@ -101,7 +134,7 @@ describe("harness cockpit publish posts the snapshot with the runner's OIDC toke
 
     const code = await cockpitCommands["publish"]!.run(found.context);
 
-    const calls: Array<[string | URL, RequestInit?]> = fetch.mock.calls;
+    const calls = fetch.mock.calls;
     const ingest = calls.find(([input]) => String(input) === NONPROD_INGEST);
     const init: RequestInit = ingest?.[1] ?? {};
     const bytes = new TextEncoder().encode(init.body as string).length;
@@ -177,10 +210,7 @@ describe("harness cockpit publish refuses to post what it cannot send", () => {
   it("exits 1, posts nothing and prints the refused path when a plan holds a token", async () => {
     const fetch = fetchWithIngest(202);
     vi.stubGlobal("fetch", fetch);
-    const found = postWith(
-      POST_ENV,
-      PLAN.replace("Add the probe", "Rotate ghp_abc123"),
-    );
+    const found = postWith(POST_ENV, PLAN.replace("Add the probe", "Rotate ghp_abc123"));
 
     const code = await cockpitCommands["publish"]!.run(found.context);
 
@@ -224,7 +254,7 @@ describe("harness cockpit publish refuses to post what it cannot send", () => {
 
     await cockpitCommands["publish"]!.run(found.context);
 
-    const calls: Array<[string | URL, RequestInit?]> = fetch.mock.calls;
+    const calls = fetch.mock.calls;
     const ingest = calls.find(([input]) => String(input) === PROD_INGEST);
     const body = (ingest?.[1]?.body as string | undefined) ?? "";
     expect({

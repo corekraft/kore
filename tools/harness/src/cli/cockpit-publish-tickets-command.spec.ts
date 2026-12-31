@@ -7,7 +7,7 @@ const PLAN_PATH = "/repo/infra/plans/24-undercurrent-cockpit.md";
 const CATALOG_PATH = "/repo/tools/kore/src/config/service-plans.txt";
 const NONPROD_INGEST =
   "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshots";
-const ISSUE_API = "https://api.github.com/repos/corekraft/kore/issues/";
+const GRAPHQL_URL = "https://api.github.com/graphql";
 const POST_ENV = {
   COCKPIT_PUBLISH: "1",
   COCKPIT_TARGET: "nonprod",
@@ -20,6 +20,22 @@ const OIDC_TOKEN = "oidc-token-secret";
 interface IssueReply {
   status: number;
   body?: unknown;
+}
+
+const issueNode = (state: string, stateReason: string | null) => ({
+  state,
+  stateReason,
+  blockedBy: {
+    totalCount: 0,
+    pageInfo: { hasNextPage: false },
+    nodes: [],
+  },
+});
+
+function numbersOf(query: string): number[] {
+  return [...query.matchAll(/issue\d+: issue\(number: (\d+)\)/gu)].map(
+    (match) => Number(match[1]),
+  );
 }
 
 afterEach(() => {
@@ -58,17 +74,26 @@ function postWith(plan: string) {
 }
 
 function fetchWithIngest(issues: Record<number, IssueReply>) {
-  return vi.fn(async (input: string | URL, _init?: RequestInit) => {
+  return vi.fn(async (input: string | URL, init?: RequestInit) => {
     const url = String(input);
-    if (url.startsWith("https://api.github.com/")) {
-      if (url.endsWith("/dependencies/blocked_by")) {
-        return new Response("[]", { status: 200 });
+    if (url === GRAPHQL_URL) {
+      const raw = typeof init?.body === "string" ? init.body : "{}";
+      const query = (JSON.parse(raw) as { query?: string }).query ?? "";
+      const numbers = numbersOf(query);
+      const repository: Record<string, unknown> = {};
+      for (const [index, number] of numbers.entries()) {
+        const reply = issues[number] ?? { status: 500 };
+        if (reply.status !== 200) {
+          return new Response(JSON.stringify(reply.body ?? {}), {
+            status: reply.status,
+          });
+        }
+        repository[`issue${index}`] = reply.body;
       }
-      const number = Number(/\/issues\/(\d+)$/.exec(url)?.[1]);
-      const reply = issues[number] ?? { status: 500 };
-      return new Response(JSON.stringify(reply.body ?? {}), {
-        status: reply.status,
-      });
+      return new Response(
+        JSON.stringify({ data: { repository } }),
+        { status: 200 },
+      );
     }
     if (url.includes("token.example.test")) {
       return new Response(JSON.stringify({ value: OIDC_TOKEN }), {
@@ -94,9 +119,14 @@ function githubAuthorization(
   fetch: ReturnType<typeof fetchWithIngest>,
   issue: number,
 ): string | undefined {
-  const call = fetch.mock.calls.find(
-    ([input]) => String(input) === `${ISSUE_API}${issue}`,
-  );
+  const call = fetch.mock.calls.find(([input, init]) => {
+    if (String(input) !== GRAPHQL_URL) {
+      return false;
+    }
+    const raw = typeof init?.body === "string" ? init.body : "{}";
+    const query = (JSON.parse(raw) as { query?: string }).query ?? "";
+    return numbersOf(query).includes(issue);
+  });
   const headers = (call?.[1]?.headers ?? {}) as Record<string, string>;
   return headers.authorization;
 }
@@ -106,7 +136,7 @@ describe("harness cockpit publish reads a closed completed ticket under an open 
     const fetch = fetchWithIngest({
       5001: {
         status: 200,
-        body: { state: "closed", state_reason: "completed" },
+        body: issueNode("CLOSED", "COMPLETED"),
       },
     });
     vi.stubGlobal("fetch", fetch);
@@ -139,7 +169,7 @@ describe("harness cockpit publish reads a closed not-planned ticket as not done"
     const fetch = fetchWithIngest({
       5002: {
         status: 200,
-        body: { state: "closed", state_reason: "not_planned" },
+        body: issueNode("CLOSED", "NOT_PLANNED"),
       },
     });
     vi.stubGlobal("fetch", fetch);
