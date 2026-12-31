@@ -6,7 +6,7 @@ import { fakeRepository } from "./config-support.js";
 import type { Environment } from "./types.js";
 
 const environments = ["local", "managed-example", "nonprod", "prod", "vps"];
-const mainEnvironments = ["nonprod", "prod", "vps"];
+const mainEnvironments = ["local", "managed-example", "nonprod", "prod", "vps"];
 
 async function loadOverlay(name: string): Promise<Environment> {
   return JSON.parse(
