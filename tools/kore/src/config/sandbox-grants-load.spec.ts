@@ -10,7 +10,7 @@ import { loadSandboxGrants } from "./sandbox-grants-load.js";
 const list = "/repo/apps/agent-runtime/src/main/resources/sandbox-grants.yaml";
 const valid = `grants:
   made-up-payments:
-    host: recording-api.kore-credential-provider.svc
+    host: made-up-payments.kore-credential-provider.svc
     port: 80
     podPort: 8080
     address: 10.96.0.60
@@ -45,7 +45,7 @@ test("gives the grant host, Service port, pod port, fixed address and header whi
   expect(await load(true)).toEqual([
     {
       name: "made-up-payments",
-      host: "recording-api.kore-credential-provider.svc",
+      host: "made-up-payments.kore-credential-provider.svc",
       port: 80,
       podPort: 8080,
       address: "10.96.0.60",
@@ -89,12 +89,12 @@ test.each([["Bad_Name"], ["a.b"]])(
 );
 
 test.each([
-  "recording-api.kore-credential-provider.svc.cluster.local",
-  "recording-api.kore-credential-provider.svc.",
-  "recording-api.kore-credential-provider.svc:80",
+  "made-up-payments.kore-credential-provider.svc.cluster.local",
+  "made-up-payments.kore-credential-provider.svc.",
+  "made-up-payments.kore-credential-provider.svc:80",
   "10.96.0.10",
   "Recording-api.kore-credential-provider.svc",
-  "recording-api.kore-credential-provider",
+  "made-up-payments.kore-credential-provider",
 ])("refuses the grant host %s, and names it", async (host) => {
   listHolds(
     `grants:\n  made-up-payments:\n    host: ${host}\n    port: 80\n    header: Authorization\n`,
@@ -141,7 +141,7 @@ test.each([
   "10.96.0",
   "10.96.0.256",
   "10.96.0.60/32",
-  "recording-api.kore-credential-provider.svc",
+  "made-up-payments.kore-credential-provider.svc",
   "ten.ninety.six.sixty",
 ])("refuses the address %s, and names it", async (address) => {
   listHolds(

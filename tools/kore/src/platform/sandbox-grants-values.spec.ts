@@ -5,7 +5,7 @@ import { sandboxGrantsHelmArgs } from "./sandbox-grants-values.js";
 const substrate = "kore-agent-substrate";
 const grant = {
   name: "made-up-payments",
-  host: "recording-api.kore-credential-provider.svc",
+  host: "made-up-payments.kore-credential-provider.svc",
   port: 80,
   podPort: 8080,
   address: "10.96.0.60",
@@ -25,7 +25,7 @@ test("passes the host, Service port, pod port and fixed address of each grant to
     ),
   ).toEqual([
     "--set-json",
-    'egress.grants=[{"host":"recording-api.kore-credential-provider.svc","port":80,"podPort":8080,"address":"10.96.0.60"}]',
+    'egress.grants=[{"host":"made-up-payments.kore-credential-provider.svc","port":80,"podPort":8080,"address":"10.96.0.60"}]',
   ]);
 });
 

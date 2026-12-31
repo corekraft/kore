@@ -90,7 +90,7 @@ export async function loadSandboxGrants(
   const file = join(root, grantList);
   const unusable: Unusable = (problem, cause) =>
     new Error(
-      `${file} ${problem}, and ${grantsFeature} is on, so kore does not know which grant hosts an agent sandbox may reach. To fix: write grants as a map of grant name to host, port, podPort, address and header, with the full Service name such as recording-api.kore-credential-provider.svc and the fixed IPv4 address of that Service, or turn ${grantsFeature} off.`,
+      `${file} ${problem}, and ${grantsFeature} is on, so kore does not know which grant hosts an agent sandbox may reach. To fix: write grants as a map of grant name to host, port, podPort, address and header, with the full Service name such as made-up-payments.kore-credential-provider.svc and the fixed IPv4 address of that Service, or turn ${grantsFeature} off.`,
       { cause },
     );
   const text = await readGrants(file, unusable);

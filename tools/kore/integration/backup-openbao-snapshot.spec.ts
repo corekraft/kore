@@ -63,6 +63,8 @@ test("the snapshot is encrypted before the object is stored, and the manifest is
       recipients: [VPS, RECOVERY],
       sealKeyId: "kore-vps-static-seal-1",
       now: NOW,
+      cronJob: "kore-backup-openbao-snapshot",
+      snapshotJob: "kore-backup-openbao-snapshot-29000000",
     },
   );
   expect(log).toEqual([
