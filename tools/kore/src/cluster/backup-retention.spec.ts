@@ -126,7 +126,7 @@ test("a dump missing its manifest or its signature never counts as kept", () => 
     ...missingManifest,
   ];
   expect(prunableBackups(keys, 1)).toEqual([backupOn(1)]);
-  expect(retentionReason(keys)).toBeUndefined();
+  expect(retentionReason(keys, 1)).toBeUndefined();
 });
 
 test("an incomplete dump older than the oldest kept full set is selected, and a newer one stays", () => {
@@ -136,12 +136,53 @@ test("an incomplete dump older than the oldest kept full set is selected, and a 
   expect(prunableBackups(keys, 2)).toEqual([older]);
 });
 
+test("a group with one full set and ten incomplete sets older than it selects nothing when keep is 7", () => {
+  const incomplete = Array.from({ length: 10 }, (_, index) =>
+    backupOn(index + 1),
+  );
+  const keys = [...complete([backupOn(11)]), ...incomplete];
+  expect(prunableBackups(keys, 7)).toEqual([]);
+});
+
+test("a group with six full sets selects nothing when keep is 7, even with incomplete sets older than them", () => {
+  const full = Array.from({ length: 6 }, (_, index) => backupOn(index + 10));
+  const incomplete = Array.from({ length: 4 }, (_, index) =>
+    backupOn(index + 1),
+  );
+  expect(prunableBackups([...complete(full), ...incomplete], 7)).toEqual([]);
+});
+
+test("a group with seven full sets selects the three incomplete sets older than the oldest kept set", () => {
+  const full = Array.from({ length: 7 }, (_, index) => backupOn(index + 11));
+  const incomplete = Array.from({ length: 3 }, (_, index) =>
+    backupOn(index + 1),
+  );
+  expect(prunableBackups([...complete(full), ...incomplete], 7)).toEqual(
+    incomplete,
+  );
+});
+
+test("an incomplete set newer than the oldest kept full set stays", () => {
+  const full = Array.from({ length: 7 }, (_, index) => backupOn(index * 2 + 2));
+  expect(prunableBackups([...complete(full), backupOn(5)], 7)).toEqual([]);
+});
+
+test("the reason gives the count of full sets when a group has fewer than keep", () => {
+  const incomplete = Array.from({ length: 10 }, (_, index) =>
+    backupOn(index + 1),
+  );
+  const keys = [...complete([backupOn(11)]), ...incomplete];
+  expect(retentionReason(keys, 7)).toBe(
+    `only 1 of 7 full sets exist under ${PREFIX}: nothing in that group was selected; a backup counts only as a full set, so check that the backup job signs and uploads its manifest and signature, then rerun kore backup prune`,
+  );
+});
+
 test("with no full set in a group, retention selects nothing and gives the reason", () => {
   const unsigned = Array.from({ length: 16 }, (_, index) =>
     backupOn(index + 1),
   );
   expect(prunableBackups(unsigned, NONPROD_COPIES)).toEqual([]);
-  expect(retentionReason(unsigned)).toBe(
+  expect(retentionReason(unsigned, NONPROD_COPIES)).toBe(
     `no full set of dump, manifest and signature exists under ${PREFIX}: nothing in that group was selected; a backup counts only as a full set, so check that the backup job signs and uploads its manifest and signature, then rerun kore backup prune`,
   );
 });
@@ -202,7 +243,26 @@ test("a snapshot with no manifest does not count toward the kept copies, and its
   expect(prunableBackups([...withManifest, ...bareObject], 2)).toEqual([
     snapshotOn(1),
   ]);
-  expect(retentionReason(bareObject)).toBe(
+  expect(retentionReason(bareObject, 2)).toBe(
     `no full set of snapshot and manifest exists under ${SNAPSHOT_PREFIX}: nothing in that group was selected; a snapshot counts only as a full set, so check that the snapshot job uploads its manifest beside the snapshot, then rerun kore backup prune`,
   );
+});
+
+test("a snapshot group with one full set and ten incomplete snapshots older than it selects nothing when keep is 7", () => {
+  const incomplete = Array.from({ length: 10 }, (_, index) =>
+    snapshotOn(index + 1),
+  );
+  expect(
+    prunableBackups([...completeSnapshots([snapshotOn(11)]), ...incomplete], 7),
+  ).toEqual([]);
+});
+
+test("a snapshot group with seven full sets selects the three incomplete snapshots older than the oldest kept one", () => {
+  const full = Array.from({ length: 7 }, (_, index) => snapshotOn(index + 11));
+  const incomplete = Array.from({ length: 3 }, (_, index) =>
+    snapshotOn(index + 1),
+  );
+  expect(
+    prunableBackups([...completeSnapshots(full), ...incomplete], 7),
+  ).toEqual(incomplete);
 });

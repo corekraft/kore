@@ -143,7 +143,7 @@ test("when no full set exists, prune removes nothing and reports the reason", as
     reason,
   });
   expect(prunableBackups).toHaveBeenCalledWith(LISTING, 14);
-  expect(retentionReason).toHaveBeenCalledWith(LISTING);
+  expect(retentionReason).toHaveBeenCalledWith(LISTING, 14);
   expect(confirm).not.toHaveBeenCalled();
   expect(admin).toHaveBeenCalledTimes(1);
 });

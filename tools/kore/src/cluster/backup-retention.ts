@@ -14,6 +14,12 @@ interface BackupEntry {
   full: boolean;
 }
 
+interface ShortGroup {
+  kind: BackupKind;
+  prefix: string;
+  full: number;
+}
+
 function kindOf(extension: string): BackupKind {
   return extension === "snap" ? "snapshot" : "dump";
 }
@@ -55,6 +61,16 @@ function groupsOf(keys: readonly string[]): Map<string, BackupEntry[]> {
   return groups;
 }
 
+function shortGroupsOf(keys: readonly string[], keep: number): ShortGroup[] {
+  return [...groupsOf(keys).values()]
+    .map((group) => ({
+      kind: group[0]!.kind,
+      prefix: group[0]!.prefix,
+      full: group.filter((entry) => entry.full).length,
+    }))
+    .filter((group) => group.full < keep);
+}
+
 export function prunableBackups(
   keys: readonly string[],
   keep: number,
@@ -65,7 +81,7 @@ export function prunableBackups(
     const full = group.filter((entry) => entry.full);
     const kept = full.slice(0, keep);
     const oldestKept = kept.at(-1);
-    if (oldestKept === undefined) {
+    if (oldestKept === undefined || kept.length < keep) {
       continue;
     }
     const keptKeys = new Set(kept.map((entry) => entry.key));
@@ -82,30 +98,54 @@ export function prunableBackups(
   return selected.sort();
 }
 
+function fullSetRule(kind: BackupKind): string {
+  if (kind === "snapshot") {
+    return "a snapshot counts only as a full set, so check that the snapshot job uploads its manifest beside the snapshot";
+  }
+  return "a backup counts only as a full set, so check that the backup job signs and uploads its manifest and signature";
+}
+
 function missingSetClause(kind: BackupKind, prefixes: string[]): string {
   const groups = prefixes.length === 1 ? "that group" : "those groups";
   const under = prefixes.join(", ");
   if (kind === "snapshot") {
-    return `no full set of snapshot and manifest exists under ${under}: nothing in ${groups} was selected; a snapshot counts only as a full set, so check that the snapshot job uploads its manifest beside the snapshot`;
+    return `no full set of snapshot and manifest exists under ${under}: nothing in ${groups} was selected; ${fullSetRule(kind)}`;
   }
-  return `no full set of dump, manifest and signature exists under ${under}: nothing in ${groups} was selected; a backup counts only as a full set, so check that the backup job signs and uploads its manifest and signature`;
+  return `no full set of dump, manifest and signature exists under ${under}: nothing in ${groups} was selected; ${fullSetRule(kind)}`;
 }
 
-export function retentionReason(keys: readonly string[]): string | undefined {
-  const missing = [...groupsOf(keys).values()]
-    .filter((group) => !group.some((entry) => entry.full))
-    .map((group) => group[0]!);
-  if (missing.length === 0) {
+function partialSetClause(
+  kind: BackupKind,
+  prefix: string,
+  full: number,
+  keep: number,
+): string {
+  return `only ${full} of ${keep} full sets exist under ${prefix}: nothing in that group was selected; ${fullSetRule(kind)}`;
+}
+
+export function retentionReason(
+  keys: readonly string[],
+  keep: number,
+): string | undefined {
+  const short = shortGroupsOf(keys, keep);
+  if (short.length === 0) {
     return undefined;
   }
   const clauses: string[] = [];
   for (const kind of ["dump", "snapshot"] as const) {
-    const prefixes = missing
-      .filter((entry) => entry.kind === kind)
-      .map((entry) => entry.prefix)
-      .sort();
-    if (prefixes.length > 0) {
-      clauses.push(missingSetClause(kind, prefixes));
+    const ofKind = short
+      .filter((group) => group.kind === kind)
+      .sort((a, b) => (a.prefix < b.prefix ? -1 : 1));
+    const missing = ofKind
+      .filter((group) => group.full === 0)
+      .map((group) => group.prefix);
+    if (missing.length > 0) {
+      clauses.push(missingSetClause(kind, missing));
+    }
+    for (const group of ofKind) {
+      if (group.full > 0) {
+        clauses.push(partialSetClause(kind, group.prefix, group.full, keep));
+      }
     }
   }
   return `${clauses.join("; ")}, then rerun kore backup prune`;

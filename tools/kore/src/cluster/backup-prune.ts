@@ -130,7 +130,7 @@ export async function pruneBackups(
   const listed = await listBackups(options.admin(read), environment.name);
   const kept = declared.retention.daily;
   const selected = prunableBackups(listed, kept);
-  const reason = retentionReason(listed);
+  const reason = retentionReason(listed, kept);
   const why = reason === undefined ? {} : { reason };
   if (selected.length === 0) {
     return {
