@@ -1,17 +1,15 @@
+import { judgeDrillRecord, type DrillRecord } from "../security/index.js";
 import { OpenBaoRefusedError } from "./backup-openbao-manifest.js";
 
 const DRILL_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const SNAPSHOT_ID_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z$/;
 const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 
-export interface OpenBaoRestoreDrillRecord {
-  environment: string;
-  drillName: string;
-  date: string;
-  snapshotId: string;
-  sealKeyId: string;
-  passed?: boolean;
-}
+export const RESTORE_LOGIN_NAMES = {
+  mount: "kore-backup-restore",
+  role: "kore-backup-openbao-restore",
+  policy: "kore-backup-openbao-restore",
+} as const;
 
 export interface OpenBaoRestoreDrillExpectation {
   environment: string;
@@ -61,7 +59,7 @@ export function refuseIfStoreHoldsData(
 }
 
 function checkDrillIdentity(
-  record: OpenBaoRestoreDrillRecord,
+  record: DrillRecord,
   expected: OpenBaoRestoreDrillExpectation,
 ): void {
   if (!isAllowedEnvironment(record.environment)) {
@@ -79,6 +77,11 @@ function checkDrillIdentity(
       `the drill record environment is "${record.environment}", not "${expected.environment}", so the OpenBao restore did not run; pick a drill record of ${expected.environment}`,
     );
   }
+  if (record.fact !== "restoreDrillPassed") {
+    throw new OpenBaoRefusedError(
+      `the drill record fact is "${record.fact}", not "restoreDrillPassed", so the OpenBao restore did not run; use a drill record of the fact restoreDrillPassed, then rerun it`,
+    );
+  }
   if (!isText(record.drillName)) {
     throw new OpenBaoRefusedError(
       "the drill record drillName is missing or empty, so the OpenBao restore did not run; name the drill in the record, then rerun it",
@@ -92,7 +95,7 @@ function checkDrillIdentity(
 }
 
 function checkDrillSnapshot(
-  record: OpenBaoRestoreDrillRecord,
+  record: DrillRecord,
   expected: OpenBaoRestoreDrillExpectation,
   now: Date,
 ): void {
@@ -104,7 +107,7 @@ function checkDrillSnapshot(
   }
   if (record.snapshotId !== expected.snapshotId) {
     throw new OpenBaoRefusedError(
-      `the drill record snapshot id (snapshotId) is "${record.snapshotId}", not "${expected.snapshotId}", so the OpenBao restore did not run; pick a drill record of the snapshot this restore uses`,
+      `the drill record snapshot id (snapshotId) is "${record.snapshotId}", not "${expected.snapshotId}", so the OpenBao restore did not run; run the restore drill with the snapshot ${expected.snapshotId} first, which records the pass, then rerun the restore`,
     );
   }
   const drilledAt = parseDate(record.date);
@@ -131,7 +134,7 @@ function checkDrillSnapshot(
 }
 
 function checkDrillSealKey(
-  record: OpenBaoRestoreDrillRecord,
+  record: DrillRecord,
   expected: OpenBaoRestoreDrillExpectation,
 ): void {
   if (!isText(record.sealKeyId)) {
@@ -147,7 +150,7 @@ function checkDrillSealKey(
 }
 
 export function checkDrillRecord(
-  record: OpenBaoRestoreDrillRecord | undefined,
+  record: DrillRecord | undefined,
   expected: OpenBaoRestoreDrillExpectation,
   now: Date,
 ): void {
@@ -159,18 +162,23 @@ export function checkDrillRecord(
   checkDrillIdentity(record, expected);
   checkDrillSnapshot(record, expected, now);
   checkDrillSealKey(record, expected);
+  if (!judgeDrillRecord(record, now)) {
+    throw new OpenBaoRefusedError(
+      "the drill record does not pass the shared drill record rule, so the OpenBao restore did not run; record a passing restore drill that matches this restore, then rerun it",
+    );
+  }
 }
 
 export function checkRestoreLoginGone(presence: RestoreLoginPresence): void {
   const present: string[] = [];
   if (presence.mount) {
-    present.push("the mount kore-backup-restore");
+    present.push(`the mount ${RESTORE_LOGIN_NAMES.mount}`);
   }
   if (presence.role) {
-    present.push("the role kore-backup-restore");
+    present.push(`the role ${RESTORE_LOGIN_NAMES.role}`);
   }
   if (presence.policy) {
-    present.push("the policy kore-backup-restore");
+    present.push(`the policy ${RESTORE_LOGIN_NAMES.policy}`);
   }
   if (present.length > 0) {
     throw new OpenBaoRefusedError(
