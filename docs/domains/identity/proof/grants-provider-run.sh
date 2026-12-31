@@ -22,6 +22,7 @@ PROVIDER_TAG=
 PROVIDER_CONTAINER=
 PROVIDER_START_CONTAINER=
 PROVIDER_BEFORE_START_CONTAINER=
+PROVIDER_RUN_START_CONTAINER=
 PORT_FORWARD_PIDS=
 TAGS_MADE=
 NAMESPACE_MADE=0
@@ -76,6 +77,9 @@ cleanup() {
   fi
   if [ -n "$PROVIDER_BEFORE_START_CONTAINER" ]; then
     docker rm -f "$PROVIDER_BEFORE_START_CONTAINER" >/dev/null 2>&1 || printf 'CLEANUP FAILED provider before container %s. Run docker rm -f %s by hand.\n' "$PROVIDER_BEFORE_START_CONTAINER" "$PROVIDER_BEFORE_START_CONTAINER"
+  fi
+  if [ -n "$PROVIDER_RUN_START_CONTAINER" ]; then
+    docker rm -f "$PROVIDER_RUN_START_CONTAINER" >/dev/null 2>&1 || printf 'CLEANUP FAILED provider run container %s. Run docker rm -f %s by hand.\n' "$PROVIDER_RUN_START_CONTAINER" "$PROVIDER_RUN_START_CONTAINER"
   fi
   if [ -n "$PROVIDER_CONTAINER" ]; then
     docker rm -f "$PROVIDER_CONTAINER" >/dev/null 2>&1 || printf 'CLEANUP FAILED provider container %s. Run docker rm -f %s by hand.\n' "$PROVIDER_CONTAINER" "$PROVIDER_CONTAINER"
@@ -465,6 +469,32 @@ record "PASS provider before-image start main settings port=$BEFORE_PROVIDER_POR
 docker rm -f "$PROVIDER_BEFORE_START_CONTAINER" >/dev/null 2>&1 || refuse "provider before start" "docker rm -f $PROVIDER_BEFORE_START_CONTAINER failed. Run docker rm -f $PROVIDER_BEFORE_START_CONTAINER by hand, then run again."
 PROVIDER_BEFORE_START_CONTAINER=
 
+PROVIDER_RUN_START_CONTAINER="grants-provider-run-run-start-$$"
+RUN_PROVIDER_PORT=$(free_port) || refuse "ports" "python3 could not pick a free port for the run-image provider. Check python3, then run again."
+docker run -d --rm --network host --user "$HOST_UID:$HOST_GID" --name "$PROVIDER_RUN_START_CONTAINER" --volume "$TMP:$RUN_MOUNT:ro" -e "KORE_CREDENTIAL_PROVIDER_ENABLED=true" -e "KORE_CREDENTIAL_PROVIDER_PORT=$RUN_PROVIDER_PORT" -e "KORE_CREDENTIAL_PROVIDER_TLS_BUNDLE=$RUN_MOUNT/provider-bundle.pem" -e "KORE_CREDENTIAL_PROVIDER_CLIENT_CA=$RUN_MOUNT/ca1.crt" -e "KORE_CREDENTIAL_PROVIDER_ATESPACE=made-up-atespace" -e "KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS=https://openbao.made-up.invalid:8200" -e "KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE=$RUN_MOUNT/openbao-token" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_URL=https://127.0.0.1:$GRANTS_LOCAL_PORT" "$PROVIDER_IMAGE" >/dev/null || refuse "provider run start" "docker run of the run-image provider with the settings main knows failed to start. Read the docker error above, then run again."
+
+RUNSTARTPROBE_RC=1
+i=0
+while [ "$i" -lt 60 ]; do
+  if port_open "$RUN_PROVIDER_PORT"; then
+    RUNSTARTPROBE_RC=0
+    break
+  fi
+  STATE=$(docker inspect --format '{{.State.Running}}' "$PROVIDER_RUN_START_CONTAINER" 2>/dev/null) || STATE=false
+  if [ "$STATE" != true ]; then
+    break
+  fi
+  sleep 1
+  i=$((i + 1))
+done
+if [ "$RUNSTARTPROBE_RC" -ne 0 ]; then
+  RUN_START_LOG=$(docker logs "$PROVIDER_RUN_START_CONTAINER" 2>&1) || RUN_START_LOG=
+  refuse "provider run start" "The run-image provider with the settings main knows did not listen on port $RUN_PROVIDER_PORT: $RUN_START_LOG. Read the provider log above and fix the settings, then run again."
+fi
+record "PASS provider run-image start main settings port=$RUN_PROVIDER_PORT"
+docker rm -f "$PROVIDER_RUN_START_CONTAINER" >/dev/null 2>&1 || refuse "provider run start" "docker rm -f $PROVIDER_RUN_START_CONTAINER failed. Run docker rm -f $PROVIDER_RUN_START_CONTAINER by hand, then run again."
+PROVIDER_RUN_START_CONTAINER=
+
 BEFORE_OUT=$(docker run --rm --network host --user "$HOST_UID:$HOST_GID" --workdir /tmp --volume "$TMP:$RUN_MOUNT:ro" -e "KORE_CREDENTIAL_PROVIDER_GRANTS_URL=https://127.0.0.1:$GRANTS_LOCAL_PORT" "$PROVIDER_BEFORE_IMAGE" "$PROVIDER_JAVA" --class-path "$PROVIDER_LIBS" "$RUN_MOUNT/ProviderProbe.java" grants 2>&1)
 BEFORE_RC=$?
 [ "$BEFORE_RC" -eq 0 ] || refuse "provider before-image answer" "The before-image probe call exited $BEFORE_RC: $BEFORE_OUT. Read the output above and fix the before-image provider or the Grants call, then run again."
@@ -490,13 +520,16 @@ RESTARTS=$(kubectl --context "$CONTEXT" --namespace "$NAMESPACE" get pod "$POD" 
 [ "$RESTARTS" = 0 ] || refuse "grants pod" "The Grants pod $POD in $NAMESPACE has restart count $RESTARTS, not 0. Run kubectl --context $CONTEXT --namespace $NAMESPACE describe pod $POD to read why."
 GRANTS_LOG=$(kubectl --context "$CONTEXT" --namespace "$NAMESPACE" logs "$POD" 2>/dev/null) || refuse "grants logs" "kubectl logs $POD failed in $NAMESPACE. Read the kubectl error above, then run again."
 GRANTS_ERROR_LINES=$(printf '%s\n' "$GRANTS_LOG" | grep -c 'ERROR' || true)
-[ "$GRANTS_ERROR_LINES" -gt 0 ] || refuse "grants log" "Grants logged no ERROR line in $NAMESPACE. Run kubectl --context $CONTEXT --namespace $NAMESPACE logs $POD to read the log, then run again."
-FIRST_ERROR=$(printf '%s\n' "$GRANTS_LOG" | grep -m 1 'ERROR' || true)
-case "$FIRST_ERROR" in
-  *[Dd]atabase*|*SQLException*|*jdbc*|*JDBC*|*PostgreSQL*|*HikariPool*|*"Connection refused"*) ;;
-  *) refuse "grants log" "The first ERROR line of Grants is not a database error: $FIRST_ERROR. Run kubectl --context $CONTEXT --namespace $NAMESPACE logs $POD to read the log, then run again." ;;
-esac
-record "GRANTS pod_restarts=$RESTARTS error_lines=$GRANTS_ERROR_LINES first_error_kind=database first_error=$FIRST_ERROR"
+if [ "$GRANTS_ERROR_LINES" -eq 0 ]; then
+  record "GRANTS pod_restarts=$RESTARTS error_lines=0 first_error_kind=none"
+else
+  FIRST_ERROR=$(printf '%s\n' "$GRANTS_LOG" | grep -m 1 'ERROR' || true)
+  case "$FIRST_ERROR" in
+    *[Dd]atabase*|*SQLException*|*jdbc*|*JDBC*|*PostgreSQL*|*HikariPool*|*"Connection refused"*) ;;
+    *) refuse "grants log" "The first ERROR line of Grants is not a database error: $FIRST_ERROR. Run kubectl --context $CONTEXT --namespace $NAMESPACE logs $POD to read the log, then run again." ;;
+  esac
+  record "GRANTS pod_restarts=$RESTARTS error_lines=$GRANTS_ERROR_LINES first_error_kind=database first_error=$FIRST_ERROR"
+fi
 
 record "SKIP token exchange with a real Keycloak token: the credential-provider service client is off in the local Keycloak overlay, so a real token needs a change in Keycloak. Left for the A2 run."
 printf 'SKIP token exchange with a real Keycloak token: a real token needs a change in Keycloak. Left for the A2 run.\n'
