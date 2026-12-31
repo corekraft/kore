@@ -9,11 +9,36 @@ import {
   madeUpNamespace,
   serverEnv,
 } from "../../src/platform/index.js";
-import { seedAccounts } from "./openbao-chain-store-calls-environment.js";
+import {
+  auditPath,
+  cluster,
+  dockerFile,
+  seedAccounts,
+} from "./openbao-chain-store-calls-environment.js";
 import { runner } from "./openbao-chain-store-calls-support.js";
 import { stepSeed } from "./openbao-chain-store-calls-calls.js";
+import { auditLines as readAuditLines } from "./openbao-audit-lines-support.js";
 
 const longTest = 900_000;
+
+async function revokeErrorsInAudit(): Promise<string[]> {
+  const lines = await readAuditLines(dockerFile, cluster.container, auditPath);
+  return lines
+    .map(
+      (line) =>
+        JSON.parse(line) as {
+          type?: string;
+          error?: string;
+          request?: { path?: string };
+        },
+    )
+    .filter(
+      (entry) =>
+        entry.type === "response" &&
+        entry.request?.path === "auth/token/revoke",
+    )
+    .map((entry) => entry.error ?? "");
+}
 
 async function operatorTokenOf(calls: ProofCalls): Promise<string> {
   const login = await bootstrapLogin(calls);
@@ -23,22 +48,6 @@ async function operatorTokenOf(calls: ProofCalls): Promise<string> {
     );
   }
   return login.token;
-}
-
-function errorsIn(text: string): string[] | undefined {
-  try {
-    const body = JSON.parse(text) as { errors?: unknown };
-    return Array.isArray(body.errors) ? body.errors.map(String) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function storeErrorsOf(result: {
-  stdout: string;
-  stderr: string;
-}): string[] | undefined {
-  return errorsIn(result.stderr) ?? errorsIn(result.stdout);
 }
 
 export function revokeSelfCheck(): void {
@@ -56,7 +65,7 @@ export function revokeSelfCheck(): void {
         `${second}\n`,
       );
       expect(refused.code).not.toBe(0);
-      expect(storeErrorsOf(refused)).toEqual(["permission denied"]);
+      expect(await revokeErrorsInAudit()).toEqual(["permission denied"]);
     },
     longTest,
   );
