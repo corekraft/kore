@@ -16,9 +16,7 @@ async function applicationNames(root: string): Promise<Set<string>> {
       withFileTypes: true,
     });
     return new Set(
-      entries
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => entry.name),
+      entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name),
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
@@ -42,7 +40,7 @@ export async function applicationValuesErrors(
     .filter(([application]) => !known.has(application))
     .map(
       ([application]) =>
-        `environment.applicationValues names unknown application ${application}; list the name in the catalog of applications, or remove the entry`,
+        `environment.applicationValues names unknown application ${application}; use the name of a folder below apps/, or remove the entry`,
     );
   const candidates = entries
     .filter(([application]) => known.has(application))

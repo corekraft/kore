@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
+  absolute,
   internalGateway,
   isLocalProvider,
   platformPlan,
@@ -17,6 +18,9 @@ vi.mock("../config/index.js");
 const repository = fakeRepository();
 
 beforeEach(() => {
+  vi.mocked(absolute).mockImplementation((repo, path) =>
+    path.startsWith("/") ? path : `${repo.root}/${path}`,
+  );
   vi.mocked(isLocalProvider).mockReturnValue(true);
   vi.mocked(platformPlan).mockReturnValue({
     domain: "kore.internal",
@@ -86,9 +90,9 @@ test("a workload's values files come before every --set-string argument, so no v
     "grants",
     "/charts/w",
     "--values",
-    values[0],
+    `/repo/${values[0]}`,
     "--values",
-    values[1],
+    `/repo/${values[1]}`,
     "--namespace",
     "grants",
     "--kube-context",

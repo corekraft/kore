@@ -217,7 +217,7 @@ test("application values must name an application in the catalog of applications
     }),
   });
   expect(await overlayErrors(repository([], environment))).toEqual([
-    "environment.applicationValues names unknown application ghost; list the name in the catalog of applications, or remove the entry",
+    "environment.applicationValues names unknown application ghost; use the name of a folder below apps/, or remove the entry",
   ]);
 });
 

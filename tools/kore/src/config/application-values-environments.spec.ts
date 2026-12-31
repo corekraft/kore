@@ -36,7 +36,8 @@ test.each(mainEnvironments)(
     const args = releaseArgs(repository, "grants", "grants", "/charts/w", {
       values: applicationValues(repository, "grants"),
     });
-    expect(args).not.toContain("--values");
-    expect(args.filter((arg) => arg.startsWith("--values"))).toEqual([]);
+    expect(args).toEqual(
+      releaseArgs(repository, "grants", "grants", "/charts/w"),
+    );
   },
 );

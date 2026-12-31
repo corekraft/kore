@@ -1,4 +1,5 @@
 import {
+  absolute,
   isLocalProvider,
   platformPlan,
   registryPlan,
@@ -24,7 +25,10 @@ export function releaseArgs(
     "--install",
     release,
     chartPath,
-    ...(values ?? []).flatMap((path) => ["--values", path]),
+    ...(values ?? []).flatMap((path) => [
+      "--values",
+      absolute(repository, path),
+    ]),
     "--namespace",
     name,
     "--kube-context",
