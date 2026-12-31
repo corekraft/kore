@@ -142,7 +142,7 @@ class EventFeedTest {
 
         val first = memory.append(event())
         val second = memory.append(event())
-        waitUntil { healthyHeard.size == 2 }
+        waitUntil { healthyHeard.size == 2 && callbacks.size == 1 && sentByFailing.size == 1 }
 
         assertThat(healthyHeard).containsExactly(first.id, second.id)
         assertThat(sentByFailing).containsExactly(first.id)
