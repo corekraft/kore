@@ -650,7 +650,7 @@
         "name": "openbao-restore-login",
         "kind": "feature",
         "applies": ["nonprod"],
-        "reason": "The render includes the restore login and its own mount only while this value is on. The login binds one ServiceAccount by exact name in its namespace with a 900-second token and one policy with update on the snapshot restore path. The value stays off until the restore command is on main. That command is in [Request: the OpenBao restore command refuses a store with data and a snapshot without a passed drill](https://github.com/corekraft/kore/issues/9879). Off by default and never in prod, this value is on only for a rebuild in nonprod, before a fresh OpenBao first starts. The restore steps in [Restore an OpenBao snapshot from the controller into a fresh instance](https://github.com/corekraft/kore/issues/1660) turn it off after the restore.",
+        "reason": "The render includes the restore login and its own mount only while this value is on. The login binds one ServiceAccount by exact name in its namespace with a 900-second token and one policy with update on the snapshot restore path. The value stays off until the restore command, with the three refusals of [Request: the OpenBao restore command refuses a store with data and a snapshot without a passed drill](https://github.com/corekraft/kore/issues/9879), is on main. Off by default and never in prod, this value is on only for a rebuild in nonprod, before a fresh OpenBao first starts. The restore steps in [Restore an OpenBao snapshot from the controller into a fresh instance](https://github.com/corekraft/kore/issues/1660) turn it off after the restore.",
         "requires": ["openbao"]
       },
       {
