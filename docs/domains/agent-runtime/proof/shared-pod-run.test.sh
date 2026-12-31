@@ -112,6 +112,13 @@ case "$PATH_PART" in
     BODY='{"flags":"off"}'
     ;;
 esac
+if [ "$PORT" = 18081 ]; then
+  case "$PATH_PART" in
+    /api/v1/agent-sandboxes)
+      if [ -n "${STUB_BEFORE_SANDBOX_BODY:-}" ]; then BODY=$STUB_BEFORE_SANDBOX_BODY; fi
+      ;;
+  esac
+fi
 if [ "$PORT" = 18082 ]; then
   case "$PATH_PART" in
     /api/v1/agent-sandboxes)
@@ -185,7 +192,7 @@ expect_no_calls() {
 }
 
 reset_env() {
-  unset STUB_CONTEXT STUB_NS_EXISTS STUB_RESTARTS STUB_LOGS STUB_REMAINING STUB_RUN_FAIL_POD STUB_AFTER_OTHER_STATUS STUB_AFTER_SANDBOX_STATUS STUB_AFTER_SANDBOX_BODY STUB_K3D_FAIL STUB_BEFORE_IMAGE_ID STUB_AFTER_IMAGE_ID
+  unset STUB_CONTEXT STUB_NS_EXISTS STUB_RESTARTS STUB_LOGS STUB_REMAINING STUB_RUN_FAIL_POD STUB_AFTER_OTHER_STATUS STUB_AFTER_SANDBOX_STATUS STUB_AFTER_SANDBOX_BODY STUB_BEFORE_SANDBOX_BODY STUB_K3D_FAIL STUB_BEFORE_IMAGE_ID STUB_AFTER_IMAGE_ID
   : > "$STUB_CALLS"
 }
 
@@ -300,6 +307,9 @@ expect_call_pair "loads the after image into the node by digest" "k3d image impo
 expect_call "removes the before pod by name" "kubectl delete pod shared-before"
 expect_call "removes the after pod by name" "kubectl delete pod shared-after"
 expect_no_call "never removes the namespace" "kubectl delete namespace"
+expect_call_pair "the before pod turns the telemetry exporter off" '"name":"shared-before"' '{"name":"OTEL_SDK_DISABLED","value":"true"}'
+expect_call_pair "the after pod turns the telemetry exporter off" '"name":"shared-after"' '{"name":"OTEL_SDK_DISABLED","value":"true"}'
+if [ "$(grep -c -F -- '{"name":"OTEL_SDK_DISABLED","value":"true"}' "$STUB_CALLS")" = 2 ]; then pass "both pods set the telemetry exporter off the same way"; else fail "both pods set the telemetry exporter off the same way" "a pod lacks OTEL_SDK_DISABLED=true"; fi
 
 reset_env
 reset_args
@@ -333,6 +343,16 @@ run_valid
 expect_rc "refuses a sandbox call whose code differs" 1
 expect_out "names the sandbox status and code check" "REFUSED status and code match"
 expect_out "names the sandbox call with the differing code" "The sandbox call without token differs"
+
+reset_env
+reset_args
+export STUB_BEFORE_SANDBOX_BODY='{"code":"SUBORG_UNKNOWN","message":"no suborg"}'
+export STUB_AFTER_SANDBOX_BODY='{"code":"SUBORG_UNKNOWN","message":"no suborg"}'
+run_valid
+expect_rc "refuses a sandbox code that both pods agree on but that is not CALLER_UNKNOWN" 1
+expect_out "names the sandbox code check" "REFUSED sandbox code"
+expect_out "names the wanted code CALLER_UNKNOWN in the refusal" "not CALLER_UNKNOWN"
+expect_call "removes the after pod after a sandbox code refusal" "kubectl delete pod shared-after"
 
 reset_env
 reset_args

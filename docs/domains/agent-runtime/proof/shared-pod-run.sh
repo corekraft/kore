@@ -12,6 +12,7 @@ AFTER_PORT=18082
 HEALTH_PATH=/actuator/health/liveness
 SANDBOX_PATH='/api/v1/agent-sandboxes?suborg=made-up'
 SANDBOX_STATUS_WANTED=401
+SANDBOX_CODE_WANTED=CALLER_UNKNOWN
 READINESS_PATH=/actuator/health/readiness
 SECURITY_CONTEXT='{"allowPrivilegeEscalation":false,"readOnlyRootFilesystem":true,"capabilities":{"drop":["ALL"]}}'
 RESOURCES='{"requests":{"cpu":"100m","memory":"384Mi"},"limits":{"memory":"1Gi"}}'
@@ -90,7 +91,7 @@ pod_manifest() {
 {"apiVersion":"v1","kind":"Pod","metadata":{"name":"$1","labels":{"app":"shared-pod-run"}},"spec":{
 "restartPolicy":"Never","automountServiceAccountToken":false,
 "securityContext":{"runAsNonRoot":true,"seccompProfile":{"type":"RuntimeDefault"}},
-"containers":[{"name":"service","image":"$IMAGE_REPO@$2","imagePullPolicy":"IfNotPresent","ports":[{"containerPort":$CONTAINER_PORT}],
+"containers":[{"name":"service","image":"$IMAGE_REPO@$2","imagePullPolicy":"IfNotPresent","env":[{"name":"OTEL_SDK_DISABLED","value":"true"}],"ports":[{"containerPort":$CONTAINER_PORT}],
 "securityContext":$SECURITY_CONTEXT,"resources":$RESOURCES,
 "volumeMounts":[{"name":"tmp","mountPath":"/tmp"}]}],
 "volumes":[{"name":"tmp","emptyDir":{}}]}}
@@ -230,6 +231,7 @@ A_HEALTH_STATUS=$1; A_HEALTH_DIGEST=$2; A_SANDBOX_STATUS=$3; A_SANDBOX_CODE=$4; 
 
 [ "$B_HEALTH_STATUS $B_HEALTH_DIGEST" = "$A_HEALTH_STATUS $A_HEALTH_DIGEST" ] || refuse "status and body match" "The health call differs between $BEFORE_POD and $AFTER_POD in status or body."
 [ "$B_SANDBOX_STATUS $B_SANDBOX_CODE" = "$A_SANDBOX_STATUS $A_SANDBOX_CODE" ] || refuse "status and code match" "The sandbox call without token differs between $BEFORE_POD and $AFTER_POD in status or code."
+[ "$B_SANDBOX_CODE" = "$SANDBOX_CODE_WANTED" ] || refuse "sandbox code" "The sandbox call to $BEFORE_POD and $AFTER_POD answered code $B_SANDBOX_CODE, not $SANDBOX_CODE_WANTED. Run curl http://127.0.0.1:$BEFORE_PORT$SANDBOX_PATH by hand to read the body."
 [ "$B_READINESS_STATUS" = "$A_READINESS_STATUS" ] || refuse "status match" "The readiness call differs between $BEFORE_POD and $AFTER_POD in status."
 printf 'PASS status and body match on the health call, status and code match on the sandbox call, status match on the readiness call\n'
 
