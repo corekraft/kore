@@ -9,9 +9,14 @@ import {
   imagesTriggerProblems,
   namedSignerProblems,
   onValueProblems,
+  type ParseFault,
+  type ParsedWorkflow,
+  parseWorkflow,
   pushKeyProblems,
   triggers,
 } from "./workflow-permissions-on.js";
+
+export { parseWorkflow };
 
 export const UNREADABLE_ON_FLAG = "workflow-permissions-unreadable-on";
 
@@ -41,74 +46,37 @@ const SIGNING_JOBS = new Map<string, { gate: string; runsOn: string }>([
 ]);
 const SIGNING_JOB_NAMES = [...SIGNING_JOBS.keys()];
 
-type Node = { [key: string]: string | Node };
+type Node = { [key: string]: unknown };
 
 const isMap = (value: unknown): value is Node =>
-  typeof value === "object" && value !== null;
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
-type Frame = { indent: number; node: Node };
-
-function addEntry(stack: Frame[], indent: number, body: string): number | null {
-  const match = /^["']?([^:"']+)["']?:\s*(.*)$/.exec(body);
-  if (!match) {
-    return null;
+function containsMergeKey(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.some(containsMergeKey);
   }
-  const key = match[1] as string;
-  while ((stack[stack.length - 1] as Frame).indent >= indent) {
-    stack.pop();
+  if (!isMap(value)) {
+    return false;
   }
-  const parent = (stack[stack.length - 1] as Frame).node;
-  const value = (match[2] as string).trim();
-  if (value === "") {
-    const child: Node = {};
-    parent[key] = child;
-    stack.push({ indent, node: child });
-    return null;
-  }
-  parent[key] = value;
-  return /^[|>]/.test(value) ? indent : null;
+  return Object.entries(value).some(
+    ([key, child]) => key === "<<" || containsMergeKey(child),
+  );
 }
 
-type OpenIf = { indent: number; node: Node };
-
-export function parseWorkflow(text: string): Node {
-  const rootNode: Node = {};
-  const stack: Frame[] = [{ indent: -1, node: rootNode }];
-  let skipAbove: number | null = null;
-  let openIf: OpenIf | null = null;
-  for (const raw of text.split("\n")) {
-    const line = raw.replace(/(^|\s)#.*$/, "");
-    const indent = line.length - line.trimStart().length;
-    if (line.trim() === "" || (skipAbove !== null && indent > skipAbove)) {
-      continue;
-    }
-    const body = line.trim();
-    if (openIf !== null && indent > openIf.indent) {
-      const first = openIf.node["if"];
-      openIf.node["if"] = `${typeof first === "string" ? first : ""}\n${body}`;
-      continue;
-    }
-    openIf = null;
-    skipAbove = null;
-    if (body.startsWith("-")) {
-      skipAbove = indent - 1;
-      continue;
-    }
-    skipAbove = addEntry(stack, indent, body);
-    const top = stack[stack.length - 1];
-    if (
-      skipAbove === null &&
-      top !== undefined &&
-      /^["']?if["']?:\s*\S/.test(body)
-    ) {
-      openIf = { indent, node: top.node };
-    }
-  }
-  return rootNode;
+function parseFaultProblems(file: string, parsed: ParsedWorkflow): string[] {
+  const format = (kind: string, faults: ParseFault[]) =>
+    faults.map(
+      ({ line, message }) =>
+        `${file}: line ${line}: workflow YAML ${kind}: ${message}; fix the YAML so the whole workflow reads`,
+    );
+  return [
+    ...format("parse error", parsed.errors),
+    ...format("warning", parsed.warnings),
+  ];
 }
 
-function writeScopes(permissions: string | Node | undefined): string[] | null {
-  if (permissions === undefined) {
+function writeScopes(permissions: unknown): string[] | null {
+  if (permissions === undefined || permissions === null) {
     return null;
   }
   if (isMap(permissions)) {
@@ -119,12 +87,7 @@ function writeScopes(permissions: string | Node | undefined): string[] | null {
   if (permissions === "read-all") {
     return [];
   }
-  if (!permissions.trimStart().startsWith("{")) {
-    return [permissions];
-  }
-  return [...permissions.matchAll(/([\w-]+)\s*:\s*write\b/g)].map(
-    (m) => m[1] as string,
-  );
+  return [typeof permissions === "string" ? permissions : String(permissions)];
 }
 
 function imagesJobProblems(
@@ -192,9 +155,7 @@ function jobProblems(
   const condition = job["if"];
   if (signer !== undefined && signing.length > 0 && condition !== signer.gate) {
     problems.push(
-      typeof condition === "string" && condition.includes("\n")
-        ? `${file}: signing job ${name} must run only for ${signer.runsOn}; its if: spans more than one line, and the gate must be one line equal to the exact condition, so write \`if: ${signer.gate}\` on one line`
-        : `${file}: signing job ${name} must run only for ${signer.runsOn}; add \`if: ${signer.gate}\``,
+      `${file}: signing job ${name} must run only for ${signer.runsOn}; add \`if: ${signer.gate}\``,
     );
   }
   if (!isRelease && !IMAGES_CALLERS.includes(file)) {
@@ -207,12 +168,49 @@ function jobProblems(
   return problems;
 }
 
+function jobListProblems(
+  file: string,
+  jobs: unknown,
+  on: string[] | null,
+): string[] {
+  const map = isMap(jobs) ? jobs : {};
+  return Object.entries(map).flatMap(([name, job]) => {
+    if (containsMergeKey(job)) {
+      return [
+        `${file}: job ${name} uses the YAML merge key \`<<\`; write the job's keys out in full under the job and drop the merge key`,
+      ];
+    }
+    return (
+      evidenceJobProblems(file, name, job, on) ??
+      cockpit.cockpitJobProblems(file, name, job) ??
+      jobProblems(file, name, job, on)
+    );
+  });
+}
+
+function releaseTriggerProblems(file: string, on: string[] | null): string[] {
+  if (file !== RELEASE || on === null) {
+    return [];
+  }
+  return on
+    .filter((trigger) => PR_TRIGGERS.includes(trigger))
+    .map(
+      (trigger) =>
+        `${file}: must not run on ${trigger}; a pull request could mint a trusted signature, so remove the trigger`,
+    );
+}
+
 function fileProblems(
   file: string,
   text: string,
   readableOn: boolean,
 ): string[] {
-  const workflow = parseWorkflow(text);
+  const parsed = parseWorkflow(text);
+  const faults = parseFaultProblems(file, parsed);
+  if (faults.length > 0) {
+    return faults;
+  }
+  const workflow = parsed.workflow;
   const problems: string[] = [];
   const top = writeScopes(workflow["permissions"]);
   if (top === null || top.length > 0) {
@@ -225,35 +223,17 @@ function fileProblems(
   }
   const onProblems = readableOn ? onValueProblems(file, text) : [];
   problems.push(...onProblems);
-  const on =
-    onProblems.length === 0
-      ? triggers(workflow["on"] ?? workflow["true"])
-      : null;
-  problems.push(
-    ...cockpit.cockpitTriggerProblems(file, workflow["on"] ?? workflow["true"]),
-  );
-  const jobs = isMap(workflow["jobs"]) ? workflow["jobs"] : {};
-  for (const [name, job] of Object.entries(jobs)) {
-    problems.push(
-      ...(evidenceJobProblems(file, name, job, on) ??
-        cockpit.cockpitJobProblems(file, name, job) ??
-        jobProblems(file, name, job, on)),
-    );
-  }
+  const raw = workflow["on"] ?? workflow["true"];
+  const on = onProblems.length === 0 ? triggers(raw) : null;
+  problems.push(...cockpit.cockpitTriggerProblems(file, raw));
+  problems.push(...jobListProblems(file, workflow["jobs"], on));
   if (IMAGES_CALLERS.includes(file)) {
-    const raw = workflow["on"] ?? workflow["true"];
     problems.push(
       ...imagesTriggerProblems(file, on, raw),
       ...pushKeyProblems(file, raw),
     );
   }
-  if (file === RELEASE && on !== null) {
-    for (const trigger of on.filter((t) => PR_TRIGGERS.includes(t))) {
-      problems.push(
-        `${file}: must not run on ${trigger}; a pull request could mint a trusted signature, so remove the trigger`,
-      );
-    }
-  }
+  problems.push(...releaseTriggerProblems(file, on));
   return problems;
 }
 

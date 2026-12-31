@@ -1,3 +1,5 @@
+import { parseDocument, type YAMLError } from "yaml";
+
 const BARE_NAME = "[A-Za-z_][\\w-]*";
 const ON_KEY = /^(on|"on"|'on'|true)\s*:(.*)$/;
 const READABLE_VALUE = new RegExp(
@@ -6,7 +8,35 @@ const READABLE_VALUE = new RegExp(
 const TRIGGER_KEY = new RegExp(`^["']?${BARE_NAME}["']?:(\\s|$)`);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export interface ParseFault {
+  line: number;
+  message: string;
+}
+
+export interface ParsedWorkflow {
+  workflow: Record<string, unknown>;
+  errors: ParseFault[];
+  warnings: ParseFault[];
+}
+
+function parseFault(error: YAMLError): ParseFault {
+  const message = (error.message.split("\n")[0] ?? error.message)
+    .replace(/ at line \d+, column \d+:$/, "")
+    .replace(/:$/, "");
+  return { line: error.linePos?.[0]?.line ?? 1, message };
+}
+
+export function parseWorkflow(text: string): ParsedWorkflow {
+  const document = parseDocument(text, { merge: false });
+  const parsed: unknown = document.toJS();
+  return {
+    workflow: isObject(parsed) ? parsed : {},
+    errors: document.errors.map(parseFault),
+    warnings: document.warnings.map(parseFault),
+  };
+}
 
 export const unreadableOn = (file: string, line: string): string =>
   `${file}: on: value cannot be read whole: "${line}"; write the triggers on one line as a flow list of bare names, such as \`on: [workflow_call]\`, or as a block mapping with one trigger per key`;
@@ -39,11 +69,12 @@ function blockProblems(file: string, body: string[]): string[] {
   return [];
 }
 
-export function triggers(
-  on: string | Record<string, unknown> | undefined,
-): string[] {
+export function triggers(on: unknown): string[] {
   if (isObject(on)) {
     return Object.keys(on);
+  }
+  if (Array.isArray(on)) {
+    return on.map((trigger) => String(trigger).trim()).filter(Boolean);
   }
   return String(on ?? "")
     .replace(/[[\]]/g, "")
@@ -67,7 +98,9 @@ export function imagesTriggerProblems(
   }
   const push = isObject(raw) ? raw["push"] : undefined;
   const branches = isObject(push) ? push["branches"] : undefined;
-  return branches === "[main]"
+  const onlyMain =
+    Array.isArray(branches) && branches.length === 1 && branches[0] === "main";
+  return onlyMain
     ? []
     : [
         `${file}: push must name only main; write \`branches: [main]\` on one line under push`,
@@ -75,7 +108,11 @@ export function imagesTriggerProblems(
 }
 
 const PUSH_KEYS_ALLOWED = ["branches", "paths", "paths-ignore"];
-const PUSH_KEY_CALLERS = ["agent-runtime-images.yml", "lanes-images.yml"];
+const PUSH_KEY_CALLERS = [
+  "images.yml",
+  "agent-runtime-images.yml",
+  "lanes-images.yml",
+];
 
 export function pushKeyProblems(file: string, raw: unknown): string[] {
   const push = isObject(raw) ? raw["push"] : undefined;

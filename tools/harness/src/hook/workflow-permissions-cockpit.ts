@@ -47,12 +47,10 @@ const COCKPIT_ENTRIES: readonly CockpitEntry[] = [
   COCKPIT_FACTORY_POST,
 ];
 
-const PUSH_BRANCHES = /^\[\s*(main|"main"|'main')\s*\]$/;
-
-type Node = { [key: string]: string | Node };
+type Node = { [key: string]: unknown };
 
 const isMap = (value: unknown): value is Node =>
-  typeof value === "object" && value !== null;
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function scopeProblems(entry: CockpitEntry, job: Node): string[] {
   const requested = isMap(job["permissions"]) ? job["permissions"] : {};
@@ -98,9 +96,12 @@ export function cockpitJobProblems(
   return problems;
 }
 
-function triggerNames(on: string | Node | undefined): string[] {
+function triggerNames(on: unknown): string[] {
   if (isMap(on)) {
     return Object.keys(on);
+  }
+  if (Array.isArray(on)) {
+    return on.map((trigger) => String(trigger).trim()).filter(Boolean);
   }
   return String(on ?? "")
     .replace(/[[\]]/g, "")
@@ -109,7 +110,7 @@ function triggerNames(on: string | Node | undefined): string[] {
     .filter(Boolean);
 }
 
-function pushOnlyOnMain(on: string | Node | undefined): boolean {
+function pushOnlyOnMain(on: unknown): boolean {
   if (!isMap(on)) {
     return false;
   }
@@ -118,13 +119,12 @@ function pushOnlyOnMain(on: string | Node | undefined): boolean {
     return false;
   }
   const branches = push["branches"];
-  return typeof branches === "string" && PUSH_BRANCHES.test(branches);
+  return (
+    Array.isArray(branches) && branches.length === 1 && branches[0] === "main"
+  );
 }
 
-export function cockpitTriggerProblems(
-  file: string,
-  on: string | Node | undefined,
-): string[] {
+export function cockpitTriggerProblems(file: string, on: unknown): string[] {
   const entry = COCKPIT_ENTRIES.find((candidate) => candidate.file === file);
   if (entry === undefined) {
     return [];

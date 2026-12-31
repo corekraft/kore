@@ -39,8 +39,11 @@ describe("permissionProblems: an on: value the guard cannot read whole in releas
   });
 });
 
-describe("permissionProblems: with the flag off, the release on: value keeps its line-by-line verdicts", () => {
-  it("accepts a wrapped trigger list, as the guard did before the flag", () => {
+describe("permissionProblems: with the flag off, the release on: value keeps its verdicts", () => {
+  const PR =
+    "release.yaml: must not run on pull_request; a pull request could mint a trusted signature, so remove the trigger";
+
+  it("refuses a wrapped trigger list that holds pull_request", () => {
     expect(
       permissionProblems(
         {
@@ -48,10 +51,10 @@ describe("permissionProblems: with the flag off, the release on: value keeps its
         },
         false,
       ),
-    ).toEqual([]);
+    ).toEqual([PR]);
   });
 
-  it("accepts a flow mapping of triggers, as the guard did before the flag", () => {
+  it("refuses a flow mapping of triggers that holds pull_request", () => {
     expect(
       permissionProblems(
         {
@@ -61,7 +64,7 @@ describe("permissionProblems: with the flag off, the release on: value keeps its
         },
         false,
       ),
-    ).toEqual([]);
+    ).toEqual([PR]);
   });
 
   it("keeps the block form of the tag trigger accepted", () => {
