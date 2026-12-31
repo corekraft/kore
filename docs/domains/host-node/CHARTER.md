@@ -26,6 +26,7 @@ owns:
     "tools/kore/src/config/vps-incus-removal.spec.ts",
     "tools/kore/src/config/vps-judge-vm.spec.ts",
     "tools/kore/src/config/vps-k3s-epyc-vms.spec.ts",
+    "tools/kore/src/config/vps-k3s-upgrade-window.spec.ts",
     "tools/kore/integration/config/vps-environment.spec.ts",
     "tools/kore/integration/config/vps-host-ports.spec.ts",
     "tools/kore/integration/config/vps-k3s-*.spec.ts",
