@@ -11,7 +11,7 @@ Source: [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https
 
 ## Context
 
-The code change of pull request [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) changes six code files. They are `images/backstage/package.json`, `images/backstage/package-lock.json`, `images/backstage/src/advisory-pins.test.js`, `images/backstage/src/glob-pin.test.js`, `tools/kore/integration/config/backstage-lock-floors.spec.ts` and `tools/kore/package-lock.json`. It moves the portal image to newer dependency versions. Main keeps the old portal image pinned. The live run must prove the new image on kore-local.
+The code change of pull request [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842) changes seven code files. They are `images/backstage/package.json`, `images/backstage/package-lock.json`, `images/backstage/src/advisory-pins.test.js`, `images/backstage/src/cross-spawn-pin.test.js`, `images/backstage/src/glob-pin.test.js`, `images/backstage/src/lock-copies.test-support.js` and `tools/kore/package-lock.json`. It moves the portal image to newer dependency versions. Main keeps the old portal image pinned. The live run must prove the new image on kore-local.
 
 `kore local up` has no path for a platform image. It builds and signs application images and records their digests in `.kore/state/environments/local/local-images.lock.json`. Platform image digests stay in committed chart values, such as `infra/environments/common/values/platform-backstage.yaml`. The live run therefore changes only that portal image line on a temporary run branch.
 
@@ -19,7 +19,7 @@ The run branch goes to origin because local Argo CD reads its revision from GitH
 
 The portal is a platform component on kore-local. No agent sandbox runs the portal, so the proof has no agent-sandbox archive.
 
-The record goes into pull request [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842). It covers two live runs of this pull request: the second, which started on 2026-12-31 at 03:39:46Z, and the third, which started at 04:22:00Z. It covers no further run. The proof comment of each live run names its head, its image and its tree. A record-only commit changes no file under `images/backstage`.
+The record goes into pull request [fix(deps): pin glob, js-yaml and ws past the new scan advisories](https://github.com/corekraft/kore/pull/9842). It covers three live runs: the second started at 2026-12-31 03:39:46Z, the third started at 04:22:00Z and the fourth started at 08:04:00Z. It covers no further run. The proof for this pull request is the fourth live run only; the other live runs are history. The proof comment of each live run names its head, its image and its tree. A record-only commit changes no file under `images/backstage`.
 
 The record keeps the same safety pattern in the pull request body, the commit trailer and the declaration.
 
