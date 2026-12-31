@@ -123,7 +123,7 @@ export function parseOpenBaoSnapshotManifest(
   }
   if (!hasSnapshotShape(value)) {
     throw new OpenBaoRefusedError(
-      `the manifest at ${key} is missing or is not an OpenBao snapshot manifest, or its sealKeyId is missing; nothing was decrypted. Pick another snapshot, or check that the snapshot job wrote a complete manifest beside its object`,
+      `the manifest at ${key} is missing or is not an OpenBao snapshot manifest, or its sealKeyId is missing, or its snapshotJob is not a string; nothing was decrypted. Pick another snapshot, or check that the snapshot job wrote a complete manifest beside its object`,
     );
   }
   return value;

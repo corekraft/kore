@@ -185,5 +185,5 @@ test("a manifest whose snapshotJob is not a string is refused with its key, and 
   );
   expect(() =>
     parseOpenBaoSnapshotManifest(manifest, "key.manifest.json"),
-  ).toThrow(/key\.manifest\.json.*nothing was decrypted/);
+  ).toThrow(/key\.manifest\.json.*snapshotJob.*nothing was decrypted/);
 });
