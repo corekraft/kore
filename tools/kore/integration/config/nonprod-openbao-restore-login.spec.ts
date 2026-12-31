@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { test } from "vitest";
+import { parse } from "yaml";
 import { featureEnabled, loadRepository } from "../../src/config/index.js";
 import {
   allNamedDifferences,
@@ -129,6 +130,20 @@ test("the restore role binds the one ServiceAccount in its namespace, with a 900
   assert.match(config, /token_ttl = 900/);
   assert.match(config, /token_max_ttl = 900/);
   assert.match(config, /token_no_default_policy = true/);
+});
+
+test("the restore role binds the namespace that the platform config names for the backup jobs", async () => {
+  const repository = await loadRepository("nonprod");
+  const path = "infra/charts/platform-config/values.yaml";
+  const values = parse(
+    await readFile(join(repository.root, path), "utf8"),
+  ) as { backupJobs?: { namespace?: unknown } } | null;
+  const backupNamespace = values?.backupJobs?.namespace;
+  assert.equal(
+    backupNamespace,
+    namespace,
+    `${path} must set backupJobs.namespace to ${namespace}. The restore role binds bound_service_account_namespaces to that value.`,
+  );
 });
 
 test("the restore policy grants update on the snapshot restore path only, and never the force path", async () => {
