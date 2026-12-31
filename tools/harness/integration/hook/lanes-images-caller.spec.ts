@@ -163,8 +163,8 @@ describe("a change to lanes starts only its own image build", () => {
   });
 });
 
-describe("the images of lanes are signed as the other app images", () => {
-  it("keeps its pinned full commit while the undercurrent caller moves to a newer one", async () => {
+describe("the images of lanes keep their own trusted signer", () => {
+  it("keeps its pinned full commit", async () => {
     const lanes = pinnedIn(callerJobText(await callerText(), "images"));
 
     expect(lanes).toBe("808fdaeb29f14b7be94277515a847cb2681371bc");
