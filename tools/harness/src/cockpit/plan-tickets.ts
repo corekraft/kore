@@ -12,6 +12,10 @@ const REPO_OWNER = "corekraft";
 const REPO_NAME = "kore";
 const ACCEPT = "application/vnd.github+json";
 const BLOCKED_BY_PAGE_LIMIT = 5;
+const PAGE_LIMIT_REASON = `GitHub listed more than ${BLOCKED_BY_PAGE_LIMIT} pages of blocked-by links, the most one read follows (BLOCKED_BY_PAGE_LIMIT in tools/harness/src/cockpit/plan-tickets.ts)`;
+const MAX_ISSUES_IN_FLIGHT = 8;
+const REQUEST_LIMIT_MS = 10_000;
+const READ_LIMIT_MS = 60_000;
 const ISSUE_LINK =
   /https:\/\/github\.com\/([^\s/)]+)\/([^\s/)]+)\/issues\/(\d+)/g;
 
@@ -22,11 +26,12 @@ interface IssueLink {
   number: number;
 }
 
-type Reply =
-  | { ok: true; body: unknown; next: string | null }
-  | { ok: false; reason: string };
-type StateRead =
-  { ok: true; state: TicketState } | { ok: false; reason: string };
+type Fail = { ok: false; reason: string; timedOut: boolean };
+type Reply = { ok: true; body: unknown; next: string | null } | Fail;
+type StateRead = { ok: true; state: TicketState } | Fail;
+type BlockersRead = { ok: true; links: string[] } | Fail;
+type Outcome = [IssueLink, StateRead, BlockersRead];
+type BlockerState = { map: Map<string, IssueLink>; seen: Set<string> };
 
 export async function ticketFactsOf(
   planTexts: readonly string[],
@@ -34,36 +39,97 @@ export async function ticketFactsOf(
 ): Promise<TicketFacts> {
   const warn = input.warn ?? (() => undefined);
   const facts = new Map<string, TicketFact>();
-  const requested = new Set<string>();
   const blockers = new Map<string, IssueLink>();
-  for (const link of issueLinksOf(planTexts)) {
-    requested.add(link.url);
-    const state = await stateOfLink(link, input, warn);
-    if (state === null) {
+  const links = issueLinksOf(planTexts);
+  const requested = new Set(links.map((link) => link.url));
+  const deadline = Date.now() + READ_LIMIT_MS;
+  const outcomes = await inFlightOf(links, (link) =>
+    readLinkOf(link, input, deadline, true),
+  );
+  const timedOut = new Set<string>();
+  const notices: string[] = [];
+  const blockerState = { map: blockers, seen: requested };
+  applyOutcomes(outcomes, facts, notices, timedOut, blockerState);
+  const blockerOutcomes = await inFlightOf([...blockers], ([url, link]) =>
+    readLinkOf({ ...link, url }, input, deadline, false),
+  );
+  applyOutcomes(blockerOutcomes, facts, notices, timedOut);
+  if (timedOut.size > 0) {
+    notices.push(timeLimitNotice(timedOut.size));
+  }
+  notices.forEach((line) => warn(line));
+  return facts;
+}
+
+function applyOutcomes(
+  outcomes: readonly Outcome[],
+  facts: Map<string, TicketFact>,
+  notices: string[],
+  timedOut: Set<string>,
+  blockerState?: BlockerState,
+): void {
+  for (const [link, state, blockers] of outcomes) {
+    if (!state.ok) {
+      recordFailure(link, state, notices, timedOut, issueFailure);
       continue;
     }
-    const links = await blockedByOf(link, input, warn);
-    facts.set(link.url, { state, blockedBy: links });
-    if (links === null) {
+    if (!blockers.ok) {
+      facts.set(link.url, { state: state.state, blockedBy: null });
+      recordFailure(link, blockers, notices, timedOut, blockersFailure);
       continue;
     }
-    for (const blocked of links) {
-      if (!requested.has(blocked)) {
-        blockers.set(blocked, parseCanonical(blocked, link));
+    facts.set(link.url, { state: state.state, blockedBy: blockers.links });
+    if (blockerState === undefined) {
+      continue;
+    }
+    for (const url of blockers.links) {
+      if (!blockerState.seen.has(url)) {
+        blockerState.map.set(url, parseCanonical(url, link));
       }
     }
   }
-  for (const [url, link] of blockers) {
-    if (requested.has(url)) {
-      continue;
-    }
-    requested.add(url);
-    const state = await stateOfLink(link, input, warn);
-    if (state !== null) {
-      facts.set(url, { state, blockedBy: [] });
-    }
+}
+
+function recordFailure(
+  link: IssueLink,
+  failure: Fail,
+  notices: string[],
+  timedOut: Set<string>,
+  notice: (issue: number, reason: string) => string,
+): void {
+  if (failure.timedOut) {
+    timedOut.add(link.url);
+  } else {
+    notices.push(notice(link.number, failure.reason));
   }
-  return facts;
+}
+
+async function inFlightOf<Item, Result>(
+  items: readonly Item[],
+  read: (item: Item) => Promise<Result>,
+): Promise<Result[]> {
+  const results: Result[] = [];
+  for (let start = 0; start < items.length; start += MAX_ISSUES_IN_FLIGHT) {
+    const batch = items.slice(start, start + MAX_ISSUES_IN_FLIGHT);
+    results.push(...(await Promise.all(batch.map((item) => read(item)))));
+  }
+  return results;
+}
+
+async function readLinkOf(
+  link: IssueLink,
+  input: PlanTicketRead,
+  deadline: number,
+  withBlockers: boolean,
+): Promise<Outcome> {
+  const state = await stateOfLink(link, input, deadline);
+  if (!state.ok) {
+    return [link, state, { ok: true, links: [] }];
+  }
+  const blockers: BlockersRead = withBlockers
+    ? await blockedByOf(link, input, deadline)
+    : { ok: true, links: [] };
+  return [link, state, blockers];
 }
 
 function issueLinksOf(planTexts: readonly string[]): IssueLink[] {
@@ -91,29 +157,20 @@ function parseCanonical(url: string, link: IssueLink): IssueLink {
 async function stateOfLink(
   link: IssueLink,
   input: PlanTicketRead,
-  warn: (line: string) => void,
-): Promise<TicketState | null> {
-  const reply = await get(
-    input,
-    `${API}/repos/${link.owner}/${link.repo}/issues/${link.number}`,
-  );
+  deadline: number,
+): Promise<StateRead> {
+  const url = `${API}/repos/${link.owner}/${link.repo}/issues/${link.number}`;
+  const reply = await get(input, url, deadline);
   if (!reply.ok) {
-    warn(
-      `Could not read issue #${link.number} from GitHub (${reply.reason}). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`,
-    );
-    return null;
+    return reply;
   }
   const state = stateOf(reply.body);
-  if (!state.ok) {
-    warn(
-      `Could not read issue #${link.number} from GitHub (${state.reason}). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`,
-    );
-    return null;
-  }
-  return state.state;
+  return state.ok ? state : failed(state.reason);
 }
 
-function stateOf(body: unknown): StateRead {
+function stateOf(
+  body: unknown,
+): { ok: true; state: TicketState } | { ok: false; reason: string } {
   const fields = record(body);
   const state = fields?.["state"];
   const reason = fields?.["state_reason"];
@@ -135,118 +192,125 @@ function stateOf(body: unknown): StateRead {
 async function blockedByOf(
   link: IssueLink,
   input: PlanTicketRead,
-  warn: (line: string) => void,
-): Promise<string[] | null> {
+  deadline: number,
+): Promise<BlockersRead> {
   const urls: string[] = [];
   let url: string | null =
     `${API}/repos/${link.owner}/${link.repo}/issues/${link.number}/dependencies/blocked_by`;
   let pages = 0;
   while (url !== null) {
     if (!url.startsWith(`${API}/`)) {
-      warn(
-        blockersFailure(
-          link.number,
-          `the next page link does not start with ${API}/`,
-        ),
-      );
-      return null;
+      return failed(`the next page link does not start with ${API}/`);
     }
     if (pages >= BLOCKED_BY_PAGE_LIMIT) {
-      warn(
-        blockersFailure(
-          link.number,
-          `GitHub listed more than ${BLOCKED_BY_PAGE_LIMIT} pages of blocked-by links, the most one read follows (BLOCKED_BY_PAGE_LIMIT in tools/harness/src/cockpit/plan-tickets.ts)`,
-        ),
-      );
-      return null;
+      return failed(PAGE_LIMIT_REASON);
     }
-    const reply = await get(input, url);
+    const reply = await get(input, url, deadline);
     if (!reply.ok) {
-      warn(blockersFailure(link.number, reply.reason));
-      return null;
+      return reply;
     }
     pages += 1;
-    const links = blockerUrlsOf(
-      reply.body,
-      link.owner,
-      link.repo,
-      link.number,
-      warn,
-    );
-    if (links === null) {
-      return null;
+    const links = blockerUrlsOf(reply.body, link.owner, link.repo);
+    if (!links.ok) {
+      return failed(links.reason);
     }
-    urls.push(...links);
+    urls.push(...links.links);
     url = reply.next;
   }
-  return urls;
+  return { ok: true, links: urls };
+}
+
+function failed(reason: string, timedOut = false): Fail {
+  return { ok: false, reason, timedOut };
+}
+
+function issueFailure(issue: number, reason: string): string {
+  return `Could not read issue #${issue} from GitHub (${reason}). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
 }
 
 function blockersFailure(issue: number, reason: string): string {
   return `Could not read the blocked-by links of issue #${issue} from GitHub (${reason}). The ticket keeps its state, and its blockers stay unknown. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
 }
 
+function timeLimitNotice(count: number): string {
+  return `Could not read ${count} plan ticket${count === 1 ? "" : "s"} from GitHub within the 10 s request limit or the 60 s read limit. The plan uses the tick box of each ticket whose state was not read, and a ticket whose blocked-by links were not read keeps its state with blocked-by links unknown. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
+}
+
 function blockerUrlsOf(
   body: unknown,
   owner: string,
   repo: string,
-  issue: number,
-  warn: (line: string) => void,
-): string[] | null {
+): BlockersRead {
   if (!Array.isArray(body)) {
-    warn(blockersFailure(issue, "the answer is not a list"));
-    return null;
+    return failed("the answer is not a list");
   }
   const urls: string[] = [];
   for (const item of body) {
     const number = record(item)?.["number"];
     if (typeof number !== "number") {
-      warn(blockersFailure(issue, "a blocked-by entry has no number"));
-      return null;
+      return failed("a blocked-by entry has no number");
     }
     urls.push(`https://github.com/${owner}/${repo}/issues/${number}`);
   }
-  return urls;
+  return { ok: true, links: urls };
 }
 
-async function get(input: PlanTicketRead, url: string): Promise<Reply> {
-  const headers: Record<string, string> = { accept: ACCEPT };
-  if (input.token !== undefined) {
-    headers.authorization = `Bearer ${input.token}`;
+async function get(
+  input: PlanTicketRead,
+  url: string,
+  deadline: number,
+): Promise<Reply> {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) {
+    return failed("the 60 s read limit was reached", true);
   }
+  const limit = Math.min(REQUEST_LIMIT_MS, remaining);
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<Reply>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(failed("the time limit was reached", true));
+      controller.abort();
+    }, limit);
+  });
   try {
-    const response = await input.fetch(url, { headers });
+    return await Promise.race([rawGet(input, url, controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function rawGet(
+  input: PlanTicketRead,
+  url: string,
+  signal: AbortSignal,
+): Promise<Reply> {
+  const headers =
+    input.token === undefined
+      ? { accept: ACCEPT }
+      : { accept: ACCEPT, authorization: `Bearer ${input.token}` };
+  try {
+    const response = await input.fetch(url, { headers, signal });
     if (response.status !== 200) {
-      return { ok: false, reason: `status ${response.status}` };
+      return failed(`status ${response.status}`);
     }
     const body: unknown = await response.json().catch(() => null);
-    return {
-      ok: true,
-      body,
-      next: nextLinkOf(response.headers.get("link")),
-    };
+    const next = nextLinkOf(response.headers.get("link"));
+    return { ok: true, body, next };
   } catch (error) {
-    return {
-      ok: false,
-      reason: error instanceof Error ? error.message : String(error),
-    };
+    return failed(error instanceof Error ? error.message : String(error));
   }
 }
 
 function nextLinkOf(header: string | null): string | null {
-  if (header === null) {
-    return null;
-  }
-  for (const part of header.split(/,\s*(?=<)/u)) {
+  for (const part of header?.split(/,\s*(?=<)/u) ?? []) {
     const match = /^\s*<([^>]+)>\s*;\s*(.*)$/u.exec(part);
     if (match === null) {
       continue;
     }
-    const url = match[1] ?? "";
     const rel = /(?:^|;)\s*rel=(?:"([^"]*)"|([^;\s]*))/u.exec(match[2] ?? "");
-    const value = rel?.[1] ?? rel?.[2] ?? "";
-    if (value.split(/\s+/u).includes("next")) {
-      return url;
+    if ((rel?.[1] ?? rel?.[2] ?? "").split(/\s+/u).includes("next")) {
+      return match[1] ?? "";
     }
   }
   return null;

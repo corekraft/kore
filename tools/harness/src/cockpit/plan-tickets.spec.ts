@@ -80,19 +80,25 @@ describe("ticketFactsOf reads completed, open and not-planned states from GitHub
       [link(7002), { state: "open", blockedBy: [] }],
       [link(7003), { state: "not_planned", blockedBy: [] }],
     ]);
+    const byUrl = <T extends { url: string }>(rows: T[]) =>
+      rows.toSorted((a, b) => a.url.localeCompare(b.url));
     expect(
-      calls.map((call) => ({
-        url: call.url,
-        authorization: call.headers.authorization,
-        accept: call.headers.accept,
-      })),
-    ).toEqual(
-      [7001, 7002, 7003].flatMap((number) =>
-        [issueApi(number), blockedByApi(number)].map((url) => ({
-          url,
-          authorization: `Bearer ${TOKEN}`,
-          accept: "application/vnd.github+json",
+      byUrl(
+        calls.map((call) => ({
+          url: call.url,
+          authorization: call.headers.authorization,
+          accept: call.headers.accept,
         })),
+      ),
+    ).toEqual(
+      byUrl(
+        [7001, 7002, 7003].flatMap((number) =>
+          [issueApi(number), blockedByApi(number)].map((url) => ({
+            url,
+            authorization: `Bearer ${TOKEN}`,
+            accept: "application/vnd.github+json",
+          })),
+        ),
       ),
     );
   });
