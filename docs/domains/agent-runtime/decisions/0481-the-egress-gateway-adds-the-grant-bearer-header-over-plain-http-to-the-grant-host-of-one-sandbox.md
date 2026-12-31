@@ -21,7 +21,7 @@ Refines:
 - The grant list in git gives one host, a Service port, a pod port, one fixed address and one header for each grant. The first grant is `recording-api.kore-credential-provider.svc` on Service port 80 and pod port 8080, at the fixed address `10.96.0.60`, with the header `Authorization`.
 - The receiver is a Service inside the cluster. It has a private address and no TLS, so it does not listen on port 443.
 - The value of the grant never enters the sandbox. The gateway gets the value from the credential provider and adds it as one header, `Authorization: Bearer <value>`, outside the sandbox.
-- Record 0368 item 16 refuses a private address, a port other than 443 and a credential at the gateway. Record 0373 rule 6 keeps port 443 only. Both records need this new record for the grant path.
+- [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md) item 16 refuses a private address, a port other than 443 and a credential at the gateway. [The service gives each actor an egress policy from one host list before the actor runs](0373-the-service-gives-each-actor-an-egress-policy-from-one-host-list-before-the-actor-runs.md) rule 6 keeps port 443 only. Both records need this new record for the grant path.
 - Until a further record permits more, the value is a made-up one. A real value never goes over a connection without TLS. This path ends when the HTTPS host comes.
 
 ## Decision
@@ -37,6 +37,6 @@ Behind the flag `agent-runtime-grants`, which is off in each environment, for th
 
 ## Consequences
 
-- Each other name keeps the rules of record 0368 item 16 and record 0373 rule 6: port 443 only, no private address and no credential.
+- Each other name keeps the rules of [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md) item 16 and [The service gives each actor an egress policy from one host list before the actor runs](0373-the-service-gives-each-actor-an-egress-policy-from-one-host-list-before-the-actor-runs.md) rule 6: port 443 only, no private address and no credential.
 - A real value, a second grant, an HTTPS host and kore-prod each need their own decision record.
 - A grant on a port other than 80 reaches its route because the cleartext virtual host names both the host and the `host:port` form.
