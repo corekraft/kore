@@ -60,10 +60,10 @@ capabilities:
     },
     {
       id: local-stop-and-down,
-      title: "A developer stops or removes the local platform with kore local stop and kore local down",
+      title: "A developer removes the local platform with kore local down and down --prune",
       status: decided,
       flag: none,
-      flag-reason: "The stop and down commands name no flag",
+      flag-reason: "The down command names no flag",
       products: [local-environment],
       items: [],
       decided-by: [],
@@ -176,9 +176,12 @@ removed, so only the node port and the 443 mapping are this capability's.
 
 ## local-nightly-clean-up-proof
 
-`nightly.yml` runs `kore local up` once a night on a hosted Linux runner, runs
-every named integration suite against that cluster, and purges last, under
-bounded command timeouts.
+`nightly.yml` runs `tools/kore/scripts/nightly.sh` once a night on a hosted
+Linux runner. The script creates a scratch overlay, purges any old profile,
+runs `kore local up` and checks that a second `local up` converges, then runs
+the `test:live:*` suites that `tools/kore/package.json` names, skipping the
+measurement-only suites and running the destructive suites last, and purges
+last, under bounded stage timeouts.
 
 - **Decided by** [The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)
   (proposed).
@@ -201,8 +204,8 @@ check compares it.
 
 ## local-stop-and-down
 
-`kore local stop` and `kore local down`, and `down --prune`, are built commands.
-[The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md) names `stop` and `down` as composing the same domains as
+`kore local down` and `down --prune` are built commands.
+[The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md) names `down` as composing the same domains as
 `local up`, and [k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)
 names `down --prune` for recreating a cluster.
 

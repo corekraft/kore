@@ -45,8 +45,8 @@ unranked item ([Dormant domains](../dormant-domains.md)).
 
 ## What it offers
 
-Each line below is decided by an accepted ADR and names its capability id in
-[CAPABILITIES.md](CAPABILITIES.md).
+Each line below names its capability id in [CAPABILITIES.md](CAPABILITIES.md);
+the paragraph after them names capabilities whose ADR is proposed or absent.
 
 - **A pinned k3d cluster that `kore local up` converges** (`local-k3d-cluster`).
   The overlay names the provider `k3d`, the cluster `kore-local` and the kube
@@ -70,7 +70,7 @@ have proposed ADRs only: the nightly proof of a clean local up, proposed in
 [The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md),
 and the loopback address for each host port, proposed in
 [k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md).
-The `stop` and `down` commands have no accepted ADR.
+The `down` command has no accepted ADR.
 [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
 decides the image tag reuse and registry tag pruning. Only their owner and
 code are open (see Open questions).
