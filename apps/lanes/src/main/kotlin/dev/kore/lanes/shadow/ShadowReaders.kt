@@ -9,6 +9,7 @@ import java.net.http.HttpResponse
 import java.net.http.HttpTimeoutException
 import java.nio.file.Path
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -16,20 +17,37 @@ import tools.jackson.databind.json.JsonMapper
 private val SHADOW_MAPPER: JsonMapper = JsonMapper.builder().build()
 private const val SHADOW_HTTP_TIMEOUT_SECONDS = 10L
 private val SHADOW_HTTP_TIMEOUT: Duration = Duration.ofSeconds(SHADOW_HTTP_TIMEOUT_SECONDS)
+private const val SHADOW_BD_TIMEOUT_SECONDS = 10L
 
 data class CommandResult(val exitCode: Int, val stdout: String, val stderr: String)
 
 fun interface CommandRunner { fun run(args: List<String>): CommandResult }
 
-private fun runProcess(args: List<String>): CommandResult {
+internal fun runProcess(
+    args: List<String>,
+    start: (List<String>) -> Process = { ProcessBuilder(it).start() },
+    timeoutSeconds: Long = SHADOW_BD_TIMEOUT_SECONDS,
+): CommandResult {
+    val command = args.joinToString(" ")
     val process =
         try {
-            ProcessBuilder(args).start()
+            start(args)
         } catch (failure: IOException) {
             throw ShadowRefusal("lanes-shadow could not run `${args.firstOrNull() ?: "the command"}`. Check that it is installed and on PATH, then rerun lanes-shadow.")
         }
+    val stdout = StringBuilder()
     val stderr = StringBuilder()
+    val stdoutFailure = mutableListOf<IOException>()
     val stderrFailure = mutableListOf<IOException>()
+    val stdoutReader = Thread {
+        try {
+            process.inputStream.bufferedReader().use { stdout.append(it.readText()) }
+        } catch (failure: IOException) {
+            stdoutFailure.add(failure)
+        }
+    }
+    stdoutReader.isDaemon = true
+    stdoutReader.start()
     val stderrReader = Thread {
         try {
             process.errorStream.bufferedReader().use { stderr.append(it.readText()) }
@@ -39,35 +57,37 @@ private fun runProcess(args: List<String>): CommandResult {
     }
     stderrReader.isDaemon = true
     stderrReader.start()
-    val stdout =
+    val finished =
         try {
-            process.inputStream.bufferedReader().use { it.readText() }
-        } catch (failure: IOException) {
-            process.destroyForcibly()
-            throw ShadowRefusal("lanes-shadow could not read the output of `${args.firstOrNull() ?: "the command"}`. Rerun lanes-shadow.")
+            process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+        } catch (failure: InterruptedException) {
+            Thread.currentThread().interrupt()
+            process.destroy()
+            throw ShadowRefusal("Reading with `${args.firstOrNull()}` was interrupted. Rerun lanes-shadow.")
         }
+    if (!finished) {
+        process.destroy()
+        throw ShadowRefusal("`$command` did not finish within $timeoutSeconds seconds. Check that bd does not wait for input, then rerun lanes-shadow.")
+    }
     try {
+        stdoutReader.join()
         stderrReader.join()
     } catch (failure: InterruptedException) {
         Thread.currentThread().interrupt()
         throw ShadowRefusal("Reading with `${args.firstOrNull()}` was interrupted. Rerun lanes-shadow.")
     }
+    if (stdoutFailure.isNotEmpty()) {
+        throw ShadowRefusal("lanes-shadow could not read the output of `${args.firstOrNull() ?: "the command"}`. Rerun lanes-shadow.")
+    }
     if (stderrFailure.isNotEmpty()) {
         throw ShadowRefusal("lanes-shadow could not read the error output of `${args.firstOrNull() ?: "the command"}`. Rerun lanes-shadow.")
     }
-    val exitCode =
-        try {
-            process.waitFor()
-        } catch (failure: InterruptedException) {
-            Thread.currentThread().interrupt()
-            throw ShadowRefusal("Reading with `${args.firstOrNull()}` was interrupted. Rerun lanes-shadow.")
-        }
-    return CommandResult(exitCode, stdout, stderr.toString())
+    return CommandResult(process.exitValue(), stdout.toString(), stderr.toString())
 }
 
 class BdCommandClaimReader(
     private val database: String? = null,
-    private val runner: CommandRunner = CommandRunner(::runProcess),
+    private val runner: CommandRunner = CommandRunner { args -> runProcess(args) },
 ) : BdClaimReader {
     override fun openClaims(): List<ShadowClaim> {
         val args = buildList {

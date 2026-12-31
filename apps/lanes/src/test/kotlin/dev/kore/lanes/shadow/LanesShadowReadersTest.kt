@@ -1,6 +1,11 @@
 package dev.kore.lanes.shadow
 
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.file.Path
+import java.util.concurrent.TimeUnit
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -70,6 +75,23 @@ class LanesShadowReadersTest {
     }
 
     @Test
+    fun `refuses a bd command that does not exit within 10 seconds and destroys it`() {
+        val process = HangingProcess()
+        assertThatThrownBy {
+            runProcess(
+                listOf("bd", "list", "--status", "in_progress", "--flat", "--brief", "--json", "--limit", "0"),
+                start = { process },
+            )
+        }
+            .isInstanceOf(ShadowRefusal::class.java)
+            .hasMessageContaining("bd list")
+            .hasMessageContaining("10 seconds")
+            .hasMessageContaining("rerun lanes-shadow")
+        assertThat(process.destroyed).isTrue()
+        assertThat(process.waitedSeconds).isEqualTo(10L)
+    }
+
+    @Test
     fun `parses the api, token file, bd database and explained file options`() {
         val settings = parseShadowArguments(
             listOf("--api", "https://lanes.test", "--token-file", "/tmp/token", "--bd", "/repo/.beads", "--explained", "/tmp/explained.txt"),
@@ -86,6 +108,30 @@ private class FakeCommandRunner(private val answer: CommandResult) : CommandRunn
         if (!args.contains("list")) throw AssertionError("lanes-shadow wrote to bd: ${args.joinToString(" ")}")
         calls.add(args)
         return answer
+    }
+}
+
+private class HangingProcess : Process() {
+    var destroyed = false
+    var waitedSeconds: Long? = null
+
+    override fun getOutputStream(): OutputStream = ByteArrayOutputStream()
+
+    override fun getInputStream(): InputStream = ByteArrayInputStream(ByteArray(0))
+
+    override fun getErrorStream(): InputStream = ByteArrayInputStream(ByteArray(0))
+
+    override fun waitFor(): Int = throw AssertionError("runProcess must wait with the 10-second time limit")
+
+    override fun waitFor(timeout: Long, unit: TimeUnit): Boolean {
+        waitedSeconds = unit.toSeconds(timeout)
+        return false
+    }
+
+    override fun exitValue(): Int = throw IllegalStateException("the process still runs")
+
+    override fun destroy() {
+        destroyed = true
     }
 }
 
