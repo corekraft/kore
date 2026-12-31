@@ -42,6 +42,4 @@ The nonprod OpenBao render had one Kubernetes auth path. A restore of the raft s
 - The base-equality test is in this pull request, in `tools/kore/integration/config/nonprod-openbao-restore-login.spec.ts`. It compares the restore layer sections with `infra/environments/common/values/openbao-memory-seal.yaml` outside the named differences.
 - This record gives no consent to apply the layer to a cluster.
 - The throwaway container proof is not built yet. [A fresh OpenBao gives the restore command one short login, behind a value that is off](https://github.com/corekraft/kore/issues/9527) tracks it.
-- End of life of the login: The OpenBao documentation says that a snapshot restore returns the cluster to the state in the snapshot, at https://openbao.org/docs/commands/operator/raft/.
-
-So the three should go away with the restore. The throwaway container proof must show it.
+- End of life of the login: The OpenBao documentation says that a snapshot restore returns the cluster to the state in the snapshot, at https://openbao.org/docs/commands/operator/raft/. We expect the three to go away with the restore. The throwaway container proof must show it.
