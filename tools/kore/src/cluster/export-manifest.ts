@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import type { Repository } from "../config/index.js";
 
 export const MANIFEST_SUFFIX = ".manifest.json";
+export const SIGNATURE_SUFFIX = ".sig";
 
 export interface ExportContents {
   kind: "cnpg-database";
