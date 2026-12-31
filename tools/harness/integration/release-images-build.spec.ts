@@ -55,7 +55,7 @@ describe("the release image build job of check", () => {
     );
   });
 
-  it("stays in the needs list of the check aggregate, which passes a skipped job", () => {
+  it("stays in the needs list of the check aggregate", () => {
     const check = workflow("check.yml").jobs.check;
     expect(check?.needs).toContain("release-images-build");
     expect(check?.if).toBe("always()");
