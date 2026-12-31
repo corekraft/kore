@@ -33,7 +33,7 @@ The nonprod OpenBao render had one Kubernetes auth path. A restore of the raft s
 
 ## Why
 
-- A separate mount, role and policy keep the restore login to one path and one operation. A leaked restore token then cannot read or write other secrets.
+- A separate mount, role and policy keep the restore login to one path and one operation. A leaked restore token then cannot read a secret. It can replace the whole store while it is valid, for at most 900 seconds. That is why the flag is on only for a rebuild, on a fresh store that holds no data yet.
 - A flag keeps the layer out of every render until it is proven, and the off value in every overlay keeps it inert.
 
 ## Consequences
