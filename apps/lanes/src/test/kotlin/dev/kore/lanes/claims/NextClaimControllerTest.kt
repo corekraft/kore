@@ -7,6 +7,7 @@ import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueState
 import dev.kore.lanes.github.IssueView
+import dev.kore.lanes.github.OpenLeaf
 import dev.kore.lanes.github.PullRequestView
 import dev.kore.lanes.queues.FakeQueueOrder
 import dev.kore.lanes.queues.InMemoryQueueStore
