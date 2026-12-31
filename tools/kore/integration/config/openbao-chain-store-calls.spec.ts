@@ -26,6 +26,8 @@ import {
 } from "./openbao-chain-store-calls-environment.js";
 import { callDifference } from "./openbao-chain-store-calls-diff.js";
 import {
+  accountAbsentCheck,
+  checkStepReason,
   mountStandsCheck,
   revokeSelfCheck,
 } from "./openbao-chain-store-calls-checks.js";
@@ -210,6 +212,7 @@ for (const step of chainSteps) {
     async () => {
       const outcome = await actions.run(step.action);
       expect(outcome.result).toBe(step.expect);
+      checkStepReason(step, outcome);
     },
   );
   if (step.action === "prepare-close") {
@@ -217,6 +220,9 @@ for (const step of chainSteps) {
   }
   if (step.action === "read-first-start") {
     revokeSelfCheck();
+  }
+  if (step.number === 10) {
+    accountAbsentCheck();
   }
 }
 

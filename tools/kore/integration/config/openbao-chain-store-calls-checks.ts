@@ -6,6 +6,8 @@ import {
   loginMount,
   loginRole,
   serverEnv,
+  type ChainStep,
+  type StepResult,
 } from "../../src/platform/index.js";
 import {
   auditPath,
@@ -74,6 +76,33 @@ export function revokeSelfCheck(): void {
     },
     longTest,
   );
+}
+
+export function checkStepReason(step: ChainStep, outcome: StepResult): void {
+  if (step.action === "apply-wrong-name") {
+    expect(outcome.message).toContain('"kore-nonprod"');
+    expect(outcome.message).toContain("applies only to the cluster");
+  }
+  if (step.action === "prepare-close") {
+    expect(outcome.message).toContain("The login cannot read");
+    expect(outcome.message).toContain("auth/kubernetes/role/made-up-payments");
+    expect(outcome.message).toContain("auth/kubernetes/role/secrets-api-acme");
+    expect(outcome.message).toContain("auth/kubernetes/role/secrets-api-globex");
+    expect(outcome.message).toContain("sys/policies/acl/secrets-api-acme");
+    expect(outcome.message).toContain("sys/policies/acl/secrets-api-globex");
+    expect(outcome.message).toContain("sys/policies/acl/made-up-payments");
+    expect(outcome.message).not.toContain("The ordinary login as the role");
+  }
+  if (step.number === 10) {
+    expect(outcome.message).toContain("The bootstrap login gets 403");
+    expect(outcome.message).toContain("the setup is in its normal state");
+  }
+}
+
+export function accountAbsentCheck(): void {
+  test("after step 10 the bootstrap account is absent from the stub cluster", () => {
+    expect(cluster.accounts.has("openbao/openbao-bootstrap")).toBe(false);
+  });
 }
 
 export function mountStandsCheck(): void {

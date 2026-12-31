@@ -35,7 +35,6 @@ const stepLists: Record<string, string[]> = {
   "pause-then-open": [deleteAccount, getAccount, getAccount, createAccount],
   "prepare-then-close": [
     getAccount,
-    createAccount,
     ...applyStackCalls,
     credentialNamespace,
     credentialAccountCreate,
@@ -81,7 +80,20 @@ const stepLists: Record<string, string[]> = {
     deleteAccount,
     getAccount,
   ],
-  "close-again": [ordinaryToken, deleteAccount, getAccount],
+  "close-again": [
+    ordinaryToken,
+    execOrdinary,
+    getAccount,
+    createAccount,
+    removalToken,
+    execRemoval,
+    ordinaryToken,
+    execOrdinary,
+    deleteAccount,
+    getAccount,
+    deleteAccount,
+    getAccount,
+  ],
 };
 
 export const noCalls: string[] = [];
