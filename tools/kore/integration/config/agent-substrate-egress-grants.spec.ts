@@ -76,7 +76,7 @@ test("turns on no grant list while only egress-credential-provider is on", async
   expect(
     admits(await outboundPolicy(providerOnly), {
       namespace: "kore-credential-provider",
-      labels: { app: "made-up-payments" },
+      labels: { app: "recording-api" },
       port: 8080,
       address: "10.42.1.7",
     }),
@@ -109,7 +109,7 @@ test("admits only the grant host on its Service port and adds its whole outbound
             "kubernetes.io/metadata.name": "kore-credential-provider",
           },
         },
-        podSelector: { matchLabels: { app: "made-up-payments" } },
+        podSelector: { matchLabels: { app: "recording-api" } },
       },
     ],
     ports: [{ protocol: "TCP", port: 8080 }],
@@ -117,7 +117,7 @@ test("admits only the grant host on its Service port and adds its whole outbound
   expect(
     admits(await outboundPolicy(values), {
       namespace: "kore-credential-provider",
-      labels: { app: "made-up-payments" },
+      labels: { app: "recording-api" },
       port: 8080,
       address: "10.42.1.7",
     }),
@@ -160,7 +160,7 @@ test("admits the grant receiver only by its label on its pod port, not the other
   expect(
     admits(egress, {
       namespace: "kore-credential-provider",
-      labels: { app: "made-up-payments" },
+      labels: { app: "recording-api" },
       port: 8080,
       address: "10.42.1.7",
     }),
@@ -184,7 +184,7 @@ test("admits the grant receiver only by its label on its pod port, not the other
   expect(
     admits(egress, {
       namespace: "ate-system",
-      labels: { app: "made-up-payments" },
+      labels: { app: "recording-api" },
       port: 8080,
       address: "10.42.1.7",
     }),
@@ -202,7 +202,7 @@ test("lists both host forms and admits a grant on a port other than 80", async (
   expect(
     admits(await outboundPolicy(values), {
       namespace: "kore-credential-provider",
-      labels: { app: "made-up-payments" },
+      labels: { app: "recording-api" },
       port: 8080,
       address: "10.42.1.7",
     }),
@@ -221,7 +221,7 @@ test("keeps the loopback refusal of the egress DNS cache while the grant route h
           `${address}/${length}`,
       );
 
-  expect(grant!.host).toBe("made-up-payments.kore-credential-provider.svc");
+  expect(grant!.host).toBe("recording-api.kore-credential-provider.svc");
   expect(grant!.port).toBe(80);
   expect(ranges("egress_dns_cache")).toContain("10.0.0.0/8");
   expect(ranges("egress_dns_cache")).toContain("127.0.0.0/8");

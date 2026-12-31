@@ -71,9 +71,9 @@ class GrantsWorkerIdentityContractTest {
                 assertEquals("SANDBOX_CONFLICT", refused.code)
             },
             dynamicTest("422 refuses with GRANT_NOT_APPROVED and names the grant") {
-                val refused = assertInstanceOf(IdentityAnswer.Refused::class.java, portAnswering(422, problem(422, GRANT_NOT_APPROVED, "made-up-payments")).issue(request))
+                val refused = assertInstanceOf(IdentityAnswer.Refused::class.java, portAnswering(422, problem(422, GRANT_NOT_APPROVED, "recording-api")).issue(request))
                 assertEquals(GRANT_NOT_APPROVED, refused.code)
-                assertTrue("made-up-payments" in refused.message, refused.message)
+                assertTrue("recording-api" in refused.message, refused.message)
             },
             dynamicTest("401 refuses with a code named for the status when Grants names none") {
                 val refused = assertInstanceOf(IdentityAnswer.Refused::class.java, portAnswering(401, problem(401)).issue(request))

@@ -64,7 +64,7 @@ test("refuses the Service port of the grant host at the network policy, which na
   expect(
     admits(egress, {
       namespace: "kore-credential-provider",
-      labels: { app: "made-up-payments" },
+      labels: { app: "recording-api" },
       port: 80,
       address: "10.42.1.7",
     }),
@@ -72,7 +72,7 @@ test("refuses the Service port of the grant host at the network policy, which na
   expect(
     admits(egress, {
       namespace: "kore-credential-provider",
-      labels: { app: "made-up-payments" },
+      labels: { app: "recording-api" },
       port: 9090,
       address: "10.42.1.7",
     }),
@@ -86,10 +86,10 @@ test("refuses another host on port 80 when the flag is on", async () => {
 
   expect(domains).toEqual([grant!.host, `${grant!.host}:80`]);
   expect(domains).not.toContain(
-    "made-up-payments-other.kore-credential-provider.svc",
+    "recording-api-other.kore-credential-provider.svc",
   );
   expect(JSON.stringify(await tunnelled(values))).not.toContain(
-    "made-up-payments-other.kore-credential-provider.svc",
+    "recording-api-other.kore-credential-provider.svc",
   );
 });
 

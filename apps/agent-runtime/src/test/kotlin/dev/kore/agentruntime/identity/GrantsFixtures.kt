@@ -15,7 +15,7 @@ internal val request = IdentityRequest(
     idea = "agent-sandboxes",
     requestedBy = "agent-runtime-lead",
     egress = emptyList(),
-    secrets = listOf("made-up-payments"),
+    secrets = listOf("recording-api"),
     expiresAt = Instant.parse("2026-12-31T12:00:00Z"),
 )
 
@@ -32,7 +32,7 @@ internal fun problem(status: Int, code: String? = null, detail: String = "The ca
     return MAPPER.writeValueAsString(body)
 }
 
-internal fun identityJson(state: String = "active", secrets: List<String> = listOf("made-up-payments")): String =
+internal fun identityJson(state: String = "active", secrets: List<String> = listOf("recording-api")): String =
     MAPPER.writeValueAsString(
         linkedMapOf<String, Any>(
             "workerIdentityId" to "wid-1",
