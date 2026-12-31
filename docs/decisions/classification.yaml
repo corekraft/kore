@@ -1757,6 +1757,11 @@
       "home": "lanes",
       "why": "Starts one agent sandbox for a claim, binds the claim and its Idempotency-Key to the holder, and stores the leaf-already-claimed refusal so a late repeat gets the stored 409.",
     },
+  "0477":
+    {
+      "home": "agent-runtime",
+      "why": "The Lanes client gives a ticket and takes its result under a consent, off, and agent-runtime owns it.",
+    },
   "0482":
     {
       "home": "images",
@@ -1766,6 +1771,11 @@
     {
       "home": "identity",
       "why": "Sets when the credential provider chart renders, and the pod token and trust settings it fixes, which the identity domain owns.",
+    },
+  "0484":
+    {
+      "home": "data-protection",
+      "why": "Signs each backup dump with OpenBao transit, so a restore, a drill and a prune refuse a dump with no valid signature.",
     },
   "0485":
     {
