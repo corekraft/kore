@@ -1,0 +1,17 @@
+{
+  "service": "grants",
+  "flags": [
+    {
+      "name": "grants.worker-identity.enabled",
+      "default": false,
+      "owner": "identity-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["caller check on first, so grants.caller-check.enabled is on in each environment before this flag", "a live run on kore-nonprod issues one worker identity and revokes it, with the caller check on"],
+        "soakHours": 24
+      }
+    }
+  ]
+}
