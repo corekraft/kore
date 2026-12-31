@@ -130,7 +130,7 @@ class EgressPolicyTest {
     }
 
     @Test
-    fun `a policy with another host, port, uri or grant is not held, and the grant is compared by its uri`() {
+    fun `a policy with another host, port, uri, grant or header is not held, and the grant is compared by its uri`() {
         val uri = "ate-secret://kore/acme/made-up-payments"
         val egress = EgressPolicy.listed()
         val exact = egress.manifest("trial-space", "made-up-payments", uri)
@@ -139,6 +139,7 @@ class EgressPolicyTest {
             exact.replace("\"numbers\":[80]", "\"numbers\":[8080]"),
             exact.replace(uri, "ate-secret://kore/other/made-up-payments"),
             exact.replace("made-up-payments", "made-up-other"),
+            exact.replace("\"header\":\"Authorization\"", "\"header\":\"X-Other\""),
             egress.manifest("trial-space"),
         )
 

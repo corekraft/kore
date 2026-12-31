@@ -15,7 +15,7 @@ const val TICKET_WORK_LANES = "agent-runtime.ticket-work-lanes"
 const val KEY_SET_TIME_LIMIT = "agent-runtime.key-set-time-limit"
 const val SANDBOX_REPORTS = "agent-runtime.sandbox-reports"
 const val START_WITH_WORK = "agent-runtime.start-with-work"
-const val GRANTS = "agent-runtime-grants"
+const val GRANTS = "agent-runtime.grants"
 
 fun interface FlagSource {
     fun isOn(flag: String, subject: String): Boolean

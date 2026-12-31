@@ -813,7 +813,7 @@
           "secrets": {
             "type": "array",
             "items": { "type": "string" },
-            "description": "The grant name of the one grant that the agent sandbox gets, as a name in sandbox-grants.yaml: at most one grant name. While the flag agent-runtime-grants is off, the start refuses a list that is not empty. A name that the list does not name is refused with 422 UNKNOWN_GRANT, and two or more names with 422 TOO_MANY_GRANTS. The caller names no host, port, header or address: the service takes them from the list."
+            "description": "The grant name of the one grant that the agent sandbox gets, as a name in sandbox-grants.yaml: at most one grant name. While the flag agent-runtime.grants is off, the start refuses a list that is not empty. A name that the list does not name is refused with 422 UNKNOWN_GRANT, and two or more names with 422 TOO_MANY_GRANTS. The caller names no host, port, header or address: the service takes them from the list."
           },
           "timeLimitHours": {
             "type": "integer",

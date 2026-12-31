@@ -2,7 +2,7 @@
   "service": "agent-runtime",
   "flags": [
     {
-      "name": "agent-runtime-grants",
+      "name": "agent-runtime.grants",
       "default": false,
       "owner": "agent-runtime-lead",
       "safetyPattern": "feature-flagged",

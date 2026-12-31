@@ -73,12 +73,12 @@ class OpenApiFileTest {
     }
 
     @Test
-    fun `the shape names one grant in secrets behind the flag agent-runtime-grants, and no field takes a host or an address`() {
+    fun `the shape names one grant in secrets behind the app grant flag, and no field takes a host or an address`() {
         val shape = schema("WorkloadShape").path("properties")
         val secrets = shape.path("secrets").path("description").asString()
 
         assertTrue("one grant" in secrets, secrets)
-        assertTrue("agent-runtime-grants" in secrets, secrets)
+        assertTrue("agent-runtime.grants" in secrets, secrets)
         assertEquals(listOf("vcpu", "memoryGiB", "egress", "secrets", "timeLimitHours"), shape.propertyNames().toList())
     }
 
