@@ -164,8 +164,7 @@ declares, derived from the file and never written by hand.
 - **Decided by** [Declare releases, ownership, and versions in the catalog](decisions/0011-catalog-owned-releases-and-versions.md#decision)
   (accepted).
 - **Flag:** none. See the reason in the front matter.
-- **Products:** the catalog engine. Platform releases' request to apply the
-  sizing values in this order ([Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)) is an open request, not a decision. The
+- **Products:** the catalog engine. Platform releases' request for applying the sizing values in the order of the catalog ([Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)) is an open request, not a decision. The
   charter lists it under capability requests, and it is not seeded here.
 - **Items:** none filed.
 - **Environments:** none; a `flag: none` capability has no activation.
@@ -318,8 +317,7 @@ before the rendered manifest is printed or written to disk.
 
 ## Capability requests
 
-The two capability requests Platform releases has filed against this domain
-([Refuse the Argo CD rollback only once kore-config-delivery is installed](https://github.com/corekraft/kore/issues/2122) and [Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)) are undecided and are not listed as capabilities.
+Platform releases has two requests against this domain. Both are undecided, so neither is listed as a capability: [Refuse the Argo CD rollback only once kore-config-delivery is installed](https://github.com/corekraft/kore/issues/2122), and applying the sizing values in the order of the catalog. The second has no issue; its source is [Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md).
 
 ## Open questions
 

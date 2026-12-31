@@ -290,7 +290,7 @@ Filed against it, by [Platform releases](../platform-releases/CHARTER.md). Both
 are open requests, not decisions, so neither is a capability here:
 
 - Threading whether delivery is installed through `reconcileConfiguration`,
-  `reconcileComponent` and `recoverUndeployedRelease` (#2122).
+  `reconcileComponent` and `recoverUndeployedRelease` ([Refuse the Argo CD rollback only once kore-config-delivery is installed](https://github.com/corekraft/kore/issues/2122)).
 - Applying the sizing values in the catalog's order (cited to [Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)). An open
   request.
 
@@ -330,7 +330,7 @@ flag for them; their capability entries say so. See the open questions.
 
 ## Open questions
 
-For #2573 to settle. None of
+For [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573) to settle. None of
 these blocks this draft; each is left as drafted.
 
 - **`readiness-organization*` and `gated-release*`.** Settled by
