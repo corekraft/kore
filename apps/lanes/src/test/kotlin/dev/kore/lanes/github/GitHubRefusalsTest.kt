@@ -18,6 +18,23 @@ class GitHubRefusalsTest {
     }
 
     @Test
+    fun `tells the caller to send a lower-case slug when GitHub refuses a bad-request`() {
+        val error = githubRefusalBody(GitHubResult.Refused("bad-request", "The product is not a slug."))
+
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.next).isEqualTo("Send the product as a lower-case slug such as lanes, then call this route again.")
+    }
+
+    @Test
+    fun `tells the caller to close or relabel the finished leaves when GitHub refuses a page-limit`() {
+        val error = githubRefusalBody(GitHubResult.Refused("page-limit", "m"))
+
+        assertThat(error.code).isEqualTo("page-limit")
+        assertThat(error.next)
+            .isEqualTo("Close or relabel the finished leaves of the product on GitHub, then call this route again.")
+    }
+
+    @Test
     fun `asks to shorten the blocker list when GitHub refuses with too-many-blockers`() {
         val error = githubRefusalBody(GitHubResult.Refused("too-many-blockers", "m"))
 
@@ -65,22 +82,5 @@ class GitHubRefusalsTest {
                 "Set the setting spring.datasource.url to the claim database, restart the service, then call this route again.",
             )
         assertThat(error.next).doesNotContain("GitHub")
-    }
-
-    @Test
-    fun `tells the caller to send a lower-case product slug when a read is refused with bad-request`() {
-        val error = githubRefusalBody(GitHubResult.Refused("bad-request", "The product is not a slug."))
-
-        assertThat(error.code).isEqualTo("bad-request")
-        assertThat(error.next)
-            .isEqualTo("Send the product as a lower-case slug such as `lanes`, then call this route again.")
-    }
-
-    @Test
-    fun `tells the caller to narrow the read when GitHub needs more pages than the limit`() {
-        val error = githubRefusalBody(GitHubResult.Refused("page-limit", "The read needs more than 10 pages."))
-
-        assertThat(error.code).isEqualTo("page-limit")
-        assertThat(error.next).isEqualTo("Narrow the read, then call this route again.")
     }
 }

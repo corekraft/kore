@@ -19,8 +19,8 @@ fun githubRefusalBody(
             "too-many-blockers" -> "Shorten the blocker list of the issue on GitHub, then call this route again."
             "no-durable-store" ->
                 "Set the setting spring.datasource.url to the claim database, restart the service, then call this route again."
-            "bad-request" -> "Send the product as a lower-case slug such as `lanes`, then call this route again."
-            "page-limit" -> "Narrow the read, then call this route again."
+            "page-limit" -> "Close or relabel the finished leaves of the product on GitHub, then call this route again."
+            "bad-request" -> "Send the product as a lower-case slug such as lanes, then call this route again."
             else -> "Read the issue on GitHub until Lanes reads it, then call this route again."
         },
 )
