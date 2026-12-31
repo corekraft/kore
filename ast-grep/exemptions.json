@@ -102,6 +102,7 @@
   "tools/kore/integration/config/fixtures/golden-path-workload-flags.golden.yaml": "rendered helm output (golden fixture)",
   "tools/kore/integration/config/fixtures/golden-path-workload-ingress.golden.yaml": "rendered helm output (golden fixture)",
   "tools/kore/integration/config/fixtures/golden-path-workload-migration.golden.yaml": "rendered helm output (golden fixture)",
+  "tools/kore/integration/config/fixtures/golden-path-workload-projected-token.golden.yaml": "rendered helm output (golden fixture)",
   "tools/kore/integration/config/fixtures/golden-path-workload-release-backup-and-shadow-hook.golden.yaml": "rendered helm output (golden fixture)",
   "tools/kore/integration/config/fixtures/golden-path-workload-release-backup-hook.golden.yaml": "rendered helm output (golden fixture)",
   "tools/kore/integration/config/fixtures/golden-path-workload-release-frontend-and-bff.golden.yaml": "rendered helm output (golden fixture)",

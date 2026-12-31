@@ -28,3 +28,9 @@ lanes:
   platform:
     issuer: ""
     jwk-set-uri: ""
+  agent-runtime:
+    token-file: ""
+    token-url: ""
+    client-id: ""
+    token-connect-timeout: 2s
+    token-request-timeout: 10s
