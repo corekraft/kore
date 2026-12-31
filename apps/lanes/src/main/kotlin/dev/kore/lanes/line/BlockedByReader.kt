@@ -32,6 +32,7 @@ class BlockedByReader(
 
     private val cache = linkedMapOf<Int, CachedBlockers>()
     private val callTimes = mutableListOf<Instant>()
+    private var lastTried: Int? = null
 
     @Synchronized
     fun read(
@@ -42,11 +43,13 @@ class BlockedByReader(
         val orderedProducts = products.sortedBy { priorityOf(it) }
         val required = mutableListOf<Candidate>()
         val spare = mutableListOf<Candidate>()
+        val ordered = mutableListOf<Candidate>()
         for (product in orderedProducts) {
             for (subIssue in subIssuesByProduct[product].orEmpty()) {
                 if (subIssue.state != IssueState.OPEN || subIssue.blockedBy <= 0) continue
                 val cached = cache[subIssue.number]
                 val candidate = Candidate(product, subIssue)
+                ordered += candidate
                 if (cached == null || cached.blockedBy != subIssue.blockedBy || cached.totalBlockedBy != subIssue.totalBlockedBy) {
                     required += candidate
                 } else {
@@ -54,15 +57,25 @@ class BlockedByReader(
                 }
             }
         }
+        val positions = ordered.withIndex().associate { (index, candidate) -> candidate.subIssue.number to index }
+        val anchor = lastTried?.let { positions[it] } ?: -1
+        val requiredOrdered =
+            if (anchor < 0) {
+                required
+            } else {
+                val (after, before) = required.partition { positions.getValue(it.subIssue.number) > anchor }
+                after + before
+            }
         val spareOrdered =
             spare.sortedWith(
                 compareBy<Candidate> { priorityOf(it.product) }
                     .thenBy { cache[it.subIssue.number]?.readAt ?: Instant.MIN },
             )
         callTimes.removeAll { Duration.between(it, at) >= HOUR }
-        for (candidate in required + spareOrdered) {
+        for (candidate in requiredOrdered + spareOrdered) {
             if (callTimes.size >= CALL_LIMIT) break
             callTimes += at
+            lastTried = candidate.subIssue.number
             when (val answer = readBlockers(candidate.subIssue.number)) {
                 is GitHubResult.Done ->
                     cache[candidate.subIssue.number] =

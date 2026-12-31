@@ -182,6 +182,33 @@ class BlockedByReaderTest {
     }
 
     @Test
+    fun `reads a good sub-issue behind fifteen failing ones by the second hour and keeps a failed one not known`() {
+        val good = 116
+        val rest =
+            FakeLineRest { path ->
+                val match = Regex("""^issues/(\d+)/dependencies/blocked_by\?per_page=100$""").matchEntire(path)
+                    ?: return@FakeLineRest FakeLineRest.refused("unexpected-call", "Unexpected GET $path")
+                val number = match.groupValues[1].toInt()
+                if (number == good) {
+                    FakeLineRest.done("[${blockerJson(9000 + number, listOf("product-undercurrent"))}]")
+                } else {
+                    FakeLineRest.refused("line-blockers-refused", "GitHub refused GET $path")
+                }
+            }
+        val reader = BlockedByReader(rest)
+        val products = mapOf("lanes" to (101..116).map { subIssue(it) })
+
+        val first = reader.read(start, products)
+        assertThat(rest.paths).hasSize(15)
+        assertThat(first["lanes"]).isNull()
+
+        val second = reader.read(start.plus(Duration.ofMinutes(60)), products)
+        assertThat(rest.paths).hasSize(30)
+        assertThat(rest.paths.drop(15)).contains(blockerPath(good))
+        assertThat(second["lanes"]).isNull()
+    }
+
+    @Test
     fun `reads an unchanged link again with spare budget`() {
         val rest = restWith { number -> "[${blockerJson(8000 + number, listOf("product-undercurrent"))}]" }
         val reader = BlockedByReader(rest)
