@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { atLeast } from "./lock-copies.test-support.js";
+import { atLeast, lockCopyFailures } from "./lock-copies.test-support.js";
 
 const FIXED = "7.1.1";
 const EXACT = /^\d+\.\d+\.\d+$/;
@@ -29,13 +29,36 @@ test("cross-spawn is pinned to an exact version at or past the GHSA-w3gc-668g-rf
   );
 });
 
-test("the lockfile resolves cross-spawn to the version the override pins", () => {
+test("cross-spawn in the lockfile: every copy is the pin, at or past the fix", () => {
   const pin = manifest.overrides?.["cross-spawn"];
   const resolved = lockfile.packages["node_modules/cross-spawn"]?.version;
   assert.equal(
     resolved,
     pin,
     "package-lock.json must match the cross-spawn pin",
+  );
+  assert.deepEqual(
+    lockCopyFailures(lockfile.packages, "cross-spawn", {
+      pinOf: () => pin,
+      fixedOf: () => FIXED,
+    }),
+    [],
+  );
+});
+
+test("refuses a nested cross-spawn copy at 7.1.0", () => {
+  const pin = manifest.overrides?.["cross-spawn"];
+  const path = "node_modules/x/node_modules/cross-spawn";
+  assert.deepEqual(
+    lockCopyFailures(
+      { [path]: { version: "7.1.0" } },
+      "cross-spawn",
+      { pinOf: () => pin, fixedOf: () => FIXED },
+    ),
+    [
+      `${path} is 7.1.0, not the pin ${pin}`,
+      `${path} is 7.1.0, below the fixed ${FIXED}`,
+    ],
   );
 });
 
