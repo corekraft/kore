@@ -34,7 +34,7 @@ export function revokeSelfCheck(): void {
       const first = await operatorTokenOf(calls);
       await calls.bao(["token", "revoke", "-self"], first);
       const second = await operatorTokenOf(calls);
-      await calls.bao(["token", "lookup", "-self"], second);
+      await calls.bao(["token", "lookup"], second);
       await expect(
         calls.bao(
           ["write", "auth/token/revoke", "token=made-up-target-token"],
