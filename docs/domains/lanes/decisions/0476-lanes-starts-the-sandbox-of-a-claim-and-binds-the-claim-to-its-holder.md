@@ -75,3 +75,11 @@ sandbox from the request body.
   [fix(lanes): two Lanes replicas can start two sandboxes for one leaf or key](https://github.com/corekraft/kore/issues/9751)
   follows this limit. Until it lands, two Lanes replicas can each open a claim
   from one turn.
+
+## Follow-up
+
+The product of a claim is the product of the request that opened it. A repeat
+request for an open claim stores its own `claim_requests` row, and that row can
+carry no product or another product. The product lookup reads the row of the
+opening request, so the envoy of the opening product gets the claim back and an
+envoy of another product gets 403.

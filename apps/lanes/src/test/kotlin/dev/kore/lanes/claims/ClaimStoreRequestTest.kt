@@ -42,7 +42,7 @@ class ClaimStoreRequestTest {
         val clash = DuplicateKeyException("duplicate key value violates unique constraint \"claims_pkey\"")
         doReturn(listOf(Claim("c-1", 11, "sbx-1", Role.WORKER, Instant.EPOCH, null, null)))
             .`when`(jdbc).query(anyString(), any<RowMapper<Claim>>(), eq("c-1"))
-        doThrow(clash).`when`(jdbc).update(anyString(), eq("merged"), eq("c-1"))
+        doThrow(clash).`when`(jdbc).update(anyString(), eq("merged"), any<Any>(), any<Any>(), eq("c-1"))
 
         assertThatThrownBy { ClaimStore(jdbc) { true }.end("c-1", EndReason.MERGED) }.isSameAs(clash)
     }

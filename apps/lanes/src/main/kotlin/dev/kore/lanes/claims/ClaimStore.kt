@@ -307,12 +307,17 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         return select(" AND o.request_id = ?", requestId).singleOrNull()
     }
 
-    fun end(key: String, reason: EndReason): ClaimOutcome {
+    fun end(
+        key: String,
+        reason: EndReason,
+        reasonText: String? = null,
+        endedBy: String? = null,
+    ): ClaimOutcome {
         requireFlagOn()
         val claim = byKey(key) ?: return ClaimOutcome.Refused(ClaimRefusal.CLAIM_NOT_FOUND)
         if (claim.endedAt != null) return endedWith(claim, reason)
         return try {
-            jdbc.update(END_SQL, reason.wire, key)
+            jdbc.update(END_SQL, reason.wire, reasonText, endedBy, key)
             ClaimOutcome.Done(byKey(key)!!)
         } catch (clash: DuplicateKeyException) {
             if (!clash.message.orEmpty().contains(END_INDEX)) throw clash
@@ -324,6 +329,11 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         if (ended.endReason == reason) ClaimOutcome.Done(ended) else ClaimOutcome.Refused(ClaimRefusal.CLAIM_ALREADY_ENDED)
 
     fun byKey(key: String): Claim? = select(" AND o.claim_key = ?", key).singleOrNull()
+
+    fun productOf(key: String): String? {
+        requireFlagOn()
+        return jdbc.query(PRODUCT_OF_SQL, RowMapper { rs, _ -> rs.getString("product") }, key).firstOrNull()
+    }
 
     fun byLeaf(leaf: Int): List<Claim> = select(" AND o.leaf = ?", leaf)
 
@@ -357,6 +367,8 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
             endedAt = rs.getTimestamp("ended_at")?.toInstant(),
             endReason = rs.getString("end_reason")?.let { wire -> EndReason.entries.single { it.wire == wire } },
             holder = rs.getString("holder"),
+            reasonText = rs.getString("reason_text"),
+            endedBy = rs.getString("ended_by"),
         )
 
     private data class StoredRequest(
@@ -410,15 +422,24 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
 
         const val END_SQL =
             """
-            INSERT INTO claims (kind, claim_key, leaf, reason)
-            SELECT 'end', claim_key, leaf, CAST(? AS text)
+            INSERT INTO claims (kind, claim_key, leaf, reason, reason_text, ended_by)
+            SELECT 'end', claim_key, leaf, CAST(? AS text), CAST(? AS text), CAST(? AS text)
             FROM claims WHERE kind = 'open' AND claim_key = ?
+            """
+
+        const val PRODUCT_OF_SQL =
+            """
+            SELECT r.product
+            FROM claims o
+            JOIN claim_requests r ON r.request_id = o.request_id
+            WHERE o.kind = 'open' AND o.claim_key = ?
             """
 
         const val SELECT_SQL =
             """
             SELECT o.claim_key, o.leaf, o.sandbox, o.role, o.holder,
-                   o.recorded_at AS started_at, e.recorded_at AS ended_at, e.reason AS end_reason
+                   o.recorded_at AS started_at, e.recorded_at AS ended_at, e.reason AS end_reason,
+                   e.reason_text AS reason_text, e.ended_by AS ended_by
             FROM claims o
             LEFT JOIN claims e ON e.kind = 'end' AND e.claim_key = o.claim_key
             WHERE o.kind = 'open'

@@ -28,7 +28,7 @@ class ClaimStoreEndRepeatTest {
         doReturn(listOf(ended)).`when`(jdbc).query(anyString(), any<RowMapper<Claim>>(), eq("c-1"))
 
         assertThat(ClaimStore(jdbc, flagOn).end("c-1", EndReason.MERGED)).isEqualTo(ClaimOutcome.Done(ended))
-        verify(jdbc, never()).update(anyString(), any<Any>(), any<Any>())
+        verify(jdbc, never()).update(anyString(), any<Any>(), any<Any>(), any<Any>(), any<Any>())
     }
 
     @Test
@@ -38,14 +38,14 @@ class ClaimStoreEndRepeatTest {
 
         assertThat(ClaimStore(jdbc, flagOn).end("c-1", EndReason.GIVEN_BACK))
             .isEqualTo(ClaimOutcome.Refused(ClaimRefusal.CLAIM_ALREADY_ENDED))
-        verify(jdbc, never()).update(anyString(), any<Any>(), any<Any>())
+        verify(jdbc, never()).update(anyString(), any<Any>(), any<Any>(), any<Any>(), any<Any>())
     }
 
     @Test
     fun `returns the ended claim when a racing end with the same reason took the end row first`() {
         val jdbc = mock(JdbcTemplate::class.java)
         doReturn(listOf(open), listOf(ended)).`when`(jdbc).query(anyString(), any<RowMapper<Claim>>(), eq("c-1"))
-        doThrow(endClash).`when`(jdbc).update(anyString(), eq("merged"), eq("c-1"))
+        doThrow(endClash).`when`(jdbc).update(anyString(), eq("merged"), any<Any>(), any<Any>(), eq("c-1"))
 
         assertThat(ClaimStore(jdbc, flagOn).end("c-1", EndReason.MERGED)).isEqualTo(ClaimOutcome.Done(ended))
     }
@@ -54,7 +54,7 @@ class ClaimStoreEndRepeatTest {
     fun `refuses a racing end with another reason as claim-already-ended when the end row was taken first`() {
         val jdbc = mock(JdbcTemplate::class.java)
         doReturn(listOf(open), listOf(ended)).`when`(jdbc).query(anyString(), any<RowMapper<Claim>>(), eq("c-1"))
-        doThrow(endClash).`when`(jdbc).update(anyString(), eq("given-back"), eq("c-1"))
+        doThrow(endClash).`when`(jdbc).update(anyString(), eq("given-back"), any<Any>(), any<Any>(), eq("c-1"))
 
         assertThat(ClaimStore(jdbc, flagOn).end("c-1", EndReason.GIVEN_BACK))
             .isEqualTo(ClaimOutcome.Refused(ClaimRefusal.CLAIM_ALREADY_ENDED))
