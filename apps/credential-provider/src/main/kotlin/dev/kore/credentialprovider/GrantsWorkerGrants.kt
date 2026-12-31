@@ -22,17 +22,17 @@ import javax.net.ssl.SSLException
 
 class GrantsFailure(message: String, fix: String) : PortFailure(message, fix, message)
 
-internal fun grantsHttpClient(caFile: Path? = null): HttpClient {
+internal fun grantsHttpClient(caFile: Path? = null, host: String = ""): HttpClient {
     val builder = HttpClient.newBuilder()
         .followRedirects(HttpClient.Redirect.NEVER)
         .connectTimeout(Duration.ofSeconds(2))
         .proxy(HttpClient.Builder.NO_PROXY)
-    if (caFile != null) builder.sslContext(grantsSslContext(caFile))
+    if (caFile != null) builder.sslContext(grantsSslContext(caFile, host))
     return builder.build()
 }
 
-private fun grantsSslContext(caFile: Path): SSLContext {
-    val trust = GrantsCaTrustManager(caFile)
+private fun grantsSslContext(caFile: Path, host: String): SSLContext {
+    val trust = GrantsCaTrustManager(caFile, host)
     try {
         trust.acceptedIssuers
     } catch (failure: Exception) {
@@ -50,6 +50,7 @@ class GrantsWorkerGrants(
     private val bearerToken: () -> String? = { null },
     private val limit: Duration = TIMEOUT,
     private val http: HttpClient = grantsHttpClient(),
+    private val caFile: Path? = null,
 ) : WorkerGrants {
     private val mapper = ObjectMapper()
 
@@ -102,12 +103,7 @@ class GrantsWorkerGrants(
             )
         } catch (failed: ExecutionException) {
             val cause = failed.cause ?: failed
-            if (isTlsFailure(cause)) {
-                throw GrantsFailure(
-                    "Grants presented a certificate that the CA in ${GrantsSettings.CA_FILE} does not sign, so the connection was refused",
-                    "Set ${GrantsSettings.CA_FILE} to a readable PEM file of the CA that signs the certificate of Grants, then retry the fetch.",
-                )
-            }
+            if (caFile != null && isTlsFailure(cause)) throw tlsFailure(cause)
             if (cause !is IOException) throw cause
             throw GrantsFailure(
                 "Grants could not be reached",
@@ -127,6 +123,14 @@ class GrantsWorkerGrants(
             current = current.cause
         }
         return false
+    }
+
+    private fun tlsFailure(cause: Throwable): GrantsFailure {
+        val message = "The TLS connection to Grants failed: ${cause.javaClass.simpleName}. Check three things. " +
+            "The file in ${GrantsSettings.CA_FILE} must hold the CA that signs the certificate of Grants. " +
+            "The certificate must name the host of ${GrantsSettings.URL}. " +
+            "The certificate must not have expired."
+        return GrantsFailure(message, message)
     }
 
     private fun readIdentity(body: String): WorkerIdentity {

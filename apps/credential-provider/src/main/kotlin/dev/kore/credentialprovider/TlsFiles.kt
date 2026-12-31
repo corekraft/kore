@@ -7,6 +7,7 @@ import io.netty.handler.ssl.ClientAuth
 import io.netty.handler.ssl.SslContext
 import io.netty.handler.ssl.SslContextBuilder
 import io.netty.handler.ssl.SslProvider
+import java.net.InetAddress
 import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
@@ -137,7 +138,7 @@ internal class ClientCaTrustManager(caFile: Path, private val writeLine: (String
         ProviderSettings.CLIENT_CA,
         "a PEM file of the CA that signs client certificates",
         writeLine,
-        ::trustManagerOf,
+        { trustManagerOf("client CA", it) },
     )
 
     override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) {
@@ -167,13 +168,13 @@ internal class ClientCaTrustManager(caFile: Path, private val writeLine: (String
     override fun getAcceptedIssuers(): Array<X509Certificate> = current.get().acceptedIssuers
 }
 
-internal class GrantsCaTrustManager(caFile: Path) : X509ExtendedTrustManager() {
+internal class GrantsCaTrustManager(caFile: Path, private val host: String) : X509ExtendedTrustManager() {
     private val current = CurrentFile(
         caFile,
         GrantsSettings.CA_FILE,
         "a PEM file of the CA that signs the certificate of Grants",
         {},
-        ::trustManagerOf,
+        { trustManagerOf("Grants CA", it) },
     )
 
     override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
@@ -185,16 +186,54 @@ internal class GrantsCaTrustManager(caFile: Path) : X509ExtendedTrustManager() {
     override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) =
         current.get().checkClientTrusted(chain, authType)
 
-    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
+    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) {
         current.get().checkServerTrusted(chain, authType, socket)
+        requireNamedHost(chain)
+    }
 
-    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, engine: SSLEngine?) =
+    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, engine: SSLEngine?) {
         current.get().checkServerTrusted(chain, authType, engine)
+        requireNamedHost(chain)
+    }
 
-    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?) =
+    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?) {
         current.get().checkServerTrusted(chain, authType)
+        requireNamedHost(chain)
+    }
 
     override fun getAcceptedIssuers(): Array<X509Certificate> = current.get().acceptedIssuers
+
+    private fun requireNamedHost(chain: Array<X509Certificate>?) {
+        val leaf = chain?.firstOrNull() ?: throw CertificateException("the certificate chain is empty")
+        val names = leaf.subjectAlternativeNames.orEmpty()
+        val ipLiteral = host.contains(':') || host.all { it.isDigit() || it == '.' }
+        val matches = names.any { entry ->
+            val kind = entry[0] as? Int
+            val value = entry[1] as? String
+            when {
+                kind == null || value == null -> false
+                ipLiteral -> kind == 7 && sameAddress(host, value)
+                else -> kind == 2 && matchesDnsName(host, value)
+            }
+        }
+        if (!matches) throw CertificateException("the certificate does not name the host $host")
+    }
+
+    private fun sameAddress(host: String, name: String): Boolean =
+        try {
+            InetAddress.getByName(host) == InetAddress.getByName(name)
+        } catch (malformed: Exception) {
+            host.equals(name, ignoreCase = true)
+        }
+
+    private fun matchesDnsName(host: String, name: String): Boolean {
+        val expected = host.lowercase().trimEnd('.')
+        val pattern = name.lowercase().trimEnd('.')
+        if (!pattern.startsWith("*.")) return expected == pattern
+        val suffix = pattern.removePrefix("*.")
+        val dot = expected.indexOf('.')
+        return dot > 0 && expected.substring(dot + 1) == suffix
+    }
 }
 
 private class Identity(val chain: Array<X509Certificate>, val key: PrivateKey)
@@ -228,13 +267,13 @@ private fun requireMatching(leaf: X509Certificate, key: PrivateKey) {
     }
 }
 
-private fun trustManagerOf(text: String): X509ExtendedTrustManager {
+private fun trustManagerOf(purpose: String, text: String): X509ExtendedTrustManager {
     val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
     pemBlocks(text).filter { it.first == "CERTIFICATE" }.forEachIndexed { index, block ->
-        store.setCertificateEntry("client-ca-$index", certificateOf(block.second))
+        store.setCertificateEntry("${purpose.lowercase().replace(' ', '-')}-ca-$index", certificateOf(block.second))
     }
     check(store.size() > 0) {
-        "the client CA file has no CERTIFICATE block. Write the CA certificate into the file in PEM form."
+        "the $purpose file has no CERTIFICATE block. Write the CA certificate into the file in PEM form."
     }
     val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
     return factory.trustManagers.filterIsInstance<X509ExtendedTrustManager>().first()

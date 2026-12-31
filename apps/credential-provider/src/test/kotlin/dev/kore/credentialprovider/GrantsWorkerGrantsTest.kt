@@ -403,13 +403,91 @@ class GrantsWorkerGrantsTest {
                 settings.workerGrants().findBySandbox("alpha")
             }
 
-            assertTrue(failure.fix.orEmpty().contains(GrantsSettings.CA_FILE), failure.fix)
-            assertTrue(failure.fix.orEmpty().contains("PEM file"), failure.fix)
-            assertTrue(failure.fix.orEmpty().contains("CA"), failure.fix)
+            assertTrue(failure.message!!.contains(GrantsSettings.CA_FILE), failure.message)
+            assertTrue(failure.message!!.contains("CA that signs the certificate of Grants"), failure.message)
         } finally {
             https.close()
         }
     }
+
+    @Test
+    fun `keeps the message of main for a TLS failure when the CA file setting is not set`() {
+        val pki = TestPki(Files.createDirectories(dir.resolve("no-ca-setting")))
+        val https = grantsHttps(pki)
+        try {
+            val settings = GrantsSettings.from(
+                mapOf(GrantsSettings.URL to "https://127.0.0.1:${https.port}/"),
+            )
+
+            val failure = assertThrows(GrantsFailure::class.java) {
+                settings.workerGrants().findBySandbox("alpha")
+            }
+
+            assertEquals("Grants could not be reached", failure.message)
+            assertEquals(
+                "Check that Grants is up at the address in ${GrantsSettings.URL}, then retry the fetch.",
+                failure.fix,
+            )
+        } finally {
+            https.close()
+        }
+    }
+
+    @Test
+    fun `names the TLS failure class for an expired Grants certificate when the CA file setting is set`() {
+        val pki = TestPki(
+            Files.createDirectories(dir.resolve("expired-ca")),
+            serverCertificateTime = { now -> now.minus(Duration.ofDays(2)) to now.minus(Duration.ofDays(1)) },
+        )
+        val https = grantsHttps(pki)
+        try {
+            val settings = GrantsSettings.from(
+                mapOf(
+                    GrantsSettings.URL to "https://127.0.0.1:${https.port}/",
+                    GrantsSettings.CA_FILE to pki.caFile.toString(),
+                ),
+            )
+
+            val failure = assertThrows(GrantsFailure::class.java) {
+                settings.workerGrants().findBySandbox("alpha")
+            }
+
+            assertEquals(tlsFailureText("SSLHandshakeException"), failure.message)
+        } finally {
+            https.close()
+        }
+    }
+
+    @Test
+    fun `names the TLS failure class for a Grants certificate of another host name when the CA file setting is set`() {
+        val pki = TestPki(
+            Files.createDirectories(dir.resolve("wrong-host-ca")),
+            serverNames = listOf("other-host.example"),
+        )
+        val https = grantsHttps(pki)
+        try {
+            val settings = GrantsSettings.from(
+                mapOf(
+                    GrantsSettings.URL to "https://127.0.0.1:${https.port}/",
+                    GrantsSettings.CA_FILE to pki.caFile.toString(),
+                ),
+            )
+
+            val failure = assertThrows(GrantsFailure::class.java) {
+                settings.workerGrants().findBySandbox("alpha")
+            }
+
+            assertEquals(tlsFailureText("SSLHandshakeException"), failure.message)
+        } finally {
+            https.close()
+        }
+    }
+
+    private fun tlsFailureText(reason: String): String =
+        "The TLS connection to Grants failed: $reason. Check three things. " +
+            "The file in ${GrantsSettings.CA_FILE} must hold the CA that signs the certificate of Grants. " +
+            "The certificate must name the host of ${GrantsSettings.URL}. " +
+            "The certificate must not have expired."
 
     private fun grantsHttps(pki: TestPki): GrantsHttps = GrantsHttps(pki)
 
