@@ -2,9 +2,9 @@
 set -u
 
 CONTEXT=k3d-kore-local
-RUN_COMMIT=b5bd7a814df0075d2c83740e5c892f924efb5420
-BEFORE_TAG=kore-local/agent-runtime:before-449fcc43
-AFTER_TAG=kore-local/agent-runtime:after-b5bd7a81
+RUN_COMMIT=0b1b2fe87b65513f5855bfd0e9f2b96e993bd06f
+BEFORE_TAG=kore-local/agent-runtime:before-5f401729
+AFTER_TAG=kore-local/agent-runtime:after-0b1b2fe8
 CONTAINER_PORT=8080
 BEFORE_POD=shared-before
 AFTER_POD=shared-after
