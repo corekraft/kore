@@ -240,6 +240,43 @@ test.each([
   },
 );
 
+test("with the agent runtime flag on an empty client id fails the render naming the client id setting", async () => {
+  await assert.rejects(
+    render("local", { [agentFlag]: true }, { "agentRuntimeServiceClient.clientId": "" }),
+    /The agent-runtime service client has no SPIFFE client id\. Set agentRuntimeServiceClient\.clientId /,
+  );
+});
+
+test("with the agent runtime flag on a client id that is not a SPIFFE identity fails the render naming the client id setting", async () => {
+  await assert.rejects(
+    render("local", { [agentFlag]: true }, { "agentRuntimeServiceClient.clientId": "not-a-spiffe-id" }),
+    /The agent-runtime service client has no SPIFFE client id\. Set agentRuntimeServiceClient\.clientId /,
+  );
+});
+
+test("with the agent runtime flag on an empty suborg fails the render naming the suborg setting", async () => {
+  await assert.rejects(
+    render("local", { [agentFlag]: true }, { "agentRuntimeServiceClient.suborg": "" }),
+    /The agent-runtime service client has no suborg\. Set agentRuntimeServiceClient\.suborg /,
+  );
+});
+
+test("with the credential provider flag on an empty client id fails the render naming the client id setting", async () => {
+  await assert.rejects(
+    render("local", { [providerFlag]: true }, { "credentialProviderServiceClient.clientId": "" }),
+    /The credential-provider service client has no SPIFFE client id\. Set credentialProviderServiceClient\.clientId /,
+  );
+});
+
+test("with the credential provider flag on a client id that is not a SPIFFE identity fails the render naming the client id setting", async () => {
+  await assert.rejects(
+    render("local", { [providerFlag]: true }, {
+      "credentialProviderServiceClient.clientId": "not-a-spiffe-id",
+    }),
+    /The credential-provider service client has no SPIFFE client id\. Set credentialProviderServiceClient\.clientId /,
+  );
+});
+
 test.each([
   [agentFlag, agentPrefix, "agentRuntimeServiceClient", "agent-runtime-service", "Agent runtime service", agentClientId],
   [
