@@ -286,7 +286,7 @@ test("the snapshot job's CPU and memory requests equal its limits", async () => 
   expect(requests).toEqual(limits);
 });
 
-test("the snapshot job reads the same credential Secret as the daily job, and that Secret is not a read or delete document", async () => {
+test("the snapshot job reads the daily job's credential Secret keys, and no credential Secret name ends in -read or -delete", async () => {
   const [daily] = documentsOf(
     renderTemplate(await flagOn(), dailyTemplate, egress),
   ).filter((document) => document.kind === "CronJob");
