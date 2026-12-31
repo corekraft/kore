@@ -161,7 +161,7 @@ test("with the listener flag off, the openbao listener keeps tls_disable, and no
   );
 });
 
-test("with the listener flag on, the openbao listener serves TLS with the mounted certificate and no tls_disable", async () => {
+test("with the listener flag on, the openbao values set tlsDisable false and BAO_CACERT, name tls_cert_file and tls_key_file with no tls_disable, and mount the listener secret", async () => {
   const repository = withFlag(await loadRepository("vps"), true);
   const values = await renderedOpenbaoValues(repository);
   const config: string = values.server.ha.raft.config;
@@ -191,7 +191,7 @@ test("with the listener flag on, the openbao listener serves TLS with the mounte
   );
 });
 
-test("with the listener flag on, the certificate covers 127.0.0.1, so the readiness probe inside the pod verifies it with BAO_CACERT", async () => {
+test("the listener certificate template lists 127.0.0.1 as an IP address", async () => {
   const template = await readFile(
     `${repositoryRoot}infra/charts/openbao-listener-certificate/templates/certificate.yaml`,
     "utf8",
@@ -230,7 +230,7 @@ test("with the listener flag on, the TLS listener keeps the static seal and the 
   );
 });
 
-test("with the listener flag on, the certificate component is enabled in the openbao namespace and waits for the cluster CA", async () => {
+test("with the listener flag on, the certificate component is enabled in the openbao namespace with the cert-manager and kore-local-tls dependencies, and openbao depends on it", async () => {
   const repository = withFlag(await loadRepository("vps"), true);
   const component = enabledComponents(repository).find(
     (c) => c.name === certificateComponent,
@@ -251,7 +251,7 @@ test("with the listener flag on, the certificate component is enabled in the ope
   );
 });
 
-test("the listener flag is declared in the manifest, requires openbao, and is off in every overlay", async () => {
+test("the listener flag is declared in the manifest as a feature, requires openbao, and is not on in any environment", async () => {
   const repository = await loadRepository("vps");
   const entry = repository.flags.flags.find((e) => e.name === flag);
   assert.ok(entry, `${flag} is declared in infra/catalog/flags.yaml`);
