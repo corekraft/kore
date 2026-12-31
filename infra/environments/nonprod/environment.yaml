@@ -59,6 +59,7 @@
       "credential-provider": false,
       "secret-reference-kind": false,
       "egress-credential-provider": false,
+      "agent-runtime-grants": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,

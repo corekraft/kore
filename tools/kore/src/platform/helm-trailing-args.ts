@@ -21,6 +21,7 @@ import { goldenPathArgs } from "./golden-path-args.js";
 import { appliesTo } from "./golden-path-delivery-app-migrations.js";
 import { platformChartArgs } from "./platform-chart-args.js";
 import { sandboxEgressHelmArgs } from "./sandbox-egress-values.js";
+import { sandboxGrantsHelmArgs } from "./sandbox-grants-values.js";
 
 const appEnvRecordFilterFlag = "app-env-record-filter";
 const observabilityRecordFilterFlag = "observability-record-filter";
@@ -38,6 +39,7 @@ export function trailingArgs(
     ...backupFactsHelmArgs(repository, component),
     ...canaryProberHelmArgs(repository, component),
     ...sandboxEgressHelmArgs(repository, component.name),
+    ...sandboxGrantsHelmArgs(repository, component.name),
     ...dashboardSidecarHelmArgs(repository.environment, component.name),
     ...backupAlertDataSourceHelmArgs(repository.environment, component.name),
     ...prometheusPortalHelmArgs(repository.environment, component.name),
