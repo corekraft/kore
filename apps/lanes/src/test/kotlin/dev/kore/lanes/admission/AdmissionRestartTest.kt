@@ -41,6 +41,21 @@ class AdmissionRestartTest {
     }
 
     @Test
+    fun `leaves a waiter waiting when its running save fails, and saves it running on the next call`() {
+        ledger().admit("held", 1, "lanes", 2000, 1024)
+        ledger().admit("waiter", 1, "lanes", 1000, 1024)
+        val live = ledger()
+        store.refuseNextRunningSave = true
+
+        assertThatThrownBy { live.release("held", 1) }
+            .hasMessageContaining("refused the running state of `waiter`")
+        assertThat(store.stateOf("waiter")).isEqualTo(AdmissionState.WAITING)
+
+        assertThat(live.get("waiter")).isEqualTo(Admission.Start)
+        assertThat(store.stateOf("waiter")).isEqualTo(AdmissionState.RUNNING)
+    }
+
+    @Test
     fun `refuses a late put of a sandbox released before a restart`() {
         ledger().admit("a", 1, "lanes", 1000, 1024)
         ledger().release("a", 1)
@@ -71,10 +86,17 @@ class AdmissionRestartTest {
 
     private class FakeAdmissionStore : AdmissionStore {
         private val rows = LinkedHashMap<String, StoredAdmission>()
+        var refuseNextRunningSave = false
+
+        fun stateOf(sandboxId: String): AdmissionState? = rows[sandboxId]?.state
 
         override fun load(): List<StoredAdmission> = rows.values.toList()
 
         override fun save(admission: StoredAdmission) {
+            if (refuseNextRunningSave && admission.state == AdmissionState.RUNNING) {
+                refuseNextRunningSave = false
+                error("The store refused the running state of `${admission.sandboxId}`.")
+            }
             rows[admission.sandboxId] = admission
         }
 
