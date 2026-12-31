@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { openbaoDumpSigner } from "../../src/cluster/backup-dump-signing.js";
 import {
+  openbaoDumpSigner,
   verifySignedManifest,
   type SigningKeyList,
-} from "../../src/cluster/backup-signature.js";
+} from "../../src/cluster/index.js";
 import { sha256 } from "../../src/cluster/export-manifest.js";
 import {
   rootToken,
@@ -119,12 +119,14 @@ function transportFor(address: string): typeof fetch {
     input: Parameters<typeof fetch>[0],
     init?: Parameters<typeof fetch>[1],
   ): Promise<Response> => {
-    const url =
-      typeof input === "string"
-        ? input
-        : input instanceof URL
-          ? input.href
-          : input.url;
+    let url: string;
+    if (typeof input === "string") {
+      url = input;
+    } else if (input instanceof URL) {
+      url = input.href;
+    } else {
+      url = input.url;
+    }
     if (url === `${address}/v1/auth/kubernetes/login`) {
       return new Response(
         JSON.stringify({ auth: { client_token: rootToken } }),
@@ -137,6 +139,33 @@ function transportFor(address: string): typeof fetch {
     throw new Error(`unexpected request to ${url}`);
   };
   return wrapped as typeof fetch;
+}
+
+async function refusesRsaKey(address: string): Promise<void> {
+  await createKey(address, RSA_KEY, "rsa-2048");
+  const { version, publicKey } = await readPublicKey(address, RSA_KEY);
+  const signed = await signDigest(address, RSA_KEY, MANIFEST);
+  const keys: SigningKeyList = {
+    vps: [{ name: RSA_KEY, version, publicKey }],
+  };
+  expect(() =>
+    verifySignedManifest(
+      {
+        key: OBJECT,
+        bytes: MANIFEST,
+        signature: JSON.stringify({
+          keyName: RSA_KEY,
+          keyVersion: signed.keyVersion,
+          manifestSha256: sha256(MANIFEST),
+          signature: signed.signature,
+        }),
+      },
+      "vps",
+      keys,
+    ),
+  ).toThrow(
+    `the public key of ${RSA_KEY} version ${version} in the signing key list of vps is not an EC P-256 public key: its key type is rsa and its curve is none; fix its entry in tools/kore/src/cluster/backup-signing-keys.ts, then run the restore again`,
+  );
 }
 
 describe.runIf(process.env["KORE_CHECK_BACKUP_SIGNING_OPENBAO"] === "1")(
@@ -192,31 +221,7 @@ describe.runIf(process.env["KORE_CHECK_BACKUP_SIGNING_OPENBAO"] === "1")(
     });
 
     test("an RSA key on the same mount is refused as not an EC P-256 key", async () => {
-      const active = bao!;
-      await createKey(active.address, RSA_KEY, "rsa-2048");
-      const { version, publicKey } = await readPublicKey(active.address, RSA_KEY);
-      const signed = await signDigest(active.address, RSA_KEY, MANIFEST);
-      const keys: SigningKeyList = {
-        vps: [{ name: RSA_KEY, version, publicKey }],
-      };
-      expect(() =>
-        verifySignedManifest(
-          {
-            key: OBJECT,
-            bytes: MANIFEST,
-            signature: JSON.stringify({
-              keyName: RSA_KEY,
-              keyVersion: signed.keyVersion,
-              manifestSha256: sha256(MANIFEST),
-              signature: signed.signature,
-            }),
-          },
-          "vps",
-          keys,
-        ),
-      ).toThrow(
-        `the public key of ${RSA_KEY} version ${version} in the signing key list of vps is not an EC P-256 public key: its key type is rsa and its curve is none; fix its entry in tools/kore/src/cluster/backup-signing-keys.ts, then run the restore again`,
-      );
+      await refusesRsaKey(bao!.address);
     });
   },
 );
