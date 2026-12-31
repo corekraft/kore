@@ -38,6 +38,13 @@ export async function applicationValuesErrors(
       ([application]) =>
         `environment.applicationValues names unknown application ${application}; use the name of a folder below apps/, or remove the entry`,
     );
+  const malformed = entries
+    .filter(([application]) => known.has(application))
+    .filter(([, paths]) => !isPathList(paths))
+    .map(
+      ([application]) =>
+        `${application}: environment applicationValues must be a list of file paths; write the entry as a list of repository-relative paths, or remove it`,
+    );
   const candidates: {
     application: string;
     path: string;
@@ -75,5 +82,5 @@ export async function applicationValuesErrors(
       ({ application, path }) =>
         `${application}: environment application values file does not exist: ${path}; create the file, or remove the entry`,
     );
-  return [...unknown, ...pathErrors, ...missing];
+  return [...unknown, ...malformed, ...pathErrors, ...missing];
 }
