@@ -1,5 +1,8 @@
 package dev.kore.lanes.stream
 
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -118,6 +121,20 @@ class EventFeedTest {
 
         assertThatThrownBy { feed.start() }.isInstanceOf(IllegalArgumentException::class.java)
         assertThat(store.listenerCount()).isZero()
+    }
+
+    @Test
+    fun `resumes after a restart with only the events from after the restart`() {
+        val beforeRestart = InMemoryEventStore(Clock.fixed(Instant.parse("2026-12-23T09:00:00Z"), ZoneOffset.UTC))
+        val before = beforeRestart.append(event())
+        val afterRestart = InMemoryEventStore(Clock.fixed(Instant.parse("2026-12-23T09:00:01Z"), ZoneOffset.UTC))
+        val fresh = afterRestart.append(event(kind = "slot-free"))
+        val sent = mutableListOf<StoredEvent>()
+
+        val feed = EventFeed(afterRestart, "alpha", afterId = before.id, { sent += it }, {})
+        feed.start()
+
+        assertThat(sent.map { it.id }).containsExactly(fresh.id)
     }
 
     @Test

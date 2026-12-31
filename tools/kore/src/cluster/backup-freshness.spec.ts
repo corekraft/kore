@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import type { DrillEvidenceRecord } from "./backup-evidence.js";
 import type { BackupManifest } from "./backup-manifest.js";
 import type { OpenBaoSnapshotManifest } from "./backup-openbao-manifest.js";
+import { SIGNATURE_SUFFIX } from "./export-manifest.js";
 import {
   drillEvidenceOf,
   drillStatusOf,
@@ -12,8 +13,8 @@ import {
   openbaoSnapshotRecordOf,
 } from "./backup-freshness.js";
 
-vi.mock("./export-manifest.js", () => ({
-  MANIFEST_SUFFIX: ".manifest.json",
+vi.mock("./export-manifest.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./export-manifest.js")>()),
   sha256: vi.fn((contents: string | Buffer) => `sha256:${String(contents)}`),
 }));
 
@@ -178,6 +179,19 @@ test("the newest listed ledger copy is the latest stamp whose object and manifes
 
 test("a ledger object with no manifest beside it is not a listed copy", () => {
   expect(newestListedLedgerCopy("vps", [LEDGER_DAY])).toBeUndefined();
+});
+
+test("a ledger signature file in the listing does not hide the newest ledger copy", () => {
+  const keys = [
+    LEDGER_DAY,
+    LEDGER_DAY_MANIFEST,
+    `${LEDGER_DAY_MANIFEST}${SIGNATURE_SUFFIX}`,
+    LEDGER_NEXT_DAY,
+  ];
+
+  expect(newestListedLedgerCopy("vps", keys)).toEqual(
+    new Date("2026-11-22T04:05:06.000Z"),
+  );
 });
 
 test("a ledger copy of another environment does not count toward this one", () => {
