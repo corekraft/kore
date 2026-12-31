@@ -194,6 +194,43 @@ class LineFieldsReaderTest {
         assertThat(rest.paths).isEmpty()
     }
 
+    @Test
+    fun `with the flag lanes-view off a saved answer is not returned`() {
+        val rest = successfulRest()
+        val reader = reader(rest)
+        val saved = reader.fieldsFor("lanes", listOf(request(100)))
+        assertThat(saved.currentWork).isNotEmpty()
+        val callsAfterRead = rest.paths.toList()
+        flagOn = false
+
+        val fields = reader.fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields).isEqualTo(SourceFields())
+        assertThat(rest.paths).isEqualTo(callsAfterRead)
+    }
+
+    @Test
+    fun `after the flag goes on again an answer older than one round is not returned`() {
+        var failing = false
+        val passing = successfulRest()
+        val rest = FakeLineRest { path -> if (failing) FakeLineRest.refused() else passing.get(path) }
+        val reader = reader(rest)
+        val saved = reader.fieldsFor("lanes", listOf(request(100)))
+        assertThat(saved.currentWork).isNotEmpty()
+        failing = true
+        clock = start.plus(Duration.ofMinutes(30))
+        reader.fieldsFor("lanes", listOf(request(100)))
+        flagOn = false
+        clock = start.plus(Duration.ofMinutes(40))
+        reader.fieldsFor("lanes", listOf(request(100)))
+        flagOn = true
+        clock = start.plus(Duration.ofMinutes(80))
+
+        val fields = reader.fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields).isEqualTo(SourceFields())
+    }
+
     @ParameterizedTest
     @ValueSource(strings = ["Refs", "Closes", "Fixes", "Resolves"])
     fun `a pull request that names an open sub-issue after a closing keyword gives one item each`(keyword: String) {

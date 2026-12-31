@@ -63,7 +63,7 @@ class LineFieldsReader(
     @Synchronized
     fun fieldsFor(product: String, allRequests: List<SourceRequest>): SourceFields {
         if (!fieldsEnabled) return SourceFields()
-        if (!isOn(FLAG, flags)) return lastSnapshot?.fieldsFor(product) ?: SourceFields()
+        if (!isOn(FLAG, flags)) return SourceFields()
         val readAt = now()
         val lastAttempt = attemptedAt
         if (lastAttempt == null || Duration.between(lastAttempt, readAt) >= READ_EVERY) {
@@ -77,7 +77,9 @@ class LineFieldsReader(
                     log("line-fields-refused ${read.code}: ${read.message} calls=$callsInRead")
             }
         }
-        return lastSnapshot?.fieldsFor(product) ?: SourceFields()
+        val snapshot = lastSnapshot ?: return SourceFields()
+        if (Duration.between(snapshot.readAt, readAt) > READ_EVERY) return SourceFields()
+        return snapshot.fieldsFor(product)
     }
 
     private fun readAll(allRequests: List<SourceRequest>, readAt: Instant): GitHubResult<LineFieldsSnapshot> =
