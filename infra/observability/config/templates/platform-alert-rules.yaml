@@ -44,6 +44,17 @@
 {{- $alerts = append $alerts (dict "uid" "kore-platform-event-pushed" "name" "KoreEventPushedNotice" "severity" "warning" "for" "0s" "type" "lt" "params" (list 900) "expr" `time() - kore_event_pushed_timestamp_seconds` "summary" "Event {{ $labels.event }} was pushed to the shared push target less than fifteen minutes ago") }}
 {{- $groups = append $groups (dict "name" "kore.platform.event-push" "alerts" $alerts) }}
 {{- end }}
+{{- if index $features "failed-job-alerts" }}
+{{- if and (hasKey $features "observability-query-data") (not (index $features "observability-query-data")) }}
+{{- fail "failed-job-alerts is on, but observability-query-data is off, so the rule has no data source. Turn observability-query-data on in this environment first, or turn failed-job-alerts off." }}
+{{- end }}
+{{- if not .Values.failedJobNamespaces }}
+{{- fail "failed-job-alerts is on, but failedJobNamespaces is missing or empty. List the namespaces where Jobs run in failedJobNamespaces in infra/observability/config/values.yaml, or turn failed-job-alerts off." }}
+{{- end }}
+{{- $alerts := list }}
+{{- $alerts = append $alerts (dict "uid" "kore-platform-job-failed" "name" "KoreJobFailed" "severity" "warning" "for" "0s" "type" "gt" "params" (list 0) "expr" (printf `kube_job_failed{condition="true",namespace=~"%s"}` (join "|" .Values.failedJobNamespaces)) "summary" "Job {{ $labels.namespace }}/{{ $labels.job_name }} failed") }}
+{{- $groups = append $groups (dict "name" "kore.platform.failed-jobs" "alerts" $alerts) }}
+{{- end }}
 {{- if index $features "flag-service" }}
 {{- $alerts := list }}
 {{- $alerts = append $alerts (dict "uid" "kore-platform-flag-service-return-notice-age" "name" "FlagServiceReturnNoticeOpenTooLong" "severity" "warning" "for" "0s" "type" "gt" "params" (list 3600) "expr" `flag_service_oldest_return_notice_age_seconds` "summary" "A flag service return notice has been open for more than an hour") }}

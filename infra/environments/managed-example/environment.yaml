@@ -68,6 +68,7 @@
       "collector-health-alerts": false,
       "window-verdict-alerts": false,
       "event-push-target": false,
+      "failed-job-alerts": false,
       "platform-rollout-remove": false,
       "service-probes": false,
       "platform-organization-service-apis": false,

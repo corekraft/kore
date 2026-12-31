@@ -88,6 +88,7 @@
       "kore-login": false,
       "certificate-capture": false,
       "event-push-target": false,
+      "failed-job-alerts": false,
       "external-dns": false,
       "ingress-agentgateway": false,
       "managed-empty-target-check": false,
