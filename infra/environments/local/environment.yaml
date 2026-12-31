@@ -41,6 +41,7 @@
       "credential-provider": false,
       "secret-reference-kind": false,
       "egress-credential-provider": false,
+      "agent-runtime-grants": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
       "secrets-api-made-up-values": false,
