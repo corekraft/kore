@@ -24,8 +24,12 @@
 {{- end }}
 {{- $grants := index (.Values.features | default dict) "agent-runtime-grants" }}
 {{- $grantsBase := ((.Values.grants | default dict).baseUrl | default "") }}
+{{- $grantsCa := ((.Values.grants | default dict).caFile | default "") }}
 {{- if and $grants (not $grantsBase) }}
 {{- fail "The feature agent-runtime-grants is on, and grants.baseUrl is empty. Set grants.baseUrl to the base address of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- end }}
+{{- if and $grants (not $grantsCa) }}
+{{- fail "The feature agent-runtime-grants is on, and grants.caFile is empty. Set grants.caFile to the PEM file of the certificate authority of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
 {{- end }}
 apiVersion: v1
 kind: ServiceAccount
@@ -108,6 +112,8 @@ spec:
             {{- if $grants }}
             - name: AGENTRUNTIME_GRANTS_BASEURL
               value: {{ $grantsBase | quote }}
+            - name: AGENTRUNTIME_GRANTS_CAFILE
+              value: {{ $grantsCa | quote }}
             {{- end }}
             {{- if kindIs "map" .Values.flags }}
             - name: AGENTRUNTIME_FLAGSFILE
