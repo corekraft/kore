@@ -13,7 +13,7 @@ Refines: [The process-kill guard rule starts in enforce](0364-the-process-kill-g
 
 ## Context
 
-The process-kill guard adds new refusals. It judges a kill of pid 0, pid 1, systemd or an ancestor of the session. It judges a kill whose target a parent read gives. It judges a `systemctl` stop or kill of a session unit and `systemctl --user exit`. It judges `loginctl terminate-*`, `loginctl kill-user` and `loginctl kill-session`.
+The process-kill guard adds new refusals. It judges a kill of pid 0, pid 1, systemd or an ancestor of the session. It judges a kill whose target a parent read gives. It judges a `systemctl` stop, kill, restart, try-restart or isolate of a session unit and `systemctl --user exit`. It judges `loginctl terminate-*`, `loginctl kill-user` and `loginctl kill-session`.
 
 [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) starts a changed guardrail in audit. [The process-kill guard rule starts in enforce](0364-the-process-kill-guard-rule-starts-in-enforce.md) starts the rule process-kill in enforce. That record covers the rule process-kill only.
 
