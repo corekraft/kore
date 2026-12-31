@@ -51,6 +51,10 @@ spec:
               value: file:/var/run/secrets/grants-tls/tls.key
             - name: SPRING_SSL_BUNDLE_PEM_SERVING_RELOADONUPDATE
               value: "true"
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http, scheme: HTTPS}
+            periodSeconds: 5
+            failureThreshold: 60
           livenessProbe:
             httpGet: {path: /actuator/health/liveness, port: http, scheme: HTTPS}
             initialDelaySeconds: 10
