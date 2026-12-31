@@ -44,7 +44,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
-          description: Lanes could not read the open leaves or the labels of the product from GitHub. The code is credential-absent, github-unavailable, not-enabled, too-many-blockers, page-limit or issue-not-found.
+          description: Lanes could not read the open leaves or the labels of the product from GitHub. The code is github-unavailable, not-enabled, too-many-blockers, page-limit or issue-not-found.
           content:
             application/json:
               schema:

@@ -86,7 +86,8 @@ class QueuesContractTest {
         assertThat(responseRef("get", "/queues/{product}", "503")).isEqualTo("#/components/schemas/Error")
         val description = dig("paths", "/queues/{product}", "get", "responses", "503", "description").toString()
         assertThat(description)
-            .contains("credential-absent", "github-unavailable", "not-enabled", "too-many-blockers", "issue-not-found")
+            .contains("github-unavailable", "not-enabled", "too-many-blockers", "page-limit", "issue-not-found")
+            .doesNotContain("credential-absent")
     }
 
     @Test

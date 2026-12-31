@@ -33,4 +33,27 @@ class GitHubAdapterOpenLeavesWithoutCredentialTest {
         assertThat(stub.requests).isNotEmpty()
         assertThat(stub.requests).allMatch { it.authorization == null }
     }
+
+    @Test
+    fun `tells the operator that the repository may be private and to set lanes-github when a read with no credential gets 404`() {
+        val adapter = GitHubAdapter(
+            baseUrl = stub.baseUrl,
+            repository = "corekraft/kore",
+            credential = null,
+            flagSource = { flagName -> flagName == "lanes-claims" },
+        )
+
+        val result = adapter.openLeaves("missing")
+
+        val refusal = result as GitHubResult.Refused
+        assertThat(refusal.code).isEqualTo("github-unavailable")
+        assertThat(refusal.message)
+            .contains("may be private")
+            .contains("no credential")
+            .contains("lanes-github")
+            .contains("LANES_GITHUB")
+            .contains("restart the service")
+            .contains("read again")
+            .doesNotContain("read right of the credential")
+    }
 }
