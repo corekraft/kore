@@ -261,7 +261,7 @@ class GitHubAdapter(
 
     private fun notEnabled(write: String): Nothing = throw NotEnabledException(write)
 
-    private companion object {
+    companion object {
         const val CLAIMS_FLAG = "lanes-claims"
         const val PAGE_SIZE = 100
         const val PAGE_LIMIT = 50

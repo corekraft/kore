@@ -1211,6 +1211,66 @@ class NextClaimControllerTest {
         assertThat((response.body as Claim).leaf).isEqualTo(11)
     }
 
+    @Test
+    fun `answers the leaf of lanes when the weights hold Alpha beside lanes`() {
+        weights.append(WeightEntry("Alpha", 3, "test"))
+        weights.append(WeightEntry("lanes", 3, "test"))
+        port.hold(11, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-Alpha"))
+        port.hold(21, state = IssueState.OPEN, labels = listOf("ready-for-agent", "product-lanes"))
+        wire()
+        val expected = claim(key = "c-lanes", leaf = 21)
+        openAnswers(expected)
+        val labelledController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                queueOrder,
+                lastGrantTimes,
+                slugCheckedPort(),
+                gate,
+                flagOn,
+            )
+
+        val response = labelledController.makeNextClaim(
+            "Bearer t",
+            """{"product":"lanes","sandbox":"sbx-1"}""",
+            "key-alpha-beside-lanes",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat((response.body as Claim).leaf).isEqualTo(21)
+    }
+
+    @Test
+    fun `answers the normal no-eligible-leaf answer, not a refusal, when the only stored product is Alpha`() {
+        weights.append(WeightEntry("Alpha", 3, "test"))
+        wire()
+        val labelledController =
+            NextClaimController(
+                storeProvider,
+                weights,
+                openClaims,
+                queueOrder,
+                lastGrantTimes,
+                slugCheckedPort(),
+                gate,
+                flagOn,
+            )
+
+        val response = labelledController.makeNextClaim(
+            "Bearer t",
+            """{"product":"alpha","sandbox":"sbx-1"}""",
+            "key-only-alpha-weight",
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(response.statusCode).isNotEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as NotYourTurnBody
+        assertThat(error.code).isEqualTo("not-your-turn")
+        assertThat(error.nextProduct).isNull()
+    }
+
     private fun slugCheckedPort(): GitHubPort {
         val slug = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
         return object : GitHubPort by port {

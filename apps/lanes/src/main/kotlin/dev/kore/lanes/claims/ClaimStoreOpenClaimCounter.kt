@@ -2,6 +2,7 @@ package dev.kore.lanes.claims
 
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
+import dev.kore.lanes.github.GitHubAdapter
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.weights.OpenClaimCounter
@@ -35,14 +36,12 @@ class ClaimStoreOpenClaimCounter(
                 .firstOrNull { it.startsWith(PRODUCT_LABEL_PREFIX) }
                 ?.removePrefix(PRODUCT_LABEL_PREFIX)
                 ?.lowercase()
-                ?.takeIf { it.isNotBlank() && SLUG.matches(it) }
+                ?.takeIf { it.isNotBlank() && GitHubAdapter.SLUG.matches(it) }
         return GitHubResult.Done(product)
     }
 
     private companion object {
         const val CLAIMS_FLAG = "lanes-claims"
         const val PRODUCT_LABEL_PREFIX = "product-"
-        // The slug pattern of GitHubAdapter.
-        val SLUG = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
     }
 }
