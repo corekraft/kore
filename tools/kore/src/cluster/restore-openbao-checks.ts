@@ -65,8 +65,7 @@ export function refuseIfStoreHoldsData(
   }
 }
 
-function checkDrillIdentity(
-  record: DrillRecord,
+function checkExpectedEnvironment(
   expected: OpenBaoRestoreDrillExpectation,
 ): void {
   if (!isAllowedEnvironment(expected.environment)) {
@@ -74,14 +73,15 @@ function checkDrillIdentity(
       `the environment SECRETS_API_ENVIRONMENT is "${expected.environment}", not "nonprod" or "local", so the OpenBao restore does not run in this environment; no drill record clears this refusal`,
     );
   }
+}
+
+function checkDrillIdentity(
+  record: DrillRecord,
+  expected: OpenBaoRestoreDrillExpectation,
+): void {
   if (record.environment !== expected.environment) {
     throw new OpenBaoRefusedError(
       `the drill record environment is "${record.environment}", not "${expected.environment}", so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
-    );
-  }
-  if (!isAllowedEnvironment(record.environment)) {
-    throw new OpenBaoRefusedError(
-      `the drill record environment is "${record.environment}", not "nonprod" or "local", the values of SECRETS_API_ENVIRONMENT, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   if (record.fact !== "restoreDrillPassed") {
@@ -161,6 +161,7 @@ export function checkDrillRecord(
   expected: OpenBaoRestoreDrillExpectation,
   now: Date,
 ): void {
+  checkExpectedEnvironment(expected);
   if (record === undefined) {
     throw new OpenBaoRefusedError(
       `the drill record is missing, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,

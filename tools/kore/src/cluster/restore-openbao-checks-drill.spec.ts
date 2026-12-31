@@ -14,6 +14,7 @@ import {
   type OpenBaoRestoreDrillExpectation,
 } from "./restore-openbao-checks.js";
 
+const PROD = { ...EXPECTED, environment: "prod" };
 function expectRefusal(
   record: DrillRecord | undefined,
   expected: OpenBaoRestoreDrillExpectation,
@@ -36,7 +37,6 @@ function drillRefusalMessage(
   }
   return message;
 }
-
 test("checkDrillRecord refuses a missing drill record", () => {
   expectRefusal(undefined, EXPECTED, /drill record is missing/);
 });
@@ -57,19 +57,24 @@ test("checkDrillRecord accepts a record of environment local", () => {
 test("checkDrillRecord refuses another environment and names it", () => {
   expectRefusal(drillRecord({ environment: "local" }), EXPECTED, /environment/);
 });
-test("checkDrillRecord refuses an environment other than nonprod or local and names it", () => {
-  expectRefusal(drillRecord({ environment: "prod" }), EXPECTED, /environment/);
+test("a drill record of environment prod gives the not-equal message for the expected environment", () => {
+  expectRefusal(drillRecord({ environment: "prod" }), EXPECTED, /prod", not/);
 });
 test("checkDrillRecord refuses an expected environment of prod and no drill record clears it", () => {
-  const run = (): void =>
-    checkDrillRecord(drillRecord(), { ...EXPECTED, environment: "prod" }, NOW);
+  const run = (): void => checkDrillRecord(drillRecord(), PROD, NOW);
   expect(run).toThrow(OpenBaoRefusedError);
   const message = refusalMessage(run);
   expect(message).toContain(
     'the environment SECRETS_API_ENVIRONMENT is "prod", not "nonprod" or "local", so the OpenBao restore does not run in this environment; no drill record clears this refusal',
   );
-  expect(message).not.toContain("set SECRETS_API_ENVIRONMENT");
-  expect(message).not.toContain("rerun");
+  expect(message).not.toMatch(/set SECRETS_API_ENVIRONMENT|rerun/);
+});
+test("checkDrillRecord refuses an undefined record when the expected environment is prod", () => {
+  const message = drillRefusalMessage(undefined, PROD);
+  expect(message).toContain(
+    'the environment SECRETS_API_ENVIRONMENT is "prod", not "nonprod" or "local", so the OpenBao restore does not run in this environment; no drill record clears this refusal',
+  );
+  expect(message).not.toMatch(/run the restore drill|do not edit/);
 });
 test("checkDrillRecord refuses the fact snapshotJobRan and names fact", () => {
   expectRefusal(drillRecord({ fact: "snapshotJobRan" }), EXPECTED, /fact/);
@@ -160,10 +165,7 @@ test("checkDrillRecord refuses another seal key id", () => {
 });
 test("checkDrillRecord refuses a date older than 30 days", () => {
   const snapshotId = "2026-11-26T04-05-06Z";
-  const record = drillRecord({
-    date: "2026-11-26T11:59:59.000Z",
-    snapshotId,
-  });
+  const record = drillRecord({ date: "2026-11-26T11:59:59.000Z", snapshotId });
   expectRefusal(record, { ...EXPECTED, snapshotId }, /date/);
 });
 test("checkDrillRecord accepts a passing record under 30 days old", () => {
@@ -183,9 +185,6 @@ test("checkDrillRecord refuses a record with no passed field and names passed", 
   const record = drillRecord();
   delete record.passed;
   expectRefusal(record, EXPECTED, /passed/);
-});
-test("checkDrillRecord refuses a drill record environment outside nonprod and local with the drill advice", () => {
-  expectRefusal(drillRecord({ environment: "prod" }), EXPECTED, /environment/);
 });
 test("checkDrillRecord refuses a drill record of another environment with the drill advice", () => {
   expectRefusal(drillRecord({ environment: "local" }), EXPECTED, /environment/);
@@ -264,11 +263,10 @@ test("checkDrillRecord refuses a record the shared rule rejects with the drill a
 test("checkDrillRecord refuses without wording that tells the reader to edit a record", () => {
   const snapshotId = "2026-12-20T10-00-00Z";
   const oldSnapshotId = "2026-11-26T04-05-06Z";
-  const prod = { ...EXPECTED, environment: "prod" };
   const messages = [
     drillRefusalMessage(undefined),
-    drillRefusalMessage(drillRecord({ environment: "prod" }), prod),
-    drillRefusalMessage(drillRecord(), prod),
+    drillRefusalMessage(drillRecord({ environment: "prod" }), PROD),
+    drillRefusalMessage(drillRecord(), PROD),
     drillRefusalMessage(drillRecord({ environment: "local" })),
     drillRefusalMessage(drillRecord({ fact: "snapshotJobRan" })),
     drillRefusalMessage(drillRecord({ drillName: "" })),
