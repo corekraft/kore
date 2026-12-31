@@ -1,11 +1,15 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   IDENTITY,
   OBJECT,
   STAMP,
-  storedBackup,
+  signedBackup,
   useRestoreHarness,
 } from "./backup-restore-support.js";
+
+vi.mock("../src/cluster/backup-signing-keys.js", async () => ({
+  backupSigningKeys: (await import("./backup-restore-fixtures.js")).keys,
+}));
 
 const harness = useRestoreHarness();
 
@@ -16,7 +20,7 @@ function sqlOf(args: readonly string[]): string | undefined {
 
 test("a restore into a scratch database creates it beside the live one and never touches the live database", async () => {
   harness.world.databaseExists = false;
-  harness.stubTarget(storedBackup());
+  harness.stubTarget(signedBackup());
   expect(
     await harness.restore({
       from: OBJECT,
@@ -58,7 +62,7 @@ test.each(
   "--into %s, a database that already exists, is refused under %s: nothing is pulled, decrypted, dropped, created or loaded",
   async (into, _label, opts) => {
     harness.world.databaseExists = true;
-    const fetch = harness.stubTarget(storedBackup());
+    const fetch = harness.stubTarget(signedBackup());
     await expect(
       harness.restore({ from: OBJECT, identity: IDENTITY, into, ...opts }),
     ).rejects.toThrow(
@@ -79,7 +83,7 @@ test.each(
 
 test("--into an existing database with --overwrite-data alone is refused for the missing --yes, before any request is sent", async () => {
   harness.world.databaseExists = true;
-  const fetch = harness.stubTarget(storedBackup());
+  const fetch = harness.stubTarget(signedBackup());
   await expect(
     harness.restore({
       from: OBJECT,
@@ -95,7 +99,7 @@ test("--into an existing database with --overwrite-data alone is refused for the
 });
 
 test("a scratch name that is not a plain database name is refused before any request", async () => {
-  const fetch = harness.stubTarget(storedBackup());
+  const fetch = harness.stubTarget(signedBackup());
   await expect(
     harness.restore({
       from: OBJECT,
@@ -110,7 +114,7 @@ test("a scratch name that is not a plain database name is refused before any req
 });
 
 test("a key outside this environment is refused before any request is sent", async () => {
-  const fetch = harness.stubTarget(storedBackup());
+  const fetch = harness.stubTarget(signedBackup());
   await expect(
     harness.restore({
       from: `prod/golden-path/pg-main/app/${STAMP}`,
@@ -122,7 +126,7 @@ test("a key outside this environment is refused before any request is sent", asy
 });
 
 test("with database-backups off, nothing is read, decrypted or written", async () => {
-  const fetch = harness.stubTarget(storedBackup());
+  const fetch = harness.stubTarget(signedBackup());
   await expect(
     harness.restore({ from: OBJECT, identity: IDENTITY }, {}),
   ).rejects.toThrow("database-backups is off in vps");
@@ -132,7 +136,7 @@ test("with database-backups off, nothing is read, decrypted or written", async (
 
 test("a restore from inside a pod is refused before any credential is read", async () => {
   process.env["KUBERNETES_SERVICE_HOST"] = "10.43.0.1";
-  const fetch = harness.stubTarget(storedBackup());
+  const fetch = harness.stubTarget(signedBackup());
   await expect(
     harness.restore({ from: OBJECT, identity: IDENTITY }),
   ).rejects.toThrow(
