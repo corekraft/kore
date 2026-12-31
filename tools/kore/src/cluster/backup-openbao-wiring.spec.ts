@@ -97,22 +97,23 @@ test("a run with no snapshot Job name refuses before anything is read, and names
 });
 
 test("a run with no snapshot CronJob name refuses before anything is read, and names the variable the chart hands in", async () => {
-  await expect(
-    runOpenBaoSnapshotFromFlags(
-      {
-        env: {
-          KORE_OPENBAO_ADDR: ADDRESS,
-          KORE_OPENBAO_TOKEN_PATH: TOKEN_PATH,
-          KORE_SNAPSHOT_JOB: SNAPSHOT_JOB,
-        },
-        runner: fakeRunner().runner,
-        now: NOW,
+  const error = await runOpenBaoSnapshotFromFlags(
+    {
+      env: {
+        KORE_OPENBAO_ADDR: ADDRESS,
+        KORE_OPENBAO_TOKEN_PATH: TOKEN_PATH,
+        KORE_SNAPSHOT_JOB: SNAPSHOT_JOB,
       },
-      FLAGS,
-    ),
-  ).rejects.toThrow(
-    "KORE_SNAPSHOT_CRONJOB is not set: the chart hands in the name of the snapshot CronJob under this name, so the job can check that its Job belongs to that CronJob; nothing was read",
+      runner: fakeRunner().runner,
+      now: NOW,
+    },
+    FLAGS,
+  ).catch((caught: unknown) => caught);
+  expect(String(error)).toContain(
+    "KORE_SNAPSHOT_CRONJOB is not set: the chart hands in the name of the snapshot CronJob under this name, so the job can check that its Job belongs to that CronJob; the platform-config chart sets it from backupJobs.openbaoSnapshotCronJob; check that value, update the platform, then run the snapshot again from its CronJob; nothing was read",
   );
+  expect(String(error)).toContain("backupJobs.openbaoSnapshotCronJob");
+  expect(String(error)).toContain("nothing was read");
   expect(runOpenBaoSnapshot).not.toHaveBeenCalled();
 });
 

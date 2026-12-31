@@ -82,7 +82,7 @@ function snapshotJobNamesOf(env: NodeJS.ProcessEnv): {
   const cronJob = env[snapshotCronJobVariable];
   if (!cronJob) {
     throw new Error(
-      `${snapshotCronJobVariable} is not set: the chart hands in the name of the snapshot CronJob under this name, so the job can check that its Job belongs to that CronJob; nothing was read`,
+      `${snapshotCronJobVariable} is not set: the chart hands in the name of the snapshot CronJob under this name, so the job can check that its Job belongs to that CronJob; the platform-config chart sets it from backupJobs.openbaoSnapshotCronJob; check that value, update the platform, then run the snapshot again from its CronJob; nothing was read`,
     );
   }
   return { snapshotJob, cronJob };

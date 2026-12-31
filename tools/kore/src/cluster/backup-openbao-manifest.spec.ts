@@ -151,7 +151,7 @@ test("the builder refuses an empty seal key id, and names where to read it", () 
   ).toThrow(/current_key_id/);
 });
 
-test("a daily-job manifest carries the name of the Job that made it, as snapshotJob", () => {
+test("an OpenBao snapshot manifest carries the name of the Job that made it, as snapshotJob", () => {
   const manifest = buildOpenBaoSnapshotManifest({
     ...input,
     snapshotJob: "kore-backup-openbao-snapshot-29000000",
