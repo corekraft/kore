@@ -13,6 +13,7 @@ export { loadBackupFacts } from "./backup-facts-load.js";
 export { loadOpenBaoSealKeyId } from "./openbao-seal-key.js";
 export { loadSandboxEgressHosts } from "./sandbox-egress-load.js";
 export { withBackstageAfterConfig } from "./backstage-after-config.js";
+export { withOpenbaoListenerAfterConfig } from "./openbao-listener-after-config.js";
 export { gateOverlayMirrorValues } from "./overlay-mirror-values.js";
 export { gateOverlayRealDomain } from "./overlay-real-domain.js";
 

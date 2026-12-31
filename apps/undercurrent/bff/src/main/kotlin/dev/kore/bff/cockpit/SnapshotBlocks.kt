@@ -83,7 +83,7 @@ object SnapshotBlocks {
                 laneSubjectsBytes(extras.laneSubjects) + sandboxesBytes,
             )
         }
-        extras.laneSubjects?.let { putLaneSubjects(it, sandboxesBytes) }
+        extras.laneSubjects?.let { putLaneSubjects(it, extras.heartbeats, sandboxesBytes) }
         sandboxes?.let { putSandboxes(it) }
         putCards(extras.cards)
     }
@@ -114,18 +114,26 @@ object SnapshotBlocks {
 
     private fun ObjectNode.putLaneSubjects(
         records: List<LatestRecord>,
+        heartbeats: Map<String, Instant>,
         reservedBytes: Int,
     ) {
         val subjects = putArray(LANE_SUBJECTS_FIELD)
-        val ordered = records.sortedBy { it.body.path("product").asString() }
+        val (checked, refused) = records.partition { LaneSubjectCheck.check(it.body).isEmpty() }
+        val newestFirst =
+            checked.sortedWith(
+                compareByDescending<LatestRecord> { asOf(it, heartbeats) }
+                    .thenBy { it.body.path("product").asString() }
+            )
         val fitting =
             countThatFits(
                 bytesOf(this) + reservedBytes,
-                ordered.map { bytesOf(it.body) },
+                newestFirst.map { bytesOf(it.body) },
                 LANE_SUBJECTS_LEFT_OUT_FIELD,
+                refused.size,
             )
-        ordered.take(fitting).forEach { subjects.add(it.body) }
-        if (fitting < ordered.size) put(LANE_SUBJECTS_LEFT_OUT_FIELD, ordered.size - fitting)
+        newestFirst.take(fitting).forEach { subjects.add(it.body) }
+        val leftOut = refused.size + newestFirst.size - fitting
+        if (leftOut > 0) put(LANE_SUBJECTS_LEFT_OUT_FIELD, leftOut)
     }
 
     private fun ObjectNode.putLanes(
@@ -182,16 +190,22 @@ private fun countThatFits(
     emptyBytes: Int,
     laneBytes: List<Int>,
     leftOutField: String,
+    alreadyLeftOut: Int = 0,
 ): Int {
     val withCommas = laneBytes.runningReduce { total, bytes -> total + 1 + bytes }
-    val allFit = emptyBytes + (withCommas.lastOrNull() ?: 0) <= ANSWER_BYTE_CAP
+    val alreadyLeftOutBytes =
+        if (alreadyLeftOut > 0) leftOutBytes(leftOutField, alreadyLeftOut) else 0
+    val allFit =
+        emptyBytes + (withCommas.lastOrNull() ?: 0) + alreadyLeftOutBytes <= ANSWER_BYTE_CAP
     return if (allFit) {
         laneBytes.size
     } else {
         withCommas
             .withIndex()
             .takeWhile { (index, bytes) ->
-                emptyBytes + bytes + leftOutBytes(leftOutField, laneBytes.size - index - 1) <=
+                emptyBytes +
+                    bytes +
+                    leftOutBytes(leftOutField, alreadyLeftOut + laneBytes.size - index - 1) <=
                     ANSWER_BYTE_CAP
             }
             .size

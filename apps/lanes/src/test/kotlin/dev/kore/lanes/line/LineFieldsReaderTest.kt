@@ -1,0 +1,317 @@
+package dev.kore.lanes.line
+
+import dev.kore.lanes.push.SourceFields
+import dev.kore.lanes.push.SourceItem
+import dev.kore.lanes.push.SubjectBuild
+import dev.kore.lanes.push.buildSubject
+import java.time.Duration
+import java.time.Instant
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+
+class LineFieldsReaderTest {
+    private val start: Instant = Instant.parse("2026-12-25T10:00:00Z")
+    private var clock = start
+    private var flagOn = true
+    private val logged = mutableListOf<String>()
+
+    private fun request(number: Int, product: String = "lanes") =
+        SourceRequest(
+            product = product,
+            key = "$product-$number",
+            title = "Request $number",
+            link = "https://github.com/corekraft/kore/issues/$number",
+            station = Station.SPECCED,
+            enteredAt = null,
+        )
+
+    private fun subIssueJson(number: Int, title: String = "Sub-issue $number", state: String = "open") =
+        """{"number":$number,"title":"$title","html_url":"https://github.com/corekraft/kore/issues/$number","state":"$state","labels":[]}"""
+
+    private fun pullRequestJson(number: Int, body: String = "", title: String = "Pull request $number") =
+        """{"number":$number,"title":"$title","html_url":"https://github.com/corekraft/kore/pull/$number","body":${if (body.isEmpty()) "null" else "\"$body\""}}"""
+
+    private fun issueJson(number: Int, labels: List<String>, title: String = "Issue $number", extra: String = "") =
+        """{"number":$number,"title":"$title","html_url":"https://github.com/corekraft/kore/issues/$number","labels":[${labels.joinToString(",") { """{"name":"$it"}""" }}]$extra}"""
+
+    private fun reader(rest: LineRest, fieldsEnabled: Boolean = true) =
+        LineFieldsReader(
+            rest = rest,
+            flags = { flagOn },
+            now = { clock },
+            repository = "corekraft/kore",
+            fieldsEnabled = fieldsEnabled,
+            log = { logged += it },
+        )
+
+    private fun successfulRest(
+        subIssues: Map<Int, String> = mapOf(100 to "[${subIssueJson(101, "Build the line")}]"),
+        pullRequests: String = "[${pullRequestJson(200, "Refs #101", "Build the line PR")}]",
+        asksReadyForHuman: String = "[]",
+        asksOneWayWait: String = "[]",
+    ): FakeLineRest =
+        FakeLineRest { path ->
+            when {
+                path.startsWith("issues/") && "/sub_issues?" in path -> {
+                    val issue = path.substringAfter("issues/").substringBefore("/sub_issues").toInt()
+                    FakeLineRest.done(subIssues[issue] ?: "[]")
+                }
+                path.startsWith("pulls?") -> FakeLineRest.done(pullRequests)
+                path.contains("labels=ready-for-human") -> FakeLineRest.done(asksReadyForHuman)
+                path.contains("labels=decision:one-way-wait") -> FakeLineRest.done(asksOneWayWait)
+                else -> FakeLineRest.refused("unexpected-call", "Unexpected GET $path")
+            }
+        }
+
+    @Test
+    fun `a pull request that names an open sub-issue gives one pull request item and one current work item`() {
+        val rest = successfulRest()
+        val reader = reader(rest)
+
+        val fields = reader.fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields.currentWork).containsExactly(SourceItem("Build the line", "https://github.com/corekraft/kore/issues/101"))
+        assertThat(fields.pullRequests).containsExactly(SourceItem("Build the line PR", "https://github.com/corekraft/kore/pull/200"))
+        assertThat(fields.asks).isEmpty()
+        assertThat(fields.blockers).isNull()
+        assertThat(fields.fieldsReadAt).isEqualTo(start)
+        assertThat(rest.paths).containsExactly(
+            "issues/100/sub_issues?per_page=100&page=1",
+            "pulls?state=open&per_page=100&page=1",
+            "issues?state=open&labels=ready-for-human&per_page=100&page=1",
+            "issues?state=open&labels=decision:one-way-wait&per_page=100&page=1",
+        )
+    }
+
+    @Test
+    fun `with the setting off the sent subject has no new field and the read makes no call`() {
+        val rest = successfulRest()
+        val reader = reader(rest, fieldsEnabled = false)
+
+        val fields = reader.fieldsFor("lanes", listOf(request(100)))
+        val subject = buildSubject("lanes", emptyList(), start, fields) as SubjectBuild.Built
+
+        assertThat(fields).isEqualTo(SourceFields())
+        assertThat(rest.paths).isEmpty()
+        assertThat(subject.subject.toJson()).doesNotContain("currentWork", "pullRequests", "asks", "fieldsReadAt")
+    }
+
+    @Test
+    fun `a second push in the same hour makes no new call and a push after 60 minutes reads again`() {
+        val rest = successfulRest()
+        val reader = reader(rest)
+
+        val first = reader.fieldsFor("lanes", listOf(request(100)))
+        val callsAfterFirst = rest.paths.toList()
+        clock = start.plus(Duration.ofMinutes(59))
+        val second = reader.fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(second).isEqualTo(first)
+        assertThat(rest.paths).isEqualTo(callsAfterFirst)
+
+        clock = start.plus(Duration.ofMinutes(60))
+        reader.fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(rest.paths).hasSize(callsAfterFirst.size * 2)
+    }
+
+    @Test
+    fun `a failed page keeps the last answer, gives no empty list and keeps the time of that answer`() {
+        val initial =
+            successfulRest(
+                subIssues = mapOf(100 to "[${subIssueJson(101, "Build the line")}]"),
+                pullRequests = "[${pullRequestJson(200, "Refs #101", "Build the line PR")}]",
+            )
+        var failPullsPageTwo = false
+        val rest =
+            FakeLineRest { path ->
+                when {
+                    path.startsWith("issues/") && "/sub_issues?" in path -> initial.get(path)
+                    path.contains("labels=ready-for-human") -> FakeLineRest.done("[]")
+                    path.contains("labels=decision:one-way-wait") -> FakeLineRest.done("[]")
+                    path == "pulls?state=open&per_page=100&page=1" ->
+                        if (failPullsPageTwo) {
+                            FakeLineRest.done("[" + (1..100).joinToString(",") { pullRequestJson(1000 + it) } + "]")
+                        } else {
+                            FakeLineRest.done("[${pullRequestJson(200, "Refs #101", "Build the line PR")}]")
+                        }
+                    path == "pulls?state=open&per_page=100&page=2" -> FakeLineRest.refused()
+                    else -> FakeLineRest.refused("unexpected-call", "Unexpected GET $path")
+                }
+            }
+        val reader = reader(rest)
+        val first = reader.fieldsFor("lanes", listOf(request(100)))
+
+        failPullsPageTwo = true
+        clock = start.plus(Duration.ofMinutes(60))
+        val afterFailure = reader.fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(afterFailure).isEqualTo(first)
+        assertThat(afterFailure.currentWork).isNotEmpty()
+        assertThat(afterFailure.pullRequests).isNotEmpty()
+        assertThat(afterFailure.fieldsReadAt).isEqualTo(start)
+        assertThat(rest.paths).contains("pulls?state=open&per_page=100&page=2")
+    }
+
+    @Test
+    fun `a failed first read gives no list instead of an empty list`() {
+        val rest = FakeLineRest { FakeLineRest.refused() }
+        val reader = reader(rest)
+
+        val fields = reader.fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields).isEqualTo(SourceFields())
+        assertThat(fields.currentWork).isNull()
+        assertThat(fields.pullRequests).isNull()
+        assertThat(fields.asks).isNull()
+    }
+
+    @Test
+    fun `makes no call while the flag lanes-view is off`() {
+        flagOn = false
+        val rest = successfulRest()
+        val reader = reader(rest)
+
+        val fields = reader.fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields).isEqualTo(SourceFields())
+        assertThat(rest.paths).isEmpty()
+    }
+
+    @Test
+    fun `with the flag lanes-view off a saved answer is not returned`() {
+        val rest = successfulRest()
+        val reader = reader(rest)
+        val saved = reader.fieldsFor("lanes", listOf(request(100)))
+        assertThat(saved.currentWork).isNotEmpty()
+        val callsAfterRead = rest.paths.toList()
+        flagOn = false
+
+        val fields = reader.fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields).isEqualTo(SourceFields())
+        assertThat(rest.paths).isEqualTo(callsAfterRead)
+    }
+
+    @Test
+    fun `after the flag goes on again an answer older than one round is not returned`() {
+        var failing = false
+        val passing = successfulRest()
+        val rest = FakeLineRest { path -> if (failing) FakeLineRest.refused() else passing.get(path) }
+        val reader = reader(rest)
+        val saved = reader.fieldsFor("lanes", listOf(request(100)))
+        assertThat(saved.currentWork).isNotEmpty()
+        failing = true
+        clock = start.plus(Duration.ofMinutes(30))
+        reader.fieldsFor("lanes", listOf(request(100)))
+        flagOn = false
+        clock = start.plus(Duration.ofMinutes(40))
+        reader.fieldsFor("lanes", listOf(request(100)))
+        flagOn = true
+        clock = start.plus(Duration.ofMinutes(80))
+
+        val fields = reader.fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields).isEqualTo(SourceFields())
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["Refs", "Closes", "Fixes", "Resolves"])
+    fun `a pull request that names an open sub-issue after a closing keyword gives one item each`(keyword: String) {
+        val rest = successfulRest(pullRequests = "[${pullRequestJson(200, "$keyword #101", "Build the line PR")}]")
+
+        val fields = reader(rest).fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields.currentWork).hasSize(1)
+        assertThat(fields.pullRequests).containsExactly(SourceItem("Build the line PR", "https://github.com/corekraft/kore/pull/200"))
+    }
+
+    @Test
+    fun `a pull request that names a closed sub-issue gives no pull request item and no current work item`() {
+        val rest =
+            successfulRest(
+                subIssues = mapOf(100 to "[${subIssueJson(101, "Closed sub-issue", state = "closed")}]"),
+                pullRequests = "[${pullRequestJson(200, "Closes #101", "Closed work PR")}]",
+            )
+
+        val fields = reader(rest).fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields.currentWork).isEmpty()
+        assertThat(fields.pullRequests).isEmpty()
+    }
+
+    @Test
+    fun `a pull request that names another repository with a short prefix gives no pull request item and no current work item`() {
+        val rest = successfulRest(pullRequests = "[${pullRequestJson(200, "Refs other/repo#101", "Other repo PR")}]")
+
+        val fields = reader(rest).fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields.currentWork).isEmpty()
+        assertThat(fields.pullRequests).isEmpty()
+    }
+
+    @Test
+    fun `a pull request that names another repository by URL gives no pull request item and no current work item`() {
+        val rest =
+            successfulRest(
+                pullRequests = "[${pullRequestJson(200, "Refs https://github.com/other/repo/issues/101", "Other repo PR")}]",
+            )
+
+        val fields = reader(rest).fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields.currentWork).isEmpty()
+        assertThat(fields.pullRequests).isEmpty()
+    }
+
+    @Test
+    fun `a read logs the number of calls it made in one line`() {
+        val rest = successfulRest()
+
+        reader(rest).fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(logged).containsExactly("line-fields-read calls=4")
+    }
+
+    @Test
+    fun `a failed read logs the number of calls it made in one line`() {
+        val rest = FakeLineRest { FakeLineRest.refused() }
+
+        reader(rest).fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(logged).containsExactly("line-fields-refused github-unavailable: GitHub answered status 500. calls=1")
+    }
+
+    @Test
+    fun `asks are the open issues of the product with ready-for-human or decision one-way-wait`() {
+        val readyForHuman =
+            "[" +
+                issueJson(301, listOf("product-lanes", "ready-for-human"), "Ask lanes") + "," +
+                issueJson(302, listOf("product-undercurrent", "ready-for-human"), "Ask undercurrent") + "," +
+                issueJson(303, listOf("product-lanes", "ready-for-human"), "Pull request ask", extra = ""","pull_request":{"url":"https://github.com/corekraft/kore/pull/303"}""") +
+                "]"
+        val oneWayWait =
+            "[" +
+                issueJson(304, listOf("product-lanes", "decision:one-way-wait"), "Wait lanes") + "," +
+                issueJson(301, listOf("product-lanes", "ready-for-human"), "Ask lanes") +
+                "]"
+        val rest =
+            successfulRest(
+                subIssues = mapOf(100 to "[]", 200 to "[]"),
+                pullRequests = "[]",
+                asksReadyForHuman = readyForHuman,
+                asksOneWayWait = oneWayWait,
+            )
+
+        val fields = reader(rest).fieldsFor("lanes", listOf(request(100, "lanes"), request(200, "undercurrent")))
+
+        assertThat(fields.asks).containsExactly(
+            SourceItem("Ask lanes", "https://github.com/corekraft/kore/issues/301"),
+            SourceItem("Wait lanes", "https://github.com/corekraft/kore/issues/304"),
+        )
+        assertThat(fields.currentWork).isEmpty()
+        assertThat(fields.pullRequests).isEmpty()
+        assertThat(fields.fieldsReadAt).isEqualTo(start)
+    }
+}
