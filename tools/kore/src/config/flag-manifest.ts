@@ -265,20 +265,6 @@ function requiresOverlayErrors(repository: Repository): string[] {
   );
 }
 
-const loginPair = ["openbao-restore-login", "openbao-operator-login"] as const;
-
-export function loginPairErrors(repository: Repository): string[] {
-  const { environment } = repository;
-  const features = environment.features ?? {};
-  if (!loginPair.every((name) => features[name] === true)) {
-    return [];
-  }
-  const [restore, operator] = loginPair;
-  return [
-    `flags ${restore} and ${operator} are both on in the ${environment.name} overlay; the login pair allows one login at a time. To fix: turn one of them off in the ${environment.name} overlay, then rerun`,
-  ];
-}
-
 export function flagManifestErrors(repository: Repository): string[] {
   if (!Array.isArray(repository.flags?.flags)) {
     return [`${flagManifestPath} must declare a flags list`];
@@ -289,6 +275,5 @@ export function flagManifestErrors(repository: Repository): string[] {
     ...overlayFlagErrors(repository),
     ...requiresOverlayErrors(repository),
     ...retiredOverlayErrors(repository),
-    ...loginPairErrors(repository),
   ];
 }

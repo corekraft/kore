@@ -12,9 +12,9 @@ Source: [`feat(secrets): the OpenBao restore login is rendered only while its va
 Refines:
 
 - [The OpenBao vault stack applies only to kore-nonprod, behind an ephemeral read of the cluster name](0384-the-openbao-vault-stack-applies-only-to-kore-nonprod-behind-an-ephemeral-read-of-the-cluster-name.md). The restore layer is part of the same nonprod render and applies there only.
-- [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md). The restore login layer adds one mount, one role and one policy. Self-initialization makes them before the first OpenTofu run. They exist only while the flag is on and only for a rebuild.
+- [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md). The restore login layer adds one mount, one role and one policy, and replaces the self-initialization audit enable with a config `audit "file" "file"` stanza. Self-initialization makes them before the first OpenTofu run. They exist only while the flag is on and only for a rebuild.
 - [The OpenBao stacks take an expected cluster name, kore-local or kore-nonprod, and make the snapshot policy and role in every run](0458-the-openbao-stacks-take-an-expected-cluster-name-kore-local-or-kore-nonprod-and-make-the-snapshot-policy-and-role-in-every-run.md). The restore login's role and policy are self-initialization's. They exist only while the flag is on and only for a rebuild. The snapshot policy and role are separate, and every OpenTofu run makes them.
-- [The kore-suborgs role and its templated policy are OpenTofu's, as the fallback of 0167](../../../decisions/0212-the-kore-suborgs-role-and-its-templated-policy-are-opentofu-s-as-the-fallback-of-0167.md). Self-initialization gains the restore login's mount, role and policy only while the flag is on and only for a rebuild. It keeps no other role or policy. The OpenTofu stack owns the configuration again after the restore.
+- [The kore-suborgs role and its templated policy are OpenTofu's, as the fallback of 0167](../../../decisions/0212-the-kore-suborgs-role-and-its-templated-policy-are-opentofu-s-as-the-fallback-of-0167.md). Self-initialization gains the restore login's mount, role and policy only while the flag is on and only for a rebuild. It keeps no other role or policy.
 
 ## Context
 
@@ -25,10 +25,10 @@ The nonprod OpenBao render had one Kubernetes auth path. A restore of the raft s
 - The restore layer of the nonprod OpenBao render has its own Kubernetes auth mount, `kore-backup-restore`.
 - One role binds the ServiceAccount `kore-backup-openbao-restore`, with a token lifetime of 900 seconds.
 - One policy allows `update` on `sys/storage/raft/snapshot` and nothing else.
-- The layer renders only while the flag `openbao-restore-login` is on. The flag is off in every environment overlay and applies to nonprod only. No change in this record turns it on.
-- Self-initialization makes the restore login. A fresh OpenBao has no login that OpenTofu can use, so the restore login must exist before the first run. Self-initialization applies only while the flag `openbao-restore-login` is on, and only for a rebuild. After the restore, the OpenTofu stack is the one owner again.
-- The flag `openbao-operator-login` is the operator login of the same chain. The check `loginPairErrors` in [the flag manifest](../../../../tools/kore/src/config/flag-manifest.ts) refuses any overlay that turns both `openbao-restore-login` and `openbao-operator-login` on, so the run fails.
-- The flag `openbao-restore-login` goes on only after the seal key file under `/run/kore/openbao` exists. [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621) places that file. The key file is a condition of the flag `openbao`. The same ticket names it. Until the file exists, the flag stays off, in every overlay.
+- The layer replaces the self-initialization audit enable with a config `audit "file" "file"` stanza. The audit block writes the audit log; OpenBao 2.7.3 refuses the audit request in self-initialization.
+- The layer renders only while the flag `openbao-restore-login` is on. The flag is off in every environment overlay and applies to nonprod only.
+- The flag `openbao-operator-login` is the operator login of the same chain. The change that declares it brings the check that refuses an overlay which turns both login flags on. The issue [Declare the flag openbao-operator-login only with its login-pair check on the real manifest](https://github.com/corekraft/kore/issues/9875). This record holds no such check.
+- Self-initialization makes the restore login. A fresh OpenBao has no login that OpenTofu can use, so the restore login must exist before the first run. Self-initialization applies only while the flag `openbao-restore-login` is on, and only for a rebuild. Self-initialization is the only writer of the mount `kore-backup-restore`, its role and its policy. OpenTofu declares none of them.
 
 ## Why
 
@@ -38,5 +38,4 @@ The nonprod OpenBao render had one Kubernetes auth path. A restore of the raft s
 ## Consequences
 
 - The integration test `tools/kore/integration/config/nonprod-openbao-restore-login.spec.ts` renders and tests the layer.
-- The base-equality test is in this pull request, in `tools/kore/integration/config/nonprod-openbao-restore-login.spec.ts`. It compares the restore layer sections with `infra/environments/common/values/openbao-memory-seal.yaml` outside the named differences. The bootstrap-exclusivity test is in [`feat(secrets): the OpenBao restore login is rendered only while its value is on`](https://github.com/corekraft/kore/pull/9801), in `tools/kore/src/config/flag-manifest-login-pair.spec.ts`. The throwaway container proof is not built yet.
-- This record gives no consent to apply the layer to a cluster.
+- The base-equality test is in this pull request, in `tools/kore/integration/config/nonprod-openbao-restore-login.spec.ts`. It compares the restore layer sections with `infra/environments/common/values/openbao-memory-seal.yaml` outside the named differences.
