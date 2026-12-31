@@ -162,6 +162,20 @@
       }
     },
     {
+      "name": "agent-runtime.sandbox-reports",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-local starts one agent sandbox and a registration report of its state shows in Undercurrent within 5 minutes, and the end of the sandbox shows in the same time"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.start-with-work",
       "default": false,
       "owner": "agent-runtime-lead",
