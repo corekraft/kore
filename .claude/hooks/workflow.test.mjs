@@ -492,7 +492,7 @@ test("a first job of full.yml records the commit of origin/main, and the shard a
   }
 });
 
-test("check.yml runs the fast set and the scans only", () => {
+test("check.yml runs the fast set, the scans and the release image build only", () => {
   const text = check();
   assert.match(
     text,

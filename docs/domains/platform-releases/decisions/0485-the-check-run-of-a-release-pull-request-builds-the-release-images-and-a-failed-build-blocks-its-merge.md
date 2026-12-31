@@ -11,7 +11,7 @@ Source: [ci(release): build the release job images before the release pull reque
 
 Refines: [The checks of a release pull request start by a dispatch with the job token](0456-the-checks-of-a-release-pull-request-start-by-a-dispatch-with-the-job-token.md).
 
-That record says "The full run and the merge gate stay as they are." This record keeps that sentence true for the full run and the merge gate. Only the check aggregate of the release pull request gets one more job.
+That record says "The full run and the merge gate stay as they are." This record changes that sentence for the merge gate of a release pull request. Its check aggregate gets one more job, so a failed image build blocks the merge. The full run stays as it is.
 
 ## Context
 
@@ -32,7 +32,7 @@ The job pushes nothing, logs in to no registry and signs nothing. It has a read-
 ## Consequences
 
 - A failed release image build now shows on the release pull request before the release is cut.
-- The full run and the merge gate stay as they are. Only the check aggregate of the release pull request gets one more job.
+- The merge gate of a release pull request has one more job. The full run stays as it is.
 - The check run of a release pull request takes longer, because it builds eight images.
 - A change to the build script or to the release job must keep the two sets of build commands equal.
 - If the two sets differ, the spec of the job fails.
