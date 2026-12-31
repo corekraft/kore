@@ -9,11 +9,11 @@ const GRAPHQL_URL = "https://api.github.com/graphql";
 const link = (issue: number) =>
   `https://github.com/corekraft/kore/issues/${issue}`;
 
-const issueFailure = (issue: number, reason: string) =>
-  `Could not read issue #${issue} from GitHub (${reason}). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
+const issueFailure = (issue: number, reason: string, fix: string) =>
+  `Could not read issue #${issue} from GitHub (${reason}). The plan uses the tick box of that ticket instead. ${fix}\n`;
 
-const requestFailure = (count: number, reason: string) =>
-  `Could not read ${count} plan ticket${count === 1 ? "" : "s"} from GitHub (${reason}). The plan uses the tick box of each of those tickets instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
+const requestFailure = (count: number, reason: string, fix: string) =>
+  `Could not read ${count} plan ticket${count === 1 ? "" : "s"} from GitHub (${reason}). The plan uses the tick box of each of those tickets instead. ${fix}\n`;
 
 const issueNode = (state: string, stateReason: string | null) => ({
   state,
@@ -39,24 +39,31 @@ function fixture(
     issues?: Record<number, { node?: unknown; error?: string } | null>;
   },
 ) {
+
   const calls: string[] = [];
+
   const fetch: Fetch = async (input, init) => {
     const url = input.toString();
     calls.push(url);
+
     const raw = typeof init?.body === "string" ? init.body : "{}";
     const query = (JSON.parse(raw) as { query?: string }).query ?? "";
     const numbers = numbersOf(query);
     const answer = answerFor(numbers);
+
     if (answer.status !== undefined && answer.status !== 200) {
       return new Response(JSON.stringify({ message: "refused" }), {
         status: answer.status,
       });
     }
+
     const repository: Record<string, unknown> = {};
     const errors: unknown[] = [];
+
     numbers.forEach((number, index) => {
       const alias = `issue${index}`;
       const entry = answer.issues?.[number] ?? { node: openNode() };
+
       if (entry === null || entry.error !== undefined || entry.node === undefined) {
         repository[alias] = null;
         errors.push({
@@ -70,6 +77,7 @@ function fixture(
         repository[alias] = entry.node;
       }
     });
+
     return new Response(
       JSON.stringify({
         data: { repository },
@@ -78,14 +86,29 @@ function fixture(
       { status: 200 },
     );
   };
+
   return { fetch, calls };
 }
 
+async function readOf(fetch: Fetch, plan: string) {
+  const warnings: string[] = [];
+  const facts = await ticketFactsOf([plan], {
+    token: TOKEN,
+    fetch,
+    warn: (line) => warnings.push(line),
+  });
+  return { facts: [...facts.entries()], warnings };
+}
+
+const planOfOne = (number: number) => `- [ ] [Open](${link(number)})`;
+
 describe("ticketFactsOf falls back to the tick box for every ticket on one refused read", () => {
+
   it("gets the tick box for all tickets with ONE notice when the GraphQL read gets status 403", async () => {
-    const warnings: string[] = [];
+
     const numbers = [9101, 9102, 9103];
     const { fetch, calls } = fixture(() => ({ status: 403 }));
+
     const plan = [
       "## Step 1: Ticked",
       "",
@@ -101,6 +124,7 @@ describe("ticketFactsOf falls back to the tick box for every ticket on one refus
       "",
     ].join("\n");
 
+    const warnings: string[] = [];
     const facts = await ticketFactsOf([plan], {
       token: TOKEN,
       fetch,
@@ -113,8 +137,18 @@ describe("ticketFactsOf falls back to the tick box for every ticket on one refus
       calls,
       steps: readPlan(plan, facts).steps.map((step) => step.state),
     }).toEqual({
+
       facts: [],
-      warnings: [requestFailure(numbers.length, "status 403")],
+      warnings: [
+
+        requestFailure(
+          numbers.length,
+
+          "status 403",
+
+          "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.",
+        ),
+      ],
       calls: [GRAPHQL_URL],
       steps: ["done", "later", "later"],
     });
@@ -122,8 +156,11 @@ describe("ticketFactsOf falls back to the tick box for every ticket on one refus
 });
 
 describe("ticketFactsOf reads the remaining answers when one ticket is missing", () => {
+
   it("keeps the other ticket state and warns for the missing ticket in plan order", async () => {
+
     const warnings: string[] = [];
+
     const { fetch } = fixture(() => ({
       issues: {
         9201: { error: "Could not resolve to an Issue with the number of 9201." },
@@ -131,6 +168,7 @@ describe("ticketFactsOf reads the remaining answers when one ticket is missing",
         9203: { node: openNode() },
       },
     }));
+
     const plan = [9201, 9202, 9203]
       .map((number) => `- [ ] [Issue ${number}](${link(number)})`)
       .join("\n");
@@ -144,22 +182,35 @@ describe("ticketFactsOf reads the remaining answers when one ticket is missing",
     expect({ facts: [...facts.entries()], warnings }).toEqual({
       facts: [[link(9203), { state: "open", blockedBy: [] }]],
       warnings: [
+
         issueFailure(
           9201,
+
           "Could not resolve to an Issue with the number of 9201.",
+
+          "Check that the link in the plan names an issue that exists, and that GITHUB_TOKEN can read it, then run the command again.",
         ),
-        issueFailure(9202, "the answer has no state"),
+
+        issueFailure(
+          9202,
+
+          "the answer has no state",
+
+          "GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.",
+        ),
       ],
     });
   });
 });
 
 describe("ticketFactsOf retries nothing and caches nothing", () => {
+
   it("makes one request for a failed read and does not retry", async () => {
+
     const warnings: string[] = [];
     const { fetch, calls } = fixture(() => ({ status: 500 }));
 
-    const facts = await ticketFactsOf([`- [ ] [Open](${link(9201)})`], {
+    const facts = await ticketFactsOf([planOfOne(9201)], {
       token: TOKEN,
       fetch,
       warn: (line) => warnings.push(line),
@@ -170,16 +221,26 @@ describe("ticketFactsOf retries nothing and caches nothing", () => {
       calls,
       warnings,
     }).toEqual({
+
       facts: [],
       calls: [GRAPHQL_URL],
-      warnings: [issueFailure(9201, "status 500")],
+      warnings: [
+
+        issueFailure(
+          9201,
+          "status 500",
+          "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.",
+        ),
+      ],
     });
   });
 
   it("reads the same issue again on a second call", async () => {
+
     const { fetch, calls } = fixture(() => ({
       issues: { 9202: { node: openNode() } },
     }));
+
     const warnings: string[] = [];
     const read = () =>
       ticketFactsOf([`- [ ] [One](${link(9202)})`], {
@@ -201,6 +262,95 @@ describe("ticketFactsOf retries nothing and caches nothing", () => {
       second: [[link(9202), { state: "open", blockedBy: [] }]],
       calls: [GRAPHQL_URL, GRAPHQL_URL],
       warnings: [],
+    });
+  });
+});
+
+describe("ticketFactsOf advises the network and missing issue fixes", () => {
+
+  it("advises the token and network fix when GitHub returns status 500", async () => {
+
+    const { fetch } = fixture(() => ({ status: 500 }));
+
+    expect(await readOf(fetch, planOfOne(9301))).toEqual({
+      facts: [],
+      warnings: [
+        `Could not read issue #9301 from GitHub (status 500). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`,
+      ],
+    });
+  });
+
+  it("advises the missing issue fix when GitHub finds no issue for the number", async () => {
+
+    const { fetch } = fixture(() => ({
+      issues: {
+        9302: { error: "Could not resolve to an Issue with the number of 9302." },
+      },
+    }));
+
+    expect(await readOf(fetch, planOfOne(9302))).toEqual({
+      facts: [],
+      warnings: [
+        `Could not read issue #9302 from GitHub (Could not resolve to an Issue with the number of 9302.). The plan uses the tick box of that ticket instead. Check that the link in the plan names an issue that exists, and that GITHUB_TOKEN can read it, then run the command again.\n`,
+      ],
+    });
+  });
+
+  it("gives the missing issue fix when the alias is empty", async () => {
+
+    const fetch: Fetch = async () =>
+      new Response(JSON.stringify({ data: { repository: {} } }), {
+        status: 200,
+      });
+
+    expect(await readOf(fetch, planOfOne(9305))).toEqual({
+      facts: [],
+      warnings: [
+        `Could not read issue #9305 from GitHub (the answer has no issue). The plan uses the tick box of that ticket instead. Check that the link in the plan names an issue that exists, and that GITHUB_TOKEN can read it, then run the command again.\n`,
+      ],
+    });
+  });
+});
+
+describe("ticketFactsOf advises the blocked-by limit and unknown answer fixes", () => {
+
+  it("advises the blocked-by limit fix when GitHub lists more than 50 blocked-by links", async () => {
+
+    const { fetch } = fixture(() => ({
+      issues: {
+        9303: {
+          node: {
+            state: "OPEN",
+            stateReason: null,
+            blockedBy: {
+              totalCount: 1,
+              pageInfo: { hasNextPage: true },
+              nodes: [],
+            },
+          },
+        },
+      },
+    }));
+
+    expect(await readOf(fetch, planOfOne(9303))).toEqual({
+      facts: [[link(9303), { state: "open", blockedBy: null }]],
+      warnings: [
+        `Could not read the blocked-by links of issue #9303 from GitHub (GitHub listed more than 50 blocked-by links, the most one read returns (BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts)). The ticket keeps its state, and its step stays blocked. Remove blocked-by links that are not needed, or raise BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts, then run the command again.\n`,
+      ],
+    });
+  });
+
+  it("advises the unknown answer fix when the answer has no state", async () => {
+
+    const { fetch } = fixture(() => ({
+      issues: { 9304: { node: issueNode("", null) } },
+    }));
+
+    expect(await readOf(fetch, planOfOne(9304))).toEqual({
+      facts: [],
+      warnings: [
+        `Could not read issue #9304 from GitHub (the answer has no state). The plan uses the tick box of that ticket instead. GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.\n`,
+      ],
     });
   });
 });

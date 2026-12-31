@@ -6,7 +6,7 @@ export interface GraphqlAccess {
   fetch: Fetch;
 }
 
-export type Fail = { ok: false; reason: string; timedOut: boolean };
+export type Fail = { ok: false; reason: string; fix: string; timedOut: boolean };
 export type Reply = { ok: true; body: unknown } | Fail;
 export type StateRead = { ok: true; state: TicketState } | Fail;
 export type BlockerFact = { url: string; state: TicketState };
@@ -23,6 +23,13 @@ const BLOCKED_BY_LIMIT = 50;
 const BLOCKED_BY_LIMIT_REASON = `GitHub listed more than ${BLOCKED_BY_LIMIT} blocked-by links, the most one read returns (BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts)`;
 const QUERY_FIELDS = `state stateReason blockedBy(first: ${BLOCKED_BY_LIMIT}) { totalCount pageInfo { hasNextPage } nodes { url state stateReason } }`;
 const REQUEST_LIMIT_MS = 10_000;
+export const NETWORK_FIX =
+  "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.";
+export const MISSING_ISSUE_FIX =
+  "Check that the link in the plan names an issue that exists, and that GITHUB_TOKEN can read it, then run the command again.";
+export const BLOCKED_BY_LIMIT_FIX = `Remove blocked-by links that are not needed, or raise BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts, then run the command again.`;
+export const UNKNOWN_ANSWER_FIX =
+  "GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.";
 
 export async function requestBatch(
   numbers: readonly number[],
@@ -31,14 +38,14 @@ export async function requestBatch(
 ): Promise<Reply> {
   const remaining = deadline - Date.now();
   if (remaining <= 0) {
-    return failed("the 60 s read limit was reached", true);
+    return failed("the 60 s read limit was reached", NETWORK_FIX, true);
   }
   const limit = Math.min(REQUEST_LIMIT_MS, remaining);
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<Reply>((resolve) => {
     timer = setTimeout(() => {
-      resolve(failed("the time limit was reached", true));
+      resolve(failed("the time limit was reached", NETWORK_FIX, true));
       controller.abort();
     }, limit);
   });
@@ -83,14 +90,17 @@ async function rawRequest(
       signal,
     });
     if (response.status !== 200) {
-      return failed(`status ${response.status}`);
+      return failed(`status ${response.status}`, NETWORK_FIX);
     }
     const body: unknown = await response.json().catch(() => null);
     return record(body) === undefined
-      ? failed("the answer is not an object")
+      ? failed("the answer is not an object", UNKNOWN_ANSWER_FIX)
       : { ok: true, body };
   } catch (error) {
-    return failed(error instanceof Error ? error.message : String(error));
+    return failed(
+      error instanceof Error ? error.message : String(error),
+      NETWORK_FIX,
+    );
   }
 }
 
@@ -107,38 +117,44 @@ export function stateOf(fields: Record<string, unknown>): StateRead {
     if (reason === "NOT_PLANNED" || reason === "DUPLICATE") {
       return { ok: true, state: "not_planned" };
     }
-    return failed("the closed answer has no state reason");
+    return failed(
+      "the closed answer has no state reason",
+      UNKNOWN_ANSWER_FIX,
+    );
   }
-  return failed("the answer has no state");
+  return failed("the answer has no state", UNKNOWN_ANSWER_FIX);
 }
 
 export function blockersOf(fields: Record<string, unknown>): BlockersRead {
   const blockedBy = record(fields["blockedBy"]);
   if (blockedBy === undefined) {
-    return failed("the answer has no blocked-by links");
+    return failed("the answer has no blocked-by links", UNKNOWN_ANSWER_FIX);
   }
   const pageInfo = record(blockedBy["pageInfo"]);
   if (pageInfo?.["hasNextPage"] === true) {
-    return failed(BLOCKED_BY_LIMIT_REASON);
+    return failed(BLOCKED_BY_LIMIT_REASON, BLOCKED_BY_LIMIT_FIX);
   }
   const nodes = blockedBy["nodes"];
   if (!Array.isArray(nodes)) {
-    return failed("the answer is not a list");
+    return failed("the answer is not a list", UNKNOWN_ANSWER_FIX);
   }
   const links: string[] = [];
   const facts: BlockerFact[] = [];
   for (const node of nodes) {
     const item = record(node);
     if (item === undefined) {
-      return failed("a blocked-by entry is not an object");
+      return failed("a blocked-by entry is not an object", UNKNOWN_ANSWER_FIX);
     }
     const url = item["url"];
     if (typeof url !== "string") {
-      return failed("a blocked-by entry has no url");
+      return failed("a blocked-by entry has no url", UNKNOWN_ANSWER_FIX);
     }
     const state = stateOf(item);
     if (!state.ok) {
-      return failed(`a blocked-by entry cannot be read because ${state.reason}`);
+      return failed(
+        `a blocked-by entry cannot be read because ${state.reason}`,
+        state.fix,
+      );
     }
     links.push(url);
     facts.push({ url, state: state.state });
@@ -184,8 +200,12 @@ export function errorMessages(
     .join("; ");
 }
 
-export function failed(reason: string, timedOut = false): Fail {
-  return { ok: false, reason, timedOut };
+export function failed(
+  reason: string,
+  fix: string,
+  timedOut = false,
+): Fail {
+  return { ok: false, reason, fix, timedOut };
 }
 
 export function record(

@@ -130,7 +130,10 @@ describe("ticketFactsOf reads a missing ticket", () => {
       warnings: [
         issueFailure(
           7201,
+
           "Could not resolve to an Issue with the number of 7201.",
+
+          "Check that the link in the plan names an issue that exists, and that GITHUB_TOKEN can read it, then run the command again.",
         ),
       ],
     });
@@ -158,7 +161,9 @@ describe("ticketFactsOf reads a missing ticket", () => {
 
     expect({ facts: [...facts.entries()], warnings }).toEqual({
       facts: [],
-      warnings: [issueFailure(7204, "the answer has no state")],
+      warnings: [
+        issueFailure(7204, "the answer has no state", "GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help."),
+      ],
     });
   });
 });

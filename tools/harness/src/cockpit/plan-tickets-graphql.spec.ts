@@ -67,6 +67,8 @@ describe("stateOf reads the state of an issue", () => {
       ok: false,
       reason: "the closed answer has no state reason",
       timedOut: false,
+
+      fix: "GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.",
     });
   });
 });
@@ -84,6 +86,7 @@ describe("blockersOf reads the blocked-by links of an issue", () => {
       ok: false,
       reason: BLOCKED_BY_REASON,
       timedOut: false,
+      fix: "Remove blocked-by links that are not needed, or raise BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts, then run the command again.",
     });
   });
 
@@ -92,6 +95,8 @@ describe("blockersOf reads the blocked-by links of an issue", () => {
       ok: false,
       reason: "the answer has no blocked-by links",
       timedOut: false,
+
+      fix: "GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.",
     });
   });
 
@@ -107,6 +112,7 @@ describe("blockersOf reads the blocked-by links of an issue", () => {
       ok: false,
       reason: "the answer is not a list",
       timedOut: false,
+      fix: "GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.",
     });
   });
 
@@ -122,6 +128,7 @@ describe("blockersOf reads the blocked-by links of an issue", () => {
       ok: false,
       reason: "a blocked-by entry has no url",
       timedOut: false,
+      fix: "GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.",
     });
   });
 
@@ -137,6 +144,7 @@ describe("blockersOf reads the blocked-by links of an issue", () => {
       ok: false,
       reason: CLOSED_REASON,
       timedOut: false,
+      fix: "GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.",
     });
   });
 });
@@ -168,6 +176,8 @@ describe("requestBatch reads a batch of issues from GitHub", () => {
       ok: false,
       reason: "status 403",
       timedOut: false,
+
+      fix: "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.",
     });
   });
 
@@ -185,6 +195,7 @@ describe("requestBatch reads a batch of issues from GitHub", () => {
       ok: false,
       reason: "the answer is not an object",
       timedOut: false,
+      fix: "GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.",
     });
   });
 
@@ -227,6 +238,8 @@ describe("requestBatch reads a batch of issues from GitHub", () => {
       ok: false,
       reason: "the time limit was " + "reached",
       timedOut: true,
+
+      fix: "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.",
     });
 
     expect(aborted).toBe(true);

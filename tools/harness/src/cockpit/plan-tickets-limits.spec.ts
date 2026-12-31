@@ -9,8 +9,8 @@ const GRAPHQL_URL = "https://api.github.com/graphql";
 const link = (issue: number) =>
   `https://github.com/corekraft/kore/issues/${issue}`;
 
-const timeLimitNotice = (count: number) =>
-  `Could not read ${count} plan ticket${count === 1 ? "" : "s"} from GitHub within the 10 s request limit or the 60 s read limit. The plan uses the tick box of each ticket whose state was not read, and a ticket whose blocked-by links were not read keeps its state with blocked-by links unknown. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`;
+const timeLimitNotice = (count: number, fix: string) =>
+  `Could not read ${count} plan ticket${count === 1 ? "" : "s"} from GitHub within the 10 s request limit or the 60 s read limit. The plan uses the tick box of each ticket whose state was not read, and a ticket whose blocked-by links were not read keeps its state with blocked-by links unknown. ${fix}\n`;
 
 function neverUntilAborted(init?: RequestInit): Promise<Response> {
   return new Promise((_resolve, reject) => {
@@ -18,6 +18,7 @@ function neverUntilAborted(init?: RequestInit): Promise<Response> {
     if (signal === undefined || signal === null) {
       return;
     }
+
     if (signal.aborted) {
       reject(new DOMException("aborted", "AbortError"));
       return;
@@ -36,12 +37,15 @@ afterEach(() => {
 
 describe("ticketFactsOf ends each request after 10 seconds", () => {
   it("uses the tick box and sends one counted notice without retrying", async () => {
+
     vi.useFakeTimers();
+
     const calls: string[] = [];
     const fetch: Fetch = (input, init) => {
       calls.push(input.toString());
       return neverUntilAborted(init);
     };
+
     const plan = [
       "## Step 1: Tick",
       "",
@@ -52,6 +56,7 @@ describe("ticketFactsOf ends each request after 10 seconds", () => {
       `- [ ] [Open](${link(9002)})`,
       "",
     ].join("\n");
+
     const warnings: string[] = [];
     let resolved = false;
 
@@ -71,6 +76,7 @@ describe("ticketFactsOf ends each request after 10 seconds", () => {
 
     const facts = await pending;
     const reading = readPlan(plan, facts);
+
     expect({
       facts: [...facts.entries()],
       steps: reading.steps.map((step) => ({
@@ -80,12 +86,19 @@ describe("ticketFactsOf ends each request after 10 seconds", () => {
       warnings,
       calls,
     }).toEqual({
+
       facts: [],
       steps: [
         { state: "done", reason: null },
         { state: "later", reason: null },
       ],
-      warnings: [timeLimitNotice(2)],
+      warnings: [
+
+        timeLimitNotice(
+          2,
+          "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.",
+        ),
+      ],
       calls: [GRAPHQL_URL],
     });
   });
@@ -93,16 +106,20 @@ describe("ticketFactsOf ends each request after 10 seconds", () => {
 
 describe("ticketFactsOf ends the whole read after 60 seconds", () => {
   it("starts no request at the limit and counts every unread ticket in one notice", async () => {
+
     vi.useFakeTimers();
+
     const numbers = Array.from({ length: 301 }, (_value, index) => index + 1);
     const plan = numbers
       .map((number) => `- [ ] [Issue ${number}](${link(number)})`)
       .join("\n");
+
     const calls: string[] = [];
     const fetch: Fetch = (input, init) => {
       calls.push(input.toString());
       return neverUntilAborted(init);
     };
+
     const warnings: string[] = [];
     let resolved = false;
 
@@ -121,14 +138,23 @@ describe("ticketFactsOf ends the whole read after 60 seconds", () => {
     expect(resolved).toBe(true);
 
     const facts = await pending;
+
     expect({
       facts: [...facts.entries()],
       warnings,
       callCount: calls.length,
       requested: [...calls].sort(),
     }).toEqual({
+
       facts: [],
-      warnings: [timeLimitNotice(301)],
+      warnings: [
+
+        timeLimitNotice(
+          301,
+
+          "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.",
+        ),
+      ],
       callCount: 6,
       requested: Array.from({ length: 6 }, () => GRAPHQL_URL).sort(),
     });
