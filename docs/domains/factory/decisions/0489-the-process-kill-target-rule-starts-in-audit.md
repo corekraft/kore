@@ -19,18 +19,21 @@ The process-kill guard adds new refusals. It judges a kill of pid 0, pid 1, syst
 
 ## Decision
 
-The new refusals belong to the rule process-kill-target. The rule starts in audit. [The process-kill guard rule starts in enforce](0364-the-process-kill-guard-rule-starts-in-enforce.md) does not cover this rule.
+The new refusals belong to the rule process-kill-target. The rule starts in audit. [The process-kill guard rule starts in enforce](0364-the-process-kill-guard-rule-starts-in-enforce.md) does not cover this rule. `kill 0` moves from allowed to judged in audit.
 
 The rule process-kill keeps each refusal that main has, with the same text and the same tests, in enforce.
 
 The guard fails closed when it cannot read /proc. A read error other than ENOENT or ESRCH gives the finding with the read error; in audit a warning, in enforce a refusal. The guard reads a unit name with or without the .service suffix as one unit.
 
-The audit ends after a 14-day replay of local logs. owner-main reads the false refusals at 2027-01-03 18:00Z.
+The replay is the commands of the 14 days before the read, from the local transcripts. It ends with the read on 2027-01-03 18:00Z.
+
+The proof reports three counts: commands read, findings and false refusals. False refusals must be 0. Repair each false refusal and replay it first. Owner-main reads the false refusals at 2027-01-03 18:00Z. Owner-main approves the move to enforce by its own pull request.
 
 The refusal text names the rule. No setting, flag or environment variable bypasses the rule. Host guards that live outside this repository stay as they are.
 
 ## Consequences
 
 - While the rule is in audit, each new refusal is a warning and the command runs.
-- A wrong refusal is a warning only, and owner-main reads it at 2027-01-03 18:00Z.
-- After the replay shows no false refusal, the rule moves to enforce by its own pull request.
+- A wrong refusal is a warning only. Repair each false refusal and replay it first. Owner-main reads the false refusals at 2027-01-03 18:00Z.
+- The proof reports commands read, findings and false refusals, and false refusals must be 0.
+- After the replay shows 0 false refusals, owner-main approves the move to enforce by its own pull request.

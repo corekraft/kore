@@ -3,7 +3,11 @@ import { checkBashSegment } from "./guard-bash-segment.js";
 import { bareGlob } from "./guard-bare-glob.js";
 import { unquotedGlob } from "./guard-unquoted-glob.js";
 import { domainLeak } from "./guard-leak.js";
-import { processKill } from "./guard-process-kill.js";
+import {
+  checkProcessKill,
+  checkProcessKillTarget,
+  processKillWarning,
+} from "./guard-process-kill.js";
 import {
   execGlobQualifier,
   rawWords,
@@ -54,9 +58,35 @@ function equalsWord(command: string): Finding {
     : null;
 }
 
+function fault(rule: string, error: unknown, ctx: GuardContext): Finding {
+  const reason = error instanceof Error ? error.message : String(error);
+  return ctx.modeOf(rule) === "audit"
+    ? warn(
+        rule,
+        `The rule \`${rule}\` could not judge this command (${reason}). The command runs in audit. Report this fault to the harness owner.`,
+      )
+    : block(
+        rule,
+        `The rule \`${rule}\` could not judge this command (${reason}). The command is refused in enforce. Report this fault to the harness owner.`,
+      );
+}
+
+function faulted(
+  rule: string,
+  evaluate: () => Finding,
+  ctx: GuardContext,
+): Finding {
+  try {
+    return evaluate();
+  } catch (error) {
+    return fault(rule, error, ctx);
+  }
+}
+
 export async function evaluateBash(
   command: string,
   ctx: GuardContext,
+  table?: Parameters<typeof checkProcessKillTarget>[1],
 ): Promise<Verdict> {
   const zsh = ctx.verifiedBash !== true;
   const found: Finding[] = [
@@ -71,10 +101,24 @@ export async function evaluateBash(
     found.push(await bareGlob(command, ctx), equalsWord(command));
   }
   found.push(domainLeak(command, ctx.platformDomain));
-  const kill = processKill(command);
-  found.push(kill.refusal, kill.target);
+  const killRefusal = faulted(
+    "process-kill",
+    () => checkProcessKill(command),
+    ctx,
+  );
+  const killTarget = faulted(
+    "process-kill-target",
+    () => checkProcessKillTarget(command, table),
+    ctx,
+  );
+  const killWarning = faulted(
+    "process-kill-target",
+    () => processKillWarning(command),
+    ctx,
+  );
+  found.push(killRefusal, killTarget);
   return weigh([
     ...found.map((finding) => applyMode(finding, ctx)),
-    kill.warning,
+    killWarning,
   ]);
 }

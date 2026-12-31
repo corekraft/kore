@@ -129,64 +129,48 @@ export function killFinding(
   return null;
 }
 
-const VALUED_OPTIONS = new Set([
-  "-s",
-  "--signal",
-  "-M",
-  "--machine",
-  "-H",
-  "--host",
+const STOP_VERBS = new Set([
+  "stop",
+  "kill",
+  "restart",
+  "try-restart",
+  "isolate",
 ]);
 
-const operands = (args: string[]): string[] => {
-  const words: string[] = [];
-  for (let at = 0; at < args.length; at++) {
-    const arg = args[at] as string;
-    if (arg === "--") {
-      words.push(...args.slice(at + 1));
-      break;
-    }
-    if (arg.startsWith("-")) {
-      if (VALUED_OPTIONS.has(arg)) {
-        at++;
-      }
-      continue;
-    }
-    words.push(arg);
-  }
-  return words;
-};
+const stopsUnit = (word: string): boolean => STOP_VERBS.has(word);
 
-const stopsUnit = (verb: string): boolean =>
-  ["stop", "kill", "restart", "try-restart", "isolate"].includes(verb);
+const stopVerb = (args: string[]): string | undefined => args.find(stopsUnit);
 
 function namesOf(word: string, values: Values): string[] {
   const name = match.VARIABLE.exec(word)?.[1];
   return name === undefined ? [word] : values(name);
 }
 
+const sessionUnit = (args: string[], values: Values): string | undefined =>
+  args
+    .flatMap((word) => namesOf(word, values))
+    .find((name) => match.SESSION_UNIT.test(name));
+
 export function serviceFinding(found: Run[], values: Values): Finding {
   for (const run of found) {
     if (run.name === "systemctl") {
       const user = run.args.includes("--user");
-      const [verb = "", ...units] = operands(run.args);
-      if (user && verb === "exit") {
+      if (user && run.args.includes("exit")) {
         return stop(
           "`systemctl --user exit` ends the user service of systemd, which holds the sessions, timers and writers of your user.",
         );
       }
-      const unit = units
-        .flatMap((word) => namesOf(word, values))
-        .find((name) => match.SESSION_UNIT.test(name));
-      if (stopsUnit(verb) && unit !== undefined) {
+      const verb = stopVerb(run.args);
+      const unit = sessionUnit(run.args, values);
+      if (verb !== undefined && unit !== undefined) {
         return stop(
           `\`systemctl${user ? " --user" : ""} ${verb} ${unit}\` stops a unit that holds the sessions of your user.`,
         );
       }
     }
     if (run.name === "loginctl") {
-      const [verb = ""] = operands(run.args);
-      if (match.LOGIN_KILLS.test(verb)) {
+      const verb = run.args.find((arg) => match.LOGIN_KILLS.test(arg));
+      if (verb !== undefined) {
         return stop(
           `\`loginctl ${verb}\` ends login sessions and the processes in them, which other lanes can share.`,
         );
@@ -203,9 +187,12 @@ const unitStops = (found: Run[]): UnitStop[] =>
     if (run.name !== "systemctl") {
       return [];
     }
-    const [verb = "", ...units] = operands(run.args);
+    const verb = stopVerb(run.args);
+    if (verb === undefined) {
+      return [];
+    }
     const prefix = `systemctl${run.args.includes("--user") ? " --user" : ""} ${verb}`;
-    return stopsUnit(verb) ? units.map((unit) => ({ prefix, unit })) : [];
+    return run.args.map((unit) => ({ prefix, unit }));
   });
 
 const unset = (word: string, values: Values): boolean => {

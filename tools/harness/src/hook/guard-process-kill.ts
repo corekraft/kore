@@ -85,14 +85,17 @@ function mainRefusal(found: Run[]): Finding {
   return unnamedFinding(found);
 }
 
-const readFailure = (error: unknown): Finding => {
+const readPath = (error: unknown): string | undefined => {
   const path = (error as { path?: unknown } | null)?.path;
+  return typeof path === "string" ? path : undefined;
+};
+
+const readFailure = (error: unknown, path: string): Finding => {
   const code = (error as { code?: unknown } | null)?.code;
-  const named = typeof path === "string" ? path : "/proc";
   const reason = typeof code === "string" ? code : "unknown";
   return block(
     "process-kill-target",
-    `The guard cannot read \`${named}\` (${reason}), so it fails closed on this pid. ${match.WAY}`,
+    `The guard cannot read \`${path}\` (${reason}), so it fails closed on this pid. ${match.WAY}`,
   );
 };
 
@@ -111,8 +114,19 @@ function targetRefusal(
       serviceFinding(found, values)
     );
   } catch (error) {
-    return readFailure(error);
+    const path = readPath(error);
+    if (path === undefined) {
+      throw error;
+    }
+    return readFailure(error, path);
   }
+}
+
+export function processKillWarning(command: string): Finding {
+  const found = runs(command);
+  return found.some(isSignal)
+    ? unresolvedWarning(found, boundValues(found))
+    : null;
 }
 
 export function processKill(

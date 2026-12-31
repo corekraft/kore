@@ -27,11 +27,16 @@ describe("a stop of the user service, of a unit that holds the sessions, or of t
     "systemctl --user stop session-$XDG_SESSION_ID.scope",
     "systemctl stop user@*",
     "systemctl --user exit",
+    "systemctl --user -p Foo exit",
+    "systemctl -p Foo stop user@1000",
+    "systemctl --unknown-option stop user@1000",
+    "systemctl --unknown-option value stop user@1000",
     "u=user@1000.service; systemctl --user stop $u",
     "loginctl terminate-user agent",
     "loginctl terminate-session 3",
     "loginctl kill-user agent",
     "loginctl kill-session 3",
+    "loginctl --no-pager kill-session 3",
   ])("is refused: %s", (command) => {
     expect(rule(command)).toBe("process-kill-target");
   });
@@ -57,6 +62,8 @@ describe("a stop of the user service, of a unit that holds the sessions, or of t
     "systemctl --user stop writer-9864.service",
     "systemctl --user status user@1000.service",
     "systemctl --user stop $unit",
+    "systemctl status user@1000",
+    "systemctl --user stop my-own.service",
     "loginctl list-sessions",
     "loginctl user-status agent",
   ])("is allowed: %s", (command) => {

@@ -258,3 +258,55 @@ describe("a read error of /proc through evaluateBash", () => {
     },
   );
 });
+
+describe("a non-read error from the process table", () => {
+  const failure = new Error("boom in the process table");
+  const broken: ProcessTable = {
+    nameOf: () => {
+      throw failure;
+    },
+    ancestorsOfSession: () => [],
+  };
+
+  const context = (mode: "audit" | "enforce"): GuardContext => ({
+    root: "/repo",
+    cwd: "/repo",
+    home: "/home/test",
+    verifiedBash: true,
+    readFile: () => Promise.reject(new Error("no file in this unit")),
+    globMatches: () => Promise.resolve(false),
+    modeOf: (name) => (name === "process-kill-target" ? mode : "enforce"),
+    denyRules: [],
+  });
+
+  it("rethrows it instead of putting it in the read failure message", () => {
+    let caught: unknown;
+    try {
+      checkProcessKillTarget("kill 4242", broken);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBe(failure);
+  });
+
+  it("warns in audit and runs the call", async () => {
+    expect(await evaluateBash("kill 4242", context("audit"), broken)).toEqual({
+      action: "warn",
+      rule: "process-kill-target",
+      message:
+        "[guard:process-kill-target] The rule `process-kill-target` could not judge this command (boom in the process table). The command runs in audit. Report this fault to the harness owner.",
+      rules: ["process-kill-target"],
+    });
+  });
+
+  it("refuses the call in enforce", async () => {
+    expect(await evaluateBash("kill 4242", context("enforce"), broken)).toEqual(
+      {
+        action: "block",
+        rule: "process-kill-target",
+        message:
+          "[guard:process-kill-target] The rule `process-kill-target` could not judge this command (boom in the process table). The command is refused in enforce. Report this fault to the harness owner.",
+      },
+    );
+  });
+});
