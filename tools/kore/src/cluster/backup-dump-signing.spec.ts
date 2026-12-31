@@ -98,9 +98,9 @@ test("the signer logs in as kore-backup-dump-signing and signs the manifest dige
     },
   );
   expect(DIGEST).toMatch(/^[0-9a-f]{64}$/);
-  const body = JSON.parse(
-    String((fetch.mock.calls[1]?.[1] as RequestInit | undefined)?.body),
-  ) as Record<string, unknown>;
+  const sent = (fetch.mock.calls[1]?.[1] as RequestInit | undefined)?.body;
+  expect(typeof sent).toBe("string");
+  const body = JSON.parse(sent as string) as Record<string, unknown>;
   expect(body).not.toHaveProperty("signature_algorithm");
   expect(result).toEqual({
     keyName: "backup-dump",
