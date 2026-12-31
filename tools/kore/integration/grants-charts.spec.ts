@@ -204,6 +204,50 @@ test("with tls.issuer set, the grants Service keeps its http port and gains the 
   ]);
 });
 
+test("the grants container mounts the grants-tls Secret read only, and the pod mounts no ServiceAccount token with or without tls.issuer", async () => {
+  const withIssuer = await renderedWorkload("--set", "tls.issuer=kore-local-ca");
+  const withoutIssuer = await renderedWorkload();
+  const deployment = manifest(
+    await manifests("--set", "tls.issuer=kore-local-ca"),
+    "Deployment",
+  );
+  const pod = deployment.spec?.template?.spec;
+  const container = pod?.containers?.[0];
+  const mount = container?.volumeMounts?.find(
+    ({ name, mountPath }) => name === "tls" && mountPath === TLS_DIRECTORY,
+  );
+
+  assert.ok(mount, "the container mounts the grants-tls Secret");
+  assert.equal(mount.readOnly, true);
+  assert.ok(
+    pod?.volumes?.some(
+      (volume) =>
+        volume.name === "tls" && volume.secret?.secretName === "grants-tls",
+    ),
+    "the pod reads the grants-tls Secret",
+  );
+  for (const [state, rendered] of [
+    ["tls.issuer set", withIssuer],
+    ["tls.issuer empty", withoutIssuer],
+  ] as const) {
+    assert.doesNotMatch(
+      rendered,
+      /automountServiceAccountToken:\s*true/,
+      `${state} mounts a ServiceAccount token automatically`,
+    );
+    assert.doesNotMatch(
+      rendered,
+      /\bprojected:/,
+      `${state} has a projected volume`,
+    );
+    assert.doesNotMatch(
+      rendered,
+      /\bserviceAccountToken:/,
+      `${state} has a ServiceAccount token volume`,
+    );
+  }
+});
+
 test("a tls.issuer that is not a ClusterIssuer name fails and names what to set", async () => {
   await assert.rejects(
     renderedWorkload("--set", "tls.issuer=Not_A_ClusterIssuer"),
