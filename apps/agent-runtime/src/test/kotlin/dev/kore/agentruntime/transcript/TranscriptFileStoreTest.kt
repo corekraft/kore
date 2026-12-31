@@ -445,4 +445,16 @@ class TranscriptFileStoreTest {
 
         assertThrows(ArchiveNotConfirmed::class.java) { transcriptOfSandbox.confirmArchive() }
     }
+
+    @Test
+    fun `the archive calls finish() before it confirms`() {
+        val store = store()
+        store.transcriptOf(SANDBOX_ID).record("ls", "a.txt")
+
+        assertEquals(
+            ArchiveResult.Confirmed("${TRANSCRIPT_BASE}factory/$SANDBOX_ID", null),
+            store.archive(record()),
+        )
+        assertEquals("\$ ls\na.txt\n", Files.readString(directory.resolve(FILE_NAME)))
+    }
 }

@@ -198,7 +198,6 @@ jib {
         labels.set(mapOf("org.opencontainers.image.source" to "https://github.com/corekraft/kore"))
         entrypoint = listOf(
             "java",
-            "-javaagent:/app/otel/opentelemetry-javaagent.jar",
             "-XX:AOTCache=/app/aot/app.aot",
             "-cp", classPath,
             "dev.kore.agentruntime.ApplicationKt",
