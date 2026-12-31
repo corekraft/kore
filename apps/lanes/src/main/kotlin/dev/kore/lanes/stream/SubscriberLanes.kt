@@ -52,8 +52,9 @@ internal class SubscriberLanes {
 
         fun end() {
             log.warn(
-                "Lanes ends the stream of a caller, because its lane is full with {} events it has not read yet. The caller connects again with Last-Event-ID and loses no event. A caller that reads slowly fills its lane: fix the caller that reads slowly.",
+                "Lanes ends the stream of a caller, because its lane is full with {} events it has not read yet. The caller connects again with Last-Event-ID and loses no event while Lanes keeps the event. Lanes keeps the newest events up to the kept limit, keptLimit, which is {} events by default. A caller that reads slowly fills its lane: fix the caller that reads slowly.",
                 LANE_CAPACITY,
+                PostgresEventStore.DEFAULT_KEPT_LIMIT,
             )
             stop()
             Thread.ofVirtual().name("lanes-event-end").start { notifyEnded() }

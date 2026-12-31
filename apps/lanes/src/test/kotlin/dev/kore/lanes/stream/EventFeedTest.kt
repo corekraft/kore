@@ -282,6 +282,34 @@ class EventFeedTest {
         }
     }
 
+    @Test
+    fun `reads the store once for 1000 wakes of a caller that already holds every event`() {
+        repeat(EVENT_COUNT) { store.add(event()) }
+        val sent = mutableListOf<Long>()
+        val feed = EventFeed(store, "alpha", afterId = EVENT_COUNT.toLong(), { sent += it.id }, {})
+        feed.start()
+
+        (1L..EVENT_COUNT.toLong()).forEach { store.notifyWith(it) }
+
+        assertThat(sent).isEmpty()
+        assertThat(store.reads.get()).isEqualTo(1)
+        feed.close()
+    }
+
+    @Test
+    fun `skips the read for 1000 wakes of events of another product`() {
+        repeat(EVENT_COUNT) { store.add(event(product = "beta")) }
+        val sent = mutableListOf<Long>()
+        val feed = EventFeed(store, "alpha", afterId = 0L, { sent += it.id }, {})
+        feed.start()
+
+        (1L..EVENT_COUNT.toLong()).forEach { store.notifyWith(it) }
+
+        assertThat(sent).isEmpty()
+        assertThat(store.reads.get()).isEqualTo(1)
+        feed.close()
+    }
+
     private fun awaitListeners(expected: Int) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
         while (System.nanoTime() < deadline && store.listenerCount() != expected) {
@@ -289,11 +317,16 @@ class EventFeedTest {
         }
         assertThat(store.listenerCount()).isEqualTo(expected)
     }
+
+    private companion object {
+        const val EVENT_COUNT = 1_000
+    }
 }
 
 private class ListEventStore : EventStore {
     private val events = mutableListOf<StoredEvent>()
     private val listeners = mutableListOf<(StoredEvent) -> Unit>()
+    val reads = AtomicInteger()
 
     fun add(event: NewEvent) {
         events += StoredEvent(events.size + 1L, event.kind, event.product, event.at, event.detail)
@@ -311,8 +344,10 @@ private class ListEventStore : EventStore {
         return events.last()
     }
 
-    override fun after(product: String, afterId: Long): List<StoredEvent> =
-        events.filter { it.product == product && it.id > afterId }
+    override fun after(product: String, afterId: Long): List<StoredEvent> {
+        reads.incrementAndGet()
+        return events.filter { it.product == product && it.id > afterId }
+    }
 
     override fun subscribe(listener: (StoredEvent) -> Unit, onEnded: () -> Unit): AutoCloseable {
         listeners += listener

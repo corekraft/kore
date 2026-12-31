@@ -78,8 +78,8 @@ class EventStreamController(
         val ended = AtomicBoolean(false)
         val endStream = {
             if (ended.compareAndSet(false, true)) {
-                feed.close()
                 openStreams.release()
+                feed.close()
             }
         }
         emitter.onCompletion { endStream() }

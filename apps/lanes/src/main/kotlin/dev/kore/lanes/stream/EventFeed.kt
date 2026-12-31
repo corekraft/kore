@@ -21,7 +21,7 @@ class EventFeed(
 
     @Synchronized
     fun start() {
-        subscription = store.subscribe({ catchUp() }, onStreamEnded)
+        subscription = store.subscribe({ onStored(it) }, onStreamEnded)
         try {
             catchUp()
         } catch (failure: Exception) {
@@ -69,6 +69,12 @@ class EventFeed(
                 failure,
             )
         }
+    }
+
+    @Synchronized
+    private fun onStored(stored: StoredEvent) {
+        if (stored.product != product || stored.id <= sentUpTo) return
+        catchUp()
     }
 
     @Synchronized

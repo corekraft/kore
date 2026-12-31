@@ -7,6 +7,8 @@ spring:
       - org.springframework.boot.session.jdbc.autoconfigure.JdbcSessionAutoConfiguration
 server:
   port: 8080
+  tomcat:
+    connection-timeout: ${lanes.event-stream-write-timeout:60s}
 management:
   endpoints:
     web:
