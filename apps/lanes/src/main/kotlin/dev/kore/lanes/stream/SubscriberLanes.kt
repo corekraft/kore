@@ -7,6 +7,8 @@ internal const val LANE_CAPACITY = 1000
 
 private val log = LoggerFactory.getLogger("dev.kore.lanes.stream")
 
+private object Stop
+
 internal class SubscriberLanes {
     private val lock = Any()
     private val lanes = mutableListOf<SubscriberLane>()
@@ -33,7 +35,7 @@ internal class SubscriberLanes {
         private val listener: (StoredEvent) -> Unit,
         private val onEnded: () -> Unit,
     ) {
-        private val queue = ArrayBlockingQueue<StoredEvent?>(LANE_CAPACITY)
+        private val queue = ArrayBlockingQueue<Any>(LANE_CAPACITY)
         private val worker =
             Thread.ofPlatform().daemon(true).name("lanes-event-listener").unstarted { deliver() }
 
@@ -45,7 +47,7 @@ internal class SubscriberLanes {
 
         fun stop() {
             queue.clear()
-            queue.offer(null)
+            queue.offer(Stop)
         }
 
         fun end() {
@@ -59,8 +61,10 @@ internal class SubscriberLanes {
 
         private fun deliver() {
             while (true) {
-                val stored = queue.take() ?: return
-                notifyOne(stored)
+                when (val item = queue.take()) {
+                    Stop -> return
+                    is StoredEvent -> notifyOne(item)
+                }
             }
         }
 
