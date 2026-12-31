@@ -13,8 +13,11 @@ const TLS_DIRECTORY = "/var/run/secrets/grants-tls";
 
 interface Manifest {
   kind?: string;
-  metadata?: { name?: string };
+  metadata?: { name?: string; namespace?: string };
   spec?: {
+    secretName?: string;
+    issuerRef?: { kind?: string; name?: string };
+    dnsNames?: string[];
     ports?: { name?: string; port?: number; targetPort?: string | number }[];
     template?: {
       spec?: {
@@ -108,13 +111,44 @@ test("the grants deployment reads the datasource URL only from the grants-db-app
   );
 });
 
-test("with tls.issuer empty the grants workload renders byte for byte as main renders it", async () => {
+test("with tls.issuer empty the grants workload renders byte for byte as main renders it and no Certificate", async () => {
   const repository = await loadRepository("local");
   const main = await readFile(join(repository.root, DEFAULT_GOLDEN), "utf8");
+  const rendered = await renderedWorkload();
 
-  assert.equal(
-    withoutSourceHeaders(await renderedWorkload()),
-    withoutSourceHeaders(main),
+  assert.equal(withoutSourceHeaders(rendered), withoutSourceHeaders(main));
+  assert.equal(documents(rendered, "Certificate").length, 0);
+});
+
+test("with tls.issuer set, the render has one grants-tls Certificate for the grants Service, issued by tls.issuer", async () => {
+  const rendered = await renderedWorkload(
+    "--namespace",
+    "grants",
+    "--set",
+    "tls.issuer=kore-local-ca",
+  );
+  const certificates = documents(rendered, "Certificate");
+
+  assert.equal(certificates.length, 1);
+  const certificate = manifest(
+    await manifests(
+      "--namespace",
+      "grants",
+      "--set",
+      "tls.issuer=kore-local-ca",
+    ),
+    "Certificate",
+  );
+  assert.equal(certificate.metadata?.name, "grants-tls");
+  assert.equal(certificate.metadata?.namespace, "grants");
+  assert.equal(certificate.spec?.secretName, "grants-tls");
+  assert.deepEqual(certificate.spec?.issuerRef, {
+    kind: "ClusterIssuer",
+    name: "kore-local-ca",
+  });
+  assert.ok(
+    certificate.spec?.dnsNames?.includes("grants.grants.svc"),
+    "the Certificate names the grants Service host",
   );
 });
 

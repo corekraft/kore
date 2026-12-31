@@ -85,3 +85,20 @@ metadata:
 spec:
   selector: {app.kubernetes.io/name: grants}
   ports: [{name: http, port: 8080, targetPort: http}{{- if $issuer }}, {name: https, port: 443, targetPort: http}{{- end }}]
+{{- if $issuer }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: grants-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: grants-tls
+  duration: 24h
+  renewBefore: 8h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  dnsNames:
+    - grants.{{ .Release.Namespace }}.svc
+    - grants.{{ .Release.Namespace }}.svc.cluster.local
+  issuerRef: {kind: ClusterIssuer, name: {{ $issuer | quote }}}
+{{- end }}
