@@ -30,6 +30,7 @@
       "dns-token-rotation-rolls-external-dns":
         { "value": 5, "timeCriticality": "normal" },
       "openbao-static-seal": { "value": 8, "timeCriticality": "normal" },
+      "openbao-kv-root-key-seal": { "value": 8, "timeCriticality": "normal" },
       "suborg-secret-store": { "value": 2, "timeCriticality": "normal" },
       "openbao-secret-provider": { "value": 2, "timeCriticality": "normal" },
       "service-secrets": { "value": 13, "timeCriticality": "urgent" },
