@@ -111,6 +111,68 @@ describe("readPlan reads a step whose blocked-by links are unknown as blocked, n
   });
 });
 
+describe("readPlan reads a blocker whose state was not read as unknown", () => {
+  it("gives a step with a blocker missing in the facts the state blocked and the reason blocked-by links unknown", () => {
+    const reading = readPlan(
+      planText("## Step 1: Ship", "", unticked(901)),
+      facts({
+        901: { state: "open", blockedBy: [902] },
+      }),
+    );
+
+    expect(reading.steps).toEqual([
+      {
+        title: "Ship",
+        state: "blocked",
+        link: url(901),
+        proofLink: null,
+        reason: "blocked-by links unknown",
+      },
+    ]);
+  });
+
+  it("does not block a step whose blocker is read as completed", () => {
+    const reading = readPlan(
+      planText("## Step 1: Ship", "", unticked(911)),
+      facts({
+        911: { state: "open", blockedBy: [912] },
+        912: { state: "completed" },
+      }),
+    );
+
+    expect(reading.steps).toEqual([
+      {
+        title: "Ship",
+        state: "later",
+        link: url(911),
+        proofLink: null,
+        reason: null,
+      },
+    ]);
+  });
+
+  it("keeps a step with one free item free", () => {
+    const reading = readPlan(
+      planText("## Step 1: Ship", "", unticked(921), unticked(922)),
+      facts({
+        921: { state: "open", blockedBy: [923] },
+        922: { state: "open", blockedBy: [] },
+        923: { state: "open" },
+      }),
+    );
+
+    expect(reading.steps).toEqual([
+      {
+        title: "Ship",
+        state: "later",
+        link: url(921),
+        proofLink: null,
+        reason: null,
+      },
+    ]);
+  });
+});
+
 describe("readPlan gives the purpose line and no count", () => {
   it("gives the first sentence of the purpose paragraph", () => {
     const reading = readPlan(

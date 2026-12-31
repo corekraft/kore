@@ -122,7 +122,7 @@ function judge(row: Row, tickets: TicketFacts): Judged {
   const done = row.items.filter((item) => itemDone(item, tickets));
   const isOpen = open.length > 0;
   const blocked =
-    isOpen && open.every((item) => waitsOnOpenBlocker(item, tickets));
+    isOpen && open.every((item) => waitsOnBlocker(item, tickets));
   const blockedCause =
     blocked && open.some((item) => unknownBlockers(item, tickets))
       ? "blocked-by links unknown"
@@ -147,17 +147,25 @@ function factOf(item: Item, tickets: TicketFacts): TicketFact | undefined {
   return item.link === null ? undefined : tickets.get(item.link);
 }
 
-function waitsOnOpenBlocker(item: Item, tickets: TicketFacts): boolean {
+function waitsOnBlocker(item: Item, tickets: TicketFacts): boolean {
   const fact = factOf(item, tickets);
   return (
     fact !== undefined &&
     (fact.blockedBy === null ||
-      fact.blockedBy.some((blocker) => tickets.get(blocker)?.state === "open"))
+      fact.blockedBy.some((blocker) => {
+        const state = tickets.get(blocker)?.state;
+        return state === undefined || state === "open";
+      }))
   );
 }
 
 function unknownBlockers(item: Item, tickets: TicketFacts): boolean {
-  return factOf(item, tickets)?.blockedBy === null;
+  const fact = factOf(item, tickets);
+  return (
+    fact !== undefined &&
+    (fact.blockedBy === null ||
+      fact.blockedBy.some((blocker) => tickets.get(blocker) === undefined))
+  );
 }
 
 function stateOf(row: Judged, isNext: boolean): StepState {
