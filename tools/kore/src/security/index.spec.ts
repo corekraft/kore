@@ -42,6 +42,7 @@ test("the security barrel exposes exactly the entry points that this spec lists"
     "ensureLocalCaTrust",
     "handleSecretsRequest",
     "installLocalTrust",
+    "judgeDrillRecord",
     "keycloakTokenVerifier",
     "ledgerCopyCredentials",
     "loadLocalCa",
