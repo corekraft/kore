@@ -19,6 +19,8 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
 
+private const val APPEND_RETURN_LIMIT_MILLIS = 5_000L
+
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @Import(FakeAuthorizerSeam::class, DisconnectFlagOnSeam::class, CountingEventStoreSeam::class)
 class EventStreamDisconnectTest {
@@ -70,8 +72,9 @@ class EventStreamDisconnectTest {
                 },
             )
             val appendThread = append.get()!!
-            Thread.sleep(250)
-            assertThat(appendThread.isAlive).isTrue()
+            appendThread.join(APPEND_RETURN_LIMIT_MILLIS)
+            assertThat(appendThread.isAlive).isFalse()
+            assertThat(store.activeSubscriptions()).isEqualTo(1)
 
             Socket("localhost", port).use { fast ->
                 sendStreamRequest(fast, fastProduct, readToken)

@@ -1,10 +1,11 @@
 package dev.kore.lanes.claims
 
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
 import java.sql.DriverManager
 import java.util.concurrent.atomic.AtomicInteger
 import org.flywaydb.core.Flyway
 import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.jdbc.datasource.DriverManagerDataSource
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 
@@ -20,6 +21,9 @@ internal object ClaimsDatabase {
 
     private val jdbcPrefix = listOf("jdbc", "postgresql://").joinToString(":")
 
+    private const val POOL_SIZE = 4
+    private const val IDLE_CONNECTIONS = 1
+
     fun migratedJdbc(): JdbcTemplate {
         val name = "lanes_${counter.incrementAndGet()}"
         val host = "${container.host}:${container.firstMappedPort}"
@@ -33,6 +37,14 @@ internal object ClaimsDatabase {
             .locations("classpath:db/migration")
             .load()
             .migrate()
-        return JdbcTemplate(DriverManagerDataSource(url, container.username, container.password))
+        val pool =
+            HikariConfig().apply {
+                jdbcUrl = url
+                username = container.username
+                password = container.password
+                maximumPoolSize = POOL_SIZE
+                minimumIdle = IDLE_CONNECTIONS
+            }
+        return JdbcTemplate(HikariDataSource(pool))
     }
 }
