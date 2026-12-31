@@ -1772,4 +1772,9 @@
       "home": "identity",
       "why": "Sets when the credential provider chart renders, and the pod token and trust settings it fixes, which the identity domain owns.",
     },
+  "0484":
+    {
+      "home": "data-protection",
+      "why": "Signs each backup dump with OpenBao transit, so a restore, a drill and a prune refuse a dump with no valid signature.",
+    },
 }
