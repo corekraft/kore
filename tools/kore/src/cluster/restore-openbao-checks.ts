@@ -5,6 +5,13 @@ const DRILL_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const SNAPSHOT_ID_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z$/;
 const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 
+export const DRILL_RECORD_ADVICE =
+  "run the restore drill with the snapshot SNAPSHOT_ID again; the drill writes the record; do not edit a record by hand";
+
+function drillRecordAdvice(snapshotId: string): string {
+  return DRILL_RECORD_ADVICE.replace("SNAPSHOT_ID", snapshotId);
+}
+
 export const RESTORE_LOGIN_NAMES = {
   mount: "kore-backup-restore",
   role: "kore-backup-openbao-restore",
@@ -64,7 +71,7 @@ function checkDrillIdentity(
 ): void {
   if (!isAllowedEnvironment(record.environment)) {
     throw new OpenBaoRefusedError(
-      `the drill record environment is "${record.environment}", not "nonprod" or "local", the values of SECRETS_API_ENVIRONMENT, so the OpenBao restore did not run; set SECRETS_API_ENVIRONMENT to nonprod or local and pick a drill record of that environment`,
+      `the drill record environment is "${record.environment}", not "nonprod" or "local", the values of SECRETS_API_ENVIRONMENT, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   if (!isAllowedEnvironment(expected.environment)) {
@@ -74,22 +81,22 @@ function checkDrillIdentity(
   }
   if (record.environment !== expected.environment) {
     throw new OpenBaoRefusedError(
-      `the drill record environment is "${record.environment}", not "${expected.environment}", so the OpenBao restore did not run; pick a drill record of ${expected.environment}`,
+      `the drill record environment is "${record.environment}", not "${expected.environment}", so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   if (record.fact !== "restoreDrillPassed") {
     throw new OpenBaoRefusedError(
-      `the drill record fact is "${record.fact}", not "restoreDrillPassed", so the OpenBao restore did not run; use a drill record of the fact restoreDrillPassed, then rerun it`,
+      `the drill record fact is "${record.fact}", not "restoreDrillPassed", so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   if (!isText(record.drillName)) {
     throw new OpenBaoRefusedError(
-      "the drill record drillName is missing or empty, so the OpenBao restore did not run; name the drill in the record, then rerun it",
+      `the drill record drillName is missing or empty, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   if (record.passed !== true) {
     throw new OpenBaoRefusedError(
-      `the drill record passed is "${String(record.passed)}", not true, so the OpenBao restore did not run; record a drill that passed, then rerun it`,
+      `the drill record passed is "${String(record.passed)}", not true, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
 }
@@ -102,33 +109,33 @@ function checkDrillSnapshot(
   const snapshotAt = parseSnapshotId(record.snapshotId);
   if (Number.isNaN(snapshotAt)) {
     throw new OpenBaoRefusedError(
-      `the drill record snapshotId (snapshot id) is "${record.snapshotId}", not of the form YYYY-MM-DDTHH-MM-SSZ, so the OpenBao restore did not run; record the snapshot id in the form 2027-01-01T03-00-00Z`,
+      `the drill record snapshotId (snapshot id) is "${record.snapshotId}", not of the form YYYY-MM-DDTHH-MM-SSZ, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   if (record.snapshotId !== expected.snapshotId) {
     throw new OpenBaoRefusedError(
-      `the drill record snapshot id (snapshotId) is "${record.snapshotId}", not "${expected.snapshotId}", so the OpenBao restore did not run; run the restore drill with the snapshot ${expected.snapshotId} first, which records the pass, then rerun the restore`,
+      `the drill record snapshot id (snapshotId) is "${record.snapshotId}", not "${expected.snapshotId}", so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   const drilledAt = parseDate(record.date);
   if (Number.isNaN(drilledAt)) {
     throw new OpenBaoRefusedError(
-      `the drill record date is "${record.date}", not an ISO 8601 UTC time, so the OpenBao restore did not run; record the drill date in the form 2027-01-01T03:00:00Z`,
+      `the drill record date is "${record.date}", not an ISO 8601 UTC time, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   if (drilledAt > now.getTime()) {
     throw new OpenBaoRefusedError(
-      `the drill record date "${record.date}" is in the future after ${now.toISOString()}, so the OpenBao restore did not run; record a drill date that is not in the future, then rerun it`,
+      `the drill record date "${record.date}" is in the future after ${now.toISOString()}, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   if (now.getTime() - drilledAt > DRILL_MAX_AGE_MS) {
     throw new OpenBaoRefusedError(
-      `the drill record date "${record.date}" is older than 30 days, so the OpenBao restore did not run; run a new restore drill and record it, then rerun it`,
+      `the drill record date "${record.date}" is older than 30 days, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   if (snapshotAt > drilledAt) {
     throw new OpenBaoRefusedError(
-      `the drill record snapshotId (snapshot id) "${record.snapshotId}" is after its date "${record.date}", so the OpenBao restore did not run; record a drill date at or after the snapshot time, then rerun it`,
+      `the drill record snapshotId (snapshot id) "${record.snapshotId}" is after its date "${record.date}", so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
 }
@@ -139,12 +146,12 @@ function checkDrillSealKey(
 ): void {
   if (!isText(record.sealKeyId)) {
     throw new OpenBaoRefusedError(
-      "the drill record sealKeyId (seal key id) is missing or empty, so the OpenBao restore did not run; record the current seal key id, then rerun it",
+      `the drill record sealKeyId (seal key id) is missing or empty, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   if (record.sealKeyId !== expected.sealKeyId) {
     throw new OpenBaoRefusedError(
-      `the drill record seal key id (sealKeyId) is "${record.sealKeyId}", not "${expected.sealKeyId}", so the OpenBao restore did not run; pick a drill record taken under the current seal key`,
+      `the drill record seal key id (sealKeyId) is "${record.sealKeyId}", not "${expected.sealKeyId}", so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
 }
@@ -156,7 +163,7 @@ export function checkDrillRecord(
 ): void {
   if (record === undefined) {
     throw new OpenBaoRefusedError(
-      "the drill record is missing, so the OpenBao restore did not run; record a passing restore drill that matches this restore, then rerun it",
+      `the drill record is missing, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   checkDrillIdentity(record, expected);
@@ -164,7 +171,7 @@ export function checkDrillRecord(
   checkDrillSealKey(record, expected);
   if (!judgeDrillRecord(record, now)) {
     throw new OpenBaoRefusedError(
-      "the drill record does not pass the shared drill record rule, so the OpenBao restore did not run; record a passing restore drill that matches this restore, then rerun it",
+      `the drill record does not pass the shared drill record rule, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
 }
@@ -182,7 +189,7 @@ export function checkRestoreLoginGone(presence: RestoreLoginPresence): void {
   }
   if (present.length > 0) {
     throw new OpenBaoRefusedError(
-      `the post-restore login check found ${present.join(", ")} still present after the OpenBao restore; delete the restore mount, role and policy, then rerun the check`,
+      `the post-restore login check found ${present.join(", ")} still present after the OpenBao restore; Secrets deletes them with the operator login, before the store gets any value; rerun the check after Secrets has deleted them`,
     );
   }
 }
