@@ -53,6 +53,7 @@ class GrantsSettingsTest {
 
         assertTrue(failure.message!!.contains(missing.toString()), failure.message)
         assertTrue(failure.message!!.contains(GrantsSettings.CA_FILE), failure.message)
+        assertTrue(failure.message!!.contains("CA that signs the certificates of Grants and of the realm"), failure.message)
         assertFalse(failure.message!!.contains(token), failure.message)
     }
 
@@ -230,5 +231,45 @@ class GrantsSettingsTest {
         assertEquals("credential-provider", settings.clientId)
         assertEquals(Path.of("/run/keycloak/token"), settings.serviceAccountTokenFile)
         assertEquals(Path.of("/run/grants/ca.pem"), settings.caFile)
+    }
+
+    @Test
+    fun `refuses to start when the Grants token file and the token exchange settings are both set, and names both settings`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            GrantsSettings.from(
+                mapOf(
+                    GrantsSettings.URL to "https://credential-grants.kore-credential-provider.svc:8080",
+                    GrantsSettings.TOKEN_FILE to "/run/grants/token",
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT" to
+                        "https://keycloak.example:8443/realms/platform/protocol/openid-connect/token",
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_CLIENT_ID" to "credential-provider",
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_SERVICE_ACCOUNT_TOKEN_FILE" to "/run/keycloak/token",
+                ),
+            )
+        }
+
+        assertTrue(failure.message!!.contains(GrantsSettings.TOKEN_FILE), failure.message)
+        assertTrue(failure.message!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT"), failure.message)
+        assertTrue(failure.message!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_CLIENT_ID"), failure.message)
+        assertTrue(failure.message!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_SERVICE_ACCOUNT_TOKEN_FILE"), failure.message)
+    }
+
+    @Test
+    fun `names the kore-local realm issuer host in the example token endpoint, so the token carries the issuer Grants checks`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            GrantsSettings.from(
+                mapOf(
+                    GrantsSettings.URL to "https://credential-grants.kore-credential-provider.svc:8080",
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_CLIENT_ID" to "credential-provider",
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_SERVICE_ACCOUNT_TOKEN_FILE" to "/run/keycloak/token",
+                ),
+            )
+        }
+
+        assertTrue(
+            failure.message!!.contains("https://keycloak.platform.kore.internal/realms/platform/protocol/openid-connect/token"),
+            failure.message,
+        )
+        assertFalse(failure.message!!.contains("keycloak.kore-identity.svc"), failure.message)
     }
 }

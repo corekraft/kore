@@ -9,6 +9,7 @@ import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.net.http.HttpTimeoutException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -19,7 +20,8 @@ import java.util.Base64
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import javax.net.ssl.SSLContext
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantLock
 
 private const val ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
 private const val GRANTS_AUDIENCE = "grants"
@@ -34,21 +36,53 @@ internal class GrantsTokenExchange(
     private val clientId: String,
     private val serviceAccountTokenFile: Path,
     private val caFile: Path? = null,
-    private val http: HttpClient = tokenEndpointHttpClient(caFile, tokenEndpoint.host),
+    private val http: HttpClient = grantsHttpClient(caFile),
     private val clock: Clock = Clock.systemUTC(),
     private val limit: Duration = TOKEN_FETCH_LIMIT,
 ) {
     private val mapper = ObjectMapper()
+    private val lock = ReentrantLock()
+    private val invalidations = AtomicLong(0)
+    @Volatile
     private var cached: CachedAccessToken? = null
 
-    @Synchronized
     fun accessToken(deadline: Deadline): String {
-        val now = clock.instant()
-        cached?.let { if (now.isBefore(it.refreshAt)) return it.value }
-        return exchange(deadline)
+        val waitNanos = deadline.remainingNanos()
+        val acquired = try {
+            if (waitNanos == Long.MAX_VALUE) {
+                lock.lockInterruptibly()
+                true
+            } else {
+                lock.tryLock(waitNanos, TimeUnit.NANOSECONDS)
+            }
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw GrantsFailure("the token fetch was interrupted", "Retry the fetch.")
+        }
+        if (!acquired) {
+            throw GrantsFailure(
+                "the token fetch did not get the token lock within the time limit of the fetch",
+                "Retry the fetch. The whole fetch has a time limit of 3.5 seconds.",
+            )
+        }
+        try {
+            val now = clock.instant()
+            cached?.let { if (now.isBefore(it.refreshAt)) return it.value }
+            val startedAt = invalidations.get()
+            val token = exchange(deadline)
+            if (invalidations.get() == startedAt) cached = token
+            return token.value
+        } finally {
+            lock.unlock()
+        }
     }
 
-    private fun exchange(deadline: Deadline): String {
+    fun invalidate() {
+        invalidations.incrementAndGet()
+        cached = null
+    }
+
+    private fun exchange(deadline: Deadline): CachedAccessToken {
         val overall = deadline.within(limit)
         var lastFailure: GrantsFailure? = null
         for (attempt in 1..MAX_TOKEN_ATTEMPTS) {
@@ -58,10 +92,10 @@ internal class GrantsTokenExchange(
             if (budget <= 0) break
             try {
                 val token = fetch(Duration.ofNanos(budget))
-                cached = token
-                return token.value
+                return token
             } catch (failure: GrantsFailure) {
                 lastFailure = failure
+                if (!failure.retryable) break
             }
         }
         throw lastFailure ?: GrantsFailure(
@@ -138,14 +172,23 @@ internal class GrantsTokenExchange(
             throw GrantsFailure(
                 "the token endpoint did not finish answering within ${budget.toMillis()} ms",
                 "Check that the token endpoint answers in time at the address in ${GrantsSettings.TOKEN_ENDPOINT}, then retry the fetch.",
+                retryable = true,
             )
         } catch (failed: ExecutionException) {
             val cause = failed.cause ?: failed
             if (caFile != null && isTlsFailure(cause)) throw tlsFailure(cause)
+            if (cause is HttpTimeoutException) {
+                throw GrantsFailure(
+                    "the token endpoint did not finish answering within ${budget.toMillis()} ms",
+                    "Check that the token endpoint answers in time at the address in ${GrantsSettings.TOKEN_ENDPOINT}, then retry the fetch.",
+                    retryable = true,
+                )
+            }
             if (cause !is IOException) throw cause
             throw GrantsFailure(
                 "the token endpoint could not be reached",
                 "Check that the token endpoint answers at the address in ${GrantsSettings.TOKEN_ENDPOINT}, then retry the fetch.",
+                retryable = true,
             )
         } catch (interrupted: InterruptedException) {
             exchange.cancel(true)
@@ -164,6 +207,7 @@ internal class GrantsTokenExchange(
             GrantsFailure(
                 "the token endpoint answered status $status",
                 "Check that ${GrantsSettings.TOKEN_ENDPOINT} names the token endpoint of the realm, then retry the fetch.",
+                retryable = status in 500..599,
             )
         }
 
@@ -242,32 +286,9 @@ internal class GrantsTokenExchange(
     )
 
     private fun tlsFailure(cause: Throwable): GrantsFailure {
-        val message = "The TLS connection to the token endpoint was refused: ${cause.javaClass.simpleName}. " +
-            "Check that the file in ${GrantsSettings.CA_FILE} holds the CA that signs the certificate of the token endpoint, " +
+        val message = "The TLS connection to the token endpoint was refused: ${cause.javaClass.simpleName}."
+        val fix = "Check that the file in ${GrantsSettings.CA_FILE} holds the CA that signs the certificates of Grants and of the realm, " +
             "that the certificate names the host of ${GrantsSettings.TOKEN_ENDPOINT}, and that it has not expired."
-        return GrantsFailure(message, message)
+        return GrantsFailure(message, fix)
     }
-}
-
-internal fun tokenEndpointHttpClient(caFile: Path? = null, host: String = ""): HttpClient {
-    val builder = HttpClient.newBuilder()
-        .followRedirects(HttpClient.Redirect.NEVER)
-        .connectTimeout(Duration.ofSeconds(2))
-        .proxy(HttpClient.Builder.NO_PROXY)
-    if (caFile != null) builder.sslContext(tokenEndpointSslContext(caFile, host))
-    return builder.build()
-}
-
-private fun tokenEndpointSslContext(caFile: Path, host: String): SSLContext {
-    val trust = RealmCaTrustManager(caFile, host)
-    try {
-        trust.acceptedIssuers
-    } catch (failure: Exception) {
-        throw IllegalStateException(
-            "${GrantsSettings.CA_FILE} is \"$caFile\", which cannot be read as a PEM file of the CA that signs the certificate of the realm token endpoint: ${failure.message}. " +
-                "Set ${GrantsSettings.CA_FILE} to a readable PEM file of the CA that signs the certificate of the realm token endpoint.",
-            failure,
-        )
-    }
-    return SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
 }

@@ -20,7 +20,7 @@ import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLException
 
-class GrantsFailure(message: String, fix: String) : PortFailure(message, fix, message)
+class GrantsFailure(message: String, fix: String, val retryable: Boolean = false) : PortFailure(message, fix, message)
 
 internal fun grantsHttpClient(caFile: Path? = null): HttpClient {
     val builder = HttpClient.newBuilder()
@@ -37,8 +37,8 @@ private fun grantsSslContext(caFile: Path): SSLContext {
         trust.acceptedIssuers
     } catch (failure: Exception) {
         throw IllegalStateException(
-            "${GrantsSettings.CA_FILE} is \"$caFile\", which cannot be read as a PEM file of the CA that signs the certificate of Grants: ${failure.message}. " +
-                "Set ${GrantsSettings.CA_FILE} to a readable PEM file of the CA that signs the certificate of Grants.",
+            "${GrantsSettings.CA_FILE} is \"$caFile\", which cannot be read as a PEM file of the CA that signs the certificates of Grants and of the realm: ${failure.message}. " +
+                "Set ${GrantsSettings.CA_FILE} to a readable PEM file of the CA that signs the certificates of Grants and of the realm.",
             failure,
         )
     }
@@ -53,6 +53,7 @@ class GrantsWorkerGrants(
     private val caFile: Path? = null,
     private val tokenRejectedFix: String? = null,
     private val invalidTokenFix: String? = null,
+    private val invalidateToken: () -> Unit = {},
 ) : WorkerGrants {
     private val mapper = ObjectMapper()
 
@@ -88,10 +89,13 @@ class GrantsWorkerGrants(
         return when (response.statusCode()) {
             200 -> readIdentity(response.body())
             404 -> null
-            401, 403 -> throw GrantsFailure(
-                "Grants refused the token of this provider with status ${response.statusCode()}",
-                tokenRejectedFix ?: "Set ${GrantsSettings.TOKEN_FILE} to a file that holds a token Grants accepts, then retry the fetch.",
-            )
+            401, 403 -> {
+                invalidateToken()
+                throw GrantsFailure(
+                    "Grants refused the token of this provider with status ${response.statusCode()}",
+                    tokenRejectedFix ?: "Set ${GrantsSettings.TOKEN_FILE} to a file that holds a token Grants accepts, then retry the fetch.",
+                )
+            }
             else -> throw GrantsFailure(
                 "Grants answered status ${response.statusCode()} for a worker identity read",
                 "Check that Grants answers at the address in ${GrantsSettings.URL}, then retry the fetch.",
@@ -126,7 +130,7 @@ class GrantsWorkerGrants(
 
     private fun tlsFailure(cause: Throwable): GrantsFailure {
         val message = "The TLS connection to Grants was refused: ${cause.javaClass.simpleName}."
-        val fix = "Check that the file in ${GrantsSettings.CA_FILE} holds the CA that signs the certificate of Grants, " +
+        val fix = "Check that the file in ${GrantsSettings.CA_FILE} holds the CA that signs the certificates of Grants and of the realm, " +
             "that the certificate names the host of ${GrantsSettings.URL}, and that it has not expired."
         return GrantsFailure(message, fix)
     }

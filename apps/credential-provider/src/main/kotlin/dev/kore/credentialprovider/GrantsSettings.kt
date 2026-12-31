@@ -19,15 +19,20 @@ data class GrantsSettings(
         val client = clientId
         val assertionFile = serviceAccountTokenFile
         val exchangeOn = endpoint != null && client != null && assertionFile != null
-        val bearer: (Deadline) -> String? = if (exchangeOn) {
-            val exchange = GrantsTokenExchange(
+        val http = grantsHttpClient(caFile)
+        val exchange: GrantsTokenExchange? = if (exchangeOn) {
+            GrantsTokenExchange(
                 tokenEndpoint = endpoint,
                 clientId = client,
                 serviceAccountTokenFile = assertionFile,
                 caFile = caFile,
-                http = tokenEndpointHttpClient(caFile, endpoint.host),
+                http = http,
                 clock = clock,
             )
+        } else {
+            null
+        }
+        val bearer: (Deadline) -> String? = if (exchange != null) {
             val source: (Deadline) -> String? = { deadline -> exchange.accessToken(deadline) }
             source
         } else {
@@ -36,7 +41,7 @@ data class GrantsSettings(
         return GrantsWorkerGrants(
             baseUrl = url,
             bearerToken = bearer,
-            http = grantsHttpClient(caFile),
+            http = http,
             caFile = caFile,
             tokenRejectedFix = if (exchangeOn) {
                 "Check that ${CLIENT_ID} has the audience grants and that Grants accepts its access token at ${URL}, then retry the fetch."
@@ -48,6 +53,7 @@ data class GrantsSettings(
             } else {
                 null
             },
+            invalidateToken = { if (exchange != null) exchange.invalidate() },
         )
     }
 
@@ -71,7 +77,7 @@ data class GrantsSettings(
 
         private const val EXAMPLE = "https://credential-grants.kore-credential-provider.svc:8080"
         private const val TOKEN_EXAMPLE =
-            "https://keycloak.kore-identity.svc:8443/realms/platform/protocol/openid-connect/token"
+            "https://keycloak.platform.kore.internal/realms/platform/protocol/openid-connect/token"
 
         fun from(env: Map<String, String>): GrantsSettings {
             val text = env[URL]
@@ -92,10 +98,15 @@ data class GrantsSettings(
             require(url.scheme == "https") {
                 "$URL is plain http, so the token would cross the network unencrypted. Set it to an https address, such as $EXAMPLE."
             }
+            val tokenFile = env[TOKEN_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
             val endpointText = env[TOKEN_ENDPOINT]?.takeIf { it.isNotBlank() }
             val client = env[CLIENT_ID]?.takeIf { it.isNotBlank() }
             val assertionFile = env[SERVICE_ACCOUNT_TOKEN_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
             val exchangeOn = endpointText != null || client != null || assertionFile != null
+            require(!(tokenFile != null && exchangeOn)) {
+                "$TOKEN_FILE and the token exchange settings ($TOKEN_ENDPOINT, $CLIENT_ID, $SERVICE_ACCOUNT_TOKEN_FILE) are both set, so Grants has two sources of a token. " +
+                    "Set only $TOKEN_FILE or only the token exchange settings of Grants, then retry the start."
+            }
             val endpoint = if (exchangeOn) {
                 requireNotNull(endpointText) {
                     "$TOKEN_ENDPOINT is not set, and the token exchange of Grants is on. Set it to the https token endpoint of the realm, such as $TOKEN_EXAMPLE."
@@ -112,7 +123,7 @@ data class GrantsSettings(
             }
             return GrantsSettings(
                 url,
-                env[TOKEN_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) },
+                tokenFile,
                 env[CA_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) },
                 endpoint,
                 client,

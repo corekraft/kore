@@ -11,9 +11,18 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.net.Authenticator
+import java.net.ConnectException
+import java.net.CookieHandler
 import java.net.InetSocketAddress
+import java.net.ProxySelector
 import java.net.ServerSocket
+import java.net.URI as JavaUri
 import java.net.URLDecoder
+import java.net.http.HttpClient
+import java.net.http.HttpHeaders
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -21,14 +30,24 @@ import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.spec.PKCS8EncodedKeySpec
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Base64
+import java.util.Optional
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLParameters
+import javax.net.ssl.SSLSession
 
 private const val TOKEN_ENDPOINT = "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT"
 private const val CLIENT_ID = "KORE_CREDENTIAL_PROVIDER_GRANTS_CLIENT_ID"
@@ -186,19 +205,21 @@ class GrantsTokenExchangeTest {
         val pki = pki()
         val projected = "projected-${UUID.randomUUID()}"
         val access = accessToken("agent-runtime", Instant.now().plusSeconds(300))
-        val tokenServer = TestHttps(pki) { exchange ->
-            exchange.requestBody.readAllBytes()
-            answerJson(exchange, 200, """{"access_token":"$access","expires_in":300}""")
-        }
         val authorizations = CopyOnWriteArrayList<String>()
         val grantsServer = TestHttps(pki) { exchange ->
             exchange.requestHeaders.getFirst("Authorization")?.let { authorizations += it }
             answerJson(exchange, 200, activeIdentity())
         }
+        val tokenCalls = AtomicInteger(0)
+        val countedTokenServer = TestHttps(pki) { exchange ->
+            exchange.requestBody.readAllBytes()
+            tokenCalls.incrementAndGet()
+            answerJson(exchange, 200, """{"access_token":"$access","expires_in":300}""")
+        }
         try {
             val settings = GrantsSettings.from(
                 env(
-                    tokenEndpoint = tokenServer.url("/token"),
+                    tokenEndpoint = countedTokenServer.url("/token"),
                     grantsUrl = grantsServer.url("/"),
                     caFile = pki.caFile,
                     clientId = "client-${UUID.randomUUID()}",
@@ -214,10 +235,11 @@ class GrantsTokenExchangeTest {
             assertFalse(failure.message!!.contains(access), failure.message)
             assertFalse(failure.fix.orEmpty().contains(access), failure.fix.orEmpty())
             assertFalse(failure.message!!.contains(projected), failure.message)
+            assertEquals(1, tokenCalls.get(), "wrong audience was retried")
             assertTrue(authorizations.isEmpty(), authorizations.toString())
         } finally {
             grantsServer.close()
-            tokenServer.close()
+            countedTokenServer.close()
         }
     }
 
@@ -549,7 +571,7 @@ class GrantsTokenExchangeTest {
     }
 
     @Test
-    fun `refuses a token endpoint whose certificate another CA signs and names the Grants CA file setting`() {
+    fun `refuses a token endpoint whose certificate another CA signs, with the message and the fix in separate texts that name the CA of Grants and the realm`() {
         val pki = pki()
         val other = pki()
         val projected = "projected-${UUID.randomUUID()}"
@@ -572,11 +594,306 @@ class GrantsTokenExchangeTest {
                 settings.workerGrants().findBySandbox("alpha")
             }
 
-            assertTrue(failure.message!!.contains(GrantsSettings.CA_FILE), failure.message)
             assertTrue(failure.message!!.contains("TLS connection to the token endpoint was refused"), failure.message)
+            assertFalse(failure.message!!.contains(GrantsSettings.CA_FILE), failure.message)
+            assertFalse(failure.message!!.contains("Check that"), failure.message)
+            assertTrue(failure.fix!!.contains(GrantsSettings.CA_FILE), failure.fix)
+            assertTrue(failure.fix!!.contains("CA that signs the certificates of Grants and of the realm"), failure.fix)
             assertFalse(failure.message!!.contains(projected), failure.message)
+            assertFalse(failure.fix!!.contains(projected), failure.fix)
         } finally {
             tokenServer.close()
         }
     }
+
+    @Test
+    fun `refuses a second fetch at its deadline while a slow token endpoint holds the lock, and the slow fetch keeps its own deadline`() {
+        val pki = pki()
+        val projected = "projected-${UUID.randomUUID()}"
+        val access = accessToken("grants", Instant.now().plusSeconds(300))
+        val tokenAsked = CountDownLatch(1)
+        val tokenServer = TestHttps(pki) { exchange ->
+            exchange.requestBody.readAllBytes()
+            tokenAsked.countDown()
+            Thread.sleep(800)
+            answerJson(exchange, 200, """{"access_token":"$access","expires_in":300}""")
+        }
+        val grantsServer = TestHttps(pki) { exchange ->
+            answerJson(exchange, 200, activeIdentity())
+        }
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val settings = GrantsSettings.from(
+                env(
+                    tokenEndpoint = tokenServer.url("/token"),
+                    grantsUrl = grantsServer.url("/"),
+                    caFile = pki.caFile,
+                    clientId = "client-${UUID.randomUUID()}",
+                    serviceAccountTokenFile = tokenFileWith(projected),
+                ),
+            )
+            val grants = settings.workerGrants()
+            val firstStarted = System.nanoTime()
+            val first = pool.submit<WorkerIdentity?> { grants.findBySandbox("alpha", Deadline.afterMillis(3000)) }
+            assertTrue(tokenAsked.await(2, TimeUnit.SECONDS))
+            val secondStarted = System.nanoTime()
+            val second = pool.submit<WorkerIdentity?> { grants.findBySandbox("alpha", Deadline.afterMillis(200)) }
+
+            val failed = assertThrows(ExecutionException::class.java) { second.get(5, TimeUnit.SECONDS) }
+            val secondElapsed = Duration.ofNanos(System.nanoTime() - secondStarted)
+            val identity = first.get(5, TimeUnit.SECONDS)
+            val firstElapsed = Duration.ofNanos(System.nanoTime() - firstStarted)
+
+            assertEquals("worker-alpha", identity?.workerIdentityId)
+            val refusal = failed.cause
+            assertTrue(refusal is GrantsFailure, refusal.toString())
+            assertTrue((refusal as GrantsFailure).message!!.contains("token"), refusal.message)
+            assertTrue(refusal.message!!.contains("time limit"), refusal.message)
+            assertTrue(secondElapsed < Duration.ofMillis(500), "the second fetch took $secondElapsed")
+            assertTrue(firstElapsed < Duration.ofMillis(3000), "the first fetch took $firstElapsed")
+        } finally {
+            pool.shutdownNow()
+            grantsServer.close()
+            tokenServer.close()
+        }
+    }
+
+    @Test
+    fun `drops the kept token when Grants answers 401 or 403, so the next fetch gets a new token and the same fetch calls Grants once`() {
+        for (status in listOf(401, 403)) {
+            val pki = pki()
+            val projected = "projected-${UUID.randomUUID()}"
+            val issued = CopyOnWriteArrayList<String>()
+            val tokenCalls = AtomicInteger(0)
+            val tokenServer = TestHttps(pki) { exchange ->
+                exchange.requestBody.readAllBytes()
+                val number = tokenCalls.incrementAndGet()
+                val access = accessToken("grants", Instant.now().plusSeconds(300L + number))
+                issued += access
+                answerJson(exchange, 200, """{"access_token":"$access","expires_in":300}""")
+            }
+            val grantsCalls = CopyOnWriteArrayList<String>()
+            val grantsServer = TestHttps(pki) { exchange ->
+                grantsCalls += exchange.requestHeaders.getFirst("Authorization").orEmpty()
+                if (grantsCalls.size == 1) {
+                    answerJson(exchange, status, """{"error":"refused"}""")
+                } else {
+                    answerJson(exchange, 200, activeIdentity())
+                }
+            }
+            try {
+                val settings = GrantsSettings.from(
+                    env(
+                        tokenEndpoint = tokenServer.url("/token"),
+                        grantsUrl = grantsServer.url("/"),
+                        caFile = pki.caFile,
+                        clientId = "client-${UUID.randomUUID()}",
+                        serviceAccountTokenFile = tokenFileWith(projected),
+                    ),
+                )
+                val grants = settings.workerGrants()
+
+                val failure = assertThrows(GrantsFailure::class.java) { grants.findBySandbox("alpha") }
+
+                assertTrue(failure.message!!.contains(status.toString()), "status $status: ${failure.message}")
+                assertEquals(1, tokenCalls.get(), "status $status token calls in the first fetch")
+                assertEquals(1, grantsCalls.size, "status $status Grants calls in the first fetch")
+
+                val identity = grants.findBySandbox("alpha")!!
+
+                assertEquals("worker-alpha", identity.workerIdentityId)
+                assertEquals(2, tokenCalls.get(), "status $status token calls after the second fetch")
+                assertEquals(2, grantsCalls.size, "status $status Grants calls after the second fetch")
+                assertEquals("Bearer ${issued[0]}", grantsCalls[0], "status $status first token")
+                assertEquals("Bearer ${issued[1]}", grantsCalls[1], "status $status second token")
+                assertTrue(issued[0] != issued[1], "status $status token was reused")
+            } finally {
+                grantsServer.close()
+                tokenServer.close()
+            }
+        }
+    }
+
+    @Test
+    fun `refuses a token endpoint refusal with 400, 401 or 403 after one call`() {
+        for (status in listOf(400, 401, 403)) {
+            val pki = pki()
+            val projected = "projected-${UUID.randomUUID()}"
+            val calls = AtomicInteger(0)
+            val tokenServer = TestHttps(pki) { exchange ->
+                calls.incrementAndGet()
+                exchange.requestBody.readAllBytes()
+                answerJson(exchange, status, """{"error":"refused"}""")
+            }
+            try {
+                val settings = GrantsSettings.from(
+                    env(
+                        tokenEndpoint = tokenServer.url("/token"),
+                        grantsUrl = "https://127.0.0.1:9/",
+                        caFile = pki.caFile,
+                        clientId = "client-${UUID.randomUUID()}",
+                        serviceAccountTokenFile = tokenFileWith(projected),
+                    ),
+                )
+
+                val failure = assertThrows(GrantsFailure::class.java) {
+                    settings.workerGrants().findBySandbox("alpha")
+                }
+
+                assertEquals(1, calls.get(), "status $status was retried")
+                assertTrue(failure.message!!.contains(status.toString()), "status $status: ${failure.message}")
+            } finally {
+                tokenServer.close()
+            }
+        }
+    }
+
+    @Test
+    fun `does not retry a token fetch when the projected ServiceAccount token file cannot be read`() {
+        val pki = pki()
+        val asked = AtomicInteger(0)
+        val tokenServer = TestHttps(pki) { exchange ->
+            asked.incrementAndGet()
+            exchange.requestBody.readAllBytes()
+            answerJson(
+                exchange,
+                200,
+                """{"access_token":"${accessToken("grants", Instant.now().plusSeconds(300))}","expires_in":300}""",
+            )
+        }
+        try {
+            val missing = dir.resolve("no-such-projected-token")
+            val settings = GrantsSettings.from(
+                env(
+                    tokenEndpoint = tokenServer.url("/token"),
+                    grantsUrl = "https://127.0.0.1:9/",
+                    caFile = pki.caFile,
+                    clientId = "client-${UUID.randomUUID()}",
+                    serviceAccountTokenFile = missing,
+                ),
+            )
+
+            val failure = assertThrows(GrantsFailure::class.java) {
+                settings.workerGrants().findBySandbox("alpha")
+            }
+
+            assertTrue(failure.message!!.contains("cannot be read"), failure.message)
+            assertEquals(0, asked.get())
+        } finally {
+            tokenServer.close()
+        }
+    }
+
+    @Test
+    fun `retries the token fetch after no connection is made and gets the token of the second attempt`() {
+        val pki = pki()
+        val projected = "projected-${UUID.randomUUID()}"
+        val access = accessToken("grants", Instant.now().plusSeconds(300))
+        val client = ScriptedClient(
+            listOf(
+                { CompletableFuture.failedFuture(ConnectException("connection refused")) },
+                { CompletableFuture.completedFuture(FakeResponse(200, """{"access_token":"$access","expires_in":300}""")) },
+            ),
+        )
+        val exchange = GrantsTokenExchange(
+            tokenEndpoint = JavaUri.create("https://127.0.0.1:1/token"),
+            clientId = "client-${UUID.randomUUID()}",
+            serviceAccountTokenFile = tokenFileWith(projected),
+            caFile = pki.caFile,
+            http = client,
+        )
+
+        val token = exchange.accessToken(Deadline.afterMillis(2000))
+
+        assertEquals(access, token)
+        assertEquals(2, client.calls)
+    }
+
+    @Test
+    fun `retries the token fetch after its time limit and gets the token of the second attempt`() {
+        val pki = pki()
+        val projected = "projected-${UUID.randomUUID()}"
+        val access = accessToken("grants", Instant.now().plusSeconds(300))
+        val calls = AtomicInteger(0)
+        val tokenServer = TestHttps(pki) { exchange ->
+            val call = calls.incrementAndGet()
+            if (call == 1) {
+                Thread.sleep(250)
+                try {
+                    exchange.requestBody.readAllBytes()
+                    answerJson(exchange, 200, """{"access_token":"$access","expires_in":300}""")
+                } catch (ignored: Exception) {
+                    exchange.close()
+                }
+            } else {
+                exchange.requestBody.readAllBytes()
+                answerJson(exchange, 200, """{"access_token":"$access","expires_in":300}""")
+            }
+        }
+        try {
+            val exchange = GrantsTokenExchange(
+                tokenEndpoint = JavaUri.create(tokenServer.url("/token")),
+                clientId = "client-${UUID.randomUUID()}",
+                serviceAccountTokenFile = tokenFileWith(projected),
+                caFile = pki.caFile,
+                http = grantsHttpClient(pki.caFile),
+                limit = Duration.ofMillis(400),
+            )
+
+            val token = exchange.accessToken(Deadline.afterMillis(2000))
+
+            assertEquals(access, token)
+            assertEquals(2, calls.get())
+        } finally {
+            tokenServer.close()
+        }
+    }
+}
+
+private class ScriptedClient(
+    private val answers: List<() -> CompletableFuture<HttpResponse<String>>>,
+) : HttpClient() {
+    var calls = 0
+        private set
+
+    override fun cookieHandler(): Optional<CookieHandler> = Optional.empty()
+    override fun connectTimeout(): Optional<Duration> = Optional.empty()
+    override fun followRedirects(): HttpClient.Redirect = HttpClient.Redirect.NEVER
+    override fun proxy(): Optional<ProxySelector> = Optional.empty()
+    override fun sslContext(): SSLContext = SSLContext.getDefault()
+    override fun sslParameters(): SSLParameters = SSLParameters()
+    override fun authenticator(): Optional<Authenticator> = Optional.empty()
+    override fun version(): HttpClient.Version = HttpClient.Version.HTTP_1_1
+    override fun executor(): Optional<Executor> = Optional.empty()
+
+    override fun <T> send(request: HttpRequest, responseBodyHandler: HttpResponse.BodyHandler<T>): HttpResponse<T> =
+        throw UnsupportedOperationException("the token exchange only sends asynchronously")
+
+    @Synchronized
+    override fun <T> sendAsync(
+        request: HttpRequest,
+        responseBodyHandler: HttpResponse.BodyHandler<T>,
+    ): CompletableFuture<HttpResponse<T>> {
+        val answer = answers[calls]
+        calls += 1
+        @Suppress("UNCHECKED_CAST")
+        return answer() as CompletableFuture<HttpResponse<T>>
+    }
+
+    override fun <T> sendAsync(
+        request: HttpRequest,
+        responseBodyHandler: HttpResponse.BodyHandler<T>,
+        pushPromiseHandler: HttpResponse.PushPromiseHandler<T>?,
+    ): CompletableFuture<HttpResponse<T>> = sendAsync(request, responseBodyHandler)
+}
+
+private class FakeResponse(private val status: Int, private val text: String) : HttpResponse<String> {
+    override fun statusCode(): Int = status
+    override fun body(): String = text
+    override fun headers(): HttpHeaders = HttpHeaders.of(emptyMap<String, List<String>>()) { _, _ -> true }
+    override fun request(): HttpRequest = HttpRequest.newBuilder(JavaUri.create("https://example.test/")).build()
+    override fun previousResponse(): Optional<HttpResponse<String>> = Optional.empty()
+    override fun sslSession(): Optional<SSLSession> = Optional.empty()
+    override fun uri(): JavaUri = JavaUri.create("https://example.test/")
+    override fun version(): HttpClient.Version = HttpClient.Version.HTTP_1_1
 }
