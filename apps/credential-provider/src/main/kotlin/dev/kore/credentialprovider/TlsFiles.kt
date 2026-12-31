@@ -167,6 +167,36 @@ internal class ClientCaTrustManager(caFile: Path, private val writeLine: (String
     override fun getAcceptedIssuers(): Array<X509Certificate> = current.get().acceptedIssuers
 }
 
+internal class GrantsCaTrustManager(caFile: Path) : X509ExtendedTrustManager() {
+    private val current = CurrentFile(
+        caFile,
+        GrantsSettings.CA_FILE,
+        "a PEM file of the CA that signs the certificate of Grants",
+        {},
+        ::trustManagerOf,
+    )
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
+        current.get().checkClientTrusted(chain, authType, socket)
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, engine: SSLEngine?) =
+        current.get().checkClientTrusted(chain, authType, engine)
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) =
+        current.get().checkClientTrusted(chain, authType)
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
+        current.get().checkServerTrusted(chain, authType, socket)
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, engine: SSLEngine?) =
+        current.get().checkServerTrusted(chain, authType, engine)
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?) =
+        current.get().checkServerTrusted(chain, authType)
+
+    override fun getAcceptedIssuers(): Array<X509Certificate> = current.get().acceptedIssuers
+}
+
 private class Identity(val chain: Array<X509Certificate>, val key: PrivateKey)
 
 private fun identityOf(text: String): Identity {

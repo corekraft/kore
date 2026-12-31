@@ -9,6 +9,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.charset.StandardCharsets
+import java.nio.file.Path
 import java.time.Duration
 import java.io.IOException
 import java.time.Instant
@@ -16,14 +17,33 @@ import java.time.format.DateTimeParseException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLException
 
 class GrantsFailure(message: String, fix: String) : PortFailure(message, fix, message)
 
-internal fun grantsHttpClient(): HttpClient = HttpClient.newBuilder()
-    .followRedirects(HttpClient.Redirect.NEVER)
-    .connectTimeout(Duration.ofSeconds(2))
-    .proxy(HttpClient.Builder.NO_PROXY)
-    .build()
+internal fun grantsHttpClient(caFile: Path? = null): HttpClient {
+    val builder = HttpClient.newBuilder()
+        .followRedirects(HttpClient.Redirect.NEVER)
+        .connectTimeout(Duration.ofSeconds(2))
+        .proxy(HttpClient.Builder.NO_PROXY)
+    if (caFile != null) builder.sslContext(grantsSslContext(caFile))
+    return builder.build()
+}
+
+private fun grantsSslContext(caFile: Path): SSLContext {
+    val trust = GrantsCaTrustManager(caFile)
+    try {
+        trust.acceptedIssuers
+    } catch (failure: Exception) {
+        throw IllegalStateException(
+            "${GrantsSettings.CA_FILE} is \"$caFile\", which cannot be read as a PEM file of the CA that signs the certificate of Grants: ${failure.message}. " +
+                "Set ${GrantsSettings.CA_FILE} to a readable PEM file of the CA that signs the certificate of Grants.",
+            failure,
+        )
+    }
+    return SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
+}
 
 class GrantsWorkerGrants(
     private val baseUrl: URI,
@@ -82,6 +102,12 @@ class GrantsWorkerGrants(
             )
         } catch (failed: ExecutionException) {
             val cause = failed.cause ?: failed
+            if (isTlsFailure(cause)) {
+                throw GrantsFailure(
+                    "Grants presented a certificate that the CA in ${GrantsSettings.CA_FILE} does not sign, so the connection was refused",
+                    "Set ${GrantsSettings.CA_FILE} to a readable PEM file of the CA that signs the certificate of Grants, then retry the fetch.",
+                )
+            }
             if (cause !is IOException) throw cause
             throw GrantsFailure(
                 "Grants could not be reached",
@@ -92,6 +118,15 @@ class GrantsWorkerGrants(
             Thread.currentThread().interrupt()
             throw GrantsFailure("the read of Grants was interrupted", "Retry the fetch.")
         }
+    }
+
+    private fun isTlsFailure(cause: Throwable?): Boolean {
+        var current = cause
+        while (current != null) {
+            if (current is SSLException) return true
+            current = current.cause
+        }
+        return false
     }
 
     private fun readIdentity(body: String): WorkerIdentity {

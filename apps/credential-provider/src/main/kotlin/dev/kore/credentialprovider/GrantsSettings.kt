@@ -5,10 +5,11 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 
-data class GrantsSettings(val url: URI, val tokenFile: Path?) {
+data class GrantsSettings(val url: URI, val tokenFile: Path?, val caFile: Path? = null) {
     fun workerGrants(): WorkerGrants = GrantsWorkerGrants(
         baseUrl = url,
         bearerToken = { tokenFile?.let(::readToken) },
+        http = grantsHttpClient(caFile),
     )
 
     private fun readToken(path: Path): String =
@@ -24,6 +25,7 @@ data class GrantsSettings(val url: URI, val tokenFile: Path?) {
     companion object {
         const val URL = "KORE_CREDENTIAL_PROVIDER_GRANTS_URL"
         const val TOKEN_FILE = "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE"
+        const val CA_FILE = "KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE"
 
         private const val EXAMPLE = "https://credential-grants.kore-credential-provider.svc:8080"
 
@@ -46,7 +48,11 @@ data class GrantsSettings(val url: URI, val tokenFile: Path?) {
             require(url.scheme == "https") {
                 "$URL is plain http, so the token would cross the network unencrypted. Set it to an https address, such as $EXAMPLE."
             }
-            return GrantsSettings(url, env[TOKEN_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) })
+            return GrantsSettings(
+                url,
+                env[TOKEN_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) },
+                env[CA_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) },
+            )
         }
     }
 }

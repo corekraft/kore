@@ -1,6 +1,8 @@
 package dev.kore.credentialprovider
 
 import com.sun.net.httpserver.HttpServer
+import com.sun.net.httpserver.HttpsConfigurator
+import com.sun.net.httpserver.HttpsServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -9,6 +11,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.net.Authenticator
 import java.net.CookieHandler
 import java.net.InetSocketAddress
@@ -18,6 +21,11 @@ import java.net.ServerSocket
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.KeyFactory
+import java.security.KeyStore
+import java.security.spec.PKCS8EncodedKeySpec
 import java.time.Duration
 import java.time.Instant
 import java.util.Optional
@@ -27,6 +35,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLParameters
 
@@ -59,6 +68,9 @@ private class FaultingClient : HttpClient() {
 }
 
 class GrantsWorkerGrantsTest {
+    @TempDir
+    lateinit var dir: Path
+
     private lateinit var server: HttpServer
 
     @Volatile
@@ -352,6 +364,85 @@ class GrantsWorkerGrantsTest {
         )
 
         assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `accepts a Grants certificate that the CA file of the setting signs`() {
+        val pki = TestPki(Files.createDirectories(dir.resolve("grants-ca")))
+        val https = grantsHttps(pki)
+        try {
+            val settings = GrantsSettings.from(
+                mapOf(
+                    GrantsSettings.URL to "https://127.0.0.1:${https.port}/",
+                    GrantsSettings.CA_FILE to pki.caFile.toString(),
+                ),
+            )
+
+            val identity = settings.workerGrants().findBySandbox("alpha")!!
+
+            assertEquals("worker-alpha", identity.workerIdentityId)
+        } finally {
+            https.close()
+        }
+    }
+
+    @Test
+    fun `refuses a Grants certificate of another CA, names the CA file setting and says what to set`() {
+        val pki = TestPki(Files.createDirectories(dir.resolve("grants-server")))
+        val other = TestPki(Files.createDirectories(dir.resolve("other-grants-ca")))
+        val https = grantsHttps(pki)
+        try {
+            val settings = GrantsSettings.from(
+                mapOf(
+                    GrantsSettings.URL to "https://127.0.0.1:${https.port}/",
+                    GrantsSettings.CA_FILE to other.caFile.toString(),
+                ),
+            )
+
+            val failure = assertThrows(GrantsFailure::class.java) {
+                settings.workerGrants().findBySandbox("alpha")
+            }
+
+            assertTrue(failure.fix.orEmpty().contains(GrantsSettings.CA_FILE), failure.fix)
+            assertTrue(failure.fix.orEmpty().contains("PEM file"), failure.fix)
+            assertTrue(failure.fix.orEmpty().contains("CA"), failure.fix)
+        } finally {
+            https.close()
+        }
+    }
+
+    private fun grantsHttps(pki: TestPki): GrantsHttps = GrantsHttps(pki)
+
+    private class GrantsHttps(pki: TestPki) : AutoCloseable {
+        private val server = HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val port: Int
+            get() = server.address.port
+
+        init {
+            val blocks = pemBlocks(Files.readString(pki.bundle))
+            val certificate = certificateOf(blocks.single { it.first == "CERTIFICATE" }.second)
+            val key = KeyFactory.getInstance("EC")
+                .generatePrivate(PKCS8EncodedKeySpec(blocks.single { it.first == "PRIVATE KEY" }.second))
+            val keys = KeyStore.getInstance("PKCS12").apply {
+                load(null, null)
+                setKeyEntry("server", key, CharArray(0), arrayOf(certificate))
+            }
+            val keysFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+                .apply { init(keys, CharArray(0)) }
+            val context = SSLContext.getInstance("TLS").apply { init(keysFactory.keyManagers, null, null) }
+            server.httpsConfigurator = HttpsConfigurator(context)
+            server.createContext("/api/v1/worker-identities") { exchange ->
+                val bytes = """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],"expiresAt":"2026-12-22T11:00:00Z","state":"active"}""".toByteArray()
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+                exchange.close()
+            }
+            server.start()
+        }
+
+        override fun close() {
+            server.stop(0)
+        }
     }
 
     @Test
