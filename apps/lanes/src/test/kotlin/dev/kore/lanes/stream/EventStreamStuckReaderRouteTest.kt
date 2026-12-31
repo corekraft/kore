@@ -2,6 +2,9 @@ package dev.kore.lanes.stream
 
 import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.security.FakeAuthorizer
+import java.io.InputStream
+import java.net.http.HttpClient
+import java.net.http.HttpResponse
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import org.assertj.core.api.Assertions.assertThat
@@ -109,12 +112,14 @@ class EventStreamStuckReaderRouteTest {
                 awaitActiveSubscriptions(store, MAX_OPEN_STREAMS, limitMillis = WAIT_LIMIT_MILLIS)
 
                 val refused = openStream(client, port, readToken, REFUSES_EMPTY_PRODUCT)
-                assertThat(refused.statusCode()).isEqualTo(503)
+                assertThat(refused.statusCode()).isEqualTo(HTTP_UNAVAILABLE)
                 val refusedBody = readLinesWithin(refused.body(), MAX_REFUSAL_BODY_LINES).joinToString("\n")
                 assertThat(refusedBody).contains("\"code\":\"too-many-streams\"")
 
                 (1..ROUTE_EVENT_COUNT).forEach { store.append(routeEvent(REFUSES_LANE_PRODUCT)) }
                 awaitActiveSubscriptions(store, 0, limitMillis = WRITE_LIMIT_MILLIS + SLACK_MILLIS)
+
+                assertExactlyMaxCallersGetAPlace(client, port, readToken, REFUSES_EMPTY_PRODUCT)
 
                 assertThat(
                     awaitAdmission(client, port, readToken, REFUSES_EMPTY_PRODUCT, limitMillis = WRITE_LIMIT_MILLIS + SLACK_MILLIS),
@@ -140,6 +145,36 @@ class EventStreamStuckReaderRouteTest {
         while (!condition() && System.nanoTime() < deadline) Thread.sleep(POLL_MILLIS)
     }
 
+    private fun assertExactlyMaxCallersGetAPlace(client: HttpClient, port: Int, token: String, product: String) {
+        val admitted = mutableListOf<HttpResponse<InputStream>>()
+        try {
+            (1..MAX_OPEN_STREAMS).forEach { caller ->
+                val response = openStream(client, port, token, product)
+                admitted += response
+                assertThat(response.statusCode())
+                    .describedAs(
+                        "Caller $caller of $MAX_OPEN_STREAMS did not get a place. " +
+                            "Each of the first $MAX_OPEN_STREAMS callers must get $HTTP_OK.",
+                    )
+                    .isEqualTo(HTTP_OK)
+            }
+
+            val overLimit = openStream(client, port, token, product)
+            try {
+                assertThat(overLimit.statusCode())
+                    .describedAs(
+                        "The caller after $MAX_OPEN_STREAMS callers got a place. " +
+                            "It must get $HTTP_UNAVAILABLE while the lane holds $MAX_OPEN_STREAMS streams.",
+                    )
+                    .isEqualTo(HTTP_UNAVAILABLE)
+            } finally {
+                overLimit.body().close()
+            }
+        } finally {
+            admitted.forEach { it.body().close() }
+        }
+    }
+
     private companion object {
         const val KEEPS_PRODUCT = "keeps-every-event-for-another-caller"
         const val ENDS_PRODUCT = "ends-the-stream-within-the-limit"
@@ -152,5 +187,7 @@ class EventStreamStuckReaderRouteTest {
         const val PACE_EVERY = 100
         const val WRITE_LIMIT_MILLIS = 2_000L
         const val APPEND_LIMIT_MILLIS = 1_000L
+        const val HTTP_OK = 200
+        const val HTTP_UNAVAILABLE = 503
     }
 }
