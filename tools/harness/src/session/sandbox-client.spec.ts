@@ -145,7 +145,7 @@ describe("sandbox client requests", () => {
         fetch: async () => new Response("{}"),
       }),
     ).toThrow(
-      'Agent runtime base URL "http://agent-runtime.example.test" does not start with https://; set KORE_AGENT_RUNTIME_URL to the https URL of agent-runtime.',
+      'Agent runtime base URL "http://agent-runtime.example.test" does not start with https://; pass an https baseUrl of agent-runtime.',
     );
   });
 });

@@ -156,7 +156,7 @@ function nextStepFor(status: number): string {
     return "Check that the agent runtime service is up, then run the call again.";
   }
   if (status === 404) {
-    return "Check KORE_AGENT_RUNTIME_URL and that the flag agent-runtime.sandbox-api is on, then run the call again.";
+    return "Check the baseUrl and that the flag agent-runtime.sandbox-api is on, then run the call again.";
   }
   return "Check the call and the agent runtime service, then run the call again.";
 }
@@ -164,7 +164,7 @@ function nextStepFor(status: number): string {
 function httpsBaseUrl(baseUrl: string): string {
   if (!baseUrl.startsWith("https://")) {
     throw new Error(
-      `Agent runtime base URL "${baseUrl}" does not start with https://; set KORE_AGENT_RUNTIME_URL to the https URL of agent-runtime.`,
+      `Agent runtime base URL "${baseUrl}" does not start with https://; pass an https baseUrl of agent-runtime.`,
     );
   }
   return baseUrl.replace(/\/+$/, "");
