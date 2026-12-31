@@ -71,6 +71,53 @@ test("a release sets no image and no secret version when neither is given", () =
   expect(args.join(" ")).not.toMatch(/image\.|secretVersion=/);
 });
 
+test("a workload's values files come before every --set-string argument, so no values file can change the image digest or the platform fields", () => {
+  const values = [
+    "infra/environments/local/values/grants.yaml",
+    "infra/environments/local/values/grants-nodes.yaml",
+  ];
+  const args = releaseArgs(repository, "grants", "grants", "/charts/w", {
+    image: fakeImage(),
+    values,
+  });
+  expect(args).toEqual([
+    "upgrade",
+    "--install",
+    "grants",
+    "/charts/w",
+    "--values",
+    values[0],
+    "--values",
+    values[1],
+    "--namespace",
+    "grants",
+    "--kube-context",
+    "k3d-kore-local",
+    "--wait",
+    "--timeout",
+    "10m",
+    "--rollback-on-failure",
+    "--set-string",
+    "platform.gateway.name=kore-gateway",
+    "--set-string",
+    "platform.gateway.namespace=kore-system",
+    "--set-string",
+    "platform.gateway.hostname=kore.internal",
+    "--set-string",
+    "platform.registry.address=registry.kore.local:30500",
+    "--set-string",
+    "platform.secretStore=kore-store",
+    "--set-string",
+    "platform.otlpEndpoint=http://otel.kore-system:4318",
+    "--set-string",
+    "image.repository=registry.kore.local:30500/reference",
+    "--set-string",
+    `image.digest=${digest}`,
+    "--set-string",
+    "image.pullPolicy=Never",
+  ]);
+});
+
 test("a release carries the secret version only when the source has one", () => {
   const args = releaseArgs(repository, "reference", "reference", "/charts/w", {
     secretVersion: "v1",

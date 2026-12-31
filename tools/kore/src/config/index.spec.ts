@@ -21,6 +21,7 @@ const entryPoints = [
   "appImageTrustFlag",
   "applicationAdmissionDenyFlag",
   "applicationImageArgs",
+  "applicationValues",
   "appliedFlags",
   "approvedImageList",
   "argocdRegistryTrustFlag",

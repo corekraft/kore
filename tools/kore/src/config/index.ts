@@ -47,6 +47,7 @@ export {
   orderedComponents,
 } from "./config.js";
 export { componentValues } from "./component-values.js";
+export { applicationValues } from "./application-values.js";
 export {
   checkCrdOwnership,
   providerCrdGroupErrors,

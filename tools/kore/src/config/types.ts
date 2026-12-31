@@ -180,6 +180,7 @@ export interface Environment extends SealedSecrets {
   secrets: { storeName: string; sourceNamespace: string };
   telemetry: { otlpEndpoint: string };
   componentValues?: Record<string, string[]>;
+  applicationValues?: Record<string, string[]>;
   componentSources?: Record<string, string>;
 }
 

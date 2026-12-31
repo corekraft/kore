@@ -1,3 +1,4 @@
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
@@ -18,6 +19,10 @@ import { flagManifestErrors } from "./flag-manifest.js";
 import { overlayErrors, overlayWarnings } from "./overlay-errors.js";
 import { hostPortTableErrors } from "./overlay-port-table.js";
 
+vi.mock("node:fs/promises", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:fs/promises")>()),
+  readdir: vi.fn(),
+}));
 vi.mock("node:path");
 vi.mock("./alert-email.js");
 vi.mock("./backup-endpoint.js", () => ({ backupEndpointErrors: vi.fn() }));
@@ -200,6 +205,47 @@ test("a component that its own flag gates off may depend on a gated one, since b
   vi.mocked(componentGatedOff).mockReturnValue(true);
   const gated = fakeComponent({ name: "kore-ui", dependencies: ["kore-gate"] });
   expect(await overlayErrors(repository([gated]))).toEqual([]);
+});
+
+test("application values must name an application in the catalog of applications", async () => {
+  vi.mocked(readdir).mockResolvedValue([
+    { name: "grants", isDirectory: () => true },
+  ] as never);
+  const environment = fakeEnvironment({
+    applicationValues: malformed<Record<string, string[]>>({
+      ghost: ["env/ghost.yaml"],
+    }),
+  });
+  expect(await overlayErrors(repository([], environment))).toEqual([
+    "environment.applicationValues names unknown application ghost; list the name in the catalog of applications, or remove the entry",
+  ]);
+});
+
+test("an application values entry with a missing file names its path and the fix", async () => {
+  vi.mocked(readdir).mockResolvedValue([
+    { name: "grants", isDirectory: () => true },
+  ] as never);
+  absent.add("/repo/infra/environments/local/values/grants.yaml");
+  const environment = fakeEnvironment({
+    applicationValues: {
+      grants: ["infra/environments/local/values/grants.yaml"],
+    },
+  });
+  expect(await overlayErrors(repository([], environment))).toEqual([
+    "grants: environment application values file does not exist: infra/environments/local/values/grants.yaml; create the file, or remove the entry",
+  ]);
+});
+
+test("application values that name a known application with an existing file pass", async () => {
+  vi.mocked(readdir).mockResolvedValue([
+    { name: "grants", isDirectory: () => true },
+  ] as never);
+  const environment = fakeEnvironment({
+    applicationValues: {
+      grants: ["infra/environments/local/values/grants.yaml"],
+    },
+  });
+  expect(await overlayErrors(repository([], environment))).toEqual([]);
 });
 
 test("overlay component values must name a component of the catalog", async () => {

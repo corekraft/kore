@@ -424,6 +424,13 @@
         "items": { "type": "string", "minLength": 1 }
       }
     },
+    "applicationValues": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 }
+      }
+    },
     "gateway": {
       "$ref": "#/$defs/gatewayRef",
       "description": "The single Gateway field (spec #1612, the expand step). It is accepted beside gateways.internal, and when both are declared they name the same Gateway."

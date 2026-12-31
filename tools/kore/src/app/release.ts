@@ -12,14 +12,19 @@ export function releaseArgs(
   name: string,
   release: string,
   chartPath: string,
-  extras: { image?: LockedImage; secretVersion?: string } = {},
+  extras: {
+    image?: LockedImage;
+    secretVersion?: string;
+    values?: string[];
+  } = {},
 ): string[] {
-  const { image, secretVersion } = extras;
+  const { image, secretVersion, values } = extras;
   const args = [
     "upgrade",
     "--install",
     release,
     chartPath,
+    ...(values ?? []).flatMap((path) => ["--values", path]),
     "--namespace",
     name,
     "--kube-context",

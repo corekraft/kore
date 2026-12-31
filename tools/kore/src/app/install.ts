@@ -1,6 +1,6 @@
 import { access } from "node:fs/promises";
 import { join, relative } from "node:path";
-import type { Repository } from "../config/index.js";
+import { applicationValues, type Repository } from "../config/index.js";
 import {
   applyRegistryPullSecret,
   koreManagesRegistryAuth,
@@ -215,12 +215,14 @@ async function installRelease(
     chartPath: string;
     image?: LockedImage;
     secretVersion?: string;
+    values?: string[];
   },
 ): Promise<boolean> {
-  const { release, chartPath, image, secretVersion } = target;
+  const { release, chartPath, image, secretVersion, values } = target;
   const args = releaseArgs(repository, name, release, chartPath, {
     ...(image ? { image } : {}),
     ...(secretVersion ? { secretVersion } : {}),
+    ...(values && values.length > 0 ? { values } : {}),
   });
   const fingerprint = argsFingerprint(
     args.map((arg) =>
@@ -267,5 +269,6 @@ export async function installWorkload(
     release: name,
     chartPath: charts.workload,
     ...workload,
+    values: applicationValues(repository, name),
   });
 }
