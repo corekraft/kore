@@ -40,6 +40,16 @@ function recordsForAllFacts(
   return firstValueFacts.map((fact) => recordOf({ fact, ...overrides }));
 }
 
+function recordsWithout(
+  field: "environment" | "snapshotId" | "sealKeyId",
+): DrillRecord[] {
+  return recordsForAllFacts().map((record) => {
+    const missing: Partial<DrillRecord> = { ...record };
+    delete missing[field];
+    return missing as DrillRecord;
+  });
+}
+
 function gateWith(
   records: DrillRecord[],
   store: { currentKey: string | undefined } = { currentKey },
@@ -53,6 +63,14 @@ function gateWith(
     currentKey: keyPort,
     now: () => now,
   });
+}
+
+async function expectMissing(records: DrillRecord[]): Promise<void> {
+  expect(await firstValueMissing(gateWith(records), environment)).toEqual([
+    "restoreDrillPassed",
+    "snapshotJobRan",
+    "offBoxCopiesConfirmed",
+  ]);
 }
 
 test("refuses the first value of an environment when no drill record holds any fact", async () => {
@@ -124,6 +142,18 @@ test.each([
   },
 );
 
+test("counts a record as missing when it has no environment", async () => {
+  await expectMissing(recordsWithout("environment"));
+});
+
+test("counts a record as missing when it has no snapshot id", async () => {
+  await expectMissing(recordsWithout("snapshotId"));
+});
+
+test("counts a record as missing when it has no seal key id", async () => {
+  await expectMissing(recordsWithout("sealKeyId"));
+});
+
 test("counts a record as missing when it did not pass", async () => {
   const port = gateWith(recordsForAllFacts({ passed: false }));
   expect(await firstValueMissing(port, environment)).toEqual([
@@ -180,23 +210,13 @@ test("counts a record as missing when it has no date", async () => {
     delete withoutDate.date;
     return withoutDate as DrillRecord;
   });
-  const port = gateWith(records);
-  expect(await firstValueMissing(port, environment)).toEqual([
-    "restoreDrillPassed",
-    "snapshotJobRan",
-    "offBoxCopiesConfirmed",
-  ]);
+  await expectMissing(records);
 });
 
 test("counts a record with a future date as missing", async () => {
-  const port = gateWith(
+  await expectMissing(
     recordsForAllFacts({ date: new Date(now.getTime() + day).toISOString() }),
   );
-  expect(await firstValueMissing(port, environment)).toEqual([
-    "restoreDrillPassed",
-    "snapshotJobRan",
-    "offBoxCopiesConfirmed",
-  ]);
 });
 
 test("refuses a record whose snapshot id is not a snapshot timestamp", async () => {
