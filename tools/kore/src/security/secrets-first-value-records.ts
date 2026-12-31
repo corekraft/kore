@@ -56,7 +56,7 @@ function isFresh(date: string, now: Date): boolean {
 
 function didPass(record: DrillRecord): boolean {
   return (
-    record.passed !== false &&
+    record.passed === true &&
     (record.result === undefined || record.result === "passed")
   );
 }

@@ -29,6 +29,7 @@ function recordOf(overrides: Partial<DrillRecord> = {}): DrillRecord {
     date: new Date(now.getTime() - day).toISOString(),
     snapshotId: "2026-12-29T03-00-00Z",
     sealKeyId: currentKey,
+    passed: true,
     ...overrides,
   };
 }
@@ -132,6 +133,19 @@ test("counts a record as missing when it did not pass", async () => {
   ]);
 });
 
+test("counts a record with no passed field and no result as missing", async () => {
+  const records = recordsForAllFacts().map((record) => {
+    delete record.passed;
+    return record;
+  });
+  const port = gateWith(records);
+  expect(await firstValueMissing(port, environment)).toEqual([
+    "restoreDrillPassed",
+    "snapshotJobRan",
+    "offBoxCopiesConfirmed",
+  ]);
+});
+
 test("counts a record as missing when it names no drill", async () => {
   const port = gateWith(recordsForAllFacts({ drill: "" }));
   expect(await firstValueMissing(port, environment)).toEqual([
@@ -158,6 +172,31 @@ test("refuses a record older than 30 days, and accepts one exactly 30 days old",
     }),
   );
   expect(await firstValueMissing(exactly30, environment)).toEqual([]);
+});
+
+test("counts a record as missing when it has no date", async () => {
+  const records = recordsForAllFacts().map((record) => {
+    const withoutDate: Partial<DrillRecord> = { ...record };
+    delete withoutDate.date;
+    return withoutDate as DrillRecord;
+  });
+  const port = gateWith(records);
+  expect(await firstValueMissing(port, environment)).toEqual([
+    "restoreDrillPassed",
+    "snapshotJobRan",
+    "offBoxCopiesConfirmed",
+  ]);
+});
+
+test("counts a record with a future date as missing", async () => {
+  const port = gateWith(
+    recordsForAllFacts({ date: new Date(now.getTime() + day).toISOString() }),
+  );
+  expect(await firstValueMissing(port, environment)).toEqual([
+    "restoreDrillPassed",
+    "snapshotJobRan",
+    "offBoxCopiesConfirmed",
+  ]);
 });
 
 test("refuses a record whose snapshot id is not a snapshot timestamp", async () => {
