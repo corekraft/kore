@@ -403,7 +403,7 @@ class CommandTranscriptTest {
 
         transcript.record("ls", "a.txt")
 
-        assertThrows(ArchiveNotConfirmed::class.java) { transcript.confirmArchive() }
+        assertThrows(TranscriptNotConfirmed::class.java) { transcript.confirmArchive() }
     }
 
     @Test
@@ -413,7 +413,7 @@ class CommandTranscriptTest {
         store.failing = true
         transcript.record("ls", "a.txt")
 
-        val error = assertThrows(ArchiveNotConfirmed::class.java) { transcript.confirmArchive() }
+        val error = assertThrows(TranscriptNotConfirmed::class.java) { transcript.confirmArchive() }
 
         assertTrue(error.message!!.contains("sandbox-1"))
         assertTrue(error.message!!.contains("record another command"))

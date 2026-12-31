@@ -186,7 +186,7 @@ class TranscriptFileStoreTest {
 
         transcriptOfSandbox.record("ls", "a.txt")
 
-        assertThrows(ArchiveNotConfirmed::class.java) { transcriptOfSandbox.confirmArchive() }
+        assertThrows(TranscriptNotConfirmed::class.java) { transcriptOfSandbox.confirmArchive() }
     }
 
     @Test
@@ -443,6 +443,6 @@ class TranscriptFileStoreTest {
         transcriptOfSandbox.record("ls", "a.txt")
         failing = true
 
-        assertThrows(ArchiveNotConfirmed::class.java) { transcriptOfSandbox.confirmArchive() }
+        assertThrows(TranscriptNotConfirmed::class.java) { transcriptOfSandbox.confirmArchive() }
     }
 }

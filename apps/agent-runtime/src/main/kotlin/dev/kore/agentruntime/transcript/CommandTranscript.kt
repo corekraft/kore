@@ -41,7 +41,7 @@ fun interface TranscriptStore {
     fun write(sandbox: String, content: ByteArray)
 }
 
-class ArchiveNotConfirmed(sandbox: String) : RuntimeException(
+class TranscriptNotConfirmed(sandbox: String) : RuntimeException(
     "No archive confirmation for agent sandbox $sandbox: the last transcript write failed, so the archive " +
         "is not confirmed: record another command, which writes the transcript again, then confirm the archive.",
 )
@@ -278,7 +278,7 @@ class CommandTranscript(
     @Synchronized
     fun confirmArchive() {
         finish()
-        if (lastWriteFailed) throw ArchiveNotConfirmed(sandbox)
+        if (lastWriteFailed) throw TranscriptNotConfirmed(sandbox)
     }
 
     private fun hold(output: HeldOutput, text: String) {
