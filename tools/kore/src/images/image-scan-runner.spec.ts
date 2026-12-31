@@ -44,6 +44,16 @@ test("runs Syft on the built image and Grype on its SBOM, then reads the finding
   });
 });
 
+test("gives each finding the digest of the scanned image reference", () => {
+  const digest = `sha256:${"a".repeat(64)}`;
+  const scan = scanTarget(fakeDeps({}), {
+    name: "reference",
+    reference: `ghcr.io/corekraft/kore/reference@${digest}`,
+    outDir: "out",
+  });
+  expect(scan.findings[0]?.digest).toBe(digest);
+});
+
 test("names the cause image not readable when Syft exits non-zero", () => {
   const scan = scanTarget(fakeDeps({ syft: exited(1) }), {
     name: "reference",
