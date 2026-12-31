@@ -8,8 +8,8 @@ class LanesReadToolsTest {
     private val knownToken = "tok-known-7f3a"
     private val queueArguments = mapOf("product" to "alpha")
 
-    private fun defaultServer(api: LanesApi) = LanesMcpServer(
-        lanesMcpEnabled = true,
+    private fun defaultServer(api: LanesApi) = LanesMcpServer.fromFlags(
+        flags = mapOf("lanes-mcp" to true),
         api = api,
         log = McpLog {},
     )
