@@ -6,83 +6,128 @@ import java.net.URISyntaxException
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.net.http.HttpTimeoutException
 import java.nio.file.Path
-import java.time.Duration
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
 private val SHADOW_MAPPER: JsonMapper = JsonMapper.builder().build()
 private const val SHADOW_HTTP_TIMEOUT_SECONDS = 10L
-private val SHADOW_HTTP_TIMEOUT: Duration = Duration.ofSeconds(SHADOW_HTTP_TIMEOUT_SECONDS)
 private const val SHADOW_BD_TIMEOUT_SECONDS = 10L
 
 data class CommandResult(val exitCode: Int, val stdout: String, val stderr: String)
 
 fun interface CommandRunner { fun run(args: List<String>): CommandResult }
 
+internal fun <T> withinLimit(
+    what: String,
+    seconds: Long,
+    onTimeout: () -> Unit,
+    block: () -> T,
+): T {
+    val value = AtomicReference<Any?>()
+    val failure = AtomicReference<Throwable?>()
+    val worker = Thread {
+        try {
+            value.set(block())
+        } catch (thrown: Throwable) {
+            failure.set(thrown)
+        }
+    }
+    worker.isDaemon = true
+    worker.start()
+    try {
+        worker.join(TimeUnit.SECONDS.toMillis(seconds))
+    } catch (interrupted: InterruptedException) {
+        Thread.currentThread().interrupt()
+        runCatching { onTimeout() }
+        throw ShadowRefusal("The wait for $what was interrupted. Rerun lanes-shadow.")
+    }
+    if (worker.isAlive) {
+        runCatching { onTimeout() }
+        throw ShadowRefusal("$what did not finish within $seconds seconds. Check that it is not waiting for input or a slow answer, then rerun lanes-shadow.")
+    }
+    failure.get()?.let { throw it }
+    @Suppress("UNCHECKED_CAST")
+    return value.get() as T
+}
+
+private fun descendantsOf(process: Process): List<ProcessHandle> {
+    val stream = process.descendants()
+    return try {
+        stream.toList()
+    } finally {
+        stream.close()
+    }
+}
+
 internal fun runProcess(
     args: List<String>,
-    start: (List<String>) -> Process = { ProcessBuilder(it).start() },
     timeoutSeconds: Long = SHADOW_BD_TIMEOUT_SECONDS,
 ): CommandResult {
     val command = args.joinToString(" ")
-    val process =
-        try {
-            start(args)
-        } catch (failure: IOException) {
-            throw ShadowRefusal("lanes-shadow could not run `${args.firstOrNull() ?: "the command"}`. Check that it is installed and on PATH, then rerun lanes-shadow.")
+    val processRef = AtomicReference<Process?>()
+    val descendants = ConcurrentLinkedQueue<ProcessHandle>()
+    return withinLimit(command, timeoutSeconds, onTimeout = {
+        val process = processRef.get()
+        if (process != null) {
+            runCatching { descendantsOf(process).forEach { handle -> runCatching { handle.destroy() } } }
         }
-    val stdout = StringBuilder()
-    val stderr = StringBuilder()
-    val stdoutFailure = mutableListOf<IOException>()
-    val stderrFailure = mutableListOf<IOException>()
-    val stdoutReader = Thread {
-        try {
-            process.inputStream.bufferedReader().use { stdout.append(it.readText()) }
-        } catch (failure: IOException) {
-            stdoutFailure.add(failure)
+        descendants.forEach { handle -> runCatching { handle.destroy() } }
+        processRef.get()?.let { process -> runCatching { process.destroy() } }
+    }) {
+        val process =
+            try {
+                ProcessBuilder(args).start()
+            } catch (failure: IOException) {
+                throw ShadowRefusal("lanes-shadow could not run `${args.firstOrNull() ?: "the command"}`. Check that it is installed and on PATH, then rerun lanes-shadow.")
+            }
+        processRef.set(process)
+        val stdout = StringBuilder()
+        val stderr = StringBuilder()
+        val stdoutFailure = mutableListOf<IOException>()
+        val stderrFailure = mutableListOf<IOException>()
+        val stdoutReader = Thread {
+            try {
+                process.inputStream.bufferedReader().use { stdout.append(it.readText()) }
+            } catch (failure: IOException) {
+                stdoutFailure.add(failure)
+            }
         }
-    }
-    stdoutReader.isDaemon = true
-    stdoutReader.start()
-    val stderrReader = Thread {
-        try {
-            process.errorStream.bufferedReader().use { stderr.append(it.readText()) }
-        } catch (failure: IOException) {
-            stderrFailure.add(failure)
+        stdoutReader.isDaemon = true
+        stdoutReader.start()
+        val stderrReader = Thread {
+            try {
+                process.errorStream.bufferedReader().use { stderr.append(it.readText()) }
+            } catch (failure: IOException) {
+                stderrFailure.add(failure)
+            }
         }
-    }
-    stderrReader.isDaemon = true
-    stderrReader.start()
-    val finished =
+        stderrReader.isDaemon = true
+        stderrReader.start()
         try {
-            process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+            while (process.isAlive) {
+                descendants.addAll(descendantsOf(process))
+                process.waitFor(50, TimeUnit.MILLISECONDS)
+            }
+            descendants.addAll(descendantsOf(process))
+            stdoutReader.join()
+            stderrReader.join()
         } catch (failure: InterruptedException) {
             Thread.currentThread().interrupt()
-            process.destroy()
             throw ShadowRefusal("Reading with `${args.firstOrNull()}` was interrupted. Rerun lanes-shadow.")
         }
-    if (!finished) {
-        process.destroy()
-        throw ShadowRefusal("`$command` did not finish within $timeoutSeconds seconds. Check that bd does not wait for input, then rerun lanes-shadow.")
+        if (stdoutFailure.isNotEmpty()) {
+            throw ShadowRefusal("lanes-shadow could not read the output of `${args.firstOrNull() ?: "the command"}`. Rerun lanes-shadow.")
+        }
+        if (stderrFailure.isNotEmpty()) {
+            throw ShadowRefusal("lanes-shadow could not read the error output of `${args.firstOrNull() ?: "the command"}`. Rerun lanes-shadow.")
+        }
+        CommandResult(process.exitValue(), stdout.toString(), stderr.toString())
     }
-    try {
-        stdoutReader.join()
-        stderrReader.join()
-    } catch (failure: InterruptedException) {
-        Thread.currentThread().interrupt()
-        throw ShadowRefusal("Reading with `${args.firstOrNull()}` was interrupted. Rerun lanes-shadow.")
-    }
-    if (stdoutFailure.isNotEmpty()) {
-        throw ShadowRefusal("lanes-shadow could not read the output of `${args.firstOrNull() ?: "the command"}`. Rerun lanes-shadow.")
-    }
-    if (stderrFailure.isNotEmpty()) {
-        throw ShadowRefusal("lanes-shadow could not read the error output of `${args.firstOrNull() ?: "the command"}`. Rerun lanes-shadow.")
-    }
-    return CommandResult(process.exitValue(), stdout.toString(), stderr.toString())
 }
 
 class BdCommandClaimReader(
@@ -153,28 +198,27 @@ private fun requireSecureApiBase(apiBase: String): String {
     return apiBase
 }
 
-private fun jdkGet(url: String, headers: Map<String, String>): ClaimsHttpAnswer {
-    val builder = HttpRequest.newBuilder(URI.create(url)).GET().timeout(SHADOW_HTTP_TIMEOUT)
+private fun jdkGet(url: String, headers: Map<String, String>, timeoutSeconds: Long = SHADOW_HTTP_TIMEOUT_SECONDS): ClaimsHttpAnswer = withinLimit("the call to the claims API at $url", timeoutSeconds, onTimeout = {}) {
+    val builder = HttpRequest.newBuilder(URI.create(url)).GET()
     headers.forEach { (name, value) -> builder.header(name, value) }
-    val client = HttpClient.newBuilder().connectTimeout(SHADOW_HTTP_TIMEOUT).build()
+    val client = HttpClient.newBuilder().build()
     val response =
         try {
             client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
-        } catch (failure: HttpTimeoutException) {
-            throw ShadowRefusal("The call to the claims API at $url did not connect or answer within $SHADOW_HTTP_TIMEOUT_SECONDS seconds. Check that the API is running and reachable, then rerun lanes-shadow.")
         } catch (failure: IOException) {
             throw ShadowRefusal("lanes-shadow did not reach the claims API at $url. Check that the API is running and reachable, then rerun lanes-shadow.")
         } catch (failure: InterruptedException) {
             Thread.currentThread().interrupt()
             throw ShadowRefusal("The call to the claims API at $url was interrupted. Rerun lanes-shadow.")
         }
-    return ClaimsHttpAnswer(response.statusCode(), response.body())
+    ClaimsHttpAnswer(response.statusCode(), response.body())
 }
 
 class HttpClaimsApiClient(
     private val baseUrl: String,
     private val token: String,
-    private val transport: ClaimsHttpTransport = ClaimsHttpTransport(::jdkGet),
+    private val timeoutSeconds: Long = SHADOW_HTTP_TIMEOUT_SECONDS,
+    private val transport: ClaimsHttpTransport = ClaimsHttpTransport { url, headers -> jdkGet(url, headers, timeoutSeconds) },
 ) : ClaimsApiClient {
     init {
         requireSecureApiBase(baseUrl)

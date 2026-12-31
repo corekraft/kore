@@ -102,7 +102,7 @@ The comparison command reads open bd claims and open claims of the claims API, a
 - `--bd <database>`: the path of the bd database to read. Optional.
 - `--explained <path>`: the file with one explained difference on each line, as `<leaf> <reason>`. Optional.
 
-The command gives each connection and request to the claims API 10 seconds, and each `bd` process 10 seconds. If a `bd` process does not exit in that time, the command destroys it and refuses with the `bd` command name and the way to rerun `lanes-shadow`. It exits 0 when no unexplained difference remains, 1 when an unexplained difference remains, and 2 when it refuses an option, a file or an answer.
+Each `bd` process and each request to the claims API has 10 seconds, from its start to the last byte. If a `bd` process does not end in that time, the command ends it and its child processes and refuses with the `bd` command name and the way to rerun `lanes-shadow`. It exits 0 when no unexplained difference remains, 1 when an unexplained difference remains, and 2 when it refuses an option, a file or an answer.
 
 ## Layout
 
