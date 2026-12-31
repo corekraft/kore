@@ -141,7 +141,7 @@ test("with the listener flag on, the certificate covers 127.0.0.1, so the readin
   assert.match(template, /ipAddresses:\s*\n\s+- 127\.0\.0\.1\n/);
 });
 
-test("the listener flag is not applicable to nonprod and prod until their overlays carry a TLS layer", async () => {
+test("the listener flag lists nonprod and prod as not applicable, and is not applied there", async () => {
   const repository = await loadRepository("vps");
   const entry = repository.flags.flags.find((e) => e.name === flag);
   assert.ok(entry, `${flag} is declared in infra/catalog/flags.yaml`);
