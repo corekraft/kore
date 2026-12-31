@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { checkProcessKillTarget, processKill } from "./guard-process-kill.js";
+import {
+  checkProcessKill,
+  checkProcessKillTarget,
+  processKillWarning,
+} from "./guard-process-kill.js";
 import { madeUp, rule, WAY } from "./guard-process-kill-support.js";
 
 const refused = (text: string) => `[guard:process-kill-target] ${text} ${WAY}`;
@@ -128,15 +132,15 @@ describe("a stop of a unit from a variable that the command does not set", () =>
   it.each(["systemctl --user stop $unit", "systemctl stop $unit"])(
     "is allowed and warns: %s",
     (command) => {
-      const found = processKill(command, madeUp);
-      expect(found.refusal).toBeNull();
-      expect(found.warning?.action).toBe("warn");
-      expect(found.warning?.rule).toBe("process-kill-target");
+      expect(checkProcessKill(command)).toBeNull();
+      const warning = processKillWarning(command);
+      expect(warning?.action).toBe("warn");
+      expect(warning?.rule).toBe("process-kill-target");
     },
   );
 
   it("warns in one line that names the unit, and says the command runs", () => {
-    expect(processKill("systemctl --user stop $unit", madeUp).warning).toEqual({
+    expect(processKillWarning("systemctl --user stop $unit")).toEqual({
       action: "warn",
       rule: "process-kill-target",
       message:
@@ -148,6 +152,6 @@ describe("a stop of a unit from a variable that the command does not set", () =>
     "unit=writer-9864.service; systemctl --user stop $unit",
     "u=user@1000.service; systemctl stop $u",
   ])("does not warn when the command sets the unit: %s", (command) => {
-    expect(processKill(command, madeUp).warning).toBeNull();
+    expect(processKillWarning(command)).toBeNull();
   });
 });

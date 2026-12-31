@@ -129,20 +129,6 @@ export function processKillWarning(command: string): Finding {
     : null;
 }
 
-export function processKill(
-  command: string,
-  table: ProcessTable = PROCFS,
-): { refusal: Finding; target: Finding; warning: Finding } {
-  const found = runs(command);
-  return {
-    refusal: mainRefusal(found),
-    target: targetRefusal(found, command, table),
-    warning: found.some(isSignal)
-      ? unresolvedWarning(found, boundValues(found))
-      : null,
-  };
-}
-
 export function checkProcessKill(command: string): Finding {
   return mainRefusal(runs(command));
 }

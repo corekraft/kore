@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { evaluateBash } from "./guard-bash.js";
-import { checkProcessKillTarget, processKill } from "./guard-process-kill.js";
+import {
+  checkProcessKill,
+  checkProcessKillTarget,
+  processKillWarning,
+} from "./guard-process-kill.js";
 import { madeUp, rule, WAY } from "./guard-process-kill-support.js";
 import { procfsTable, type ProcessTable } from "./guard-process-table.js";
 import type { GuardContext } from "./guard-verdict.js";
@@ -113,9 +117,8 @@ describe("the refusal of a stop that names what, why and the way out", () => {
 
 describe("a pid that the guard cannot resolve from a variable", () => {
   it("warns in one line and lets the command run", () => {
-    const found = processKill("kill $PID", madeUp);
-    expect(found.refusal).toBeNull();
-    expect(found.warning).toEqual({
+    expect(checkProcessKill("kill $PID")).toBeNull();
+    expect(processKillWarning("kill $PID")).toEqual({
       action: "warn",
       rule: "process-kill-target",
       message:
@@ -126,7 +129,7 @@ describe("a pid that the guard cannot resolve from a variable", () => {
   it.each(["kill $(cat run.txt)", "pid=$(cat run.txt); kill $pid"])(
     "warns: %s",
     (command) => {
-      expect(processKill(command, madeUp).warning?.action).toBe("warn");
+      expect(processKillWarning(command)?.action).toBe("warn");
     },
   );
 
@@ -137,7 +140,7 @@ describe("a pid that the guard cannot resolve from a variable", () => {
     "pid=4242; kill $pid",
     "kill -s 0 $PID",
   ])("does not warn: %s", (command) => {
-    expect(processKill(command, madeUp).warning).toBeNull();
+    expect(processKillWarning(command)).toBeNull();
   });
 });
 
@@ -145,7 +148,11 @@ describe("a kill of an own child", () => {
   it.each(["sleep 30 & pid=$!; kill $pid", "sleep 30 & kill $!"])(
     "is allowed with no warning: %s",
     (command) => {
-      expect(processKill(command, madeUp)).toEqual({
+      expect({
+        refusal: checkProcessKill(command),
+        target: checkProcessKillTarget(command, madeUp),
+        warning: processKillWarning(command),
+      }).toEqual({
         refusal: null,
         target: null,
         warning: null,
