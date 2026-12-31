@@ -9,6 +9,7 @@ import {
   firstValueMissing,
 } from "./secrets-first-value-gate.js";
 import {
+  judgeDrillRecord,
   recordedFirstValueFacts,
   type CurrentKeyIdPort,
   type DrillRecord,
@@ -72,8 +73,15 @@ const refusedFacts = [
 ];
 
 async function expectMissing(records: DrillRecord[]): Promise<void> {
-  expect(await firstValueMissing(gateWith(records), environment)).toEqual(refusedFacts);
+  expect(await firstValueMissing(gateWith(records), environment)).toEqual(
+    refusedFacts,
+  );
 }
+
+test("judges a good drill record as true and a record missing its drillName as false", () => {
+  expect(judgeDrillRecord(recordOf(), now)).toBe(true);
+  expect(judgeDrillRecord(recordOf({ drillName: "" }), now)).toBe(false);
+});
 
 test("refuses the first value of an environment when no drill record holds any fact", async () => {
   const port = gateWith([]);
@@ -244,8 +252,10 @@ function apiDeps(
   const records = firstValue;
   return {
     deps: {
-      verifier: { verify: async (candidate: string) =>
-        candidate === token ? caller : undefined },
+      verifier: {
+        verify: async (candidate: string) =>
+          candidate === token ? caller : undefined,
+      },
       store: {
         write,
         list: vi.fn(async () => []),

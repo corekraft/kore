@@ -7,7 +7,6 @@ import {
 
 export interface DrillRecord {
   fact: FirstValueFact;
-  // The environment name, in the form of the platform config: nonprod, local.
   environment: string;
   drillName: string;
   date: string;
@@ -70,6 +69,19 @@ function didPass(record: DrillRecord): boolean {
   return record.passed === true;
 }
 
+export function judgeDrillRecord(record: DrillRecord, now: Date): boolean {
+  return (
+    isText(record.environment) &&
+    isText(record.drillName) &&
+    isText(record.snapshotId) &&
+    isText(record.sealKeyId) &&
+    snapshotIdShape.test(record.snapshotId) &&
+    didPass(record) &&
+    isFresh(record.date, now) &&
+    snapshotNotAfterRecord(record.snapshotId, record.date)
+  );
+}
+
 function holdsFact(
   record: DrillRecord,
   fact: FirstValueFact,
@@ -79,18 +91,9 @@ function holdsFact(
 ): boolean {
   return (
     record.fact === fact &&
-    isText(record.environment) &&
     record.environment === environment &&
-    isText(record.drillName) &&
-    currentKeyId !== undefined &&
-    currentKeyId !== "" &&
-    isText(record.sealKeyId) &&
-    record.sealKeyId === currentKeyId &&
-    isText(record.snapshotId) &&
-    snapshotIdShape.test(record.snapshotId) &&
-    didPass(record) &&
-    isFresh(record.date, now) &&
-    snapshotNotAfterRecord(record.snapshotId, record.date)
+    currentKeyId === record.sealKeyId &&
+    judgeDrillRecord(record, now)
   );
 }
 
