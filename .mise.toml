@@ -1072,3 +1072,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/nonp
 [tasks.test-integration-platform-readiness-image-policy]
 description = "Run the platform spec of the image policy component: it waits on each ClusterImagePolicy by its fully qualified kind, and the enforce rule of the service image in the platform mirror waits with the flag agent-runtime-service. Renders with no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/platform.readiness-image-policy.spec.ts"
+
+[tasks.test-integration-lanes-local-record]
+description = "Run the config specs of the Lanes local record: the local environment carries the lanes Service record from its local records folder, the record names one database claim lanes-db on Postgres 18 with a retained backup, kore-nonprod and kore-prod carry no lanes record, and loading the repository carries exactly the Service names the registration files and the local records folder declare. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/lanes-local-record.spec.ts integration/config/service-registrations.spec.ts"

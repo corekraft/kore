@@ -16,7 +16,7 @@ async function recordNamesFor(environment: string): Promise<string[]> {
   );
 }
 
-test("kore-local renders the lanes Service record, from its local records folder", async () => {
+test("the local environment carries the lanes Service record, from its local records folder", async () => {
   const names = await recordNamesFor("local");
   expect(names).toContain("lanes");
 });
@@ -43,7 +43,7 @@ test("the lanes record names one database claim, lanes-db, on Postgres 18 with a
   });
 });
 
-test("kore-nonprod and kore-prod render no lanes record, so the local record never reaches them", async () => {
+test("kore-nonprod and kore-prod carry no lanes record, so the local record never reaches them", async () => {
   expect(await recordNamesFor("nonprod")).not.toContain("lanes");
   expect(await recordNamesFor("prod")).not.toContain("lanes");
 });

@@ -40,7 +40,7 @@ beforeAll(async () => {
   applications = await readApplications(real.root);
 });
 
-test("the real records of infra/services are read by their metadata names", async () => {
+test("the real records of infra/services and the local records folder are read by their metadata names", async () => {
   expect(records.map(({ name }) => name)).toEqual([
     "delivery-probe",
     "golden-path-example",
@@ -49,7 +49,7 @@ test("the real records of infra/services are read by their metadata names", asyn
   ]);
 });
 
-test("the real local environment declares the reference and undercurrent namespaces, and names the apps with none", async () => {
+test("the real local environment declares the reference, undercurrent and lanes namespaces, and names the apps with none", async () => {
   const result = declaredApplicationNamespaces(
     real,
     applications,
