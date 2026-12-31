@@ -291,10 +291,11 @@ are open requests, not decisions, so neither is a capability here:
 
 - Threading whether delivery is installed through `reconcileConfiguration`,
   `reconcileComponent` and `recoverUndeployedRelease` ([Refuse the Argo CD rollback only once kore-config-delivery is installed](https://github.com/corekraft/kore/issues/2122)).
-- Applying the sizing values in the catalog's order (cited to [Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)). An open
+- Applying the sizing values in the order of the catalog (cited to [Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)). An open
   request.
 
-Filed by this domain: none. The open questions below are for #2573 to settle
+Filed by this domain: none. The open questions below are for
+[Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573) to settle
 before any request is filed.
 
 ## Decisions
