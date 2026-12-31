@@ -31,7 +31,7 @@ class PostgresEventStore(
             )
         }
         val stored = insert(event)
-        jdbc.update(DROP_OLDEST_SQL, keptLimit)
+        jdbc.update(DROP_OLDEST_SQL, stored.id - keptLimit)
         listeners.toList().forEach { notifyOne(it, stored) }
         return stored
     }
@@ -103,7 +103,7 @@ class PostgresEventStore(
         private const val AFTER_SQL =
             "SELECT row_id, kind, product, recorded_at, CAST(detail AS text) AS detail FROM stream_events WHERE product = ? AND row_id > ? ORDER BY row_id"
         private const val DROP_OLDEST_SQL =
-            "DELETE FROM stream_events WHERE row_id IN (SELECT row_id FROM stream_events ORDER BY row_id DESC OFFSET ?)"
+            "DELETE FROM stream_events WHERE row_id <= ?"
     }
 }
 
