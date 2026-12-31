@@ -224,6 +224,80 @@ class CommandTranscriptTest {
     }
 
     @Test
+    fun `writes the open-form line for each open form, in each stream`() {
+        val store = FakeTranscriptStore()
+        val transcript = CommandTranscript("sandbox-1", store, heldTailBytes = 16, openFormBytes = 8)
+
+        transcript.record("cat env", "password=\"" + MADE_UP_SECRET.repeat(4))
+        transcript.record("cat env", "\" user=bob password=\"" + MADE_UP_SECRET.repeat(4))
+        transcript.record("cat env", "\" end", "token=\"" + MADE_UP_SECRET.repeat(4))
+        transcript.finish()
+
+        val text = store.text()
+        assertEquals(3, text.split(OPEN_FORM_NOTICE).size - 1)
+        assertFalse(text.contains("Zk9w"))
+        assertTrue(text.contains("user=bob"))
+    }
+
+    @Test
+    fun `releases the stderr behind a stdout piece before finish, and holds each stream to the open-form size`() {
+        val store = FakeTranscriptStore()
+        val transcript = CommandTranscript("sandbox-1", store)
+
+        transcript.record("cat out", "x".repeat(100))
+        repeat(40) { index ->
+            transcript.record("cat err", "", "err $index\n" + "E".repeat(10 * 1024))
+            assertTrue(transcript.heldBytes() <= 2 * OPEN_FORM_BYTES + 10 * 1024)
+        }
+
+        assertTrue(store.text().contains("err 0\n"))
+        transcript.finish()
+    }
+
+    @Test
+    fun `releases the stdout behind a stderr piece before finish, and holds each stream to the open-form size`() {
+        val store = FakeTranscriptStore()
+        val transcript = CommandTranscript("sandbox-1", store)
+
+        transcript.record("cat err", "", "x".repeat(100))
+        repeat(40) { index ->
+            transcript.record("cat out", "out $index\n" + "E".repeat(10 * 1024))
+            assertTrue(transcript.heldBytes() <= 2 * OPEN_FORM_BYTES + 10 * 1024)
+        }
+
+        assertTrue(store.text().contains("out 0\n"))
+        transcript.finish()
+    }
+
+    @Test
+    fun `keeps a secret cut over the forced stdout piece masked, when the rest comes on stdout`() {
+        val store = FakeTranscriptStore()
+        val transcript = CommandTranscript("sandbox-1", store)
+
+        transcript.record("cat out", "x".repeat(100) + "password=Zk9w")
+        repeat(7) { transcript.record("cat err", "", "E".repeat(10 * 1024)) }
+        transcript.record("cat out", "Zk9wZk9w tail")
+        transcript.finish()
+
+        assertFalse(store.text().contains("Zk9w"))
+        assertTrue(store.text().contains("tail"))
+    }
+
+    @Test
+    fun `keeps a secret cut over the forced stderr piece masked, when the rest comes on stderr`() {
+        val store = FakeTranscriptStore()
+        val transcript = CommandTranscript("sandbox-1", store)
+
+        transcript.record("cat err", "", "x".repeat(100) + "password=Zk9w")
+        repeat(7) { transcript.record("cat out", "E".repeat(10 * 1024)) }
+        transcript.record("cat err", "", "Zk9wZk9w tail")
+        transcript.finish()
+
+        assertFalse(store.text().contains("Zk9w"))
+        assertTrue(store.text().contains("tail"))
+    }
+
+    @Test
     fun `masks a secret in the error stream on its own, and keeps the order of the lines`() {
         val store = FakeTranscriptStore()
         val transcript = CommandTranscript("sandbox-1", store)

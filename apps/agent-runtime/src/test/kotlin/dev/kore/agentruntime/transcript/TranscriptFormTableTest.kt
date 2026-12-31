@@ -2,12 +2,13 @@ package dev.kore.agentruntime.transcript
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-private data class FormEntry(val start: String, val sample: String)
+internal data class FormEntry(val start: String, val sample: String)
 
-private val formTable: List<FormEntry> = listOf(
+internal val formTable: List<FormEntry> = listOf(
     FormEntry("eyj", "eyJhbGciOiJIUzI1NiJ9.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBB"),
     FormEntry("bearer", "Authorization: Bearer AAAAAAAAAAAAAAAAAAAAAAAA"),
     FormEntry("basic", "Authorization: Basic AAAAAAAAAAAAAAAAAAAAAAAA"),
@@ -57,6 +58,15 @@ class TranscriptFormTableTest {
                 "The sample of start ${entry.start} does not contain its start text.",
             )
         }
+    }
+
+    @Test
+    fun `refuses a form rule that has no start`() {
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            FormRule(Regex("(?i)tokenized"), emptyList())
+        }
+
+        assertTrue(error.message!!.contains("has no start"))
     }
 
     @Test

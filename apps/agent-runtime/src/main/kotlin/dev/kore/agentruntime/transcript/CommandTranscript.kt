@@ -116,8 +116,7 @@ private class HeldOutput(private val heldTailBytes: Int, private val openFormByt
     var emitted = 0L
     private var form: OpenForm? = null
     private var undecided = 0
-    private var noticeDue = false
-    private var noticeWritten = false
+    private var noticesDue = 0
 
     val end: Long get() = base + raw.size
 
@@ -155,10 +154,7 @@ private class HeldOutput(private val heldTailBytes: Int, private val openFormByt
         raw = masked.copyOfRange(0, start) + ByteArray(scan.decided) { STAR } + raw.copyOfRange(decided, raw.size)
         undecided = raw.size - decided
         form = candidate
-        if (!noticeWritten) {
-            noticeDue = true
-            noticeWritten = true
-        }
+        noticesDue++
     }
 
     fun settle() {
@@ -167,11 +163,17 @@ private class HeldOutput(private val heldTailBytes: Int, private val openFormByt
         undecided = 0
     }
 
-    fun takeNotice(): Boolean {
-        val due = noticeDue
-        noticeDue = false
+    fun takeNotices(): Int {
+        val due = noticesDue
+        noticesDue = 0
         return due
     }
+
+    fun unreleased(): Long = end - emitted
+
+    fun holdsPastOpenForm(point: Long): Boolean = end - emitted > openFormBytes && end - point <= openFormBytes
+
+    fun trim() = dropBefore(minOf(emitted - heldTailBytes - openFormBytes, end - undecided))
 
     fun releasePoint(): Long {
         if (form != null) return end - undecided
@@ -283,6 +285,9 @@ class CommandTranscript(
         pending += HeldPiece(output, output.end)
     }
 
+    @Synchronized
+    internal fun heldBytes(): Int = (stdout.unreleased() + stderr.unreleased()).toInt()
+
     private fun release(forceAll: Boolean) {
         val outputs = listOf(stdout, stderr)
         outputs.forEach { it.openIfLong() }
@@ -297,20 +302,43 @@ class CommandTranscript(
                 }
                 is HeldPiece -> {
                     val output = piece.output
-                    val upTo = minOf(piece.end, points.getValue(output))
-                    if (upTo > output.emitted) {
-                        if (output.takeNotice()) write(OPEN_NOTICE_BYTES, 0, OPEN_NOTICE_BYTES.size)
-                        val bytes = masked.getOrPut(output) { output.masked() }
-                        write(bytes, (output.emitted - output.base).toInt(), (upTo - output.base).toInt())
-                        output.emitted = upTo
+                    if (piece.end > output.emitted) {
+                        val upTo = minOf(piece.end, points.getValue(output))
+                        if (upTo > output.emitted) {
+                            val bytes = masked.getOrPut(output) { output.masked() }
+                            writeNotices(output)
+                            write(bytes, (output.emitted - output.base).toInt(), (upTo - output.base).toInt())
+                            output.emitted = upTo
+                        }
+                        if (upTo < piece.end) {
+                            if (!blocksOtherStream(output, points)) break
+                            writeStars(output, piece.end)
+                        }
                     }
-                    if (upTo < piece.end) break
                     pending.removeFirst()
                 }
             }
         }
         if (cut) pending.clear()
-        outputs.forEach { it.dropBefore(it.emitted) }
+        outputs.forEach { it.trim() }
+    }
+
+    private fun blocksOtherStream(output: HeldOutput, points: Map<HeldOutput, Long>): Boolean {
+        val other = if (output === stdout) stderr else stdout
+        return other.holdsPastOpenForm(points.getValue(other))
+    }
+
+    private fun writeStars(output: HeldOutput, to: Long) {
+        val from = output.emitted
+        if (to <= from) return
+        writeNotices(output)
+        val stars = ByteArray((to - from).toInt()) { STAR }
+        write(stars, 0, stars.size)
+        output.emitted = to
+    }
+
+    private fun writeNotices(output: HeldOutput) {
+        repeat(output.takeNotices()) { write(OPEN_NOTICE_BYTES, 0, OPEN_NOTICE_BYTES.size) }
     }
 
     private fun write(bytes: ByteArray, from: Int, to: Int) {

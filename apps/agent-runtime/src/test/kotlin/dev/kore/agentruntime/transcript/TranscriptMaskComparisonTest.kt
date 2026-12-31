@@ -18,13 +18,17 @@ private class CapturedStore : TranscriptStore {
     }
 }
 
-private val samples: List<String> = listOf(
+private val handMadeSamples: List<String> = listOf(
     "{\"config\": \"{\\\"password\\\": \\\"Zk9wZk9wZk9wZk9w\\\"}\"}",
     "password='Zk9wZk9wZk9wZk9w''Zk9wZk9w' user=bob",
     "password=\"Zk9wZk9wZk9w\" user=bob",
     "-----BEGIN RSA PRIVATE KEY-----\nZk9wZk9wZk9wZk9w\n-----END RSA PRIVATE KEY-----\n",
     "token=Zk9wZk9wZk9wZk9wZk9w end",
 )
+
+private val samples: List<String> = handMadeSamples + formTable.map { entry ->
+    "step one: " + entry.sample + " step two done"
+}
 
 private fun outputBytes(parts: List<String>, heldTailBytes: Int, openFormBytes: Int): ByteArray {
     val store = CapturedStore()
