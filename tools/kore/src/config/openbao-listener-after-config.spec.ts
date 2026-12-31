@@ -19,9 +19,7 @@ test("with the listener flag off the catalog keeps every component as it is", ()
   const catalog = fakeCatalog([openbao, other]);
   const environment = fakeEnvironment({ features: {} });
 
-  expect(
-    withOpenbaoListenerAfterConfig(catalog, environment),
-  ).toBe(catalog);
+  expect(withOpenbaoListenerAfterConfig(catalog, environment)).toBe(catalog);
 });
 
 test("with the listener flag on openbao depends on the listener certificate", () => {
