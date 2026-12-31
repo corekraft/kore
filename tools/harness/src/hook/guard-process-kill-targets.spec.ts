@@ -1,7 +1,16 @@
-import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { evaluateBash } from "./guard-bash.js";
 import { checkProcessKillTarget, processKill } from "./guard-process-kill.js";
 import { madeUp, rule, WAY } from "./guard-process-kill-support.js";
 import { procfsTable, type ProcessTable } from "./guard-process-table.js";
+import type { GuardContext } from "./guard-verdict.js";
+
+vi.mock("node:fs", () => ({ readFileSync: vi.fn() }));
+
+afterEach(() => {
+  vi.mocked(readFileSync).mockReset();
+});
 
 const refused = (text: string) => `[guard:process-kill-target] ${text} ${WAY}`;
 
@@ -47,6 +56,8 @@ describe("a kill whose target a parent read gives", () => {
     "ppid=$(awk '/PPid/ {print $2}' /proc/601783/status); kill $ppid",
     "p=$(pgrep -P 601783); kill $p",
     "pgrep -P 601783 | xargs kill",
+    "kill $(ps -oppid= -p 5)",
+    "pgrep -P1127 | xargs kill",
   ])("is refused: %s", (command) => {
     expect(rule(command)).toBe("process-kill-target");
   });
@@ -176,14 +187,74 @@ describe("a process table that cannot read /proc", () => {
     expect(checkProcessKillTarget("kill 4242", unreadable)).toBeNull();
   });
 
-  it("throws the reason of a read error that is not a missing entry, so the guard fails closed", () => {
+  it("gives the finding with the path, the code and the way on a read error that is not a missing entry", () => {
     const denied = procfsTable(() => {
       throw Object.assign(new Error("EACCES: permission denied"), {
         code: "EACCES",
       });
     });
-    expect(() => checkProcessKillTarget("kill 4242", denied)).toThrow(
-      "EACCES: permission denied",
+    expect(checkProcessKillTarget("kill 4242", denied)?.message).toBe(
+      refused(
+        "The guard cannot read `/proc/4242/comm` (EACCES), so it fails closed on this pid.",
+      ),
     );
   });
+});
+
+describe("a read error of /proc through evaluateBash", () => {
+  const readError =
+    "The guard cannot read `/proc/4242/comm` (EACCES), so it fails closed on this pid.";
+
+  const context = (mode: "audit" | "enforce"): GuardContext => ({
+    root: "/repo",
+    cwd: "/repo",
+    home: "/home/test",
+    verifiedBash: true,
+    readFile: () => Promise.reject(new Error("no file in this unit")),
+    globMatches: () => Promise.resolve(false),
+    modeOf: (name) => (name === "process-kill-target" ? mode : "enforce"),
+    denyRules: [],
+  });
+
+  const denyProc = () => {
+    vi.mocked(readFileSync).mockImplementation(() => {
+      throw Object.assign(new Error("EACCES: permission denied"), {
+        code: "EACCES",
+      });
+    });
+  };
+
+  it("warns in audit and lets the call run", async () => {
+    denyProc();
+    expect(await evaluateBash("kill 4242", context("audit"))).toEqual({
+      action: "warn",
+      rule: "process-kill-target",
+      message: `[guard:process-kill-target] ${readError} ${WAY}`,
+      rules: ["process-kill-target"],
+    });
+  });
+
+  it("refuses the call in enforce", async () => {
+    denyProc();
+    expect(await evaluateBash("kill 4242", context("enforce"))).toEqual({
+      action: "block",
+      rule: "process-kill-target",
+      message: `[guard:process-kill-target] ${readError} ${WAY}`,
+    });
+  });
+
+  it.each(["audit", "enforce"] as const)(
+    "still refuses a pkill in the same command in %s",
+    async (mode) => {
+      denyProc();
+      expect(await evaluateBash("kill 4242; pkill x", context(mode))).toEqual({
+        action: "block",
+        rule: "process-kill",
+        message:
+          "[guard:process-kill] `pkill` stops each process that matches, also the sessions of other lanes. " +
+          "Instead, stop your own background command by its task id, or run `kill <pid>` with the pid that you started (`pid=$!`). " +
+          "If you do not know the pid, ask your lead.",
+      });
+    },
+  );
 });

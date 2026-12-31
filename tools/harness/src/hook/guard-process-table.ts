@@ -14,16 +14,31 @@ const missing = (error: unknown): boolean => {
   return code === "ENOENT" || code === "ESRCH";
 };
 
-const readProc: ReadProc = (path) => {
+type ProcReadError = Error & { path?: string };
+
+const withPath = (error: unknown, path: string): ProcReadError => {
+  if (error instanceof Error) {
+    const found = error as ProcReadError;
+    if (found.path === undefined) {
+      found.path = path;
+    }
+    return found;
+  }
+  return Object.assign(new Error(String(error)), { path });
+};
+
+const readAt = (read: ReadProc, path: string): string | undefined => {
   try {
-    return readFileSync(path, "utf8");
+    return read(path);
   } catch (error) {
     if (missing(error)) {
       return undefined;
     }
-    throw error;
+    throw withPath(error, path);
   }
 };
+
+const readProc: ReadProc = (path) => readFileSync(path, "utf8");
 
 function parentOf(status: string | undefined): number | undefined {
   const line = status?.split("\n").find((text) => text.startsWith("PPid:"));
@@ -37,13 +52,13 @@ export function procfsTable(
   sessionParent: number = process.ppid,
 ): ProcessTable {
   return {
-    nameOf: (pid) => read(`/proc/${pid}/comm`)?.trim() || undefined,
+    nameOf: (pid) => readAt(read, `/proc/${pid}/comm`)?.trim() || undefined,
     ancestorsOfSession() {
       const found: number[] = [];
       let pid = sessionParent;
       while (pid > 0 && found.length < MAX_DEPTH && !found.includes(pid)) {
         found.push(pid);
-        pid = parentOf(read(`/proc/${pid}/status`)) ?? 0;
+        pid = parentOf(readAt(read, `/proc/${pid}/status`)) ?? 0;
       }
       return found;
     },

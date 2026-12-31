@@ -129,10 +129,36 @@ export function killFinding(
   return null;
 }
 
-const operands = (args: string[]): string[] =>
-  args.filter((arg) => !arg.startsWith("-"));
+const VALUED_OPTIONS = new Set([
+  "-s",
+  "--signal",
+  "-M",
+  "--machine",
+  "-H",
+  "--host",
+]);
 
-const stopsUnit = (verb: string): boolean => verb === "stop" || verb === "kill";
+const operands = (args: string[]): string[] => {
+  const words: string[] = [];
+  for (let at = 0; at < args.length; at++) {
+    const arg = args[at] as string;
+    if (arg === "--") {
+      words.push(...args.slice(at + 1));
+      break;
+    }
+    if (arg.startsWith("-")) {
+      if (VALUED_OPTIONS.has(arg)) {
+        at++;
+      }
+      continue;
+    }
+    words.push(arg);
+  }
+  return words;
+};
+
+const stopsUnit = (verb: string): boolean =>
+  ["stop", "kill", "restart", "try-restart", "isolate"].includes(verb);
 
 function namesOf(word: string, values: Values): string[] {
   const name = match.VARIABLE.exec(word)?.[1];

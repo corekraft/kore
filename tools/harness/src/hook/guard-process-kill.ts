@@ -85,6 +85,17 @@ function mainRefusal(found: Run[]): Finding {
   return unnamedFinding(found);
 }
 
+const readFailure = (error: unknown): Finding => {
+  const path = (error as { path?: unknown } | null)?.path;
+  const code = (error as { code?: unknown } | null)?.code;
+  const named = typeof path === "string" ? path : "/proc";
+  const reason = typeof code === "string" ? code : "unknown";
+  return block(
+    "process-kill-target",
+    `The guard cannot read \`${named}\` (${reason}), so it fails closed on this pid. ${match.WAY}`,
+  );
+};
+
 function targetRefusal(
   found: Run[],
   command: string,
@@ -94,9 +105,14 @@ function targetRefusal(
     return null;
   }
   const values: Values = boundValues(found);
-  return (
-    killFinding(found, command, values, table) ?? serviceFinding(found, values)
-  );
+  try {
+    return (
+      killFinding(found, command, values, table) ??
+      serviceFinding(found, values)
+    );
+  } catch (error) {
+    return readFailure(error);
+  }
 }
 
 export function processKill(
