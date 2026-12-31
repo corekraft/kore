@@ -45,7 +45,7 @@ class AgentSandboxWorkReportTest {
 
         override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
-        override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
+        override fun resultBytes(sandbox: String, admit: (Int) -> Unit): ByteArray = throw WorkNotStarted()
 
         override fun state(sandbox: String, ticket: Int): WorkStatus = throw WorkNotStarted()
     }
@@ -73,7 +73,7 @@ class AgentSandboxWorkReportTest {
 
         override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw WorkNotStarted()
 
-        override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
+        override fun resultBytes(sandbox: String, admit: (Int) -> Unit): ByteArray = throw WorkNotStarted()
 
         override fun state(sandbox: String, ticket: Int): WorkStatus = throw WorkNotStarted()
     }
