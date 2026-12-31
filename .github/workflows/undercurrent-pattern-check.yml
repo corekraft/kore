@@ -25,7 +25,6 @@ jobs:
       contents: read
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      BASE_SHA: ${{ github.event.pull_request.base.sha }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       PR_TITLE: ${{ github.event.pull_request.title }}
       PR_BODY: ${{ github.event.pull_request.body }}
@@ -36,10 +35,15 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Fetch the present main
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          echo "MAIN_SHA=$(git rev-parse origin/main)" >> "$GITHUB_ENV"
       - name: Check out main as the judge, so the pull request cannot change the check
         run: |
           set -euo pipefail
-          git worktree add --detach "$RUNNER_TEMP/judge" "$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/judge" "$MAIN_SHA"
       - name: Install the tools of main
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
@@ -56,7 +60,7 @@ jobs:
       - name: Find the merge base of the pull request
         run: |
           set -euo pipefail
-          echo "BASE=$(git merge-base "$BASE_SHA" "$HEAD_SHA")" >> "$GITHUB_ENV"
+          echo "BASE=$(git merge-base "$MAIN_SHA" "$HEAD_SHA")" >> "$GITHUB_ENV"
       - name: Build the squash messages that the merge can write
         working-directory: ${{ runner.temp }}/judge
         env:
