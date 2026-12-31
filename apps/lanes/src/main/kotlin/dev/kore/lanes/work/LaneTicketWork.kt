@@ -16,17 +16,26 @@ class LaneTicketWork(
 ) {
     fun give(sandbox: String, consentNumber: String, requestId: String, ticket: LaneTicket): WorkAnswer {
         if (!isOn(FLAG, flags)) return flagOff("give the ticket")
+        if (!UUID_FORM.matches(sandbox)) return sandboxNotUuid("give the ticket")
         val caller = callerSource.caller() ?: return callerAbsent("give the ticket")
         val check = consent.checkAllowed(consentNumber, caller.callerId, requestId, ticket.number, clock())
         consentRefusal(check, consentNumber)?.let { return it }
         return port.give(caller, sandbox, requestId, ticket.number, ticket.sha256())
     }
 
-    fun take(sandbox: String): WorkAnswer {
+    fun take(sandbox: String, ticket: Int): WorkAnswer {
         if (!isOn(FLAG, flags)) return flagOff("take the result")
+        if (!UUID_FORM.matches(sandbox)) return sandboxNotUuid("take the result")
         val caller = callerSource.caller() ?: return callerAbsent("take the result")
-        return port.result(caller, sandbox)
+        return port.result(caller, sandbox, ticket)
     }
+
+    private fun sandboxNotUuid(action: String) =
+        WorkAnswer.Refused(
+            code = "work-sandbox-id-not-uuid",
+            message = "The sandbox id is not in UUID form, so Lanes cannot $action.",
+            next = "Send the sandbox id as its UUID, five groups of hexadecimal digits joined by dashes, such as 0b5b2d8e-7a7f-4c2e-9d55-0f3a1c2b4e6d.",
+        )
 
     private fun consentRefusal(check: ConsentCheckResult, consentNumber: String): WorkAnswer.Refused? {
         val code =
@@ -66,5 +75,6 @@ class LaneTicketWork(
 
     private companion object {
         const val FLAG = "lanes-work"
+        val UUID_FORM = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
     }
 }

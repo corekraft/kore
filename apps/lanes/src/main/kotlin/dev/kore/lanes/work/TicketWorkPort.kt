@@ -19,5 +19,5 @@ sealed interface WorkAnswer {
 interface TicketWorkPort {
     fun give(caller: AgentRuntimeCaller, sandbox: String, requestId: String, ticket: Int, sha256: String): WorkAnswer
 
-    fun result(caller: AgentRuntimeCaller, sandbox: String): WorkAnswer
+    fun result(caller: AgentRuntimeCaller, sandbox: String, ticket: Int): WorkAnswer
 }

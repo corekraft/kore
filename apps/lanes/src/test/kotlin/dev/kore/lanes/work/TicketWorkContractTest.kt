@@ -15,7 +15,7 @@ class TicketWorkContractTest {
     private val paths = document.path("paths")
     private val giveOperation = paths.path("/api/v1/agent-sandboxes/{id}/work").path("post")
     private val giveSchema = giveOperation.path("requestBody").path("content").path("application/json").path("schema")
-    private val client = AgentRuntimeWorkRestClient("http://agent-runtime.test", mock(HttpClient::class.java), Duration.ofSeconds(10))
+    private val client = AgentRuntimeWorkRestClient("https://agent-runtime.test",mock(HttpClient::class.java), Duration.ofSeconds(10))
     private val caller = AgentRuntimeCaller("runtime-token", "lanes-client", "made-up-suborg")
     private val sha = "b".repeat(64)
 

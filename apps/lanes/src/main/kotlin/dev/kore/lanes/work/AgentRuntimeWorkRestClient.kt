@@ -17,10 +17,12 @@ class AgentRuntimeWorkRestClient(
     private val requestTimeout: Duration,
 ) : TicketWorkPort {
     override fun give(caller: AgentRuntimeCaller, sandbox: String, requestId: String, ticket: Int, sha256: String): WorkAnswer =
-        send(giveRequest(caller, sandbox, requestId, ticket, sha256), ::shown)
+        AgentRuntimeBaseUrl.refusalOf(baseUrl)
+            ?: send(giveRequest(caller, sandbox, requestId, ticket, sha256), GIVE_RETRY) { shown(it, ticket) }
 
-    override fun result(caller: AgentRuntimeCaller, sandbox: String): WorkAnswer =
-        send(resultRequest(caller, sandbox), ::taken)
+    override fun result(caller: AgentRuntimeCaller, sandbox: String, ticket: Int): WorkAnswer =
+        AgentRuntimeBaseUrl.refusalOf(baseUrl)
+            ?: send(resultRequest(caller, sandbox), RESULT_RETRY) { taken(it, ticket) }
 
     internal fun giveRequest(caller: AgentRuntimeCaller, sandbox: String, requestId: String, ticket: Int, sha256: String): HttpRequest =
         base(caller, "/api/v1/agent-sandboxes/$sandbox/work")
@@ -41,29 +43,36 @@ class AgentRuntimeWorkRestClient(
             .header("Accept", "application/json")
             .timeout(requestTimeout)
 
-    private fun send(request: HttpRequest, answer: (String) -> WorkAnswer): WorkAnswer =
+    private fun send(request: HttpRequest, retry: String, answer: (String) -> WorkAnswer): WorkAnswer =
         try {
             val response = client.send(request, HttpResponse.BodyHandlers.ofString())
-            if (response.statusCode() in 200..299) answer(response.body()) else refused(response.statusCode(), response.body())
+            if (response.statusCode() in 200..299) answer(response.body()) else refused(response.statusCode(), response.body(), retry)
         } catch (failure: IOException) {
             WorkAnswer.Refused(
                 code = "ticket-work-unavailable",
                 message = "Lanes did not reach agent-runtime at $baseUrl.",
-                next = "Check the base URL and the service, then send the call again.",
+                next = "Check the base URL and the service. $retry",
             )
         } catch (failure: InterruptedException) {
             Thread.currentThread().interrupt()
             WorkAnswer.Refused(
                 code = "ticket-work-unavailable",
                 message = "The call to agent-runtime at $baseUrl was interrupted.",
-                next = "Send the call again.",
+                next = retry,
             )
         }
 
-    private fun shown(body: String): WorkAnswer {
+    private fun shown(body: String, asked: Int): WorkAnswer {
         val node = objectOf(body)
         if (node == null || !node.path("ticket").isNumber) {
             return WorkAnswer.Refused("work-give-bad-answer", "agent-runtime answered a give with no ticket.", "Check the agent-runtime version, then send the give again.")
+        }
+        if (node.path("ticket").asInt() != asked) {
+            return WorkAnswer.Refused(
+                code = "work-give-wrong-ticket",
+                message = "agent-runtime answered the give of ticket $asked with another ticket, so Lanes shows no answer of it.",
+                next = "Ask the owner what agent-runtime holds for this sandbox before you send another give.",
+            )
         }
         val state = node.path("state").asText("")
         val code = stringOf(node, "code")
@@ -77,24 +86,31 @@ class AgentRuntimeWorkRestClient(
         )
     }
 
-    private fun taken(body: String): WorkAnswer {
+    private fun taken(body: String, asked: Int): WorkAnswer {
         val node = objectOf(body)
         val digest = node?.let { stringOf(it, "digest") }
         if (node == null || digest == null || !node.path("ticket").isNumber) {
             return WorkAnswer.Refused("work-result-bad-answer", "agent-runtime answered a result with no ticket or digest.", "Check the agent-runtime version, then take the result again.")
         }
+        if (node.path("ticket").asInt() != asked) {
+            return WorkAnswer.Refused(
+                code = "work-result-wrong-ticket",
+                message = "agent-runtime answered the result with another ticket than ticket $asked, so Lanes shows no result of it.",
+                next = "Ask the owner what agent-runtime holds for this sandbox before you take the result again.",
+            )
+        }
         return WorkAnswer.Taken(node.path("ticket").asInt(), digest, body)
     }
 
-    private fun refused(status: Int, body: String): WorkAnswer.Refused {
+    private fun refused(status: Int, body: String, retry: String): WorkAnswer.Refused {
         val node = objectOf(body)
         val code = node?.let { stringOf(it, "code") } ?: "agent-runtime-status-$status"
         val message = node?.let { stringOf(it, "message") } ?: "no message"
-        val retry = node?.path("retry")?.asBoolean(false) == true
+        val retryAsked = node?.path("retry")?.asBoolean(false) == true
         return WorkAnswer.Refused(
             code = code,
             message = "agent-runtime answered status $status with code $code: $message",
-            next = if (retry) "Send the call again with the same Idempotency-Key." else "Read the message, fix the cause, then send the call again.",
+            next = if (retryAsked) retry else "Read the message, fix the cause, then send the call again.",
         )
     }
 
@@ -109,6 +125,8 @@ class AgentRuntimeWorkRestClient(
 
     companion object {
         val SHOWN_STATES = setOf("working", "waiting", "checked")
+        private const val GIVE_RETRY = "Send the give again with the same Idempotency-Key. A new key could give a second ticket and count the consent twice."
+        private const val RESULT_RETRY = "Take the result again."
         private val MAPPER: JsonMapper = JsonMapper.builder().build()
     }
 }
