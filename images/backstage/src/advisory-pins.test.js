@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { atLeast, lockCopyFailures } from "./lock-copies.test-support.js";
 
 const PINNED = [
   {
@@ -47,66 +48,14 @@ const lockfile = JSON.parse(
   readFileSync(join(root, "package-lock.json"), "utf8"),
 );
 
-function atLeast(version, floor) {
-  const got = version.split(".").map(Number);
-  const want = floor.split(".").map(Number);
-  for (let i = 0; i < 3; i += 1) {
-    if (got[i] !== want[i]) {
-      return got[i] > want[i];
-    }
-  }
-  return true;
-}
-
-function isCopyOf(path, name) {
-  return (
-    path === `node_modules/${name}` || path.endsWith(`/node_modules/${name}`)
-  );
-}
-
-function lockCopyFailures(packages, name, pin, fixed) {
-  const failures = [];
-  for (const [path, meta] of Object.entries(packages)) {
-    if (!isCopyOf(path, name)) {
-      continue;
-    }
-    const version = meta.version;
-    if (version === undefined) {
-      failures.push(`${path} has no version`);
-      continue;
-    }
-    if (version !== pin) {
-      failures.push(`${path} is ${version}, not the pin ${pin}`);
-    }
-    if (!atLeast(version, fixed)) {
-      failures.push(`${path} is ${version}, below the fixed ${fixed}`);
-    }
-  }
-  return failures;
-}
-
-function jsYamlFailures(packages, rootPin, nestedPin) {
-  const failures = [];
-  for (const [path, meta] of Object.entries(packages)) {
-    if (!isCopyOf(path, "js-yaml")) {
-      continue;
-    }
-    const nested = path === READ_YAML_FILE_JS_YAML;
-    const pin = nested ? nestedPin : rootPin;
-    const fixed = nested ? JS_YAML_NESTED_FIXED : JS_YAML_ROOT_FIXED;
-    const version = meta.version;
-    if (version === undefined) {
-      failures.push(`${path} has no version`);
-      continue;
-    }
-    if (version !== pin) {
-      failures.push(`${path} is ${version}, not the pin ${pin}`);
-    }
-    if (!atLeast(version, fixed)) {
-      failures.push(`${path} is ${version}, below the fixed ${fixed}`);
-    }
-  }
-  return failures;
+function jsYamlOptions(rootPin, nestedPin) {
+  return {
+    pinOf: (path) => (path === READ_YAML_FILE_JS_YAML ? nestedPin : rootPin),
+    fixedOf: (path) =>
+      path === READ_YAML_FILE_JS_YAML
+        ? JS_YAML_NESTED_FIXED
+        : JS_YAML_ROOT_FIXED,
+  };
 }
 
 test(`js-yaml is pinned to an exact version at or past its advisory fix (${JS_YAML_ADVISORY})`, () => {
@@ -136,7 +85,7 @@ test(`the nested read-yaml-file copy of js-yaml is pinned to an exact version at
   );
 });
 
-test(`the lockfile resolves each js-yaml copy to its pin and at or past its own fixed version (${JS_YAML_ADVISORY})`, () => {
+test("js-yaml in the lockfile: every copy is the pin, at or past the fix for its path", () => {
   const rootPin = manifest.overrides?.["js-yaml"];
   const nestedPin = manifest.overrides?.["read-yaml-file"]?.["js-yaml"];
   assert.equal(
@@ -149,16 +98,23 @@ test(`the lockfile resolves each js-yaml copy to its pin and at or past its own 
     nestedPin,
     "package-lock.json must resolve read-yaml-file's js-yaml to its pin",
   );
-  assert.deepEqual(jsYamlFailures(lockfile.packages, rootPin, nestedPin), []);
+  assert.deepEqual(
+    lockCopyFailures(
+      lockfile.packages,
+      "js-yaml",
+      jsYamlOptions(rootPin, nestedPin),
+    ),
+    [],
+  );
 });
 
 test("refuses a nested js-yaml copy at 4.3.2", () => {
   const path = "node_modules/x/node_modules/js-yaml";
   assert.deepEqual(
-    jsYamlFailures(
+    lockCopyFailures(
       { [path]: { version: "4.3.2" } },
-      JS_YAML_ROOT_FIXED,
-      JS_YAML_NESTED_FIXED,
+      "js-yaml",
+      jsYamlOptions(JS_YAML_ROOT_FIXED, JS_YAML_NESTED_FIXED),
     ),
     [
       `${path} is 4.3.2, not the pin ${JS_YAML_ROOT_FIXED}`,
@@ -170,10 +126,10 @@ test("refuses a nested js-yaml copy at 4.3.2", () => {
 test("takes a nested js-yaml copy at 4.3.3", () => {
   const path = "node_modules/x/node_modules/js-yaml";
   assert.deepEqual(
-    jsYamlFailures(
+    lockCopyFailures(
       { [path]: { version: "4.3.3" } },
-      JS_YAML_ROOT_FIXED,
-      JS_YAML_NESTED_FIXED,
+      "js-yaml",
+      jsYamlOptions(JS_YAML_ROOT_FIXED, JS_YAML_NESTED_FIXED),
     ),
     [],
   );
@@ -181,10 +137,10 @@ test("takes a nested js-yaml copy at 4.3.3", () => {
 
 test("refuses the read-yaml-file js-yaml copy at 3.15.2", () => {
   assert.deepEqual(
-    jsYamlFailures(
+    lockCopyFailures(
       { [READ_YAML_FILE_JS_YAML]: { version: "3.15.2" } },
-      JS_YAML_ROOT_FIXED,
-      JS_YAML_NESTED_FIXED,
+      "js-yaml",
+      jsYamlOptions(JS_YAML_ROOT_FIXED, JS_YAML_NESTED_FIXED),
     ),
     [
       `${READ_YAML_FILE_JS_YAML} is 3.15.2, not the pin ${JS_YAML_NESTED_FIXED}`,
@@ -196,10 +152,10 @@ test("refuses the read-yaml-file js-yaml copy at 3.15.2", () => {
 test("refuses a deeper read-yaml-file js-yaml copy at 3.15.3 with the 4.3.3 floor", () => {
   const path = "node_modules/x/node_modules/read-yaml-file/node_modules/js-yaml";
   assert.deepEqual(
-    jsYamlFailures(
+    lockCopyFailures(
       { [path]: { version: "3.15.3" } },
-      JS_YAML_ROOT_FIXED,
-      JS_YAML_NESTED_FIXED,
+      "js-yaml",
+      jsYamlOptions(JS_YAML_ROOT_FIXED, JS_YAML_NESTED_FIXED),
     ),
     [
       `${path} is 3.15.3, not the pin ${JS_YAML_ROOT_FIXED}`,
@@ -211,10 +167,51 @@ test("refuses a deeper read-yaml-file js-yaml copy at 3.15.3 with the 4.3.3 floo
 test("takes a deeper read-yaml-file js-yaml copy at 4.3.3", () => {
   const path = "node_modules/x/node_modules/read-yaml-file/node_modules/js-yaml";
   assert.deepEqual(
-    jsYamlFailures(
+    lockCopyFailures(
       { [path]: { version: "4.3.3" } },
-      JS_YAML_ROOT_FIXED,
-      JS_YAML_NESTED_FIXED,
+      "js-yaml",
+      jsYamlOptions(JS_YAML_ROOT_FIXED, JS_YAML_NESTED_FIXED),
+    ),
+    [],
+  );
+});
+
+test("refuses a js-yaml alias node_modules/zz-alias at 4.3.2", () => {
+  const path = "node_modules/zz-alias";
+  assert.deepEqual(
+    lockCopyFailures(
+      { [path]: { name: "js-yaml", version: "4.3.2" } },
+      "js-yaml",
+      jsYamlOptions(JS_YAML_ROOT_FIXED, JS_YAML_NESTED_FIXED),
+    ),
+    [
+      `${path} is 4.3.2, not the pin ${JS_YAML_ROOT_FIXED}`,
+      `${path} is 4.3.2, below the fixed ${JS_YAML_ROOT_FIXED}`,
+    ],
+  );
+});
+
+test("refuses a nested js-yaml alias at 4.3.2", () => {
+  const path = "node_modules/x/node_modules/zz-alias";
+  assert.deepEqual(
+    lockCopyFailures(
+      { [path]: { name: "js-yaml", version: "4.3.2" } },
+      "js-yaml",
+      jsYamlOptions(JS_YAML_ROOT_FIXED, JS_YAML_NESTED_FIXED),
+    ),
+    [
+      `${path} is 4.3.2, not the pin ${JS_YAML_ROOT_FIXED}`,
+      `${path} is 4.3.2, below the fixed ${JS_YAML_ROOT_FIXED}`,
+    ],
+  );
+});
+
+test("takes node_modules/@s/js-yaml at 4.3.2 because it is another package", () => {
+  assert.deepEqual(
+    lockCopyFailures(
+      { "node_modules/@s/js-yaml": { version: "4.3.2" } },
+      "js-yaml",
+      jsYamlOptions(JS_YAML_ROOT_FIXED, JS_YAML_NESTED_FIXED),
     ),
     [],
   );
@@ -241,7 +238,7 @@ for (const { name, fixed, advisory } of PINNED) {
     );
   });
 
-  test(`the lockfile resolves ${name} to the override pin, and every copy is at or past the fix`, () => {
+  test(`${name} in the lockfile: every copy is the pin, at or past the fix (pin ${pin}, fix ${fixed})`, () => {
     assert.ok(
       lockfile.packages[`node_modules/${name}`],
       `package-lock.json must contain the top-level ${name} copy`,
@@ -251,12 +248,22 @@ for (const { name, fixed, advisory } of PINNED) {
       pin,
       `package-lock.json must resolve ${name} to its pin`,
     );
-    assert.deepEqual(lockCopyFailures(lockfile.packages, name, pin, fixed), []);
+    assert.deepEqual(
+      lockCopyFailures(lockfile.packages, name, {
+        pinOf: () => pin,
+        fixedOf: () => fixed,
+      }),
+      [],
+    );
   });
 
   test(`takes a nested ${name} copy at the pin ${pin}`, () => {
     assert.deepEqual(
-      lockCopyFailures({ [nested]: { version: pin } }, name, pin, fixed),
+      lockCopyFailures(
+        { [nested]: { version: pin } },
+        name,
+        { pinOf: () => pin, fixedOf: () => fixed },
+      ),
       [],
     );
   });
@@ -268,7 +275,11 @@ for (const { name, fixed, advisory } of PINNED) {
         expected.push(`${nested} is ${version}, below the fixed ${fixed}`);
       }
       assert.deepEqual(
-        lockCopyFailures({ [nested]: { version } }, name, pin, fixed),
+        lockCopyFailures(
+          { [nested]: { version } },
+          name,
+          { pinOf: () => pin, fixedOf: () => fixed },
+        ),
         expected,
       );
     });

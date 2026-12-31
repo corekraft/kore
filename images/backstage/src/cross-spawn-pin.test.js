@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { atLeast } from "./lock-copies.test-support.js";
 
 const FIXED = "7.1.1";
 const EXACT = /^\d+\.\d+\.\d+$/;
@@ -13,17 +14,6 @@ const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const lockfile = JSON.parse(
   readFileSync(join(root, "package-lock.json"), "utf8"),
 );
-
-function atLeast(version, floor) {
-  const got = version.split(".").map(Number);
-  const want = floor.split(".").map(Number);
-  for (let i = 0; i < 3; i += 1) {
-    if (got[i] !== want[i]) {
-      return got[i] > want[i];
-    }
-  }
-  return true;
-}
 
 test("cross-spawn is pinned to an exact version at or past the GHSA-w3gc-668g-rf8f fix", () => {
   const pin = manifest.overrides?.["cross-spawn"];
