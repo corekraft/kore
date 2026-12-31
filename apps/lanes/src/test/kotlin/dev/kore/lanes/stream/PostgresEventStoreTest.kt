@@ -46,6 +46,24 @@ class PostgresEventStoreTest {
     }
 
     @Test
+    fun `gives an honest repeat with a long, a nested map and a null in the detail the earlier event`() {
+        val store = PostgresEventStore(ClaimsDatabase.migratedJdbc())
+        val detail = mapOf<String, Any?>("count" to 5L, "nested" to mapOf("inner" to 7L), "gone" to null)
+        val first =
+            store.append(
+                NewEvent(kind = "claim-made", product = "alpha", at = "2026-12-30T10:00:00Z", detail = detail, key = "key-2"),
+            )
+
+        val repeat =
+            store.append(
+                NewEvent(kind = "claim-made", product = "alpha", at = "2026-12-30T10:00:00Z", detail = detail, key = "key-2"),
+            )
+
+        assertThat(repeat.id).isEqualTo(first.id)
+        assertThat(store.after("alpha", 0)).hasSize(1)
+    }
+
+    @Test
     fun `refuses a request key that was used for an event with other content`() {
         val store = PostgresEventStore(ClaimsDatabase.migratedJdbc())
         store.append(event(key = "key-1", slot = "one"))
