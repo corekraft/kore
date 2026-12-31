@@ -47,10 +47,12 @@ private fun grantsSslContext(caFile: Path): SSLContext {
 
 class GrantsWorkerGrants(
     private val baseUrl: URI,
-    private val bearerToken: () -> String? = { null },
+    private val bearerToken: (Deadline) -> String? = { null },
     private val limit: Duration = TIMEOUT,
     private val http: HttpClient = grantsHttpClient(),
     private val caFile: Path? = null,
+    private val tokenRejectedFix: String? = null,
+    private val invalidTokenFix: String? = null,
 ) : WorkerGrants {
     private val mapper = ObjectMapper()
 
@@ -64,25 +66,31 @@ class GrantsWorkerGrants(
         }
         val query = "sandboxId=" + URLEncoder.encode(sandboxId, StandardCharsets.UTF_8)
         val request = HttpRequest.newBuilder(baseUrl.resolve("/api/v1/worker-identities?$query"))
-            .timeout(wait)
             .header("Accept", "application/json")
-        bearerToken()?.let { token ->
+        bearerToken(deadline)?.let { token ->
             try {
                 request.header("Authorization", "Bearer $token")
             } catch (notAHeaderValue: IllegalArgumentException) {
                 throw GrantsFailure(
                     "the token of this provider is not a valid header value",
-                    "Set ${GrantsSettings.TOKEN_FILE} to a file that holds one line of token characters, then retry the fetch.",
+                    invalidTokenFix ?: "Set ${GrantsSettings.TOKEN_FILE} to a file that holds one line of token characters, then retry the fetch.",
                 )
             }
         }
-        val response = send(request.GET().build(), wait)
+        val afterToken = Duration.ofMillis(minOf(limit.toMillis(), deadline.remainingMillis()))
+        if (afterToken.isZero) {
+            throw GrantsFailure(
+                "the fetch reached its time limit before Grants was asked",
+                "Retry the fetch. The whole fetch has a time limit of 3.5 seconds.",
+            )
+        }
+        val response = send(request.timeout(afterToken).GET().build(), afterToken)
         return when (response.statusCode()) {
             200 -> readIdentity(response.body())
             404 -> null
             401, 403 -> throw GrantsFailure(
                 "Grants refused the token of this provider with status ${response.statusCode()}",
-                "Set ${GrantsSettings.TOKEN_FILE} to a file that holds a token Grants accepts, then retry the fetch.",
+                tokenRejectedFix ?: "Set ${GrantsSettings.TOKEN_FILE} to a file that holds a token Grants accepts, then retry the fetch.",
             )
             else -> throw GrantsFailure(
                 "Grants answered status ${response.statusCode()} for a worker identity read",
@@ -114,15 +122,6 @@ class GrantsWorkerGrants(
             Thread.currentThread().interrupt()
             throw GrantsFailure("the read of Grants was interrupted", "Retry the fetch.")
         }
-    }
-
-    private fun isTlsFailure(cause: Throwable?): Boolean {
-        var current = cause
-        while (current != null) {
-            if (current is SSLException) return true
-            current = current.cause
-        }
-        return false
     }
 
     private fun tlsFailure(cause: Throwable): GrantsFailure {
@@ -186,4 +185,13 @@ class GrantsWorkerGrants(
     private companion object {
         val TIMEOUT: Duration = Duration.ofMillis(3500)
     }
+}
+
+internal fun isTlsFailure(cause: Throwable?): Boolean {
+    var current = cause
+    while (current != null) {
+        if (current is SSLException) return true
+        current = current.cause
+    }
+    return false
 }
