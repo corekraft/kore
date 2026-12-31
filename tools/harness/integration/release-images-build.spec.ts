@@ -289,6 +289,9 @@ describe("the release image build script", () => {
 
   it("exits non-zero when a Docker build fails", () => {
     const run = runBuild({ FAIL_DOCKER: "1" });
-    expect(run.status).not.toBe(0);
+    expect(run.status, run.stderr).toBe(1);
+    expect(run.calls).toContain(
+      "docker build --tag kore-release-check/reference:check apps/reference",
+    );
   });
 });
