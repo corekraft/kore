@@ -54,13 +54,12 @@ class LaneSubjectPushJobTest {
         build = build,
     )
 
-    private fun reader(rest: FakeLineRest, fieldsEnabled: Boolean = true) =
+    private fun reader(rest: FakeLineRest, flags: FlagSource = { name -> name == "lanes-line-fields" }) =
         LineFieldsReader(
             rest = rest,
-            flags = { true },
+            flags = flags,
             now = { clock },
             repository = "corekraft/kore",
-            fieldsEnabled = fieldsEnabled,
         )
 
     @Test
@@ -102,7 +101,7 @@ class LaneSubjectPushJobTest {
     @Test
     fun `pushes a subject with no fields when the line fields reader gives none`() {
         val rest = FakeLineRest { FakeLineRest.refused("unexpected-call", "Unexpected GET") }
-        val lineFields = reader(rest, fieldsEnabled = false)
+        val lineFields = reader(rest, flags = flagOff)
         val source = ScriptedRequestSource(done(request("1", link = "https://github.com/corekraft/kore/issues/100")))
 
         jobOf(source, fieldsFor = lineFields::fieldsFor).run()

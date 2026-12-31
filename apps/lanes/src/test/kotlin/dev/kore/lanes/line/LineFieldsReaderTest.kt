@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource
 class LineFieldsReaderTest {
     private val start: Instant = Instant.parse("2026-12-25T10:00:00Z")
     private var clock = start
-    private var flagOn = true
+    private var flagsOn = setOf("lanes-line-fields")
     private val logged = mutableListOf<String>()
 
     private fun request(number: Int, product: String = "lanes") =
@@ -48,13 +48,12 @@ class LineFieldsReaderTest {
     private fun issueJson(number: Int, labels: List<String>, title: String = "Issue $number", extra: String = "") =
         """{"number":$number,"title":"$title","html_url":"https://github.com/corekraft/kore/issues/$number","labels":[${labels.joinToString(",") { """{"name":"$it"}""" }}]$extra}"""
 
-    private fun reader(rest: LineRest, fieldsEnabled: Boolean = true) =
+    private fun reader(rest: LineRest) =
         LineFieldsReader(
             rest = rest,
-            flags = { flagOn },
+            flags = { it in flagsOn },
             now = { clock },
             repository = "corekraft/kore",
-            fieldsEnabled = fieldsEnabled,
             log = { logged += it },
         )
 
@@ -103,9 +102,24 @@ class LineFieldsReaderTest {
     }
 
     @Test
-    fun `with the setting off the sent subject has no new field and the read makes no call`() {
+    fun `with the flag lanes-line-fields on the reader reads GitHub and gives the fields`() {
         val rest = successfulRest()
-        val reader = reader(rest, fieldsEnabled = false)
+
+        val fields = reader(rest).fieldsFor("lanes", listOf(request(100)))
+
+        assertThat(fields.currentWork).containsExactly(SourceItem("Build the line", "https://github.com/corekraft/kore/issues/101"))
+        assertThat(fields.pullRequests).containsExactly(SourceItem("Build the line PR", "https://github.com/corekraft/kore/pull/200"))
+        assertThat(fields.asks).isEmpty()
+        assertThat(fields.blockers).isEmpty()
+        assertThat(fields.fieldsReadAt).isEqualTo(start)
+        assertThat(rest.paths).isNotEmpty()
+    }
+
+    @Test
+    fun `with the flag lanes-line-fields off the sent subject has no new field and the read makes no call`() {
+        flagsOn = setOf("lanes-view")
+        val rest = successfulRest()
+        val reader = reader(rest)
 
         val fields = reader.fieldsFor("lanes", listOf(request(100)))
         val subject = buildSubject("lanes", emptyList(), start, fields) as SubjectBuild.Built
@@ -216,8 +230,8 @@ class LineFieldsReaderTest {
     }
 
     @Test
-    fun `makes no call while the flag lanes-view is off`() {
-        flagOn = false
+    fun `makes no call while the flag lanes-line-fields is off`() {
+        flagsOn = emptySet()
         val rest = successfulRest()
         val reader = reader(rest)
 
@@ -228,13 +242,13 @@ class LineFieldsReaderTest {
     }
 
     @Test
-    fun `with the flag lanes-view off a saved answer is not returned`() {
+    fun `with the flag lanes-line-fields off a saved answer is not returned`() {
         val rest = successfulRest()
         val reader = reader(rest)
         val saved = reader.fieldsFor("lanes", listOf(request(100)))
         assertThat(saved.currentWork).isNotEmpty()
         val callsAfterRead = rest.paths.toList()
-        flagOn = false
+        flagsOn = emptySet()
 
         val fields = reader.fieldsFor("lanes", listOf(request(100)))
 
@@ -253,10 +267,10 @@ class LineFieldsReaderTest {
         failing = true
         clock = start.plus(Duration.ofMinutes(30))
         reader.fieldsFor("lanes", listOf(request(100)))
-        flagOn = false
+        flagsOn = emptySet()
         clock = start.plus(Duration.ofMinutes(40))
         reader.fieldsFor("lanes", listOf(request(100)))
-        flagOn = true
+        flagsOn = setOf("lanes-line-fields")
         clock = start.plus(Duration.ofMinutes(80))
 
         val fields = reader.fieldsFor("lanes", listOf(request(100)))
