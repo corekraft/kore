@@ -2,19 +2,19 @@ package dev.kore.lanes.stream
 
 import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.security.FakeAuthorizer
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.util.concurrent.TimeUnit
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 
+@Timeout(value = ROUTE_TEST_LIMIT_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @Import(FakeAuthorizerSeam::class)
 class EventStreamRouteFlagOffTest {
@@ -37,12 +37,12 @@ class EventStreamRouteFlagOffTest {
 
     @Test
     fun `answers 404 to a stream call while the flag lanes-weights is off, even with a valid token`() {
-        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/events/stream?product=flag-off"))
-            .header("Authorization", "Bearer $readToken")
-            .GET()
-            .build()
-
-        val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+        val response: HttpResponse<String> =
+            withHttpClient { client ->
+                boundedRead(REQUEST_LIMIT_MILLIS) {
+                    client.send(routeRequest(port, readToken, "flag-off"), HttpResponse.BodyHandlers.ofString())
+                }
+            }
 
         assertThat(response.statusCode()).isEqualTo(404)
     }

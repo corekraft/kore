@@ -4,7 +4,6 @@ import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.security.FakeAuthorizer
 import dev.kore.lanes.weights.WeightsFlagOnSeam
 import java.net.URI
-import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.util.concurrent.CompletableFuture
@@ -12,12 +11,14 @@ import java.util.concurrent.TimeUnit
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 
+@Timeout(value = ROUTE_TEST_LIMIT_SECONDS, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @Import(FakeAuthorizerSeam::class, WeightsFlagOnSeam::class)
 class EventStreamRouteTest {
@@ -167,12 +168,14 @@ class EventStreamRouteTest {
         val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/events/stream?product=$product")).GET()
             .header("Authorization", "Bearer $readToken")
             .build()
-        return CompletableFuture.supplyAsync {
-            val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofInputStream())
-            response.body().bufferedReader().use { reader ->
-                generateSequence { reader.readLine() }.first { it.startsWith(prefix) }
-            }
-        }.get(seconds, TimeUnit.SECONDS)
+        return withHttpClient { client ->
+            CompletableFuture.supplyAsync {
+                val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
+                response.body().bufferedReader().use { reader ->
+                    generateSequence { reader.readLine() }.first { it.startsWith(prefix) }
+                }
+            }.get(seconds, TimeUnit.SECONDS)
+        }
     }
 
     private fun get(path: String, token: String?, lastEventId: String?, accept: String? = null): HttpResponse<String> {
@@ -180,22 +183,26 @@ class EventStreamRouteTest {
         if (token != null) request.header("Authorization", "Bearer $token")
         if (lastEventId != null) request.header("Last-Event-ID", lastEventId)
         if (accept != null) request.header("Accept", accept)
-        return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString())
+        return withHttpClient { client ->
+            boundedRead(REQUEST_LIMIT_MILLIS) { client.send(request.build(), HttpResponse.BodyHandlers.ofString()) }
+        }
     }
 
     private fun streamLines(product: String, lastEventId: String?, count: Int): List<String> {
         val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/events/stream?product=$product")).GET()
             .header("Authorization", "Bearer $readToken")
         if (lastEventId != null) request.header("Last-Event-ID", lastEventId)
-        return CompletableFuture.supplyAsync {
-            val response = HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofInputStream())
-            response.body().bufferedReader().use { reader ->
-                generateSequence { reader.readLine() }
-                    .filter { it.startsWith("id:") || it.startsWith("event:") || it.startsWith("data:") }
-                    .take(count * LINES_PER_MESSAGE)
-                    .toList()
-            }
-        }.get(5, TimeUnit.SECONDS)
+        return withHttpClient { client ->
+            CompletableFuture.supplyAsync {
+                val response = client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream())
+                response.body().bufferedReader().use { reader ->
+                    generateSequence { reader.readLine() }
+                        .filter { it.startsWith("id:") || it.startsWith("event:") || it.startsWith("data:") }
+                        .take(count * LINES_PER_MESSAGE)
+                        .toList()
+                }
+            }.get(5, TimeUnit.SECONDS)
+        }
     }
 
     private companion object {
