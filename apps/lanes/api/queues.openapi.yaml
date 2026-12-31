@@ -210,7 +210,7 @@ paths:
             type: string
       responses:
         '200':
-          description: A stream of events. Each event is one message whose data field holds the event as JSON.
+          description: A stream of events. Each event is one message whose data field holds the event as JSON. Lanes sends the comment keepalive as a sign of life. A client ignores the comment and the comment has no id.
           content:
             text/event-stream:
               schema:

@@ -1,12 +1,12 @@
 package dev.kore.lanes.stream
 
+import dev.kore.lanes.LanesSettings
 import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.springframework.http.HttpHeaders
@@ -25,6 +25,7 @@ class EventStreamController(
     private val store: EventStore,
     private val gate: BearerGate,
     private val flags: FlagSource,
+    private val settings: LanesSettings,
 ) {
     private val openStreams = OpenStreams(MAX_OPEN_STREAMS)
 
@@ -52,19 +53,30 @@ class EventStreamController(
 
     private fun streamOf(product: String, afterId: Long): SseEmitter {
         val emitter = SseEmitter(NO_TIMEOUT)
-        val keepAlives = Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "lanes-stream-keep-alive").apply { isDaemon = true } }
         val feed =
-            EventFeed(store, product, afterId, { event ->
-                synchronized(emitter) {
+            EventFeed(
+                store,
+                product,
+                afterId,
+                send = { event ->
                     emitter.send(SseEmitter.event().id(event.id.toString()).name(event.kind).data(MAPPER.writeValueAsString(bodyOf(event))))
-                }
-            }, { error ->
-                emitter.completeWithError(error)
-            })
+                },
+                onSendFailed = { error ->
+                    emitter.completeWithError(error)
+                },
+                heartbeat = {
+                    try {
+                        emitter.send(SseEmitter.event().comment(KEEPALIVE_COMMENT))
+                    } catch (failure: IOException) {
+                        emitter.complete()
+                        throw failure
+                    }
+                },
+                heartbeatIntervalMillis = settings.eventStreamKeepaliveInterval.toMillis(),
+            )
         val ended = AtomicBoolean(false)
         val endStream = {
             if (ended.compareAndSet(false, true)) {
-                keepAlives.shutdownNow()
                 feed.close()
                 openStreams.release()
             }
@@ -72,7 +84,6 @@ class EventStreamController(
         emitter.onCompletion { endStream() }
         emitter.onTimeout { endStream() }
         emitter.onError { endStream() }
-        keepAlives.scheduleAtFixedRate({ keepAlive(emitter, feed) }, KEEP_ALIVE_SECONDS, KEEP_ALIVE_SECONDS, TimeUnit.SECONDS)
         try {
             feed.start()
         } catch (failure: Exception) {
@@ -80,15 +91,6 @@ class EventStreamController(
             throw failure
         }
         return emitter
-    }
-
-    private fun keepAlive(emitter: SseEmitter, feed: EventFeed) {
-        try {
-            synchronized(emitter) { emitter.send(SseEmitter.event().comment(KEEP_ALIVE)) }
-        } catch (failure: Exception) {
-            feed.close()
-            emitter.completeWithError(failure)
-        }
     }
 
     private fun bodyOf(event: StoredEvent): Map<String, Any?> =
@@ -130,8 +132,7 @@ class EventStreamController(
         const val READ_SCOPE = "read"
         const val NO_TIMEOUT = -1L
         const val MAX_OPEN_STREAMS = 64
-        const val KEEP_ALIVE_SECONDS = 20L
-        const val KEEP_ALIVE = "keep-alive"
+        const val KEEPALIVE_COMMENT = "keepalive"
         val SLUG = Regex("[a-z0-9]+(-[a-z0-9]+)*")
         val MAPPER: JsonMapper = JsonMapper.builder().build()
     }

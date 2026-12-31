@@ -157,10 +157,10 @@ class EventStreamRouteTest {
     }
 
     @Test
-    fun `sends a keep-alive comment on an idle stream within 30 seconds, so the caller sees the stream is alive`() {
-        val line = firstLineStartingWith("route-idle", prefix = ":", seconds = 35)
+    fun `sends a keepalive comment on an idle stream within the configured interval, so the caller sees the stream is alive`() {
+        val line = firstLineStartingWith("route-idle", prefix = ":", seconds = 5)
 
-        assertThat(line).contains("keep-alive")
+        assertThat(line).contains("keepalive")
     }
 
     private fun firstLineStartingWith(product: String, prefix: String, seconds: Long): String {

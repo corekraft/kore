@@ -4,6 +4,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.system.OutputCaptureExtension
@@ -175,6 +177,88 @@ class EventFeedTest {
             slow.close()
             healthy.close()
         }
+    }
+
+    @Test
+    fun `ends the subscription of a disconnected feed while another feed's reader does not read`() {
+        val slowPulse = CountDownLatch(1)
+        val releaseSlow = CountDownLatch(1)
+        val slowPulseIsVirtual = AtomicBoolean(false)
+        val slow =
+            EventFeed(
+                store,
+                "alpha",
+                afterId = 0L,
+                send = {},
+                onSendFailed = {},
+                heartbeat = {
+                    slowPulseIsVirtual.set(Thread.currentThread().isVirtual)
+                    slowPulse.countDown()
+                    releaseSlow.await()
+                },
+                heartbeatIntervalMillis = 10,
+            )
+        slow.start()
+        try {
+            assertThat(slowPulse.await(2, TimeUnit.SECONDS)).isTrue()
+            assertThat(slowPulseIsVirtual.get()).isTrue()
+            val fast =
+                EventFeed(
+                    store,
+                    "beta",
+                    afterId = 0L,
+                    send = {},
+                    onSendFailed = {},
+                    heartbeat = { throw java.io.IOException("the client disconnected") },
+                    heartbeatIntervalMillis = 10,
+                )
+            fast.start()
+
+            awaitListeners(1)
+        } finally {
+            releaseSlow.countDown()
+            slow.close()
+        }
+    }
+
+    @Test
+    fun `sends no pulse and ends the heartbeat thread after close`() {
+        val pulses = AtomicInteger()
+        val pulseThread = AtomicReference<Thread?>(null)
+        val pulseSeen = CountDownLatch(1)
+        val feed =
+            EventFeed(
+                store,
+                "alpha",
+                afterId = 0L,
+                send = {},
+                onSendFailed = {},
+                heartbeat = {
+                    pulseThread.set(Thread.currentThread())
+                    pulses.incrementAndGet()
+                    pulseSeen.countDown()
+                },
+                heartbeatIntervalMillis = 10,
+            )
+        feed.start()
+
+        assertThat(pulseSeen.await(2, TimeUnit.SECONDS)).isTrue()
+        feed.close()
+        val pulsesAtClose = pulses.get()
+        val thread = pulseThread.get()!!
+        thread.join(2_000)
+        Thread.sleep(100)
+
+        assertThat(thread.isAlive).isFalse()
+        assertThat(pulses.get()).isEqualTo(pulsesAtClose)
+    }
+
+    private fun awaitListeners(expected: Int) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+        while (System.nanoTime() < deadline && store.listenerCount() != expected) {
+            Thread.sleep(10)
+        }
+        assertThat(store.listenerCount()).isEqualTo(expected)
     }
 }
 
