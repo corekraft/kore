@@ -2,6 +2,7 @@ package dev.kore.lanes.claims
 
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
+import dev.kore.lanes.github.GitHubAdapter
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.weights.OpenClaimCounter
@@ -34,7 +35,8 @@ class ClaimStoreOpenClaimCounter(
             issue.labels
                 .firstOrNull { it.startsWith(PRODUCT_LABEL_PREFIX) }
                 ?.removePrefix(PRODUCT_LABEL_PREFIX)
-                ?.takeIf { it.isNotBlank() }
+                ?.lowercase()
+                ?.takeIf { it.isNotBlank() && GitHubAdapter.SLUG.matches(it) }
         return GitHubResult.Done(product)
     }
 
