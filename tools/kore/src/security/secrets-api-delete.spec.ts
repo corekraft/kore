@@ -4,6 +4,7 @@ import {
   type Caller,
   type SecretsRequest,
 } from "./secrets-api.js";
+import type { FailedRead } from "./secrets-first-value-gate.js";
 import type { RestorableBackupAnswer } from "./secrets-restorable-backup.js";
 import { SecretsServerFailure } from "./secrets-server-failure.js";
 
@@ -32,6 +33,7 @@ const holdingBackup = async () => ({ holds: true, reason: "" });
 function dependencies(
   options: {
     facts?: Record<string, boolean>;
+    failedReads?: readonly FailedRead[];
     currentVersion?: () => Promise<number | undefined>;
     deleteSecret?: () => Promise<void>;
     holdsVersion?: (
@@ -45,7 +47,12 @@ function dependencies(
   const holdsVersion = vi.fn(options.holdsVersion ?? holdingBackup);
   const log = vi.fn();
   const verifier = { verify: async (token: string) => tokens[token] };
-  const firstValue = { read: async () => options.facts ?? allFacts };
+  const firstValue = {
+    read: async () => ({
+      facts: options.facts ?? allFacts,
+      failedReads: options.failedReads ?? [],
+    }),
+  };
   return {
     deps: {
       verifier,
@@ -57,6 +64,7 @@ function dependencies(
       },
       log,
       flagOn: () => true,
+      environment: "kore-nonprod",
       firstValue,
       restorableBackup: { holdsVersion },
     },
