@@ -41,7 +41,8 @@ vi.mock("./judge-target.js", () => ({
 const APP = "corekraft/undercurrent";
 const KORE = "corekraft/kore";
 const URL = "https://github.com/corekraft/undercurrent/pull/5#issuecomment-7";
-const HEAD = "abcdef1";
+const FULL_HEAD = `abcdef1${"0".repeat(33)}`;
+const HEAD = FULL_HEAD.slice(0, 7);
 
 const posted = (over: Partial<ReviewPosted> = {}): ReviewPosted => ({
   pr: 5,
@@ -66,7 +67,7 @@ function fixture(options: Record<string, string | boolean>) {
       ) => Promise<void>
     >();
   const io = {
-    view: vi.fn(),
+    view: vi.fn().mockResolvedValue({ headSha: FULL_HEAD }),
     identity: () => Promise.resolve({}),
     reviewers: () => Promise.resolve(undefined),
     comment: vi.fn<(pr: number, body: string) => Promise<string>>(),
@@ -75,7 +76,7 @@ function fixture(options: Record<string, string | boolean>) {
   const context = {
     operand: "5",
     json: options["json"] === true,
-    options,
+    options: { head: FULL_HEAD, ...options },
     deps: {
       stdin: () => Promise.resolve(""),
       stdout,

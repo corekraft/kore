@@ -324,9 +324,9 @@ describe("the spawn-session skill's retirement", () => {
 describe("the principles-review agent", () => {
   const agent = read(".claude/agents/principles-review.md");
 
-  it("names the exact review post command, not a hand-written gh comment", () => {
-    expect(agent).toContain("node skills/bin/harness.mjs review post <pr>");
-    expect(agent).toContain("never a hand-written `gh pr comment`");
+  it("names the exact review post command with the head the reviewer read", () => {
+    expect(agent).toContain("review post <pr> --head <40 hex>");
+    expect(agent).toContain("Give the 40 hex head that you read");
   });
 
   it("keys the live-run rule on the declared safety pattern", () => {
