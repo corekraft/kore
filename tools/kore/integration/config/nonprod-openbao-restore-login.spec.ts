@@ -12,6 +12,10 @@ import {
 const flag = "openbao-restore-login";
 const restoreLayer =
   "infra/environments/nonprod/values/openbao-restore-login.yaml";
+const memorySealLayer =
+  "infra/environments/common/values/openbao-memory-seal.yaml";
+const baseLayer =
+  "infra/environments/nonprod/values/openbao-server-config.yaml";
 const mount = "kore-backup-restore";
 const roleName = "kore-backup-openbao-restore";
 const serviceAccount = "kore-backup-openbao-restore";
@@ -21,6 +25,56 @@ const sealHostPath = "/run/kore/openbao";
 
 type Volume = { name: string; hostPath?: { path: string; type: string } };
 type VolumeMount = { name: string; mountPath: string; readOnly?: boolean };
+type Section = { header: string; text: string };
+
+const restoreDifferences: Record<string, string> = {
+  'initialize "restore-auth"':
+    "Self-initialization enables the restore login's own Kubernetes auth mount before OpenTofu can log in on a rebuild.",
+  'initialize "restore-config"':
+    "Self-initialization points the restore login at the Kubernetes API before OpenTofu can log in on a rebuild.",
+  'initialize "restore-policy"':
+    "Self-initialization writes the snapshot-only policy that limits the restore login to a restore.",
+  'initialize "restore-role"':
+    "Self-initialization writes the restore role that binds the restore ServiceAccount before OpenTofu runs.",
+};
+const auditReason =
+  "The audit block writes the audit log; OpenBao 2.7.3 refuses the audit request in self-initialization.";
+
+function differenceReason(header: string): string | undefined {
+  if (header in restoreDifferences) return restoreDifferences[header];
+  if (header.startsWith("audit ") || header === 'initialize "audit"') {
+    return auditReason;
+  }
+  return undefined;
+}
+
+function sections(config: string): Section[] {
+  const result: Section[] = [];
+  let current: string[] = [];
+  let depth = 0;
+  for (const line of config.split("\n")) {
+    if (line.trim() === "" && current.length === 0) continue;
+    current.push(line);
+    for (const character of line) {
+      if (character === "{") depth += 1;
+      if (character === "}") depth -= 1;
+    }
+    if (depth === 0 && line.trim() !== "") {
+      const text = current.join("\n").trim();
+      current = [];
+      if (text !== "") {
+        result.push({ header: text.split("\n")[0] ?? "", text });
+      }
+    }
+  }
+  if (current.length > 0) {
+    const text = current.join("\n").trim();
+    if (text !== "") {
+      result.push({ header: text.split("\n")[0] ?? "", text });
+    }
+  }
+  return result;
+}
 type RaftValues = {
   server: {
     ha: { raft: { config: string } };
@@ -199,4 +253,68 @@ test("mounts the static seal key read-only at the path the restore layer reads i
     `No volume named ${sealMount?.name} in ${restoreLayer}. Add it under server.volumes, next to the ${sealMountPath} mount.`,
   );
   assert.deepEqual(volume.hostPath, { path: sealHostPath, type: "Directory" });
+});
+
+test("keeps the restore layer seal parts equal to the memory seal layer and copies the nonprod base config outside the audit and restore blocks", async () => {
+  const repository = await loadRepository("nonprod");
+  const restore = await readValues(repository, restoreLayer);
+  const memorySeal = await readValues(repository, memorySealLayer);
+  const base = await readValues(repository, baseLayer);
+  const restoreSections = sections(restore.server.ha.raft.config);
+  const memorySealSections = sections(memorySeal.server.ha.raft.config);
+  const baseSections = sections(base.server.ha.raft.config);
+  const seal = (items: Section[]): string => {
+    const found = items.find(({ header }) =>
+      header.startsWith('seal "static"'),
+    );
+    assert.ok(
+      found,
+      `No seal "static" stanza. Add seal "static" so OpenBao reads its static seal key from file:///openbao/seal/static-seal.key.`,
+    );
+    return found.text;
+  };
+  assert.equal(
+    seal(restoreSections),
+    seal(memorySealSections),
+    `The restore layer seal stanza must equal ${memorySealLayer}. The static seal reads the same memory-only key file on a rebuild.`,
+  );
+  assert.deepEqual(
+    restore.server.volumes,
+    memorySeal.server.volumes,
+    `The restore layer volumes must equal ${memorySealLayer} volumes. Both read the memory-only seal key from ${sealHostPath}.`,
+  );
+  assert.deepEqual(
+    restore.server.volumeMounts,
+    memorySeal.server.volumeMounts,
+    `The restore layer volume mounts must equal ${memorySealLayer} volume mounts. The restore container reads the seal key at ${sealMountPath}.`,
+  );
+  for (const [header, reason] of Object.entries(restoreDifferences)) {
+    assert.ok(
+      restoreSections.some(({ header: candidate }) => candidate === header),
+      `Missing ${header}: ${reason}`,
+    );
+  }
+  assert.ok(
+    restoreSections.some(({ header }) => differenceReason(header) === auditReason),
+    `Missing the audit block: ${auditReason}`,
+  );
+  const namedDifferences = [
+    ...new Set(
+      [...restoreSections, ...baseSections]
+        .map(({ header }) => header)
+        .filter((header) => differenceReason(header) !== undefined),
+    ),
+  ];
+  const described = namedDifferences
+    .map((header) => `${header} (${differenceReason(header)})`)
+    .join(" ");
+  const remainder = (items: Section[]): string[] =>
+    items
+      .filter(({ header }) => differenceReason(header) === undefined)
+      .map(({ text }) => text);
+  assert.deepEqual(
+    remainder(restoreSections),
+    remainder(baseSections),
+    `The restore layer differs from ${baseLayer} outside the named differences. The named differences are: ${described}. Keep the restore layer in step with ${baseLayer}.`,
+  );
 });

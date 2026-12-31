@@ -644,7 +644,8 @@
         "name": "openbao-restore-login",
         "kind": "feature",
         "applies": ["nonprod"],
-        "reason": "The OpenBao restore login of a rebuild: one ServiceAccount by exact name in its namespace, its own mount, a 900-second token, and one policy with update on the snapshot restore path. The login is rendered only while this value is on, which is turned on before a fresh OpenBao first starts and off after the restore ([Restore an OpenBao snapshot from the controller into a fresh instance](https://github.com/corekraft/kore/issues/1660)). Off by default; on in nonprod only, never in prod."
+        "reason": "The OpenBao restore login of a rebuild: one ServiceAccount by exact name in its namespace, its own mount, a 900-second token, and one policy with update on the snapshot restore path. The login is rendered only while this value is on, which is turned on before a fresh OpenBao first starts and off after the restore ([Restore an OpenBao snapshot from the controller into a fresh instance](https://github.com/corekraft/kore/issues/1660)). Off by default; on in nonprod only, never in prod.",
+        "requires": ["openbao"]
       },
       {
         "name": "secrets-api",
