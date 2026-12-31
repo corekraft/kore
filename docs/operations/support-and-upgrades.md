@@ -77,6 +77,12 @@ status` reports CRDs with no owner or several ([Own runtime-installed CRDs by AP
 `kore local up` runs steps 6 and 8 together and is idempotent; a second run
 upgrades nothing.
 
+The version fence of `kore platform up` (flag `platform-up-version-fence`, off in
+every environment) does not stop a run that read the record, paused, and then
+changes the cluster, so the lease file for live runs on kore-nonprod is still
+necessary
+([the version fence and the lease file](../domains/platform-releases/decisions/0442-platform-up-refuses-an-older-commit-by-a-version-fence-and-the-lease-file-stays.md)).
+
 ## Rollback
 
 - **A failed release:** rerun `kore platform up`. Reconcile uninstalls a release

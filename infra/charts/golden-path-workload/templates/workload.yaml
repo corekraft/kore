@@ -20,8 +20,8 @@
 {{- if not (regexMatch "\\S" $projectedAudience) }}
 {{- fail "projectedToken.audience is empty: name the one audience the token is for, such as undercurrent-registration" }}
 {{- end }}
-{{- if not (regexMatch "^[a-z]+(-[a-z]+)+$" $projectedAudience) }}
-{{- fail (printf "projectedToken.audience %q is not an audience name: write lower-case words joined by hyphens, such as undercurrent-registration; name the audience of the service that reads the token" $projectedAudience) }}
+{{- if not (or (regexMatch "^[a-z]+(-[a-z]+)+$" $projectedAudience) (regexMatch "^https://[a-z0-9.-]+/realms/platform$" $projectedAudience)) }}
+{{- fail (printf "projectedToken.audience %q is not an audience name: write lower-case words joined by hyphens, such as undercurrent-registration, or https://<host>/realms/platform, the realm issuer URL; name the audience of the service that reads the token" $projectedAudience) }}
 {{- end }}
 {{- $projectedSeconds = int ($projectedToken.expirationSeconds | default 0) }}
 {{- if or (lt $projectedSeconds 600) (gt $projectedSeconds 3600) }}
