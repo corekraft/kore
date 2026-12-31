@@ -26,8 +26,9 @@ The nonprod OpenBao render had one Kubernetes auth path. A restore of the raft s
 - One role binds the ServiceAccount `kore-backup-openbao-restore`, with a token lifetime of 900 seconds.
 - One policy allows `update` on `sys/storage/raft/snapshot` and nothing else.
 - The layer replaces the self-initialization audit enable with a config `audit "file" "file"` stanza. The audit block writes the audit log; OpenBao 2.7.3 refuses the audit request in self-initialization.
-- The layer renders only while the flag `openbao-restore-login` is on. The flag is off in every environment overlay and applies to nonprod only.
-- The flag `openbao-operator-login` is the operator login of the same chain. The change that declares it brings the check that refuses an overlay which turns both login flags on. The issue [Declare the flag openbao-operator-login only with its login-pair check on the real manifest](https://github.com/corekraft/kore/issues/9875). This record holds no such check.
+- The layer renders only while the flag `openbao-restore-login` is on. The flag is off in every environment overlay and applies to nonprod only. No change in this record turns it on.
+- The flag `openbao-operator-login` is the operator login of the same chain. The change that declares it brings the check that refuses an overlay which turns both login flags on. [Declare the flag openbao-operator-login only with its login-pair check on the real manifest](https://github.com/corekraft/kore/issues/9875) tracks it. This record holds no such check.
+- The flag `openbao-restore-login` goes on only after the seal key file under /run/kore/openbao exists. [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621) places that file. The key file is a condition of the flag `openbao`. The same ticket names it. Until the file exists, the flag stays off, in every overlay.
 - Self-initialization makes the restore login. A fresh OpenBao has no login that OpenTofu can use, so the restore login must exist before the first run. Self-initialization applies only while the flag `openbao-restore-login` is on, and only for a rebuild. Self-initialization is the only writer of the mount `kore-backup-restore`, its role and its policy. OpenTofu declares none of them.
 
 ## Why
@@ -39,3 +40,8 @@ The nonprod OpenBao render had one Kubernetes auth path. A restore of the raft s
 
 - The integration test `tools/kore/integration/config/nonprod-openbao-restore-login.spec.ts` renders and tests the layer.
 - The base-equality test is in this pull request, in `tools/kore/integration/config/nonprod-openbao-restore-login.spec.ts`. It compares the restore layer sections with `infra/environments/common/values/openbao-memory-seal.yaml` outside the named differences.
+- This record gives no consent to apply the layer to a cluster.
+- The throwaway container proof is not built yet. [A fresh OpenBao gives the restore command one short login, behind a value that is off](https://github.com/corekraft/kore/issues/9527) tracks it.
+- End of life of the login: The OpenBao documentation says that a snapshot restore returns the cluster to the state in the snapshot, at https://openbao.org/docs/commands/operator/raft/.
+
+So the three should go away with the restore. The throwaway container proof must show it.
