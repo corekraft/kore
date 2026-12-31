@@ -298,6 +298,22 @@ class CommandTranscriptTest {
     }
 
     @Test
+    fun `keeps an open secret form masked across a forced stdout release, when the rest comes on stdout`() {
+        val store = FakeTranscriptStore()
+        val transcript = CommandTranscript("sandbox-1", store)
+
+        transcript.record("cat out", "-----BEGIN RSA PRIVATE KEY-----\n" + MADE_UP_SECRET.repeat(5_000))
+        repeat(7) { transcript.record("cat err", "", "E".repeat(10 * 1024)) }
+        transcript.record("cat out", MADE_UP_SECRET.repeat(5_000))
+        transcript.record("cat out", "\n-----END RSA PRIVATE KEY-----\nuser=bob")
+        transcript.finish()
+
+        assertFalse(store.text().contains("Zk9w"))
+        assertTrue(store.text().contains(OPEN_FORM_NOTICE))
+        assertTrue(store.text().contains("user=bob"))
+    }
+
+    @Test
     fun `masks a secret in the error stream on its own, and keeps the order of the lines`() {
         val store = FakeTranscriptStore()
         val transcript = CommandTranscript("sandbox-1", store)

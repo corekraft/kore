@@ -15,6 +15,8 @@ const val OPEN_FORM_NOTICE: String = "output masked from here: a secret form is 
 
 private const val KEY_TAIL_BYTES: Int = 64
 
+private const val FORM_START_WINDOW_BYTES: Int = 64
+
 private const val CONTINUATION_MASK = 0xC0
 
 private const val CONTINUATION_BITS = 0x80
@@ -179,7 +181,7 @@ private class HeldOutput(private val heldTailBytes: Int, private val openFormByt
         if (form != null) return end - undecided
         var point = maxOf(emitted, end - heldTailBytes)
         val text = asciiLower(raw)
-        val from = (maxOf(emitted, point - maxOf(openFormBytes, heldTailBytes)) - base).toInt()
+        val from = (maxOf(emitted, point - maxOf(openFormBytes, heldTailBytes, FORM_START_WINDOW_BYTES)) - base).toInt()
         val to = (point - base).toInt()
         for (formStart in TranscriptFilter.formStarts) {
             val at = text.indexOf(formStart, from)
