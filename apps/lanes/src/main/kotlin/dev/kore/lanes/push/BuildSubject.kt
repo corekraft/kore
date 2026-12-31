@@ -29,7 +29,7 @@ private val PRODUCT_PATTERN = Regex("[a-z0-9-]{1,40}")
 private val SCHEMA_MARKERS = listOf("ghp_", "github_pat_", "-----BEGIN", "/home/", "/Users/", "~/", "@")
 
 sealed interface SubjectBuild {
-    data class Built(val subject: LaneSubject) : SubjectBuild
+    data class Built(val subject: LaneSubject, val notices: List<String> = emptyList()) : SubjectBuild
 
     data class Refused(val code: String, val message: String) : SubjectBuild
 }
@@ -61,11 +61,21 @@ fun buildSubject(
                 )
             }
         }
-    candidates.firstNotNullOfOrNull { refusalOf(it) }?.let { return it }
+    val notices = mutableListOf<String>()
+    val kept = mutableListOf<Candidate>()
+    for (candidate in candidates) {
+        val refusal = keyOrLinkRefusalOf(candidate.line.request)
+        if (refusal != null) {
+            notices += refusal.message
+        } else {
+            kept += candidate
+        }
+    }
+    notices += kept.mapNotNull { titleNoticeOf(it.line.request) }
     fieldsRefusalOf(fields)?.let { return it }
 
     val ranked =
-        candidates.sortedWith(
+        kept.sortedWith(
             compareBy<Candidate>(
                 { bandRank(it.dot.band) },
                 { abs(it.station.ordinal - Station.DELIVERING.ordinal) },
@@ -82,11 +92,10 @@ fun buildSubject(
         }
         subject = subjectOf(product, now, counts, chosen, lists)
     }
-    return SubjectBuild.Built(subject)
+    return SubjectBuild.Built(subject, notices)
 }
 
-private fun refusalOf(candidate: Candidate): SubjectBuild.Refused? {
-    val source = candidate.line.request
+private fun keyOrLinkRefusalOf(source: SourceRequest): SubjectBuild.Refused? {
     val named = nameOf(source)
     if (source.key.isEmpty() || source.key.length > MAX_KEY_CHARACTERS || problemIn(source.key) != null) {
         return refused(
@@ -95,25 +104,27 @@ private fun refusalOf(candidate: Candidate): SubjectBuild.Refused? {
                 "The key is not shown, because it may hold a secret.",
         )
     }
-    if (source.title.isEmpty()) {
-        return refused(
-            "The title of ${ownerOf(source)} is empty. Give it a title of 1 to $MAX_TITLE_CHARACTERS characters, then push again.",
-        )
-    }
-    problemIn(source.title)?.let { problem ->
-        return refused(
-            "The title of ${ownerOf(source)} holds text that Lanes refuses ($problem). Remove it from the title, then push again.",
-        )
-    }
     if (!isValidLink(source.link)) {
+        val titleForMessage = if (isNameableByTitle(source.title)) " titled ${quoted(source.title)}" else ""
         return refused(
-            "The link of the request `${source.key}` titled ${quoted(source.title)} must be at most " +
+            "The link of the request `${source.key}`$titleForMessage must be at most " +
                 "$MAX_LINK_CHARACTERS characters and match " +
                 "https://github.com/corekraft/<repo>/issues/<number> or .../pull/<number>. Link the issue by that address, then push again.",
         )
     }
     return null
 }
+
+private fun shownTitleOf(source: SourceRequest): String =
+    if (isNameableByTitle(source.title)) takeAtCharacter(source.title, MAX_TITLE_CHARACTERS) else "#${source.key}: title not shown"
+
+private fun titleNoticeOf(source: SourceRequest): String? =
+    if (isNameableByTitle(source.title)) {
+        null
+    } else {
+        "The title of ${ownerOf(source)} is not shown. The subject holds `#${source.key}: title not shown` in its place. " +
+            "Remove the secret-like text from the title, or give a title of 1 to $MAX_TITLE_CHARACTERS characters without it, then push again."
+    }
 
 private fun nameOf(source: SourceRequest): String {
     val byTitle = isNameableByTitle(source.title)
@@ -280,7 +291,7 @@ private fun laneRequestOf(candidate: Candidate): LaneRequest {
     val source = candidate.line.request
     return LaneRequest(
         key = source.key,
-        title = takeAtCharacter(source.title, MAX_TITLE_CHARACTERS),
+        title = shownTitleOf(source),
         link = source.link,
         station = candidate.station.name.lowercase(),
         spendCents = candidate.line.spendCents,
