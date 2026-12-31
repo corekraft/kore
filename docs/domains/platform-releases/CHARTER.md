@@ -15,6 +15,7 @@ owns:
     "tools/kore/src/platform/rollout-backup-gate*",
     "tools/kore/src/platform/release-recovery*",
     "tools/kore/integration/config/platform-charts-lock.spec.ts",
+    "tools/kore/src/config/platform-changes-draft.spec.ts",
     "tools/harness/src/rollout/**",
     "tools/harness/src/cli/platform-commands*",
     "tools/harness/src/cli/platform-drift-commands.spec.ts",
