@@ -121,10 +121,10 @@ class AdmissionLedger(
             val sandboxId = nextWaiter(currentWeights)
             val shape = waiting.getValue(sandboxId)
             fullLimitFor(shape)?.let { return it }
+            persist(sandboxId, AdmissionState.RUNNING, shape)
             running[sandboxId] = shape
             waiting.remove(sandboxId)
             lastGrants[shape.product] = Instant.ofEpochMilli(++grants)
-            persist(sandboxId)
         }
         return null
     }
@@ -207,12 +207,16 @@ class AdmissionLedger(
     }
 
     private fun persist(sandboxId: String) {
-        val attempt = latestAttempts[sandboxId] ?: return
         val state = when {
             sandboxId in running -> AdmissionState.RUNNING
             sandboxId in waiting -> AdmissionState.WAITING
             else -> AdmissionState.RELEASED
         }
+        persist(sandboxId, state, running[sandboxId] ?: waiting[sandboxId])
+    }
+
+    private fun persist(sandboxId: String, state: AdmissionState, shape: AdmissionShape?) {
+        val attempt = latestAttempts[sandboxId] ?: return
         store.save(
             StoredAdmission(
                 sandboxId = sandboxId,
@@ -220,7 +224,7 @@ class AdmissionLedger(
                 refusedAttempt = refusedAttempts[sandboxId],
                 state = state,
                 order = arrivals[sandboxId] ?: 0,
-                shape = running[sandboxId] ?: waiting[sandboxId],
+                shape = shape,
                 releasedAt = releasedAt[sandboxId],
             ),
         )
