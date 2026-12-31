@@ -286,7 +286,16 @@ test("the snapshot job's CPU and memory requests equal its limits", async () => 
   expect(requests).toEqual(limits);
 });
 
-test("the snapshot job reads the daily job's credential Secret keys, and no credential Secret name ends in -read or -delete", async () => {
+test("the snapshot job's credential Secret names do not end in -read or -delete", async () => {
+  const snapshotVariables = awsVariablesOf(await snapshotJob());
+  for (const variable of snapshotVariables) {
+    expect(variable.valueFrom?.secretKeyRef.name).not.toMatch(
+      /-(read|delete)$/,
+    );
+  }
+});
+
+test("the snapshot job reads the daily job's credential Secret keys", async () => {
   const [daily] = documentsOf(
     renderTemplate(await flagOn(), dailyTemplate, egress),
   ).filter((document) => document.kind === "CronJob");
@@ -299,11 +308,6 @@ test("the snapshot job reads the daily job's credential Secret keys, and no cred
     "AWS_SECRET_ACCESS_KEY",
   ]);
   expect(snapshotVariables).toEqual(dailyVariables);
-  for (const variable of snapshotVariables) {
-    expect(variable.valueFrom?.secretKeyRef.name).not.toMatch(
-      /-(read|delete)$/,
-    );
-  }
 });
 
 test("the golden render holds no age identity and no OpenBao static seal key", async () => {
