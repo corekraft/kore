@@ -20,7 +20,7 @@ capabilities:
       title: "Worktrees that share one local cluster share its environment lock and the exclusive host lease",
       status: decided,
       flag: none,
-      flag-reason: "“Worktrees sharing a cluster share its locks, tags and forward” gives the environment lock and the host lease no flag; its flagged parts, the image tag reuse and the registry tag pruning, are their own capabilities",
+      flag-reason: "“Worktrees sharing a cluster share its locks, tags and forward” gives the environment lock and the host lease no flag; its flagged parts, the image tag reuse and the registry tag pruning, are not this capability and wait on the open question in the charter",
       products: [local-environment, factory],
       items: [],
       decided-by: [94],
