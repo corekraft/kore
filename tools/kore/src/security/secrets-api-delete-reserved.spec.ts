@@ -31,6 +31,7 @@ function dependencies(facts: Record<string, boolean> = allFacts) {
       },
       log: vi.fn(),
       flagOn: () => true,
+      environment: "kore-nonprod",
       firstValue: { read: async () => facts },
       restorableBackup: { holdsVersion },
     },

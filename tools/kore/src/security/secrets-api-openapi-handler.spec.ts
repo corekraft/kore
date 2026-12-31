@@ -262,16 +262,17 @@ function dependencies(storeRejects = false): SecretsDependencies {
     },
     log: vi.fn(),
     flagOn: () => true,
-    firstValue: {
-      read: async () => ({
-        restoreDrillPassed: true,
-        snapshotJobRan: true,
-        offBoxCopiesConfirmed: true,
-      }),
-    },
+    environment: "kore-nonprod",
+    firstValue: { read: async () => held },
     restorableBackup: refusesEveryRestorableBackup,
   };
 }
+
+const held = {
+  restoreDrillPassed: true,
+  snapshotJobRan: true,
+  offBoxCopiesConfirmed: true,
+};
 
 function responsesOf(
   document: Document,

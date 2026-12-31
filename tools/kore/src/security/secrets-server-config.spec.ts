@@ -98,9 +98,10 @@ describe("secretsServerSettings", () => {
     ).toThrow("Set the chart value `flag`");
   });
 
-  test("reads no first-value facts yet, so the gate refuses every write", async () => {
+  test("reads no first-value record yet, so the gate refuses every write", async () => {
     const settings = secretsServerSettings(variables, depsWith());
-    expect(await settings.options.firstValue.read()).toEqual({});
+    const facts = await settings.options.firstValue.read("kore-nonprod");
+    expect(Object.values(facts)).not.toContain(true);
   });
 
   test("names no restorable backup yet, so the server refuses every delete and names the issue that builds the secrets API", async () => {

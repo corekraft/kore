@@ -26,7 +26,9 @@ test("names each fact that the record does not show, and no other", async () => 
     restoreDrillPassed: true,
     offBoxCopiesConfirmed: true,
   });
-  expect(await firstValueMissing(port)).toEqual(["snapshotJobRan"]);
+  expect(await firstValueMissing(port, "kore-nonprod")).toEqual([
+    "snapshotJobRan",
+  ]);
 });
 
 test("names no fact when all three facts hold", async () => {
@@ -35,7 +37,7 @@ test("names no fact when all three facts hold", async () => {
     snapshotJobRan: true,
     offBoxCopiesConfirmed: true,
   });
-  expect(await firstValueMissing(port)).toEqual([]);
+  expect(await firstValueMissing(port, "kore-nonprod")).toEqual([]);
 });
 
 test("counts a fact that the record holds as false as missing", async () => {
@@ -44,7 +46,9 @@ test("counts a fact that the record holds as false as missing", async () => {
     snapshotJobRan: true,
     offBoxCopiesConfirmed: true,
   });
-  expect(await firstValueMissing(port)).toEqual(["restoreDrillPassed"]);
+  expect(await firstValueMissing(port, "kore-nonprod")).toEqual([
+    "restoreDrillPassed",
+  ]);
 });
 
 test("says that no source of a missing fact exists yet, and never asks the caller to record a fact", () => {
@@ -56,9 +60,15 @@ test("says that no source of a missing fact exists yet, and never asks the calle
 });
 
 test("the stub gives no fact, so the gate names all three facts as missing", async () => {
-  expect(await firstValueMissing(noFirstValueFacts)).toEqual([
+  expect(await firstValueMissing(noFirstValueFacts, "kore-nonprod")).toEqual([
     "restoreDrillPassed",
     "snapshotJobRan",
     "offBoxCopiesConfirmed",
   ]);
+});
+
+test("passes the environment to the port, so it reads the facts of that environment only", async () => {
+  const read = vi.fn(async () => ({}));
+  await firstValueMissing({ read }, "kore-local");
+  expect(read).toHaveBeenCalledWith("kore-local");
 });

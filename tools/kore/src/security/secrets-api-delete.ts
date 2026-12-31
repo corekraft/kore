@@ -78,7 +78,7 @@ export async function deleteSecret(
   if (refusedName !== undefined) {
     return refusedName;
   }
-  const missing = await firstValueMissing(deps.firstValue);
+  const missing = await firstValueMissing(deps.firstValue, deps.environment);
   if (missing.length > 0) {
     return reply(deps, request, 409, {
       error: describeMissingFacts(missing, "delete"),

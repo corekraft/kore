@@ -61,6 +61,7 @@ function dependencies(
       },
       log,
       flagOn: () => options.flagOn ?? true,
+      environment: "kore-nonprod",
       firstValue,
       restorableBackup: refusesEveryRestorableBackup,
     },

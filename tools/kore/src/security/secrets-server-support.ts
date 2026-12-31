@@ -60,6 +60,7 @@ export function optionsWith(
     transport,
     openApiDocument: document,
     flagOn: () => true,
+    environment: "kore-nonprod",
     firstValue: {
       read: async () => ({
         restoreDrillPassed: true,
