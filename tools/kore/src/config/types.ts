@@ -1,10 +1,10 @@
+import type { ApplicationValues } from "./application-values-type.js";
 import type { BackupDeclaration, BackupFacts } from "./backup-target.js";
 export type {
   BackupDatabaseTarget,
-  BackupDeclaration,
-  BackupFacts,
   BackupTargetDeclaration,
 } from "./backup-target.js";
+export type { BackupDeclaration, BackupFacts };
 import type { ChartDeliveryValues, SealedSecrets } from "./chart-delivery.js";
 import type { GoldenPathIngressValues } from "./golden-path-ingress.js";
 export type Phase =
@@ -126,7 +126,7 @@ export interface GatewayEntry extends GatewayRef {
   issuer: string;
 }
 
-export interface Environment extends SealedSecrets {
+export interface Environment extends SealedSecrets, ApplicationValues {
   $schema?: string;
   name: string;
   provider: "k3d" | "managed";
@@ -180,7 +180,6 @@ export interface Environment extends SealedSecrets {
   secrets: { storeName: string; sourceNamespace: string };
   telemetry: { otlpEndpoint: string };
   componentValues?: Record<string, string[]>;
-  applicationValues?: Record<string, string[]>;
   componentSources?: Record<string, string>;
 }
 

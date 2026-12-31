@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { applicationValues } from "./application-values.js";
+import { applicationValues } from "./component-values.js";
 import { fakeEnvironment, fakeRepository } from "./config-support.js";
 
 test("an application's values files are the ones the environment lists for that application, and none for another", () => {

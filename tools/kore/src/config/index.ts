@@ -46,8 +46,7 @@ export {
   loadRepository,
   orderedComponents,
 } from "./config.js";
-export { componentValues } from "./component-values.js";
-export { applicationValues } from "./application-values.js";
+export { applicationValues, componentValues } from "./component-values.js";
 export {
   checkCrdOwnership,
   providerCrdGroupErrors,

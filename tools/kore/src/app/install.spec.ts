@@ -301,33 +301,6 @@ test("the workload release is installed under the application's own name with it
   );
 });
 
-test("only the workload release reads the application's values files, and the resources release does not", async () => {
-  const values = ["infra/environments/local/values/reference.yaml"];
-  const withValues = fakeRepository({
-    applicationValues: { reference: values },
-  });
-  const image = fakeImage();
-  const { runner } = fakeRunner();
-  await installResources(withValues, runner, name, charts);
-  await installWorkload(withValues, runner, name, charts, { image });
-  expect(releaseArgs).toHaveBeenNthCalledWith(
-    1,
-    withValues,
-    name,
-    `${name}-resources`,
-    charts.resources,
-    {},
-  );
-  expect(releaseArgs).toHaveBeenNthCalledWith(
-    2,
-    withValues,
-    name,
-    name,
-    charts.workload,
-    { image, values },
-  );
-});
-
 test("a new image digest upgrades only the workload release, leaving the resources release untouched", async () => {
   vi.mocked(releaseMatchesFingerprint).mockImplementation(
     async (_repo, _run, target) => target.name === `${name}-resources`,

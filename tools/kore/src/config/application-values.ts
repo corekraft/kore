@@ -3,13 +3,6 @@ import { join } from "node:path";
 import { exists } from "./files.js";
 import type { Repository } from "./types.js";
 
-export function applicationValues(
-  repository: Pick<Repository, "environment">,
-  application: string,
-): string[] {
-  return [...(repository.environment.applicationValues?.[application] ?? [])];
-}
-
 async function applicationNames(root: string): Promise<Set<string>> {
   try {
     const entries = await readdir(join(root, "apps"), {

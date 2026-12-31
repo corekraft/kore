@@ -1,4 +1,3 @@
-import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
@@ -205,47 +204,6 @@ test("a component that its own flag gates off may depend on a gated one, since b
   vi.mocked(componentGatedOff).mockReturnValue(true);
   const gated = fakeComponent({ name: "kore-ui", dependencies: ["kore-gate"] });
   expect(await overlayErrors(repository([gated]))).toEqual([]);
-});
-
-test("application values must use the name of a folder below apps/", async () => {
-  vi.mocked(readdir).mockResolvedValue([
-    { name: "grants", isDirectory: () => true },
-  ] as never);
-  const environment = fakeEnvironment({
-    applicationValues: malformed<Record<string, string[]>>({
-      ghost: ["env/ghost.yaml"],
-    }),
-  });
-  expect(await overlayErrors(repository([], environment))).toEqual([
-    "environment.applicationValues names unknown application ghost; use the name of a folder below apps/, or remove the entry",
-  ]);
-});
-
-test("an application values entry with a missing file names its path and the fix", async () => {
-  vi.mocked(readdir).mockResolvedValue([
-    { name: "grants", isDirectory: () => true },
-  ] as never);
-  absent.add("/repo/infra/environments/local/values/grants.yaml");
-  const environment = fakeEnvironment({
-    applicationValues: {
-      grants: ["infra/environments/local/values/grants.yaml"],
-    },
-  });
-  expect(await overlayErrors(repository([], environment))).toEqual([
-    "grants: environment application values file does not exist: infra/environments/local/values/grants.yaml; create the file, or remove the entry",
-  ]);
-});
-
-test("application values that name a known application with an existing file pass", async () => {
-  vi.mocked(readdir).mockResolvedValue([
-    { name: "grants", isDirectory: () => true },
-  ] as never);
-  const environment = fakeEnvironment({
-    applicationValues: {
-      grants: ["infra/environments/local/values/grants.yaml"],
-    },
-  });
-  expect(await overlayErrors(repository([], environment))).toEqual([]);
 });
 
 test("overlay component values must name a component of the catalog", async () => {

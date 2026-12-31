@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { argsFingerprint } from "../platform/index.js";
 import type { Runner } from "../runtime/index.js";
 import { fakeImage, fakeRepository } from "./app-support.js";
-import { installWorkload, type Charts } from "./install.js";
+import { installResources, installWorkload, type Charts } from "./install.js";
 
 const image = fakeImage();
 const relativeValues = "infra/environments/local/values/grants.yaml";
@@ -132,4 +132,29 @@ test("an unchanged values file keeps its content fingerprint, so the install ski
   });
   expect(deployment.upgrades).toHaveLength(1);
   expect(deployment.deployed()).toBe(firstDescription);
+});
+
+test("only the workload release reads the application's values files, and the resources release does not", async () => {
+  const values = ["infra/environments/local/values/reference.yaml"];
+  const withValues = fakeRepository({
+    registry: { address: "registry.kore.local:30500" },
+    applicationValues: { reference: values },
+  });
+  const charts: Charts = {
+    resources: "/repo/apps/reference/charts/resources",
+    workload: "/repo/apps/reference/charts/workload",
+  };
+  const deployment = deploymentRunner();
+  await installResources(withValues, deployment.runner, "reference", charts);
+  await installWorkload(withValues, deployment.runner, "reference", charts, {
+    image,
+  });
+  expect(deployment.upgrades).toHaveLength(2);
+  const resources = deployment.upgrades[0]!;
+  const workload = deployment.upgrades[1]!;
+  expect(resources).not.toContain("--values");
+  expect(workload).toContain("--values");
+  expect(workload[workload.indexOf("--values") + 1]).toBe(
+    "/repo/infra/environments/local/values/reference.yaml",
+  );
 });
