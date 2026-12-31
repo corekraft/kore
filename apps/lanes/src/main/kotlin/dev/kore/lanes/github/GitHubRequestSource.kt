@@ -24,7 +24,7 @@ class GitHubRequestSource(
     private val flags: FlagSource,
     private val log: (String) -> Unit,
     private val now: () -> Instant,
-    private val client: HttpClient = HttpClient.newHttpClient(),
+    private val client: HttpClient = defaultGitHubHttpClient(),
 ) : RequestSource {
     @Volatile
     private var rateLimitResetTime: Instant? = null

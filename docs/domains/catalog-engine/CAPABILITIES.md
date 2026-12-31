@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities the catalog engine offers, each decided by an accepted ADR, with its status written by harness capability status from its evidence, its flag or the reason it has none, the products it serves and its items.
+summary: The capabilities the catalog engine offers, with its status written by harness capability status from its evidence, its flag or the reason it has none, the products it serves and its items.
 last-verified: 2026-11-30
 capabilities:
   [
@@ -86,7 +86,7 @@ capabilities:
       title: An environment declares the CRD groups its provider owns with a reason for each,
       status: decided,
       flag: none,
-      flag-reason: "“Environments declare the CRD groups their provider owns” is dated 2026-11-12 after “Live proof gates activation, not merge” and names no feature flag or safety pattern. No flag is declared here and #2573 may ask for one",
+      flag-reason: "“Environments declare the CRD groups their provider owns” is dated 2026-11-12 after “Live proof gates activation, not merge” and names no feature flag or safety pattern. No flag is declared here and [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573) may ask for one",
       products: [catalog-engine],
       items: [],
       decided-by: [88],
@@ -108,7 +108,7 @@ capabilities:
       title: A resources-only release whose claim binds later waits for hooks only and records why,
       status: decided,
       flag: none,
-      flag-reason: "“Resources-only releases do not wait on claims that bind later” is dated 2026-11-12 after “Live proof gates activation, not merge” and names no feature flag or safety pattern. No flag is declared here and #2573 may ask for one",
+      flag-reason: "“Resources-only releases do not wait on claims that bind later” is dated 2026-11-12 after “Live proof gates activation, not merge” and names no feature flag or safety pattern. No flag is declared here and [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573) may ask for one",
       products: [catalog-engine],
       items: [],
       decided-by: [86],
@@ -150,9 +150,9 @@ Refinements of 2026-11-29). What each one offers and refuses is in the
 None of the twelve has a flag. Nine were decided before
 [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md)
 (2026-11-11) and name no feature flag. [Declarative probe patches through a Helm post-renderer](decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md) says outright that it is not
-flag-gated. The other two, [Resources-only releases do not wait on claims that bind later](decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md) and [Environments declare the CRD groups their provider owns](decisions/0088-provider-owned-crd-groups.md), are dated 2026-11-12, after
+flag-gated. Two more, [Resources-only releases do not wait on claims that bind later](decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md) and [Environments declare the CRD groups their provider owns](decisions/0088-provider-owned-crd-groups.md), are dated 2026-11-12, after
 [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md), and name no feature flag or safety pattern. No flag is declared for
-them, and the charter's open questions ask [#2573](https://github.com/corekraft/kore/issues/2573)
+them, and the charter's open questions ask [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573)
 whether one should be. None has a `shape:impl` item, so the status command
 counts none as `built` yet.
 
@@ -164,8 +164,7 @@ declares, derived from the file and never written by hand.
 - **Decided by** [Declare releases, ownership, and versions in the catalog](decisions/0011-catalog-owned-releases-and-versions.md#decision)
   (accepted).
 - **Flag:** none. See the reason in the front matter.
-- **Products:** the catalog engine. Platform releases' request to apply the
-  sizing values in this order ([Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)) is an open request, not a decision. The
+- **Products:** the catalog engine. Platform releases' request for applying the sizing values in the order of the catalog ([Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)) is an open request, not a decision. The
   charter lists it under capability requests, and it is not seeded here.
 - **Items:** none filed.
 - **Environments:** none; a `flag: none` capability has no activation.
@@ -316,25 +315,10 @@ before the rendered manifest is printed or written to disk.
 - **Items:** none filed.
 - **Environments:** none.
 
-## Not yet a capability
+## Capability requests
 
-Each of these is built or offered, but no accepted ADR decides it, so the status
-command would refuse it. Each is listed in the charter and is not seeded here.
-
-- **Resume from a partial run.** The rule is
-  [AGENTS.md](../../principles/safety/README.md)'s, Every operation is safe to retry. The
-  recovery decision behind a resume is [Release-only `app up` and verified cleanup before resume](decisions/0063-lifecycle-resume-and-release-only-app-up.md),
-  which the charter links and does not claim; its code is Platform releases'.
-- **Staged configuration.** `reconcileConfiguration` reconciles the releases
-  that start after the Argo CD delivery. Its header cites [Run a Keycloak for the platform organization's operators](../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md), which
-  decides a different thing.
-- **Platform stop.** `platformStop` in `platform/lifecycle*` stops the registry
-  forward. No accepted ADR names it.
-
-The two capability requests Platform releases has filed against this domain
-(#2122 and the sizing order) are undecided, so they are not seeded either.
+Platform releases has two requests against this domain. Both are undecided, so neither is listed as a capability: [Refuse the Argo CD rollback only once kore-config-delivery is installed](https://github.com/corekraft/kore/issues/2122), and applying the sizing values in the order of the catalog. The second has no issue; its source is [Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md).
 
 ## Open questions
 
-Whether any of the twelve needs a flag, and whether the three not-yet
-capabilities need an ADR, are for [#2573](https://github.com/corekraft/kore/issues/2573).
+Whether any of the twelve needs a flag is for [Context map follow-ups from the domain charter PRs](https://github.com/corekraft/kore/issues/2573).

@@ -32,6 +32,14 @@ response"; Step 7 holds the protected-signer work). A fresh
 key requires a fresh profile (or deleting the two Secrets by hand and rerunning
 `kore local up`, which is not a tested path).
 
+## Who may write a digest into the local release lock
+
+A digest that a release signed goes into `infra/catalog/images.lock.json` only
+from that release's `images.lock.json`, in a reviewed change. No one writes a
+digest from a local build into it by hand, although the local key signed that
+build, and `kore local up` never writes the file. See
+[the local release lock](registry.md#the-local-release-lock).
+
 ## Release identity rotation (accepting a new tag)
 
 Trust moves by a reviewed change, never by a wildcard:
@@ -39,8 +47,11 @@ Trust moves by a reviewed change, never by a wildcard:
 1. Cut the tag (release-please; [README](../../README.md#releases)). The
    workflow signs the digest and attaches `images.lock.json` and
    `platform-images.lock.json`.
-2. Copy the digest into `infra/catalog/images.lock.json` and add the tag's
-   subject to the managed environment's `trust.subjects` in a pull request. A
+2. Copy the digest and its signer from the release's `images.lock.json` into
+   `infra/catalog/images.lock.json`. Add the signer to `authorizedSigners` of
+   `infra/catalog/images.lock.json`, because the load refuses a signer outside
+   that list. Add the tag's subject to the managed environment's
+   `trust.subjects` in a pull request. A
    golden-path template image is admitted by its own authority instead,
    `templates.trust.subjects` in the same overlay ([Namespaces delivered from git are enrolled in image admission by their creator](../domains/images/decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md)).
 3. `kore validate --environment managed-example --platform-image-lock <file>`

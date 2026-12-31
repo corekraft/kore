@@ -9,6 +9,7 @@ data class WeightEntry(
     val key: String? = null,
     val version: Long? = null,
     val changed: Boolean = true,
+    val caller: String? = null,
 )
 
 interface WeightStore {
