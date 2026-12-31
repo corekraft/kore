@@ -37,7 +37,15 @@ async function revokeErrorsInAudit(): Promise<string[]> {
         entry.type === "response" &&
         entry.request?.path === "auth/token/revoke",
     )
-    .map((entry) => entry.error ?? "");
+    .flatMap((entry) => starLinesOf(entry.error ?? ""));
+}
+
+function starLinesOf(wrapped: string): string[] {
+  return wrapped
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("*"))
+    .map((line) => line.slice(1).trim());
 }
 
 async function operatorTokenOf(calls: ProofCalls): Promise<string> {
