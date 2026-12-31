@@ -33,6 +33,9 @@ class InMemoryQueueStore : QueueStore {
 
 class QueueStoreRefused(message: String) : RuntimeException(message)
 
+const val QUEUE_STORE_OFF_REFUSAL =
+    "Queue orders live only in the queue database while a database is set, and the flag lanes-weights is off. Ask lanes-lead about lanes-weights; the flag stays off here until its criteria in apps/lanes/flags.yaml hold."
+
 class FlagGatedQueueStore(
     private val flagOn: () -> Boolean,
     private val memory: QueueStore,
@@ -44,7 +47,7 @@ class FlagGatedQueueStore(
         } else if (flagOn()) {
             durable.append(entry)
         } else {
-            throw QueueStoreRefused(OFF_REFUSAL)
+            throw QueueStoreRefused(QUEUE_STORE_OFF_REFUSAL)
         }
     }
 
@@ -52,13 +55,8 @@ class FlagGatedQueueStore(
         when {
             durable == null -> memory.entries()
             flagOn() -> durable.entries()
-            else -> emptyList()
+            else -> throw QueueStoreRefused(QUEUE_STORE_OFF_REFUSAL)
         }
-
-    private companion object {
-        const val OFF_REFUSAL =
-            "Queue orders live only in the queue database while a database is set, and the flag lanes-weights is off. Turn lanes-weights on, then send the order again."
-    }
 }
 
 class JdbcQueueStore(private val jdbc: JdbcTemplate) : QueueStore {

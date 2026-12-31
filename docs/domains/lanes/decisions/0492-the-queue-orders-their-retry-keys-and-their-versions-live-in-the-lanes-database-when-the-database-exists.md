@@ -31,8 +31,12 @@ change adds the durable queue store in the table `queue_entries`.
   after the flag goes off and on again, and after a restart, and an order at
   version 0 is refused as a stale version.
 - When the database exists and the flag lanes-weights is off, the queue store
-  gives an empty list, runs no SQL and refuses an append with a message that
-  names the flag and the fix.
+  refuses reads and appends with `QueueStoreRefused`, runs no SQL and keeps no
+  copy in memory. The queues routes check the flag first and answer 404, as
+  they do with no database. If the flag goes off during a call, one handler
+  answers 503 with the code `not-enabled`.
+- The refusal says to ask lanes-lead about lanes-weights. The flag stays off
+  here until its criteria in `apps/lanes/flags.yaml` hold.
 - When no database is set, the queue store uses memory, as main does.
 - The flag lanes-weights stays off in every environment.
 
@@ -50,7 +54,8 @@ change adds the durable queue store in the table `queue_entries`.
 
 - With a database set, the queue orders, their retry keys and their versions
   survive a restart while the flag lanes-weights is on.
-- With a database set and the flag lanes-weights off, a queue read gives no
-  order and an append is refused until the flag is on.
+- With a database set and the flag lanes-weights off, the queue store refuses
+  reads and appends, the queues routes answer 404, and a flag that goes off
+  during a call makes one handler answer 503 with the code `not-enabled`.
 - With no database set, a restart drops the queue orders, their retry keys and
   their versions, as main does.

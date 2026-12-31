@@ -22,6 +22,27 @@ class FlagGatedQueueStoreTest {
             .isEqualTo(SetQueueOutcome.Written(ProductQueue("alpha", listOf(11, 12), 1)))
 
         flagOn = false
+        assertThatThrownBy { board.readQueue("alpha") }
+            .isInstanceOf(QueueStoreRefused::class.java)
+            .hasMessageContaining("lanes-lead")
+            .hasMessageContaining("apps/lanes/flags.yaml")
+        assertThatThrownBy {
+            board.orderQueue("key-late-while-off", "alpha", listOf(12), "envoy order", 0)
+        }
+            .isInstanceOf(QueueStoreRefused::class.java)
+            .hasMessageNotContaining("Turn lanes-weights on")
+
+        val afterRestartWhileOff = QueueBoard(
+            FlagGatedQueueStore({ flagOn }, InMemoryQueueStore(), JdbcQueueStore(jdbc)),
+            leaves,
+        )
+        assertThatThrownBy { afterRestartWhileOff.readQueue("alpha") }
+            .isInstanceOf(QueueStoreRefused::class.java)
+        assertThatThrownBy {
+            afterRestartWhileOff.orderQueue("key-late-after-restart-while-off", "alpha", listOf(12), "envoy order", 0)
+        }
+            .isInstanceOf(QueueStoreRefused::class.java)
+
         flagOn = true
 
         assertThat(board.readQueue("alpha")).isEqualTo(ProductQueue("alpha", listOf(11, 12), 1))
@@ -39,18 +60,25 @@ class FlagGatedQueueStoreTest {
     }
 
     @Test
-    fun `gives an empty list, runs no SQL and refuses an append while lanes-weights is off with a database set`() {
+    fun `refuses a read and an append and runs no SQL while lanes-weights is off with a database set`() {
         val unreachable = JdbcTemplate(DriverManagerDataSource(unreachableDatabaseUrl()))
-        val store = FlagGatedQueueStore({ false }, InMemoryQueueStore(), JdbcQueueStore(unreachable))
+        val memory = InMemoryQueueStore()
+        val store = FlagGatedQueueStore({ false }, memory, JdbcQueueStore(unreachable))
         val board = QueueBoard(store, leafProducts())
 
-        assertThat(board.readQueue("alpha")).isEqualTo(ProductQueue("alpha", emptyList(), 0))
+        assertThatThrownBy { board.readQueue("alpha") }
+            .isInstanceOf(QueueStoreRefused::class.java)
+            .hasMessageContaining("lanes-lead")
+            .hasMessageContaining("apps/lanes/flags.yaml")
+            .hasMessageNotContaining("Turn lanes-weights on")
         assertThatThrownBy {
             board.orderQueue("key-off", "alpha", listOf(11, 12), "envoy order", 0)
         }
             .isInstanceOf(QueueStoreRefused::class.java)
-            .hasMessageContaining("lanes-weights")
-            .hasMessageContaining("Turn lanes-weights on")
+            .hasMessageContaining("lanes-lead")
+            .hasMessageContaining("apps/lanes/flags.yaml")
+            .hasMessageNotContaining("Turn lanes-weights on")
+        assertThat(memory.entries()).isEmpty()
     }
 
     @Test
