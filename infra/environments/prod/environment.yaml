@@ -80,8 +80,6 @@
       "image-digest-check": false,
       "agent-substrate": false,
       "agent-runtime-owner-client": false,
-      "agent-runtime-service-client": false,
-      "credential-provider-service-client": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,

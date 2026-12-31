@@ -44,12 +44,10 @@ lanesServiceClient:
 agentRuntimeServiceClient:
   disabled: false
   clientId: ""
-  issuer: ""
   suborg: ""
 credentialProviderServiceClient:
   disabled: false
   clientId: ""
-  issuer: ""
 cliClient:
   enabled: false
   clientId: kore-cli

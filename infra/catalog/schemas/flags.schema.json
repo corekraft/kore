@@ -36,18 +36,6 @@
             "items": { "type": "string" },
             "description": "States an intent. No code makes the flag gate these paths until a spec pins it."
           },
-          "owner": {
-            "type": "string",
-            "description": "The lead role that owns the flag."
-          },
-          "default": {
-            "type": "boolean",
-            "description": "The flag's default value in every environment; every flag ships false."
-          },
-          "criterion": {
-            "type": "string",
-            "description": "The observed result that lets the flag turn on."
-          },
           "pending": {
             "type": "boolean",
             "description": "Declared but left out of what applies until its naming decision lands (ADR 0148)."

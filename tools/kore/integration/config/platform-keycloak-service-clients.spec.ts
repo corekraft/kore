@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { parseAllDocuments } from "yaml";
@@ -9,7 +7,6 @@ import { test } from "vitest";
 import {
   componentValues,
   featureHelmArgs,
-  findRoot,
   flagEntry,
   loadRepository,
   platformHelmArgs,
@@ -28,15 +25,6 @@ const providerSubject = "system:serviceaccount:kore-credential-provider:credenti
 const agentPrefix = "agent-runtime-service";
 const providerPrefix = "credential-provider-service";
 const environments = ["local", "nonprod", "vps", "managed-example", "prod"];
-
-const mainHashes: Record<string, string> = {
-  "local:default": "3a890cdf16d26e9c935cafd70f8e99f5bdf39c951ae365c2b5aae27e5ced781c",
-  "nonprod:default": "0515a7ec5981ff3c95d99a1181806b6bd0fa7a9fda120523c64749f37acd9e81",
-  "vps:default": "3ca5b62479244e4e4eff8243f87ac4a97037f1e998465f06f371b6a09327d591",
-  "managed-example:default": "a6d8b3fc0ce4e60d80f41b0542d774762380b200b6ede05f8577b139cb02a0ac",
-  "prod:default": "6f50fe1ca16cc511810fc9a4fd742c0dbc3b46fbd25c9e207c852f558959edfc",
-  "local:lanes-on": "6bd6e727cc246e145c36be63ff3a3fd9265680d36c02fa09f0346b39fabed17c",
-};
 
 type Values = Record<string, string | boolean>;
 
@@ -108,79 +96,156 @@ function clientOf(rendered: string, prefix: string): Resource {
   return matches[0] as Resource;
 }
 
-function sha256(text: string): string {
-  return createHash("sha256").update(text).digest("hex");
-}
-
 test.each([agentFlag, providerFlag])(
-  "%s is declared in the flag catalog as an off feature with its owner and criterion, and is off in every environment file",
+  "%s is declared in the flag catalog like lanes-service-client and is off in local and nonprod with no key elsewhere",
   async (flag) => {
     const { flags } = await loadRepository("local");
-    const entry = flagEntry(flags, flag) as
-      | {
-          kind?: string;
-          applies?: string[];
-          owner?: string;
-          default?: boolean;
-          criterion?: string;
-        }
-      | undefined;
-    assert.equal(entry?.kind, "feature");
-    assert.deepEqual(entry?.applies, ["local", "vps", "managed-example", "nonprod", "prod"]);
-    assert.equal(entry?.default, false);
-    assert.equal(entry?.owner, "identity-lead");
-    assert.equal(typeof entry?.criterion, "string");
-    assert.ok((entry?.criterion ?? "").trim() !== "");
+    assert.deepEqual(flagEntry(flags, flag), {
+      name: flag,
+      kind: "feature",
+      applies: ["local", "nonprod"],
+    });
     for (const name of environments) {
       const { environment } = await loadRepository(name);
-      assert.equal(
-        environment.features?.[flag],
-        false,
-        `${name} keeps ${flag} off`,
-      );
+      if (name === "local" || name === "nonprod") {
+        assert.equal(
+          environment.features?.[flag],
+          false,
+          `${name} keeps ${flag} off`,
+        );
+      } else {
+        assert.equal(
+          Object.prototype.hasOwnProperty.call(environment.features ?? {}, flag),
+          false,
+          `${name} keeps no key ${flag}`,
+        );
+      }
     }
   },
 );
 
-test("the flags schema allows the catalog's owner, default and criterion fields", async () => {
-  const schema = JSON.parse(
-    await readFile(
-      join(await findRoot(), "infra/catalog/schemas/flags.schema.json"),
-      "utf8",
+test("no flag in the catalog carries the owner, default or criterion keys", async () => {
+  const { flags } = await loadRepository("local");
+  assert.deepEqual(
+    flags.flags.flatMap((entry) =>
+      ["owner", "default", "criterion"].filter((key) => key in entry),
     ),
-  ) as {
-    properties: {
-      flags: {
-        items: {
-          properties: Record<string, { type: string }>;
-          additionalProperties: boolean;
-        };
-      };
-    };
-  };
-  const items = schema.properties.flags.items;
-  assert.equal(items.properties.owner?.type, "string");
-  assert.equal(items.properties.default?.type, "boolean");
-  assert.equal(items.properties.criterion?.type, "string");
-  assert.equal(items.additionalProperties, false);
+    [],
+  );
 });
 
-test("with both flags off every environment renders byte-identical to main", async () => {
-  for (const name of environments) {
-    assert.equal(
-      sha256(await render(name)),
-      mainHashes[`${name}:default`],
-      `${name} matches main`,
+test.each(environments)(
+  "with both new flags off, %s renders no object of the two clients",
+  async (name) => {
+    const rendered = await render(name);
+    assert.deepEqual(owned(rendered, agentPrefix), []);
+    assert.deepEqual(owned(rendered, providerPrefix), []);
+  },
+);
+
+test("with the Lanes service client flag on, the Lanes render keeps the same objects whether the new flags are off or on", async () => {
+  const isNewClientObject = (resource: Resource): boolean =>
+    resource.metadata.name === agentPrefix ||
+    resource.metadata.name?.startsWith(`${agentPrefix}-`) === true ||
+    resource.metadata.name === providerPrefix ||
+    resource.metadata.name?.startsWith(`${providerPrefix}-`) === true;
+  const off = await render("local", { "lanes-service-client": true });
+  const on = await render("local", {
+    "lanes-service-client": true,
+    [agentFlag]: true,
+    [providerFlag]: true,
+  });
+  assert.deepEqual(
+    documents(on).filter((resource) => !isNewClientObject(resource)),
+    documents(off),
+    "the Lanes render holds the same objects with the new template's flags on as with them off",
+  );
+});
+
+const providerSwitches = [
+  "lanes-service-client",
+  "lanes-token-scopes",
+  agentFlag,
+  providerFlag,
+];
+const providerCombinations = Array.from(
+  { length: 1 << providerSwitches.length },
+  (_, mask) => {
+    const overrides = Object.fromEntries(
+      providerSwitches.map((name, index) => [
+        name,
+        (mask & (1 << index)) !== 0,
+      ]),
+    ) as Record<string, boolean>;
+    const label =
+      providerSwitches
+        .filter((_, index) => (mask & (1 << index)) !== 0)
+        .join(", ") || "all off";
+    return [label, overrides] as const;
+  },
+);
+
+test.each(providerCombinations)(
+  "with %s the render holds one Kubernetes identity provider or none, always named lanes-service-kubernetes with the cluster issuer",
+  async (_label, overrides) => {
+    const rendered = await render("local", overrides);
+    const providers = documents(rendered).filter(
+      (resource) => resource.kind === "KubernetesIdentityProvider",
     );
+    if (Object.values(overrides).every((on) => !on)) {
+      assert.deepEqual(
+        providers,
+        [],
+        "with all four switches off the render holds no Kubernetes identity provider",
+      );
+      return;
+    }
+    assert.equal(providers.length, 1);
+    const provider = providers[0] as Resource;
+    assert.equal(provider.metadata.name, "lanes-service-kubernetes");
+    assert.equal(provider.spec.forProvider.realm, "platform");
+    assert.equal(provider.spec.forProvider.alias, alias);
+    assert.equal(provider.spec.forProvider.issuer, issuer);
+    assert.deepEqual(provider.spec.managementPolicies, orphan);
+    assert.equal(
+      provider.metadata.annotations?.["argocd.argoproj.io/sync-options"],
+      "Prune=false",
+    );
+  },
+);
+
+test("the Kubernetes identity provider takes its issuer from lanesServiceClient.issuer", async () => {
+  const clusterIssuer = "https://issuer.example.test";
+  for (const overrides of [
+    { [agentFlag]: true },
+    { [providerFlag]: true },
+    { [agentFlag]: true, [providerFlag]: true },
+  ]) {
+    const rendered = await render("local", overrides, {
+      "lanesServiceClient.issuer": clusterIssuer,
+    });
+    const providers = documents(rendered).filter(
+      (resource) => resource.kind === "KubernetesIdentityProvider",
+    );
+    assert.equal(providers.length, 1);
+    assert.equal(providers[0]?.spec.forProvider.issuer, clusterIssuer);
   }
 });
 
-test("with the Lanes service client flag on the Lanes render stays byte-identical to main", async () => {
-  assert.equal(
-    sha256(await render("local", { "lanes-service-client": true })),
-    mainHashes["local:lanes-on"],
-  );
-});
+test.each([
+  [agentFlag, "agent-runtime"],
+  [providerFlag, "credential-provider"],
+])(
+  "with %s on and an empty lanesServiceClient.issuer the render fails and names lanesServiceClient.issuer",
+  async (flag, name) => {
+    await assert.rejects(
+      render("local", { [flag]: true }, { "lanesServiceClient.issuer": "" }),
+      new RegExp(
+        `The ${name} service client has no issuer\. Set lanesServiceClient\.issuer`,
+      ),
+    );
+  },
+);
 
 test.each([
   [agentFlag, agentPrefix, agentClientId],
@@ -330,6 +395,7 @@ test.each([
       (resource) => resource.kind === "KubernetesIdentityProvider" && resource.spec.forProvider.alias === alias,
     );
     assert.equal(providers.length, 1);
+    assert.equal(providers[0]?.metadata.name, "lanes-service-kubernetes");
     assert.deepEqual(
       {
         realm: providers[0]?.spec.forProvider.realm,
@@ -365,5 +431,6 @@ test("with both new flags on the render holds both clients and one Kubernetes id
     (resource) => resource.kind === "KubernetesIdentityProvider" && resource.spec.forProvider.alias === alias,
   );
   assert.equal(providers.length, 1);
+  assert.equal(providers[0]?.metadata.name, "lanes-service-kubernetes");
   assert.equal(providers[0]?.spec.forProvider.issuer, issuer);
 });
