@@ -98,6 +98,62 @@ class LanesReadToolsTest {
     }
 
     @Test
+    fun `refuses read_queue with a path traversal product and an example slug`() {
+        val api = FakeReadLanesApi(knownTokens = setOf(knownToken))
+
+        assertThatThrownBy {
+            defaultServer(api).callTool("read_queue", mapOf("product" to "../weights"), McpSession(knownToken))
+        }
+            .isInstanceOf(LanesMcpException::class.java)
+            .hasMessageContaining("../weights")
+            .hasMessageContaining("slug")
+            .hasMessageContaining("alpha")
+        assertThat(api.calls).isEmpty()
+    }
+
+    @Test
+    fun `refuses read_queue with a query in the product and an example slug`() {
+        val api = FakeReadLanesApi(knownTokens = setOf(knownToken))
+
+        assertThatThrownBy {
+            defaultServer(api).callTool("read_queue", mapOf("product" to "alpha?x=1"), McpSession(knownToken))
+        }
+            .isInstanceOf(LanesMcpException::class.java)
+            .hasMessageContaining("alpha?x=1")
+            .hasMessageContaining("slug")
+            .hasMessageContaining("alpha")
+        assertThat(api.calls).isEmpty()
+    }
+
+    @Test
+    fun `refuses read_queue with a space in the product and an example slug`() {
+        val api = FakeReadLanesApi(knownTokens = setOf(knownToken))
+
+        assertThatThrownBy {
+            defaultServer(api).callTool("read_queue", mapOf("product" to "a b"), McpSession(knownToken))
+        }
+            .isInstanceOf(LanesMcpException::class.java)
+            .hasMessageContaining("a b")
+            .hasMessageContaining("slug")
+            .hasMessageContaining("alpha")
+        assertThat(api.calls).isEmpty()
+    }
+
+    @Test
+    fun `refuses read_queue with an upper-case product and an example slug`() {
+        val api = FakeReadLanesApi(knownTokens = setOf(knownToken))
+
+        assertThatThrownBy {
+            defaultServer(api).callTool("read_queue", mapOf("product" to "Alpha"), McpSession(knownToken))
+        }
+            .isInstanceOf(LanesMcpException::class.java)
+            .hasMessageContaining("Alpha")
+            .hasMessageContaining("slug")
+            .hasMessageContaining("alpha")
+        assertThat(api.calls).isEmpty()
+    }
+
+    @Test
     fun `passes no Authorization header when the call has no token`() {
         val api = FakeReadLanesApi(knownTokens = setOf(knownToken))
 

@@ -7,7 +7,7 @@ The server has two tools while `lanesMcpEnabled` is true:
 - `read_weights` sends one `GET /weights` call and answers with its status and body, including `version`.
 - `read_queue` sends one `GET /queues/{product}` call with the `product` argument and answers with its status and body, including `version`.
 
-Each tool sends one API call. A tool never sends two.
+Each tool sends one API call.
 
 The server lists tools only while the setting `lanesMcpEnabled` is true. The setting defaults to false. The module is not wired into the Lanes application, so it changes no running behaviour.
 
