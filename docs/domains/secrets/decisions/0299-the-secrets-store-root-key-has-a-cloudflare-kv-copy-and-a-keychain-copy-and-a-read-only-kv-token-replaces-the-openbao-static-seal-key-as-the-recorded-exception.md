@@ -73,9 +73,7 @@ The [Status section above](#status) records the four points that owner-main mapp
   - **Known limit: swap.** The memory that holds the root key can reach the disk through swap. The boot step refuses such a host, as stated above. The swap fix is [Turn off or encrypt the swap of kore-epyc before a real secret value enters a store](https://github.com/corekraft/kore/issues/9731).
 - **Gate.** No real secret value goes into kore-nonprod or kore-prod. The swap fix, [Turn off or encrypt the swap of kore-epyc before a real secret value enters a store](https://github.com/corekraft/kore/issues/9731), must be in place first.
 
-  No exception allows a root key in swap. The boot step must refuse to read the root key on a host of kore-nonprod or kore-prod whose swap is on and not encrypted. The refusal is part of the boot step and has its own test.
-
-  Until the swap fix is in place, no root key, no read token and no boot step run on kore-epyc. No root key, no read token and no boot step run on any other host of kore-nonprod or kore-prod. The host has swap on and not encrypted. Tests on kore-local with a made-up key stay allowed.
+  Until the swap fix is in place, no root key, no read token and no boot step run on kore-epyc. The same rule holds for each other host of kore-nonprod or kore-prod while its swap is on and not encrypted. Tests on kore-local with a made-up key stay allowed.
 - **The exceptions in the list change only when the boot step is live.** Until the boot step is live, the list names both exceptions. That boot step is [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621). They are [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [`The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception`](0299-the-secrets-store-root-key-has-a-cloudflare-kv-copy-and-a-keychain-copy-and-a-read-only-kv-token-replaces-the-openbao-static-seal-key-as-the-recorded-exception.md). The static seal key record becomes superseded only then, and the read token takes the place of the seal key. The rule "secrets live only in the secrets store" gives the read token the place of the seal key, and no other exception changes.
 
 ## Consequences
@@ -94,7 +92,7 @@ The [Status section above](#status) records the four points that owner-main mapp
 
 ## Owner steps
 
-The owner does these steps by hand. The list reaches the owner. No agent reads, moves or prints a key.
+The owner does these steps by hand. No agent reads, moves or prints a key.
 
 1. Make the KV namespace in the existing Cloudflare account. Write the root key into it as one value.
 2. Make the read token. Limit it to read rights on that one KV namespace. Place it in the root-only file on the host, with mode 0400.
