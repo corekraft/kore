@@ -319,7 +319,7 @@ before the rendered manifest is printed or written to disk.
 ## Capability requests
 
 The two capability requests Platform releases has filed against this domain
-([Refuse the Argo CD rollback only once kore-config-delivery is installed](https://github.com/corekraft/kore/issues/2122) and the sizing order) are undecided and are not listed as capabilities.
+([Refuse the Argo CD rollback only once kore-config-delivery is installed](https://github.com/corekraft/kore/issues/2122) and [Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)) are undecided and are not listed as capabilities.
 
 ## Open questions
 
