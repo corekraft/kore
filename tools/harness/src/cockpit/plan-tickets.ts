@@ -128,14 +128,19 @@ function reportReplyFailure(
   failTicketsOf(batch, reply.reason, reply.fix, state);
 }
 
+const ANSWER_ERROR_FIX =
+  "Read the message of GitHub above. If it names a rate limit, wait until the limit resets, at most one hour. If not, check that GITHUB_TOKEN can read this repository. Then run the command again.";
+
 function stopOnAnswer(
   batch: readonly IssueLink[],
   errors: readonly Record<string, unknown>[],
   state: ReadState,
 ): void {
-  const reason = errorMessages(errors) ?? "the answer has no repository";
-  state.stoppedFailure = { reason, fix: UNKNOWN_ANSWER_FIX };
-  failTicketsOf(batch, reason, UNKNOWN_ANSWER_FIX, state);
+  const message = errorMessages(errors);
+  const reason = message ?? "the answer has no repository";
+  const fix = message === undefined ? UNKNOWN_ANSWER_FIX : ANSWER_ERROR_FIX;
+  state.stoppedFailure = { reason, fix };
+  failTicketsOf(batch, reason, fix, state);
 }
 
 function failTicketsOf(
