@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, vi } from "vitest";
 import { COMMANDS } from "../src/testing/index.js";
+import { SIGNATURE_SUFFIX, signatureFor } from "./backup-restore-fixtures.js";
 
 export const IDENTITY = "/keys/controller.txt";
 export const STAMP = "2026-11-23T04-05-06Z.sql.age";
@@ -67,6 +68,27 @@ export function storedBackup(
   manifest: object = MANIFEST,
 ): Record<string, string> {
   return { [OBJECT]: CIPHER, [MANIFEST_KEY]: JSON.stringify(manifest) };
+}
+
+export function signedBackup(
+  manifest: object = MANIFEST,
+): Record<string, string> {
+  const stored = storedBackup(manifest);
+  return {
+    ...stored,
+    [`${MANIFEST_KEY}${SIGNATURE_SUFFIX}`]: signatureFor(stored[MANIFEST_KEY]!),
+  };
+}
+
+function listingOf(stored: Record<string, string>, prefix: string): string {
+  const entries = Object.entries(stored)
+    .filter(([key]) => key.startsWith(prefix))
+    .map(
+      ([key, body]) =>
+        `<Contents><Key>${key}</Key><Size>${Buffer.byteLength(body)}</Size></Contents>`,
+    )
+    .join("");
+  return `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>false</IsTruncated>${entries}</ListBucketResult>`;
 }
 
 function ok(stdout: string) {
@@ -192,8 +214,14 @@ async function runRestore(
 
 function stubTarget(harness: RestoreHarness, stored: Record<string, string>) {
   const fetch = vi.fn(async (url: string | URL) => {
+    const address = new URL(String(url));
+    if (address.searchParams.has("list-type")) {
+      const prefix = address.searchParams.get("prefix") ?? "";
+      harness.calls.push({ command: "LIST", args: [prefix] });
+      return new Response(listingOf(stored, prefix), { status: 200 });
+    }
     const key = decodeURIComponent(
-      new URL(String(url)).pathname.replace(/^\/backups\//, ""),
+      address.pathname.replace(/^\/backups\//, ""),
     );
     harness.calls.push({ command: "GET", args: [key] });
     const body = stored[key];
