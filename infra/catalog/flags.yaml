@@ -896,6 +896,12 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "agent-runtime-sandbox-reports",
+        "kind": "feature",
+        "pending": true,
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "lanes-token-scopes",
         "kind": "feature",
         "applies": ["local", "nonprod"]
