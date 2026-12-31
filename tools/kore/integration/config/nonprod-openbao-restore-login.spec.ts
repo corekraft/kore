@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { test } from "vitest";
 import { featureEnabled, loadRepository } from "../../src/config/index.js";
 import {
@@ -54,6 +54,28 @@ test("declares the restore mount in the restore layer alone, and in no other val
       text,
       new RegExp(mount),
       `infra/environments/${file} declares the ${mount} mount. Only ${restoreLayer} declares it.`,
+    );
+  }
+  const tofuFiles = await readdir(join(repository.root, "infra/tofu"), {
+    recursive: true,
+    withFileTypes: true,
+  });
+  for (const entry of tofuFiles) {
+    if (!entry.isFile()) {
+      continue;
+    }
+    const file = join(entry.parentPath, entry.name);
+    const label = relative(repository.root, file);
+    const text = await readFile(file, "utf8");
+    assert.doesNotMatch(
+      text,
+      new RegExp(mount),
+      `${label} declares ${mount}. Self-initialization is the only writer of ${mount}, ${roleName} and its policy.`,
+    );
+    assert.doesNotMatch(
+      text,
+      new RegExp(roleName),
+      `${label} declares ${roleName}. Self-initialization is the only writer of ${mount}, ${roleName} and its policy.`,
     );
   }
 });
