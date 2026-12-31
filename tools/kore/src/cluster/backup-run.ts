@@ -19,7 +19,6 @@ import {
 import { ownTargetOf, type OwnTarget } from "./backup-database-target.js";
 import { backupRecipients } from "./backup-recipients.js";
 import type { ObjectStore } from "./backup-s3.js";
-import { SIGNATURE_SUFFIX, sha256 } from "./export-manifest.js";
 import type { DumpResult } from "./backup-tools.js";
 
 export interface BackupJob {
@@ -227,6 +226,7 @@ export async function runBackup(
   deps: BackupDeps,
   job: BackupJob,
 ): Promise<BackupOutcome> {
+  const { SIGNATURE_SUFFIX, sha256 } = await import("./export-manifest.js");
   const recipients = backupRecipients({
     canary: job.canary,
     recipients: job.recipients,

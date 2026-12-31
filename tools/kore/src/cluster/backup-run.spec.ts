@@ -170,6 +170,35 @@ test("a stored backup records its freshness last, with its manifest and the byte
   expect(record).toHaveBeenCalledWith(BUILT, Buffer.from("CIPHER"));
 });
 
+test("a failed import of the export-manifest module ends the run before anything is stored, and no signature, manifest or freshness record is written", async () => {
+  vi.resetModules();
+  vi.doMock("./export-manifest.js", () => ({
+    get SIGNATURE_SUFFIX(): string {
+      throw new Error("cannot load the export-manifest module");
+    },
+    sha256: (): string => {
+      throw new Error("cannot load the export-manifest module");
+    },
+  }));
+  try {
+    const log: string[] = [];
+    const record = vi.fn(async () => {
+      log.push("record");
+    });
+    const collaborators = { ...deps(log), record };
+    const { runBackup: runFreshBackup } = await import("./backup-run.js");
+    await expect(runFreshBackup(collaborators, job)).rejects.toThrow(
+      "cannot load the export-manifest module",
+    );
+    expect(log).toEqual([]);
+    expect(collaborators.store.put).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+  } finally {
+    vi.doUnmock("./export-manifest.js");
+    vi.resetModules();
+  }
+});
+
 test("a refused freshness record fails the run, so the database is reported as not backed up", async () => {
   const collaborators = {
     ...deps([]),

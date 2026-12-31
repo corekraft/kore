@@ -58,6 +58,40 @@ async function removeAll(
   }
 }
 
+async function confirmDelete(
+  repository: Repository,
+  confirm: (question: string) => Promise<boolean>,
+  target: { bucket: string; endpoint: string },
+  kept: number,
+  selected: readonly string[],
+): Promise<void> {
+  const question = `Delete ${selected.length} backup object(s) from ${target.bucket} at ${target.endpoint}, keeping the newest ${kept} per database? Type y to delete: `;
+  if (!(await confirm(question))) {
+    throw new Error(
+      `backup prune was not confirmed; nothing was deleted; rerun kore backup prune --environment ${repository.environment.name} and type y to delete`,
+    );
+  }
+}
+
+async function removeSelected(
+  repository: Repository,
+  options: PruneOptions,
+  secret: string,
+  selected: readonly string[],
+): Promise<void> {
+  const { root, environment } = repository;
+  const remover = options.admin(
+    await controllerCredentials(
+      options.runner,
+      root,
+      environment.name,
+      `${secret}-delete`,
+      PRUNE,
+    ),
+  );
+  await removeAll(remover, selected, environment.name);
+}
+
 export async function pruneBackups(
   repository: Repository,
   options: PruneOptions,
@@ -106,21 +140,7 @@ export async function pruneBackups(
       ...why,
     };
   }
-  const question = `Delete ${selected.length} backup object(s) from ${target.bucket} at ${target.endpoint}, keeping the newest ${kept} per database? Type y to delete: `;
-  if (!(await options.confirm(question))) {
-    throw new Error(
-      `backup prune was not confirmed; nothing was deleted; rerun kore backup prune --environment ${environment.name} and type y to delete`,
-    );
-  }
-  const remover = options.admin(
-    await controllerCredentials(
-      options.runner,
-      root,
-      environment.name,
-      `${secret}-delete`,
-      PRUNE,
-    ),
-  );
-  await removeAll(remover, selected, environment.name);
+  await confirmDelete(repository, options.confirm, target, kept, selected);
+  await removeSelected(repository, options, secret, selected);
   return { status: "pruned", bucket: target.bucket, deleted: selected, ...why };
 }
