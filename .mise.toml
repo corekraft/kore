@@ -211,8 +211,8 @@ description = "Run the config spec of the flag service image: its Jib plugin, ba
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
 
 [tasks.test-integration-base-image-pins]
-description = "Run the config specs that pin the Node base images of the Backstage, kore-backup, canary-prober and uptime-publisher Dockerfiles and the reference app Dockerfile by digest, and the version catalog that records them. Reads files only; no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-dockerfile.spec.ts integration/config/kore-backup-dockerfile.spec.ts integration/config/canary-prober-dockerfile.spec.ts integration/config/kore-uptime-publisher-image.spec.ts integration/config/config-pins.spec.ts integration/config/image-pins.spec.ts integration/config/base-image-node-version.spec.ts"
+description = "Run the config specs that pin the Node base images of the Backstage, kore-backup and canary-prober Dockerfiles and the reference app Dockerfile by digest, and the version catalog that records them. Reads files only; no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-dockerfile.spec.ts integration/config/kore-backup-dockerfile.spec.ts integration/config/canary-prober-dockerfile.spec.ts integration/config/config-pins.spec.ts integration/config/image-pins.spec.ts integration/config/base-image-node-version.spec.ts"
 
 [tasks.test-integration-lanes-image]
 description = "Run the config spec of the lanes image: its Jib plugin, base image, Spring Boot pins in the lanes build and its mcp subproject, and its user. No cluster and no Docker"
@@ -1002,7 +1002,7 @@ run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .g
 
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"
-run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/uptime-publisher/Dockerfile images/keycloak/Dockerfile"
+run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/keycloak/Dockerfile"
 
 [tasks.scan]
 description = "Run every security and quality scan"
