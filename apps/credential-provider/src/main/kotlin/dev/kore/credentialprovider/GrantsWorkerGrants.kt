@@ -126,10 +126,9 @@ class GrantsWorkerGrants(
     }
 
     private fun tlsFailure(cause: Throwable): GrantsFailure {
-        val message = "The TLS connection to Grants failed: ${cause.javaClass.simpleName}. Check three things. " +
-            "The file in ${GrantsSettings.CA_FILE} must hold the CA that signs the certificate of Grants. " +
-            "The certificate must name the host of ${GrantsSettings.URL}. " +
-            "The certificate must not have expired."
+        val message = "The TLS connection to Grants was refused: ${cause.javaClass.simpleName}. " +
+            "Check that the file in ${GrantsSettings.CA_FILE} holds the CA that signs the certificate of Grants, " +
+            "that the certificate names the host of ${GrantsSettings.URL}, and that it has not expired."
         return GrantsFailure(message, message)
     }
 

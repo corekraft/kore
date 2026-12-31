@@ -484,10 +484,9 @@ class GrantsWorkerGrantsTest {
     }
 
     private fun tlsFailureText(reason: String): String =
-        "The TLS connection to Grants failed: $reason. Check three things. " +
-            "The file in ${GrantsSettings.CA_FILE} must hold the CA that signs the certificate of Grants. " +
-            "The certificate must name the host of ${GrantsSettings.URL}. " +
-            "The certificate must not have expired."
+        "The TLS connection to Grants was refused: $reason. Check that the file in ${GrantsSettings.CA_FILE} " +
+            "holds the CA that signs the certificate of Grants, that the certificate names the host of " +
+            "${GrantsSettings.URL}, and that it has not expired."
 
     private fun grantsHttps(pki: TestPki): GrantsHttps = GrantsHttps(pki)
 
