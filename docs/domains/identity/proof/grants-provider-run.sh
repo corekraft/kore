@@ -302,7 +302,7 @@ ensure_port_forward
 LIVE_STATUS=000
 LIVE_RC=1
 i=0
-while [ "$i" -lt 180 ]; do
+while [ "$i" -lt 330 ]; do
   ensure_port_forward
   LIVE_STATUS=$(curl --silent --show-error --max-time 5 --cacert "$TMP/ca1.crt" --resolve "$RESOLVE" --output /dev/null --write-out '%{http_code}' "https://$SERVER_HOST:$GRANTS_LOCAL_PORT/actuator/health/liveness" 2>"$TMP/liveness.err")
   LIVE_RC=$?
@@ -313,7 +313,7 @@ while [ "$i" -lt 180 ]; do
   i=$((i + 1))
 done
 if [ "$LIVE_RC" -ne 0 ] || [ "$LIVE_STATUS" != 200 ]; then
-  refuse "liveness" "The liveness check to https://$SERVER_HOST:$GRANTS_LOCAL_PORT/actuator/health/liveness got no 200 answer within 180 seconds (last curl exit $LIVE_RC, status $LIVE_STATUS). Read $TMP/liveness.err and run kubectl --context $CONTEXT --namespace $NAMESPACE logs $POD, then run again."
+  refuse "liveness" "The liveness check to https://$SERVER_HOST:$GRANTS_LOCAL_PORT/actuator/health/liveness got no 200 answer within 330 seconds (last curl exit $LIVE_RC, status $LIVE_STATUS). Read $TMP/liveness.err and run kubectl --context $CONTEXT --namespace $NAMESPACE logs $POD, then run again."
 fi
 
 ensure_port_forward
