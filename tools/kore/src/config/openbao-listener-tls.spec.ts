@@ -9,10 +9,10 @@ import {
   enabledComponents,
   loadRepository,
   orderedComponents,
-  withOpenbaoListenerAfterConfig,
   type Component,
   type Repository,
 } from "./index.js";
+import { withOpenbaoListenerAfterConfig } from "./openbao-listener-after-config.js";
 import { overlayErrors } from "./overlay-errors.js";
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));

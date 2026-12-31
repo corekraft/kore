@@ -234,7 +234,6 @@ export {
 export type { Amount, PlatformRequests } from "./capacity-fit.js";
 export { findRoot } from "./config.js";
 export { withBackstageAfterConfig } from "./backstage-after-config.js";
-export { withOpenbaoListenerAfterConfig } from "./openbao-listener-after-config.js";
 export {
   appliedFlags,
   flagEntry,
