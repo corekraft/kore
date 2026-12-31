@@ -281,6 +281,37 @@ class TranscriptFileStoreTest {
     }
 
     @Test
+    fun `refuses a missing transcript file whose confirmation names bytes, and names the sandbox and the next step`() {
+        val writing = store()
+        writing.write(SANDBOX_ID, "one\n".toByteArray(Charsets.UTF_8))
+        writing.write(SANDBOX_ID, "one\ntwo\n".toByteArray(Charsets.UTF_8))
+        Files.delete(directory.resolve(FILE_NAME))
+        val restarted = store()
+
+        val error = assertThrows(IOException::class.java) {
+            restarted.write(SANDBOX_ID, "next\n".toByteArray(Charsets.UTF_8))
+        }
+
+        assertTrue(error.message.orEmpty().contains(SANDBOX_ID), error.message)
+        assertTrue(error.message.orEmpty().contains("before the next command"), error.message)
+        assertFalse(Files.exists(directory.resolve(FILE_NAME)))
+        assertTrue(Files.exists(directory.resolve(CONFIRMATION_NAME)))
+    }
+
+    @Test
+    fun `starts a missing transcript file empty when its confirmation names size 0, as after a stop in the first write`() {
+        store().write(SANDBOX_ID, transcript)
+        Files.delete(directory.resolve(FILE_NAME))
+        val restarted = store()
+        val next = "next\n".toByteArray(Charsets.UTF_8)
+
+        restarted.write(SANDBOX_ID, next)
+
+        assertEquals(next.toList(), Files.readAllBytes(directory.resolve(FILE_NAME)).toList())
+        assertTrue(restarted.archive(record()) is ArchiveResult.Confirmed)
+    }
+
+    @Test
     fun `a transcript that was cut stays cut after the restart`() {
         val cutting = CommandTranscript(SANDBOX_ID, store(), limit = 200)
         repeat(10) { cutting.record("step $it", "x".repeat(40)) }

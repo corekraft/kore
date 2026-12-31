@@ -111,7 +111,18 @@ class TranscriptFileStore(
 
     private fun oldTextOf(sandbox: String): OldText {
         val path = fileOf(sandbox)
-        if (!Files.exists(path)) return OldText(ByteArray(0), closed = false)
+        if (!Files.exists(path)) {
+            val confirmations = readConfirmations(sandbox)
+            if (confirmations.none { it.size == 0 } && confirmations.any { it.size > 0 }) {
+                throw IOException(
+                    "The transcript file of the agent sandbox $sandbox is missing, but its confirmation names " +
+                        "${confirmations.maxOf { it.size }} bytes. The store refuses to start the transcript empty, " +
+                        "so the lost text is not hidden. Keep both files. Check the missing transcript by hand " +
+                        "before the next command.",
+                )
+            }
+            return OldText(ByteArray(0), closed = false)
+        }
         val old = Files.readAllBytes(path)
         val confirmations = readConfirmations(sandbox)
         if (confirmations.none { matches(old, it) }) {
