@@ -43,6 +43,7 @@ const JOB_NAMES: Record<string, string[]> = {
     "fast",
     "scan",
     "changes",
+    "release-images-build",
     "undercurrent",
     "flag-service",
     "barrel-rule",

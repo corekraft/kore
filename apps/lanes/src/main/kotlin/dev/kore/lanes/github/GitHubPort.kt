@@ -15,8 +15,10 @@ interface GitHubPort {
 
     fun openPullRequests(): GitHubResult<List<PullRequestView>>
 
-    fun openLeaves(productSlug: String): GitHubResult<List<Int>>
+    fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>>
 }
+
+data class OpenLeaf(val number: Int, val labels: List<String>)
 
 data class PullRequestView(val number: Int, val title: String, val link: String, val issues: List<LinkedIssue>)
 

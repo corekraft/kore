@@ -41,13 +41,20 @@ const FLAGGER_OBJECT =
   "corekraft/platform/svc/flagger/environment=nonprod/database=flag-service-db/date=2026-12-23/2026-12-23T04-05-06Z.sql.age";
 const LEADS_OBJECT =
   "nonprod/leads--nonprod/leads-db/app/2026-12-23T04-05-06Z.sql.age";
+const OPENBAO = "http://openbao.example:8200";
+const TOKEN_FILE = "openbao-token";
+const SERVICE_JWT = ["made", "up", "service-account-jwt"].join(".");
+const CLIENT_TOKEN = ["made", "up", "client-token"].join("-");
+const SIGNATURE = Buffer.from("made-up-signature").toString("base64");
 
 let directory: string;
 let writes: { bucket: string; accessKeyId: string; key: string }[];
 
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "backup-main-target-"));
+  await writeFile(join(directory, TOKEN_FILE), SERVICE_JWT);
   writes = [];
+  vi.stubGlobal("fetch", openbaoNetwork);
   vi.mocked(freshnessRecorder).mockReturnValue(async () => {});
   vi.mocked(readPassword).mockResolvedValue("password");
   vi.mocked(encryptDump).mockResolvedValue("CIPHER");
@@ -70,8 +77,24 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.unstubAllGlobals();
   await rm(directory, { recursive: true, force: true });
 });
+
+async function openbaoNetwork(
+  input: Parameters<typeof fetch>[0],
+): Promise<Response> {
+  const url = String(input instanceof Request ? input.url : input);
+  if (url === `${OPENBAO}/v1/auth/kubernetes/login`) {
+    return Response.json({ auth: { client_token: CLIENT_TOKEN } });
+  }
+  if (url === `${OPENBAO}/v1/kore-backup-signing/sign/backup-dump/sha2-256`) {
+    return Response.json({
+      data: { signature: `vault:v1:${SIGNATURE}` },
+    });
+  }
+  throw new Error(`unexpected request to ${url}`);
+}
 
 async function run(extra: readonly string[]): Promise<BackupBatch> {
   const outcome = await backupProgram({
@@ -96,6 +119,8 @@ async function run(extra: readonly string[]): Promise<BackupBatch> {
       KORE_BACKUP_KIND: "off-host",
       AWS_ACCESS_KEY_ID: "shared-id",
       AWS_SECRET_ACCESS_KEY: "shared-secret",
+      KORE_OPENBAO_ADDR: OPENBAO,
+      KORE_OPENBAO_TOKEN_PATH: join(directory, TOKEN_FILE),
     },
     runner: fakeRunner().runner,
     now: NOW,
@@ -109,6 +134,7 @@ async function run(extra: readonly string[]): Promise<BackupBatch> {
 
 const written = (object: string, bucket: string, accessKeyId: string) => [
   { bucket, accessKeyId, key: object },
+  { bucket, accessKeyId, key: `${object}.manifest.json.sig` },
   { bucket, accessKeyId, key: `${object}.manifest.json` },
 ];
 
