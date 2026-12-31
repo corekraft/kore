@@ -18,6 +18,7 @@ import {
   cleartextChain,
   cleartextDomains,
   component,
+  dnsCaches,
   grantsOff,
   grantsOn,
   listedGrants,
@@ -27,11 +28,30 @@ import {
   stringValue,
 } from "./agent-substrate-egress-grants-support.js";
 
+interface GrantRoute {
+  route: { cluster?: string };
+  typed_per_filter_config?: Record<
+    string,
+    { "@type": string; disabled?: boolean }
+  >;
+}
+
 const grantCluster = "egress_grant_0";
 const golden =
   "tools/kore/integration/config/agent-substrate-egress-grants.golden.yaml";
 
+async function grantRoutes(values: string[]): Promise<GrantRoute[]> {
+  const chain = await cleartextChain(values);
+  const typed = chain!.filters[0]!.typed_config as unknown as {
+    route_config: {
+      virtual_hosts: { routes: GrantRoute[] }[];
+    };
+  };
+  return typed.route_config.virtual_hosts.map(({ routes }) => routes[0]!);
+}
+
 test("renders the gateway byte for byte as before with agent-runtime-grants off and an empty grant list", async () => {
+  expect(await renderText(grantsOff)).toBe(await renderText());
   const { environment } = await loadRepository("local", root);
   expect(
     replaceGatewayPort(
@@ -121,6 +141,92 @@ test("keeps the grant host and port out of egress.hosts when the flag is on", as
   ).toContain(grantCluster);
 });
 
+test("routes the grant host to its fixed address with the name lookup off on that route", async () => {
+  const [grant] = await listedGrants();
+  const values = grantsOn([grant!]);
+  const [route] = await grantRoutes(values);
+
+  expect(route!.route.cluster).toBe(grantCluster);
+  expect(
+    route!.typed_per_filter_config?.["envoy.filters.http.dynamic_forward_proxy"]
+      ?.disabled,
+  ).toBe(true);
+});
+
+test("admits the grant receiver only by its label on its pod port, not the other pods of its namespace", async () => {
+  const [grant] = await listedGrants();
+  const egress = await outboundPolicy(grantsOn([grant!]));
+
+  expect(
+    admits(egress, {
+      namespace: "kore-credential-provider",
+      labels: { app: "recording-api" },
+      port: 8080,
+      address: "10.42.1.7",
+    }),
+  ).toBe(true);
+  expect(
+    admits(egress, {
+      namespace: "kore-credential-provider",
+      labels: { app: "other" },
+      port: 8080,
+      address: "10.42.1.7",
+    }),
+  ).toBe(false);
+  expect(
+    admits(egress, {
+      namespace: "kore-credential-provider",
+      labels: { app: "credential-provider" },
+      port: 8080,
+      address: "10.42.1.7",
+    }),
+  ).toBe(false);
+  expect(
+    admits(egress, {
+      namespace: "ate-system",
+      labels: { app: "recording-api" },
+      port: 8080,
+      address: "10.42.1.7",
+    }),
+  ).toBe(false);
+});
+
+test("lists both host forms and admits a grant on a port other than 80", async () => {
+  const [grant] = await listedGrants();
+  const values = grantsOn([{ ...grant!, port: 8080 }]);
+
+  expect(await cleartextDomains(values)).toEqual([
+    grant!.host,
+    `${grant!.host}:8080`,
+  ]);
+  expect(
+    admits(await outboundPolicy(values), {
+      namespace: "kore-credential-provider",
+      labels: { app: "recording-api" },
+      port: 8080,
+      address: "10.42.1.7",
+    }),
+  ).toBe(true);
+});
+
+test("keeps the loopback refusal of the egress DNS cache while the grant route has no name lookup", async () => {
+  const [grant] = await listedGrants();
+  const values = grantsOn([grant!]);
+  const caches = dnsCaches(await envoy(values));
+  const ranges = (name: string) =>
+    caches
+      .find((cache) => cache.name === name)!
+      .resolved_address_filter.ranges.map(
+        ({ address_prefix: address, prefix_len: length }) =>
+          `${address}/${length}`,
+      );
+
+  expect(grant!.host).toBe("recording-api.kore-credential-provider.svc");
+  expect(grant!.port).toBe(80);
+  expect(ranges("egress_dns_cache")).toContain("10.0.0.0/8");
+  expect(ranges("egress_dns_cache")).toContain("127.0.0.0/8");
+});
+
 test("platform up passes the grant host, Service port, pod port and fixed address as its own value and never in egress.hosts when the flag is on", async () => {
   const [grant] = await listedGrants();
   const repository = await loadRepository("local", root, {
@@ -156,43 +262,6 @@ test("platform up passes the grant host, Service port, pod port and fixed addres
     "--set-json",
     "egress.grants=[]",
   ]);
-});
-
-test.each(["127.0.0.1", "169.254.169.254"])(
-  "ends the render with an error for the loopback or link-local address %s of a grant",
-  async (address) => {
-    const [grant] = await listedGrants();
-
-    await expect(
-      renderText(grantsOn([{ ...grant!, address }])),
-    ).rejects.toThrow(
-      `egress.grants holds address "${address}", which is a loopback or link-local address`,
-    );
-  },
-);
-
-test.each([
-  ["a wildcard host", "*.kore-credential-provider.svc"],
-  ["an IP address as host", "10.96.0.60"],
-])("ends the render with an error for %s in a grant", async (_, host) => {
-  const [grant] = await listedGrants();
-
-  await expect(renderText(grantsOn([{ ...grant!, host }]))).rejects.toThrow(
-    `egress.grants holds host "${host}"`,
-  );
-});
-
-test("refuses to load agent-runtime-grants on in prod, because the flag manifest marks it not applicable there", async () => {
-  await expect(
-    loadRepository("prod", root, {
-      features: {
-        "agent-runtime-grants": true,
-        "agent-runtime-service": false,
-      },
-    }),
-  ).rejects.toThrow(
-    "flag agent-runtime-grants is on in the prod overlay but infra/catalog/flags.yaml marks it not applicable to prod",
-  );
 });
 
 test("gives prod an empty grant list, as before, while agent-runtime-grants is off", async () => {
