@@ -38,7 +38,9 @@ function storeWith(
       log: vi.fn(),
       flagOn: () => true,
       environment: "kore-nonprod",
-      firstValue: { read: async () => allFacts },
+      firstValue: {
+        read: async () => ({ facts: allFacts, failedReads: [] }),
+      },
       restorableBackup: {
         holdsVersion: async () => ({ holds: true, reason: "" }),
       },

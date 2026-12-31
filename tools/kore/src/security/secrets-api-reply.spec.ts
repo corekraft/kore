@@ -35,7 +35,9 @@ const allFacts = {
 function dependencies() {
   const log = vi.fn();
   const verifier = { verify: async (token: string) => tokens[token] };
-  const firstValue = { read: async () => allFacts };
+  const firstValue = {
+    read: async () => ({ facts: allFacts, failedReads: [] }),
+  };
   return {
     deps: {
       verifier,

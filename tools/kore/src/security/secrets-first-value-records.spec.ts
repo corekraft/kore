@@ -73,10 +73,13 @@ const refusedFacts = [
   "offBoxCopiesConfirmed",
 ];
 
+const missingIn = async (
+  port: Parameters<typeof firstValueMissing>[0],
+  env: string,
+) => (await firstValueMissing(port, env)).missing;
+
 async function expectMissing(records: DrillRecord[]): Promise<void> {
-  expect(await firstValueMissing(gateWith(records), environment)).toEqual(
-    refusedFacts,
-  );
+  expect(await missingIn(gateWith(records), environment)).toEqual(refusedFacts);
 }
 
 test("judges a good drill record as true and a record missing its drillName as false", () => {
@@ -86,12 +89,12 @@ test("judges a good drill record as true and a record missing its drillName as f
 
 test("refuses the first value of an environment when no drill record holds any fact", async () => {
   const port = gateWith([]);
-  expect(await firstValueMissing(port, environment)).toEqual(refusedFacts);
+  expect(await missingIn(port, environment)).toEqual(refusedFacts);
 });
 
 test("reads a complete record that names the fact, the environment, the drillName, the date, the snapshot id and the seal key id", async () => {
   const port = gateWith(recordsForAllFacts());
-  expect(await firstValueMissing(port, environment)).toEqual([]);
+  expect(await missingIn(port, environment)).toEqual([]);
 });
 
 test("keeps a rehearsal record, which has its own environment and name, in that environment only", async () => {
@@ -101,16 +104,16 @@ test("keeps a rehearsal record, which has its own environment and name, in that 
       drillName: "rehearsal-restore-drill",
     }),
   );
-  expect(await firstValueMissing(port, environment)).toEqual(refusedFacts);
-  expect(await firstValueMissing(port, "local")).toEqual([]);
+  expect(await missingIn(port, environment)).toEqual(refusedFacts);
+  expect(await missingIn(port, "local")).toEqual([]);
 });
 
 test("takes the restore fact of nonprod from a nonprod record only, not from a local rehearsal", async () => {
   const port = gateWith([
     recordOf({ environment: "local", drillName: "rehearsal-restore-drill" }),
   ]);
-  expect(await firstValueMissing(port, environment)).toEqual(refusedFacts);
-  expect(await firstValueMissing(port, "local")).toEqual([
+  expect(await missingIn(port, environment)).toEqual(refusedFacts);
+  expect(await missingIn(port, "local")).toEqual([
     "snapshotJobRan",
     "offBoxCopiesConfirmed",
   ]);
@@ -118,7 +121,7 @@ test("takes the restore fact of nonprod from a nonprod record only, not from a l
 
 test("counts a record of another environment as missing, so its fact is missing here", async () => {
   const port = gateWith(recordsForAllFacts({ environment: "local" }));
-  expect(await firstValueMissing(port, environment)).toEqual(refusedFacts);
+  expect(await missingIn(port, environment)).toEqual(refusedFacts);
 });
 
 test.each([
@@ -129,7 +132,7 @@ test.each([
   "counts a record as missing when it lacks the %s",
   async (_name, overrides) => {
     const port = gateWith(recordsForAllFacts(overrides));
-    expect(await firstValueMissing(port, environment)).toEqual(refusedFacts);
+    expect(await missingIn(port, environment)).toEqual(refusedFacts);
   },
 );
 
@@ -147,7 +150,7 @@ test("counts a record as missing when it has no seal key id", async () => {
 
 test("counts a record as missing when it did not pass", async () => {
   const port = gateWith(recordsForAllFacts({ passed: false }));
-  expect(await firstValueMissing(port, environment)).toEqual(refusedFacts);
+  expect(await missingIn(port, environment)).toEqual(refusedFacts);
 });
 
 test("counts a record with no passed field as missing", async () => {
@@ -156,12 +159,12 @@ test("counts a record with no passed field as missing", async () => {
     return record;
   });
   const port = gateWith(records);
-  expect(await firstValueMissing(port, environment)).toEqual(refusedFacts);
+  expect(await missingIn(port, environment)).toEqual(refusedFacts);
 });
 
 test("counts a record as missing when it names no drillName", async () => {
   const port = gateWith(recordsForAllFacts({ drillName: "" }));
-  expect(await firstValueMissing(port, environment)).toEqual(refusedFacts);
+  expect(await missingIn(port, environment)).toEqual(refusedFacts);
 });
 
 test("counts a record as missing when it has no drillName", async () => {
@@ -174,14 +177,14 @@ test("refuses a record older than 30 days, and accepts one exactly 30 days old",
       date: new Date(now.getTime() - 31 * day).toISOString(),
     }),
   );
-  expect(await firstValueMissing(tooOld, environment)).toEqual(refusedFacts);
+  expect(await missingIn(tooOld, environment)).toEqual(refusedFacts);
   const exactly30 = gateWith(
     recordsForAllFacts({
       date: new Date(now.getTime() - 30 * day).toISOString(),
       snapshotId: "2026-11-30T03-00-00Z",
     }),
   );
-  expect(await firstValueMissing(exactly30, environment)).toEqual([]);
+  expect(await missingIn(exactly30, environment)).toEqual([]);
 });
 
 test("counts a record as missing when it has no date", async () => {
@@ -206,7 +209,7 @@ test("refuses a drill fact whose snapshot time lies after the record date", asyn
       date: "2026-12-29T12:00:00.000Z",
     }),
   );
-  expect(await firstValueMissing(port, environment)).toEqual(refusedFacts);
+  expect(await missingIn(port, environment)).toEqual(refusedFacts);
 });
 
 test("accepts a snapshot taken at the same instant as the record date", async () => {
@@ -216,24 +219,24 @@ test("accepts a snapshot taken at the same instant as the record date", async ()
       date: "2026-12-29T12:00:00.000Z",
     }),
   );
-  expect(await firstValueMissing(port, environment)).toEqual([]);
+  expect(await missingIn(port, environment)).toEqual([]);
 });
 
 test("refuses a record whose snapshot id is not a snapshot timestamp", async () => {
   const port = gateWith(recordsForAllFacts({ snapshotId: "latest" }));
-  expect(await firstValueMissing(port, environment)).toEqual(refusedFacts);
+  expect(await missingIn(port, environment)).toEqual(refusedFacts);
 });
 
 test("refuses a record whose seal key id is not the current key id of its own store", async () => {
   const port = gateWith(
     recordsForAllFacts({ sealKeyId: "made-up-retired-static-seal-0" }),
   );
-  expect(await firstValueMissing(port, environment)).toEqual(refusedFacts);
+  expect(await missingIn(port, environment)).toEqual(refusedFacts);
 });
 
 test("refuses every record when the store names no current seal key id", async () => {
   const port = gateWith(recordsForAllFacts(), { currentKey: undefined });
-  expect(await firstValueMissing(port, environment)).toEqual(refusedFacts);
+  expect(await missingIn(port, environment)).toEqual(refusedFacts);
 });
 
 const token = "token-acme-writer";
@@ -307,6 +310,9 @@ test("the API refuses the write and logs the source and the cause when the drill
   });
   const response = await handleSecretsRequest(put, deps);
   expect(response.status).toBe(409);
+  expect(JSON.stringify(response.body)).toContain(
+    "This API could not read the drill records",
+  );
   expect(write).not.toHaveBeenCalled();
   const lines = log.mock.calls.map(([entry]) => String(entry));
   const sourceLines = lines.filter((line) => line.includes("drill records"));

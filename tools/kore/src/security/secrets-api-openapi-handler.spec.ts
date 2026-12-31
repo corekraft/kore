@@ -263,7 +263,7 @@ function dependencies(storeRejects = false): SecretsDependencies {
     log: vi.fn(),
     flagOn: () => true,
     environment: "kore-nonprod",
-    firstValue: { read: async () => held },
+    firstValue: { read: async () => ({ facts: held, failedReads: [] }) },
     restorableBackup: refusesEveryRestorableBackup,
   };
 }

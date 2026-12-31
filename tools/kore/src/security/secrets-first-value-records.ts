@@ -1,8 +1,10 @@
 import {
   firstValueFacts,
+  type FailedRead,
   type FirstValueFact,
   type FirstValueFacts,
   type FirstValueFactsPort,
+  type FirstValueFactsRead,
 } from "./secrets-first-value-gate.js";
 
 export interface DrillRecord {
@@ -101,17 +103,17 @@ function holdsFact(
 async function readOrNothing<T>(
   read: () => Promise<T>,
   nothing: T,
-  source: "drill records" | "current key",
+  source: FailedRead,
   log: (line: string) => void,
-): Promise<T> {
+): Promise<{ value: T; failedRead: FailedRead | undefined }> {
   try {
-    return await read();
+    return { value: await read(), failedRead: undefined };
   } catch (error: unknown) {
     const cause = error instanceof Error ? error.message : String(error);
     log(
       `The read of the ${source} failed with ${cause}. The first-value gate counts the facts as missing.`,
     );
-    return nothing;
+    return { value: nothing, failedRead: source };
   }
 }
 
@@ -119,8 +121,8 @@ export function recordedFirstValueFacts(
   inputs: RecordedFactsInputs,
 ): FirstValueFactsPort {
   return {
-    async read(environment: string): Promise<FirstValueFacts> {
-      const [records, currentKeyId] = await Promise.all([
+    async read(environment: string): Promise<FirstValueFactsRead> {
+      const [recordsRead, currentKeyRead] = await Promise.all([
         readOrNothing(
           () => inputs.records.read(),
           [],
@@ -134,6 +136,12 @@ export function recordedFirstValueFacts(
           inputs.log,
         ),
       ]);
+      const failedReads = [
+        recordsRead.failedRead,
+        currentKeyRead.failedRead,
+      ].filter((read): read is FailedRead => read !== undefined);
+      const records = recordsRead.value;
+      const currentKeyId = currentKeyRead.value;
       const now = inputs.now();
       const facts: FirstValueFacts = {};
       for (const fact of firstValueFacts) {
@@ -141,7 +149,7 @@ export function recordedFirstValueFacts(
           holdsFact(record, fact, environment, currentKeyId, now),
         );
       }
-      return facts;
+      return { facts, failedReads };
     },
   };
 }

@@ -143,18 +143,21 @@ async function writeSecret(
   if (madeUpRefused !== undefined) {
     return reply(deps, request, 400, { error: madeUpRefused }, value);
   }
-  const missing = await firstValueMissing(deps.firstValue, deps.environment);
+  const { missing, failedReads } = await firstValueMissing(
+    deps.firstValue,
+    deps.environment,
+  );
   const madeUpPasses = madeUpWritePasses(
     name,
     value,
     deps.madeUpValues?.() === true,
   );
-  if (missing.length > 0 && !madeUpPasses) {
+  if ((missing.length > 0 || failedReads.length > 0) && !madeUpPasses) {
     return reply(
       deps,
       request,
       409,
-      { error: describeMissingFacts(missing) },
+      { error: describeMissingFacts(missing, "write", failedReads) },
       value,
     );
   }

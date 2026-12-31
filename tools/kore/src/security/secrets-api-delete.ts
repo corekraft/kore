@@ -78,10 +78,13 @@ export async function deleteSecret(
   if (refusedName !== undefined) {
     return refusedName;
   }
-  const missing = await firstValueMissing(deps.firstValue, deps.environment);
-  if (missing.length > 0) {
+  const { missing, failedReads } = await firstValueMissing(
+    deps.firstValue,
+    deps.environment,
+  );
+  if (missing.length > 0 || failedReads.length > 0) {
     return reply(deps, request, 409, {
-      error: describeMissingFacts(missing, "delete"),
+      error: describeMissingFacts(missing, "delete", failedReads),
     });
   }
   if (request.ifMatch === undefined) {

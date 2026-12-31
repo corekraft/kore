@@ -100,7 +100,7 @@ describe("secretsServerSettings", () => {
 
   test("reads no first-value record yet, so the gate refuses every write", async () => {
     const settings = secretsServerSettings(variables, depsWith());
-    const facts = await settings.options.firstValue.read("kore-nonprod");
+    const { facts } = await settings.options.firstValue.read("kore-nonprod");
     expect(Object.values(facts)).not.toContain(true);
   });
 
