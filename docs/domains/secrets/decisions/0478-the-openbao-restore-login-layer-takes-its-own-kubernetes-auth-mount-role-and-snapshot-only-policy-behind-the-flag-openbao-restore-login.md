@@ -28,7 +28,7 @@ The nonprod OpenBao render had one Kubernetes auth path. A restore of the raft s
 - The layer renders only while the flag `openbao-restore-login` is on. The flag is off in every environment overlay and applies to nonprod only. No change in this record turns it on.
 - Self-initialization makes the restore login. A fresh OpenBao has no login that OpenTofu can use, so the restore login must exist before the first run. Self-initialization applies only while the flag `openbao-restore-login` is on, and only for a rebuild. After the restore, the OpenTofu stack is the one owner again.
 - The flag `openbao-operator-login` is the operator login of the same chain. The check `loginPairErrors` in [the flag manifest](../../../../tools/kore/src/config/flag-manifest.ts) refuses any overlay that turns both `openbao-restore-login` and `openbao-operator-login` on, so the run fails.
-- The flag `openbao-restore-login` goes on only after the seal key file under `/run/kore/openbao` exists. [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621) places that file. The key file is a condition of the flag `openbao`. [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621) names it. Until the file exists, the flag stays off, in every overlay.
+- The flag `openbao-restore-login` goes on only after the seal key file under `/run/kore/openbao` exists. [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621) places that file. The key file is a condition of the flag `openbao`. The same ticket names it. Until the file exists, the flag stays off, in every overlay.
 
 ## Why
 
@@ -38,5 +38,5 @@ The nonprod OpenBao render had one Kubernetes auth path. A restore of the raft s
 ## Consequences
 
 - The integration test `tools/kore/integration/config/nonprod-openbao-restore-login.spec.ts` renders and tests the layer.
-- The Secrets decision record for the layer's self-initialization is in another record. The throwaway container proof, and the bootstrap-exclusivity and base-equality tests of the older local branch, are in other records and tests.
+- The base-equality test is in this pull request, in `tools/kore/integration/config/nonprod-openbao-restore-login.spec.ts`. The bootstrap-exclusivity test is in [`feat(secrets): the OpenBao restore login is rendered only while its value is on`](https://github.com/corekraft/kore/pull/9801), in `tools/kore/src/config/flag-manifest-login-pair.spec.ts`. The throwaway container proof is not built yet.
 - This record gives no consent to apply the layer to a cluster.
