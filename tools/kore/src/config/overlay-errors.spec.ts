@@ -207,7 +207,7 @@ test("a component that its own flag gates off may depend on a gated one, since b
   expect(await overlayErrors(repository([gated]))).toEqual([]);
 });
 
-test("application values must name an application in the catalog of applications", async () => {
+test("application values must use the name of a folder below apps/", async () => {
   vi.mocked(readdir).mockResolvedValue([
     { name: "grants", isDirectory: () => true },
   ] as never);
