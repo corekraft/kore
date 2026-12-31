@@ -122,6 +122,8 @@ spec:
                 - {name: KORE_BACKUP_KIND, value: {{ $job.target.kind | quote }}}
                 - {name: KORE_OPENBAO_ADDR, value: {{ .Values.backupJobs.openbaoAddress | quote }}}
                 - {name: KORE_OPENBAO_TOKEN_PATH, value: "/var/run/secrets/openbao/token"}
+                - {name: KORE_SNAPSHOT_JOB, valueFrom: {fieldRef: {fieldPath: "metadata.labels['batch.kubernetes.io/job-name']"}}}
+                - {name: KORE_SNAPSHOT_CRONJOB, value: {{ $name | quote }}}
                 - {name: AWS_ACCESS_KEY_ID, valueFrom: {secretKeyRef: {name: {{ $credentialSecret | quote }}, key: AWS_ACCESS_KEY_ID}}}
                 - {name: AWS_SECRET_ACCESS_KEY, valueFrom: {secretKeyRef: {name: {{ $credentialSecret | quote }}, key: AWS_SECRET_ACCESS_KEY}}}
               resources:

@@ -10,6 +10,13 @@ abstract class GitHubPortOpenLeavesContract {
     fun `lists open leaves of product`() {
         val result = portForListingOpenLeaves().openLeaves("alpha")
 
-        assertThat(result).isEqualTo(GitHubResult.Done(listOf(21, 22)))
+        assertThat(result).isEqualTo(
+            GitHubResult.Done(
+                listOf(
+                    OpenLeaf(21, listOf("product-alpha", "shape:impl")),
+                    OpenLeaf(22, listOf("product-alpha")),
+                ),
+            ),
+        )
     }
 }

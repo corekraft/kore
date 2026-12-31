@@ -14,6 +14,8 @@ import { s3ObjectStore } from "./backup-s3.js";
 export const openbaoSnapshotMode = "openbao-snapshot";
 export const openbaoAddressVariable = "KORE_OPENBAO_ADDR";
 export const openbaoTokenPathVariable = "KORE_OPENBAO_TOKEN_PATH";
+export const snapshotJobVariable = "KORE_SNAPSHOT_JOB";
+export const snapshotCronJobVariable = "KORE_SNAPSHOT_CRONJOB";
 
 export interface OpenBaoSnapshotRequest {
   env: NodeJS.ProcessEnv;
@@ -67,22 +69,42 @@ function openbaoSnapshotDepsOf(
   };
 }
 
+function snapshotJobNamesOf(env: NodeJS.ProcessEnv): {
+  snapshotJob: string;
+  cronJob: string;
+} {
+  const snapshotJob = env[snapshotJobVariable];
+  if (!snapshotJob) {
+    throw new Error(
+      `${snapshotJobVariable} is not set: the chart reads the Job name of the pod through the downward API as metadata.labels['batch.kubernetes.io/job-name'] and hands it in under this name, so mount that field there, then run the snapshot again; nothing was read`,
+    );
+  }
+  const cronJob = env[snapshotCronJobVariable];
+  if (!cronJob) {
+    throw new Error(
+      `${snapshotCronJobVariable} is not set: the chart hands in the name of the snapshot CronJob under this name, so the job can check that its Job belongs to that CronJob; the platform-config chart sets it from backupJobs.openbaoSnapshotCronJob; check that value, update the platform, then run the snapshot again from its CronJob; nothing was read`,
+    );
+  }
+  return { snapshotJob, cronJob };
+}
+
 export async function runOpenBaoSnapshotFor(
   request: OpenBaoSnapshotRequest,
 ): Promise<OpenBaoSnapshotOutcome> {
   const config = backupConfigFromEnv(request.env);
-  return await runOpenBaoSnapshot(
-    openbaoSnapshotDepsOf(request.env, request.runner, config),
-    {
-      environment: request.environment,
-      namespace: request.namespace,
-      cluster: request.cluster,
-      kind: config.kind,
-      recipients: request.recipients,
-      sealKeyId: request.sealKeyId,
-      now: request.now,
-    },
-  );
+  const deps = openbaoSnapshotDepsOf(request.env, request.runner, config);
+  const names = snapshotJobNamesOf(request.env);
+  return await runOpenBaoSnapshot(deps, {
+    environment: request.environment,
+    namespace: request.namespace,
+    cluster: request.cluster,
+    kind: config.kind,
+    recipients: request.recipients,
+    sealKeyId: request.sealKeyId,
+    now: request.now,
+    cronJob: names.cronJob,
+    snapshotJob: names.snapshotJob,
+  });
 }
 
 export interface OpenBaoSnapshotFlags {
