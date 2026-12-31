@@ -27,8 +27,17 @@ class LineFieldsReaderTest {
             enteredAt = null,
         )
 
-    private fun subIssueJson(number: Int, title: String = "Sub-issue $number", state: String = "open") =
-        """{"number":$number,"title":"$title","html_url":"https://github.com/corekraft/kore/issues/$number","state":"$state","labels":[]}"""
+    private fun subIssueJson(
+        number: Int,
+        title: String = "Sub-issue $number",
+        state: String = "open",
+        blockedBy: Int = 0,
+        totalBlockedBy: Int = blockedBy,
+    ) =
+        """{"number":$number,"title":"$title","html_url":"https://github.com/corekraft/kore/issues/$number","state":"$state","labels":[],"issue_dependencies_summary":{"blocked_by":$blockedBy,"total_blocked_by":$totalBlockedBy}}"""
+
+    private fun blockerJson(number: Int, labels: List<String>, state: String = "open", title: String = "Blocker $number") =
+        """{"number":$number,"title":"$title","html_url":"https://github.com/corekraft/kore/issues/$number","state":"$state","labels":[${labels.joinToString(",") { """{"name":"$it"}""" }}]}"""
 
     private fun pullRequestJson(number: Int, body: String = "", title: String = "Pull request $number") =
         """{"number":$number,"title":"$title","html_url":"https://github.com/corekraft/kore/pull/$number","body":${if (body.isEmpty()) "null" else "\"$body\""}}"""
@@ -51,12 +60,17 @@ class LineFieldsReaderTest {
         pullRequests: String = "[${pullRequestJson(200, "Refs #101", "Build the line PR")}]",
         asksReadyForHuman: String = "[]",
         asksOneWayWait: String = "[]",
+        blockers: Map<Int, String> = emptyMap(),
     ): FakeLineRest =
         FakeLineRest { path ->
             when {
                 path.startsWith("issues/") && "/sub_issues?" in path -> {
                     val issue = path.substringAfter("issues/").substringBefore("/sub_issues").toInt()
                     FakeLineRest.done(subIssues[issue] ?: "[]")
+                }
+                path.startsWith("issues/") && "/dependencies/blocked_by?" in path -> {
+                    val issue = path.substringAfter("issues/").substringBefore("/dependencies/blocked_by").toInt()
+                    FakeLineRest.done(blockers[issue] ?: "[]")
                 }
                 path.startsWith("pulls?") -> FakeLineRest.done(pullRequests)
                 path.contains("labels=ready-for-human") -> FakeLineRest.done(asksReadyForHuman)
@@ -75,7 +89,7 @@ class LineFieldsReaderTest {
         assertThat(fields.currentWork).containsExactly(SourceItem("Build the line", "https://github.com/corekraft/kore/issues/101"))
         assertThat(fields.pullRequests).containsExactly(SourceItem("Build the line PR", "https://github.com/corekraft/kore/pull/200"))
         assertThat(fields.asks).isEmpty()
-        assertThat(fields.blockers).isNull()
+        assertThat(fields.blockers).isEmpty()
         assertThat(fields.fieldsReadAt).isEqualTo(start)
         assertThat(rest.paths).containsExactly(
             "issues/100/sub_issues?per_page=100&page=1",
@@ -95,7 +109,7 @@ class LineFieldsReaderTest {
 
         assertThat(fields).isEqualTo(SourceFields())
         assertThat(rest.paths).isEmpty()
-        assertThat(subject.subject.toJson()).doesNotContain("currentWork", "pullRequests", "asks", "fieldsReadAt")
+        assertThat(subject.subject.toJson()).doesNotContain("currentWork", "blockers", "pullRequests", "asks", "fieldsReadAt")
     }
 
     @Test
@@ -313,5 +327,36 @@ class LineFieldsReaderTest {
         assertThat(fields.currentWork).isEmpty()
         assertThat(fields.pullRequests).isEmpty()
         assertThat(fields.fieldsReadAt).isEqualTo(start)
+    }
+
+    @Test
+    fun `gives no blocker list to a product whose blocked sub-issue is unread and reads lanes first`() {
+        val lanesSubIssues = (101..115).joinToString(",") { subIssueJson(it, "Lane work $it", blockedBy = 1) }
+        val rest =
+            successfulRest(
+                subIssues =
+                    mapOf(
+                        100 to "[$lanesSubIssues]",
+                        200 to "[${subIssueJson(201, "Undercurrent work", blockedBy = 1)}]",
+                    ),
+                pullRequests = "[]",
+                blockers =
+                    (101..115).associateWith { number ->
+                        "[${blockerJson(8000 + number, listOf("product-undercurrent"))}]"
+                    } + (201 to "[${blockerJson(8201, listOf("product-lanes"))}]"),
+            )
+        val reader = reader(rest)
+        val requests = listOf(request(100, "lanes"), request(200, "undercurrent"))
+
+        val undercurrent = reader.fieldsFor("undercurrent", requests)
+        val lanes = reader.fieldsFor("lanes", requests)
+        val subject = buildSubject("undercurrent", emptyList(), start, undercurrent) as SubjectBuild.Built
+
+        assertThat(undercurrent.blockers).isNull()
+        assertThat(subject.subject.toJson()).doesNotContain("\"blockers\"")
+        assertThat(lanes.blockers).hasSize(15)
+        val blockerPaths = rest.paths.filter { "/dependencies/blocked_by?" in it }
+        assertThat(blockerPaths.first()).isEqualTo("issues/101/dependencies/blocked_by?per_page=100")
+        assertThat(blockerPaths).doesNotContain("issues/201/dependencies/blocked_by?per_page=100")
     }
 }
