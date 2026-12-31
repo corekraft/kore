@@ -65,6 +65,7 @@ export function passingDeps(overrides: Partial<ChainDeps> = {}): ChainDeps {
     applyCredential: async () => ok("applied"),
     applyMadeUp: async () => ok("applied"),
     applySecretsApi: async () => ok("applied"),
+    readChecks: async () => ok("read"),
     writeMadeUp: async () => ok("written"),
     restart: async () => ok("restarted"),
     ...overrides,

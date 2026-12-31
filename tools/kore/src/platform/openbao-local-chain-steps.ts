@@ -5,6 +5,7 @@ export type ChainAction =
   | "prepare-close"
   | "close"
   | "open-apply-stacks"
+  | "read-first-start"
   | "write-made-up-values"
   | "restart";
 
@@ -53,32 +54,40 @@ export const chainSteps: readonly ChainStep[] = [
   },
   {
     number: 6,
+    name: "read-back-first-start",
+    action: "read-first-start",
+    expect: "read",
+  },
+  {
+    number: 7,
     name: "write-made-up-values",
     action: "write-made-up-values",
     expect: "written",
   },
   {
-    number: 7,
+    number: 8,
     name: "restart-openbao",
     action: "restart",
     expect: "restarted",
   },
   {
-    number: 8,
+    number: 9,
     name: "close-with-names-made",
     action: "close",
     expect: "removed",
   },
   {
-    number: 9,
+    number: 10,
     name: "close-again",
     action: "close",
     expect: "not proved",
   },
 ];
 
+export const stepListVersion = 2;
+
 export function stepKey(step: ChainStep): string {
-  return `${step.number}-${step.name}`;
+  return step.name;
 }
 
 export function describeSteps(steps: readonly ChainStep[]): string[] {

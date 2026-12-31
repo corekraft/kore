@@ -97,7 +97,7 @@ describe("runChainCommand with --apply: the namespaces", () => {
 });
 
 describe("runChainCommand without --apply", () => {
-  test("prints the nine steps, says nothing is changed, and loads nothing from the cluster", async () => {
+  test("prints the ten steps, says nothing is changed, and loads nothing from the cluster", async () => {
     const deps = commandDeps();
 
     const code = await runChainCommand([], deps);
@@ -109,7 +109,7 @@ describe("runChainCommand without --apply", () => {
       ),
     );
     expect(deps.print).toHaveBeenCalledWith(
-      "step 9 close-again: close, expected result not proved",
+      "step 10 close-again: close, expected result not proved",
     );
     expect(deps.print).toHaveBeenLastCalledWith(
       "Nothing is changed. Run again with --apply to run the steps.",
@@ -253,9 +253,9 @@ describe("runChainCommand with --apply: a refused made-up value", () => {
     expect(code).toBe(1);
     expect(deps.print).toHaveBeenCalledWith(
       expect.stringContaining(
-        "step 6 write-made-up-values stopped: the expected result is written, and the step gave refused. kore-workers/globex/made-up-payments: refused: status 400.",
+        "step 7 write-made-up-values stopped: the expected result is written, and the step gave refused. kore-workers/globex/made-up-payments: refused: status 400.",
       ),
     );
-    expect(record.keys.size).toBe(5);
+    expect(record.keys.size).toBe(6);
   });
 });

@@ -64,6 +64,7 @@ export function realChainDeps(options: WireOptions) {
     applyVault: (expectedName: string) => applyVault(stackDeps(), expectedName),
     applyCredential: () => applyCredentialStack(stackDeps()),
     applyMadeUp: () => applyMadeUpRole(stackDeps()),
+    readChecks: login.readChecks,
     writeMadeUp: (written: WrittenPaths) =>
       writeMadeUpStep({
         calls,

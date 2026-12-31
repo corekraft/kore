@@ -34,9 +34,36 @@ function depsWith(overrides: Partial<ChainDeps> = {}): ChainDeps {
       message: "made-up written",
     })),
     restart: vi.fn(async () => ({ result: "restarted", message: "back" })),
+    readChecks: vi.fn(async () => ({ result: "read", message: "3 reads" })),
     ...overrides,
   };
 }
+
+describe("ChainActions: the reads after the first start", () => {
+  test("runs the three reads and gives their result, and does not write", async () => {
+    const deps = depsWith();
+
+    const result = await new ChainActions(deps).run("read-first-start");
+
+    expect(deps.readChecks).toHaveBeenCalledTimes(1);
+    expect(deps.writeMadeUp).not.toHaveBeenCalled();
+    expect(result).toEqual({ result: "read", message: "3 reads" });
+  });
+
+  test("lets a failed read throw, so the chain stops with its message", async () => {
+    const deps = depsWith({
+      readChecks: vi.fn(async () => {
+        throw new Error(
+          "the policy read back differs. Way back: mise run secrets-local-chain-way-back",
+        );
+      }),
+    });
+
+    await expect(
+      new ChainActions(deps).run("read-first-start"),
+    ).rejects.toThrow("Way back: mise run secrets-local-chain-way-back");
+  });
+});
 
 describe("ChainActions: the made-up write", () => {
   test("runs the made-up write and gives its result, and does not close or restart", async () => {

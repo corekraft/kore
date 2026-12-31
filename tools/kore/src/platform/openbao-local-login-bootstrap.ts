@@ -145,7 +145,9 @@ export class BootstrapStage {
   }
 }
 
-export async function bootstrapLogin(calls: ProofCalls): Promise<Login> {
+export type LoginCalls = Pick<ProofCalls, "kubectl" | "podRun">;
+
+export async function bootstrapLogin(calls: LoginCalls): Promise<Login> {
   const jwt = (
     await calls.kubectl("create token", [
       "create",
@@ -159,6 +161,13 @@ export async function bootstrapLogin(calls: ProofCalls): Promise<Login> {
       `${loginSeconds}s`,
     ])
   ).trim();
+  return loginWithToken(calls, jwt);
+}
+
+export async function loginWithToken(
+  calls: LoginCalls,
+  jwt: string,
+): Promise<Login> {
   const result = await calls.podRun(
     `BAO_ADDR=http://127.0.0.1:8200 bao write -format=json auth/${loginMount}/login role=${loginRole} jwt=-`,
     jwt,

@@ -1,11 +1,16 @@
 import { describe, expect, test, vi } from "vitest";
-import type { StepResult } from "./openbao-local-chain-actions.js";
+import {
+  ChainActions,
+  wrongExpectedName,
+  type StepResult,
+} from "./openbao-local-chain-actions.js";
 import {
   runChain,
   type ChainRecord,
   type ChainRunOptions,
 } from "./openbao-local-chain-run.js";
 import {
+  chainSteps,
   stepKey,
   type ChainAction,
   type ChainStep,
@@ -252,5 +257,56 @@ describe("runChain: a failure that no new start can pass", () => {
     });
 
     expect(outcome.status === "stopped" && outcome.final).toBe(true);
+  });
+});
+
+describe("runChain: a failed read after the first start", () => {
+  test("stops before the made-up write, so no value is written, and names the way back", async () => {
+    const deps = {
+      installAndLogin: vi.fn(async () => undefined),
+      open: vi.fn(async () => ({ result: "open", message: "open" })),
+      pause: vi.fn(async () => ({ result: "paused", message: "paused" })),
+      close: vi.fn(async () => ({ result: "paused", message: "closed" })),
+      applyVault: vi.fn(async (name: string) => ({
+        result: name === wrongExpectedName ? "refused" : "applied",
+        message: "vault",
+      })),
+      applyCredential: vi.fn(async () => ({
+        result: "applied",
+        message: "cred",
+      })),
+      applyMadeUp: vi.fn(async () => ({ result: "applied", message: "made" })),
+      applySecretsApi: vi.fn(async () => ({
+        result: "applied",
+        message: "secrets",
+      })),
+      writeMadeUp: vi.fn(async () => ({
+        result: "written",
+        message: "written",
+      })),
+      restart: vi.fn(async () => ({ result: "restarted", message: "back" })),
+      readChecks: vi.fn(async () => {
+        throw new Error(
+          "the policy read back differs from the file. Way back: mise run secrets-local-chain-way-back",
+        );
+      }),
+    };
+    const actions = new ChainActions(deps);
+    const printed: string[] = [];
+
+    const outcome = await runChain({
+      steps: chainSteps,
+      record: memoryRecord(),
+      run: (action, context) => actions.run(action, context),
+      print: (line) => printed.push(line),
+    });
+
+    expect(outcome.status === "stopped" && outcome.step.action).toBe(
+      "read-first-start",
+    );
+    expect(deps.writeMadeUp).not.toHaveBeenCalled();
+    expect(printed.join("\n")).toContain(
+      "Way back: mise run secrets-local-chain-way-back",
+    );
   });
 });

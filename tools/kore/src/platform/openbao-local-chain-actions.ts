@@ -24,6 +24,7 @@ export interface ChainDeps {
   applyMadeUp: () => Promise<StepResult>;
   applySecretsApi: () => Promise<StepResult>;
   writeMadeUp: (written: WrittenPaths) => Promise<StepResult>;
+  readChecks: () => Promise<StepResult>;
   restart: () => Promise<StepResult>;
 }
 
@@ -52,6 +53,8 @@ export class ChainActions {
         return this.deps.close();
       case "open-apply-stacks":
         return this.openThenApplyStacks();
+      case "read-first-start":
+        return this.deps.readChecks();
       case "write-made-up-values":
         return this.deps.writeMadeUp(context.written);
       case "restart":

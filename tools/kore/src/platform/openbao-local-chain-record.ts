@@ -1,6 +1,7 @@
 import { chainStateDirectoryName } from "./openbao-local-login-names.js";
 import { recordPath, type StateFiles } from "./openbao-local-login-state.js";
 import type { ChainRecord } from "./openbao-local-chain-run.js";
+import { stepListVersion } from "./openbao-local-chain-steps.js";
 import type {
   NamespaceEntry,
   NamespaceRecord,
@@ -27,6 +28,13 @@ interface ChainData {
 function refusal(path: string): Error {
   return new Error(
     `The record ${path} is not a record of this proof, so the proof cannot tell which steps passed. Ask the lead how to proceed. Nothing is changed.`,
+  );
+}
+
+function versionRefusal(path: string, found: unknown): Error {
+  const label = found === undefined ? "none" : JSON.stringify(found);
+  return new Error(
+    `The record ${path} has step list version ${label}, and this tool needs version ${stepListVersion}. No step runs, and nothing is changed. Way back: mise run secrets-local-chain-way-back. Then the owner-main session clears the record at ${path} by hand. This tool does not delete it.`,
   );
 }
 
@@ -77,6 +85,10 @@ function parseChainRecord(text: string, path: string): ChainData {
   }
   if (typeof body !== "object" || body === null) {
     throw refusal(path);
+  }
+  const version = (body as { version?: unknown }).version;
+  if (version !== stepListVersion) {
+    throw versionRefusal(path, version);
   }
   const {
     passed,
@@ -189,7 +201,7 @@ export class ChainRecordFile
   private async save(): Promise<void> {
     await this.files.write(
       this.path,
-      `${JSON.stringify(this.data, null, 2)}\n`,
+      `${JSON.stringify({ version: stepListVersion, ...this.data }, null, 2)}\n`,
     );
   }
 }

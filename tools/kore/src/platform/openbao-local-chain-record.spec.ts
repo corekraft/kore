@@ -42,7 +42,7 @@ describe("openChainRecord", () => {
     expect(files.makeDirectory).toHaveBeenCalledWith(
       "/repo/.kore/openbao-local-chain",
     );
-    expect(record.hasPassed("1-install-and-login-then-open")).toBe(false);
+    expect(record.hasPassed("install-and-login-then-open")).toBe(false);
     expect(files.texts.has("/repo/.kore/openbao-local-chain/record.json")).toBe(
       true,
     );
@@ -51,8 +51,9 @@ describe("openChainRecord", () => {
   test("opens the record of an earlier start, and keeps the steps it passed", async () => {
     const files = memoryFiles({
       "/repo/.kore/openbao-local-chain/record.json": JSON.stringify({
+        version: 2,
         namespaceMadeByRun: false,
-        passed: ["1-install-and-login-then-open"],
+        passed: ["install-and-login-then-open"],
       }),
     });
 
@@ -61,8 +62,8 @@ describe("openChainRecord", () => {
       files,
     );
 
-    expect(record.hasPassed("1-install-and-login-then-open")).toBe(true);
-    expect(record.hasPassed("2-apply-with-wrong-cluster-name")).toBe(false);
+    expect(record.hasPassed("install-and-login-then-open")).toBe(true);
+    expect(record.hasPassed("apply-with-wrong-cluster-name")).toBe(false);
   });
 
   test("records a passed step, and writes it to the record file", async () => {
@@ -72,11 +73,11 @@ describe("openChainRecord", () => {
       files,
     );
 
-    await record.markPassed("1-install-and-login-then-open");
+    await record.markPassed("install-and-login-then-open");
 
     expect(
       files.texts.get("/repo/.kore/openbao-local-chain/record.json"),
-    ).toContain("1-install-and-login-then-open");
+    ).toContain("install-and-login-then-open");
   });
 
   test("refuses a record that is not a record of a proof, and changes it not", async () => {
@@ -145,7 +146,7 @@ describe("openChainRecord: the namespaces the run made", () => {
       "/repo/.kore/openbao-local-chain",
       files,
     );
-    await record.markPassed("1-install-and-login-then-open");
+    await record.markPassed("install-and-login-then-open");
     await record.markWritten("kore-workers/acme/made-up-payments");
     await record.markNamespace("openbao", { createdByRun: true, uid: "uid-1" });
 
@@ -155,7 +156,7 @@ describe("openChainRecord: the namespaces the run made", () => {
       "/repo/.kore/openbao-local-chain",
       files,
     );
-    expect(later.hasPassed("1-install-and-login-then-open")).toBe(false);
+    expect(later.hasPassed("install-and-login-then-open")).toBe(false);
     expect(later.hasWritten("kore-workers/acme/made-up-payments")).toBe(false);
     expect(later.namespaceEntry("openbao")).toBeUndefined();
   });
@@ -251,11 +252,11 @@ describe("openChainRecord: the kept list of written paths", () => {
       "/repo/.kore/openbao-local-chain",
       files,
     );
-    await record.markPassed("1-install-and-login-then-open");
+    await record.markPassed("install-and-login-then-open");
 
     await record.startAgain(listed);
 
-    expect(record.hasPassed("1-install-and-login-then-open")).toBe(false);
+    expect(record.hasPassed("install-and-login-then-open")).toBe(false);
     expect(record.keptWritten()).toEqual(listed);
   });
 
@@ -297,7 +298,8 @@ describe("openChainRecord: the paths the run wrote", () => {
   test("opens a record of an earlier start that holds no written path, as none written", async () => {
     const files = memoryFiles({
       "/repo/.kore/openbao-local-chain/record.json": JSON.stringify({
-        passed: ["1-install-and-login-then-open"],
+        version: 2,
+        passed: ["install-and-login-then-open"],
       }),
     });
 
