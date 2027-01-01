@@ -12,6 +12,7 @@ import { LaneSubjectRows } from './LaneSubjectRows';
 import { SandboxRows } from './SandboxRows';
 import { TopLine } from './TopLine';
 import { ProductCard } from './ProductCard';
+import { servicesOf } from './ProductServices';
 
 export function CardList({
   snapshot,
@@ -59,7 +60,14 @@ export function CardList({
       <SandboxRows sandboxes={snapshot.sandboxes} now={now} />
       <div className="cockpit-grid">
         {products.length > 0
-          ? products.map((product) => <ProductCard key={product.slug} product={product} now={now} />)
+          ? products.map((product) => (
+              <ProductCard
+                key={product.slug}
+                product={product}
+                services={servicesOf(product, snapshot.services)}
+                now={now}
+              />
+            ))
           : rankServices(snapshot, now).map((service, index) => (
               <div key={index} id={cardAnchor(service.name)} className="cockpit-slot">
                 <Card
