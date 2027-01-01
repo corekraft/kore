@@ -24,6 +24,11 @@ const CHARTS = [
   "kore-local-tls",
   "kore-agent-sandbox-runtime-classes",
   "kore-platform-config",
+  "kore-canary-prober",
+  "kore-signin-test-user",
+  "kore-image-digest-check",
+  "kore-hostname-ownership-listener-sets-templates",
+  "kore-hostname-ownership-listener-sets",
 ];
 
 async function workflow(): Promise<string> {
