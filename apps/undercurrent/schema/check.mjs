@@ -52,42 +52,45 @@ export function literalFor(pattern) {
   return PATTERNS.get(pattern);
 }
 
-function matchesPattern(pattern, value) {
-  const literal = literalFor(pattern);
-  if (literal !== undefined) return literal.test(value);
-  const anchoredStart = pattern.startsWith('^');
-  const anchoredEnd = pattern.endsWith('$');
-  const body = pattern.slice(anchoredStart ? 1 : 0, anchoredEnd ? pattern.length - 1 : undefined);
-  let plain = '';
-  for (let index = 0; index < body.length; index += 1) {
-    const char = body[index];
+function unlistedPatternError(pattern) {
+  let inClass = false;
+  let openGroups = 0;
+  for (let index = 0; index < pattern.length; index += 1) {
+    const char = pattern[index];
     if (char === '\\') {
-      if (index + 1 >= body.length) {
-        throw new SyntaxError(`Invalid regular expression: /${pattern}/u: \\ at end of pattern`);
+      if (index + 1 >= pattern.length) {
+        return new SyntaxError(`Invalid regular expression: /${pattern}/u: \\ at end of pattern`);
       }
-      const next = body[index + 1];
-      if (!'.^$*+?()[]{}|\\/'.includes(next)) {
-        throw new SyntaxError(`Invalid regular expression: /${pattern}/u: check.mjs has no literal for this pattern.`);
-      }
-      plain += next;
       index += 1;
       continue;
     }
+    if (inClass) {
+      if (char === ']') inClass = false;
+      continue;
+    }
     if (char === '[') {
-      throw new SyntaxError(`Invalid regular expression: /${pattern}/u: Unterminated character class`);
+      inClass = true;
+    } else if (char === '(') {
+      openGroups += 1;
+    } else if (char === ')' && openGroups > 0) {
+      openGroups -= 1;
     }
-    if (char === '(') {
-      throw new SyntaxError(`Invalid regular expression: /${pattern}/u: Unterminated group`);
-    }
-    if ('.*+?()[]{}|'.includes(char)) {
-      throw new SyntaxError(`Invalid regular expression: /${pattern}/u: check.mjs has no literal for this pattern.`);
-    }
-    plain += char;
   }
-  if (anchoredStart && anchoredEnd) return value === plain;
-  if (anchoredStart) return value.startsWith(plain);
-  if (anchoredEnd) return value.endsWith(plain);
-  return value.includes(plain);
+  if (inClass) {
+    return new SyntaxError(`Invalid regular expression: /${pattern}/u: Unterminated character class`);
+  }
+  if (openGroups > 0) {
+    return new SyntaxError(`Invalid regular expression: /${pattern}/u: Unterminated group`);
+  }
+  return new SyntaxError(
+    `Invalid regular expression: /${pattern}/u: check.mjs has no literal for this pattern. Add the pattern and its literal to PATTERNS in schema/check.mjs.`,
+  );
+}
+
+function matchesPattern(pattern, value) {
+  const literal = literalFor(pattern);
+  if (literal !== undefined) return literal.test(value);
+  throw unlistedPatternError(pattern);
 }
 
 const FORMATS = {

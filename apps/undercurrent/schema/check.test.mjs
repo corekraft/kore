@@ -1458,23 +1458,50 @@ test('holds a literal for every pattern that a checked-in schema file states, an
   }
 });
 
-test('checks a schema pattern with no literal entry as a plain string match', () => {
-  const unlisted = {
+function schemaWithPattern(pattern) {
+  return {
     'x-maxFileBytes': 1024,
     type: 'object',
-    properties: { name: { type: 'string', pattern: '^never-listed$' } },
+    properties: { name: { type: 'string', pattern } },
   };
-  assert.deepEqual(checkSnapshot(unlisted, '{"name":"never-listed"}'), []);
-  assert.deepEqual(checkSnapshot(unlisted, '{"name":"other"}'), [
-    { path: '$.name', message: '$.name does not match ^never-listed$.' },
-  ]);
+}
+
+function noLiteralMessage(pattern) {
+  return `Invalid regular expression: /${pattern}/u: check.mjs has no literal for this pattern. Add the pattern and its literal to PATTERNS in schema/check.mjs.`;
+}
+
+test('throws the no-literal error for an unlisted pattern, naming the fix', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('^never-listed$'), '{"name":"never-listed"}'),
+    { name: 'SyntaxError', message: noLiteralMessage('^never-listed$') },
+  );
 });
 
-test('throws the syntax error for a malformed schema pattern', () => {
-  const bad = { 'x-maxFileBytes': 1024, type: 'object', properties: { name: { type: 'string', pattern: '[' } } };
+test('throws the no-literal error for an unlisted pattern with a closed group', () => {
   assert.throws(
-    () => checkSnapshot(bad, '{"name":"value"}'),
+    () => checkSnapshot(schemaWithPattern('^(ab)$'), '{"name":"ab"}'),
+    { name: 'SyntaxError', message: noLiteralMessage('^(ab)$') },
+  );
+});
+
+test('throws the no-literal error for an unlisted pattern with a closed class', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('^[a-z]+$'), '{"name":"value"}'),
+    { name: 'SyntaxError', message: noLiteralMessage('^[a-z]+$') },
+  );
+});
+
+test('throws the unterminated character class error for a pattern with no closing bracket', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('['), '{"name":"value"}'),
     { name: 'SyntaxError', message: 'Invalid regular expression: /[/u: Unterminated character class' },
+  );
+});
+
+test('throws the unterminated group error for a pattern with no closing bracket', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('('), '{"name":"value"}'),
+    { name: 'SyntaxError', message: 'Invalid regular expression: /(/u: Unterminated group' },
   );
 });
 
