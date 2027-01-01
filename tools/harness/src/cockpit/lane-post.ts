@@ -42,7 +42,7 @@ export type PostInput = Pick<LaneReadInput, "runner" | "root"> & {
   clock: Clock;
   env: CliDeps["env"];
   lanesDir?: string;
-  acceptRun?: number;
+  acceptRun?: readonly number[];
 };
 
 export type LanePublishInput = LaneReadInput &

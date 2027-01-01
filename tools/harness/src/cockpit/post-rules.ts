@@ -2,7 +2,8 @@ import { join } from "node:path";
 import type { CliDeps, Clock, FileSystem, Runner } from "../runtime/index.js";
 import type { Outcome } from "./publish.js";
 import {
-  answerOf,
+  acceptRunText,
+  answerWithRunsOf,
   unreadRunsOf,
   verdictsOf,
   type Run,
@@ -50,7 +51,7 @@ export interface PostRuleInput {
   fs: Pick<FileSystem, "exists">;
   env: CliDeps["env"];
   lanesDir?: string;
-  acceptRun?: number;
+  acceptRun?: readonly number[];
 }
 
 const refused = (line: string): Extract<Outcome, { ok: false }> => ({
@@ -143,8 +144,9 @@ export async function earlierAnswerRefusal(
   listed: Run[],
   workflow: string,
 ): Promise<Outcome | undefined> {
+  const accepted = input.acceptRun ?? [];
   const unread = unreadRunsOf(listed, undefined).filter(
-    (run) => run.databaseId !== input.acceptRun,
+    (run) => !accepted.includes(run.databaseId),
   );
   let firstUnread: { run: Run; answer: Unread } | undefined;
   for (const run of unread) {
@@ -155,6 +157,7 @@ export async function earlierAnswerRefusal(
         clock: input.clock,
         stderr: (text) => void captured.push(text),
         mode: "post",
+        acceptRun: accepted,
       },
       workflow,
       [run],
@@ -166,7 +169,7 @@ export async function earlierAnswerRefusal(
           captured.length > 0
             ? captured
             : [
-                `The newest earlier run did not answer 202. Read it with \`gh run list --workflow ${workflow}\`, fix the cause, then run the command again with \`--accept-run ${run.databaseId}\` to dispatch once.\n`,
+                `The newest earlier run did not answer 202. Read it with \`gh run list --workflow ${workflow}\`, fix the cause, then run the command again with \`--accept-run ${acceptRunText(accepted, run.databaseId)}\` to dispatch once.\n`,
               ],
       };
     }
@@ -177,7 +180,7 @@ export async function earlierAnswerRefusal(
   if (firstUnread !== undefined) {
     const { run, answer } = firstUnread;
     return refused(
-      `Nothing is dispatched: the earlier answer is not read: ${answer.unread} Read it with \`${answer.command}\`. When you have read it and fixed the cause, run the command again with \`--accept-run ${run.databaseId}\` to dispatch once.`,
+      `Nothing is dispatched: the earlier answer is not read: ${answer.unread} Read it with \`${answer.command}\`. When you have read it and fixed the cause, run the command again with \`--accept-run ${acceptRunText(accepted, run.databaseId)}\` to dispatch once.`,
     );
   }
   return undefined;
@@ -197,17 +200,18 @@ export async function preDispatchRefusal(
 }
 
 export async function sentAnswerRefusal(
-  input: Pick<PostRuleInput, "runner" | "clock">,
+  input: Pick<PostRuleInput, "runner" | "clock" | "acceptRun">,
   workflow: string,
   before: number | undefined,
 ): Promise<Outcome | undefined> {
   const captured: string[] = [];
-  const answer = await answerOf(
+  const { answer, accepted } = await answerWithRunsOf(
     {
       runner: input.runner,
       clock: input.clock,
       stderr: (text) => void captured.push(text),
       mode: "post",
+      ...(input.acceptRun === undefined ? {} : { acceptRun: input.acceptRun }),
     },
     workflow,
     before,
@@ -227,7 +231,9 @@ export async function sentAnswerRefusal(
   if (answer !== undefined) {
     const runId = /gh run view (\d+)/.exec(answer.command)?.[1];
     const accept =
-      runId === undefined ? "--accept-run <run id>" : `--accept-run ${runId}`;
+      runId === undefined
+        ? "--accept-run <run id>"
+        : `--accept-run ${acceptRunText(accepted, Number(runId))}`;
     return {
       ok: false,
       stderr: [

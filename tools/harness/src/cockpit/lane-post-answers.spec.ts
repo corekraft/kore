@@ -3,13 +3,17 @@ import { NOW, RECORD, STAMP, posting } from "./lane-post-test-support.js";
 
 vi.mock("./lane-publish.js", () => ({ checkedLaneRecordOf: vi.fn() }));
 
-function earlierRun(createdAt: string, databaseId = 9) {
+function earlierRun(
+  createdAt: string,
+  databaseId = 9,
+  displayTitle = "cockpit-lane-post undercurrent",
+) {
   return {
     databaseId,
     status: "completed",
     conclusion: "success",
     url: `https://github.com/corekraft/kore/actions/runs/${databaseId}`,
-    displayTitle: "cockpit-lane-post undercurrent",
+    displayTitle,
     createdAt,
   };
 }
@@ -61,7 +65,7 @@ describe("the answers around a lane post", () => {
       runs: [earlierRun("2026-03-04T09:50:00.000Z")],
       runAnswer: "500",
       dispatchedAnswer: "202",
-      acceptRun: 9,
+      acceptRun: [9],
     });
     const outcome = await fixed.publish();
 
@@ -73,7 +77,7 @@ describe("the answers around a lane post", () => {
     const lane = posting({
       runs: [earlierRun("2026-03-04T09:50:00.000Z")],
       runAnswer: "500",
-      acceptRun: 10,
+      acceptRun: [10],
     });
     const outcome = await lane.publish();
 
@@ -88,6 +92,56 @@ describe("the answers around a lane post", () => {
     expect(outcome).toMatchObject({ ok: false, maybeDispatched: true });
     expect(outcome.ok ? "" : outcome.stderr.join("")).toContain("status 500");
     expect(lane.dispatches()).toHaveLength(1);
+  });
+});
+
+describe("accepting several failed lane runs", () => {
+  const twoFailedLanes = [
+    earlierRun("2026-03-04T09:50:00.000Z", 9, "cockpit-lane-post other"),
+    earlierRun("2026-03-04T09:51:00.000Z", 10),
+  ];
+
+  it("refuses when one of two failed lanes is accepted, and names both run ids", async () => {
+    const lane = posting({
+      runs: twoFailedLanes,
+      runAnswer: "500",
+      acceptRun: [9],
+    });
+    const outcome = await lane.publish();
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.ok ? "" : outcome.stderr.join("")).toContain(
+      "--accept-run 9,10",
+    );
+    expect(lane.dispatches()).toEqual([]);
+  });
+
+  it("dispatches once when both failed lanes are accepted", async () => {
+    const lane = posting({
+      runs: twoFailedLanes,
+      runAnswer: "500",
+      dispatchedAnswer: "202",
+      acceptRun: [9, 10],
+    });
+    const outcome = await lane.publish();
+
+    expect(outcome.ok).toBe(true);
+    expect(lane.dispatches()).toHaveLength(1);
+  });
+
+  it("names the new run and the accepted runs that are still newest of their lane after a dispatch", async () => {
+    const lane = posting({
+      runs: twoFailedLanes,
+      runAnswer: "500",
+      dispatchedAnswer: "500",
+      acceptRun: [9, 10],
+    });
+    const outcome = await lane.publish();
+
+    expect(outcome).toMatchObject({ ok: false, maybeDispatched: true });
+    const said = outcome.ok ? "" : outcome.stderr.join("");
+    expect(said).toContain("--accept-run 9,101");
+    expect(said).not.toContain("--accept-run 9,10,101");
   });
 });
 
@@ -168,5 +222,9 @@ describe("the lane record of a post", () => {
     const lane = posting({ record: RECORD });
 
     expect((await lane.publish()).ok).toBe(true);
+    expect(lane.dispatches()).toHaveLength(1);
+    expect(lane.dispatches()[0]?.[1]).toContain(
+      `record=${JSON.stringify(RECORD)}`,
+    );
   });
 });

@@ -180,9 +180,13 @@ describe("harness cockpit lane-publish", () => {
       "the 4 minute gap holds across hosts",
     );
   });
+});
 
-  it("names --accept-run in its help", () => {
+describe("the --accept-run option of lane-publish", () => {
+  it("names the comma-separated form of --accept-run in its help", () => {
     expect(command.help.flags["accept-run"]).toContain("--accept-run");
+    expect(command.help.flags["accept-run"]).toContain("comma-separated");
+    expect(command.help.flags["accept-run"]).toContain("9,10");
   });
 
   it("refuses an --accept-run that is not a run id", async () => {
@@ -196,4 +200,20 @@ describe("harness cockpit lane-publish", () => {
     expect(found.err()).toContain("--accept-run must be");
     expect(found.ran).not.toContain("gh workflow");
   });
+
+  it.each(["9,", "9,x"])(
+    "refuses an --accept-run of %j, and names the comma-separated form",
+    async (value) => {
+      const found = context(
+        { HOME: "/home/x", KORE_ROOT: "/main" },
+        { "accept-run": value },
+        ON,
+      );
+
+      expect(await run(found)).toBe(1);
+      expect(found.err()).toContain("comma-separated");
+      expect(found.err()).toContain("9,10");
+      expect(found.ran).not.toContain("gh workflow");
+    },
+  );
 });

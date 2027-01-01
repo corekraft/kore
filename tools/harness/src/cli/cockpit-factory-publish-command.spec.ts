@@ -93,8 +93,10 @@ describe("harness cockpit factory-publish", () => {
       "the 4 minute gap holds across hosts",
     );
   });
+});
 
-  it("passes --accept-run to the post as a run id", async () => {
+describe("the --accept-run option of factory-publish", () => {
+  it("passes --accept-run to the post as a list of run ids", async () => {
     vi.mocked(factoryPublishOf).mockResolvedValue({
       ok: true,
       stdout: "sent\n",
@@ -103,11 +105,26 @@ describe("harness cockpit factory-publish", () => {
 
     expect(await found.run()).toBe(0);
     expect(factoryPublishOf).toHaveBeenCalledWith(
-      expect.objectContaining({ acceptRun: 9 }),
+      expect.objectContaining({ acceptRun: [9] }),
     );
   });
 
-  it("names --accept-run in its help", () => {
+  it("passes a comma-separated --accept-run to the post as a list of run ids", async () => {
+    vi.mocked(factoryPublishOf).mockResolvedValue({
+      ok: true,
+      stdout: "sent\n",
+    });
+    const found = running({ "accept-run": "9,10" });
+
+    expect(await found.run()).toBe(0);
+    expect(factoryPublishOf).toHaveBeenCalledWith(
+      expect.objectContaining({ acceptRun: [9, 10] }),
+    );
+  });
+
+  it("names the comma-separated form of --accept-run in its help", () => {
     expect(command.help.flags["accept-run"]).toContain("--accept-run");
+    expect(command.help.flags["accept-run"]).toContain("comma-separated");
+    expect(command.help.flags["accept-run"]).toContain("9,10");
   });
 });

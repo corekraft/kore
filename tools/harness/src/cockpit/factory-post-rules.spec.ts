@@ -18,7 +18,7 @@ interface Fake {
   runs?: unknown[];
   runAnswer?: string;
   dispatchedAnswer?: string;
-  acceptRun?: number;
+  acceptRun?: number[];
   env?: Record<string, string | undefined>;
 }
 
@@ -222,7 +222,7 @@ describe("the answers and the hold of the factory post", () => {
       runs: [earlier],
       runAnswer: "500",
       dispatchedAnswer: "202",
-      acceptRun: 9,
+      acceptRun: [9],
     });
     const outcome = await sender.post();
 

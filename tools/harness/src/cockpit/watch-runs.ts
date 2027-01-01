@@ -1,77 +1,36 @@
 import type { Clock, Runner } from "../runtime/index.js";
 import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
-import { LANE } from "./lane-record.js";
+import {
+  acceptRunText,
+  handPostOf,
+  newestAcceptedOf,
+  RUN_NAMES,
+  type Answer,
+  type Run,
+  type Unread,
+} from "./run-text.js";
+
+export {
+  acceptRunText,
+  handPostOf,
+  newestAcceptedOf,
+  unreadRunsOf,
+} from "./run-text.js";
+export type { Answer, Run, Unread } from "./run-text.js";
 
 const REPO = "corekraft/kore";
 const POLL_MS = 10_000;
 const WAIT_MS = 600_000;
-const COMMANDS: Record<string, string> = {
-  "cockpit-factory-post.yml": "factory-publish",
-  "cockpit-lane-post.yml": "lane-publish",
-};
-const RUN_NAMES: Record<string, string> = {
-  "cockpit-lane-post.yml": `cockpit-lane-post ${LANE}`,
-};
-
-export interface Run {
-  databaseId: number;
-  status: string;
-  conclusion: string;
-  url: string;
-  displayTitle: string;
-  createdAt?: string;
-}
-
-export interface Unread {
-  unread: string;
-  command: string;
-  retry?: string | undefined;
-}
-
-export type Answer = number | Unread | undefined;
 
 export interface RunsInput {
   runner: Runner;
   clock: Pick<Clock, "now" | "sleep">;
   stderr(text: string): void;
   mode?: "watch" | "post";
+  acceptRun?: readonly number[];
 }
 
 const finished = (run: Run) => run.status === "completed";
-
-function otherLaneOf(workflow: string, title = ""): string | undefined {
-  const own = RUN_NAMES[workflow];
-  const bare = `${workflow.replace(".yml", "")} `;
-  return own !== undefined && title !== own && title.startsWith(bare)
-    ? title.slice(bare.length)
-    : undefined;
-}
-
-export function handPostOf(
-  workflow: string,
-  title?: string,
-  runId?: number,
-): string {
-  const lane = otherLaneOf(workflow, title);
-  if (lane !== undefined) {
-    return `have the lane \`${lane}\` post again`;
-  }
-  const accept = runId === undefined ? "" : ` --accept-run ${runId}`;
-  return `post once by hand with \`harness cockpit ${COMMANDS[workflow]}${accept}\``;
-}
-
-export function unreadRunsOf(runs: Run[], after: number | undefined): Run[] {
-  if (after !== undefined) {
-    return runs.filter((run) => run.databaseId > after);
-  }
-  return runs.filter(({ displayTitle }, at) => {
-    const title = displayTitle ?? "";
-    return (
-      runs.findIndex((each) => (each.displayTitle ?? "") === title) === at &&
-      (at === 0 || title.includes(" "))
-    );
-  });
-}
 
 export async function runsOf(
   runner: Runner,
@@ -156,13 +115,20 @@ function unlisted(cause: string, workflow: string): Unread {
   return { unread: cause, command: listOf(workflow) };
 }
 
+interface FinishedRuns {
+  own: Run[];
+  all: Run[];
+  unread?: Unread;
+}
+
 async function finishedRunsOf(
   input: RunsInput,
   workflow: string,
   before: number | undefined,
-): Promise<Run[] | Unread> {
+): Promise<FinishedRuns> {
   const deadline = input.clock.now().getTime() + WAIT_MS;
   let own: Run[] = [];
+  let all: Run[] = [];
   let failed: string | undefined;
   while (input.clock.now().getTime() < deadline) {
     await input.clock.sleep(POLL_MS);
@@ -172,23 +138,32 @@ async function finishedRunsOf(
       continue;
     }
     failed = undefined;
+    all = runs;
     own = ownRunsOf(runs, workflow, before);
     if (own.length > 0 && own.every(finished)) {
-      return own;
+      return { own, all };
     }
   }
   if (failed !== undefined) {
-    return unlisted(failed, workflow);
+    return { own, all, unread: unlisted(failed, workflow) };
   }
   const waiting = own.find((run) => !finished(run));
   return waiting === undefined
-    ? unlisted(
-        `No new run of ${nameOf(workflow)} appeared in 10 minutes.`,
-        workflow,
-      )
+    ? {
+        own,
+        all,
+        unread: unlisted(
+          `No new run of ${nameOf(workflow)} appeared in 10 minutes.`,
+          workflow,
+        ),
+      }
     : {
-        unread: `The ${workflow} run did not finish in 10 minutes.`,
-        command: `gh run view ${waiting.databaseId}`,
+        own,
+        all,
+        unread: {
+          unread: `The ${workflow} run did not finish in 10 minutes.`,
+          command: `gh run view ${waiting.databaseId}`,
+        },
       };
 }
 
@@ -203,7 +178,7 @@ function afterStop(
   runId: number,
 ): string {
   return input.mode === "post"
-    ? `Fix the cause, then run the command again with \`--accept-run ${runId}\` to dispatch once. A start reads the newest run of each lane and of the factory, and stops while that run did not answer 202.`
+    ? `Fix the cause, then run the command again with \`--accept-run ${acceptRunText(input.acceptRun, runId)}\` to dispatch once. A start reads the newest run of each lane and of the factory, and stops while that run did not answer 202.`
     : `Then ${handPostOf(workflow, title, runId)} and start the watch again: a start reads the newest run of each lane and of the factory, and stops while that run did not answer 202.`;
 }
 
@@ -215,7 +190,7 @@ async function verdictOf(
   if (run.conclusion === "skipped") {
     input.stderr(
       input.mode === "post"
-        ? `The run ${run.url} was skipped, so nothing was posted. The post job of ${workflow} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Ask owner-main; do not set it yourself. When the variable is 'true' again, run the command again with \`--accept-run ${run.databaseId}\` to dispatch once. The post stops.\n`
+        ? `The run ${run.url} was skipped, so nothing was posted. The post job of ${workflow} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Ask owner-main; do not set it yourself. When the variable is 'true' again, run the command again with \`--accept-run ${acceptRunText(input.acceptRun, run.databaseId)}\` to dispatch once. The post stops.\n`
         : `The run ${run.url} was skipped, so nothing was posted. The post job of ${workflow} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo ${REPO}\`. Ask owner-main; do not set it yourself. When the variable is 'true' again, ${handPostOf(workflow, run.displayTitle, run.databaseId)}, then start the watch again. The watch stops.\n`,
     );
     return 1;
@@ -239,13 +214,30 @@ export async function verdictsOf(
   return unread;
 }
 
+export async function answerWithRunsOf(
+  input: RunsInput,
+  workflow: string,
+  before: number | undefined,
+): Promise<{ answer: Answer; accepted: number[] }> {
+  const found = await finishedRunsOf(input, workflow, before);
+  const accepted = newestAcceptedOf(input.acceptRun, found.all);
+  if (found.unread !== undefined) {
+    return { answer: found.unread, accepted };
+  }
+  const verdictInput: RunsInput =
+    input.acceptRun === undefined ? input : { ...input, acceptRun: accepted };
+  return {
+    answer: await verdictsOf(verdictInput, workflow, found.own),
+    accepted,
+  };
+}
+
 export async function answerOf(
   input: RunsInput,
   workflow: string,
   before: number | undefined,
 ): Promise<Answer> {
-  const runs = await finishedRunsOf(input, workflow, before);
-  return Array.isArray(runs) ? verdictsOf(input, workflow, runs) : runs;
+  return (await answerWithRunsOf(input, workflow, before)).answer;
 }
 
 export async function rereadOf(
@@ -311,7 +303,7 @@ async function ingestAnswerOf(
   if (answer === "202") {
     if (run.conclusion !== "success") {
       input.stderr(
-        `The ingest API answered 202 in ${run.url}, but the run ended with conclusion ${run.conclusion}. Read the failed steps with ${view} --log-failed. ${input.mode === "post" ? `After the fix, run the command again with \`--accept-run ${run.databaseId}\` to dispatch once. The post stops.` : `After the fix, ${handPostOf(workflow, run.displayTitle, run.databaseId)}, then start the watch again. The watch stops.`}\n`,
+        `The ingest API answered 202 in ${run.url}, but the run ended with conclusion ${run.conclusion}. Read the failed steps with ${view} --log-failed. ${input.mode === "post" ? `After the fix, run the command again with \`--accept-run ${acceptRunText(input.acceptRun, run.databaseId)}\` to dispatch once. The post stops.` : `After the fix, ${handPostOf(workflow, run.displayTitle, run.databaseId)}, then start the watch again. The watch stops.`}\n`,
       );
       return 1;
     }

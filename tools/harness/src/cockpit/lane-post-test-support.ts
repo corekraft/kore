@@ -44,7 +44,7 @@ export interface Fake {
   runs?: RunInfo[];
   runAnswer?: string;
   dispatchedAnswer?: string;
-  acceptRun?: number;
+  acceptRun?: number[];
   viewLog?: string;
   holds?: string[];
   env?: Record<string, string | undefined>;
