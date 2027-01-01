@@ -1867,4 +1867,14 @@
       "home": "policy",
       "why": "Decides that a catalog component marks its namespace as an application namespace, and that one rule defines the platform namespaces for the admission gate and the Crossplane Secret binding.",
     },
+  "0511":
+    {
+      "home": "secrets",
+      "why": "Decides that the downloaded key file of the App of kore-platform stays on the owner's workstation as a recorded exception to secrets living only in the store, which the secrets domain owns.",
+    },
+  "0512":
+    {
+      "home": "secrets",
+      "why": "Decides that the App key of kore-platform is one value at a platform path, read by one ServiceAccount and written through the platform table, which the secrets domain owns.",
+    },
 }
