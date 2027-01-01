@@ -8,6 +8,17 @@ fi
 
 name="$1"
 reference="$2"
-tool_path="${IMAGE_SCAN_PATH:?Set IMAGE_SCAN_PATH to the folders of Node, Syft and Grype, then scan again.}"
+runner_temp="${RUNNER_TEMP:?Set RUNNER_TEMP to a folder for the scan records, then scan again.}"
 
-PATH="$tool_path:$PATH" node --import ./tools/kore/src/images/image-scan-loader.ts tools/kore/src/images/image-scan-run.ts --target "$name=$reference" --out "$RUNNER_TEMP/image-scan"
+if [ -z "${IMAGE_SCAN_PATH:-}" ]; then
+  mkdir -p "$runner_temp/image-scan"
+  printf '{"target":"%s","database":{"cause":"tool missing"}}\n' "$name" > "$runner_temp/image-scan/$name.database.json"
+  echo "Mode: audit. Nothing is refused."
+  echo "Database: not read."
+  echo "$name: scan failed: tool missing"
+  exit 1
+fi
+
+tool_path="$IMAGE_SCAN_PATH"
+
+PATH="$tool_path:$PATH" node --import ./tools/kore/src/images/image-scan-loader.ts tools/kore/src/images/image-scan-run.ts --target "$name=$reference" --out "$runner_temp/image-scan"
