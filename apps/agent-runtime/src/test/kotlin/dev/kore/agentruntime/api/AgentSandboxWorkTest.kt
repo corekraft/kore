@@ -345,9 +345,9 @@ class AgentSandboxWorkTest {
     @CsvSource(
         delimiter = '|',
         value = [
-            "RUN_OPEN|Nothing runs. Another run is open in the relay. Read the work state of the agent sandbox, then send the call again.",
-            "RUN_REPLACED|Nothing runs. A later ticket replaced this run number in the relay. Drop this request.",
-            "RUN_TAKEN|Nothing runs. The relay already took this run number. Send a ticket with a new run number.",
+            "RUN_OPEN|Nothing runs. Another run is open in the relay of this agent sandbox. Wait until its work ends in terminal main, then send the same call again.",
+            "RUN_REPLACED|Nothing runs. The relay of this agent sandbox already replaced the run number that the service gives to this ticket, so the same call fails again. Send the ticket to a new agent sandbox.",
+            "RUN_TAKEN|Nothing runs. The relay of this agent sandbox no longer takes the run number that the service gives to this ticket, so the same call fails again. Send the ticket to a new agent sandbox.",
         ],
     )
     fun `a refusal by a run cause answers its fixed text with retry false and the cause in detail`(cause: String, message: String) {
