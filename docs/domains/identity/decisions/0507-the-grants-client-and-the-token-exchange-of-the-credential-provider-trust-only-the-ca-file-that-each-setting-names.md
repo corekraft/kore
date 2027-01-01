@@ -5,7 +5,7 @@ date: 2027-01-01
 last-verified: 2027-01-01
 ---
 
-# The Grants client and the token exchange of the credential provider trust only the CA file that each setting names
+# ADR 0507: The Grants client and the token exchange of the credential provider trust only the CA file that each setting names
 
 Source: [proof(identity): the credential provider gives one actor its credential on the Substrate trial cluster and refuses the others](https://github.com/corekraft/kore/issues/8395)
 

@@ -1,6 +1,6 @@
 ---
 status: superseded
-superseded-by: docs/domains/identity/decisions/0504-the-grants-client-and-the-token-exchange-of-the-credential-provider-trust-only-the-ca-file-that-each-setting-names.md
+superseded-by: docs/domains/identity/decisions/0507-the-grants-client-and-the-token-exchange-of-the-credential-provider-trust-only-the-ca-file-that-each-setting-names.md
 summary: The Grants client of the credential provider trusts only the CA file that the setting KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE names, keeps the JDK host check for Grants, and behaves as on main when the setting is not set; the flag credential-provider is off in every environment.
 date: 2026-12-31
 last-verified: 2026-12-31
@@ -23,7 +23,7 @@ The chart of the credential provider renders only with the flag `credential-prov
 1. The Grants client reads the path of a CA file from the setting `KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE`.
 2. When the setting is not blank, the Grants client trusts only the CA certificates in that file. It does not use the system roots for Grants.
 3. The trust check uses the host check of the JDK. The client refuses a Grants certificate that does not name the host of the address in `KORE_CREDENTIAL_PROVIDER_GRANTS_URL`.
-4. The provider does not start when it cannot read the CA file as a PEM file. The client trusts each certificate in the file as a trust anchor. A file with no certificate stops the provider. The failure message names the setting and the path.
+4. The provider does not start when it cannot read the CA file as a PEM file of a certificate authority. The failure message names the setting and the path.
 5. When the setting names a file, the client uses it. If the TLS connection to Grants fails, the failure message names the class of the TLS failure. The fix names the setting.
 6. When the setting is not set or is blank, the Grants client behaves as on main. It keeps the same trust and the same failure messages.
 7. The flag `credential-provider` is off in every environment.
@@ -39,7 +39,7 @@ The chart of the credential provider renders only with the flag `credential-prov
 
 ## Consequences
 
-- No chart sets `KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE` yet, and no chart has a value or a mount for it. A chart that sets it also adds the value and the mount. The file must hold a readable PEM file of the CA that signs the certificate of Grants.
+- Before the flag `credential-provider` goes on where Grants uses a private CA, the operator sets `KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE`. The file must hold a readable PEM file of the CA that signs the certificate of Grants.
 - When the setting names a CA file, the Grants client refuses a certificate that another CA signs. It also refuses a certificate past its end time and a certificate for another host name.
 - With the setting not set or blank, the Grants client keeps the trust and the messages of main.
 - A change to the trust rule needs a new record that replaces this one.
