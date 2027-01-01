@@ -10,4 +10,4 @@ name="$1"
 reference="$2"
 tool_path="${IMAGE_SCAN_PATH:?Set IMAGE_SCAN_PATH to the folders of Node, Syft and Grype, then scan again.}"
 
-PATH="$tool_path:$PATH" node --import ./tools/kore/src/images/image-scan-loader.mjs tools/kore/src/images/image-scan-run.ts --target "$name=$reference" --out "$RUNNER_TEMP/image-scan"
+PATH="$tool_path:$PATH" node --import ./tools/kore/src/images/image-scan-loader.ts tools/kore/src/images/image-scan-run.ts --target "$name=$reference" --out "$RUNNER_TEMP/image-scan"

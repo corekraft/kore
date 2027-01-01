@@ -220,19 +220,6 @@ jobs:
           # Controller reads only this form; the bundle above is cosign 3's default.
           # Both flags are deprecated in cosign 3.1.x and accepted until it drops them.
           mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "${TEMPLATE_IMAGE}@${TEMPLATE_DIGEST}"
-      - name: Build and scan the Kotlin BFF image tar before its push
-        timeout-minutes: 6
-        continue-on-error: true
-        env:
-          BFF_TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/kotlin-bff
-        run: |
-          set -euo pipefail
-          # Gradle runs on the runner's JDK 21; stop if the image changes it.
-          export JAVA_HOME="$JAVA_HOME_21_X64"
-          export PATH="$JAVA_HOME/bin:$PATH"
-          java -version 2>&1 | grep -q '"21\.' || { echo "Gradle needs JDK 21, runner has another" >&2; exit 1; }
-          mise exec -- gradle --no-daemon -p templates/kotlin-bff jibBuildTar --image="$BFF_TEMPLATE_IMAGE:$TAG"
-          bash .github/scripts/scan-release-image.sh kotlin-bff "docker-archive:templates/kotlin-bff/build/jib-image.tar" || true
       - name: Build, push, sign and verify the Kotlin BFF template image
         env:
           BFF_TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/kotlin-bff
@@ -255,6 +242,12 @@ jobs:
           # Controller reads only this form; the bundle above is cosign 3's default.
           # Both flags are deprecated in cosign 3.1.x and accepted until it drops them.
           mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "${BFF_TEMPLATE_IMAGE}@${BFF_TEMPLATE_DIGEST}"
+      - name: Scan the pushed Kotlin BFF template image by digest
+        timeout-minutes: 3
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          bash .github/scripts/scan-release-image.sh kotlin-bff "registry:$BFF_TEMPLATE_IMAGE@$BFF_TEMPLATE_DIGEST" || true
       - name: Write the template image lock
         run: |
           # Step-level env does not carry over, so stop on an empty value

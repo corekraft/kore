@@ -266,7 +266,7 @@ function readFindings(target: string, reference: string, report: string) {
 }
 
 function syftSource(reference: string): string {
-  return /^(docker|docker-archive|oci-archive):/.test(reference)
+  return /^(docker|registry):/.test(reference)
     ? reference
     : `docker:${reference}`;
 }

@@ -48,19 +48,26 @@ test("runs Syft on the built image and Grype on its SBOM, then reads the finding
   });
 });
 
-test("scans a docker archive by its local path", () => {
-  const deps = fakeDeps({
-    files: { "out/kotlin-bff.spdx.json": sbom },
-  });
-  scanTarget(deps, {
-    name: "kotlin-bff",
-    reference: "docker-archive:templates/kotlin-bff/build/jib-image.tar",
-    outDir: "out",
-  });
-  expect(deps.calls[0]?.args[0]).toBe(
-    "docker-archive:templates/kotlin-bff/build/jib-image.tar",
-  );
+test.each([
+  "docker:ghcr.io/corekraft/kore/reference:v1",
+  `registry:ghcr.io/corekraft/kore/templates/kotlin-bff@sha256:${"a".repeat(64)}`,
+])("passes the Syft source %s to Syft unchanged", (source) => {
+  const deps = fakeDeps({ files: { "out/reference.spdx.json": sbom } });
+  scanTarget(deps, { name: "reference", reference: source, outDir: "out" });
+  expect(deps.calls[0]?.args[0]).toBe(source);
 });
+
+test.each([
+  "docker-archive:templates/kotlin-bff/build/jib-image.tar",
+  "oci-archive:templates/kotlin-bff/build/jib-image.tar",
+])(
+  "treats the removed archive source %s as an image name to pull through docker",
+  (source) => {
+    const deps = fakeDeps({ files: { "out/reference.spdx.json": sbom } });
+    scanTarget(deps, { name: "reference", reference: source, outDir: "out" });
+    expect(deps.calls[0]?.args[0]).toBe(`docker:${source}`);
+  },
+);
 
 test("gives each finding the digest of the scanned image reference", () => {
   const digest = `sha256:${"a".repeat(64)}`;

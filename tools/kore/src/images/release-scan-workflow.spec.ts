@@ -32,8 +32,6 @@ const workflow = parse(
 ) as { jobs: Record<string, Job> };
 const scanScriptPath = ".github/scripts/scan-release-image.sh";
 const scanScript = readFileSync(`${repository}${scanScriptPath}`, "utf8");
-const bffGradlePath = `${repository}templates/kotlin-bff/build.gradle.kts`;
-const ln = readFileSync(bffGradlePath, "utf8").split("\n");
 const mise = readFileSync(`${repository}.mise.toml`, "utf8");
 const toolPin = (name: string) =>
   new RegExp(`^${name} = "([^"]+)"$`, "m").exec(mise)?.[1];
@@ -82,7 +80,7 @@ const inlineScans = [
 
 const scanStepNames = [
   "Install the pinned Node, Syft and Grype for the image scans",
-  "Build and scan the Kotlin BFF image tar before its push",
+  "Scan the pushed Kotlin BFF template image by digest",
   "Scan the Keycloak image before its push",
   "Collect the image scan database records",
   "Name the image scan database record",
@@ -141,7 +139,7 @@ test("scans each of the seven images it builds with the one scan script", () => 
     expect(line).toContain("bash .github/scripts/scan-release-image.sh ");
     expect(line.endsWith("|| true")).toBe(true);
   }
-  expect(scanScript).toContain("image-scan-loader.mjs");
+  expect(scanScript).toContain("image-scan-loader.ts");
   expect(scanScript).toContain("image-scan-run.ts");
 });
 
@@ -180,42 +178,32 @@ test("scans the Keycloak image in a step before its push and signature", () => {
     'bash .github/scripts/scan-release-image.sh keycloak "$KEYCLOAK_IMAGE:$TAG" || true',
   ]);
 });
-test("stages the extras before jibBuildTar packs the Kotlin BFF image", () =>
-  expect(ln).toContain(
-    'tasks.named("jibBuildTar") { dependsOn(stageExtras) }',
-  ));
-
-test("scans the Kotlin BFF tar before the unchanged jib push and signature", () => {
+test("scans the pushed Kotlin BFF image by digest directly after its push and signature", () => {
+  const publishName =
+    "Build, push, sign and verify the Kotlin BFF template image";
+  const scanName = "Scan the pushed Kotlin BFF template image by digest";
   const names = releaseSteps.map((step) => step.name);
-  const scan = names.indexOf(
-    "Build and scan the Kotlin BFF image tar before its push",
+  const publish = names.indexOf(publishName);
+  expect(publish).toBeGreaterThan(-1);
+  expect(names.indexOf(scanName)).toBe(publish + 1);
+  const scanStep = stepNamed(scanName);
+  expect(scriptLinesOf(scanStep)).toEqual([
+    'bash .github/scripts/scan-release-image.sh kotlin-bff "registry:$BFF_TEMPLATE_IMAGE@$BFF_TEMPLATE_DIGEST" || true',
+  ]);
+  expect(scanStep?.["timeout-minutes"]).toBe(3);
+  expect(scanStep?.["continue-on-error"]).toBe(true);
+  expect(stepNamed(publishName)?.["working-directory"]).toBe(
+    "templates/kotlin-bff",
   );
-  const publish = names.indexOf(
-    "Build, push, sign and verify the Kotlin BFF template image",
-  );
-  expect(scan).toBeGreaterThan(-1);
-  expect(scan).toBeLessThan(publish);
-  const scanLines = linesOf(
-    "Build and scan the Kotlin BFF image tar before its push",
-  );
-  expect(scanLines).toContain(
-    'mise exec -- gradle --no-daemon -p templates/kotlin-bff jibBuildTar --image="$BFF_TEMPLATE_IMAGE:$TAG"',
-  );
-  expect(scanLines.join("\n")).toContain(
-    'bash .github/scripts/scan-release-image.sh kotlin-bff "docker-archive:templates/kotlin-bff/build/jib-image.tar" || true',
-  );
-  const publishStep = stepNamed(
-    "Build, push, sign and verify the Kotlin BFF template image",
-  );
-  expect(publishStep?.["working-directory"]).toBe("templates/kotlin-bff");
-  const publishLines = linesOf(
-    "Build, push, sign and verify the Kotlin BFF template image",
-  );
+  const publishLines = linesOf(publishName);
   expect(publishLines).toContain(
     'mise exec -- gradle --no-daemon jib --image="$BFF_TEMPLATE_IMAGE:$TAG"',
   );
-  expect(publishLines.join("\n")).toContain(
+  expect(publishLines).toContain(
     'BFF_TEMPLATE_DIGEST="$(cat build/jib-image.digest)"',
+  );
+  expect(publishLines).toContain(
+    'echo "BFF_TEMPLATE_DIGEST=$BFF_TEMPLATE_DIGEST" >> "$GITHUB_ENV"',
   );
   expect(publishLines.join("\n")).not.toContain("docker push");
   expect(
@@ -224,9 +212,16 @@ test("scans the Kotlin BFF tar before the unchanged jib push and signature", () 
     publishLines.findIndex((line) => line.includes("cosign sign ")),
   );
   const gradleLines = releaseSteps
+    .filter(
+      (step) =>
+        (step["working-directory"] ?? "").includes("kotlin-bff") ||
+        (step.run ?? "").includes("kotlin-bff"),
+    )
     .flatMap((step) => (step.run ?? "").split("\n"))
-    .filter((line) => /\bgradle\b/.test(line) && line.includes("kotlin-bff"));
-  expect(gradleLines).toHaveLength(1);
+    .filter((line) => /\bgradle\b/.test(line));
+  expect(gradleLines).toEqual([
+    'mise exec -- gradle --no-daemon jib --image="$BFF_TEMPLATE_IMAGE:$TAG"',
+  ]);
 });
 
 test("every step of the scan fails no release through continue-on-error or a fixed exit 0 and every scan step of its own has a time limit", () => {
@@ -251,7 +246,11 @@ test("every step of the scan fails no release through continue-on-error or a fix
   }
   const fixedLimits: Record<string, number> = {
     "Install the pinned Node, Syft and Grype for the image scans": 3,
-    "Build and scan the Kotlin BFF image tar before its push": 6,
+    "Scan the pushed Kotlin BFF template image by digest": 3,
+    "Scan the Keycloak image before its push": 3,
+    "Collect the image scan database records": 3,
+    "Name the image scan database record": 3,
+    "Upload the image scan database records": 3,
   };
   for (const name of scanStepNames) {
     const limit = fixedLimits[name] ?? 3;

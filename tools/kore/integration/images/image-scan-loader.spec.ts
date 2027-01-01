@@ -19,7 +19,7 @@ const scanSource = [
   "image-scan-ignore.ts",
   "image-scan-spawn.ts",
   "image-scan-budget.ts",
-  "image-scan-loader.mjs",
+  "image-scan-loader.ts",
 ];
 
 let root: string | undefined;
@@ -54,7 +54,7 @@ test("runs the scan source with no node_modules folder, mapping each .js import 
     process.execPath,
     [
       "--import",
-      join(dir, "tools/kore/src/images/image-scan-loader.mjs"),
+      join(dir, "tools/kore/src/images/image-scan-loader.ts"),
       join(dir, "tools/kore/src/images/image-scan-run.ts"),
       "--target",
       "reference=ghcr.io/corekraft/kore/reference:v1",
