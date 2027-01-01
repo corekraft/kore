@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { toolBudgetMs, wholeRunBudgetMs } from "./image-scan-budget.js";
 import { readDatabase, scanTarget } from "./image-scan-runner.js";
 import {
   dbJson,
@@ -38,9 +39,15 @@ test("names the run by its GitHub run id and attempt when both are set", () => {
   );
 });
 
+test("caps each tool at 5 minutes and the eight scans of one run at 8 minutes, under the 30 minute job", () => {
+  expect(toolBudgetMs).toBe(5 * 60_000);
+  expect(wholeRunBudgetMs).toBe(8 * 60_000);
+  expect(wholeRunBudgetMs).toBeLessThan(30 * 60_000);
+});
+
 test("two steps of one job share the budget", () => {
   const first = fakeDeps({
-    syft: took(8 * 60_000, ok()),
+    syft: took(6 * 60_000, ok()),
     environment: githubRun("42", "1"),
   });
   scanTarget(first, { name: "reference", reference, outDir: "out" });
@@ -57,7 +64,7 @@ test("two steps of one job share the budget", () => {
 
 test("a second run in the same folder gets the full budget", () => {
   const first = fakeDeps({
-    syft: took(10 * 60_000, ok()),
+    syft: took(8 * 60_000, ok()),
     environment: githubRun("42", "1"),
   });
   scanTarget(first, { name: "reference", reference, outDir: "out" });
@@ -73,7 +80,7 @@ test("a second run in the same folder gets the full budget", () => {
 });
 
 test("a run without GitHub variables gets the full budget when its process id differs", () => {
-  const first = fakeDeps({ syft: took(10 * 60_000, ok()), processId: 100 });
+  const first = fakeDeps({ syft: took(8 * 60_000, ok()), processId: 100 });
   scanTarget(first, { name: "reference", reference, outDir: "out" });
   const second = fakeDeps({ written: first.written, processId: 200 });
   scanTarget(second, { name: "reference", reference, outDir: "out" });
@@ -98,7 +105,7 @@ test("a long pause between two scans uses no budget", () => {
 });
 
 test("does not start a command of a later step once the budget is used up, and names the fix", () => {
-  const first = fakeDeps({ syft: took(10 * 60_000, ok()) });
+  const first = fakeDeps({ syft: took(8 * 60_000, ok()) });
   scanTarget(first, { name: "reference", reference, outDir: "out" });
   const later = fakeDeps({ written: first.written });
   const scan = scanTarget(later, {
@@ -128,7 +135,7 @@ test("names the budget file and the fix when the file that keeps the time used c
 });
 
 test("does not start grype db status once the budget is used up, and names the fix", () => {
-  const first = fakeDeps({ syft: took(10 * 60_000, ok()) });
+  const first = fakeDeps({ syft: took(8 * 60_000, ok()) });
   scanTarget(first, { name: "reference", reference, outDir: "out" });
   const later = fakeDeps({ written: first.written });
   const database = readDatabase(later, "out");
