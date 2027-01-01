@@ -18,6 +18,7 @@ grants:
   caConfigMap: made-up-grants-ca
   caKey: ca.pem
   clientId: made-up-client
+  suborg: acme
   realmCaConfigMap: kore-local-ca
   realmCaKey: ca.crt
   realmTokenUrl: https://realm.example/token
@@ -82,6 +83,7 @@ class WorkloadChartGrantsTest {
                 "AGENTRUNTIME_GRANTS_BASEURL" to "https://grants.example",
                 "AGENTRUNTIME_GRANTS_CAFILE" to "/var/run/secrets/grants-ca/ca.pem",
                 "AGENTRUNTIME_GRANTS_CLIENTID" to "made-up-client",
+                "AGENTRUNTIME_GRANTS_SUBORG" to "acme",
                 "AGENTRUNTIME_GRANTS_REALMTOKENURL" to "https://realm.example/token",
                 "AGENTRUNTIME_GRANTS_REALMCAFILE" to "/var/run/secrets/grants-realm-ca/ca.crt",
                 "AGENTRUNTIME_GRANTS_TOKENFILE" to "/var/run/secrets/grants/token",
@@ -190,6 +192,16 @@ class WorkloadChartGrantsTest {
         assertTrue(result.errors.contains("The feature agent-runtime-grants is on, and grants.baseUrl is empty."), "helm failed without naming grants.baseUrl.")
 
         assertTrue(result.errors.contains("Set grants.baseUrl to the base address of Grants in the values file of kore-agent-runtime, or keep the feature off."))
+    }
+
+    @Test
+    fun `refuses the flag on without a suborg, naming grants.suborg and why`(@TempDir folder: Path) {
+        val result = render(folder, withoutSetting("suborg"))
+
+        assertNotEquals(0, result.exit, "helm accepted the flag on without grants.suborg")
+
+        assertTrue(result.errors.contains("The feature agent-runtime-grants is on, and grants.suborg is empty."), "helm failed without naming grants.suborg.")
+        assertTrue(result.errors.contains("A blank suborg would let the service start sandboxes in any suborg"), "helm failed without saying why the suborg must be set.")
     }
 
     @Test

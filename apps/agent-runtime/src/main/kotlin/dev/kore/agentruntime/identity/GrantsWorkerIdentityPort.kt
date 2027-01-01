@@ -36,12 +36,21 @@ class GrantsWorkerIdentityPort(
     private val transport: GrantsTransport,
     private val signIn: GrantsSignIn,
     private val clientId: String,
-    private val fixedSuborg: String = "",
+    private val fixedSuborg: String,
 ) : WorkerIdentityPort {
     private val log = LoggerFactory.getLogger(GrantsWorkerIdentityPort::class.java)
 
+    init {
+        require(clientId.isNotBlank()) {
+            "The Grants port has no client id. Set agent-runtime.grants.client-id to the client id of the service in the realm of Grants."
+        }
+        require(fixedSuborg.isNotBlank()) {
+            "The Grants port has no fixed suborg. Set agent-runtime.grants.suborg to the suborg in which this service starts agent sandboxes, for example acme."
+        }
+    }
+
     override fun issue(request: IdentityRequest): IdentityAnswer {
-        if (fixedSuborg.isNotBlank() && request.suborg != fixedSuborg) {
+        if (request.suborg != fixedSuborg) {
             return IdentityAnswer.Refused(
                 GRANT_SUBORG_FIXED,
                 "This service signs in to Grants for the suborg `$fixedSuborg` only, and the start asked for the suborg " +

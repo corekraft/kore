@@ -20,7 +20,7 @@ class GrantsWorkerIdentityContractTest {
         document.path("paths").path(path).path(method).path("responses").properties().map { (code, _) -> code }.toSet()
 
     private fun portAnswering(status: Int, body: String): GrantsWorkerIdentityPort =
-        GrantsWorkerIdentityPort(GrantsTransport { _, _, _, _ -> GrantsReply(status, body) }, GrantsSignIn { TOKEN }, SERVICE_CLIENT)
+        GrantsWorkerIdentityPort(GrantsTransport { _, _, _, _ -> GrantsReply(status, body) }, GrantsSignIn { TOKEN }, SERVICE_CLIENT, fixedSuborg = "factory")
 
     @Test
     fun `the adapter calls each operation of the API file, with its method and path`() {
@@ -29,7 +29,7 @@ class GrantsWorkerIdentityContractTest {
             sent.add(method to path)
             if (method == "DELETE") GrantsReply(204, "") else GrantsReply(201, identityJson())
         }
-        val port = GrantsWorkerIdentityPort(grants, GrantsSignIn { TOKEN }, SERVICE_CLIENT)
+        val port = GrantsWorkerIdentityPort(grants, GrantsSignIn { TOKEN }, SERVICE_CLIENT, fixedSuborg = "factory")
 
         port.issue(request)
         port.revoke("wid-1")
@@ -53,6 +53,7 @@ class GrantsWorkerIdentityContractTest {
             },
             GrantsSignIn { TOKEN },
             SERVICE_CLIENT,
+            fixedSuborg = "acme",
         )
         val contractStart = request.copy(suborg = "acme", secrets = listOf("made-up-payments"), expiresAt = Instant.parse("2026-12-31T12:00:00Z"))
 

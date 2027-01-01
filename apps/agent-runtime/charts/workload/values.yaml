@@ -23,6 +23,7 @@ grants:
   caConfigMap: ""
   caKey: ""
   clientId: ""
+  suborg: ""
   realmCaConfigMap: ""
   realmCaKey: ""
   realmTokenUrl: ""

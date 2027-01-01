@@ -135,6 +135,16 @@ test("refuses a Grants token audience that is not the realm issuer, and says why
   expect(failure).toContain("https://keycloak.example/realms/platform");
 });
 
+test("refuses an empty Grants suborg, naming grants.suborg and why", async () => {
+  const failure = await chartFailure(
+    ...grantsOn(...withGrant("grants.suborg", "")),
+  );
+  expect(failure).toContain("grants.suborg is empty");
+  expect(failure).toContain(
+    "A blank suborg would let the service start sandboxes in any suborg",
+  );
+});
+
 test.each([
   ["grants.baseUrl", "http://grants.made-up.example.invalid"],
   ["grants.realmTokenUrl", "http://realm.made-up.example.invalid/token"],

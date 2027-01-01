@@ -53,7 +53,7 @@ private fun <T> logged(block: () -> T): Pair<T, List<String>> {
 
 class GrantsWorkerIdentityPortTest {
     private val grants = FakeGrants()
-    private val port = GrantsWorkerIdentityPort(grants, GrantsSignIn { TOKEN }, SERVICE_CLIENT)
+    private val port = GrantsWorkerIdentityPort(grants, GrantsSignIn { TOKEN }, SERVICE_CLIENT, fixedSuborg = "factory")
 
     @Test
     fun `a repeated issue for one sandbox gets the first worker identity and makes no second one`() {
@@ -108,6 +108,7 @@ class GrantsWorkerIdentityPortTest {
             },
             GrantsSignIn { TOKEN },
             SERVICE_CLIENT,
+            fixedSuborg = "factory",
         )
 
         val refused = assertInstanceOf(IdentityAnswer.Refused::class.java, egressless.issue(request.copy(egress = listOf("api-example"))))
@@ -127,6 +128,7 @@ class GrantsWorkerIdentityPortTest {
             },
             GrantsSignIn { TOKEN },
             SERVICE_CLIENT,
+            fixedSuborg = "factory",
         )
 
         val refused = assertInstanceOf(IdentityAnswer.Refused::class.java, otherSandbox.issue(request))
@@ -148,6 +150,7 @@ class GrantsWorkerIdentityPortTest {
             },
             GrantsSignIn { TOKEN },
             SERVICE_CLIENT,
+            fixedSuborg = "factory",
         )
 
         val refused = assertInstanceOf(IdentityAnswer.Refused::class.java, expired.issue(request))
@@ -248,13 +251,33 @@ class GrantsWorkerIdentityPortTest {
 
     @Test
     fun `a start for another suborg than the fixed suborg of the client is refused before any call to Grants`() {
-        val fixed = GrantsWorkerIdentityPort(grants, GrantsSignIn { TOKEN }, SERVICE_CLIENT, fixedSuborg = "acme")
+        var signIns = 0
+        val fixed = GrantsWorkerIdentityPort(grants, GrantsSignIn { signIns++; TOKEN }, SERVICE_CLIENT, fixedSuborg = "acme")
 
         val refused = assertInstanceOf(IdentityAnswer.Refused::class.java, fixed.issue(request))
 
         assertEquals(GRANT_SUBORG_FIXED, refused.code)
         assertTrue("`acme`" in refused.message && "`factory`" in refused.message, refused.message)
         assertEquals(emptyList<String>(), grants.calls)
+        assertEquals(0, signIns, "The start for another suborg signed in to Grants before it was refused.")
+    }
+
+    @Test
+    fun `a port with a blank client id is not built, and names the client id setting`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            GrantsWorkerIdentityPort(grants, GrantsSignIn { TOKEN }, clientId = "", fixedSuborg = "factory")
+        }
+
+        assertTrue("agent-runtime.grants.client-id" in failure.message.orEmpty(), failure.message)
+    }
+
+    @Test
+    fun `a port with a blank fixed suborg is not built, and names the suborg setting`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            GrantsWorkerIdentityPort(grants, GrantsSignIn { TOKEN }, SERVICE_CLIENT, fixedSuborg = "")
+        }
+
+        assertTrue("agent-runtime.grants.suborg" in failure.message.orEmpty(), failure.message)
     }
 
     @Test
@@ -292,7 +315,7 @@ class GrantsWorkerIdentityPortTest {
 
     @Test
     fun `with no Grants sign-in each start is refused at first use, and no call reaches Grants`() {
-        val unsigned = GrantsWorkerIdentityPort(grants, NO_GRANTS_SIGN_IN, SERVICE_CLIENT)
+        val unsigned = GrantsWorkerIdentityPort(grants, NO_GRANTS_SIGN_IN, SERVICE_CLIENT, fixedSuborg = "factory")
 
         val failure = assertThrows(WorkerIdentityUnavailable::class.java) { unsigned.issue(request) }
 

@@ -58,19 +58,40 @@ class GrantsIdentityConfigurationTest {
     }
 
     @Test
-    fun `without a client id there is no sign-in bean, and the worker identity port holds no Grants sign-in`() {
+    fun `without a client id there is no sign-in bean`() {
         runner.run { context -> assertNull(context.getBeanProvider(GrantsSignIn::class.java).ifAvailable) }
+    }
 
+    @Test
+    fun `a base address with no client id stops the start, and names the client id setting`() {
         runner
             .withPropertyValues(
                 "agent-runtime.grants.base-url=https://grants.example",
                 "agent-runtime.grants.ca-file=${caFile()}",
+                "agent-runtime.grants.suborg=acme",
             ).run { context ->
-                assertNull(context.getBeanProvider(GrantsSignIn::class.java).ifAvailable)
-                val failure = assertThrows(WorkerIdentityUnavailable::class.java) {
-                    context.getBean(WorkerIdentityPort::class.java).issue(request)
-                }
-                assertTrue("No sign-in for Grants" in failure.message.orEmpty(), failure.message)
+                assertNotNull(context.startupFailure)
+                val message = rootMessage(context.startupFailure)
+
+                assertTrue("agent-runtime.grants.client-id" in message, message)
+            }
+    }
+
+    @Test
+    fun `a base address with no suborg stops the start, and names the suborg setting and why`() {
+        runner
+            .withPropertyValues(
+                "agent-runtime.grants.base-url=https://grants.example",
+                "agent-runtime.grants.ca-file=${caFile()}",
+                "agent-runtime.grants.client-id=made-up-grants-client",
+                "agent-runtime.grants.realm-token-url=https://realm.example/token",
+                "agent-runtime.grants.realm-ca-file=${realmCaFile()}",
+            ).run { context ->
+                assertNotNull(context.startupFailure)
+                val message = rootMessage(context.startupFailure)
+
+                assertTrue("agent-runtime.grants.suborg" in message, message)
+                assertTrue("any suborg" in message, message)
             }
     }
 
@@ -135,6 +156,23 @@ class GrantsIdentityConfigurationTest {
         val message = failure.message.orEmpty()
 
         assertTrue("agent-runtime.grants.realm-ca-file" in message, message)
+    }
+
+    @Test
+    fun `an http realm token address stops the start, and names the realm setting and the https rule`() {
+        val failure = assertThrows(IllegalStateException::class.java) {
+            configuration.grantsSignIn(
+                settings(
+                    "agent-runtime.grants.client-id" to "made-up-grants-client",
+                    "agent-runtime.grants.realm-token-url" to "http://realm.example/token",
+                    "agent-runtime.grants.realm-ca-file" to realmCaFile(),
+                ),
+            )
+        }
+        val message = failure.message.orEmpty()
+
+        assertTrue("agent-runtime.grants.realm-token-url is http://realm.example/token" in message, message)
+        assertTrue("an https address of the realm" in message, message)
     }
 
     @Test
