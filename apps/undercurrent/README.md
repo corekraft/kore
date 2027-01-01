@@ -43,3 +43,5 @@ kubectl --context "$CTX" --namespace "$NS" exec "$PRIMARY" --container postgres 
 
 No step on this page has run on kore-nonprod or kore-prod.
 
+<!-- pattern-check proof G, pull request 9905 -->
+
