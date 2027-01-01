@@ -8,6 +8,7 @@ import dev.kore.agentruntime.work.RelayFailed
 import dev.kore.agentruntime.work.RelayRefused
 import dev.kore.agentruntime.work.RelayState
 import dev.kore.agentruntime.work.WorkRelay
+import dev.kore.agentruntime.work.relayCause
 import java.util.Base64
 import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
@@ -40,11 +41,11 @@ class RouterWorkRelay(
                     if (endedWithoutChanges(node)) RelayState.Working else state(node)
                 }
                 in CLIENT_ERRORS -> {
-                    log.warn("The relay answered status {} to the start, so the start is refused", answer.status)
+                    log.warn("The relay answered status {} to the start, so the start is refused: cause {}", answer.status, relayCause(answer.status))
                     throw RelayRefused(answer.status)
                 }
                 SERVER_ERROR -> {
-                    log.warn("The relay answered status {} to the start, so the start failed", answer.status)
+                    log.warn("The relay answered status {} to the start, so the start failed: cause {}", answer.status, relayCause(answer.status))
                     throw RelayErrored()
                 }
                 else -> {

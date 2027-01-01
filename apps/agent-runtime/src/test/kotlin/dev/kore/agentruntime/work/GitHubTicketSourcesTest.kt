@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.work
 
+import dev.kore.agentruntime.api.ApiErrors
 import dev.kore.agentruntime.result.GITHUB_ANSWER_BYTES
 import dev.kore.agentruntime.result.GitHubResponse
 import dev.kore.agentruntime.result.GitHubTransport
@@ -148,15 +149,25 @@ class GitHubTicketSourcesTest {
     }
 
     @Test
-    fun `refuses a closed ticket`() {
-        assertThrows(TicketNotUsable::class.java) { sources(issue = issue(state = "closed")).read(7) }
+    fun `refuses a closed ticket with the fixed sentence for a ticket that is not open`() {
+        val failed = assertThrows(TicketNotUsable::class.java) { sources(issue = issue(state = "closed")).read(7) }
+
+        assertEquals(
+            "The ticket is not open, so the service starts no work. Send the number of an open ticket of corekraft/kore, then send the call again.",
+            ApiErrors().ticketNotUsable(failed).body?.message,
+        )
     }
 
     @Test
-    fun `refuses a pull request`() {
-        assertThrows(TicketNotUsable::class.java) {
+    fun `refuses a pull request with the fixed sentence for a number that is a pull request`() {
+        val failed = assertThrows(TicketNotUsable::class.java) {
             sources(issue = issue(extra = ",\"pull_request\":{}")).read(7)
         }
+
+        assertEquals(
+            "The number is a pull request, so the service starts no work. Send the number of an open ticket of corekraft/kore, then send the call again.",
+            ApiErrors().ticketNotUsable(failed).body?.message,
+        )
     }
 
     @Test
@@ -173,8 +184,13 @@ class GitHubTicketSourcesTest {
     }
 
     @Test
-    fun `refuses a ticket of an account that is not trusted`() {
-        assertThrows(TicketNotUsable::class.java) { sources(issue = issue(login = "someone")).read(7) }
+    fun `refuses a ticket of an account that is not trusted with the fixed sentence for an untrusted author`() {
+        val failed = assertThrows(TicketNotUsable::class.java) { sources(issue = issue(login = "someone")).read(7) }
+
+        assertEquals(
+            "The author of the ticket is not trusted, so the service starts no work. Send the number of a ticket of the owner of corekraft/kore or a kore app bot, then send the call again.",
+            ApiErrors().ticketNotUsable(failed).body?.message,
+        )
     }
 
     @Test

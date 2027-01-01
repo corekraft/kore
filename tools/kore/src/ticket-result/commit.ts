@@ -46,7 +46,25 @@ export async function commitResult(
       "The worktree HEAD is not the base of the result, so nothing was committed. Unpack the result into a new worktree, then commit there.",
     );
   }
-  await git(runner, directory, ["add", "--all", "--force", "--", ...paths]);
+  const written = body.files
+    .filter((item) => !("deleted" in item))
+    .map((item) => item.path);
+  const deleted = body.files
+    .filter((item) => "deleted" in item)
+    .map((item) => item.path);
+  if (written.length > 0) {
+    await git(runner, directory, ["add", "--all", "--force", "--", ...written]);
+  }
+  if (deleted.length > 0) {
+    await git(runner, directory, [
+      "rm",
+      "--cached",
+      "--force",
+      "--ignore-unmatch",
+      "--",
+      ...deleted,
+    ]);
+  }
   await commitStaged(runner, directory, message);
   return (await git(runner, directory, ["rev-parse", "HEAD"])).trim();
 }

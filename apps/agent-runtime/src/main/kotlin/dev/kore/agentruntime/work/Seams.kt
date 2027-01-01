@@ -20,7 +20,9 @@ fun interface TicketSources {
     fun readFromTicketFiles(ticket: Int): TicketSource = read(ticket)
 }
 
-class TicketNotUsable : RuntimeException()
+enum class TicketCause { NOT_OPEN, PULL_REQUEST, AUTHOR_NOT_TRUSTED, NOT_USABLE }
+
+class TicketNotUsable(val reason: TicketCause = TicketCause.NOT_USABLE) : RuntimeException()
 
 class OwnerLoginNotSet : RuntimeException()
 
@@ -62,6 +64,17 @@ interface WorkRelay {
         run: Int,
     )
 }
+
+enum class RelayCause { BUSY, BAD_SOURCE, TOO_LARGE_SOURCE, CLIENT_ERROR, SERVER_ERROR }
+
+fun relayCause(status: Int): RelayCause =
+    when (status) {
+        400 -> RelayCause.BAD_SOURCE
+        409 -> RelayCause.BUSY
+        413 -> RelayCause.TOO_LARGE_SOURCE
+        500 -> RelayCause.SERVER_ERROR
+        else -> RelayCause.CLIENT_ERROR
+    }
 
 class RelayFailed : RuntimeException()
 
