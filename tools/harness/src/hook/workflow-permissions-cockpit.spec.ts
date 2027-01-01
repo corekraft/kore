@@ -154,6 +154,20 @@ describe("permissionProblems: the cockpit file runs only on schedule, push to ma
       `${FILE}: must not run on pull_request; it may run only on schedule, push to main and workflow_dispatch, so remove the trigger`,
     ]);
   });
+
+  it("reads a scalar number trigger as its text", () => {
+    const text = cockpit({ on: "on: 123" });
+    expect(permissionProblems({ [FILE]: text }, false)).toEqual([
+      `${FILE}: must not run on 123; it may run only on schedule, push to main and workflow_dispatch, so remove the trigger`,
+    ]);
+  });
+
+  it("ignores a mapping inside a flow list instead of naming it [object Object]", () => {
+    const on = "on: [pull_request, {schedule: null}]";
+    expect(permissionProblems({ [FILE]: cockpit({ on }) }, false)).toEqual([
+      `${FILE}: must not run on pull_request; it may run only on schedule, push to main and workflow_dispatch, so remove the trigger`,
+    ]);
+  });
 });
 
 describe("permissionProblems: the cockpit token belongs to the job publish of cockpit-publish.yml alone", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { UNREADABLE, release } from "./workflow-permissions-support.js";
-import { permissionProblems } from "./workflow-permissions.js";
+import { parseWorkflow, permissionProblems } from "./workflow-permissions.js";
+import { triggers } from "./workflow-permissions-on.js";
 
 const RELEASE_ON =
   'on:\n  push:\n    tags: ["v[0-9]+.[0-9]+.[0-9]+"]\n  workflow_dispatch:\n';
@@ -71,5 +72,20 @@ describe("permissionProblems: with the flag off, the release on: value keeps its
     expect(permissionProblems({ "release.yaml": release() }, false)).toEqual(
       [],
     );
+  });
+});
+
+describe("triggers: values parsed from YAML", () => {
+  it("ignores a mapping inside a flow list instead of naming it [object Object]", () => {
+    const { workflow } = parseWorkflow("on: [push, {pull_request: null}]\n");
+    expect(triggers(workflow["on"])).toEqual(["push"]);
+  });
+
+  it.each([
+    ["a number", "on: 123\n", "123"],
+    ["a boolean", "on: true\n", "true"],
+  ])("reads %s scalar as its trigger text", (_kind, yaml, name) => {
+    const { workflow } = parseWorkflow(yaml);
+    expect(triggers(workflow["on"])).toEqual([name]);
   });
 });

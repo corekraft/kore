@@ -13,6 +13,7 @@ import {
   type ParsedWorkflow,
   parseWorkflow,
   pushKeyProblems,
+  scalarText,
   triggers,
 } from "./workflow-permissions-on.js";
 
@@ -87,7 +88,8 @@ function writeScopes(permissions: unknown): string[] | null {
   if (permissions === "read-all") {
     return [];
   }
-  return [typeof permissions === "string" ? permissions : String(permissions)];
+  const text = scalarText(permissions);
+  return text === undefined ? null : [text];
 }
 
 function imagesJobProblems(

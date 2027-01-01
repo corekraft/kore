@@ -154,3 +154,25 @@ describe("permissionProblems: quoted and anchored permissions", () => {
     ]);
   });
 });
+
+describe("permissionProblems: permissions written as a non-map scalar or a list", () => {
+  it("refuses a permissions list on a job as missing explicit permissions, never as [object Object]", () => {
+    const text = CI_ID_TOKEN.replace(
+      "    permissions:\n      id-token: write",
+      "    permissions:\n      - id-token: write",
+    );
+    expect(permissionProblems({ "ci.yml": text })).toEqual([
+      "ci.yml: job build needs explicit permissions; add `permissions: {}` or the read scopes it uses",
+    ]);
+  });
+
+  it("names a scalar permissions value by its text", () => {
+    const text = CI_ID_TOKEN.replace(
+      "    permissions:\n      id-token: write",
+      "    permissions: 123",
+    );
+    expect(permissionProblems({ "ci.yml": text })).toEqual([
+      "ci.yml: job build requests 123: write; only release.yaml may write, so drop it",
+    ]);
+  });
+});

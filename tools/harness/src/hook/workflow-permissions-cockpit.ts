@@ -1,3 +1,5 @@
+import { scalarText } from "./workflow-permissions-on.js";
+
 const GATE =
   "github.ref == 'refs/heads/main' && vars.COCKPIT_PUBLISH == 'true'";
 
@@ -101,9 +103,13 @@ function triggerNames(on: unknown): string[] {
     return Object.keys(on);
   }
   if (Array.isArray(on)) {
-    return on.map((trigger) => String(trigger).trim()).filter(Boolean);
+    return on
+      .map(scalarText)
+      .filter((trigger): trigger is string => trigger !== undefined)
+      .map((trigger) => trigger.trim())
+      .filter(Boolean);
   }
-  return String(on ?? "")
+  return (scalarText(on) ?? "")
     .replace(/[[\]]/g, "")
     .split(",")
     .map((t) => t.trim())

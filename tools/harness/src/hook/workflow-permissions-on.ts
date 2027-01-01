@@ -10,6 +10,20 @@ const TRIGGER_KEY = new RegExp(`^["']?${BARE_NAME}["']?:(\\s|$)`);
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+export function scalarText(value: unknown): string | undefined {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    typeof value === "bigint"
+  ) {
+    return String(value);
+  }
+  return undefined;
+}
+
 export interface ParseFault {
   line: number;
   message: string;
@@ -74,9 +88,13 @@ export function triggers(on: unknown): string[] {
     return Object.keys(on);
   }
   if (Array.isArray(on)) {
-    return on.map((trigger) => String(trigger).trim()).filter(Boolean);
+    return on
+      .map(scalarText)
+      .filter((trigger): trigger is string => trigger !== undefined)
+      .map((trigger) => trigger.trim())
+      .filter(Boolean);
   }
-  return String(on ?? "")
+  return (scalarText(on) ?? "")
     .replace(/[[\]]/g, "")
     .split(",")
     .map((t) => t.trim())
