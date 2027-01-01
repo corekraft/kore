@@ -59,6 +59,21 @@
       }
     },
     {
+      "name": "agent-runtime.unknown-flags-warn",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod: the service starts with a flag file that names one unknown flag, logs one warning, and the way back to the image before works with the same flag file",
+          "first the image that declares this flag runs on kore-nonprod, then the flag file names it"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.start-waits",
       "default": false,
       "owner": "agent-runtime-lead",
