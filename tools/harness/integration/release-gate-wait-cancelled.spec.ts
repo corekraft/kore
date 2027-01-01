@@ -159,7 +159,7 @@ describe("skipped job message", () => {
 
 describe("polling", () => {
 
-  it("keeps both run ids and makes four calls on the first poll", () => {
+  it("keeps both run ids and makes nine calls over three polls", () => {
 
     const result = wait(
       fixture({
@@ -174,7 +174,10 @@ describe("polling", () => {
     );
 
     expect(result.status).toBe(1);
-    expect(result.calls).toHaveLength(8);
+    expect(result.calls).toHaveLength(9);
+    expect(
+      result.calls.filter((call) => call.includes("/pulls?state=open")),
+    ).toHaveLength(1);
     expect(
       result.calls.filter((call) => call.includes("integration.yml/runs")),
     ).toHaveLength(1);
