@@ -79,11 +79,11 @@ fun checkRequestFilter(product: String?, state: String?) {
     }
 }
 
-private fun JsonNode.textOf(field: String): String? = get(field)?.takeIf { it.isString }?.asString()
+internal fun JsonNode.textOf(field: String): String? = get(field)?.takeIf { it.isString }?.asString()
 
-private val commitHash = Regex("/(commit|blob|tree)/[0-9a-fA-F]{40}(?![0-9a-fA-F])")
+internal val commitHash = Regex("/(commit|blob|tree)/[0-9a-fA-F]{40}(?![0-9a-fA-F])")
 
-private fun isHttpsLinkWithoutCredentials(sourceLink: String): Boolean =
+internal fun isHttpsLinkWithoutCredentials(sourceLink: String): Boolean =
     try {
         val uri = URI(sourceLink)
         val authority = uri.rawAuthority
