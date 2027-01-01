@@ -96,20 +96,22 @@ class GrantsWorkerIdentityPort(
                 "Grants answered a worker identity that this service cannot read. Nothing started here. ${holdNote(request)} " +
                     "Check the Grants log, then send the start again.",
             )
+        if (identity.sandboxId != request.sandboxId || identity.suborg != request.suborg) {
+            log.error(
+                "Grants answered the worker identity {} for the sandbox {} in suborg {}, which this start did not ask for. " +
+                    "This service did not revoke it. Ask the owner of Grants to read the log.",
+                identity.workerIdentityId,
+                identity.sandboxId,
+                identity.suborg,
+            )
+            return IdentityAnswer.Refused(GRANT_MISMATCH, OTHER_AGENT_SANDBOX_MESSAGE)
+        }
         if (identity.state != "active") {
             val undone = undoneBy(identity.workerIdentityId, token)
             return IdentityAnswer.Refused(
                 IDENTITY_NOT_ACTIVE,
                 "Grants answered the worker identity ${identity.workerIdentityId} in state ${identity.state}, not active. " +
                     "Nothing started. $undone Start the agent sandbox again with a new Idempotency-Key.",
-            )
-        }
-        if (identity.sandboxId != request.sandboxId || identity.suborg != request.suborg) {
-            val undone = undoneBy(identity.workerIdentityId, token)
-            return IdentityAnswer.Refused(
-                GRANT_MISMATCH,
-                "Grants answered the sandbox ${identity.sandboxId} in suborg ${identity.suborg} for a start that asked for " +
-                    "sandbox ${request.sandboxId} in suborg ${request.suborg}. Nothing started. $undone Send the start again.",
             )
         }
         val egressDiffers = identity.egress.toSet() != request.egress.toSet()
@@ -217,6 +219,9 @@ class GrantsWorkerIdentityPort(
 
     private companion object {
         const val ISSUE_PATH = "/api/v1/worker-identities"
+        const val OTHER_AGENT_SANDBOX_MESSAGE =
+            "Grants answered a worker identity for another agent sandbox. Nothing started, and this service did not revoke it. " +
+                "Ask the owner of Grants to read the log, then send the start again."
         val JSON: JsonMapper = JsonMapper.builder().build()
         val SERVICE_FAULT_CODES = setOf("BODY_NOT_THE_CALLER", "CALLER_NOT_LISTED")
         val FALLBACK_CODES = mapOf(

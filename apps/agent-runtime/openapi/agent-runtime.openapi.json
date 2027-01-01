@@ -66,7 +66,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "503": {
-            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do.",
+            "description": "KEY_SET_TIMEOUT, only while the flag agent-runtime.key-set-time-limit is on: the service could not read the key set of the realm in time, so it cannot check the token. Send the call again (retry is true). The message says what to do. IDENTITY_UNAVAILABLE: Grants refused the service or did not answer, so nothing started. Send the start again (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
