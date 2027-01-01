@@ -130,13 +130,12 @@ class RequestsController(
         )
 
     private fun gateOf(authorization: String?, scope: String): ResponseEntity<*>? {
-        if (!isOn(REQUEST_FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+        if (!isOn("lanes-requests", flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, scope)
         return if (verdict is GateVerdict.Refused) ResponseEntity.status(verdict.status).body(verdict.error) else null
     }
 
     companion object {
-        const val REQUEST_FLAG = "lanes-requests"
         const val WRITE_SCOPE = "write-request-state"
         const val READ_SCOPE = "read"
     }
