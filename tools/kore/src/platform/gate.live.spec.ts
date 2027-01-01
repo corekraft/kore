@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assertExpectedCluster } from "../cluster/index.js";
 import { loadRepository } from "../config/index.js";
-import { findRoot } from "../config/index.js";
+import { featureEnabled, findRoot } from "../config/index.js";
 import { ProcessRunner, liveEnvironment } from "../runtime/index.js";
 import {
   admissionGateName,
@@ -36,6 +36,24 @@ test(
     assert.ok(image, "the catalog approves at least one image");
     const before = await readAdmissionGate(repository, runner);
     assert.ok(before, "run kore local up first: the platform gate must exist");
+    const gateJson = await kubectl(cluster, [
+      "get",
+      admissionGateResource,
+      admissionGateName,
+      "--output",
+      "json",
+    ]);
+    const { spec } = JSON.parse(gateJson.output) as {
+      spec: { parameters: { platformNamespaces: string[] } };
+    };
+    const platformNamespaces = spec.parameters.platformNamespaces;
+    const grantsListed = platformNamespaces.includes("grants");
+    assert.ok(
+      platformNamespaces.includes("keycloak") &&
+        grantsListed ===
+          !featureEnabled(repository.environment, "grants-service"),
+      `the platform gate must list keycloak, and list grants exactly when grants-service is off, but it lists ${JSON.stringify(platformNamespaces)}: rerun kore platform up to apply the gate`,
+    );
 
     await assertRbac(cluster);
     await proveAdmission(cluster, image);

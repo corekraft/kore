@@ -1561,6 +1561,7 @@
         "name": "kore-grants-certificate",
         "phase": "configuration",
         "namespace": "grants",
+        "applicationNamespace": true,
         "kind": "local-chart",
         "chart": "infra/charts/grants-certificate",
         "version": "local",
