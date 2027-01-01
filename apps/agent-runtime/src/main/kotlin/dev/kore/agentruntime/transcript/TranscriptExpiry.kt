@@ -9,7 +9,7 @@ import java.time.Instant
 val TRANSCRIPT_KEPT: Duration = Duration.ofDays(14)
 
 sealed interface SandboxEnd {
-    data class Ended(val suborg: String, val endedAt: Instant) : SandboxEnd
+    data class Ended(val suborg: String, val endedAt: Instant, val marked: Boolean) : SandboxEnd
 
     data object Running : SandboxEnd
 
@@ -17,7 +17,7 @@ sealed interface SandboxEnd {
 }
 
 fun interface SandboxEnds {
-    fun endOf(sandbox: String): SandboxEnd
+    fun endWithMarkOrUnconfirmed(sandbox: String): SandboxEnd
 }
 
 class TranscriptExpiry(
@@ -29,8 +29,9 @@ class TranscriptExpiry(
     fun sweep(): List<String> {
         val now = clock.instant()
         return store.sandboxes().filter { sandbox ->
-            val end = ends.endOf(sandbox)
+            val end = ends.endWithMarkOrUnconfirmed(sandbox)
             end is SandboxEnd.Ended &&
+                !end.marked &&
                 flags.isOn(TRANSCRIPT_DELETION, end.suborg) &&
                 !now.isBefore(end.endedAt.plus(TRANSCRIPT_KEPT))
         }.onEach { store.remove(it) }

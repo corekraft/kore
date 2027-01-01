@@ -34,9 +34,18 @@ class TranscriptExpiryTest {
     }
     private var deletionOn = true
     private val flags = FlagSource { flag, _ -> flag == TRANSCRIPT_DELETION && deletionOn }
-    private var end: SandboxEnd = SandboxEnd.Ended("factory", ended)
+    private var end: SandboxEnd = SandboxEnd.Ended("factory", ended, marked = false)
     private val store by lazy { TranscriptFileStore(directory, "https://transcripts.example") }
-    private val expiry by lazy { TranscriptExpiry(store, clock, flags, SandboxEnds { end }) }
+    private val expiry by lazy {
+        TranscriptExpiry(
+            store,
+            clock,
+            flags,
+            object : SandboxEnds {
+                override fun endWithMarkOrUnconfirmed(sandbox: String): SandboxEnd = end
+            },
+        )
+    }
 
     private fun writeTranscript() {
         store.write(SANDBOX_ID, "\$ ls\na.txt\n".toByteArray(Charsets.UTF_8))
@@ -89,5 +98,25 @@ class TranscriptExpiryTest {
 
         assertEquals(emptyList<String>(), expiry.sweep())
         assertTrue(Files.exists(directory.resolve(FILE_NAME)))
+    }
+
+    @Test
+    fun `the timed deletion never removes the transcript of a marked agent sandbox`() {
+        writeTranscript()
+        end = SandboxEnd.Ended("factory", ended, marked = true)
+        now = ended.plus(Duration.ofDays(15))
+
+        assertEquals(emptyList<String>(), expiry.sweep())
+        assertTrue(Files.exists(directory.resolve(FILE_NAME)))
+    }
+
+    @Test
+    fun `the timed deletion removes the transcript of an unmarked sandbox of the same age`() {
+        writeTranscript()
+        end = SandboxEnd.Ended("factory", ended, marked = false)
+        now = ended.plus(Duration.ofDays(15))
+
+        assertEquals(listOf(SANDBOX_ID), expiry.sweep())
+        assertFalse(Files.exists(directory.resolve(FILE_NAME)))
     }
 }
