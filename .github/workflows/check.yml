@@ -166,6 +166,7 @@ jobs:
       kore_unit: ${{ steps.filter.outputs.kore_unit }}
       base_image_node_version: ${{ steps.filter.outputs.base_image_node_version }}
       release_images: ${{ steps.filter.outputs.release_images }}
+      secrets_api_image: ${{ steps.filter.outputs.secrets_api_image }}
     steps:
       - name: Refuse a dispatch on a branch that check does not run on
         env:
@@ -223,11 +224,13 @@ jobs:
               echo "tofu_static=true"
               echo "kore_unit=true"
               echo "base_image_node_version=true"
+              echo "secrets_api_image=true"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           changed="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
-          if [ "$EVENT_NAME" = pull_request ] && [ "$HEAD_REPO" = "$REPOSITORY" ] && grep -qxF '.github/scripts/build-release-images.sh' <<<"$changed"; then
+          release_inputs="$(grep -vE '^tools/kore/(src|integration)/.*\.spec\.ts$' <<<"$changed" || true)"
+          if [ "$EVENT_NAME" = pull_request ] && [ "$HEAD_REPO" = "$REPOSITORY" ] && grep -qE '^(apps/reference/|templates/static-frontend/|templates/kotlin-bff/|images/backstage/|images/kore-backup/|images/keycloak/|images/canary-prober/|tools/kore/package(-lock)?\.json$|tools/kore/tsconfig\.json$|tools/kore/(src|integration)/|\.github/scripts/build-release-images\.sh$)' <<<"$release_inputs"; then
             release_images=true
           fi
           echo "release_images=$release_images" >> "$GITHUB_OUTPUT"
@@ -298,8 +301,13 @@ jobs:
             tofu_static=true
           fi
           echo "tofu_static=$tofu_static" >> "$GITHUB_OUTPUT"
+          secrets_api_image=false
+          if grep -qE '^(apps/secrets-api/|tools/kore/src/security/|tools/kore/package(-lock)?\.json$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+            secrets_api_image=true
+          fi
+          echo "secrets_api_image=$secrets_api_image" >> "$GITHUB_OUTPUT"
           kore_unit=false
-          if grep -qE '^(tools/kore/|apps/|infra/|tools/harness/src/|\.mise\.toml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+          if grep -qE '^(tools/kore/|apps/|infra/|tools/harness/src/|images/|templates/|docs/|\.github/|README\.md$|release-please-config\.json$|\.prettierignore$|\.mise\.toml$)' <<<"$changed"; then
             kore_unit=true
           fi
           if [ "$docs_only" = true ]; then
@@ -343,6 +351,31 @@ jobs:
           cache: true
       - name: Build the release job images
         run: bash .github/scripts/build-release-images.sh
+
+  secrets-api-image-build:
+    needs: changes
+    if: needs.changes.outputs.secrets_api_image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Refuse a dispatch on a branch that check does not run on
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: main
+          RELEASE_BRANCH: release-please--branches--main
+        run: |
+          if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF_NAME" != "$DEFAULT_BRANCH" ] && [ "$REF_NAME" != "$RELEASE_BRANCH" ]; then
+            echo "::error::check runs on a dispatch only on $DEFAULT_BRANCH and on $RELEASE_BRANCH, and this dispatch is on $REF_NAME. Dispatch check on one of those two branches, or open a pull request from $REF_NAME so its pull_request run posts the check." >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the secrets API image
+        run: docker build --file apps/secrets-api/Dockerfile --tag kore-check/secrets-api:check .
 
   undercurrent:
     needs: changes
@@ -950,6 +983,7 @@ jobs:
       - scan
       - changes
       - release-images-build
+      - secrets-api-image-build
       - flag-service
       - barrel-rule
       - validate-catalogs
