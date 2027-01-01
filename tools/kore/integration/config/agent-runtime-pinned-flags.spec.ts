@@ -19,8 +19,13 @@ import {
 import {
   approvedPublishShort,
   commitForShort,
+  fetchCommitHistory,
   flagsAtCommit,
 } from "./agent-runtime-image-flags-git-support.js";
+import {
+  checkAnyPinExists,
+  checkFlagFileHasPin,
+} from "./agent-runtime-image-flags-pin-support.js";
 
 test("each pinned digest has an entry, and an unapproved digest is refused unless it is a named exception", async () => {
   const root = await findRoot();
@@ -29,6 +34,7 @@ test("each pinned digest has an entry, and an unapproved digest is refused unles
     entries.map((entry) => [entry.digest, entry]),
   );
   const pins = await findPins(root);
+  checkAnyPinExists(pins);
   const approved = await approvedAgentRuntimeImages(root);
   for (const pin of pins) {
     checkPinHasEntry(pin, entriesByDigest);
@@ -42,9 +48,7 @@ test("each pinned digest has an entry, and an unapproved digest is refused unles
     if (environment === undefined) {
       continue;
     }
-    const environmentPins = pins.filter((pin) =>
-      pin.file.startsWith(`infra/environments/${environment}/values/`),
-    );
+    const environmentPins = checkFlagFileHasPin(flagFile, environment, pins);
     const flagNames = flagNamesOf(
       flagFile,
       await readFile(join(root, flagFile), "utf8"),
@@ -78,6 +82,21 @@ test("each pinned digest has an entry, and an unapproved digest is refused unles
   ).toThrow(
     `${unapprovedFile} pins ${unapprovedDigest}, which is not in ${approvedImagesPath} and is not a named exception. To fix: approve the image in ${approvedImagesPath}, or add the digest and its reason to the named exceptions in ${specPath}.`,
   );
+
+  const flagFile = "infra/environments/example/flags/agent-runtime.json";
+  expect(() =>
+    checkFlagFileHasPin(flagFile, "example", [
+      {
+        file: "infra/environments/other/values/agent-runtime.yaml",
+        digest: `sha256:${"4".repeat(64)}`,
+      },
+    ]),
+  ).toThrow(
+    `${flagFile} exists, but no values file of example pins the agent-runtime service image. To fix: add the service image pin to a values file of example, or remove ${flagFile}.`,
+  );
+  expect(() => checkAnyPinExists([])).toThrow(
+    "No values file in any environment pins the agent-runtime service image. To fix: add an agent-runtime/service@sha256:<digest> or agent-runtime-service@sha256:<digest> image pin to a values file of an environment, then rerun this spec.",
+  );
 });
 
 test("each entry lists the flags of its commit, and an approved digest has its publish commit", async () => {
@@ -101,4 +120,49 @@ test("each entry lists the flags of its commit, and an approved digest has its p
   expect(() => checkFlagDeclared(flagFile, flagName, digest, [])).toThrow(
     `${flagFile} names the flag ${flagName}, which the pinned image ${digest} does not declare. To fix: take ${flagName} out of ${flagFile}, or pin an image that declares it.`,
   );
+
+  const retryRoot = "made-up-root";
+  const retryCommit = "made-up-commit";
+  let fetchCalls = 0;
+  let waits = 0;
+  let shallowLookups = 0;
+  fetchCommitHistory(retryRoot, retryCommit, {
+    isShallow: () => {
+      shallowLookups += 1;
+      return shallowLookups === 1;
+    },
+    hasCommit: () => true,
+    fetch: () => {
+      fetchCalls += 1;
+      return { ok: false, text: "shallow.lock exists" };
+    },
+    wait: () => {
+      waits += 1;
+    },
+  });
+  expect(fetchCalls).toBe(1);
+  expect(waits).toBe(0);
+
+  let failedFetches = 0;
+  let failedWaits = 0;
+  expect(() =>
+    fetchCommitHistory(retryRoot, retryCommit, {
+      isShallow: () => true,
+      hasCommit: () => false,
+      fetch: () => {
+        failedFetches += 1;
+        return {
+          ok: false,
+          text: `attempt ${failedFetches} failed`,
+        };
+      },
+      wait: () => {
+        failedWaits += 1;
+      },
+    }),
+  ).toThrow(
+    `Fetching the history of commit ${retryCommit} from origin did not complete: attempt 5 failed.`,
+  );
+  expect(failedFetches).toBe(5);
+  expect(failedWaits).toBe(4);
 });
