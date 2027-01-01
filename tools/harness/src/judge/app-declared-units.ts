@@ -36,7 +36,7 @@ export interface AppScan {
 const DECLARATION =
   /^(?:(?:public|private|internal|protected|export|open|abstract|sealed|data|enum|annotation|final|static|suspend|inline)\s+)*(?:class|object|interface|fun|function|record)\s+([A-Za-z_$][\w$]*)/;
 const VALUE =
-  /^(?:export\s+)?(?:val|var|const|let|typealias)\s+([A-Za-z_$][\w$]*)/;
+  /^(?:(?:public|private|internal|protected|export|const|lateinit)\s+)*(?:val|var|const|let|typealias)\s+([A-Za-z_$][\w$]*)/;
 const ARROW =
   /^(?=\S)(?:export\s+)?(?:default\s+)?(?:(?:const|let|var|val)\s+)?([A-Za-z_$][\w$]*)?.*=>/;
 const ANNOTATION = /^\s*@/;
