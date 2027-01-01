@@ -196,3 +196,23 @@ describe("envFormOf turns a flag name into its environment form", () => {
     );
   });
 });
+
+describe("settingsOf gives no settings for a YAML file whose merge key or alias cannot resolve", () => {
+  it("gives nothing for a merge key that holds a scalar instead of a map", () => {
+    expect(
+      settingsOf(
+        "apps/grants/src/main/resources/application.yaml",
+        "grants:\n  <<: 5\n",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("gives nothing for an alias that names no anchor", () => {
+    expect(
+      settingsOf(
+        "apps/grants/src/main/resources/application.yaml",
+        "grants:\n  enabled: *missing\n",
+      ),
+    ).toBeUndefined();
+  });
+});

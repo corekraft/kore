@@ -205,6 +205,12 @@ describe("appDeclaredReadingOf reads the app config of every YAML document, nest
     ]);
   });
 
+  it("refuses a config file whose merge key holds a scalar, and names it instead of a raw YAML error", () => {
+    expect(refusalsWith({ [CONFIG_PATH]: "grants:\n  <<: 5\n" })).toEqual([
+      `${CONFIG_PATH} does not parse at head, so the app flag rule cannot read ${WORKER} there. Fix its syntax, then rerun the precheck`,
+    ]);
+  });
+
   it("refuses a config file that cannot be read at head, and names it", () => {
     expect(refusalsWith({ [CONFIG_PATH]: undefined })).toEqual([
       `${CONFIG_PATH} cannot be read at the head commit, so the app flag rule cannot show ${WORKER} off in it. Make it readable at head, then rerun the precheck`,

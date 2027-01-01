@@ -262,3 +262,45 @@ describe("scanApp reads a framework annotation with its package prefix as a fram
     );
   });
 });
+
+describe("placeUnits counts a reference only from a unit of the same language family", () => {
+  const TS_PATH = "apps/grants/src/main/web/limits.ts";
+  const JAVA_PATH = "apps/grants/src/main/java/dev/kore/grants/Helper.java";
+  const kotlinBody = [
+    "package dev.kore.grants",
+    "",
+    GATE,
+    "class Gated {",
+    "    fun make(): Int = sharedLimit()",
+    "}",
+  ].join("\n");
+
+  it("leaves a TypeScript unit unplaced when only a gated Kotlin class names the same word", () => {
+    const scan = scanApp(
+      "grants",
+      [file(PATH, []), file(TS_PATH, [])],
+      new Map([
+        [PATH, kotlinBody],
+        [TS_PATH, "export const sharedLimit = 24\n"],
+      ]),
+    );
+    const placed = placeUnits(FLAG, scan);
+    expect(placed.has(unitNamed(scan, "sharedLimit").key)).toBe(false);
+  });
+
+  it("places a Java class that a gated Kotlin class names, since Kotlin and Java are one family", () => {
+    const scan = scanApp(
+      "grants",
+      [file(PATH, []), file(JAVA_PATH, [])],
+      new Map([
+        [PATH, kotlinBody.replace("sharedLimit()", "Helper()")],
+        [JAVA_PATH, "package dev.kore.grants;\n\npublic class Helper {\n}\n"],
+      ]),
+    );
+    const placed = placeUnits(FLAG, scan);
+    expect(placed.get(unitNamed(scan, "Helper").key)?.reached).toEqual({
+      file: PATH,
+      line: 5,
+    });
+  });
+});

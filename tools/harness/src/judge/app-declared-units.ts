@@ -184,14 +184,23 @@ export function scanApp(
   return { app, units, lines, gates, near, unreadable, refusals };
 }
 
+const JVM_SOURCE = /\.(kt|java)$/;
+
+const familyOf = (path: string): string =>
+  JVM_SOURCE.test(path) ? "jvm" : "script";
+
 function referenceTo(
   name: string,
-  key: string,
+  target: Unit,
   scan: AppScan,
   placed: ReadonlyMap<string, Placement>,
 ): Reached | undefined {
   for (const unit of scan.units) {
-    if (!placed.has(unit.key) || unit.key === key) {
+    if (
+      !placed.has(unit.key) ||
+      unit.key === target.key ||
+      familyOf(unit.file) !== familyOf(target.file)
+    ) {
       continue;
     }
     const codeLines = scan.lines.get(unit.file) ?? [];
@@ -221,7 +230,7 @@ export function placeUnits(
       if (placed.has(unit.key) || unit.name === undefined || unit.framework) {
         continue;
       }
-      const from = referenceTo(unit.name, unit.key, scan, placed);
+      const from = referenceTo(unit.name, unit, scan, placed);
       if (from !== undefined) {
         placed.set(unit.key, { reached: from });
         grew = true;

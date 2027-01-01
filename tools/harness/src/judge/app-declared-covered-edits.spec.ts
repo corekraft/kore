@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { appDeclaredReadingOf } from "./app-declared-flags.js";
-import { add, file } from "./tooling.fixtures.js";
+import { add, del, file } from "./tooling.fixtures.js";
 
 const WORKER = "grants.worker-identity.enabled";
 const WORKER_GATE = `@ConditionalOnProperty(name = ["${WORKER}"], havingValue = "true")`;
 const WORKER_CLASS = [WORKER_GATE, "class Worker {", "}"].join("\n");
 const PATH = "apps/grants/src/main/kotlin/dev/kore/grants/Worker.kt";
 const ENVIRONMENT = "infra/environments/nonprod/environment.yaml";
+const ENVIRONMENT_FLAGS = "infra/environments/nonprod/flags/grants.json";
 const OTHER_FLAGS = "apps/other/flags.yaml";
 
 const sources = {
@@ -81,6 +82,43 @@ describe("appDeclaredReadingOf refuses each added default that is not false, how
       [notFalse(1, "1")],
       [notFalse(1, "True")],
       [],
+    ]);
+  });
+});
+
+describe("appDeclaredReadingOf refuses a gated class beside a removed entry in an environment flag file", () => {
+  it("refuses the flag file as a changed behaviour file, so the removal cannot pass as no flag change", () => {
+    const reading = appDeclaredReadingOf(
+      [
+        file(PATH, [[add(WORKER_GATE)]]),
+        file(ENVIRONMENT_FLAGS, [
+          [del('  "grants.worker-identity.enabled": false')],
+        ]),
+      ],
+      [],
+      sources,
+    );
+    expect(reading?.refusals).toEqual([
+      `${ENVIRONMENT_FLAGS} is a changed behaviour file that the app flag rule does not cover, so it cannot be shown to keep the flag off. Move it to its own pull request, then rerun the precheck`,
+    ]);
+  });
+});
+
+describe("appDeclaredReadingOf refuses a gated class beside a deleted environment flag file", () => {
+  it("refuses the deleted flag file as a deleted source file, so the deletion cannot pass as no flag change", () => {
+    const deleted = {
+      ...file(ENVIRONMENT_FLAGS, [
+        [del('  "grants.worker-identity.enabled": false')],
+      ]),
+      deleted: true,
+    };
+    const reading = appDeclaredReadingOf(
+      [file(PATH, [[add(WORKER_GATE)]]), deleted],
+      [],
+      sources,
+    );
+    expect(reading?.refusals).toEqual([
+      `${ENVIRONMENT_FLAGS} is a deleted source file that the app flag rule does not cover, so it cannot be shown to keep the flag off. Move it to its own pull request, then rerun the precheck`,
     ]);
   });
 });

@@ -1,15 +1,10 @@
 import { parseAllDocuments } from "yaml";
 import type { ChangedFile } from "./diff.js";
-import { APP_FLAG_FILE } from "./overlay-features.js";
 
 const APP_SOURCE = /^apps\/([^/]+)\/.*\.(kt|java|js|ts)$/;
 const APP_FLAGS_FILE = /^apps\/[^/]+\/flags\.yaml$/;
 const TEST_PATH = /(^|\/)(test|testFixtures)\/|\.(spec|test)\.(js|ts)$/;
-const COVERED_PATH = [
-  APP_FLAGS_FILE,
-  /\.openapi\.(json|ya?ml)$/,
-  APP_FLAG_FILE,
-];
+const COVERED_PATH = [APP_FLAGS_FILE, /\.openapi\.(json|ya?ml)$/];
 const QUOTED = /(["'`])([\w.-]+)\1/g;
 const CONDITIONAL = /@ConditionalOnProperty\b/;
 const CLASS_ANNOTATION = /^@ConditionalOnProperty\(/;
@@ -242,7 +237,13 @@ function yamlSettings(text: string): Setting[] | undefined {
   }
   const settings: Setting[] = [];
   for (const document of documents) {
-    flatten(document.toJS(), "", settings);
+    let value: unknown;
+    try {
+      value = document.toJS();
+    } catch {
+      return undefined;
+    }
+    flatten(value, "", settings);
   }
   return settings;
 }
