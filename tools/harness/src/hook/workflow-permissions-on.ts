@@ -1,9 +1,6 @@
 import { parseDocument, type YAMLError } from "yaml";
 
-export {
-  mergeKeyProblems,
-  rawTextProblems,
-} from "./workflow-permissions-file.js";
+export * from "./workflow-permissions-file.js";
 
 const BARE_NAME = "[A-Za-z_][\\w-]*";
 const ON_KEY = /^(on|"on"|'on'|true)\s*:(.*)$/;

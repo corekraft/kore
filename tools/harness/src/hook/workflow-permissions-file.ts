@@ -1,3 +1,5 @@
+import { parseDocument, visit } from "yaml";
+
 type Node = { [key: string]: unknown };
 
 const isMap = (value: unknown): value is Node =>
@@ -93,4 +95,46 @@ export function mergeKeyProblems(file: string, workflow: Node): string[] {
     const where = path.slice(0, -1).join(".") || "the top level";
     return `${file}: the YAML merge key \`<<\` appears under ${where}; write the keys out in full under ${where} and drop the merge key`;
   });
+}
+
+const YAML_ORG_TAG = "tag:yaml.org,2002:";
+
+function tagSource(tag: string): string {
+  return tag.startsWith(YAML_ORG_TAG)
+    ? `!!${tag.slice(YAML_ORG_TAG.length)}`
+    : tag;
+}
+
+function lineOf(text: string, offset: number): number {
+  return text.slice(0, offset).split("\n").length;
+}
+
+export function nodeProblems(file: string, text: string): string[] {
+  const doc = parseDocument(text, { merge: false, resolveKnownTags: false });
+  const problems: string[] = [];
+  visit(doc, {
+    Node(_key, node) {
+      if (node.tag === undefined) {
+        return;
+      }
+      const source = tagSource(node.tag);
+      const start = node.range?.[0] ?? 0;
+      const at = text.lastIndexOf(source, start);
+      const line = lineOf(text, at === -1 ? start : at);
+      problems.push(
+        `${file}: line ${line}: explicit YAML tag ${source}; write it without the tag`,
+      );
+    },
+    Alias(_key, alias, ancestors) {
+      const target = alias.resolve(doc);
+      if (target === undefined || !ancestors.includes(target)) {
+        return;
+      }
+      const line = lineOf(text, alias.range?.[0] ?? 0);
+      problems.push(
+        `${file}: line ${line}: alias *${alias.source} refers to its own anchor &${alias.source}, which it sits inside; remove the alias`,
+      );
+    },
+  });
+  return problems;
 }
