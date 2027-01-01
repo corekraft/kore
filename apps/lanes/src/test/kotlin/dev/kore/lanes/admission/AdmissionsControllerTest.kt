@@ -4,13 +4,23 @@ import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
+import org.springframework.dao.DataAccessResourceFailureException
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.TransientDataAccessResourceException
 import org.springframework.http.HttpStatus
+import org.springframework.jdbc.BadSqlGrammarException
+import java.sql.SQLException
 
+@ExtendWith(OutputCaptureExtension::class)
 class AdmissionsControllerTest {
     private val gate = mock(BearerGate::class.java)
     private val ledger = mock(AdmissionLedger::class.java)
@@ -148,6 +158,78 @@ class AdmissionsControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(codeOf(response.body)).isEqualTo("shape-too-large")
         assertThat((response.body as ErrorBody).message).contains("can never start")
+    }
+
+    @Test
+    fun `answers 503 admission-store-unavailable when the store fails on the database`() {
+        admitted()
+        val failingStore = object : AdmissionStore {
+            override fun load(): List<StoredAdmission> = emptyList()
+
+            override fun save(admission: StoredAdmission) {
+                throw DataAccessResourceFailureException("The database is down.")
+            }
+
+            override fun delete(sandboxId: String) {
+                throw DataAccessResourceFailureException("The database is down.")
+            }
+        }
+        val liveLedger = AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = failingStore)
+        val live = AdmissionsController(liveLedger, gate) { it == "lanes-weights" }
+
+        val response = live.admit("s", "Bearer t", body())
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        assertThat(response.body).isEqualTo(
+            ErrorBody(
+                code = "admission-store-unavailable",
+                message = "Lanes cannot reach the database that holds the admissions.",
+                next = "Check `spring.datasource.url` and the database connection, then send the call again.",
+            ),
+        )
+        assertThat(liveLedger.get("s")).isNull()
+    }
+
+    @Test
+    fun `answers 503 and logs the cause when the database connection fails on a call`(output: CapturedOutput) {
+        admitted()
+        given(ledgerAdmit()).willThrow(DataAccessResourceFailureException("The connection to the database was refused."))
+
+        val response = controller.admit("s", "Bearer t", body())
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        assertThat(codeOf(response.body)).isEqualTo("admission-store-unavailable")
+        assertThat(output.out).contains("The connection to the database was refused.")
+    }
+
+    @Test
+    fun `answers 503 and logs the cause when the database fails transiently on a call`(output: CapturedOutput) {
+        admitted()
+        given(ledgerAdmit()).willThrow(TransientDataAccessResourceException("The database timed out."))
+
+        val response = controller.admit("s", "Bearer t", body())
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        assertThat(codeOf(response.body)).isEqualTo("admission-store-unavailable")
+        assertThat(output.out).contains("The database timed out.")
+    }
+
+    @Test
+    fun `lets a constraint violation pass on with no 503 and keeps its cause`() {
+        admitted()
+        val violation = DataIntegrityViolationException("The value of lane violates a constraint.")
+        given(ledgerAdmit()).willThrow(violation)
+
+        assertThatThrownBy { controller.admit("s", "Bearer t", body()) }.isSameAs(violation)
+    }
+
+    @Test
+    fun `lets bad SQL pass on with no 503 and keeps its cause`() {
+        admitted()
+        val badSql = BadSqlGrammarException("admit", "select", SQLException("syntax error at or near select"))
+        given(ledgerAdmit()).willThrow(badSql)
+
+        assertThatThrownBy { controller.admit("s", "Bearer t", body()) }.isSameAs(badSql)
     }
 
     @Test

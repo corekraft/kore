@@ -5,6 +5,10 @@ import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
+import org.slf4j.LoggerFactory
+import org.springframework.dao.DataAccessException
+import org.springframework.dao.DataAccessResourceFailureException
+import org.springframework.dao.TransientDataAccessException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -80,7 +84,28 @@ class AdmissionsController(
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, ADMIT_SCOPE)
         if (verdict is GateVerdict.Refused) return refused(verdict.status, verdict.error)
-        return call()
+        return try {
+            call()
+        } catch (failure: DataAccessResourceFailureException) {
+            storeUnavailable(failure)
+        } catch (failure: TransientDataAccessException) {
+            storeUnavailable(failure)
+        }
+    }
+
+    private fun storeUnavailable(failure: DataAccessException): ResponseEntity<ErrorBody> {
+        log.error(
+            "Lanes answers 503 admission-store-unavailable, because the database that holds the admissions cannot be reached.",
+            failure,
+        )
+        return refused(
+            HttpStatus.SERVICE_UNAVAILABLE,
+            ErrorBody(
+                code = "admission-store-unavailable",
+                message = "Lanes cannot reach the database that holds the admissions.",
+                next = "Check `spring.datasource.url` and the database connection, then send the call again.",
+            ),
+        )
     }
 
     private fun admit(sandboxId: String, request: AdmitRequest): ResponseEntity<*> {
@@ -156,6 +181,8 @@ class AdmissionsController(
     }
 
     companion object {
+        private val log = LoggerFactory.getLogger("dev.kore.lanes.admission")
+
         const val PATH = "/admissions/{sandboxId}"
         const val FLAG = "lanes-weights"
         const val ADMIT_SCOPE = "admit"
