@@ -20,7 +20,7 @@ interface GitHubPort {
 
 data class OpenLeaf(val number: Int, val labels: List<String>)
 
-data class PullRequestView(val number: Int, val title: String, val link: String, val issues: List<LinkedIssue>)
+data class PullRequestView(val number: Int, val title: String, val link: String, val issues: List<LinkedIssue>, val unreadable: Boolean = false)
 
 data class LinkedIssue(val number: Int, val title: String, val link: String, val labels: List<String>)
 
