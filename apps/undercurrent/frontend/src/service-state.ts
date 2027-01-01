@@ -17,7 +17,7 @@ export function serviceStateOf(
   availability: ServiceAvailability | null = null,
 ): ServiceState {
   if (availability !== null) return availabilityStateOf(availability);
-  if (isSwitchedOff(service)) return 'switched-off';
+  if (isSwitchedOff(service, now)) return 'switched-off';
   return uptimeStateOf(service, now);
 }
 
@@ -29,11 +29,18 @@ function availabilityStateOf(availability: ServiceAvailability): ServiceState {
   return 'not-known';
 }
 
-function isSwitchedOff(service: Service): boolean {
+/**
+ * A platform service is switched off while a fresh feature reading says
+ * `off`. The switched-off state is shown only while the flag
+ * `undercurrent.cockpit-platform-cards` is on.
+ */
+function isSwitchedOff(service: Service, now: Date): boolean {
   return (
     service.platform === true &&
-    service.features.some((feature) =>
-      Object.values(feature.cells).some((cell) => cell?.cell === 'off'),
+    service.features.some(
+      (feature) =>
+        isFreshFeature(feature.asOf, now) &&
+        Object.values(feature.cells).some((cell) => cell?.cell === 'off'),
     )
   );
 }
@@ -57,8 +64,14 @@ function uptimeStateOf(service: Service, now: Date): ServiceState {
 }
 
 const UPTIME_STALE_AFTER_MS = 6 * 60_000;
+const FEATURES_STALE_AFTER_MS = 15 * 60_000;
 
 function isFreshUptime(asOf: string, now: Date): boolean {
   const asOfMs = Date.parse(asOf);
   return !Number.isNaN(asOfMs) && now.getTime() - asOfMs <= UPTIME_STALE_AFTER_MS;
+}
+
+function isFreshFeature(asOf: string, now: Date): boolean {
+  const asOfMs = Date.parse(asOf);
+  return !Number.isNaN(asOfMs) && now.getTime() - asOfMs <= FEATURES_STALE_AFTER_MS;
 }
