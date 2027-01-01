@@ -13,11 +13,13 @@ class ProductPageDrawing(
     private val requests: RequestBook,
     private val timeline: TimelineStore,
     private val lines: LineDrawing,
+    private val weights: WeightDrawing,
 ) {
     fun render(product: String): String {
+        val weight = weights.render(product)
         val line = lines.linesOf(listOf(product)).getValue(product)
         val articles = requests.list(product, null).joinToString("") { articleOf(it) }
-        return "$line<section class=\"requests\">$articles</section>"
+        return "$weight$line<section class=\"requests\">$articles</section>"
     }
 
     private fun articleOf(request: Request): String {
