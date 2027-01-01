@@ -26,7 +26,8 @@ class GrantsIdentityConfiguration {
         signIns: ObjectProvider<GrantsSignIn>,
     ): WorkerIdentityPort {
         val signIn = signIns.getIfAvailable() ?: NO_GRANTS_SIGN_IN
-        return GrantsWorkerIdentityPort(HttpGrantsTransport(baseUrl, grantsHttpClient(caFile)), signIn)
+        val client = grantsHttpClient(caFile, "agent-runtime.grants.ca-file")
+        return GrantsWorkerIdentityPort(HttpGrantsTransport(baseUrl, client), signIn)
     }
 
     @Bean
@@ -50,7 +51,7 @@ class GrantsIdentityConfiguration {
             clientId = grants.clientId,
             tokenFile = grants.tokenFile,
             scope = grants.scope.ifBlank { null },
-            client = grantsHttpClient(grants.realmCaFile),
+            client = grantsHttpClient(grants.realmCaFile, "agent-runtime.grants.realm-ca-file"),
             clock = Clock.systemUTC(),
         )
     }

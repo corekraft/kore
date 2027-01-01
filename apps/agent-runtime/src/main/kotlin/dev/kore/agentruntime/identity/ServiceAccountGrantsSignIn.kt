@@ -6,6 +6,7 @@ import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.math.BigInteger
 import java.nio.charset.StandardCharsets
 import java.time.Clock
 import java.time.Duration
@@ -57,8 +58,16 @@ class ServiceAccountGrantsSignIn(
             )
         }
         val node = runCatching { JSON.readTree(reply.body) }.getOrNull()
-        val token = node?.path("access_token")?.takeIf { it.isString }?.asString()?.takeIf { it.isNotBlank() }
-        val lifetime = node?.path("expires_in")?.takeIf { it.isIntegralNumber }?.asLong() ?: 0L
+        val token =
+            node?.path("access_token")?.takeIf { it.isString }?.asString()
+                ?.takeIf { value -> value.isNotEmpty() && value.all { it in '!'..'~' } }
+        val lifetime =
+            node?.path("expires_in")?.takeIf { it.isIntegralNumber }
+                ?.let { it.toString().toBigIntegerOrNull() }
+                ?.takeIf { it > BigInteger.ZERO }
+                ?.min(BigInteger.valueOf(MAX_LIFETIME_SECONDS))
+                ?.toLong()
+                ?: 0L
         if (token == null || lifetime <= 0L) {
             throw WorkerIdentityUnavailable(
                 "The realm answered the token exchange without an access token and its life. " +
@@ -105,6 +114,7 @@ class ServiceAccountGrantsSignIn(
 
     private companion object {
         val RENEW_BEFORE: Duration = Duration.ofSeconds(30)
+        const val MAX_LIFETIME_SECONDS: Long = 3600L
         val JSON: JsonMapper = JsonMapper.builder().build()
 
         fun encoded(text: String): String = URLEncoder.encode(text, StandardCharsets.UTF_8)

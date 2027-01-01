@@ -11,6 +11,7 @@ import java.security.cert.CertificateFactory
 import java.time.Duration
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 
 class HttpGrantsTransport(
     private val baseUrl: String,
@@ -45,26 +46,44 @@ class HttpGrantsTransport(
     }
 }
 
-fun grantsHttpClient(caFile: String): HttpClient {
+internal fun grantsTrustManager(
+    caFile: String,
+    settingName: String = "agent-runtime.grants.ca-file",
+): X509TrustManager {
+    val authority = if (settingName == "agent-runtime.grants.realm-ca-file") "the realm" else "Grants"
     check(caFile.isNotBlank()) {
-        "agent-runtime.grants.ca-file is not set. Set it to the PEM file of the certificate authority of Grants."
+        "$settingName is not set. Set it to the PEM file of the certificate authority of $authority."
     }
-    val certificate = runCatching {
-        File(caFile).inputStream().use { CertificateFactory.getInstance("X.509").generateCertificate(it) }
-    }.getOrElse {
-        error("agent-runtime.grants.ca-file names $caFile, which cannot be read as a PEM certificate. Mount the PEM file there.")
-    }
+    val certificates = runCatching {
+        File(caFile).inputStream().use { stream ->
+            CertificateFactory.getInstance("X.509").generateCertificates(stream).toList()
+        }
+    }.getOrElse { caFileUnreadable(settingName, caFile) }
+    if (certificates.isEmpty()) caFileUnreadable(settingName, caFile)
     val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
         load(null, null)
-        setCertificateEntry("grants-ca", certificate)
+        certificates.forEachIndexed { index, certificate ->
+            setCertificateEntry("grants-ca-$index", certificate)
+        }
     }
     val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
-    val tls = SSLContext.getInstance("TLS").apply { init(null, trust.trustManagers, null) }
+    return trust.trustManagers.filterIsInstance<X509TrustManager>().first()
+}
+
+fun grantsHttpClient(
+    caFile: String,
+    settingName: String = "agent-runtime.grants.ca-file",
+): HttpClient {
+    val trustManager = grantsTrustManager(caFile, settingName)
+    val tls = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trustManager), null) }
     return HttpClient.newBuilder()
         .sslContext(tls)
         .connectTimeout(CONNECT_TIMEOUT)
         .followRedirects(HttpClient.Redirect.NEVER)
         .build()
 }
+
+private fun caFileUnreadable(settingName: String, caFile: String): Nothing =
+    error("$settingName names $caFile, which cannot be read as a PEM certificate. Mount the PEM file there.")
 
 private val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(5)

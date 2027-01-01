@@ -146,6 +146,39 @@ class ServiceAccountGrantsSignInTest {
     }
 
     @Test
+    fun `an access token with a space, a control character or a non-ASCII character stops the start without naming the token`() {
+        val badTokens = listOf(TOKEN + " ", TOKEN + "\u0001", TOKEN + "\u00e9")
+        badTokens.forEach { bad ->
+            val signIn = signIn(realm = { RealmReply(200, answer(token = bad)) })
+
+            val failure = assertThrows(WorkerIdentityUnavailable::class.java) { signIn.token() }
+
+            val message = failure.message!!
+            assertTrue("The realm answered the token exchange without an access token and its life." in message, message)
+            assertFalse(TOKEN in message, message)
+            assertFalse(bad in message, message)
+        }
+    }
+
+    @Test
+    fun `a very large expires in gives a life of at most an hour`() {
+        val clock = MovingClock(START)
+        var calls = 0
+        val huge = listOf("1", "0".repeat(30)).joinToString("")
+        val signIn = signIn(clock = clock, realm = {
+            calls += 1
+            RealmReply(200, """{"access_token":"$TOKEN","expires_in":$huge}""")
+        })
+
+        assertEquals(TOKEN, signIn.token())
+        assertEquals(1, calls)
+
+        clock.now = START.plusSeconds(3601)
+        assertEquals(TOKEN, signIn.token())
+        assertEquals(2, calls)
+    }
+
+    @Test
     fun `an unreadable or empty token file throws WorkerIdentityUnavailable that names the token file setting`() {
         listOf<(String) -> String>({ throw NoSuchFileException(it) }, { "" }, { "   " }).forEach { reader ->
             var calls = 0

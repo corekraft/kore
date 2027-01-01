@@ -3,6 +3,7 @@ package dev.kore.agentruntime.identity
 import dev.kore.agentruntime.config.GrantsIdentityConfiguration
 import dev.kore.agentruntime.config.GrantsSignInCondition
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.nio.file.Files
 import java.util.function.Supplier
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -148,6 +149,30 @@ class GrantsIdentityConfigurationTest {
             )
 
         assertNotNull(signIn)
+    }
+
+    @Test
+    fun `a realm CA file that is not a PEM names the realm CA setting, the path and the fix`() {
+        val file = Files.createTempFile("realm-ca", ".pem")
+        try {
+            Files.writeString(file, "not a pem")
+            val failure = assertThrows(IllegalStateException::class.java) {
+                configuration.grantsSignIn(
+                    settings(
+                        "agent-runtime.grants.client-id" to "made-up-grants-client",
+                        "agent-runtime.grants.realm-token-url" to "https://realm.example/token",
+                        "agent-runtime.grants.realm-ca-file" to file.toString(),
+                    ),
+                )
+            }
+            val message = failure.message.orEmpty()
+
+            assertTrue("agent-runtime.grants.realm-ca-file" in message, message)
+            assertTrue(file.toString() in message, message)
+            assertTrue("Mount the PEM file there." in message, message)
+        } finally {
+            Files.deleteIfExists(file)
+        }
     }
 
     @Test
