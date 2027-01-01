@@ -132,7 +132,7 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   credential. Only a set that verifies counts as kept. A complete set that does
   not verify is never deleted. Prune names it. Prune deletes an incomplete dump
   older than the oldest kept set. When a group is short because a set does not
-  verify, that group keeps everything. Prune deletes the other groups. The run
+  verify, that group keeps everything. Prune goes on with the other groups by the same rules. The run
   ends with an error. Prune deletes nothing when a bucket with a dump group has
   no key in the environment's list, while a snapshot-only bucket needs no key
   and keeps its manifest-presence rule. The key list is the environment's list
