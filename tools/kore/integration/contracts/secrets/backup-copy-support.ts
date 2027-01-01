@@ -24,12 +24,12 @@ const backupDeclaration: NonNullable<Repository["environment"]["backup"]> = {
   retention: { daily: 14 },
 };
 
-const throwawayRecipients = [
+export const throwawayRecipients = [
   "age1aglys0k0t0veac06u7qxwnnss58830kckc6fdn4y049dzvejx4vsl2f0hu",
   "age15rqqd3c7t086rv5twzel6yf6k86qqc4p39gdgsau2d846puf94ese5axdq",
 ];
 
-function withBackupImage(
+export function withBackupImage(
   approved: ApprovedImageManifest,
 ): ApprovedImageManifest {
   return {
