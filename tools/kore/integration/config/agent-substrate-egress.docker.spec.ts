@@ -407,6 +407,13 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
           join(tmpdir(), "agent-substrate-egress-probe-"),
         );
         await issueCertificates(probeDirectory);
+        const sdsFiles = (await object(`ConfigMap/${gateway}`, probeValues))
+          .data!;
+        await Promise.all(
+          Object.entries(sdsFiles).map(([file, content]) =>
+            writeFile(join(probeDirectory, file), content),
+          ),
+        );
         const read = (file: string) =>
           readFile(join(probeDirectory, file), "utf8");
         material = {
@@ -444,13 +451,7 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
           ...args,
         );
         await docker(`network connect ${name("public")} ${name("envoy")}`);
-        await copy(
-          "probe-gateway.crt",
-          name("envoy"),
-          probeFiles.serverCertificate,
-        );
-        await copy("probe-gateway.key", name("envoy"), probeFiles.serverKey);
-        await copy("probe-ca.crt", name("envoy"), probeFiles.clientCa);
+        await docker(`cp ${probeDirectory}/. ${name("envoy")}:/etc/envoy/`);
         await docker(`start ${name("envoy")}`);
         port = Number(
           (await docker(`port ${name("envoy")} 443/tcp`)).split(":").pop(),
