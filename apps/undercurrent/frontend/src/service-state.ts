@@ -68,5 +68,6 @@ function isFreshUptime(asOf: string, now: Date): boolean {
 
 function isFreshFeature(asOf: string, now: Date): boolean {
   const asOfMs = Date.parse(asOf);
-  return !Number.isNaN(asOfMs) && now.getTime() - asOfMs <= FEATURES_STALE_AFTER_MS;
+  const ageMs = now.getTime() - asOfMs;
+  return !Number.isNaN(asOfMs) && ageMs >= 0 && ageMs <= FEATURES_STALE_AFTER_MS;
 }

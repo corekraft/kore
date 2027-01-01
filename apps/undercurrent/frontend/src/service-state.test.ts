@@ -6,6 +6,7 @@ const NOW = new Date('2026-12-16T09:00:00Z');
 const FRESH = '2026-12-16T08:59:00Z';
 const STALE = '2026-12-16T08:50:00Z';
 const STALE_FEATURE = '2026-12-16T08:40:00Z';
+const FUTURE_FEATURE = '2026-12-16T09:30:00Z';
 
 function uptime(overrides: Partial<Uptime> = {}): Uptime {
   return {
@@ -80,6 +81,14 @@ test('a platform service with a stale off feature and a fresh up reading shows u
   const off = service({
     platform: true,
     features: [offFeature(STALE_FEATURE)],
+  });
+  expect(serviceStateOf(off, NOW)).toBe('up');
+});
+
+test('a platform service with an off feature timestamped in the future and a fresh up reading shows up, not switched off', () => {
+  const off = service({
+    platform: true,
+    features: [offFeature(FUTURE_FEATURE)],
   });
   expect(serviceStateOf(off, NOW)).toBe('up');
 });
