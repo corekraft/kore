@@ -79,29 +79,57 @@ async function rawRequest(
   if (input.token !== undefined) {
     headers["authorization"] = `Bearer ${input.token}`;
   }
+  const requestBody = JSON.stringify({
+    query: graphqlQueryOf(numbers),
+    variables: { owner: REPO_OWNER, name: REPO_NAME },
+  });
+  let response: Response;
   try {
-    const response = await input.fetch(GRAPHQL_URL, {
+    response = await input.fetch(GRAPHQL_URL, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        query: graphqlQueryOf(numbers),
-        variables: { owner: REPO_OWNER, name: REPO_NAME },
-      }),
+      body: requestBody,
       signal,
     });
-    if (response.status !== 200) {
-      return failed(`status ${response.status}`, NETWORK_FIX);
-    }
-    const body: unknown = await response.json().catch(() => null);
-    return record(body) === undefined
-      ? failed("the answer is not an object", UNKNOWN_ANSWER_FIX)
-      : { ok: true, body };
   } catch (error) {
-    return failed(
-      error instanceof Error ? error.message : String(error),
-      NETWORK_FIX,
-    );
+    if (isNetworkFailure(error, signal)) {
+      return failed(messageOf(error), NETWORK_FIX);
+    }
+    throw error;
   }
+  if (response.status !== 200) {
+    return failed(`status ${response.status}`, NETWORK_FIX);
+  }
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return failed("the answer is not an object", UNKNOWN_ANSWER_FIX);
+    }
+    if (messageOf(error) === "terminated") {
+      return failed(messageOf(error), NETWORK_FIX);
+    }
+    throw error;
+  }
+  return record(body) === undefined
+    ? failed("the answer is not an object", UNKNOWN_ANSWER_FIX)
+    : { ok: true, body };
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function isNetworkFailure(error: unknown, signal: AbortSignal): boolean {
+  if (error instanceof TypeError) {
+    return error.message === "fetch failed" || error.message === "terminated";
+  }
+  return (
+    error instanceof Error &&
+    error.name === "AbortError" &&
+    signal.aborted
+  );
 }
 
 export function stateOf(fields: Record<string, unknown>): StateRead {

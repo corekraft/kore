@@ -4,8 +4,10 @@ import type { Fetch } from "./ingest.js";
 import {
   aliasFailureReason,
   blockersOf,
+  NETWORK_FIX,
   requestBatch,
   stateOf,
+  UNKNOWN_ANSWER_FIX,
 } from "./plan-tickets-graphql.js";
 
 const BLOCKED_BY_REASON =
@@ -243,5 +245,87 @@ describe("requestBatch reads a batch of issues from GitHub", () => {
     });
 
     expect(aborted).toBe(true);
+  });
+});
+
+describe("requestBatch catches only network failures", () => {
+
+  it.each(["fetch failed", `terminated`])(
+    "reports the network failure %s from fetch",
+    async (message) => {
+      const fetch: Fetch = async () => {
+        throw new TypeError(message);
+      };
+
+      const reply = await requestBatch(
+        [1],
+        { token: undefined, fetch },
+        Date.now() + 60_000,
+      );
+
+      expect(reply).toEqual({
+        ok: false,
+        reason: message,
+        timedOut: false,
+        fix: NETWORK_FIX,
+      });
+    },
+  );
+
+  it("passes on an unexpected TypeError from fetch", async () => {
+    const fetch: Fetch = async () => {
+      throw new TypeError("not a network failure");
+    };
+
+    const pending = requestBatch(
+      [1],
+      { token: undefined, fetch },
+      Date.now() + 60_000,
+    );
+
+    await expect(pending).rejects.toBeInstanceOf(TypeError);
+    await expect(pending).rejects.toThrow("not a network failure");
+  });
+
+  it("reports `terminated` while reading the body as a network failure", async () => {
+
+    const fetch: Fetch = async () =>
+      ({
+        status: 200,
+        json: async () => {
+          throw new TypeError(`terminated`);
+        },
+      }) as unknown as Response;
+
+    const reply = await requestBatch(
+      [1],
+      { token: undefined, fetch },
+      Date.now() + 60_000,
+    );
+
+    expect(reply).toEqual({
+      ok: false,
+      reason: `terminated`,
+      timedOut: false,
+      fix: NETWORK_FIX,
+    });
+  });
+
+  it("reports an HTML body as an unknown answer", async () => {
+    const fetch: Fetch = async () =>
+      new Response("<html>not JSON</html>", { status: 200 });
+
+    const reply = await requestBatch(
+      [1],
+      { token: undefined, fetch },
+      Date.now() + 60_000,
+    );
+
+    expect(reply).toEqual({
+      ok: false,
+      reason: "the answer is not an object",
+      timedOut: false,
+      fix: UNKNOWN_ANSWER_FIX,
+    });
   });
 });

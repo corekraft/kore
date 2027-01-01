@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Fetch } from "./ingest.js";
 import { readPlan } from "./plan-reader.js";
+import { requestBatch } from "./plan-tickets-graphql.js";
 import { ticketFactsOf } from "./plan-tickets.js";
 
 const TOKEN = "read-token-for-test";
@@ -158,5 +159,74 @@ describe("ticketFactsOf ends the whole read after 60 seconds", () => {
       callCount: 6,
       requested: Array.from({ length: 6 }, () => GRAPHQL_URL).sort(),
     });
+  });
+});
+
+describe("requestBatch leaves no unhandled rejection for a late request error", () => {
+
+  it("gives timedOut true at the limit and no unhandled rejection later", async () => {
+
+    const realSetImmediate = setImmediate;
+
+    vi.useFakeTimers();
+
+    let rejectFetch: (error: unknown) => void = () => undefined;
+
+    const fetch: Fetch = () =>
+      new Promise<Response>((_resolve, reject) => {
+        rejectFetch = reject;
+      });
+
+    const unhandled: unknown[] = [];
+
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+
+    process.on("unhandledRejection", onUnhandled);
+
+    try {
+
+      const pending = requestBatch(
+        [1],
+        { token: undefined, fetch },
+        Date.now() + 60_000,
+      );
+
+      await vi.advanceTimersByTimeAsync(9_999);
+
+      let settled = false;
+
+      const tracked = pending.then((reply) => {
+        settled = true;
+        return reply;
+      });
+
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(await tracked).toEqual({
+        ok: false,
+
+        reason: "the time limit was " + "reached",
+
+        timedOut: true,
+
+        fix: "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.",
+      });
+
+      rejectFetch(new TypeError("late failure"));
+
+      await Promise.resolve();
+
+      await new Promise((resolve) => realSetImmediate(resolve));
+
+      expect(unhandled).toEqual([]);
+
+    } finally {
+
+      process.off("unhandledRejection", onUnhandled);
+
+    }
+
   });
 });
