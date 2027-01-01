@@ -1,7 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 import { CardList } from './CardList';
-import { SummaryBar } from './SummaryBar';
+import { SummaryBar, type AvailabilityShown } from './SummaryBar';
 import { ALL_WELL } from './fixture-snapshots';
 import type { Feature, Service, Snapshot, Uptime } from './verdict';
 
@@ -74,6 +74,27 @@ test.each([
   const link = links(container).find((candidate) => candidate.textContent.startsWith(name));
   expect(link?.dataset.state).toBe(state);
   expect(link?.textContent).toBe(text);
+});
+
+test('with the flag off a snapshot with no service keeps that line', () => {
+
+  const reading: AvailabilityShown = {
+    kind: 'answer',
+    availability: {
+      state: 'up',
+      parts: [{ name: 'undercurrent-bff', availableReplicas: 1, specReplicas: 1 }],
+      checkedAt: FRESH,
+    },
+  };
+
+  const { container } = render(
+    <SummaryBar snapshot={snapshotWith([])} now={NOW} availability={reading} />,
+  );
+
+  expect(container.querySelector('.summary-not-connected')?.textContent).toBe(
+    'Ideas, features and uptime history not connected yet',
+  );
+
 });
 
 test('with the flag off the list keeps its plain names and no service state', () => {

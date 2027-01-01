@@ -370,7 +370,7 @@ function isMissingPartItem(item: LookFirstItem): boolean {
 
 function missingParts(snapshot: Snapshot): Part[] {
   const services = snapshot.services.filter((service) => service.platform !== true);
-  if (services.length === 0) return [];
+  if (services.length === 0 && snapshot.services.length > 0) return [];
   const parts: Part[] = [];
   if (services.every((service) => service.ideas.length === 0)) parts.push('ideas');
   if (services.every((service) => service.features.length === 0)) parts.push('features');
