@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ChangedFile } from "./diff.js";
-import { hintsFor, type BaseOverlay } from "./hints.js";
+import { hintsFor, type BaseOverlay, type Hints } from "./hints.js";
 import { add, file } from "./tooling.fixtures.js";
 import { NO_GATE_TEXTS } from "./upstream-gate.js";
 import { assess } from "./verdict.js";
 
 const FLAG = "grants.worker-identity.enabled";
-const DIR = "apps/grants/src/main/kotlin/dev/kore/grants/worker";
+const ROOT = "apps/grants";
+const DIR = `${ROOT}/src/main/kotlin/dev/kore/grants/worker`;
 const CONFIG = `${DIR}/WorkerIdentityConfig.kt`;
 const SERVICE = `${DIR}/WorkerIdentityService.kt`;
 const AUDIT = `${DIR}/WorkerIdentityAudit.kt`;
@@ -131,7 +132,155 @@ describe("feature-flagged accepts a gate on a flag that the app's own flags file
       [AUDIT]: auditText,
     };
     expect(mismatchOf(files, texts)).toBe(
-      `feature-flagged, but WorkerIdentityAudit in ${AUDIT} loads with ${FLAG} off: no line gates it on that flag, and no gated file refers to it. Gate it behind the flag, or refer to it from a gated file, then rerun the precheck`,
+      `feature-flagged, but WorkerIdentityAudit in ${AUDIT} loads with ${FLAG} off: no line gates it on that flag, and no gated class refers to it. Gate it behind the flag, or refer to it from a gated class, then rerun the precheck`,
     );
+  });
+});
+
+const MIGRATION = `${ROOT}/src/main/resources/db/migration/V7__worker_identity.sql`;
+const CHART = `${ROOT}/charts/workload/values.yaml`;
+const OVERLAY_FLAGS = "infra/environments/nonprod/flags/grants.json";
+const ENV_FORM = "GRANTS_WORKERIDENTITY_ENABLED";
+
+const readingWith = (
+  files: ChangedFile[],
+  texts: Record<string, string>,
+  config: Record<string, string> = {},
+) =>
+  hintsFor("feature-flagged", files, OVERLAYS, [], {
+    ...NO_GATE_TEXTS,
+    appDeclared: {
+      declared: DECLARED,
+      texts: new Map(Object.entries(texts)),
+      config: new Map(Object.entries(config)),
+    },
+  });
+
+const answerOf = (hints: Hints, files: ChangedFile[]) =>
+  assess("feature-flagged", hints, files).patternMismatch;
+
+describe("feature-flagged refuses each changed file that the app flag rule does not cover", () => {
+  it("refuses a changed migration that sits beside a gated class, and names the migration", () => {
+    const files = [
+      changed(CONFIG, configText),
+      changed(MIGRATION, "create table worker_identity (id integer);"),
+    ];
+    expect(mismatchOf(files, { [CONFIG]: configText })).toBe(
+      `feature-flagged, but ${MIGRATION} is a changed behaviour file that the app flag rule does not cover, so it cannot be shown to keep the flag off. Move it to its own pull request, then rerun the precheck`,
+    );
+  });
+});
+
+describe("feature-flagged reads off only from the declared default, the overlays and the head application config", () => {
+  it("refuses a gate whose flag the head application config sets to true", () => {
+    const files = [changed(CONFIG, configText)];
+    expect(
+      answerOf(
+        readingWith(
+          files,
+          { [CONFIG]: configText },
+          { grants: `${FLAG}: true\n` },
+        ),
+        files,
+      ),
+    ).toBe(
+      `feature-flagged, but ${FLAG} is set to true in the application config of apps/grants at head. Set it to false there, or remove that line, then rerun the precheck`,
+    );
+  });
+
+  it("refuses a changed line that turns on the environment form of the flag", () => {
+    const files = [
+      changed(CONFIG, configText),
+      changed(CHART, `${ENV_FORM}: "true"`),
+    ];
+    expect(mismatchOf(files, { [CONFIG]: configText })).toContain(
+      `${FLAG} is set to true through ${ENV_FORM} at ${CHART}:1. Take the turn-on out of this change, then rerun the precheck`,
+    );
+  });
+});
+
+describe("feature-flagged counts a gate for the class it stands on", () => {
+  it("refuses a second class in a gated file that has no gate and no reference", () => {
+    const text = `${configText}\nclass WorkerIdentityExtra {\n}`;
+    const files = [changed(CONFIG, text)];
+    expect(mismatchOf(files, { [CONFIG]: text })).toBe(
+      `feature-flagged, but WorkerIdentityExtra in ${CONFIG} loads with ${FLAG} off: no line gates it on that flag, and no gated class refers to it. Gate it behind the flag, or refer to it from a gated class, then rerun the precheck`,
+    );
+  });
+});
+
+describe("feature-flagged does not count a gate or a name in a comment or an import line", () => {
+  it("does not count a gate that only appears in a comment", () => {
+    const commented = [
+      "package dev.kore.grants.worker",
+      "",
+      `// ${GATE}`,
+      "class WorkerIdentityConfig {",
+      "}",
+    ].join("\n");
+    const files = [changed(CONFIG, commented)];
+    expect(hintsOf(files, { [CONFIG]: commented })).not.toMatchObject({
+      flagPresentAndOff: true,
+    });
+    expect(mismatchOf(files, { [CONFIG]: commented })).toBe(
+      "feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay",
+    );
+  });
+
+  it("does not count a class that a gated class only names in an import line", () => {
+    const imported = [
+      "package dev.kore.grants.worker",
+      "",
+      "import dev.kore.grants.worker.WorkerIdentityAudit",
+      GATE,
+      "class WorkerIdentityConfig {",
+      "}",
+    ].join("\n");
+    const files = [changed(CONFIG, imported), changed(AUDIT, auditText)];
+    expect(mismatchOf(files, { [CONFIG]: imported, [AUDIT]: auditText })).toBe(
+      `feature-flagged, but WorkerIdentityAudit in ${AUDIT} loads with ${FLAG} off: no line gates it on that flag, and no gated class refers to it. Gate it behind the flag, or refer to it from a gated class, then rerun the precheck`,
+    );
+  });
+});
+
+describe("feature-flagged lists a class that a gated class reaches by reference", () => {
+  it("accepts a class that a gated class names and lists it as reached from that line", () => {
+    const files = [changed(CONFIG, configText), changed(SERVICE, serviceText)];
+    const hints = hintsOf(files, {
+      [CONFIG]: configText,
+      [SERVICE]: serviceText,
+    });
+    expect(
+      mismatchOf(files, { [CONFIG]: configText, [SERVICE]: serviceText }),
+    ).toBeUndefined();
+    expect(hints["appDeclaredReached"]).toEqual([
+      `WorkerIdentityService in ${SERVICE}: reached by reference from ${CONFIG}:5`,
+    ]);
+  });
+});
+
+describe("feature-flagged keeps an upstream acceptance when the change also holds an app branch", () => {
+  it("keeps a change accepted that an enforced upstream gate accepts, though the app branch refuses", () => {
+    const files = [changed(CONFIG, configText), changed(AUDIT, auditText)];
+    const hints = {
+      ...hintsOf(files, { [CONFIG]: configText, [AUDIT]: auditText }),
+      upstreamGates: [
+        { name: "workerIdentityService", path: CONFIG, flags: [FLAG] },
+      ],
+      upstreamMode: "enforce",
+    };
+    expect(assess("feature-flagged", hints, files)).toMatchObject({
+      patternMatches: true,
+    });
+  });
+
+  it("gives an overlay that turns the flag on the same answer with or without the app reading", () => {
+    const files = [file(OVERLAY_FLAGS, [[add(`    "${FLAG}": true`)]])];
+    const before = assess(
+      "feature-flagged",
+      hintsFor("feature-flagged", files, OVERLAYS, [], NO_GATE_TEXTS),
+      files,
+    ).patternMismatch;
+    expect(answerOf(readingWith(files, {}), files)).toBe(before);
   });
 });

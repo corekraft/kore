@@ -1,5 +1,20 @@
 import type { ChangedFile } from "./diff.js";
 import type { BaseOverlay } from "./hints.js";
+import {
+  appOf,
+  envFormOf,
+  escapeRegex,
+  isAppSource,
+  isCovered,
+  lineCommentsOut,
+} from "./app-declared-source.js";
+import {
+  placeUnits,
+  scanApp,
+  subjectOf,
+  type AppScan,
+} from "./app-declared-units.js";
+import { nonTestSources } from "./source-kind.js";
 
 export interface AppDeclaredSources {
   readonly declared: ReadonlyMap<
@@ -7,6 +22,7 @@ export interface AppDeclaredSources {
     ReadonlyMap<string, boolean | undefined>
   >;
   readonly texts: ReadonlyMap<string, string>;
+  readonly config?: ReadonlyMap<string, string>;
 }
 
 export interface AppDeclaredGate {
@@ -18,105 +34,14 @@ export interface AppDeclaredGate {
 export interface AppDeclaredReading {
   gates: AppDeclaredGate[];
   refusals: string[];
+  reached: string[];
 }
 
-const APP_SOURCE = /^apps\/([^/]+)\/.*\.(kt|java|[cm]?[jt]sx?)$/;
-const TEST_PATH = /(^|\/)(test|testFixtures)\/|\.(spec|test)\.[cm]?[jt]sx?$/;
-const QUOTED = /(["'`])([\w.-]+)\1/g;
-const CONDITIONAL = /@ConditionalOnProperty\b/;
-const HAVING_TRUE = /havingValue\s*=\s*["']true["']/;
-const MATCH_IF_MISSING = /matchIfMissing/;
-const BRANCH = /\b(if|when)\s*\(/;
-const NEGATED = /!/;
-const CLASS = /\bclass\s+([A-Za-z_]\w*)/g;
-
-export const appOf = (file: ChangedFile): string =>
-  APP_SOURCE.exec(file.path)?.[1] ?? "";
-
-export const isAppSource = (file: ChangedFile): boolean =>
-  !file.deleted && APP_SOURCE.test(file.path) && !TEST_PATH.test(file.path);
-
-const textOf = (sources: AppDeclaredSources, file: ChangedFile): string =>
-  sources.texts.get(file.path) ?? "";
-
-function namesIn(line: string, app: string): string[] {
-  return [...line.matchAll(QUOTED)]
-    .map((m) => m[2] ?? "")
-    .filter((name) => name.startsWith(`${app}.`));
-}
-
-function gatesOnLine(line: string, app: string): string[] {
-  const annotated =
-    CONDITIONAL.test(line) &&
-    HAVING_TRUE.test(line) &&
-    !MATCH_IF_MISSING.test(line);
-  const branched = BRANCH.test(line) && !NEGATED.test(line);
-  return annotated || branched ? namesIn(line, app) : [];
-}
-
-function gateLinesOf(
-  text: string,
-  app: string,
-): { flag: string; line: number }[] {
-  return text
-    .split("\n")
-    .flatMap((content, index) =>
-      gatesOnLine(content, app).map((flag) => ({ flag, line: index + 1 })),
-    );
-}
-
-function classesOf(text: string): string[] {
-  return [...text.matchAll(CLASS)].map((m) => m[1] ?? "");
-}
-
-const mentions = (text: string, name: string): boolean =>
-  new RegExp(`\\b${name}\\b`).test(text);
-
-function gatedFiles(
-  flag: string,
-  app: string,
-  sources: readonly ChangedFile[],
-  texts: AppDeclaredSources,
-): Set<string> {
-  const gated = new Set(
-    sources
-      .filter((file) =>
-        gateLinesOf(textOf(texts, file), app).some((g) => g.flag === flag),
-      )
-      .map((file) => file.path),
-  );
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const file of sources) {
-      const names = classesOf(textOf(texts, file));
-      const referred = sources.some(
-        (other) =>
-          gated.has(other.path) &&
-          names.some((name) => mentions(textOf(texts, other), name)),
-      );
-      if (!gated.has(file.path) && referred) {
-        gated.add(file.path);
-        grew = true;
-      }
-    }
-  }
-  return gated;
-}
-
-function ungatedRefusals(
-  flag: string,
-  app: string,
-  sources: readonly ChangedFile[],
-  texts: AppDeclaredSources,
-): string[] {
-  const gated = gatedFiles(flag, app, sources, texts);
-  return sources
-    .filter((file) => !gated.has(file.path))
-    .map((file) => {
-      const subject = classesOf(textOf(texts, file))[0] ?? "the file";
-      return `${subject} in ${file.path} loads with ${flag} off: no line gates it on that flag, and no gated file refers to it. Gate it behind the flag, or refer to it from a gated file, then rerun the precheck`;
-    });
+interface ReadingContext {
+  files: readonly ChangedFile[];
+  overlays: readonly BaseOverlay[];
+  sources: AppDeclaredSources;
+  newPaths: ReadonlySet<string>;
 }
 
 function flagRefusals(
@@ -151,69 +76,141 @@ function flagRefusals(
   return [];
 }
 
-function readApp(
+function configRefusals(
+  flag: string,
   app: string,
-  sources: readonly ChangedFile[],
-  overlays: readonly BaseOverlay[],
-  texts: AppDeclaredSources,
-): AppDeclaredReading {
-  const hits = sources.flatMap((file) =>
-    gateLinesOf(textOf(texts, file), app).map((g) => ({
-      flag: g.flag,
-      file: file.path,
-      line: g.line,
-    })),
-  );
-  const flags = [...new Set(hits.map((h) => h.flag))];
-  const declared = texts.declared.get(app);
-  if (flags.length === 0) {
-    return { gates: [], refusals: [] };
+  config: string | undefined,
+): string[] {
+  if (config === undefined) {
+    return [];
   }
-  if (declared === undefined) {
-    return {
-      gates: [],
-      refusals: flags.map(
-        (flag) =>
-          `${flag} cannot be shown declared off, because apps/${app}/flags.yaml cannot be read at the head commit. Make it a JSON object whose flags list names each flag with its default, then rerun the precheck`,
+  const env = envFormOf(flag);
+  const turnedOn = new RegExp(
+    `(?:${escapeRegex(flag)}|${env})["']?\\s*[:=]\\s*["']?true\\b|\\$\\{${env}:true\\}`,
+  );
+  const code = config
+    .split("\n")
+    .map((line) => lineCommentsOut(line))
+    .join("\n");
+  return turnedOn.test(code)
+    ? [
+        `${flag} is set to true in the application config of apps/${app} at head. Set it to false there, or remove that line, then rerun the precheck`,
+      ]
+    : [];
+}
+
+function envFormRefusals(
+  flag: string,
+  files: readonly ChangedFile[],
+): string[] {
+  const env = envFormOf(flag);
+  const turnedOn = new RegExp(
+    `(?<![\\w])${env}["']?\\s*[:=]\\s*["']?true\\b|\\$\\{${env}:true\\}`,
+  );
+  return nonTestSources(files).flatMap((file) =>
+    file.addedLines
+      .filter(({ text }) => turnedOn.test(lineCommentsOut(text)))
+      .map(
+        ({ line }) =>
+          `${flag} is set to true through ${env} at ${file.path}:${line}. Take the turn-on out of this change, then rerun the precheck`,
       ),
-    };
-  }
-  return flags.reduce<AppDeclaredReading>(
-    (reading, flag) => {
-      const own = flagRefusals(flag, declared, app, overlays);
-      const refusals =
-        own.length > 0 ? own : ungatedRefusals(flag, app, sources, texts);
-      return {
-        gates: [
-          ...reading.gates,
-          ...(refusals.length === 0 ? hits.filter((h) => h.flag === flag) : []),
-        ],
-        refusals: [...reading.refusals, ...refusals],
-      };
-    },
-    { gates: [], refusals: [] },
   );
+}
+
+function readFlag(
+  flag: string,
+  scan: AppScan,
+  context: ReadingContext,
+): AppDeclaredReading {
+  const declared = context.sources.declared.get(scan.app);
+  const placed = placeUnits(flag, scan);
+  const unplaced = scan.units
+    .filter((unit) => !placed.has(unit.key))
+    .map(
+      (unit) =>
+        `${subjectOf(unit)} in ${unit.file} loads with ${flag} off: no line gates it on that flag, and no gated class refers to it. Gate it behind the flag, or refer to it from a gated class, then rerun the precheck`,
+    );
+  const reached = scan.units.flatMap((unit) => {
+    const from = placed.get(unit.key)?.reached;
+    return from === undefined || context.newPaths.has(unit.file)
+      ? []
+      : [
+          `${subjectOf(unit)} in ${unit.file}: reached by reference from ${from.file}:${from.line}`,
+        ];
+  });
+  return {
+    gates: scan.gates
+      .filter((gate) => gate.flag === flag)
+      .map(({ file, line }) => ({ flag, file, line })),
+    refusals: [
+      ...(declared === undefined
+        ? [
+            `${flag} cannot be shown declared off, because apps/${scan.app}/flags.yaml cannot be read at the head commit. Make it a JSON object whose flags list names each flag with its default, then rerun the precheck`,
+          ]
+        : flagRefusals(flag, declared, scan.app, context.overlays)),
+      ...configRefusals(flag, scan.app, context.sources.config?.get(scan.app)),
+      ...envFormRefusals(flag, context.files),
+      ...unplaced,
+    ],
+    reached,
+  };
+}
+
+const reachedHint = (reading: AppDeclaredReading) =>
+  reading.reached.length === 0 ? {} : { appDeclaredReached: reading.reached };
+
+export const appAccepted = (reading: AppDeclaredReading) => ({
+  appDeclaredFlags: reading.gates,
+  ...reachedHint(reading),
+});
+
+export const appRefused = (reading: AppDeclaredReading) => ({
+  appDeclaredRefusals: reading.refusals,
+  ...reachedHint(reading),
+});
+
+function uncoveredRefusals(files: readonly ChangedFile[]): string[] {
+  return nonTestSources(files)
+    .filter((file) => !isCovered(file))
+    .map(
+      (file) =>
+        `${file.path} is a ${file.deleted ? "deleted source file" : "changed behaviour file"} that the app flag rule does not cover, so it cannot be shown to keep the flag off. Move it to its own pull request, then rerun the precheck`,
+    );
 }
 
 export function appDeclaredReadingOf(
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
-  texts: AppDeclaredSources | undefined,
+  sources: AppDeclaredSources | undefined,
 ): AppDeclaredReading | undefined {
-  if (texts === undefined) {
+  if (sources === undefined) {
     return undefined;
   }
-  const byApp = new Map<string, ChangedFile[]>();
-  for (const file of files.filter(isAppSource)) {
-    const app = appOf(file);
-    byApp.set(app, [...(byApp.get(app) ?? []), file]);
-  }
-  const readings = [...byApp].map(([app, sources]) =>
-    readApp(app, sources, overlays, texts),
+  const scans = [...new Set(files.filter(isAppSource).map(appOf))].map((app) =>
+    scanApp(app, files, sources.texts),
   );
-  const gates = readings.flatMap((r) => r.gates);
-  const refusals = readings.flatMap((r) => r.refusals);
-  return gates.length === 0 && refusals.length === 0
-    ? undefined
-    : { gates, refusals };
+  if (scans.every((scan) => scan.gates.length === 0)) {
+    return undefined;
+  }
+  const context: ReadingContext = {
+    files,
+    overlays,
+    sources,
+    newPaths: new Set(
+      files.filter((f) => f.status === "added").map((f) => f.path),
+    ),
+  };
+  const readings = scans.flatMap((scan) =>
+    [...new Set(scan.gates.map((gate) => gate.flag))].map((flag) =>
+      readFlag(flag, scan, context),
+    ),
+  );
+  return {
+    gates: readings.flatMap((r) => r.gates),
+    refusals: [
+      ...uncoveredRefusals(files),
+      ...readings.flatMap((r) => r.refusals),
+    ],
+    reached: readings.flatMap((r) => r.reached),
+  };
 }
