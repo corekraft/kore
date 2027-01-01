@@ -2,6 +2,8 @@ package dev.kore.lanes.view
 
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.line.RequestSource
+import dev.kore.lanes.requests.RequestBook
+import dev.kore.lanes.timeline.TimelineStore
 import dev.kore.lanes.weights.WeightStore
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -17,4 +19,11 @@ class ViewConfiguration {
 
     @Bean
     fun lineDrawing(source: RequestSource, clock: Clock): LineDrawing = LineDrawing(source, clock)
+
+    @Bean
+    fun productPageDrawing(
+        requests: RequestBook,
+        timeline: TimelineStore,
+        lines: LineDrawing,
+    ): ProductPageDrawing = ProductPageDrawing(requests, timeline, lines)
 }
