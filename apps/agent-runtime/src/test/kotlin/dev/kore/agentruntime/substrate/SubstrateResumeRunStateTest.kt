@@ -59,7 +59,6 @@ class SubstrateResumeRunStateTest {
             AgentRuntimeSettings.Substrate(atespace = "trial-space"),
             SandboxRecordFiles(directory),
             channel,
-            resumeWaits = { true },
         ),
         settings,
         clock,
