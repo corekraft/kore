@@ -163,6 +163,17 @@ export async function expectReachesProvider(
     const response = await exchange(gatewaySocket, getRequest(grant!.host));
     expect(response).toMatch(/^HTTP\/1\.1 200 /);
     expect(response).toContain("\r\n\r\nmade-up provider");
+  } catch (failure) {
+    const message = failure instanceof Error ? failure.message : String(failure);
+    const logOf = (role: string) =>
+      probe.logs(role).catch((read: Error) => `could not read: ${read.message}`);
+    const [originLog, envoyLog] = await Promise.all([
+      logOf("origin"),
+      logOf("envoy"),
+    ]);
+    throw new Error(
+      `The probe did not reach ${grant!.host}:${grant!.port} through the grant cluster: ${message}\nThe origin log:\n${originLog}\nThe Envoy log:\n${envoyLog}`,
+    );
   } finally {
     gatewaySocket.destroy();
   }

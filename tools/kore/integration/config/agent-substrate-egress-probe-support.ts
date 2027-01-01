@@ -137,6 +137,32 @@ async function docker(command: string, ...extra: string[]): Promise<string> {
   return stdout.trim();
 }
 
+async function readLog(container: string): Promise<string> {
+  const { stdout, stderr } = await run("docker", ["logs", container]);
+  return `${stdout}${stderr}`;
+}
+
+export async function waitForLog(
+  container: string,
+  texts: string[],
+): Promise<void> {
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const log = await readLog(container);
+    const missing = texts.filter((text) => !log.includes(text));
+    if (missing.length === 0) {
+      return;
+    }
+    if (Date.now() >= deadline) {
+      const quoted = missing.map((text) => `"${text}"`).join(", ");
+      throw new Error(
+        `Container ${container} did not log ${quoted} within 60 seconds. Full log of ${container}:\n${log}\nRun docker logs ${container} to see what it printed.`,
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
 export class CutProbe {
   rendered = "";
   cut = "";
@@ -147,6 +173,10 @@ export class CutProbe {
 
   private name(role: string): string {
     return `${this.base}-${role}`;
+  }
+
+  async logs(role: string): Promise<string> {
+    return readLog(this.name(role));
   }
 
   private copy(file: string, role: string, target: string): Promise<string> {
@@ -205,6 +235,10 @@ export class CutProbe {
     await this.copy("probe-origin.crt", "origin", "/probe-origin.crt");
     await this.copy("probe-origin.key", "origin", "/probe-origin.key");
     await docker(`start ${this.name("origin")}`);
+    await waitForLog(this.name("origin"), [
+      "http listening on 80",
+      "https listening on 443",
+    ]);
   }
 
   private async startEnvoy(envoy: Container, grant: ListedGrant): Promise<void> {
@@ -217,6 +251,7 @@ export class CutProbe {
     await docker(`network connect ${this.name("public")} ${this.name("envoy")}`);
     await docker(`cp ${this.directory}/. ${this.name("envoy")}:/etc/envoy/`);
     await docker(`start ${this.name("envoy")}`);
+    await waitForLog(this.name("envoy"), ["starting main dispatch loop"]);
     this.port = Number(
       (await docker(`port ${this.name("envoy")} 443/tcp`)).split(":").pop(),
     );
