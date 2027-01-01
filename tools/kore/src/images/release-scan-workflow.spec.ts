@@ -32,6 +32,8 @@ const workflow = parse(
 ) as { jobs: Record<string, Job> };
 const scanScriptPath = ".github/scripts/scan-release-image.sh";
 const scanScript = readFileSync(`${repository}${scanScriptPath}`, "utf8");
+const bffGradlePath = `${repository}templates/kotlin-bff/build.gradle.kts`;
+const ln = readFileSync(bffGradlePath, "utf8").split("\n");
 const mise = readFileSync(`${repository}.mise.toml`, "utf8");
 const toolPin = (name: string) =>
   new RegExp(`^${name} = "([^"]+)"$`, "m").exec(mise)?.[1];
@@ -178,6 +180,10 @@ test("scans the Keycloak image in a step before its push and signature", () => {
     'bash .github/scripts/scan-release-image.sh keycloak "$KEYCLOAK_IMAGE:$TAG" || true',
   ]);
 });
+test("stages the extras before jibBuildTar packs the Kotlin BFF image", () =>
+  expect(ln).toContain(
+    'tasks.named("jibBuildTar") { dependsOn(stageExtras) }',
+  ));
 
 test("scans the Kotlin BFF tar before the unchanged jib push and signature", () => {
   const names = releaseSteps.map((step) => step.name);

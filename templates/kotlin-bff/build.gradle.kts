@@ -193,3 +193,4 @@ jib {
 
 tasks.named("jib") { dependsOn(stageExtras) }
 tasks.named("jibDockerBuild") { dependsOn(stageExtras) }
+tasks.named("jibBuildTar") { dependsOn(stageExtras) }
