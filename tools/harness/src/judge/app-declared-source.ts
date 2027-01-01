@@ -30,8 +30,40 @@ export const isCovered = (file: ChangedFile): boolean =>
   TEST_PATH.test(file.path) ||
   COVERED_PATH.some((pattern) => pattern.test(file.path));
 
-export const escapeRegex = (text: string): string =>
-  text.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
+const IDENTIFIER = /[\w$]/;
+const TRUE_AFTER = /^["']?\s*[:=]\s*["']?true\b/;
+
+export function mentions(text: string, name: string): boolean {
+  for (
+    let at = text.indexOf(name);
+    at !== -1;
+    at = text.indexOf(name, at + 1)
+  ) {
+    if (
+      !IDENTIFIER.test(text.charAt(at - 1)) &&
+      !IDENTIFIER.test(text.charAt(at + name.length))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function setsTrue(text: string, name: string): boolean {
+  for (
+    let at = text.indexOf(name);
+    at !== -1;
+    at = text.indexOf(name, at + 1)
+  ) {
+    if (
+      !IDENTIFIER.test(text.charAt(at - 1)) &&
+      TRUE_AFTER.test(text.slice(at + name.length))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export const envFormOf = (flag: string): string =>
   flag.replace(/\./g, "_").replace(/-/g, "").toUpperCase();
