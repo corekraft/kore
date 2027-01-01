@@ -66,22 +66,21 @@ class EgressPolicy(
                 "No grant named \"$grantName\" in $GRANTS, so no agent sandbox starts. " +
                     "Add the grant to $GRANTS or start the agent sandbox without it.",
             )
-            val http = mutableMapOf<String, Any>(
-                "hostnames" to listOf(grant.host),
-                "ports" to mapOf("numbers" to listOf(grant.port)),
-            )
-            if (credentialUri != null) {
-                http["effects"] = mapOf(
-                    "replaceHeaders" to listOf(
-                        mapOf(
-                            "header" to grant.header,
-                            "prefix" to HTTP_PREFIX,
-                            "credentialUri" to credentialUri,
+            val uri = requireNotNull(credentialUri) {
+                "A grant needs its credential URI, so no agent sandbox starts without it. " +
+                    "Pass ate-secret://kore/<suborg>/<grant> with the grant."
+            }
+            rules += mapOf(
+                "http" to mapOf(
+                    "hostnames" to listOf(grant.host),
+                    "ports" to mapOf("numbers" to listOf(grant.port)),
+                    "effects" to mapOf(
+                        "replaceHeaders" to listOf(
+                            mapOf("header" to grant.header, "prefix" to HTTP_PREFIX, "credentialUri" to uri),
                         ),
                     ),
-                )
-            }
-            rules += mapOf("http" to http)
+                ),
+            )
         }
         return json.writeValueAsString(
             mapOf(
@@ -91,8 +90,18 @@ class EgressPolicy(
         )
     }
 
-    fun isHeldBy(live: JsonNode): Boolean {
-        val rule = live.path("rules").values().singleOrNull() ?: return false
+    fun isHeldBy(live: JsonNode, grantName: String? = null, credentialUri: String? = null): Boolean {
+        val rules = live.path("rules").values().toList()
+        if (rules.size != if (grantName == null) 1 else 2) return false
+        val tls = rules.firstOrNull { it.has("tlsPassthrough") } ?: return false
+        if (!tlsRuleHeld(tls)) return false
+        if (grantName == null) return true
+        val grant = activeGrants[grantName] ?: return false
+        val http = rules.singleOrNull { it.has("http") } ?: return false
+        return httpRuleHeld(http.path("http"), grant, credentialUri)
+    }
+
+    private fun tlsRuleHeld(rule: JsonNode): Boolean {
         val passed = rule.path("tlsPassthrough")
         val named = passed.path("hostnames").values().map { it.asString("") }
         val ports = passed.path("ports")
@@ -101,8 +110,28 @@ class EgressPolicy(
             named.sorted() == hosts.sorted()
     }
 
+    private fun httpRuleHeld(http: JsonNode, grant: Grant, credentialUri: String?): Boolean {
+        val effects = http.path("effects")
+        val replaced = effects.path("replaceHeaders").values().toList()
+        val ports = http.path("ports")
+        return http.size() == 3 &&
+            http.path("hostnames").values().map { it.asString("") } == listOf(grant.host) &&
+            ports.size() == 1 && ports.path("numbers").values().map { it.asInt(0) } == listOf(grant.port) &&
+            effects.size() == 1 && replaced.size == 1 &&
+            replaced.single().let { header ->
+                header.size() == 3 &&
+                    header.path("header").asString("") == grant.header &&
+                    header.path("prefix").asString("") == HTTP_PREFIX &&
+                    header.path("credentialUri").asString("") == credentialUri
+            }
+    }
+
     companion object {
         fun listed(): EgressPolicy = EgressPolicy(readHosts(), grantsFromFile = { readGrants() })
+
+        fun grantNames(): Set<String> = readGrants().keys
+
+        fun credentialUri(suborg: String, grant: String): String = "ate-secret://kore/$suborg/$grant"
 
         private fun readHosts(): List<String> {
             val list = checkNotNull(EgressPolicy::class.java.getResource("/$LIST")) {

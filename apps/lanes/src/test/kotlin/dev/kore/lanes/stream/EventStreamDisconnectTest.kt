@@ -70,8 +70,9 @@ class EventStreamDisconnectTest {
                 },
             )
             val appendThread = append.get()!!
-            Thread.sleep(250)
-            assertThat(appendThread.isAlive).isTrue()
+            appendThread.join(2_000)
+            assertThat(appendThread.isAlive).isFalse()
+            assertThat(store.activeSubscriptions()).isEqualTo(1)
 
             Socket("localhost", port).use { fast ->
                 sendStreamRequest(fast, fastProduct, readToken)
@@ -115,8 +116,8 @@ class CountingEventStore(private val inner: EventStore) : EventStore {
 
     override fun after(product: String, afterId: Long): List<StoredEvent> = inner.after(product, afterId)
 
-    override fun subscribe(listener: (StoredEvent) -> Unit): AutoCloseable {
-        val subscription = inner.subscribe(listener)
+    override fun subscribe(listener: (StoredEvent) -> Unit, onEnded: () -> Unit): AutoCloseable {
+        val subscription = inner.subscribe(listener, onEnded)
         active.incrementAndGet()
         val closed = AtomicBoolean(false)
         return AutoCloseable {

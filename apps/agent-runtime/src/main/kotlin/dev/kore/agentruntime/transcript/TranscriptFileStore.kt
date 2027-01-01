@@ -14,12 +14,15 @@ import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 const val RESTART_NOTICE: String = "[the service started again here; output just before this line can be missing]\n"
 
 private val UUID_FORM = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 private val TEMPORARY_FORM = Regex("${UUID_FORM.pattern}\\.transcript(\\.confirmed)?\\.tmp")
+
+private val TRANSCRIPT_FORM = Regex("${UUID_FORM.pattern}\\.transcript")
 
 private val OWNER_ONLY = PosixFilePermissions.asFileAttribute(
     setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
@@ -47,13 +50,37 @@ class TranscriptFileStore(
     private val directory: Path,
     private val transcriptBase: String,
     private val readBack: (Path) -> ByteArray = Files::readAllBytes,
+    private val usableSpace: () -> Long = { directory.toFile().usableSpace },
 ) : TranscriptStore, ArchivePort {
     private val confirmed = HashMap<String, ConfirmedReadBack>()
     private val oldTexts = HashMap<String, OldText>()
     private val touched = HashSet<String>()
+    private val live = ConcurrentHashMap<String, CommandTranscript>()
 
     init {
         removeLeftoverTemporaryFiles()
+    }
+
+    fun transcriptOf(sandbox: String): CommandTranscript = live.getOrPut(sandbox) { CommandTranscript(sandbox, this) }
+
+    fun usableBytes(): Long = usableSpace()
+
+    fun sandboxes(): List<String> {
+        if (!Files.isDirectory(directory)) return emptyList()
+        return Files.list(directory).use { entries ->
+            entries.map { it.fileName.toString() }
+                .filter { TRANSCRIPT_FORM.matches(it) }
+                .map { it.removeSuffix(".transcript") }
+                .toList()
+        }
+    }
+
+    @Synchronized
+    fun remove(sandbox: String) {
+        Files.deleteIfExists(fileOf(sandbox))
+        Files.deleteIfExists(confirmationOf(sandbox))
+        syncDirectory()
+        forget(sandbox)
     }
 
     @Synchronized
@@ -81,8 +108,13 @@ class TranscriptFileStore(
         confirmed[sandbox] = expected
     }
 
-    @Synchronized
     override fun archive(record: SandboxRecord): ArchiveResult {
+        live[record.spec.id]?.finish()
+        return confirm(record)
+    }
+
+    @Synchronized
+    private fun confirm(record: SandboxRecord): ArchiveResult {
         val sandbox = record.spec.id
         val expected = confirmed[sandbox]?.let { listOf(it) } ?: persistedConfirmations(sandbox)
         if (expected.isEmpty()) {
@@ -171,6 +203,7 @@ class TranscriptFileStore(
     }
 
     private fun forget(sandbox: String) {
+        live.remove(sandbox)
         confirmed.remove(sandbox)
         oldTexts.remove(sandbox)
         touched.remove(sandbox)

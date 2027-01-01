@@ -21,5 +21,5 @@ interface EventStore {
 
     fun after(product: String, afterId: Long): List<StoredEvent>
 
-    fun subscribe(listener: (StoredEvent) -> Unit): AutoCloseable
+    fun subscribe(listener: (StoredEvent) -> Unit, onEnded: () -> Unit = {}): AutoCloseable
 }

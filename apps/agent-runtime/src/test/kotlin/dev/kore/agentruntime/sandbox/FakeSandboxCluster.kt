@@ -9,6 +9,27 @@ class FakeSandboxCluster : SandboxCluster {
 
     private val ended = mutableSetOf<String>()
 
+    private val lostIds = mutableSetOf<String>()
+
+    private val undeletable = mutableSetOf<String>()
+
+    private val undeletableOnce = mutableSetOf<String>()
+
+    fun loseSandbox(id: String) {
+        lostIds += id
+    }
+
+    fun failDelete(id: String) {
+        undeletable += id
+    }
+
+    fun failDeleteOnce(id: String) {
+        undeletableOnce += id
+    }
+
+    override fun lost(suborg: String): List<SandboxRecord> =
+        records.values.filter { it.spec.suborg == suborg && it.spec.id in lostIds }
+
     fun failPod(id: String) {
         ended += id
     }
@@ -50,6 +71,8 @@ class FakeSandboxCluster : SandboxCluster {
     }
 
     override fun delete(id: String) {
+        val refused = undeletableOnce.remove(id) || id in undeletable
+        if (refused) throw SandboxActionFailed("the cluster refuses to delete the agent sandbox $id")
         records.remove(id)
     }
 }

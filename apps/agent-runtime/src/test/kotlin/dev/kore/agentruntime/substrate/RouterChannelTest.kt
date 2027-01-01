@@ -327,6 +327,7 @@ class RouterChannelTest {
         Thread.interrupted()
 
         assertTrue(failed.mayHaveRun && !failed.retry && "may have run" in failed.message.orEmpty(), failed.message)
+        assertEquals(1, Regex("POST /commands").findAll(silent.sent.toString()).count())
     }
 
     @Test

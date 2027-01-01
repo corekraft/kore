@@ -159,8 +159,11 @@ no cluster) and fails on a removed CRD, a dropped stored version, an unsafe
 storage-version move, or a rollback that cannot read the new version.
 
 "policy" edits Gatekeeper constraints in the repository and never touches a
-cluster; "kore platform up" applies the change. "record" stores the timestamp
-and violation count from "kubectl get <kind>.constraints.gatekeeper.sh <name>
+cluster. Where Argo CD owns the constraint, the change reaches the cluster with
+the platform chart lock of that environment; see "Where Argo CD owns the
+constraint" in Policy Change Review, Promotion, Rollback, and Exemptions
+(docs/operations/policy-changes.md). "record" stores the timestamp and
+violation count from "kubectl get <kind>.constraints.gatekeeper.sh <name>
 --output json" (a file, or - for stdin) as the environment's promotion evidence
 in infra/policies/gatekeeper/promotions/<constraint>.json. "promote" moves one
 dryrun constraint to deny only when that evidence shows zero violations and is

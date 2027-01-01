@@ -279,6 +279,7 @@ test("the managed-example overlay validates with and without flags", async () =>
         "autoscaling-defaults": false,
         "gateway-class-change-release": false,
         "gateway-rollback-order": false,
+        "grants-service": false,
         "ingress-agentgateway": false,
         "external-dns": false,
         "event-push-target": false,

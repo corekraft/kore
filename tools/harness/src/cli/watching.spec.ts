@@ -5,11 +5,10 @@ import { records } from "./records.js";
 import { watching } from "./watching.js";
 
 describe("watching reaches the cockpit and canary commands through the records domain", () => {
-  it("serves the cockpit publish, uptime, lane-publish, factory-publish and watch commands under the cockpit domain", () => {
+  it("serves the cockpit publish, lane-publish, factory-publish and watch commands under the cockpit domain", () => {
     expect(records.cockpit).toBe(cockpitCommands);
     expect(Object.keys(records.cockpit ?? {})).toEqual([
       "publish",
-      "uptime",
       "lane-publish",
       "factory-publish",
       "watch",

@@ -1,7 +1,7 @@
 image: { repository: kore/grants, tag: 0.1.0, digest: "", pullPolicy: IfNotPresent }
 resources:
-  requests: { cpu: 25m, memory: 64Mi }
-  limits: { cpu: 250m, memory: 256Mi }
+  requests: { cpu: 25m, memory: 256Mi }
+  limits: { cpu: 1, memory: 512Mi }
 database:
   secretName: grants-db-app
   connectionSecretName: grants-db-connection

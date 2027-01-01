@@ -20,13 +20,13 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.FlaggerSource
 import dev.kore.agentruntime.flags.KEY_SET_TIME_LIMIT
 import dev.kore.agentruntime.flags.SANDBOX_API
-import dev.kore.agentruntime.flags.RESUME_WAITS
 import dev.kore.agentruntime.flags.START_WAITS
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.result.GitHubHosts
 import dev.kore.agentruntime.result.HttpGitHubTransport
+import dev.kore.agentruntime.sandbox.AlertPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.CredentialFilter
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
@@ -46,12 +46,14 @@ import dev.kore.agentruntime.undercurrent.ReportLog
 import dev.kore.agentruntime.undercurrent.SandboxReports
 import dev.kore.agentruntime.undercurrent.UndercurrentReportPort
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.EgressPolicy
 import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import dev.kore.agentruntime.substrate.withTemplateFile
+import dev.kore.agentruntime.transcript.TranscriptVolume
 import dev.kore.agentruntime.work.GitHubTicketSources
 import dev.kore.agentruntime.work.StoredTicketWork
 import dev.kore.agentruntime.work.TicketSources
@@ -153,10 +155,9 @@ class AgentRuntimeConfiguration {
         }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
         val startWaits = { flags.isOn(START_WAITS, CLUSTER_SUBJECT) }
-        val resumeWaits = { flags.isOn(RESUME_WAITS, CLUSTER_SUBJECT) }
         val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate, startWaits)
         val records = SandboxRecordFiles(Path.of(substrate.records))
-        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel, resumeWaits)
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel)
     }
 
     @Bean
@@ -181,6 +182,10 @@ class AgentRuntimeConfiguration {
     }
 
     @Bean
+    fun transcriptVolume(settings: AgentRuntimeSettings, flags: FlagSource): TranscriptVolume =
+        TranscriptVolume(flags, Path.of(settings.transcripts.directory), settings.links.transcriptBase)
+
+    @Bean
     fun sandboxService(
         cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
@@ -197,6 +202,7 @@ class AgentRuntimeConfiguration {
         person: PersonValues,
         credentialFilter: ObjectProvider<CredentialFilter>,
         reports: SandboxReports,
+        transcripts: TranscriptVolume,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -213,6 +219,11 @@ class AgentRuntimeConfiguration {
         personClientId = person.clientId,
         credentialFilter = credentialFilter.getIfAvailable { NoFilter },
         reports = reports,
+        grants = { EgressPolicy.grantNames() },
+        transcriptRoom = transcripts.room(
+            AlertPort { LoggerFactory.getLogger("dev.kore.agentruntime.transcript").error("ALARM: {}", it) },
+        ),
+        transcriptVolume = transcripts,
     )
 
     @Bean

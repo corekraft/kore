@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { checkSnapshot, unsupportedKeywords } from './check.mjs';
+import { checkSnapshot, literalFor, unsupportedKeywords } from './check.mjs';
 
 const schemaPath = new URL('./snapshot.schema.json', import.meta.url);
 const fixturesDir = new URL('./fixtures/', import.meta.url);
@@ -33,7 +33,11 @@ const LAYOUT = {
   worstDay: ['date', 'downMinutes'],
   deploys: ['count', 'downNear'],
   product: ['slug', 'name', 'domains', 'lane'],
-  productLane: ['working', 'blocked', 'spendTodayUsd', 'asOf'],
+  productLane: ['working', 'blocked', 'spendTodayUsd', 'asOf', 'domains', 'unassigned'],
+  laneDomain: ['domain', 'spendTodayUsd', 'capabilities'],
+  laneCapability: ['id', 'spendTodayUsd', 'agents'],
+  laneAgent: ['name', 'state'],
+  laneUnassigned: ['spendTodayUsd', 'agents'],
   snapshotLane: [...LANE_RECORD_FIELDS, 'asOf', 'silent'],
   snapshotFactory: [...FACTORY_RECORD_FIELDS, 'asOf', 'stale'],
 };
@@ -659,6 +663,59 @@ test('refuses a negative spend', () => {
     snapshot.products = [oneProduct({ lane: { working: 4, blocked: 1, spendTodayUsd: -1, asOf: '2026-12-16T08:55:00Z' } })];
   });
   assert.equal(errorsAt(checkSnapshot(schema, text), '.spendTodayUsd').length, 1);
+});
+
+test('accepts each fixture of fixtures/lane, and refuses each one named refused-', () => {
+  const names = readdirSync(new URL('lane/', fixturesDir)).filter((name) => name.endsWith('.json')).sort();
+  for (const name of names) {
+    const errors = checkSnapshot(schema, readFixture(`lane/${name}`));
+    if (name.startsWith('refused-')) {
+      assert.ok(errors.length > 0, `${name} was accepted`);
+    } else {
+      assert.deepEqual(errors, [], `${name} was refused`);
+    }
+  }
+});
+
+test('refuses an agent name with a path', () => {
+  const errors = checkSnapshot(schema, readFixture('lane/refused-lane-agent-name.json'));
+  assert.deepEqual(errors, [{
+    path: '$.products[0].lane.domains[0].capabilities[0].agents[0].name',
+    message: '$.products[0].lane.domains[0].capabilities[0].agents[0].name does not match ^(?![A-Za-z0-9._-]*(ghp_|github_pat_|[0-9a-f]{20}))[A-Za-z0-9][A-Za-z0-9._-]*$.',
+  }]);
+});
+
+test('refuses an agent name with a token fragment or long hex', () => {
+  for (const name of ['refused-lane-agent-name-token.json', 'refused-lane-agent-name-hex.json']) {
+    const errors = checkSnapshot(schema, readFixture(`lane/${name}`));
+    assert.equal(errors.length, 1, `${name}: ${JSON.stringify(errors)}`);
+    assert.equal(errors[0].path, '$.products[0].lane.domains[0].capabilities[0].agents[0].name');
+    assert.match(errors[0].message, /does not match/);
+  }
+});
+
+test('refuses a capability id with an underscore or a 20-hex run', () => {
+  for (const name of ['refused-lane-capability-id-token.json', 'refused-lane-capability-id-hex.json']) {
+    const errors = checkSnapshot(schema, readFixture(`lane/${name}`));
+    assert.equal(errors.length, 1, `${name}: ${JSON.stringify(errors)}`);
+    assert.equal(errors[0].path, '$.products[0].lane.domains[0].capabilities[0].id');
+    assert.match(errors[0].message, /does not match/);
+  }
+});
+
+test('refuses a capability id outside its lane domain', () => {
+  const errors = checkSnapshot(schema, readFixture('lane/refused-lane-capability-domain.json'));
+  assert.deepEqual(errors, [{
+    path: '$.products[0].lane.domains[0].capabilities[0].id',
+    message: '$.products[0].lane.domains[0].capabilities[0].id the capability id must start with the domain of its lane and a slash.',
+  }]);
+});
+
+test('accepts a lane with no domains part and no unassigned part', () => {
+  const snapshot = JSON.parse(readFixture('lane/lane-capabilities.json'));
+  delete snapshot.products[0].lane.domains;
+  delete snapshot.products[0].lane.unassigned;
+  assert.deepEqual(checkSnapshot(schema, JSON.stringify(snapshot)), []);
 });
 
 const lanePath = new URL('./lane-record.schema.json', import.meta.url);
@@ -1443,3 +1500,93 @@ test('names the snapshot-with-factory fixture and the factory block in the READM
   assert.ok(readme.includes(`fixtures/${FACTORY_FIXTURE}`));
   assert.ok(readme.includes('## Factory in the snapshot'));
 });
+
+test('holds a literal for every pattern that a checked-in schema file states, and each literal is that pattern', () => {
+  const patterns = new Set();
+  for (const name of readdirSync(new URL('./', import.meta.url)).filter((file) => file.endsWith('.schema.json'))) {
+    collectPatterns(JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8')), patterns);
+  }
+  assert.ok(patterns.size > 0, 'no schema file states a pattern');
+  for (const pattern of patterns) {
+    const literal = literalFor(pattern);
+    assert.ok(literal, `${pattern} has no literal in check.mjs`);
+    assert.equal(literal.flags, 'u', `the literal for ${pattern} has no u flag`);
+    assert.equal(literal.source, regexpSource(pattern), `the literal for ${pattern} is another pattern`);
+  }
+});
+
+function schemaWithPattern(pattern) {
+  return {
+    'x-maxFileBytes': 1024,
+    type: 'object',
+    properties: { name: { type: 'string', pattern } },
+  };
+}
+
+function noLiteralMessage(pattern) {
+  return `Invalid regular expression: /${pattern}/u: check.mjs has no literal for this pattern. Add the pattern and its literal to PATTERNS in schema/check.mjs.`;
+}
+
+test('throws the no-literal error for an unlisted pattern, naming the fix', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('^never-listed$'), '{"name":"never-listed"}'),
+    { name: 'SyntaxError', message: noLiteralMessage('^never-listed$') },
+  );
+});
+
+test('throws the no-literal error for an unlisted pattern with a closed group', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('^(ab)$'), '{"name":"ab"}'),
+    { name: 'SyntaxError', message: noLiteralMessage('^(ab)$') },
+  );
+});
+
+test('throws the no-literal error for an unlisted pattern with a closed class', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('^[a-z]+$'), '{"name":"value"}'),
+    { name: 'SyntaxError', message: noLiteralMessage('^[a-z]+$') },
+  );
+});
+
+test('throws the unterminated character class error for a pattern with no closing bracket', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('['), '{"name":"value"}'),
+    { name: 'SyntaxError', message: 'Invalid regular expression: /[/u: Unterminated character class' },
+  );
+});
+
+test('throws the unterminated group error for a pattern with no closing bracket', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('('), '{"name":"value"}'),
+    { name: 'SyntaxError', message: 'Invalid regular expression: /(/u: Unterminated group' },
+  );
+});
+
+function regexpSource(pattern) {
+  let inClass = false;
+  let source = '';
+  for (let index = 0; index < pattern.length; index += 1) {
+    const char = pattern[index];
+    if (char === '\\') {
+      source += char + pattern[index + 1];
+      index += 1;
+      continue;
+    }
+    if (char === '[') inClass = true;
+    if (char === ']') inClass = false;
+    source += char === '/' && !inClass ? '\\/' : char;
+  }
+  return source;
+}
+
+function collectPatterns(node, found) {
+  if (Array.isArray(node)) {
+    for (const item of node) collectPatterns(item, found);
+    return;
+  }
+  if (node === null || typeof node !== 'object') return;
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'pattern' && typeof value === 'string') found.add(value);
+    else collectPatterns(value, found);
+  }
+}

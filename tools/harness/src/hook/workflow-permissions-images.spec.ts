@@ -81,9 +81,13 @@ describe("permissionProblems: the images caller runs only on a push to main", ()
   it.each([
     ["one other branch", "  push:\n    branches: [release]"],
     ["no branch filter", "  push:"],
-    ["a block list of branches", "  push:\n    branches:\n      - main"],
   ])("refuses a push with %s", (_form, on) => {
     expect(images(imagesCaller({ on }))).toEqual([BRANCH]);
+  });
+
+  it("accepts a push with a block list of branches that names only main", () => {
+    const on = "  push:\n    branches:\n      - main";
+    expect(images(imagesCaller({ on }))).toEqual([]);
   });
 
   it("refuses a bare trigger line with no key, which the reader cannot read", () => {
@@ -129,12 +133,60 @@ jobs:
     expect(
       images(
         imagesCaller().replace(
-          "      packages: write\n",
-          "      packages: write\n      contents: write\n",
+          "      contents: read\n      id-token: write\n      packages: write\n",
+          "      contents: write\n      id-token: write\n      packages: write\n",
         ),
       ),
     ).toEqual([
       "images.yml: job images requests contents: write; it may request only id-token: write and packages: write, so drop the rest",
     ]);
+  });
+});
+
+const PUSH_KEY = (key: string) =>
+  `images.yml: push has ${key}, which lets a run that is not a push to main reach the signing job; remove the ${key} key, and keep only \`branches: [main]\` under push`;
+
+describe("permissionProblems: the push keys of images.yml", () => {
+  it.each(["tags", "tags-ignore", "branches-ignore"])(
+    "refuses a push with a %s key beside branches main, since a tag push could sign",
+    (key) => {
+      const on = `  push:\n    branches: [main]\n    ${key}: [v1]`;
+      expect(images(imagesCaller({ on }))).toEqual([PUSH_KEY(key)]);
+    },
+  );
+
+  it.each(["paths", "paths-ignore"])(
+    "accepts a push with a %s key beside branches main",
+    (key) => {
+      const on = `  push:\n    branches: [main]\n    ${key}: [apps/x]`;
+      expect(images(imagesCaller({ on }))).toEqual([]);
+    },
+  );
+
+  it("refuses a tags key that follows a list with dashes level with its key", () => {
+    const on =
+      '  push:\n    branches: [main]\n    paths:\n    - "apps/x/**"\n    tags:\n    - v1';
+    expect(images(imagesCaller({ on }))).toEqual([PUSH_KEY("tags")]);
+  });
+
+  it("refuses a tags key written as an explicit key mapping", () => {
+    const on = "  push:\n    branches: [main]\n    ? tags\n    : [v1]";
+    expect(images(imagesCaller({ on }))).toEqual([PUSH_KEY("tags")]);
+  });
+});
+
+describe("permissionProblems: quoted strings in images.yml", () => {
+  it("refuses a branch written as a multi-line quoted string that contains a branches line", () => {
+    const on =
+      '  push:\n    branches: "release\n      branches: [main]\n      "';
+    expect(images(imagesCaller({ on }))).toEqual([BRANCH]);
+  });
+
+  it("refuses a job whose multi-line quoted string looks like a pinned uses line", () => {
+    const text = imagesCaller().replace(
+      `    uses: ${CALLED_APP_IMAGES}@${PINNED_SHA}\n`,
+      `    description: "build\n      uses: ${CALLED_APP_IMAGES}@${PINNED_SHA}\n      "\n`,
+    );
+    expect(images(text)).toEqual([USES("no reusable workflow")]);
   });
 });

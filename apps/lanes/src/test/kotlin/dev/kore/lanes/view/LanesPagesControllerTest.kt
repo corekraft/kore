@@ -8,6 +8,7 @@ import dev.kore.lanes.line.Size
 import dev.kore.lanes.line.Station
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mock
 import org.springframework.http.HttpStatus
 import java.security.Principal
 import java.time.Clock
@@ -19,10 +20,12 @@ class LanesPagesControllerTest {
     private val catalog = FakeProductCatalog()
     private val requests = FakeRequestSource({ now })
     private val signedIn = Principal { "fake-user" }
+    private val productPage = mock(ProductPageDrawing::class.java)
     private val controller = LanesPagesController(
         catalog,
         { true },
         LineDrawing(requests, Clock.fixed(now, ZoneOffset.UTC)),
+        productPage,
     )
 
     @Test

@@ -141,6 +141,37 @@ describe("the text that holds names and runs no program", () => {
   });
 });
 
+describe("a read of a parent id", () => {
+  it.each(["ps -oppid= -p 5", "pgrep -P1127", "ps -o pid,ppid"])(
+    "matches %s",
+    (command) => {
+      expect(tables.PARENT_READ.test(command)).toBe(true);
+    },
+  );
+});
+
+describe("a unit that holds the sessions", () => {
+  it.each([
+    ["a .service unit", "systemd-logind.service"],
+    ["a .service unit with no suffix", "systemd-logind"],
+    ["a .scope unit", "session-3.scope"],
+    ["a .slice unit", "user-1000.slice"],
+    ["the user manager instance with .service", "user@1000.service"],
+    ["the user manager instance with no suffix", "user@1000"],
+    ["the user manager instance from a command substitution", "user@$(id -u)"],
+    ["the user manager instance from a variable", "user@$UID"],
+    [
+      "the user manager instance from a braced variable with suffix",
+      "user@${UID}.service",
+    ],
+    ["a slice from a variable", "user-$UID.slice"],
+    ["a scope from a variable", "session-$XDG_SESSION_ID.scope"],
+    ["the user manager instance from a glob", "user@*"],
+  ])("matches %s: %s", (_form, unit) => {
+    expect(tables.SESSION_UNIT.test(unit)).toBe(true);
+  });
+});
+
 describe("the advice of a refusal", () => {
   it("tells the agent how to stop its own process without a search", () => {
     expect(tables.ADVICE).toContain("task id");
