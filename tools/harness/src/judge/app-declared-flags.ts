@@ -3,11 +3,13 @@ import type { BaseOverlay } from "./hints.js";
 import {
   appOf,
   envFormOf,
+  isAppFlagsFile,
   isAppSource,
   isCovered,
   isOff,
   lineCommentsOut,
   relaxedFormOf,
+  setsDefaultTrue,
   setsTrue,
   settingsOf,
 } from "./app-declared-source.js";
@@ -154,6 +156,19 @@ function envFormRefusals(
   );
 }
 
+function defaultTrueRefusals(files: readonly ChangedFile[]): string[] {
+  return files
+    .filter(isAppFlagsFile)
+    .flatMap((file) =>
+      file.addedLines
+        .filter(({ text }) => setsDefaultTrue(text))
+        .map(
+          ({ line }) =>
+            `${file.path} sets a default to true at line ${line}. A default of true turns its flag on, so set that default back to false there, then rerun the precheck`,
+        ),
+    );
+}
+
 function readFlag(
   flag: string,
   scan: AppScan,
@@ -268,6 +283,7 @@ export function appDeclaredReadingOf(
     gates: readings.flatMap((r) => r.gates),
     refusals: [
       ...uncoveredRefusals(files),
+      ...defaultTrueRefusals(files),
       ...scans
         .filter((scan) => scan.gates.length + scan.near.length === 0)
         .flatMap((scan) => ungatedRefusals(files, scan)),

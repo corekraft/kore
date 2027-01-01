@@ -3,12 +3,12 @@ import type { ChangedFile } from "./diff.js";
 import { APP_FLAG_FILE } from "./overlay-features.js";
 
 const APP_SOURCE = /^apps\/([^/]+)\/.*\.(kt|java|js|ts)$/;
+const APP_FLAGS_FILE = /^apps\/[^/]+\/flags\.yaml$/;
 const TEST_PATH = /(^|\/)(test|testFixtures)\/|\.(spec|test)\.(js|ts)$/;
 const COVERED_PATH = [
-  /^apps\/[^/]+\/flags\.yaml$/,
+  APP_FLAGS_FILE,
   /\.openapi\.(json|ya?ml)$/,
   APP_FLAG_FILE,
-  /^infra\/environments\/[^/]+\/environment\.yaml$/,
 ];
 const QUOTED = /(["'`])([\w.-]+)\1/g;
 const CONDITIONAL = /@ConditionalOnProperty\b/;
@@ -42,6 +42,7 @@ export const isCovered = (file: ChangedFile): boolean =>
 const IDENTIFIER = /[\w$]/;
 const WORD = /\w/;
 const TRUE_AFTER = /^["']?\s*[:=]\s*["']?true\b/;
+const DEFAULT_TRUE = /\bdefault["']?\s*:\s*["']?true\b/;
 
 export function mentions(text: string, name: string): boolean {
   for (
@@ -200,6 +201,12 @@ export interface Setting {
   value: unknown;
 }
 
+export const isAppFlagsFile = (file: ChangedFile): boolean =>
+  APP_FLAGS_FILE.test(file.path);
+
+export const setsDefaultTrue = (line: string): boolean =>
+  DEFAULT_TRUE.test(line);
+
 export const isOff = (value: unknown): boolean =>
   value === false || value === "false";
 
@@ -217,7 +224,7 @@ function flatten(value: unknown, prefix: string, into: Setting[]): void {
 }
 
 function yamlSettings(text: string): Setting[] | undefined {
-  const documents = parseAllDocuments(text);
+  const documents = parseAllDocuments(text, { merge: true });
   if (documents.some((document) => document.errors.length > 0)) {
     return undefined;
   }

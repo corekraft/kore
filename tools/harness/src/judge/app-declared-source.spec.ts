@@ -7,6 +7,7 @@ import {
   isCovered,
   mentions,
   setsTrue,
+  settingsOf,
   unclosedCommentAt,
 } from "./app-declared-source.js";
 import { file } from "./tooling.fixtures.js";
@@ -167,6 +168,24 @@ describe("isCovered leaves out a migration and keeps tests, flag files and the O
     ]) {
       expect(isCovered(file(path, []))).toBe(true);
     }
+  });
+});
+
+describe("settingsOf reads a setting that a YAML merge key brings in under its path", () => {
+  it("reads a flag set to true in an anchor and merged under its flag path", () => {
+    const text = [
+      "base: &on",
+      "  enabled: true",
+      "grants:",
+      "  worker:",
+      "    <<: *on",
+    ].join("\n");
+    expect(
+      settingsOf("apps/grants/src/main/resources/application.yaml", text),
+    ).toEqual([
+      { key: "base.enabled", value: true },
+      { key: "grants.worker.enabled", value: true },
+    ]);
   });
 });
 
