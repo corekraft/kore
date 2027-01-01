@@ -4,6 +4,7 @@ import dev.kore.lanes.audit.AuditLog
 import dev.kore.lanes.audit.PostgresAuditStore
 import dev.kore.lanes.claims.ClaimsDatabase
 import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import java.time.Clock
@@ -39,7 +40,14 @@ class WeightBoardDatabaseTest {
                 throw IllegalStateException("the weight write failed")
             }
         }
-        val board = WeightBoard(failing, mock(OpenClaimCounter::class.java), auditOn(jdbc), DatabaseTransaction(jdbc))
+        val board =
+            WeightBoard(
+                failing,
+                mock(OpenClaimCounter::class.java),
+                auditOn(jdbc),
+                mock(GitHubPort::class.java),
+                DatabaseTransaction(jdbc),
+            )
 
         assertThatThrownBy { board.setWeight("key-1", "alpha", 3, "first", 0, "caller-a") }
             .hasMessage("the weight write failed")
@@ -146,7 +154,14 @@ class WeightBoardDatabaseTest {
                 throw violation
             }
         }
-        val board = WeightBoard(failing, mock(OpenClaimCounter::class.java), auditOn(jdbc), DatabaseTransaction(jdbc))
+        val board =
+            WeightBoard(
+                failing,
+                mock(OpenClaimCounter::class.java),
+                auditOn(jdbc),
+                mock(GitHubPort::class.java),
+                DatabaseTransaction(jdbc),
+            )
 
         assertThatThrownBy { board.setWeight("key-1", "alpha", 3, "first", 0, "caller-a") }
             .isSameAs(violation)
@@ -209,6 +224,7 @@ class WeightBoardDatabaseTest {
             store,
             mock(OpenClaimCounter::class.java),
             auditOn(jdbc),
+            mock(GitHubPort::class.java),
             DatabaseTransaction(jdbc),
         )
 
