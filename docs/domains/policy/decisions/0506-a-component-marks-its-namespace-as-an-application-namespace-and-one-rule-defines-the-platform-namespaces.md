@@ -44,5 +44,5 @@ No environment installs Grants today. The flag `grants-service` is off in every 
 - The gate's list no longer holds `grants` in any environment. The gate generation changes, because it hashes the catalog. Each environment's gate is stale until `kore platform up` runs.
 - `kore app up grants` may bind the Crossplane Secret role in `grants`. The binding still refuses every other platform namespace, and it now also refuses `kube-public` and `kube-node-lease`.
 - Two other lists keep `grants` as before. The suborg reserved names still reserve every catalog namespace, so a suborg named `grants` stays refused. The image inventory still enrolls `grants`, so its namespace must exist before a platform up in an environment that enforces image inventory.
-- The static exemption list `infra/environments/common/values/gatekeeper-admission-deny.yaml` still names `grants` as an exempt platform namespace. That list belongs to the owner of the deny policy and is not changed by this record.
+- The static exemption list `infra/environments/common/values/gatekeeper-admission-deny.yaml` does not name `grants`, so the webhook already covers it. That list belongs to the owner of the deny policy and is not changed by this record.
 - A later record that marks a namespace another way replaces this one.
