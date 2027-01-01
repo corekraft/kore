@@ -335,7 +335,18 @@ describe("ticketFactsOf advises the blocked-by limit and unknown answer fixes", 
     expect(await readOf(fetch, planOfOne(9303))).toEqual({
       facts: [[link(9303), { state: "open", blockedBy: null }]],
       warnings: [
-        `Could not read the blocked-by links of the ticket ${link(9303)} from GitHub (GitHub listed more than 50 blocked-by links, the most one read returns (BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts)). The ticket keeps its state, and its step stays blocked. Remove blocked-by links that are not needed, or raise BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts, then run the command again.\n`,
+        `Could not read the blocked-by links of the ticket ${link(9303)} from GitHub (GitHub listed more than 50 blocked-by links, the most one read returns (BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts)). The ticket keeps its state, and the plan treats its blocked-by links as unknown. Remove blocked-by links that are not needed, or raise BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts, then run the command again.\n`,
+      ],
+    });
+  });
+
+  it("says the issue answer is not an object when the alias holds a string", async () => {
+    const { fetch } = fixture(() => ({ issues: { 9401: { node: "text" } } }));
+
+    expect(await readOf(fetch, planOfOne(9401))).toEqual({
+      facts: [],
+      warnings: [
+        `Could not read the ticket ${link(9401)} from GitHub (the answer is not an object). The plan uses the tick box of that ticket instead. GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.\n`,
       ],
     });
   });

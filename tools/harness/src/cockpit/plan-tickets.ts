@@ -177,7 +177,11 @@ function applyTicket(
   const fields = record(raw);
   if (fields === undefined) {
     state.notices.push(
-      issueFailure(link.number, "the answer has no issue", UNKNOWN_ANSWER_FIX),
+      issueFailure(
+        link.number,
+        "the answer is not an object",
+        UNKNOWN_ANSWER_FIX,
+      ),
     );
     return;
   }
@@ -235,7 +239,7 @@ function issueFailure(issue: number, reason: string, fix: string): string {
 }
 
 function blockersFailure(issue: number, reason: string, fix: string): string {
-  return `Could not read the blocked-by links of the ticket https://github.com/${REPO_OWNER}/${REPO_NAME}/issues/${issue} from GitHub (${reason}). The ticket keeps its state, and its step stays blocked. ${fix}\n`;
+  return `Could not read the blocked-by links of the ticket https://github.com/${REPO_OWNER}/${REPO_NAME}/issues/${issue} from GitHub (${reason}). The ticket keeps its state, and the plan treats its blocked-by links as unknown. ${fix}\n`;
 }
 
 function requestFailureNotice(
@@ -253,7 +257,10 @@ function requestFailureNotice(
 
 function timeLimitNotice(count: number, fixes: readonly string[]): string {
   const fix = [...new Set(fixes)].join(" ");
-  return `Could not read ${count} plan ticket${count === 1 ? "" : "s"} from GitHub within the 10 s request limit or the 60 s read limit. The plan uses the tick box of each ticket whose state was not read, and a ticket whose blocked-by links were not read keeps its state with blocked-by links unknown. ${fix}\n`;
+  if (count === 1) {
+    return `Could not read 1 plan ticket from GitHub within the 10 s request limit or the 60 s read limit. The plan uses the tick box of that ticket instead. ${fix}\n`;
+  }
+  return `Could not read ${count} plan tickets from GitHub within the 10 s request limit or the 60 s read limit. The plan uses the tick box of each of those tickets instead. ${fix}\n`;
 }
 
 function noticesOf(state: ReadState): string[] {

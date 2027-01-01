@@ -105,7 +105,7 @@ async function rawRequest(
     body = await response.json();
   } catch (error) {
     if (error instanceof SyntaxError) {
-      return failed("the answer is not an object", UNKNOWN_ANSWER_FIX);
+      return failed("the answer is not valid JSON", UNKNOWN_ANSWER_FIX);
     }
     if (messageOf(error) === "terminated") {
       return failed(messageOf(error), NETWORK_FIX);
@@ -164,7 +164,7 @@ export function blockersOf(fields: Record<string, unknown>): BlockersRead {
   }
   const nodes = blockedBy["nodes"];
   if (!Array.isArray(nodes)) {
-    return failed("the answer is not a list", UNKNOWN_ANSWER_FIX);
+    return failed("the blocked-by nodes are not a list", UNKNOWN_ANSWER_FIX);
   }
   const links: string[] = [];
   const facts: BlockerFact[] = [];

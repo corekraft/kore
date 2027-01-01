@@ -11,7 +11,9 @@ const link = (issue: number) =>
   `https://github.com/corekraft/kore/issues/${issue}`;
 
 const timeLimitNotice = (count: number, fix: string) =>
-  `Could not read ${count} plan ticket${count === 1 ? "" : "s"} from GitHub within the 10 s request limit or the 60 s read limit. The plan uses the tick box of each ticket whose state was not read, and a ticket whose blocked-by links were not read keeps its state with blocked-by links unknown. ${fix}\n`;
+  count === 1
+    ? `Could not read 1 plan ticket from GitHub within the 10 s request limit or the 60 s read limit. The plan uses the tick box of that ticket instead. ${fix}\n`
+    : `Could not read ${count} plan tickets from GitHub within the 10 s request limit or the 60 s read limit. The plan uses the tick box of each of those tickets instead. ${fix}\n`;
 
 function neverUntilAborted(init?: RequestInit): Promise<Response> {
   return new Promise((_resolve, reject) => {
@@ -101,6 +103,47 @@ describe("ticketFactsOf ends each request after 10 seconds", () => {
         ),
       ],
       calls: [GRAPHQL_URL],
+    });
+  });
+});
+
+describe("ticketFactsOf ends one request after 10 seconds", () => {
+  it("sends one notice for one ticket", async () => {
+    vi.useFakeTimers();
+
+    const fetch: Fetch = (_input, init) => neverUntilAborted(init);
+
+    const warnings: string[] = [];
+    let resolved = false;
+
+    const pending = ticketFactsOf([`- [ ] [Open](${link(9003)})`], {
+      token: TOKEN,
+      fetch,
+      warn: (line) => warnings.push(line),
+    }).then((facts) => {
+      resolved = true;
+      return facts;
+    });
+
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(resolved).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(resolved).toBe(true);
+
+    const facts = await pending;
+
+    expect({
+      facts: [...facts.entries()],
+
+      warnings,
+    }).toEqual({
+      facts: [],
+      warnings: [
+        timeLimitNotice(
+          1,
+          "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.",
+        ),
+      ],
     });
   });
 });

@@ -35,6 +35,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const replyOf = (fetch: Fetch) =>
+  requestBatch([1], { token: undefined, fetch }, Date.now() + 60_000);
+
 describe("stateOf reads the state of an issue", () => {
   it("reads an open issue as open", () => {
     expect(stateOf({ state: "OPEN", stateReason: null })).toEqual({
@@ -112,7 +115,7 @@ describe("blockersOf reads the blocked-by links of an issue", () => {
 
     expect(blockersOf(fields)).toEqual({
       ok: false,
-      reason: "the answer is not a list",
+      reason: "the blocked-by nodes are not a list",
       timedOut: false,
       fix: "GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.",
     });
@@ -180,24 +183,6 @@ describe("requestBatch reads a batch of issues from GitHub", () => {
       timedOut: false,
 
       fix: "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.",
-    });
-  });
-
-  it("reports an answer that is not an object", async () => {
-    vi.useFakeTimers();
-    const fetch: Fetch = async () => new Response("[]", { status: 200 });
-
-    const reply = await requestBatch(
-      [1],
-      { token: undefined, fetch },
-      Date.now() + 60_000,
-    );
-
-    expect(reply).toEqual({
-      ok: false,
-      reason: "the answer is not an object",
-      timedOut: false,
-      fix: "GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.",
     });
   });
 
@@ -310,18 +295,59 @@ describe("requestBatch catches only network failures", () => {
       fix: NETWORK_FIX,
     });
   });
+});
 
-  it("reports an HTML body as an unknown answer", async () => {
+describe("requestBatch reports answer shapes", () => {
+  it("reports an answer that is not an object", async () => {
+    vi.useFakeTimers();
+    const fetch: Fetch = async () => new Response("[]", { status: 200 });
+
+    expect(await replyOf(fetch)).toEqual({
+      ok: false,
+      reason: "the answer is not an object",
+      timedOut: false,
+      fix: UNKNOWN_ANSWER_FIX,
+    });
+  });
+
+  it("reports an HTML body as an answer that is not valid JSON", async () => {
+    vi.useFakeTimers();
     const fetch: Fetch = async () =>
       new Response("<html>not JSON</html>", { status: 200 });
 
-    const reply = await requestBatch(
-      [1],
-      { token: undefined, fetch },
-      Date.now() + 60_000,
-    );
+    expect(await replyOf(fetch)).toEqual({
+      ok: false,
+      reason: "the answer is not valid JSON",
+      timedOut: false,
+      fix: UNKNOWN_ANSWER_FIX,
+    });
+  });
 
-    expect(reply).toEqual({
+  it("reports a syntax error as not valid JSON", async () => {
+    vi.useFakeTimers();
+
+    const fetch: Fetch = async () =>
+      ({
+        status: 200,
+        json: async () => {
+          throw new SyntaxError("Unexpected token <");
+        },
+      }) as unknown as Response;
+
+    expect(await replyOf(fetch)).toEqual({
+      ok: false,
+      reason: "the answer is not valid JSON",
+      timedOut: false,
+      fix: UNKNOWN_ANSWER_FIX,
+    });
+  });
+
+  it("reports a JSON text body as an answer that is not an object", async () => {
+    vi.useFakeTimers();
+    const fetch: Fetch = async () =>
+      new Response("\"text\"", { status: 200 });
+
+    expect(await replyOf(fetch)).toEqual({
       ok: false,
       reason: "the answer is not an object",
       timedOut: false,
