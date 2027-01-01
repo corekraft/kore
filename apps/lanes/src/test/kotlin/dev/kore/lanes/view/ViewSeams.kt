@@ -36,7 +36,7 @@ class ViewFlagOnSeam {
 
     @Bean
     @Primary
-    fun fakeRequestSource(): RequestSource = FakeRequestSource(Instant::now)
+    fun fakeRequestSource(): FakeRequestSource = FakeRequestSource(Instant::now)
 }
 
 class CountingRequestSource : RequestSource {
