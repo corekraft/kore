@@ -539,7 +539,8 @@ class SchemaCheckTest :
             }
 
             it(
-                "answers each refused lane fixture and a bad product lane asOf with no lane refusal when the lane rules flag is off"
+                "answers each refused lane fixture and a bad product lane asOf with no lane refusal " +
+                    "when the lane rules flag is off"
             ) {
                 for (name in refusedLaneFixtures.keys) {
                     withClue(name) { SchemaCheck.check(laneFixture(name)).shouldBeEmpty() }
