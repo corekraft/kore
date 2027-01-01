@@ -38,6 +38,14 @@ function node(file: string, ...args: string[]) {
   });
 }
 
+function runHook(root: string, ...args: string[]) {
+  return spawnSync(process.execPath, [bundle, ...args], {
+    cwd: temp,
+    encoding: "utf8",
+    env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+  });
+}
+
 describe("bundled harness", () => {
   it("runs --help from a directory with no node_modules", () => {
     expect(readdirSync(temp)).not.toContain("node_modules");
@@ -72,13 +80,7 @@ jobs:
       - run: echo hi
 `,
     );
-    const run = (args: string[]) =>
-      spawnSync(process.execPath, [bundle, ...args], {
-        cwd: temp,
-        encoding: "utf8",
-        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
-      });
-    const good = run(["hook", "workflow-permissions", "--strict"]);
+    const good = runHook(root, "hook", "workflow-permissions", "--strict");
     expect(good.status).toBe(0);
     expect(good.stdout).toBe("");
     expect(good.stderr).toBe("");
@@ -98,7 +100,7 @@ jobs:
       - run: echo hi
 `,
     );
-    const bad = run(["hook", "workflow-permissions", "--strict"]);
+    const bad = runHook(root, "hook", "workflow-permissions", "--strict");
     expect(bad.status).toBe(1);
     expect(bad.stdout).toBe("");
     expect(bad.stderr).toBe(
