@@ -98,6 +98,18 @@
       }
     },
     {
+      "name": "lanes-mcp",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod reads the weights and one queue through the two MCP tools with the token of the caller"],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "lanes-view",
       "default": false,
       "owner": "lanes-lead",
