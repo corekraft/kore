@@ -18,7 +18,7 @@ Refines:
 
 ## Decision
 
-Each environment file gives the fixed address of each grant in `sandboxGrantAddresses`. The chart and `sandbox-grants-load.ts` require the address to lie inside the service CIDR of the environment. They refuse loopback, link-local, an address outside the CIDR, port 443 and a public address.
+Each environment file gives the fixed address of each grant in `sandboxGrantAddresses`. The chart and `sandbox-grants-load.ts` require the address to lie inside the service CIDR of the environment. They refuse loopback, link-local, an address outside the CIDR and port 443. They do not check that the CIDR is private. Each environment file gives a private CIDR today, so a public address lies outside it.
 
 A grant needs an address while the flag `agent-runtime-grants` is on. The loader refuses the flag before it reads any address when the flag manifest marks the flag not applicable to the environment. With the flag off, the render is byte for byte the same.
 
