@@ -106,6 +106,22 @@ class RulesEngineTest {
     }
 
     @Test
+    fun `writes one log line naming lanes-requests and stores no line while the flag lanes-requests is off`() {
+        val event = eventOf("state-too-old")
+        val port = eventPort()
+
+        engine(port, rules = mapOf("state-too-old-reports.yaml" to ruleJson()), flags = { false })
+
+        port.accept(event)
+
+        assertThat(logs)
+            .containsExactly(
+                "Dropped rule line \"fixture-state-too-old:state-too-old-reports\" for request \"request-example\": the flag lanes-requests is off. Turn on lanes-requests to store rule lines.",
+            )
+        assertThat(store.lines("request-example")).isEmpty()
+    }
+
+    @Test
     fun `writes no line for an event whose kind has no rule`() {
         val event = eventOf("ci-finished")
         val port = eventPort()

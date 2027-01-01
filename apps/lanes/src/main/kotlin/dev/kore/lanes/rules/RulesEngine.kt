@@ -5,6 +5,7 @@ import dev.kore.lanes.events.EventHandler
 import dev.kore.lanes.events.EventPort
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
+import dev.kore.lanes.timeline.AddLineResult
 import dev.kore.lanes.timeline.TimelineLine
 import dev.kore.lanes.timeline.TimelineLog
 import dev.kore.lanes.timeline.TimelineResult
@@ -23,7 +24,7 @@ class RulesEngine(
     private val states: RuleStateSource,
     private val actionList: ActionList = ActionList(),
     private val now: () -> Instant = { Instant.now() },
-    log: (String) -> Unit = { message -> rulesEngineLog.warn(message) },
+    private val log: (String) -> Unit = { message -> rulesEngineLog.warn(message) },
 ) : EventHandler {
     private val rules: List<Rule> = RuleSet.load(files, log)
 
@@ -51,7 +52,13 @@ class RulesEngine(
                     result = result,
                     text = if (result == TimelineResult.REFUSED) ACTION_NOT_REGISTERED else rule.text,
                 )
-            timeline.addLine(state.request, line)
+            val addResult = timeline.addLine(state.request, line)
+            if (addResult == AddLineResult.Off) {
+                log(
+                    "Dropped rule line \"$lineId\" for request \"${state.request}\": the flag ${TimelineLog.FLAG} is off. " +
+                        "Turn on ${TimelineLog.FLAG} to store rule lines.",
+                )
+            }
         }
     }
 
