@@ -9,6 +9,7 @@ data class LinkedPullRequestAnswer(
     val title: String,
     val link: String,
     val issues: List<LinkedIssueAnswer>,
+    val unreadable: Boolean = false,
 )
 
 class LinkedPullRequests(private val product: String?) {
@@ -18,10 +19,10 @@ class LinkedPullRequests(private val product: String?) {
                 pullRequest.issues
                     .filter { isForProduct(it) }
                     .map { LinkedIssueAnswer(it.number, shown(it.title), it.link) }
-            if (product != null && issues.isEmpty()) {
+            if (product != null && issues.isEmpty() && !pullRequest.unreadable) {
                 null
             } else {
-                LinkedPullRequestAnswer(pullRequest.number, shown(pullRequest.title), pullRequest.link, issues)
+                LinkedPullRequestAnswer(pullRequest.number, shown(pullRequest.title), pullRequest.link, issues, pullRequest.unreadable)
             }
         }
 
