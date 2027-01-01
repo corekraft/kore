@@ -126,7 +126,7 @@ class GitHubStubForPullRequests : GitHubTestServer {
                 return 200 to """{"errors":[{"type":"MAX_NODE_LIMIT_EXCEEDED","message":"Node limit exceeded"}]}"""
             }
 
-            200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":11,"title":"Make the claim","url":"https://github.com/corekraft/kore/issues/11","labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-alpha"}]}},{"number":12,"title":"Show the weights","url":"https://github.com/corekraft/kore/issues/12","labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-beta"}]}}]}},{"number":31,"title":"Write the docs","url":"https://github.com/corekraft/kore/pull/31","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}]}}}}"""
+            200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":11,"title":"Make the claim","url":"https://github.com/corekraft/kore/issues/11","repository":{"nameWithOwner":"corekraft/kore"},"labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-alpha"}]}},{"number":12,"title":"Show the weights","url":"https://github.com/corekraft/kore/issues/12","repository":{"nameWithOwner":"corekraft/kore"},"labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-beta"}]}}]}},{"number":31,"title":"Write the docs","url":"https://github.com/corekraft/kore/pull/31","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}]}}}}"""
         } catch (e: Exception) {
             400 to """{"errors":[{"message":"Bad Request"}]}"""
         }
@@ -262,7 +262,7 @@ class GitHubStubWithCutIssuesList : GitHubTestServer {
                 received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
             }
             val (status, responseBody) = when {
-                path == "/graphql" -> 200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":true,"endCursor":"cursor1"},"nodes":[{"number":11,"title":"Make the claim","url":"https://github.com/corekraft/kore/issues/11","labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-alpha"}]}}]}}]}}}}"""
+                path == "/graphql" -> 200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":true,"endCursor":"cursor1"},"nodes":[{"number":11,"title":"Make the claim","url":"https://github.com/corekraft/kore/issues/11","repository":{"nameWithOwner":"corekraft/kore"},"labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-alpha"}]}}]}},{"number":31,"title":"Write the docs","url":"https://github.com/corekraft/kore/pull/31","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":12,"title":"Show the weights","url":"https://github.com/corekraft/kore/issues/12","repository":{"nameWithOwner":"corekraft/kore"},"labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-beta"}]}}]}}]}}}}"""
                 else -> 404 to """{"message":"Not Found"}"""
             }
             val bytes = responseBody.toByteArray()
@@ -292,7 +292,69 @@ class GitHubStubWithCutLabelsList : GitHubTestServer {
                 received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
             }
             val (status, responseBody) = when {
-                path == "/graphql" -> 200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":11,"title":"Make the claim","url":"https://github.com/corekraft/kore/issues/11","labels":{"pageInfo":{"hasNextPage":true,"endCursor":"labelCursor1"},"nodes":[{"name":"product-alpha"}]}}]}}]}}}}"""
+                path == "/graphql" -> 200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":11,"title":"Make the claim","url":"https://github.com/corekraft/kore/issues/11","repository":{"nameWithOwner":"corekraft/kore"},"labels":{"pageInfo":{"hasNextPage":true,"endCursor":"labelCursor1"},"nodes":[{"name":"product-alpha"}]}}]}},{"number":31,"title":"Write the docs","url":"https://github.com/corekraft/kore/pull/31","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":12,"title":"Show the weights","url":"https://github.com/corekraft/kore/issues/12","repository":{"nameWithOwner":"corekraft/kore"},"labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-beta"}]}}]}}]}}}}"""
+                else -> 404 to """{"message":"Not Found"}"""
+            }
+            val bytes = responseBody.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+    }
+
+    override fun close() = server.stop(0)
+}
+
+class GitHubStubWithForeignLinkedIssue : GitHubTestServer {
+    private val received = mutableListOf<TestRequest>()
+    private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
+
+    override val requests: List<GitHubStub.Request>
+        get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
+
+    fun testRequests(): List<TestRequest> = synchronized(received) { received.toList() }
+
+    init {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val body = exchange.requestBody.bufferedReader().readText()
+            synchronized(received) {
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+            }
+            val (status, responseBody) = when {
+                path == "/graphql" -> 200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":11,"title":"Make the claim","url":"https://github.com/corekraft/kore/issues/11","repository":{"nameWithOwner":"corekraft/kore"},"labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-alpha"}]}},{"number":12,"title":"Show the weights","url":"https://github.com/other/repo/issues/12","repository":{"nameWithOwner":"other/repo"},"labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-beta"}]}}]}}]}}}}"""
+                else -> 404 to """{"message":"Not Found"}"""
+            }
+            val bytes = responseBody.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+    }
+
+    override fun close() = server.stop(0)
+}
+
+class GitHubStubWithLinkedIssueWithoutRepository : GitHubTestServer {
+    private val received = mutableListOf<TestRequest>()
+    private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
+
+    override val requests: List<GitHubStub.Request>
+        get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
+
+    init {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val body = exchange.requestBody.bufferedReader().readText()
+            synchronized(received) {
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+            }
+            val (status, responseBody) = when {
+                path == "/graphql" -> 200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"Link the issues","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":11,"title":"Make the claim","url":"https://github.com/corekraft/kore/issues/11","repository":{"nameWithOwner":"corekraft/kore"},"labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-alpha"}]}},{"number":12,"title":"Show the weights","url":"https://github.com/corekraft/kore/issues/12","repository":null,"labels":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"name":"product-beta"}]}}]}}]}}}}"""
                 else -> 404 to """{"message":"Not Found"}"""
             }
             val bytes = responseBody.toByteArray()
@@ -442,7 +504,7 @@ class GitHubStubWithAbsentLabels : GitHubTestServer {
                 received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
             }
             val (status, responseBody) = when {
-                path == "/graphql" -> 200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"PR","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":11,"title":"Issue","url":"https://github.com/corekraft/kore/issues/11"}]}}]}}}}"""
+                path == "/graphql" -> 200 to """{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":30,"title":"PR","url":"https://github.com/corekraft/kore/pull/30","closingIssuesReferences":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":11,"title":"Issue","url":"https://github.com/corekraft/kore/issues/11","repository":{"nameWithOwner":"corekraft/kore"}}]}}]}}}}"""
                 else -> 404 to """{"message":"Not Found"}"""
             }
             val bytes = responseBody.toByteArray()
@@ -629,7 +691,7 @@ class GitHubStubForOpenLeaves : GitHubTestServer {
                 page == 1 -> {
                     if (isAlpha) {
                         val closedIssue = if (state != "open") """{"number":20,"state":"closed","sub_issues_summary":{"total":0}},""" else ""
-                        200 to """[${closedIssue}{"number":21,"state":"open","sub_issues_summary":{"total":0}},{"number":22,"state":"open","sub_issues_summary":{"total":0}},{"number":23,"state":"open","sub_issues_summary":{"total":2}}]"""
+                        200 to """[${closedIssue}{"number":21,"state":"open","labels":[{"name":"product-alpha"},{"name":"shape:impl"}],"sub_issues_summary":{"total":0}},{"number":22,"state":"open","labels":[{"name":"product-alpha"}],"sub_issues_summary":{"total":0}},{"number":23,"state":"open","sub_issues_summary":{"total":2}}]"""
                     } else if (isBeta) {
                         200 to """[{"number":27,"state":"open","sub_issues_summary":{"total":0}},{"number":28,"state":"open","sub_issues_summary":{"total":1}}]"""
                     } else {
@@ -700,15 +762,15 @@ class GitHubStubForOpenLeavesWithPagination : GitHubTestServer {
             if (page == 1) {
                 val items = (1..95).map { """{"number":${10000+it},"state":"open","sub_issues_summary":{"total":1}}""" }.toMutableList()
                 items.addAll(listOf(
-                    """{"number":21,"state":"open","sub_issues_summary":{"total":0}}""",
-                    """{"number":22,"state":"open","sub_issues_summary":{"total":0}}""",
-                    """{"number":25,"state":"open","sub_issues_summary":{"total":0}}""",
-                    """{"number":26,"state":"open","sub_issues_summary":{"total":0}}""",
+                    """{"number":21,"state":"open","labels":[{"name":"product-alpha"}],"sub_issues_summary":{"total":0}}""",
+                    """{"number":22,"state":"open","labels":[{"name":"product-alpha"}],"sub_issues_summary":{"total":0}}""",
+                    """{"number":25,"state":"open","labels":[{"name":"product-alpha"}],"sub_issues_summary":{"total":0}}""",
+                    """{"number":26,"state":"open","labels":[{"name":"product-alpha"}],"sub_issues_summary":{"total":0}}""",
                     """{"number":100,"state":"open","pull_request":{"url":"https://github.com/corekraft/kore/pull/100"},"sub_issues_summary":{"total":0}}"""
                 ))
                 200 to "[" + items.joinToString(",") + "]"
             } else if (page == 2) {
-                200 to """[{"number":31,"state":"open","sub_issues_summary":{"total":0}},{"number":32,"state":"open","sub_issues_summary":{"total":1}}]"""
+                200 to """[{"number":31,"state":"open","labels":[{"name":"product-alpha"}],"sub_issues_summary":{"total":0}},{"number":32,"state":"open","sub_issues_summary":{"total":1}}]"""
             } else {
                 200 to """[]"""
             }
@@ -895,6 +957,39 @@ class GitHubStubForOpenLeavesWithNonIntegralTotal : GitHubTestServer {
         } catch (e: Exception) {
             400 to """{"errors":[{"message":"Bad Request"}]}"""
         }
+    }
+
+    override fun close() = server.stop(0)
+}
+
+class GitHubStubForOpenLeavesPages(private val pages: List<Pair<Int, String>>) : GitHubTestServer {
+    private val received = mutableListOf<TestRequest>()
+    private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
+
+    override val requests: List<GitHubStub.Request>
+        get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
+
+    init {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val query = exchange.requestURI.rawQuery ?: ""
+            val body = exchange.requestBody.bufferedReader().readText()
+            synchronized(received) {
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+            }
+            val page = query.split("&").firstOrNull { it.startsWith("page=") }?.substringAfter("=")?.toIntOrNull() ?: 1
+            val (status, responseBody) = if (path.startsWith("/repos/corekraft/kore/issues")) {
+                pages.getOrNull(page - 1) ?: (200 to "[]")
+            } else {
+                404 to """{"message":"Not Found"}"""
+            }
+            val bytes = responseBody.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
     }
 
     override fun close() = server.stop(0)

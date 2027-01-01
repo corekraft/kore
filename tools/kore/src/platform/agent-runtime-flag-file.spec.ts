@@ -10,19 +10,30 @@ vi.mock("node:fs", () => ({
 
 const relativeFile = "infra/environments/nonprod/flags/agent-runtime.json";
 const flagFile = `/repo/${relativeFile}`;
+const manifestFile = "/repo/apps/agent-runtime/flags.yaml";
 const repository = fakeRepository({ name: "nonprod" }, "/repo");
+const fourNames = [
+  "agent-runtime.sandbox-api",
+  "agent-runtime.substrate",
+  "agent-runtime.caller-tokens",
+  "agent-runtime.start-waits",
+  "agent-runtime.unknown-flags-warn",
+];
 const fourFalse = JSON.stringify({
-  flags: {
-    "agent-runtime.sandbox-api": false,
-    "agent-runtime.substrate": false,
-    "agent-runtime.caller-tokens": false,
-    "agent-runtime.start-waits": false,
-  },
+  flags: Object.fromEntries(fourNames.map((name) => [name, false])),
+});
+const fourManifest = JSON.stringify({
+  service: "agent-runtime",
+  flags: fourNames.map((name) => ({ name, default: false })),
 });
 
-function fileHolds(text: string): void {
-  vi.mocked(existsSync).mockImplementation((path) => path === flagFile);
-  vi.mocked(readFileSync).mockImplementation(() => text);
+function fileHolds(text: string, manifest = fourManifest): void {
+  vi.mocked(existsSync).mockImplementation(
+    (path) => path === flagFile || path === manifestFile,
+  );
+  vi.mocked(readFileSync).mockImplementation((path) =>
+    path === manifestFile ? manifest : text,
+  );
 }
 
 beforeEach(() => {
@@ -78,4 +89,47 @@ test("a flag file with a key other than flags stops the render and names the key
   expect(() => flagFileValues(repository, "kore-agent-runtime")).toThrow(
     /"extra".*To fix:/,
   );
+});
+
+test("a flag name that flags.yaml does not declare stops the render and names the file, the flag and the fix", () => {
+  const typo = "agent-runtime.sandbox-apy";
+  fileHolds(JSON.stringify({ flags: { [typo]: true } }));
+
+  expect(() => flagFileValues(repository, "kore-agent-runtime")).toThrow(
+    new RegExp(
+      `${relativeFile.replaceAll(".", "\\.")}.*${typo.replaceAll(".", "\\.")}.*apps/agent-runtime/flags\\.yaml.*To fix:`,
+    ),
+  );
+});
+
+test("each flag name in every environment flag file passes the check", async () => {
+  const actualFs = await vi.importActual<typeof import("node:fs")>("node:fs");
+  const root = new URL("../../../../", import.meta.url);
+  const manifest = actualFs.readFileSync(
+    new URL("apps/agent-runtime/flags.yaml", root),
+    "utf8",
+  );
+  const environmentFiles = actualFs
+    .readdirSync(new URL("infra/environments/", root))
+    .map(
+      (environment) =>
+        new URL(
+          `infra/environments/${environment}/flags/agent-runtime.json`,
+          root,
+        ),
+    )
+    .filter((url) => actualFs.existsSync(url));
+  expect(environmentFiles.length).toBeGreaterThan(0);
+
+  for (const url of environmentFiles) {
+    const parsed = JSON.parse(actualFs.readFileSync(url, "utf8")) as {
+      flags: Record<string, unknown>;
+    };
+    for (const name of Object.keys(parsed.flags)) {
+      fileHolds(JSON.stringify({ flags: { [name]: true } }), manifest);
+      expect(flagFileValues(repository, "kore-agent-runtime")).toEqual([
+        flagFile,
+      ]);
+    }
+  }
 });

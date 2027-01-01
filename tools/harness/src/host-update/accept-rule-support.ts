@@ -24,7 +24,7 @@ export function run(
     conclusion: "success",
     app: "github-actions",
     sha,
-    workflow: job === "integration" ? RELEASE : CHECK,
+    workflow: job === "release-gate" ? RELEASE : CHECK,
     event: "push",
     branch: "main",
     ...overrides,
@@ -34,7 +34,7 @@ export function run(
 export const green = (sha: string) => [
   run(sha, "check"),
   run(sha, "scan"),
-  run(sha, "integration"),
+  run(sha, "release-gate"),
 ];
 
 export function commit(

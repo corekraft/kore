@@ -306,9 +306,10 @@ test("the golden-path delivery renders the undercurrent destination namespace as
   assert.match(set, /^\s+namespace: 'undercurrent--local'$/m);
 });
 
-test("loading the repository carries exactly the Service names the registration files declare, sorted", async () => {
+test("loading the repository carries exactly the Service names the registration files and the local records folder declare, sorted", async () => {
   const declared = (await registrations())
     .map(({ service }) => stringAt(service["metadata"], "name"))
+    .concat("lanes")
     .sort();
   const repository = await loadRepository("local");
   assert.deepEqual(

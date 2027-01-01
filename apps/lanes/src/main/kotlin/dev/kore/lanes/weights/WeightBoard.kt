@@ -2,6 +2,7 @@ package dev.kore.lanes.weights
 
 import dev.kore.lanes.audit.AuditLog
 import dev.kore.lanes.github.GitHubResult
+import org.springframework.dao.DuplicateKeyException
 
 data class ProductWeight(
     val product: String,
@@ -33,11 +34,23 @@ class WeightBoard(
     private val store: WeightStore,
     private val claims: OpenClaimCounter,
     private val audit: AuditLog,
+    private val transaction: WriteTransaction = WithoutTransaction,
 ) {
     @Synchronized
-    fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String): SetWeightOutcome {
+    fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String): SetWeightOutcome =
+        try {
+            transaction.run { writeWeight(key, product, weight, reason, version, caller) }
+        } catch (violation: DuplicateKeyException) {
+            if (!violation.namesConstraint("weight_entries_product_version_changed")) throw violation
+            transaction.run { writeWeight(key, product, weight, reason, version, caller) }
+        }
+
+    private fun DuplicateKeyException.namesConstraint(constraint: String): Boolean =
+        mostSpecificCause.message.orEmpty().contains(constraint)
+
+    private fun writeWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String): SetWeightOutcome {
         val entries = store.entries()
-        val stored = entries.firstOrNull { it.key == key }
+        val stored = entries.firstOrNull { it.key == key && it.caller == caller }
         if (stored != null) {
             val sameCall = stored.product == product && stored.weight == weight && stored.reason == reason &&
                 stored.version == version
@@ -47,7 +60,7 @@ class WeightBoard(
         if (version != current) return SetWeightOutcome.StaleVersion(current)
         val last = entries.lastOrNull { it.product == product && it.changed }
         if (last != null && last.weight == weight && last.reason == reason) {
-            store.append(WeightEntry(product, weight, reason, key, version, changed = false))
+            store.append(WeightEntry(product, weight, reason, key, version, changed = false, caller = caller))
             return SetWeightOutcome.Unchanged
         }
         audit.audit(
@@ -58,7 +71,7 @@ class WeightBoard(
             reason = reason,
             key = key,
         )
-        store.append(WeightEntry(product, weight, reason, key, version))
+        store.append(WeightEntry(product, weight, reason, key, version, caller = caller))
         return SetWeightOutcome.Written
     }
 

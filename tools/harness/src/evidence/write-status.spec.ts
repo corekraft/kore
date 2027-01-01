@@ -6,9 +6,10 @@ import {
   digestOf,
   hasDeclaration,
   renderSection,
+  runSectionOf,
   spliceSection,
 } from "./section.js";
-import { postEvidenceStatus, stateOf } from "./status.js";
+import { postEvidenceStatus, runStatusOf, stateOf } from "./status.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { missingPartsOf, profileOf } from "./profile.js";
 import { runsOf } from "./write-runs.js";
@@ -28,10 +29,13 @@ vi.mock("./section.js", async (importOriginal) => ({
   digestOf: vi.fn(),
   hasDeclaration: vi.fn(),
   renderSection: vi.fn(),
+  runSectionOf: vi.fn(),
   spliceSection: vi.fn(),
 }));
-vi.mock("./status.js", () => ({
+vi.mock("./status.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./status.js")>()),
   postEvidenceStatus: vi.fn(),
+  runStatusOf: vi.fn(),
   stateOf: vi.fn(),
 }));
 vi.mock("./merge-base.js", () => ({
@@ -91,10 +95,12 @@ beforeEach(() => {
   });
   vi.mocked(missingPartsOf).mockReturnValue([]);
   vi.mocked(renderSection).mockReturnValue(SECTION);
+  vi.mocked(runSectionOf).mockReturnValue({});
   vi.mocked(spliceSection).mockReturnValue({ body: SPLICED });
   vi.mocked(digestOf).mockReturnValue(DIGEST);
   vi.mocked(stateOf).mockReturnValue("success");
   vi.mocked(postEvidenceStatus).mockResolvedValue(undefined);
+  vi.mocked(runStatusOf).mockReturnValue({});
   vi.mocked(runsOf).mockResolvedValue([PASSING]);
   vi.mocked(mergeBaseOf).mockResolvedValue(
     "1111222233334444555566667777888899990000",
@@ -165,4 +171,47 @@ it("asks the section and the status to fail a run that ran no test, when told su
     noTestFails: true,
   });
   expect(vi.mocked(stateOf).mock.calls[0]?.[1]).toEqual([]);
+});
+
+describe("writeEvidence hands the environment's run facts to its section and status", () => {
+  const RUN_URL = "https://github.com/corekraft/kore/actions/runs/4242";
+  const ACTIONS_ENV = {
+    GITHUB_SERVER_URL: "https://github.com",
+    GITHUB_REPOSITORY: "corekraft/kore",
+    GITHUB_RUN_ID: "4242",
+    GITHUB_REF: "refs/heads/main",
+  };
+
+  it("hands the run link and main start to the Evidence section", async () => {
+    vi.mocked(runSectionOf).mockReturnValue({
+      runLink: RUN_URL,
+      startedFromMain: true,
+    });
+    const runner = new FakeRunner([view()]);
+    await writeEvidence(runner, { ...input(["npm test"]), env: ACTIONS_ENV });
+    expect(runSectionOf).toHaveBeenCalledWith(ACTIONS_ENV);
+    expect(vi.mocked(renderSection)).toHaveBeenCalledWith(
+      expect.objectContaining({ runLink: RUN_URL, startedFromMain: true }),
+    );
+  });
+
+  it("links the kore/evidence status to the run", async () => {
+    vi.mocked(runStatusOf).mockReturnValue({ targetUrl: RUN_URL });
+    const runner = new FakeRunner([view()]);
+    await writeEvidence(runner, { ...input(["npm test"]), env: ACTIONS_ENV });
+    expect(runStatusOf).toHaveBeenCalledWith(ACTIONS_ENV);
+    expect(vi.mocked(postEvidenceStatus)).toHaveBeenCalledWith(
+      runner,
+      expect.objectContaining({ targetUrl: RUN_URL }),
+    );
+  });
+
+  it("hands no run link or target url to a local run with no Actions facts", async () => {
+    const runner = new FakeRunner([view()]);
+    await writeEvidence(runner, input(["npm test"]));
+    const section = vi.mocked(renderSection).mock.calls[0]?.[0];
+    expect(section).not.toHaveProperty("runLink");
+    const status = vi.mocked(postEvidenceStatus).mock.calls[0]?.[1];
+    expect(status).not.toHaveProperty("targetUrl");
+  });
 });

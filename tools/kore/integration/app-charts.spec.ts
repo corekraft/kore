@@ -137,7 +137,14 @@ function singleDocument(rendered: string, kind: string): string {
 }
 
 function environmentVariableNames(deployment: string): string[] {
-  const environment = deployment.split(/^\s+env:$/m)[1] ?? "";
+  const env = /^( *)env:\n/m.exec(deployment);
+  if (env === null) {
+    return [];
+  }
+  const indent = env[1]?.length ?? 0;
+  const body = deployment.slice(env.index + env[0].length);
+  const environment =
+    body.split(new RegExp(`^[ \\t]{0,${indent}}\\S`, "m"))[0] ?? "";
   return [...environment.matchAll(/^\s+- name: (\w+)$/gm)].map(
     (match) => match[1] ?? "",
   );
@@ -182,6 +189,10 @@ test("the grants app container lists only the three datasource variables", async
     "SPRING_DATASOURCE_URL",
     "SPRING_DATASOURCE_USERNAME",
     "SPRING_DATASOURCE_PASSWORD",
+    "SERVER_SSL_BUNDLE",
+    "SPRING_SSL_BUNDLE_PEM_SERVING_KEYSTORE_CERTIFICATE",
+    "SPRING_SSL_BUNDLE_PEM_SERVING_KEYSTORE_PRIVATEKEY",
+    "SPRING_SSL_BUNDLE_PEM_SERVING_RELOADONUPDATE",
   ]);
 });
 

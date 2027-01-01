@@ -8,46 +8,31 @@ import {
 import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
 import { withNotices } from "./held-titles.js";
 import { checkedLaneRecordOf, type LaneReadInput } from "./lane-publish.js";
+import {
+  LANE_POST,
+  POST_GAP_MS,
+  holdRefusal,
+  minutes,
+  preDispatchRefusal,
+  sentAnswerRefusal,
+  type PostTarget,
+} from "./post-rules.js";
 import type { Outcome } from "./publish.js";
+import { runsOf } from "./watch-runs.js";
+
+export {
+  FACTORY_POST,
+  LANE_POST,
+  POST_GAP_MS,
+  holdRefusal,
+  type PostTarget,
+} from "./post-rules.js";
 
 const REPO = "corekraft/kore";
-export const POST_GAP_MS = 240_000;
-const MINUTE_MS = 60_000;
 const CALL_GAP_MS = 2000;
 const STALE_LOCK_MS = 1_800_000;
-const minutes = (ms: number) => `${ms / MINUTE_MS} minutes`;
 const RECORD_BYTES = 6144;
 const FLAG_FILE = "infra/environments/nonprod/flags/undercurrent.json";
-
-export interface PostTarget {
-  flag: string;
-  workflow: string;
-  command: string;
-  name: string;
-  subject: string;
-  lockPrefix: string;
-  stampFile: string;
-}
-
-export const LANE_POST: PostTarget = {
-  flag: "undercurrent.cockpit-lane-publish",
-  workflow: "cockpit-lane-post.yml",
-  command: "lane-publish",
-  name: "lane",
-  subject: "A lane",
-  lockPrefix: "cockpit-lane-post.lock.",
-  stampFile: "cockpit-lane-posted-at",
-};
-
-export const FACTORY_POST: PostTarget = {
-  flag: "undercurrent.cockpit-factory",
-  workflow: "cockpit-factory-post.yml",
-  command: "factory-publish",
-  name: "factory",
-  subject: "The factory",
-  lockPrefix: "cockpit-factory-post.lock.",
-  stampFile: "cockpit-factory-posted-at",
-};
 
 export type PostInput = Pick<LaneReadInput, "runner" | "root"> & {
   fs: Pick<
@@ -56,15 +41,16 @@ export type PostInput = Pick<LaneReadInput, "runner" | "root"> & {
   >;
   clock: Clock;
   env: CliDeps["env"];
+  lanesDir?: string;
+  acceptRun?: readonly number[];
 };
 
 export type LanePublishInput = LaneReadInput &
   PostInput & { dryRun: boolean; staleMs?: number };
 
-const refused = (line: string): Extract<Outcome, { ok: false }> => ({
-  ok: false,
-  stderr: [`${line}\n`],
-});
+function refused(line: string): Extract<Outcome, { ok: false }> {
+  return { ok: false, stderr: [`${line}\n`] };
+}
 
 function setsFlagOn(text: string, flag: string): boolean {
   try {
@@ -118,29 +104,42 @@ async function offRefusal(
       );
 }
 
-async function posted(
+async function stampRefusal(
+  input: PostInput,
+  stamp: string,
+  now: Date,
+  { name, subject }: PostTarget,
+): Promise<Outcome | undefined> {
+  if (!(await input.fs.exists(stamp))) {
+    return undefined;
+  }
+  const last = await input.fs.readFile(stamp);
+  const at = Date.parse(last);
+  if (Number.isNaN(at) || new Date(at).toISOString() !== last) {
+    return refused(
+      `Nothing is dispatched: ${stamp} holds no time, so the age of the last ${name} post is not known. If the last post is more than ${minutes(POST_GAP_MS)} old, delete the file and run the command again.`,
+    );
+  }
+  const next = at + POST_GAP_MS;
+  return now.getTime() < next
+    ? refused(
+        `The last ${name} post was at ${last}. ${subject} posts at most once in ${minutes(POST_GAP_MS)}. Run the command again after ${new Date(next).toISOString()}.`,
+      )
+    : undefined;
+}
+
+async function dispatchOf(
   input: PostInput,
   record: unknown,
+  workflow: string,
+  now: Date,
   stamp: string,
-  { workflow, name, subject }: PostTarget,
-): Promise<Outcome> {
-  const now = input.clock.now();
-  if (await input.fs.exists(stamp)) {
-    const last = await input.fs.readFile(stamp);
-    const at = Date.parse(last);
-    if (Number.isNaN(at) || new Date(at).toISOString() !== last) {
-      return refused(
-        `Nothing is dispatched: ${stamp} holds no time, so the age of the last ${name} post is not known. If the last post is more than ${minutes(POST_GAP_MS)} old, delete the file and run the command again.`,
-      );
-    }
-    const next = at + POST_GAP_MS;
-    if (now.getTime() < next) {
-      return refused(
-        `The last ${name} post was at ${last}. ${subject} posts at most once in ${minutes(POST_GAP_MS)}. Run the command again after ${new Date(next).toISOString()}.`,
-      );
-    }
-  }
+): Promise<Outcome | undefined> {
   await input.clock.sleep(CALL_GAP_MS);
+  const held = await holdRefusal(input);
+  if (!held.ok) {
+    return held;
+  }
   const run = await input.runner.run(
     "gh",
     [
@@ -169,6 +168,44 @@ async function posted(
     );
   }
   await input.fs.writeFile(stamp, now.toISOString());
+  return undefined;
+}
+
+async function posted(
+  input: PostInput,
+  record: unknown,
+  stamp: string,
+  target: PostTarget,
+): Promise<Outcome> {
+  const { workflow } = target;
+  const now = input.clock.now();
+  const late = await stampRefusal(input, stamp, now, target);
+  if (late !== undefined) {
+    return late;
+  }
+  const listed = await runsOf(input.runner, workflow);
+  if (typeof listed === "string") {
+    return refused(
+      `Nothing is dispatched: ${listed} Then run the command again.`,
+    );
+  }
+  const early = await preDispatchRefusal(input, listed, target, now);
+  if (early !== undefined) {
+    return early;
+  }
+  const before = listed.reduce((max, run) => Math.max(max, run.databaseId), 0);
+  const sent = await dispatchOf(input, record, workflow, now, stamp);
+  if (sent !== undefined) {
+    return sent;
+  }
+  const answer = await sentAnswerRefusal(
+    input,
+    workflow,
+    before === 0 ? undefined : before,
+  );
+  if (answer !== undefined) {
+    return answer;
+  }
   return {
     ok: true,
     stdout: `Dispatched ${workflow}. Read the status of the post with \`gh run list --workflow ${workflow}\`.\n`,
@@ -210,6 +247,10 @@ export async function dispatchedOf(
   record: unknown,
   target: PostTarget,
 ): Promise<Outcome> {
+  const held = await holdRefusal(input);
+  if (!held.ok) {
+    return held;
+  }
   const off = await offRefusal(input, target);
   if (off !== undefined) {
     return off;
