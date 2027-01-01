@@ -168,6 +168,28 @@ class SpendRouteTest {
     }
 
     @Test
+    fun `refuses an entryId with a joined token with 400 and writes no row`() {
+        createRequest("spend-token-id")
+        val token = listOf("ghp", "a".repeat(24)).joinToString("_")
+        val before = store.all().size
+
+        val response =
+            call(
+                "POST",
+                "/spend",
+                spendToken,
+                """{"request":"spend-token-id-1","leaf":11,"kind":"sandbox","amountCents":250,"currency":"USD","source":"sandbox run","entryId":"$token"}""",
+            )
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"")
+        assertThat(response.body()).contains("entryId")
+        assertThat(response.body()).doesNotContain(token)
+        assertThat(store.all()).hasSize(before)
+        assertThat(rowsOf("spend-token-id-1")).isEmpty()
+    }
+
+    @Test
     fun `refuses a call with no entryId with 400, names the field entryId and writes no row`() {
         createRequest("spend-no-id")
         val before = store.all().size

@@ -85,6 +85,12 @@ fun parseRecordSpend(body: String?): RecordSpendDraft {
         )
     }
     val entryId = entryIdOf(node)
+    refusal(entryId)?.let {
+        badRequest(
+            "The entryId holds a $it, which Lanes does not store.",
+            "Send the spend again with an entryId that holds no token and no path of a home folder.",
+        )
+    }
     return RecordSpendDraft(
         request = request,
         leaf = leaf,

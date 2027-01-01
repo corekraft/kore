@@ -118,9 +118,21 @@ class RecordSpendParserTest {
     }
 
     @Test
+    fun `refuses an entryId that holds a joined token with bad-request`() {
+        val token = listOf("ghp", "a".repeat(24)).joinToString("_")
+
+        val refusal = assertThrows<SpendRefused> { parseRecordSpend(body(entryId = token)) }
+
+        assertThat(refusal.error.code).isEqualTo("bad-request")
+        assertThat(refusal.error.message).contains("entryId")
+        assertThat(refusal.error.message).contains("token-shape")
+        assertThat(refusal.error.message).doesNotContain(token)
+    }
+
+    @Test
     fun `accepts an entry id of 64 characters and refuses an empty one or one of 65 characters`() {
-        assertThat(parseRecordSpend(body(entryId = "e".repeat(64))).entryId).hasSize(64)
-        for (entryId in listOf("", "e".repeat(65))) {
+        assertThat(parseRecordSpend(body(entryId = "g".repeat(64))).entryId).hasSize(64)
+        for (entryId in listOf("", "g".repeat(65))) {
             val refusal = assertThrows<SpendRefused> { parseRecordSpend(body(entryId = entryId)) }
 
             assertThat(refusal.error.code).isEqualTo("bad-request")
