@@ -30,6 +30,9 @@ class LanesPagesFlagOffTest {
     private lateinit var counting: CountingRequestSource
 
     @Autowired
+    private lateinit var weights: CountingProductWeights
+
+    @Autowired
     private lateinit var requestStore: RequestStore
 
     @Autowired
@@ -55,6 +58,17 @@ class LanesPagesFlagOffTest {
 
         assertThat(index.status).isEqualTo(404)
         assertThat(product.status).isEqualTo(404)
+    }
+
+    @Test
+    fun `answers 404 on a product page while lanes-view is off and reads no weight`() {
+        weights.reads = 0
+
+        val response = mvc.perform(get("/lanes/alpha").session(signedInSession())).andReturn().response
+
+        assertThat(response.status).isEqualTo(404)
+        assertThat(response.contentAsString).doesNotContain("No weight yet.")
+        assertThat(weights.reads).isZero()
     }
 
     @Test
