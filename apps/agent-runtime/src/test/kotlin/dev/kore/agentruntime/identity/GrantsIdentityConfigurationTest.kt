@@ -86,6 +86,15 @@ class GrantsIdentityConfigurationTest {
                 "agent-runtime.grants.client-id=made-up-grants-client",
                 "agent-runtime.grants.realm-token-url=https://realm.example/token",
                 "agent-runtime.grants.realm-ca-file=${realmCaFile()}",
+            ).withBean(
+                AgentRuntimeSettings::class.java,
+                Supplier {
+                    settings(
+                        "agent-runtime.grants.client-id" to "made-up-grants-client",
+                        "agent-runtime.grants.realm-token-url" to "https://realm.example/token",
+                        "agent-runtime.grants.realm-ca-file" to realmCaFile(),
+                    )
+                },
             ).run { context ->
                 assertNotNull(context.startupFailure)
                 val message = rootMessage(context.startupFailure)
