@@ -48,8 +48,8 @@ class GitHubAdapterPullRequestsTest {
     @Test
     fun `makes no request to GitHub while lanes-claims is off`() {
         GitHubStubForPullRequests().use { stub ->
-            val flagOff = { _: String -> false }
-            val result = adapter(stub, flagOff).openPullRequests()
+            val flagsOff = mapOf("lanes-claims" to false)
+            val result = adapter(stub) { flagName -> flagsOff[flagName] == true }.openPullRequests()
 
             assertThat((result as GitHubResult.Refused).code).isEqualTo("not-enabled")
             assertThat(stub.requests).isEmpty()
