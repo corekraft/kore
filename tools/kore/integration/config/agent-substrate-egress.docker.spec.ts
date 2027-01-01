@@ -50,13 +50,36 @@ const probeFiles = {
   clientCa: "/etc/envoy/probe-ca.crt",
 };
 const originScript = `
+const dgram = require("node:dgram");
 const fs = require("node:fs");
 const http = require("node:http");
 const https = require("node:https");
 const key = fs.readFileSync("/probe-origin.key");
 const cert = fs.readFileSync("/probe-origin.crt");
+const addresses = new Map([["${listedHost}", "${originAddress}"], ["${otherHost}", "${otherAddress}"]]);
 http.createServer((request, response) => response.end("made-up provider")).listen(80);
 https.createServer({ key, cert }, (request, response) => response.end("made-up origin")).listen(443);
+const dns = dgram.createSocket("udp4");
+dns.on("message", (query, remote) => {
+  let offset = 12;
+  const labels = [];
+  while (offset < query.length && query[offset] !== 0) {
+    labels.push(query.toString("latin1", offset + 1, offset + 1 + query[offset]));
+    offset += query[offset] + 1;
+  }
+  const end = offset + 5;
+  const type = query.readUInt16BE(offset + 1);
+  const address = addresses.get(labels.join(".").toLowerCase());
+  const answer = address && type === 1 ? Buffer.from([0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, ...address.split(".").map(Number)]) : Buffer.alloc(0);
+  const header = Buffer.from(query.subarray(0, 12));
+  header.writeUInt16BE(0x8180, 2);
+  header.writeUInt16BE(1, 4);
+  header.writeUInt16BE(answer.length > 0 ? 1 : 0, 6);
+  header.writeUInt16BE(0, 8);
+  header.writeUInt16BE(0, 10);
+  dns.send(Buffer.concat([header, query.subarray(12, end), answer]), remote.port, remote.address);
+});
+dns.bind(53);
 `;
 const otherScript = `require("node:net").createServer((socket) => { console.log("connection"); socket.destroy(); }).listen(443);`;
 
@@ -447,7 +470,7 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
         const args = [...envoy.args!];
         args[args.indexOf("--config-yaml") + 1] = cut;
         await docker(
-          `create --name ${name("envoy")} --network ${name("grant")} --add-host ${listedHost}:${originAddress} --add-host ${otherHost}:${otherAddress} --publish 127.0.0.1::443 ${envoy.image}`,
+          `create --name ${name("envoy")} --network ${name("grant")} --dns ${grant!.address} --add-host ${listedHost}:${originAddress} --add-host ${otherHost}:${otherAddress} --publish 127.0.0.1::443 ${envoy.image}`,
           ...args,
         );
         await docker(`network connect ${name("public")} ${name("envoy")}`);
