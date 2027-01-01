@@ -286,3 +286,15 @@ test("passes every changed app and prints each report", async () => {
     "apps/undercurrent pull-request-body",
   ]);
 });
+
+test("reports apps/lanes for a name with a double quote, a tab, a newline and a backslash", async () => {
+  const workspace = await fixture({ "apps/lanes/a\"b\tc\nd\\e.txt": "one\n" });
+  expectApps((await runChangedStep(workspace)).output, "apps/lanes");
+});
+
+test("exits nonzero when git cannot diff the base", async () => {
+  const workspace = await fixture({ "apps/lanes/index.ts": "one\n" });
+  const result = await runChangedStep({ ...workspace, base: "0".repeat(40) });
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain("git diff failed");
+});

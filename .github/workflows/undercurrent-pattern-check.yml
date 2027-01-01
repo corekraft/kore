@@ -49,12 +49,18 @@ jobs:
         id: changed
         run: |
           set -euo pipefail
-          files="$(git -C "$GITHUB_WORKSPACE" -c core.quotePath=false diff --no-renames --name-only "$BASE" "$HEAD_SHA")"
           changed=()
           for app in $PUBLISHED_APPS; do
-            if grep -q "^$app/" <<< "$files"; then
-              changed+=("$app")
-            fi
+            status=0
+            git -C "$GITHUB_WORKSPACE" diff --quiet "$BASE" "$HEAD_SHA" -- "$app/" || status=$?
+            case "$status" in
+              0) ;;
+              1) changed+=("$app") ;;
+              *)
+                echo "git diff failed with exit code $status while it compared $app with the merge base $BASE, so the check cannot tell whether $app changed. Check that the merge base and the head are in the checkout, then push again." >&2
+                exit 1
+                ;;
+            esac
           done
           if [[ ${#changed[@]} -eq 0 ]]; then
             echo "Nothing needs the pattern check: the pull request changes no published app folder below apps/. Published app folders: $PUBLISHED_APPS."
