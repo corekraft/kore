@@ -29,11 +29,6 @@ function availabilityStateOf(availability: ServiceAvailability): ServiceState {
   return 'not-known';
 }
 
-/**
- * A platform service is switched off while a fresh feature reading says
- * `off`. The switched-off state is shown only while the flag
- * `undercurrent.cockpit-platform-cards` is on.
- */
 function isSwitchedOff(service: Service, now: Date): boolean {
   return (
     service.platform === true &&
