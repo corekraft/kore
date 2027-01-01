@@ -174,6 +174,7 @@ class AdmissionsControllerTest {
                 next = "Check `spring.datasource.url` and the database connection, then send the call again.",
             ),
         )
+        assertThat(liveLedger.get("s")).isNull()
     }
 
     @Test

@@ -64,14 +64,26 @@ class AdmissionLedger(
         }
         if (held == null) {
             refuseIfNeverFits(sandboxId, shape)
+            val order = arrivalCount + 1
+            save(sandboxId, attempt, refusedAttempts[sandboxId], AdmissionState.WAITING, order, shape, null)
             waiting[sandboxId] = shape
-            arrivals[sandboxId] = ++arrivalCount
+            arrivals[sandboxId] = order
+            arrivalCount = order
             releasedAt.remove(sandboxId)
         } else if (held != shape) {
             val heldAttempt = checkNotNull(latest)
             val highestRefusedAttempt = maxOf(attempt, refusedAttempts[sandboxId] ?: attempt)
+            val state = if (sandboxId in running) AdmissionState.RUNNING else AdmissionState.WAITING
+            save(
+                sandboxId,
+                heldAttempt,
+                highestRefusedAttempt,
+                state,
+                arrivals[sandboxId] ?: 0,
+                held,
+                releasedAt[sandboxId],
+            )
             refusedAttempts[sandboxId] = highestRefusedAttempt
-            persist(sandboxId)
             val latestAttempt = maxOf(heldAttempt, highestRefusedAttempt)
             throw ShapeConflict(
                 "Sandbox `$sandboxId` is held with product `${held.product}`, lane `${held.lane}`, " +
@@ -81,9 +93,19 @@ class AdmissionLedger(
                 heldAttempt,
                 highestRefusedAttempt,
             )
+        } else {
+            val state = if (sandboxId in running) AdmissionState.RUNNING else AdmissionState.WAITING
+            save(
+                sandboxId,
+                attempt,
+                refusedAttempts[sandboxId],
+                state,
+                arrivals[sandboxId] ?: 0,
+                held,
+                releasedAt[sandboxId],
+            )
         }
         latestAttempts[sandboxId] = attempt
-        persist(sandboxId)
         return answerFor(sandboxId, startWaiters())
     }
 
@@ -91,13 +113,16 @@ class AdmissionLedger(
     fun release(sandboxId: String, attempt: Int) {
         val latest = latestAttempts[sandboxId]
         if (latest != null && attempt < latest) return
-        val refused = refusedAttempts.remove(sandboxId) ?: attempt
+        val refused = refusedAttempts[sandboxId] ?: attempt
+        val nextAttempt = maxOf(attempt, refused)
         val wasHeld = sandboxId in running || sandboxId in waiting
-        latestAttempts[sandboxId] = maxOf(attempt, refused)
+        val releaseTime = if (wasHeld || latest == null) Instant.now() else releasedAt[sandboxId]
+        save(sandboxId, nextAttempt, null, AdmissionState.RELEASED, arrivals[sandboxId] ?: 0, null, releaseTime)
+        refusedAttempts.remove(sandboxId)
+        latestAttempts[sandboxId] = nextAttempt
         running.remove(sandboxId)
         waiting.remove(sandboxId)
-        if (wasHeld || latest == null) releasedAt[sandboxId] = Instant.now()
-        persist(sandboxId)
+        if (wasHeld || latest == null) releasedAt[sandboxId] = checkNotNull(releaseTime)
         startWaiters()
     }
 
@@ -188,26 +213,29 @@ class AdmissionLedger(
         }
     }
 
-    private fun persist(sandboxId: String) {
-        val state = when {
-            sandboxId in running -> AdmissionState.RUNNING
-            sandboxId in waiting -> AdmissionState.WAITING
-            else -> AdmissionState.RELEASED
-        }
-        persist(sandboxId, state, running[sandboxId] ?: waiting[sandboxId])
-    }
-
     private fun persist(sandboxId: String, state: AdmissionState, shape: AdmissionShape?) {
         val attempt = latestAttempts[sandboxId] ?: return
+        save(sandboxId, attempt, refusedAttempts[sandboxId], state, arrivals[sandboxId] ?: 0, shape, releasedAt[sandboxId])
+    }
+
+    private fun save(
+        sandboxId: String,
+        attempt: Int,
+        refusedAttempt: Int?,
+        state: AdmissionState,
+        order: Long,
+        shape: AdmissionShape?,
+        releasedAt: Instant?,
+    ) {
         store.save(
             StoredAdmission(
                 sandboxId = sandboxId,
                 attempt = attempt,
-                refusedAttempt = refusedAttempts[sandboxId],
+                refusedAttempt = refusedAttempt,
                 state = state,
-                order = arrivals[sandboxId] ?: 0,
+                order = order,
                 shape = shape,
-                releasedAt = releasedAt[sandboxId],
+                releasedAt = releasedAt,
             ),
         )
     }

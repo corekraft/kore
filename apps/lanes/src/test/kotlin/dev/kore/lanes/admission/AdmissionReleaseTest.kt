@@ -5,6 +5,7 @@ import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.springframework.dao.DataAccessResourceFailureException
 
 class AdmissionReleaseTest {
     private val store = RetainingAdmissionStore()
@@ -54,8 +55,33 @@ class AdmissionReleaseTest {
         assertThat(store.load().map { it.sandboxId }).contains("held")
     }
 
+    @Test
+    fun `leaves no waiting sandbox when the store fails an admit`() {
+        val live = ledger()
+        store.failNextSave = true
+
+        assertThatThrownBy { live.admit("s", 1, "lanes", 1000, 1024) }
+            .isInstanceOf(DataAccessResourceFailureException::class.java)
+
+        assertThat(live.get("s")).isNull()
+    }
+
+    @Test
+    fun `keeps a running sandbox against the node when the store fails a release`() {
+        val live = ledger()
+        assertThat(live.admit("held", 1, "lanes", 2000, 1024)).isEqualTo(Admission.Start)
+        store.failNextSave = true
+
+        assertThatThrownBy { live.release("held", 1) }
+            .isInstanceOf(DataAccessResourceFailureException::class.java)
+
+        assertThat(live.get("held")).isEqualTo(Admission.Start)
+        assertThat(live.admit("other", 1, "lanes", 1000, 1024)).isEqualTo(Admission.Wait(FullLimit.CPU))
+    }
+
     private class RetainingAdmissionStore : AdmissionStore {
         private val rows = LinkedHashMap<String, StoredAdmission>()
+        var failNextSave = false
 
         fun ageReleasedBy(by: Duration) {
             val cutoff = Instant.now().minus(by)
@@ -67,6 +93,10 @@ class AdmissionReleaseTest {
         override fun load(): List<StoredAdmission> = rows.values.toList()
 
         override fun save(admission: StoredAdmission) {
+            if (failNextSave) {
+                failNextSave = false
+                throw DataAccessResourceFailureException("The database is down.")
+            }
             rows[admission.sandboxId] = admission
         }
     }
