@@ -216,6 +216,29 @@ async function passTime(ms: number): Promise<void> {
   });
 }
 
+test('App reads the flags again 30 seconds after a failed first read, and shows the cockpit when the later read succeeds', async () => {
+  vi.useFakeTimers();
+  try {
+    let flagsReads = 0;
+    const { calls } = fakePlatform(() => {
+      flagsReads += 1;
+      return flagsReads === 1 ? reply(500, {}) : reply(200, { [COCKPIT_SCREEN_FLAG]: true });
+    });
+    render(<App />);
+    await passTime(0);
+    await passTime(0);
+    expect(asksFor(calls, FLAGS_PATH)).toBe(1);
+    expect(document.querySelector('section.cockpit')).toBeNull();
+    await passTime(29_999);
+    expect(asksFor(calls, FLAGS_PATH)).toBe(1);
+    await passTime(1);
+    expect(asksFor(calls, FLAGS_PATH)).toBe(2);
+    expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('App never asks the availability route while the availability flag is off', async () => {
   const { calls } = fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true, [AVAILABILITY_FLAG]: false }));
   render(<App />);
