@@ -120,11 +120,10 @@ describe("the release gate wait script pages of merged release pull requests", (
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toBe(passedLine);
     expect(result.stderr).toBe("");
-    expect(
-      result.calls.filter((call) => call.includes("/pulls?")).length,
-    ).toBe(2);
+    expect(result.calls.filter((call) => call.includes("/pulls?")).length).toBe(
+      2,
+    );
   });
-
 });
 
 describe("the release gate wait script page limit of merged release pull requests", () => {
@@ -164,7 +163,6 @@ describe("the release gate wait script page limit of merged release pull request
       result.calls.filter((call) => call.includes("/pulls?")),
     ).toHaveLength(10);
   });
-
 });
 
 describe("the release gate wait script page of 99 merged release pull requests", () => {
