@@ -534,7 +534,7 @@ jobs:
           )
           echo "Counted from images/keycloak/session-mapper/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
       - name: Run the Agent runtime tests
-        run: mise run test-agent-runtime-parallel
+        run: mise run test-agent-runtime
       - name: Count the Agent runtime tests from the Gradle results
         if: always()
         run: |
