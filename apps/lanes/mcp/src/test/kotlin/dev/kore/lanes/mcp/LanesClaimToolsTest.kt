@@ -16,7 +16,7 @@ class LanesClaimToolsTest {
     )
 
     @Test
-    fun `next_claim sends one POST next-claim with product and sandbox and a printable 1 to 64 character Idempotency-Key`() {
+    fun `next_claim sends one POST next-claim with product and sandbox and a derived printable 1 to 64 character Idempotency-Key by default`() {
         val api = FakeClaimLanesApi(setOf(knownToken))
 
         val answer = defaultServer(api).callTool("next_claim", nextClaimArguments, McpSession(knownToken))
@@ -31,6 +31,41 @@ class LanesClaimToolsTest {
         assertThat(key.length).isBetween(1, 64)
         assertThat(Regex("[\\x21-\\x7e]+").matches(key)).isTrue()
         assertThat(call.headers).containsEntry("Authorization", "Bearer $knownToken")
+    }
+
+    @Test
+    fun `next_claim sends a given idempotencyKey unchanged as the Idempotency-Key header`() {
+        val api = FakeClaimLanesApi(setOf(knownToken))
+        val arguments = nextClaimArguments + ("idempotencyKey" to "retry-7f3a-2")
+
+        val answer = defaultServer(api).callTool("next_claim", arguments, McpSession(knownToken))
+
+        assertThat(answer).isEqualTo(ApiAnswer(201, FakeClaimLanesApi.CLAIM_BODY))
+        val call = api.calls.single()
+        assertThat(call.request.body).isEqualTo("""{"product":"alpha","sandbox":"sbx-1"}""")
+        assertThat(call.request.headers).containsEntry("Idempotency-Key", "retry-7f3a-2")
+    }
+
+    @Test
+    fun `a refused next_claim followed by a call with a new idempotencyKey reaches the API with a different key`() {
+        val api = FakeClaimLanesApi(setOf(knownToken))
+        val server = defaultServer(api)
+        val arguments = mapOf("product" to "beta", "sandbox" to "sbx-1")
+
+        val refused = server.callTool("next_claim", arguments, McpSession(knownToken))
+        val retried = server.callTool(
+            "next_claim",
+            arguments + ("idempotencyKey" to "retry-after-refusal"),
+            McpSession(knownToken),
+        )
+
+        assertThat(refused).isEqualTo(ApiAnswer(409, FakeClaimLanesApi.NOT_YOUR_TURN_BODY))
+        assertThat(retried).isEqualTo(refused)
+        assertThat(api.calls).hasSize(2)
+        val firstKey = api.calls[0].request.headers.getValue("Idempotency-Key")
+        val secondKey = api.calls[1].request.headers.getValue("Idempotency-Key")
+        assertThat(secondKey).isEqualTo("retry-after-refusal")
+        assertThat(secondKey).isNotEqualTo(firstKey)
     }
 
     @Test
@@ -128,6 +163,31 @@ class LanesClaimToolsTest {
             }
                 .isInstanceOf(LanesMcpException::class.java)
                 .hasMessageContaining(case.field)
+            assertThat(api.calls).isEmpty()
+        }
+    }
+
+    @Test
+    fun `refuses next_claim with an idempotencyKey outside 1 to 64 printable characters and sends no API call`() {
+        val cases = listOf(
+            "",
+            "k".repeat(65),
+            "claim retry",
+            "claim\nretry",
+            "claim-é",
+        )
+
+        for (idempotencyKey in cases) {
+            val api = FakeClaimLanesApi(setOf(knownToken))
+            val server = defaultServer(api)
+            val arguments = nextClaimArguments + ("idempotencyKey" to idempotencyKey)
+
+            assertThatThrownBy {
+                server.callTool("next_claim", arguments, McpSession(knownToken))
+            }
+                .isInstanceOf(LanesMcpException::class.java)
+                .hasMessageContaining("idempotencyKey")
+                .hasMessageContaining("1 to 64")
             assertThat(api.calls).isEmpty()
         }
     }

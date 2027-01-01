@@ -3,19 +3,20 @@ package dev.kore.lanes.mcp
 class NextClaimTool : LanesMcpTool {
     override val name: String = "next_claim"
     override val description: String =
-        "Ask Lanes for the next claim of one product for one agent sandbox (POST /next-claim). Takes product and sandbox."
+        "Ask Lanes for the next claim of one product for one agent sandbox (POST /next-claim). Takes product, sandbox and an optional idempotencyKey."
     override val method: String = "POST"
     override val path: String = "/next-claim"
 
     override fun routeFor(arguments: Map<String, String>): ApiRoute {
         val product = productArgument(arguments, name)
         val sandbox = sandboxArgument(arguments, name)
+        val suppliedKey = idempotencyKeyArgument(arguments, name)
         return ApiRoute(
             method = method,
             path = path,
             headers = mapOf(
                 "Content-Type" to "application/json",
-                "Idempotency-Key" to idempotencyKey(name, product, sandbox),
+                "Idempotency-Key" to (suppliedKey ?: idempotencyKey(name, product, sandbox)),
             ),
             body = """{"product":${jsonString(product)},"sandbox":${jsonString(sandbox)}}""",
         )
@@ -42,6 +43,18 @@ class GiveBackClaimTool : LanesMcpTool {
 }
 
 private val CLAIM_KEY = Regex("c-[0-9]{1,10}")
+
+private fun idempotencyKeyArgument(arguments: Map<String, String>, toolName: String): String? {
+    val key = arguments["idempotencyKey"] ?: return null
+    if (key.length !in 1..64 || key.any { it !in '!'..'~' }) {
+        throw LanesMcpException(
+            "The value of `idempotencyKey` is not 1 to 64 printable characters. " +
+                "Call `$toolName` with `idempotencyKey` set to 1 to 64 printable ASCII characters with no spaces, such as `claim-retry-2`, " +
+                "or leave it out to use the key that the tool makes.",
+        )
+    }
+    return key
+}
 
 private fun sandboxArgument(arguments: Map<String, String>, toolName: String): String {
     val sandbox = arguments["sandbox"]
