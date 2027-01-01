@@ -43,7 +43,7 @@ This record uses [The harness cockpit check is stricter than the ingest check, a
 - The rate limit for `GITHUB_TOKEN` is 1,000 requests per hour per repository ([Rate limits for the REST API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#primary-rate-limit-for-github_token-in-github-actions)). The old REST read made 195 requests for one post. The batched GraphQL read makes 2 requests for one post, so the read stays within the limit.
 - The read limits bound the time and load of one post, so a slow GitHub cannot hold the publisher open.
 - The change adds no flag. The [feat(cockpit): the publisher takes the state of each plan ticket from GitHub, not from a box that a person ticks][issue-6086] asks for no flag.
-- The fallback to the tick box is an exception to [fail closed](../../../principles/platform/fail-closed.md). The publisher cannot prove that state. The page only shows progress and allows no action, and a stopped post would hide the state of all other steps. The warning on stderr names each ticket that used the tick box.
+- The fallback to the tick box is an exception to [fail closed](../../../principles/platform/fail-closed.md). The publisher cannot prove that state. The page only shows progress and allows no action, and a stopped post would hide the state of all other steps. A warning on stderr says how many tickets used the tick box, and why.
 
 ## Consequences
 
