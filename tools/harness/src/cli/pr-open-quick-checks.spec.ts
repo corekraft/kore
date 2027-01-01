@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { localFlagOn } from "./pr-open-review.js";
-import { quickChecksOf } from "./pr-open-quick-checks.js";
+import { quickChecksFlagOn, quickChecksOf } from "./pr-open-quick-checks.js";
 
 vi.mock("./pr-open-review.js", () => ({
   localFlagOn:
@@ -16,8 +16,13 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
 
 const VALID_BODY = "Summary.\n\nSafety pattern: no-behaviour-change\n";
 
-function contextOf() {
-  const run = vi.fn(async () => ({ code: 0, stdout: "", stderr: "" }));
+function contextOf(
+  run = vi.fn(async (_command: string, _args: string[]) => ({
+    code: 0,
+    stdout: "",
+    stderr: "",
+  })),
+) {
   const stderr = vi.fn<(text: string) => void>();
   const context = {
     options: {},
@@ -68,6 +73,35 @@ describe("pr open quick checks, behind the pr-open-quick-checks flag", () => {
     expect(run).not.toHaveBeenCalled();
     expect(stderr).toHaveBeenCalledWith(
       expect.stringContaining("pr-open-quick-checks was not read"),
+    );
+  });
+
+  it("names the command that called it in the warning when the flag cannot be read", async () => {
+    vi.mocked(localFlagOn).mockRejectedValue(
+      new FlagError("the local overlay is malformed"),
+    );
+    const { context, stderr } = contextOf();
+    await expect(quickChecksFlagOn(context, "pr quick-checks")).resolves.toBe(
+      false,
+    );
+    expect(stderr).toHaveBeenCalledWith(
+      "pr-open-quick-checks was not read, so pr quick-checks skips the quick checks: the local overlay is malformed. Fix the local overlay to use it.\n",
+    );
+  });
+
+  it("names harness pr open in a knowledge base repair when pr open runs the checks", async () => {
+    const run = vi.fn(async (command: string, args: string[]) => {
+      if (command === "git" && args[0] === "diff") {
+        return { code: 0, stdout: "docs/guide.md\n", stderr: "" };
+      }
+      if (command === "mise" && args[1] === "kb-check") {
+        return { code: 1, stdout: "kb-check: 1 finding", stderr: "" };
+      }
+      return { code: 0, stdout: "", stderr: "" };
+    });
+    const { context } = contextOf(run);
+    await expect(quickChecksOf(context, VALID_BODY)).rejects.toThrow(
+      "`mise run kb-check -- --strict` failed, with this output: kb-check: 1 finding. Fix the step that the output names, commit and push the fix, then rerun `harness pr open`.",
     );
   });
 
