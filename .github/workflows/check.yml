@@ -426,6 +426,171 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/jars-*
+            ~/.gradle/wrapper/dists
+          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/flagger/build.gradle.kts', 'apps/flagger/settings.gradle.kts', 'apps/grants/build.gradle.kts', 'apps/grants/settings.gradle.kts', 'images/keycloak/session-mapper/build.gradle.kts', 'images/keycloak/session-mapper/settings.gradle.kts', 'apps/lanes/build.gradle.kts', 'apps/lanes/settings.gradle.kts', 'apps/lanes/gradle/wrapper/gradle-wrapper.properties', 'apps/credential-provider/build.gradle.kts', 'apps/credential-provider/settings.gradle.kts', 'apps/agent-runtime/build.gradle.kts', 'apps/agent-runtime/settings.gradle.kts', '.mise.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+      - name: Run the Lanes tests
+        run: mise run test-lanes
+      - name: Count the Lanes tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(apps/lanes/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under apps/lanes/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from apps/lanes/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+      - name: Run the Grants tests (Testcontainers starts PostgreSQL on this runner's Docker)
+        run: mise run test-grants
+      - name: Count the Grants tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(apps/grants/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under apps/grants/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from apps/grants/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+
+  flag-service-agent:
+    needs: changes
+    if: needs.changes.outputs.flag_service == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - name: Refuse a dispatch on a branch that check does not run on
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: main
+          RELEASE_BRANCH: release-please--branches--main
+        run: |
+          if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF_NAME" != "$DEFAULT_BRANCH" ] && [ "$REF_NAME" != "$RELEASE_BRANCH" ]; then
+            echo "::error::check runs on a dispatch only on $DEFAULT_BRANCH and on $RELEASE_BRANCH, and this dispatch is on $REF_NAME. Dispatch check on one of those two branches, or open a pull request from $REF_NAME so its pull_request run posts the check." >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: gradle java@temurin-25.0.2+10.0.LTS python@3.13.5
+          cache: true
+      - name: Cache the Gradle dependencies of the flag service
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-*
+            ~/.gradle/wrapper/dists
+          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/flagger/build.gradle.kts', 'apps/flagger/settings.gradle.kts', 'apps/grants/build.gradle.kts', 'apps/grants/settings.gradle.kts', 'images/keycloak/session-mapper/build.gradle.kts', 'images/keycloak/session-mapper/settings.gradle.kts', 'apps/lanes/build.gradle.kts', 'apps/lanes/settings.gradle.kts', 'apps/credential-provider/build.gradle.kts', 'apps/credential-provider/settings.gradle.kts', 'apps/agent-runtime/build.gradle.kts', 'apps/agent-runtime/settings.gradle.kts', '.mise.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+      - name: Run the session mapper tests (plain Java and JUnit, no Docker)
+        run: mise run test-session-mapper
+      - name: Count the session mapper tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(images/keycloak/session-mapper/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under images/keycloak/session-mapper/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from images/keycloak/session-mapper/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+      - name: Run the Agent runtime tests
+        run: mise run test-agent-runtime
+      - name: Count the Agent runtime tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(apps/agent-runtime/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under apps/agent-runtime/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from apps/agent-runtime/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+
+  flag-service-flagger:
+    needs: changes
+    if: needs.changes.outputs.flag_service == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - name: Refuse a dispatch on a branch that check does not run on
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: main
+          RELEASE_BRANCH: release-please--branches--main
+        run: |
+          if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF_NAME" != "$DEFAULT_BRANCH" ] && [ "$REF_NAME" != "$RELEASE_BRANCH" ]; then
+            echo "::error::check runs on a dispatch only on $DEFAULT_BRANCH and on $RELEASE_BRANCH, and this dispatch is on $REF_NAME. Dispatch check on one of those two branches, or open a pull request from $REF_NAME so its pull_request run posts the check." >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: gradle java@temurin-25.0.2+10.0.LTS
+          cache: true
+      - name: Cache the Gradle dependencies of the flag service
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-*
+            ~/.gradle/wrapper/dists
           key: ${{ runner.os }}-gradle-${{ hashFiles('apps/flagger/build.gradle.kts', 'apps/flagger/settings.gradle.kts', 'apps/grants/build.gradle.kts', 'apps/grants/settings.gradle.kts', 'images/keycloak/session-mapper/build.gradle.kts', 'images/keycloak/session-mapper/settings.gradle.kts', 'apps/lanes/build.gradle.kts', 'apps/lanes/settings.gradle.kts', 'apps/credential-provider/build.gradle.kts', 'apps/credential-provider/settings.gradle.kts', 'apps/agent-runtime/build.gradle.kts', 'apps/agent-runtime/settings.gradle.kts', '.mise.toml') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
@@ -450,92 +615,8 @@ jobs:
               END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
           )
           echo "Counted from apps/flagger/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
-      - name: Run the session mapper tests (plain Java and JUnit, no Docker)
-        run: mise run test-session-mapper
-      - name: Count the session mapper tests from the Gradle results
-        if: always()
-        run: |
-          shopt -s nullglob
-          files=(images/keycloak/session-mapper/build/test-results/test/*.xml)
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "::error::No Gradle result file under images/keycloak/session-mapper/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
-            exit 1
-          fi
-          read -r tests failures errors skipped < <(
-            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
-              { for (i = 1; i <= NF; i++)
-                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
-                    split($i, kv, "\"")
-                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
-                  } }
-              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
-          )
-          echo "Counted from images/keycloak/session-mapper/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
-      - name: Run the Grants tests (Testcontainers starts PostgreSQL on this runner's Docker)
-        run: mise run test-grants
-      - name: Count the Grants tests from the Gradle results
-        if: always()
-        run: |
-          shopt -s nullglob
-          files=(apps/grants/build/test-results/test/*.xml)
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "::error::No Gradle result file under apps/grants/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
-            exit 1
-          fi
-          read -r tests failures errors skipped < <(
-            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
-              { for (i = 1; i <= NF; i++)
-                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
-                    split($i, kv, "\"")
-                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
-                  } }
-              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
-          )
-          echo "Counted from apps/grants/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
-      - name: Run the Lanes tests
-        run: mise run test-lanes
-      - name: Count the Lanes tests from the Gradle results
-        if: always()
-        run: |
-          shopt -s nullglob
-          files=(apps/lanes/build/test-results/test/*.xml)
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "::error::No Gradle result file under apps/lanes/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
-            exit 1
-          fi
-          read -r tests failures errors skipped < <(
-            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
-              { for (i = 1; i <= NF; i++)
-                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
-                    split($i, kv, "\"")
-                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
-                  } }
-              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
-          )
-          echo "Counted from apps/lanes/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
       - name: Run the credential provider tests
         run: mise run test-credential-provider
-      - name: Run the Agent runtime tests
-        run: mise run test-agent-runtime
-      - name: Count the Agent runtime tests from the Gradle results
-        if: always()
-        run: |
-          shopt -s nullglob
-          files=(apps/agent-runtime/build/test-results/test/*.xml)
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "::error::No Gradle result file under apps/agent-runtime/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
-            exit 1
-          fi
-          read -r tests failures errors skipped < <(
-            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
-              { for (i = 1; i <= NF; i++)
-                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
-                    split($i, kv, "\"")
-                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
-                  } }
-              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
-          )
-          echo "Counted from apps/agent-runtime/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
 
   barrel-rule:
     needs: changes
@@ -951,6 +1032,8 @@ jobs:
       - changes
       - release-images-build
       - flag-service
+      - flag-service-agent
+      - flag-service-flagger
       - barrel-rule
       - validate-catalogs
       - undercurrent
@@ -988,3 +1071,24 @@ jobs:
             exit 1
           fi
           echo "Every check job passed."
+      - name: Fail unless every changed flag service job ran and passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          FLAG_SERVICE: ${{ needs.changes.outputs.flag_service }}
+        run: |
+          if [ "$FLAG_SERVICE" != "true" ]; then
+            echo "flag_service is $FLAG_SERVICE, so the flag service jobs do not apply."
+            exit 0
+          fi
+          failed=false
+          for job in flag-service flag-service-agent flag-service-flagger; do
+            result="$(jq -r --arg job "$job" '.[$job].result // "missing"' <<<"$NEEDS")"
+            if [ "$result" != "success" ]; then
+              echo "$job: $result"
+              failed=true
+            fi
+          done
+          if [ "$failed" = true ]; then
+            exit 1
+          fi
+          echo "Every changed flag service job ran and passed."
