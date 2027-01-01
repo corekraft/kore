@@ -68,6 +68,7 @@ const JOB_NAMES: Record<string, string[]> = {
     "dispatch",
     "guard",
     "release",
+    "attach-scan-database",
     "mirror",
     "attach-lock",
     "attach-template-lock",
