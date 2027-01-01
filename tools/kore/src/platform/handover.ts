@@ -2,6 +2,7 @@ import {
   configDeliveryRelease,
   enabledComponents,
   helmInstalledComponents,
+  isLocalProvider,
   namespacedEntry,
   releaseOwner,
   startsAfterDelivery,
@@ -29,6 +30,7 @@ export async function reconcileConfigurations(
   options: ReconcileOptions = {},
 ): Promise<void> {
   const candidates = helmInstalledComponents(repository, false);
+  let leftToArgocd = false;
   for (const component of candidates) {
     if (
       (component.phase !== "configuration" &&
@@ -39,10 +41,29 @@ export async function reconcileConfigurations(
     }
     await prepareConfigurationRelease(repository, runner, component);
     if (await handedToArgocd(repository, runner, candidates, component)) {
+      process.stderr.write(`${leftToArgocdLine(component)}\n`);
+      leftToArgocd = true;
       continue;
     }
     await reconcileConfiguration(repository, runner, component, options);
   }
+  if (leftToArgocd) {
+    process.stderr.write(`${changeCommandLine(repository)}\n`);
+  }
+}
+
+function leftToArgocdLine(component: Component): string {
+  const source = component.source ?? component.chart ?? component.name;
+  return `platform up leaves ${component.name} to Argo CD; its source is ${source}.`;
+}
+
+function changeCommandLine(repository: Repository): string {
+  const { environment } = repository;
+  const fetchLock = isLocalProvider(environment)
+    ? "kore local fetch-lock --output <platform-charts.lock.json> --commit <merge-sha>"
+    : "gh release download <vX.Y.Z> --pattern platform-charts.lock.json";
+  const platformUp = `kore platform up --environment ${environment.name} --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>`;
+  return `To change one of them, merge the change of its source to main. Then run ${fetchLock} and ${platformUp}.`;
 }
 
 async function handedToArgocd(
