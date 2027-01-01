@@ -139,7 +139,7 @@ class LanesShadowReadersTest {
     }
 
     @Test
-    fun `keeps an error inside a limited action in its present form`() {
+    fun `passes a refusal raised inside a limited action to the caller unchanged`() {
         assertThatThrownBy {
             withinLimit("a test action", 1, onTimeout = {}) { throw ShadowRefusal("the same refusal") }
         }

@@ -102,7 +102,7 @@ The comparison command reads open bd claims and open claims of the claims API, a
 - `--bd <database>`: the path of the bd database to read. Optional.
 - `--explained <path>`: the file with one explained difference on each line, as `<leaf> <reason>`. Optional.
 
-Each `bd` process and each request to the claims API has 10 seconds, from its start to the last byte. If a `bd` process does not end in that time, the command ends it and each child process that it saw, and refuses with the `bd` command name and the way to rerun `lanes-shadow`. A child that `bd` starts in its last 50 milliseconds can stay. If the claims API does not finish its answer in that time, the command refuses with the URL and the way to rerun `lanes-shadow`.
+Each `bd` process and each request to the claims API has 10 seconds, from its start to the last byte. If a `bd` process does not end in that time, the command ends it and each child process that one of its checks found, and refuses with the `bd` command name and the way to rerun `lanes-shadow`. The command looks for child processes every 50 milliseconds while `bd` runs. A child process that no check finds can stay, for example when its parent ended before the next check. If the claims API does not finish its answer in that time, the command refuses with the URL and the way to rerun `lanes-shadow`.
 
 ## Layout
 
