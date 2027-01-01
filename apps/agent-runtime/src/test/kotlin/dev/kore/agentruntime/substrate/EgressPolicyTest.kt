@@ -91,12 +91,12 @@ class EgressPolicyTest {
     }
 
     @Test
-    fun `the one grant list holds the Service port, the pod port and the fixed address that the gateway uses`() {
+    fun `the one grant list holds the Service port and the pod port, and no fixed address, which each environment gives`() {
         val text = checkNotNull(javaClass.getResource("/sandbox-grants.yaml")).readText()
 
         assertTrue("port: 80" in text, text)
         assertTrue("podPort: 8080" in text, text)
-        assertTrue("address: 10.96.0.60" in text, text)
+        assertFalse("address:" in text, text)
     }
 
     @Test
@@ -157,14 +157,14 @@ class EgressPolicyTest {
     private val json = JsonMapper.builder().build()
 
     @Test
-    fun `the grant list holds only host, port, podPort, address and header for each grant, and no value`() {
+    fun `the grant list holds only host, port, podPort and header for each grant, and no value`() {
         val text = checkNotNull(javaClass.getResource("/sandbox-grants.yaml")).readText()
         val grants = (Yaml().load<Map<String, Any?>>(text)["grants"] as Map<*, *>).values
 
         for (entry in grants) {
             val keys = (entry as Map<*, *>).keys.map { it as String }.toSet()
 
-            assertEquals(setOf("host", "port", "podPort", "address", "header"), keys, text)
+            assertEquals(setOf("host", "port", "podPort", "header"), keys, text)
         }
     }
 

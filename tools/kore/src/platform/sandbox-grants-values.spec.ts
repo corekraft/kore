@@ -12,9 +12,16 @@ const grant = {
   header: "Authorization",
 };
 const prod = { name: "prod" } as Repository["environment"];
-const local = { name: "local" } as Repository["environment"];
+const local = {
+  name: "local",
+  k3d: { serviceCidr: "10.96.0.0/12" },
+} as Repository["environment"];
+const managed = {
+  name: "nonprod",
+  cluster: { serviceCidr: "10.43.0.0/16" },
+} as Repository["environment"];
 
-test("passes the host, Service port, pod port and fixed address of each grant to the egress gateway, never the header", () => {
+test("passes the host, Service port, pod port and fixed address of each grant, and the service CIDR of the environment, to the egress gateway, never the header", () => {
   expect(
     sandboxGrantsHelmArgs(
       {
@@ -26,6 +33,29 @@ test("passes the host, Service port, pod port and fixed address of each grant to
   ).toEqual([
     "--set-json",
     'egress.grants=[{"host":"recording-api.kore-credential-provider.svc","port":80,"podPort":8080,"address":"10.96.0.60"}]',
+    "--set",
+    "egress.serviceCidr=10.96.0.0/12",
+  ]);
+});
+
+test("passes the service CIDR of a managed environment, from its cluster settings", () => {
+  expect(
+    sandboxGrantsHelmArgs(
+      { environment: managed, sandboxGrants: [grant] },
+      substrate,
+    ),
+  ).toEqual([
+    "--set-json",
+    'egress.grants=[{"host":"recording-api.kore-credential-provider.svc","port":80,"podPort":8080,"address":"10.96.0.60"}]',
+    "--set",
+    "egress.serviceCidr=10.43.0.0/16",
+  ]);
+});
+
+test("passes no service CIDR while no grant is loaded, so the chart reads none", () => {
+  expect(sandboxGrantsHelmArgs({ environment: local }, substrate)).toEqual([
+    "--set-json",
+    "egress.grants=[]",
   ]);
 });
 
