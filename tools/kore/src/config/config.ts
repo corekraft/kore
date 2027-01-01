@@ -152,7 +152,7 @@ export async function loadRepository(
     ),
     sopsRecipients: await loadSopsRecipients(root, environmentName),
     sandboxEgressHosts: await loadSandboxEgressHosts(root, environment),
-    sandboxGrants: await loadSandboxGrants(root, environment),
+    sandboxGrants: await loadSandboxGrants(root, environment, flags),
     suborgs: await loadSuborgNames(
       root,
       environment,

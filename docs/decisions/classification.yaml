@@ -1872,4 +1872,9 @@
       "home": "platform-releases",
       "why": "The release gate waits for the push runs of a merged release pull request that still carries autorelease: pending, not for an open one, and it reads up to 10 pages of 100 closed release pull requests, refusing only past 10 full pages.",
     },
+  "0509":
+    {
+      "home": "agent-runtime",
+      "why": "Moves the fixed grant address from the grant list into each environment file, inside its service CIDR.",
+    },
 }
