@@ -4,6 +4,18 @@ grants:
   worker-identity:
     enabled: false
 
+management:
+  endpoint:
+    health:
+      validate-group-membership: false
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
+
 spring:
   datasource:
     type: com.zaxxer.hikari.HikariDataSource
