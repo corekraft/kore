@@ -156,13 +156,14 @@ class LanesPagesWeightsOffTest {
     }
 
     @Test
-    fun `shows Weights are off, reads no weight and calls no GitHub while lanes-weights is off`() {
+    fun `keeps the page without a weight section, reads no weight and calls no GitHub while lanes-weights is off`() {
         val response = mvc.perform(get("/lanes/alpha").session(signedInSession())).andReturn().response
 
         assertThat(response.status).isEqualTo(200)
-        assertThat(response.contentAsString).contains(
-            "<section class=\"weight\"><p class=\"off\">Weights are off</p></section>",
-        )
+        assertThat(response.contentAsString)
+            .doesNotContain("class=\"weight\"")
+            .doesNotContain("Weights are off")
+            .contains("<section class=\"requests\">")
         assertThat(store.reads).isZero()
         assertThat(github.calls).isZero()
     }

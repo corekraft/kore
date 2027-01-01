@@ -29,11 +29,10 @@ class WeightDrawingTest {
     }
 
     @Test
-    fun `shows Weights are off when the weights call is off`() {
+    fun `renders nothing when the weights call is off, so the page has no weight section`() {
         given(weights.read()).willReturn(WeightsRead.Off)
 
-        assertThat(drawing.render("alpha"))
-            .isEqualTo("<section class=\"weight\"><p class=\"off\">Weights are off</p></section>")
+        assertThat(drawing.render("alpha")).isEmpty()
     }
 
     @Test

@@ -34,6 +34,18 @@ class ProductPageDrawingTest {
     }
 
     @Test
+    fun `draws the page byte-equal to the page before the weight part when the weights call is off`() {
+        val offWeights = mock(ProductWeights::class.java)
+        given(offWeights.read()).willReturn(WeightsRead.Off)
+        val offDrawing = ProductPageDrawing(requests, timeline, lines, WeightDrawing(offWeights))
+        given(requests.list("alpha", null)).willReturn(emptyList())
+
+        assertThat(offDrawing.render("alpha")).isEqualTo(
+            "<div class=\"line\">LINE</div><section class=\"requests\"></section>",
+        )
+    }
+
+    @Test
     fun `shows each request of the product with its title as a link to its source, and its key`() {
         given(requests.list("alpha", null)).willReturn(
             listOf(

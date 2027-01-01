@@ -24,7 +24,7 @@ class WeightDrawing(
                 }
             }
 
-            is WeightsRead.Off -> "<section class=\"weight\"><p class=\"off\">Weights are off</p></section>"
+            is WeightsRead.Off -> ""
         }
 
     private fun wholePercent(share: Double): String = "${Math.round(share * 100)} %"
