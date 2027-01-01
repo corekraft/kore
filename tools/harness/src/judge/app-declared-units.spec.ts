@@ -78,6 +78,33 @@ describe("placeUnits reaches a class that a gated class names, and gives the lin
   });
 });
 
+describe("placeUnits gives each private top-level value its own unit", () => {
+  const body = [
+    "package dev.kore.grants",
+    "",
+    'private const val BEARER = "Bearer "',
+    "private val MAX: Int = 24",
+    "",
+    GATE,
+    "class Gated {",
+    "    fun make(): String = BEARER + MAX",
+    "}",
+  ].join("\n");
+
+  it("places each private value the gated class names, with the gated class's line as its reference", () => {
+    const scan = scanOf(body);
+    const placed = placeUnits(FLAG, scan);
+    expect(placed.get(unitNamed(scan, "BEARER").key)?.reached).toEqual({
+      file: PATH,
+      line: 8,
+    });
+    expect(placed.get(unitNamed(scan, "MAX").key)?.reached).toEqual({
+      file: PATH,
+      line: 8,
+    });
+  });
+});
+
 describe("placeUnits gives a top-level value and a top-level arrow function their own units", () => {
   const body = [
     "package dev.kore.grants",
