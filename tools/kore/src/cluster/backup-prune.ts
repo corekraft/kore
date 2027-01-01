@@ -104,17 +104,10 @@ async function removeSelected(
 function refusalPlan(
   error: unknown,
 ): { selected: string[]; failure: Error } | undefined {
-  if (!(error instanceof Error)) {
+  if (!(error instanceof retention.RetentionRefusedError)) {
     return undefined;
   }
-  const selected = (error as { selected?: unknown }).selected;
-  if (
-    !Array.isArray(selected) ||
-    !selected.every((key) => typeof key === "string")
-  ) {
-    return undefined;
-  }
-  return { selected, failure: error };
+  return { selected: error.selected, failure: error };
 }
 
 async function planSelection(
@@ -211,6 +204,12 @@ async function applyPlan(
     await removeSelected(repository, options, secret, selected);
   }
   if (plan.failure !== undefined) {
+    if (plan.failure instanceof retention.RetentionRefusedError) {
+      throw new retention.RetentionRefusedError(
+        `${plan.failure.message}; the prune deleted ${selected.length} key(s) of the other groups`,
+        plan.failure.selected,
+      );
+    }
     throw plan.failure;
   }
   const status = selected.length === 0 ? "nothing-to-prune" : "pruned";

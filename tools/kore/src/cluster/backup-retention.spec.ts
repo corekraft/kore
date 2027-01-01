@@ -1,9 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  prunableBackups,
-  retentionPlan,
-  retentionReason,
-} from "./backup-retention.js";
+import { retentionPlan } from "./backup-retention.js";
 import { signSet, testCheck } from "./backup-retention.fixtures.js";
 import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 
@@ -70,14 +66,14 @@ test("it selects by timestamp, never by the order the listing returns them", asy
   ]);
 });
 
-test("a stage ledger copy is never selected, however many the prefix holds", () => {
+test("a stage ledger copy is never selected, however many the prefix holds", async () => {
   const ledgers = Array.from(
     { length: 20 },
     (_, index) =>
       `vps/stage-ledger/2026-11-${String(index + 1).padStart(2, "0")}T02-00-00Z.jsonl.age`,
   );
   const manifests = ledgers.map((key) => `${key}.manifest.json`);
-  expect(prunableBackups([...ledgers, ...manifests], PROD_COPIES)).toEqual([]);
+  expect(await selection([...ledgers, ...manifests], PROD_COPIES)).toEqual([]);
 });
 
 test("retention counts each database on its own, so one database never prunes another", async () => {
@@ -218,21 +214,21 @@ function completeSnapshots(objects: readonly string[]): string[] {
   return objects.flatMap((object) => snapshotSet(object));
 }
 
-test("the prune keeps the 14 newest snapshots and removes the older ones", () => {
+test("the prune keeps the 14 newest snapshots and removes the older ones", async () => {
   const snapshots = Array.from({ length: 16 }, (_, index) =>
     snapshotOn(index + 1),
   );
-  expect(prunableBackups(completeSnapshots(snapshots), PROD_COPIES)).toEqual([
+  expect(await selection(completeSnapshots(snapshots), PROD_COPIES)).toEqual([
     snapshotOn(1),
     snapshotOn(2),
   ]);
 });
 
-test("the nonprod count of 3 keeps the newest 3 OpenBao snapshots and selects the 13 older ones", () => {
+test("the nonprod count of 3 keeps the newest 3 OpenBao snapshots and selects the 13 older ones", async () => {
   const snapshots = Array.from({ length: 16 }, (_, index) =>
     snapshotOn(index + 1),
   );
-  expect(prunableBackups(completeSnapshots(snapshots), NONPROD_COPIES)).toEqual(
+  expect(await selection(completeSnapshots(snapshots), NONPROD_COPIES)).toEqual(
     Array.from({ length: 13 }, (_, index) => snapshotOn(index + 1)),
   );
 });
@@ -249,36 +245,36 @@ test("the retention keeps the newest 14 OpenBao snapshots, and counts them apart
   ).toEqual([backupOn(1), backupOn(2), snapshotOn(1), snapshotOn(2)]);
 });
 
-test("a snapshot with no manifest does not count toward the kept copies, and its reason names the manifest", () => {
+test("a snapshot with no manifest does not count toward the kept copies, and its reason names the manifest", async () => {
   const withManifest = completeSnapshots([
     snapshotOn(1),
     snapshotOn(2),
     snapshotOn(3),
   ]);
   const bareObject = [snapshotOn(4)];
-  expect(prunableBackups([...withManifest, ...bareObject], 2)).toEqual([
+  expect(await selection([...withManifest, ...bareObject], 2)).toEqual([
     snapshotOn(1),
   ]);
-  expect(retentionReason(bareObject, 2)).toBe(
+  expect(await reasonOf(bareObject, 2)).toBe(
     `no full set of snapshot and manifest exists under ${SNAPSHOT_PREFIX}: nothing in that group was selected; a snapshot counts only as a full set, so check that the snapshot job uploads its manifest beside the snapshot, then rerun kore backup prune`,
   );
 });
 
-test("a snapshot group with one full set and ten incomplete snapshots older than it selects nothing when keep is 7", () => {
+test("a snapshot group with one full set and ten incomplete snapshots older than it selects nothing when keep is 7", async () => {
   const incomplete = Array.from({ length: 10 }, (_, index) =>
     snapshotOn(index + 1),
   );
   expect(
-    prunableBackups([...completeSnapshots([snapshotOn(11)]), ...incomplete], 7),
+    await selection([...completeSnapshots([snapshotOn(11)]), ...incomplete], 7),
   ).toEqual([]);
 });
 
-test("a snapshot group with seven full sets selects the three incomplete snapshots older than the oldest kept one", () => {
+test("a snapshot group with seven full sets selects the three incomplete snapshots older than the oldest kept one", async () => {
   const full = Array.from({ length: 7 }, (_, index) => snapshotOn(index + 11));
   const incomplete = Array.from({ length: 3 }, (_, index) =>
     snapshotOn(index + 1),
   );
   expect(
-    prunableBackups([...completeSnapshots(full), ...incomplete], 7),
+    await selection([...completeSnapshots(full), ...incomplete], 7),
   ).toEqual(incomplete);
 });

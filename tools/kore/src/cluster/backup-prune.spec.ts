@@ -7,11 +7,7 @@ import {
   errorText,
 } from "./backup-controller-credentials.js";
 import { pruneBackups, type PruneOptions } from "./backup-prune.js";
-import {
-  prunableBackups,
-  retentionPlan,
-  retentionReason,
-} from "./backup-retention.js";
+import { retentionPlan } from "./backup-retention.js";
 import type { ObjectAdmin, ObjectReader } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
 import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
@@ -22,9 +18,16 @@ vi.mock("./backup-controller-credentials.js", () => ({
   errorText: vi.fn(),
 }));
 vi.mock("./backup-retention.js", () => ({
-  prunableBackups: vi.fn(),
-  retentionReason: vi.fn(),
   retentionPlan: vi.fn(),
+  RetentionRefusedError: class RetentionRefusedError extends Error {
+    constructor(
+      message: string,
+      readonly selected: string[],
+    ) {
+      super(message);
+      this.name = "RetentionRefusedError";
+    }
+  },
 }));
 
 const READ: S3Credentials = { accessKeyId: "AK-READ", secretAccessKey: "SK-R" };
@@ -122,16 +125,9 @@ function world(
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
-  vi.mocked(prunableBackups).mockReturnValue([OLDER]);
-  vi.mocked(retentionReason).mockReturnValue(undefined);
-  vi.mocked(retentionPlan).mockImplementation(async (keys, keep) => {
-    const selected = vi.mocked(prunableBackups)(keys, keep);
-    const reason = vi.mocked(retentionReason)(keys, keep);
-    return {
-      selected,
-      unverified: [],
-      ...(reason === undefined ? {} : { reason }),
-    };
+  vi.mocked(retentionPlan).mockResolvedValue({
+    selected: [OLDER],
+    unverified: [],
   });
   vi.mocked(errorText).mockImplementation((error) =>
     error instanceof Error ? error.message : String(error),
@@ -208,7 +204,11 @@ test("the listing uses the controller's read credential and the deletes its dele
 test("only the backups retention selects are removed, each manifest before its object, and only after consent", async () => {
   const { deps, log, confirm } = world();
   const report = await pruneBackups(repository(), deps);
-  expect(prunableBackups).toHaveBeenCalledWith(LISTING, 14);
+  expect(retentionPlan).toHaveBeenCalledWith(
+    LISTING,
+    14,
+    expect.objectContaining({ environment: "vps" }),
+  );
   expect(confirm).toHaveBeenCalledWith(
     "Delete 1 backup object(s) from backups at https://s3.example.com, keeping the newest 14 per database? Type y to delete: ",
   );
@@ -253,7 +253,11 @@ test("prune keeps the copies its overlay names, so a nonprod run keeps 3 and its
   } as unknown as Repository;
   const { deps, confirm } = world();
   await pruneBackups(nonprod, deps);
-  expect(prunableBackups).toHaveBeenCalledWith(LISTING, 3);
+  expect(retentionPlan).toHaveBeenCalledWith(
+    LISTING,
+    3,
+    expect.objectContaining({ environment: "nonprod" }),
+  );
   expect(confirm).toHaveBeenCalledWith(
     "Delete 1 backup object(s) from backups at https://s3.example.com, keeping the newest 3 per database? Type y to delete: ",
   );

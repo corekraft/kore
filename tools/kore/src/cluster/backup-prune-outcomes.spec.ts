@@ -7,11 +7,7 @@ import {
   errorText,
 } from "./backup-controller-credentials.js";
 import { pruneBackups, type PruneOptions } from "./backup-prune.js";
-import {
-  prunableBackups,
-  retentionPlan,
-  retentionReason,
-} from "./backup-retention.js";
+import { retentionPlan } from "./backup-retention.js";
 import type { ObjectAdmin, ObjectReader } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
 
@@ -21,9 +17,16 @@ vi.mock("./backup-controller-credentials.js", () => ({
   errorText: vi.fn(),
 }));
 vi.mock("./backup-retention.js", () => ({
-  prunableBackups: vi.fn(),
-  retentionReason: vi.fn(),
   retentionPlan: vi.fn(),
+  RetentionRefusedError: class RetentionRefusedError extends Error {
+    constructor(
+      message: string,
+      readonly selected: string[],
+    ) {
+      super(message);
+      this.name = "RetentionRefusedError";
+    }
+  },
 }));
 
 const READ: S3Credentials = { accessKeyId: "AK-READ", secretAccessKey: "SK-R" };
@@ -119,16 +122,9 @@ function world(
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
-  vi.mocked(prunableBackups).mockReturnValue([OLDER]);
-  vi.mocked(retentionReason).mockReturnValue(undefined);
-  vi.mocked(retentionPlan).mockImplementation(async (keys, keep) => {
-    const selected = vi.mocked(prunableBackups)(keys, keep);
-    const reason = vi.mocked(retentionReason)(keys, keep);
-    return {
-      selected,
-      unverified: [],
-      ...(reason === undefined ? {} : { reason }),
-    };
+  vi.mocked(retentionPlan).mockResolvedValue({
+    selected: [OLDER],
+    unverified: [],
   });
   vi.mocked(errorText).mockImplementation((error) =>
     error instanceof Error ? error.message : String(error),
@@ -136,7 +132,7 @@ beforeEach(() => {
 });
 
 test("when retention selects nothing, no consent is asked and nothing is removed", async () => {
-  vi.mocked(prunableBackups).mockReturnValue([]);
+  vi.mocked(retentionPlan).mockResolvedValue({ selected: [], unverified: [] });
   const { deps, confirm, admin } = world();
   expect(await pruneBackups(repository(), deps)).toEqual({
     status: "nothing-to-prune",
@@ -150,8 +146,11 @@ test("when retention selects nothing, no consent is asked and nothing is removed
 test("when no full set exists, prune removes nothing and reports the reason", async () => {
   const reason =
     "no full set of dump, manifest and signature exists under vps/golden-path/pg-main/app: nothing in that group was selected";
-  vi.mocked(prunableBackups).mockReturnValue([]);
-  vi.mocked(retentionReason).mockReturnValue(reason);
+  vi.mocked(retentionPlan).mockResolvedValue({
+    selected: [],
+    unverified: [],
+    reason,
+  });
   const { deps, confirm, admin } = world();
   expect(await pruneBackups(repository(), deps)).toEqual({
     status: "nothing-to-prune",
@@ -159,8 +158,11 @@ test("when no full set exists, prune removes nothing and reports the reason", as
     deleted: [],
     reason,
   });
-  expect(prunableBackups).toHaveBeenCalledWith(LISTING, 14);
-  expect(retentionReason).toHaveBeenCalledWith(LISTING, 14);
+  expect(retentionPlan).toHaveBeenCalledWith(
+    LISTING,
+    14,
+    expect.objectContaining({ environment: "vps" }),
+  );
   expect(confirm).not.toHaveBeenCalled();
   expect(admin).toHaveBeenCalledTimes(1);
 });
@@ -168,7 +170,11 @@ test("when no full set exists, prune removes nothing and reports the reason", as
 test("a group with no full set while another group is pruned keeps its reason in the report", async () => {
   const reason =
     "no full set of dump, manifest and signature exists under vps/other/db: nothing in that group was selected";
-  vi.mocked(retentionReason).mockReturnValue(reason);
+  vi.mocked(retentionPlan).mockResolvedValue({
+    selected: [OLDER],
+    unverified: [],
+    reason,
+  });
   const { deps } = world();
   expect(await pruneBackups(repository(), deps)).toEqual({
     status: "pruned",
@@ -205,7 +211,10 @@ test("a listing that fails stops the run before consent, names the fix and the r
 });
 
 test("a removal that fails part way stops the run, names how far it got, and says a rerun finishes it", async () => {
-  vi.mocked(prunableBackups).mockReturnValue([OLDER, OLD]);
+  vi.mocked(retentionPlan).mockResolvedValue({
+    selected: [OLDER, OLD],
+    unverified: [],
+  });
   const { deps } = world({ failOn: OLD });
   await expect(pruneBackups(repository(), deps)).rejects.toThrow(
     new Error(
