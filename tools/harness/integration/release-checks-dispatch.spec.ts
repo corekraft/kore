@@ -46,6 +46,8 @@ const JOB_NAMES: Record<string, string[]> = {
     "release-images-build",
     "undercurrent",
     "flag-service",
+    "flag-service-agent",
+    "flag-service-flagger",
     "barrel-rule",
     "validate-catalogs",
     "static-checks",
