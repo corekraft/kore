@@ -216,6 +216,20 @@ class RouterWorkRelayTest {
     }
 
     @Test
+    @ExtendWith(OutputCaptureExtension::class)
+    fun `a start answered with 409 whose code is not in the fixed list logs unknown and keeps no cause`(output: CapturedOutput) {
+        val refused = assertThrows(RelayRefused::class.java) {
+            relayAnswering(answer("409 Conflict", """{"code": "made-up\n$MARKER"}""")).start("7", "fix", ByteArray(0))
+        }
+
+        assertNull(refused.causeCode)
+        assertTrue("status 409" in output.toString(), output.toString())
+        assertTrue("unknown" in output.toString(), output.toString())
+        assertFalse(MARKER in output.toString(), output.toString())
+        assertFalse("made-up" in output.toString(), output.toString())
+    }
+
+    @Test
     fun `a start answered with 500 throws RelayErrored without keeping the answer`() {
         val errored = assertThrows(RelayErrored::class.java) {
             relayAnswering(answer("500 Internal Server Error", MARKER)).start("7", "fix", ByteArray(0))
