@@ -4,6 +4,7 @@ import { freshnessOf, type FieldKind, type Freshness } from './freshness';
 import { Age } from './Age';
 import { Stamp } from './Stamp';
 import { PlanView } from './PlanView';
+import { SERVICE_STATE_WORD, type ServiceState } from './service-state';
 
 const ENVIRONMENT_PREFIX = 'kore-';
 
@@ -258,10 +259,10 @@ function missingSentence(missing: string[]): string {
 }
 
 function missingParts(service: Service, hasPlan: boolean, readingCount: number): string[] {
-  const card = service.platform === true;
+  if (service.platform === true) return [];
   return [
-    ...(!hasPlan && !card ? ['plan'] : []),
-    ...(service.ideas.length === 0 && !card ? ['ideas'] : []),
+    ...(!hasPlan ? ['plan'] : []),
+    ...(service.ideas.length === 0 ? ['ideas'] : []),
     ...(service.features.length === 0 ? ['features'] : []),
     ...(readingCount === 0 ? ['uptime'] : []),
   ];
@@ -280,6 +281,7 @@ export function Card({
   activation = [],
   uptimeStrip = false,
   glanceStages = false,
+  serviceState,
 }: {
   readonly service: Service;
   readonly plan?: Plan;
@@ -293,6 +295,7 @@ export function Card({
   readonly activation?: ActivationStage[];
   readonly uptimeStrip?: boolean;
   readonly glanceStages?: boolean;
+  readonly serviceState?: ServiceState;
 }) {
   const readings = Object.entries(service.uptime).flatMap(([environment, reading]) =>
     reading === undefined ? [] : [{ environment, reading }],
@@ -303,14 +306,15 @@ export function Card({
   const missing = missingParts(service, plan !== undefined, readings.length);
   const hasReadouts = readings.length + service.features.length + service.ideas.length > 0;
   const stateWord = kind === 'stale' && !hasReadouts ? NOTHING_REPORTED : KIND_WORD[kind];
+  const cardStateWord = serviceState === undefined ? null : SERVICE_STATE_WORD[serviceState];
   return (
-    <article className="cockpit-card" data-service={service.name} data-kind={kind} data-grey={String(pageGrey)} data-availability={availabilityMark}>
+    <article className="cockpit-card" data-service={service.name} data-kind={kind} data-grey={String(pageGrey)} data-availability={availabilityMark} data-service-state={serviceState}>
       <header className="card-head">
         <h2>
           <span className="led" aria-hidden="true" />
           {service.name}
         </h2>
-        <span className="card-state">{availabilityWord ?? stateWord}</span>
+        <span className="card-state">{cardStateWord ?? availabilityWord ?? stateWord}</span>
         <p className="snapshot-stamp">
           <span className="source">{source}</span>
           <Age asOf={asOf} now={now} />

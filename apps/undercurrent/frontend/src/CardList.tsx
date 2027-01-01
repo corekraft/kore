@@ -1,9 +1,10 @@
-import { planOf, rankServices, serviceKind, type Snapshot, type SnapshotSource } from './verdict';
+import { planOf, rankServices, serviceKind, type Service as SnapshotService, type Snapshot, type SnapshotSource } from './verdict';
 import { Age } from './Age';
 import { isPageGrey } from './freshness';
 import { Card } from './Card';
 import { cardAnchor } from './card-anchor';
 import { withHeartbeat, type HeartbeatView } from './heartbeat';
+import { serviceStateOf, type ServiceState } from './service-state';
 import { APP_NAME, SummaryBar, availabilityWord, markOf, type AvailabilityShown } from './SummaryBar';
 import type { ActivationStage } from './api';
 import { MandateRows } from './MandateRows';
@@ -12,6 +13,17 @@ import { LaneSubjectRows } from './LaneSubjectRows';
 import { SandboxRows } from './SandboxRows';
 import { TopLine } from './TopLine';
 import { ProductCard } from './ProductCard';
+
+function cardServiceState(
+  service: SnapshotService,
+  serviceStates: boolean,
+  now: Date,
+  shown: AvailabilityShown | null,
+): ServiceState | undefined {
+  if (!serviceStates) return undefined;
+  const availability = service.name === APP_NAME ? shown : null;
+  return serviceStateOf(service, now, availability);
+}
 
 export function CardList({
   snapshot,
@@ -25,6 +37,7 @@ export function CardList({
   uptimeStrip = false,
   glanceStages = false,
   productCards = false,
+  serviceStates = false,
 }: {
   readonly snapshot: Snapshot;
   readonly source: SnapshotSource;
@@ -37,6 +50,7 @@ export function CardList({
   readonly uptimeStrip?: boolean;
   readonly glanceStages?: boolean;
   readonly productCards?: boolean;
+  readonly serviceStates?: boolean;
 }) {
   const shown = availability !== null && heartbeat !== null ? withHeartbeat(availability, heartbeat) : availability;
   const stale = isPageGrey(snapshot.observedAt, now);
@@ -52,7 +66,14 @@ export function CardList({
         </p>
       </header>
       {topLine === null ? null : <TopLine factory={snapshot.factory} now={now} failed={topLine.failed} />}
-      <SummaryBar snapshot={snapshot} now={now} availability={shown} pods={availability} heartbeat={heartbeat} />
+      <SummaryBar
+        snapshot={snapshot}
+        now={now}
+        availability={shown}
+        pods={availability}
+        heartbeat={heartbeat}
+        serviceStates={serviceStates}
+      />
       {snapshot.mandates === undefined ? null : <MandateRows mandates={snapshot.mandates} />}
       {lanes === null ? null : <LaneRows lanes={snapshot.lanes} leftOut={snapshot.lanesLeftOut} now={now} failed={lanes.failed} />}
       <LaneSubjectRows subjects={snapshot.laneSubjects} now={now} leftOut={snapshot.laneSubjectsLeftOut} />
@@ -75,6 +96,7 @@ export function CardList({
                   activation={service.name === APP_NAME ? (activation ?? undefined) : undefined}
                   uptimeStrip={uptimeStrip}
                   glanceStages={glanceStages}
+                  serviceState={cardServiceState(service, serviceStates, now, shown)}
                 />
               </div>
             ))}

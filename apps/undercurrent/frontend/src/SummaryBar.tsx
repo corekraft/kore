@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { AvailabilityPart, AvailabilityReading } from './api';
 import { cardAnchor } from './card-anchor';
+import { SERVICE_STATE_WORD, serviceStateOf, type ServiceState } from './service-state';
+import type { Service } from './verdict';
 import { ageOf } from './age';
 import type { HeartbeatView } from './heartbeat';
 import {
@@ -70,18 +72,39 @@ export function SummaryBar({
   availability,
   pods = availability,
   heartbeat = null,
+  serviceStates = false,
 }: {
   readonly snapshot: Snapshot;
   readonly now: Date;
   readonly availability: AvailabilityShown | null;
   readonly pods?: AvailabilityShown | null;
   readonly heartbeat?: HeartbeatView | null;
+  readonly serviceStates?: boolean;
 }) {
-  if (availability === null) return <VerdictSummary snapshot={snapshot} now={now} />;
-  return <AvailabilitySummary snapshot={snapshot} now={now} reading={availability} pods={pods ?? availability} heartbeat={heartbeat} />;
+  if (availability === null) {
+    return <VerdictSummary snapshot={snapshot} now={now} serviceStates={serviceStates} />;
+  }
+  return (
+    <AvailabilitySummary
+      snapshot={snapshot}
+      now={now}
+      reading={availability}
+      pods={pods ?? availability}
+      heartbeat={heartbeat}
+      serviceStates={serviceStates}
+    />
+  );
 }
 
-function VerdictSummary({ snapshot, now }: { readonly snapshot: Snapshot; readonly now: Date }) {
+function VerdictSummary({
+  snapshot,
+  now,
+  serviceStates,
+}: {
+  readonly snapshot: Snapshot;
+  readonly now: Date;
+  readonly serviceStates: boolean;
+}) {
   const reading = readVerdict(snapshot, now);
   const current = currentStepOf(snapshot, reading.verdict, now);
   return (
@@ -97,7 +120,13 @@ function VerdictSummary({ snapshot, now }: { readonly snapshot: Snapshot; readon
         )}
         <NotMeasuredLine count={reading.notMeasured} />
       </div>
-      <SummarySide snapshot={snapshot} now={now} lookFirst={reading.lookFirst} />
+      <SummarySide
+        snapshot={snapshot}
+        now={now}
+        lookFirst={reading.lookFirst}
+        serviceStates={serviceStates}
+        appReading={null}
+      />
     </section>
   );
 }
@@ -108,12 +137,14 @@ function AvailabilitySummary({
   reading,
   pods,
   heartbeat,
+  serviceStates,
 }: {
   readonly snapshot: Snapshot;
   readonly now: Date;
   readonly reading: AvailabilityShown;
   readonly pods: AvailabilityShown;
   readonly heartbeat: HeartbeatView | null;
+  readonly serviceStates: boolean;
 }) {
   const verdict = readVerdict(snapshot, now);
   const current = currentStepShown(snapshot, now);
@@ -135,7 +166,14 @@ function AvailabilitySummary({
         {notConnected === null ? null : <p className="summary-not-connected">{notConnected}</p>}
         <NotMeasuredLine count={verdict.notMeasured} />
       </div>
-      <SummarySide snapshot={snapshot} now={now} lookFirst={lookFirst} appState={markOf(reading)} />
+      <SummarySide
+        snapshot={snapshot}
+        now={now}
+        lookFirst={lookFirst}
+        appState={markOf(reading)}
+        serviceStates={serviceStates}
+        appReading={reading}
+      />
     </section>
   );
 }
@@ -257,16 +295,31 @@ function NotMeasuredLine({ count }: { readonly count: number }) {
   );
 }
 
+function shownServiceState(
+  service: Service,
+  serviceStates: boolean,
+  now: Date,
+  appReading: AvailabilityShown | null,
+): ServiceState | null {
+  if (!serviceStates) return null;
+  const availability = service.name === APP_NAME ? appReading : null;
+  return serviceStateOf(service, now, availability);
+}
+
 function SummarySide({
   snapshot,
   now,
   lookFirst,
   appState,
+  serviceStates,
+  appReading,
 }: {
   readonly snapshot: Snapshot;
   readonly now: Date;
   readonly lookFirst: LookFirstItem[];
   readonly appState?: string;
+  readonly serviceStates: boolean;
+  readonly appReading: AvailabilityShown | null;
 }) {
   return (
     <div className="summary-side">
@@ -284,17 +337,24 @@ function SummarySide({
       )}
       <p className="summary-services-label">Services</p>
       <ul className="summary-services" aria-label="Services">
-        {rankServices(snapshot, now).map((service, index) => (
-          <li key={index}>
-            <a
-              href={`#${cardAnchor(service.name)}`}
-              data-kind={serviceKind(service, snapshot, now)}
-              data-availability={service.name === APP_NAME ? appState : undefined}
-            >
-              {service.name}
-            </a>
-          </li>
-        ))}
+        {rankServices(snapshot, now).map((service, index) => {
+          const state = shownServiceState(service, serviceStates, now, appReading);
+          return (
+            <li key={index}>
+              <a
+                href={`#${cardAnchor(service.name)}`}
+                data-kind={serviceKind(service, snapshot, now)}
+                data-availability={service.name === APP_NAME ? appState : undefined}
+                data-state={state ?? undefined}
+              >
+                {service.name}
+                {state === null ? null : (
+                  <span className="service-state"> {SERVICE_STATE_WORD[state]}</span>
+                )}
+              </a>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -309,10 +369,12 @@ function isMissingPartItem(item: LookFirstItem): boolean {
 }
 
 function missingParts(snapshot: Snapshot): Part[] {
+  const services = snapshot.services.filter((service) => service.platform !== true);
+  if (services.length === 0) return [];
   const parts: Part[] = [];
-  if (snapshot.services.every((service) => service.ideas.length === 0)) parts.push('ideas');
-  if (snapshot.services.every((service) => service.features.length === 0)) parts.push('features');
-  if (snapshot.services.every((service) => Object.keys(service.uptime).length === 0)) parts.push('uptime');
+  if (services.every((service) => service.ideas.length === 0)) parts.push('ideas');
+  if (services.every((service) => service.features.length === 0)) parts.push('features');
+  if (services.every((service) => Object.keys(service.uptime).length === 0)) parts.push('uptime');
   return parts;
 }
 
