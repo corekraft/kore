@@ -1,0 +1,12 @@
+export const SHA = "1".repeat(40);
+export const OTHER = "2".repeat(40);
+export const PENDING = "3".repeat(40);
+export const OTHER_PENDING = "4".repeat(40);
+export const RELEASE_BRANCH = "release-please--branches--main";
+export const PENDING_LABEL = "autorelease: pending";
+export const RELEASE_PR = 9784;
+export const OTHER_RELEASE_PR = 9785;
+export const OWN_REPO = { full_name: "corekraft/kore" };
+export const FORK_REPO = { full_name: "someone/kore" };
+export const INT = 101;
+export const CHECK = 202;

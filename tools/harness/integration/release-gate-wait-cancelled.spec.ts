@@ -16,9 +16,7 @@ describe("cancelled run messages", () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toBe(
-      cancelledRun("check.yml", "check", "cancelled"),
-    );
+    expect(result.stderr).toBe(cancelledRun("check.yml", "check", "cancelled"));
   });
 
   it("fails at once when integration-harness reports cancelled", () => {
@@ -40,10 +38,8 @@ describe("cancelled run messages", () => {
   });
 
   it("names the cancelled run when a sibling job reports cancelled", () => {
-
     const result = wait(
       fixture({
-
         checkJobs: [
           job("fast", "completed", "cancelled"),
           job("scan", "completed", "cancelled"),
@@ -57,9 +53,7 @@ describe("cancelled run messages", () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toBe(
-      cancelledRun("check.yml", "check", "failure"),
-    );
+    expect(result.stderr).toBe(cancelledRun("check.yml", "check", "failure"));
   });
 });
 
@@ -67,10 +61,7 @@ describe("failure lines", () => {
   it("keeps the old line for a failed job", () => {
     const result = wait(
       fixture({
-        checkJobs: [
-          job("static-checks"),
-          job("check", "completed", "failure"),
-        ],
+        checkJobs: [job("static-checks"), job("check", "completed", "failure")],
       }),
     );
 
@@ -80,7 +71,6 @@ describe("failure lines", () => {
   });
 
   it("adds a line when a sibling job reports cancelled", () => {
-
     const result = wait(
       fixture({
         integrationJobs: [
@@ -88,10 +78,7 @@ describe("failure lines", () => {
           job("integration-harness"),
           job("integration", "completed", "cancelled"),
         ],
-        checkJobs: [
-          job("static-checks"),
-          job("check", "completed", "failure"),
-        ],
+        checkJobs: [job("static-checks"), job("check", "completed", "failure")],
       }),
     );
 
@@ -105,12 +92,13 @@ describe("failure lines", () => {
 });
 
 describe("skipped job message", () => {
-
   it("names the cause and the way out when a job reports skipped", () => {
-
     const result = wait(
       fixture({
-        checkJobs: [job("static-checks", "completed", "skipped"), job("check", "completed", "skipped")],
+        checkJobs: [
+          job("static-checks", "completed", "skipped"),
+          job("check", "completed", "skipped"),
+        ],
       }),
     );
 
@@ -151,16 +139,12 @@ describe("skipped job message", () => {
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toBe(
-      cancelledRun("check.yml", "check", "skipped"),
-    );
+    expect(result.stderr).toBe(cancelledRun("check.yml", "check", "skipped"));
   });
 });
 
 describe("polling", () => {
-
-  it("keeps both run ids and makes four calls on the first poll", () => {
-
+  it("keeps both run ids, reads the list in each poll and makes eleven calls over three polls", () => {
     const result = wait(
       fixture({
         integrationJobs: [
@@ -174,7 +158,10 @@ describe("polling", () => {
     );
 
     expect(result.status).toBe(1);
-    expect(result.calls).toHaveLength(8);
+    expect(result.calls).toHaveLength(11);
+    expect(
+      result.calls.filter((call) => call.includes("/pulls?state=closed")),
+    ).toHaveLength(3);
     expect(
       result.calls.filter((call) => call.includes("integration.yml/runs")),
     ).toHaveLength(1);
