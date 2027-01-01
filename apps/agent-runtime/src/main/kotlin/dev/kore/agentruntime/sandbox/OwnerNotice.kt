@@ -206,6 +206,14 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     @Synchronized
     fun endedOf(suborg: String): List<EndedSandbox> = history.ended.filter { it.suborg == suborg }
 
+    @Synchronized
+    fun transcriptEnded(id: String, suborg: String, endedAt: Instant, marked: Boolean) {
+        keep(history.copy(transcriptEnds = history.transcriptEnds + (id to TranscriptEnd(suborg, endedAt, marked))))
+    }
+
+    @Synchronized
+    fun transcriptEnd(id: String): TranscriptEnd? = history.transcriptEnds[id]
+
     private fun keep(changed: History) {
         history = changed
         store.save(changed)

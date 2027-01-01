@@ -26,6 +26,12 @@ data class EndedSandbox(
     val endedBecause: EndReason? = null,
 )
 
+data class TranscriptEnd(
+    val suborg: String,
+    val endedAt: Instant,
+    val marked: Boolean? = null,
+)
+
 enum class LastEnd(val kind: (signedOut: Boolean, unchecked: Boolean, cause: EndCause) -> NoticeKind) {
     NO_ARCHIVE({ _, _, _ -> NoticeKind.DeletedWithNoArchive }),
     EARLY_ARCHIVE({ _, _, _ -> NoticeKind.DeletedWithEarlyArchive }),
@@ -60,6 +66,7 @@ data class History(
     val signedOut: Set<String> = emptySet(),
     val sawSignIn: Set<String> = emptySet(),
     val openRevokes: Map<String, OpenRevoke> = emptyMap(),
+    val transcriptEnds: Map<String, TranscriptEnd> = emptyMap(),
 )
 
 interface HistoryStore {

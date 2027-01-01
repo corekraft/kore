@@ -1,0 +1,128 @@
+package dev.kore.agentruntime.transcript
+
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.TRANSCRIPT_VOLUME
+import dev.kore.agentruntime.sandbox.AdmissionRefused
+import dev.kore.agentruntime.sandbox.AlertPort
+import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.sandbox.FakeArchivePort
+import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxIds
+import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+
+class TranscriptVolumeTest {
+    @TempDir
+    lateinit var directory: Path
+
+    private val clock: Clock = Clock.fixed(Instant.parse("2026-12-30T08:00:00Z"), ZoneOffset.UTC)
+    private val cluster = FakeSandboxCluster()
+    private val alerts = mutableListOf<String>()
+    private var stores = 0
+    private val unmarked = SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)
+    private val settings = AgentRuntimeSettings(
+        sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
+        warmPool = 0,
+        quotas = mapOf("factory" to 4),
+        quotasDefault = 0,
+        expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
+        links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
+        kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/nonexistent/token"),
+        pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
+    )
+
+    private fun volume(flags: FlagSource, usable: Long): TranscriptVolume =
+        TranscriptVolume(flags, directory, "https://transcripts.example") {
+            stores++
+            TranscriptFileStore(directory, "https://transcripts.example", usableSpace = { usable })
+        }
+
+    private fun service(volume: TranscriptVolume, archive: ArchivePort): SandboxService =
+        SandboxService(
+            cluster,
+            settings,
+            clock,
+            object : SandboxIds {
+                override fun next(): String = "7"
+            },
+            archive = archive,
+            transcriptRoom = volume.room(AlertPort { alerts += it }),
+            transcriptVolume = volume,
+        )
+
+    @Test
+    fun `with the transcript volume flag off, a start makes no transcript store and no transcript file`() {
+        val volume = volume(FlagSource { _, _ -> false }, usable = 0L)
+
+        val view = service(volume, FakeArchivePort()).start(unmarked)
+
+        assertEquals("7", view.id)
+        assertEquals(0, stores)
+        assertTrue(Files.list(directory).use { it.toList() }.isEmpty())
+        assertNotNull(cluster.find("7"))
+    }
+
+    @Test
+    fun `with the transcript volume flag off, an unmarked start is refused as main does`() {
+        val volume = volume(FlagSource { _, _ -> false }, usable = 0L)
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) {
+            service(volume, NoArchiveAdapter).start(unmarked)
+        }
+
+        assertTrue(refused.message.orEmpty().startsWith("blocked: no archive adapter is set"), refused.message)
+        assertEquals(0, stores)
+        assertNull(cluster.find("7"))
+    }
+
+    @Test
+    fun `with the transcript volume flag on, a full transcript volume refuses the start and raises one alert`() {
+        val volume = volume(FlagSource { flag, _ -> flag == TRANSCRIPT_VOLUME }, usable = 0L)
+        val service = service(volume, FakeArchivePort())
+
+        val refused = assertThrows(AdmissionRefused::class.java) { service.start(unmarked) }
+
+        assertEquals(TRANSCRIPT_DISK_FULL, refused.code)
+        assertTrue(
+            refused.message.orEmpty().startsWith("blocked: the transcript volume has no room for the agent sandbox 7"),
+            refused.message,
+        )
+        assertTrue(refused.message.orEmpty().contains("Ask the owner of agent-runtime"), refused.message)
+        assertEquals(1, stores)
+        assertEquals(
+            listOf(
+                "The transcript volume has 0 bytes of room, and one transcript needs $TRANSCRIPT_LIMIT_BYTES " +
+                    "bytes. The start of the agent sandbox 7 is refused. Free room on the transcript volume.",
+            ),
+            alerts,
+        )
+        assertNull(cluster.find("7"))
+    }
+
+    @Test
+    fun `with the transcript volume flag on, an unmarked start uses the transcript store as its archive`() {
+        val volume = volume(FlagSource { flag, _ -> flag == TRANSCRIPT_VOLUME }, usable = TRANSCRIPT_LIMIT_BYTES.toLong())
+
+        val view = service(volume, NoArchiveAdapter).start(unmarked)
+
+        assertEquals("7", view.id)
+        assertEquals(1, stores)
+        assertNotNull(cluster.find("7"))
+        assertEquals(emptyList<String>(), alerts)
+    }
+}
