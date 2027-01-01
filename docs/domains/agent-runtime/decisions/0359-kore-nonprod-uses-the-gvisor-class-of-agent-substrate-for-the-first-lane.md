@@ -12,7 +12,7 @@ Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.m
 Refines:
 
 - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
-  - The kore-nonprod gateway adds no credential, unlike [the Substrate adoption record](https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md), because no token and no secret of the secrets store enters the sandbox.
+  - The kore-nonprod gateway adds no credential, unlike [the Substrate adoption record](https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md), because agent-runtime does the GitHub work outside the agent sandbox, so no part adds a credential to a request.
 - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
   - This record keeps GitHub off the four-host list of the sign-in exception, because agent-runtime does the GitHub work outside the sandbox.
 
