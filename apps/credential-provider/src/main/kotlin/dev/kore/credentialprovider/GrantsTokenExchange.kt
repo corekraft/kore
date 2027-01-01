@@ -73,8 +73,8 @@ internal class GrantsTokenExchange(
             synchronized(stateLock) {
                 if (invalidations != startedAt) {
                     throw GrantsFailure(
-                        "the access token of the token endpoint was rejected while it was being fetched, so this provider discards it",
-                        "Retry the fetch. The token fetched during a rejection is not used.",
+                        "Grants refused an earlier access token while this one was being fetched, so the provider discards this one",
+                        "Retry the fetch.",
                     )
                 }
                 cached = token

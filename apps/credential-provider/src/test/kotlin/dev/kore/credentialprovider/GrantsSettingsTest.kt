@@ -323,6 +323,27 @@ class GrantsSettingsTest {
     }
 
     @Test
+    fun `refuses an assertion file that cannot be resolved for a reason other than a missing file, and names the setting`() {
+        val root = dir.toRealPath()
+        val first = root.resolve("first-token")
+        val second = root.resolve("second-token")
+        Files.createSymbolicLink(first, second)
+        Files.createSymbolicLink(second, first)
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            GrantsSettings.from(
+                exchangeEnv + (GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE to first.toString()),
+            )
+        }
+
+        assertEquals(
+            "${GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE} cannot be resolved, so the provider cannot show that it is not the default ServiceAccount token. " +
+                "Mount a projected token with the audience of the realm token endpoint, and set ${GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE} to its path.",
+            failure.message,
+        )
+    }
+
+    @Test
     fun `reads the token CA file of the realm token endpoint apart from the CA file of Grants`() {
         val settings = GrantsSettings.from(
             exchangeEnv + mapOf(

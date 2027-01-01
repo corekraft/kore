@@ -881,6 +881,11 @@ class GrantsTokenExchangeTest {
             assertEquals(2, calls.get())
             assertFalse(failure.message!!.contains(rejected), failure.message)
             assertFalse(failure.fix!!.contains(rejected), failure.fix)
+            assertEquals(
+                "Grants refused an earlier access token while this one was being fetched, so the provider discards this one",
+                failure.message,
+            )
+            assertEquals("Retry the fetch.", failure.fix)
 
             assertEquals(fresh, exchange.accessToken(deadline))
             assertEquals(3, calls.get())
