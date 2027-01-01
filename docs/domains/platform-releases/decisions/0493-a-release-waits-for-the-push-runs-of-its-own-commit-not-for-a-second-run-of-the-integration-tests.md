@@ -32,4 +32,4 @@ A push to main runs `integration.yml`. `release.yaml` ran the integration tests 
 - A push to main always runs both integration jobs (`range=false`).
 - The commits before the last one of a merged batch have cancelled push runs. Their gate ends red, and the last commit decides.
 - The host accept rule holds a range with a commit that is older than this change, because that commit has no `release-gate`. A session then applies the range by hand.
-- A commit whose push runs were cancelled is already held today, because its check run is not successful. This change adds no new hold for it.
+- When a session cancelled the push runs of a commit, the accept rule already holds that commit today, because its check run is not successful. This change adds no new hold for it.
