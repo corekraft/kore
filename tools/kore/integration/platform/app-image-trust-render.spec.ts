@@ -198,18 +198,20 @@ const localOverlay = join(
   root,
   "infra/environments/local/values/image-policy.yaml",
 );
-const localAppSigner =
+const previousLocalAppSigner =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc";
+const localAppSigner =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@bb91b02986f1e1b532c8539f3e4c0ecd833b8a54";
 
 const localValues = async (): Promise<Record<string, unknown>> =>
   JSON.parse(await readFile(localOverlay, "utf8"));
 
-test("only the local overlay names an app signer, the one exact commit in appSigners", async () => {
+test("only the local overlay names app signers, the two exact commits in appSigners", async () => {
   assert.deepEqual((await localValues()).appSigners, {
     trust: {
       type: "keyless",
       issuer: "https://token.actions.githubusercontent.com",
-      subjects: [localAppSigner],
+      subjects: [previousLocalAppSigner, localAppSigner],
     },
   });
   assert.doesNotMatch(await readFile(localOverlay, "utf8"), /appSubjects/);
