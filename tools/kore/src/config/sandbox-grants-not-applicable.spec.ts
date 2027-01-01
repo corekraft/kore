@@ -31,7 +31,7 @@ test("refuses agent-runtime-grants on in an environment the flag manifest marks 
       flags,
     ),
   ).rejects.toThrow(
-    "flag agent-runtime-grants is on in the prod overlay but infra/catalog/flags.yaml marks it not applicable to prod (the egress gateway is part of Agent Substrate, which those environments do not run.); keep it off there (ADR 0148)",
+    "flag agent-runtime-grants is on in the prod overlay but infra/catalog/flags.yaml marks it not applicable to prod (the egress gateway is part of Agent Substrate, which those environments do not run.); keep it off there",
   );
   expect(fs.readFile).not.toHaveBeenCalled();
 });

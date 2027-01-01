@@ -126,6 +126,6 @@ test("refuses to load agent-runtime-grants on in prod, because the flag manifest
       },
     }),
   ).rejects.toThrow(
-    "flag agent-runtime-grants is on in the prod overlay but infra/catalog/flags.yaml marks it not applicable to prod (the egress gateway is part of Agent Substrate, which those environments do not run.); keep it off there (ADR 0148)",
+    "flag agent-runtime-grants is on in the prod overlay but infra/catalog/flags.yaml marks it not applicable to prod (the egress gateway is part of Agent Substrate, which those environments do not run.); keep it off there",
   );
 });

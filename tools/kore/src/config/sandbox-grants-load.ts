@@ -160,7 +160,7 @@ function refuseNotApplicable(
   const reason = notApplicableReason(flags, grantsFeature, applied);
   if (reason !== undefined) {
     throw new Error(
-      `flag ${grantsFeature} is on in the ${environment.name} overlay but ${flagManifestPath} marks it not applicable to ${applied} (${reason}); keep it off there (ADR 0148)`,
+      `flag ${grantsFeature} is on in the ${environment.name} overlay but ${flagManifestPath} marks it not applicable to ${applied} (${reason}); keep it off there`,
     );
   }
 }

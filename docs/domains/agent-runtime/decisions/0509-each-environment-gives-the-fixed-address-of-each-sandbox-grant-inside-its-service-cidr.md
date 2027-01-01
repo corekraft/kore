@@ -10,7 +10,7 @@ last-verified: 2027-01-01
 Refines:
 
 - [The egress gateway adds the grant Bearer header over plain HTTP to the grant host of one sandbox](0481-the-egress-gateway-adds-the-grant-bearer-header-over-plain-http-to-the-grant-host-of-one-sandbox.md)
-  - The reason: [The egress gateway adds the grant Bearer header over plain HTTP to the grant host of one sandbox](0481-the-egress-gateway-adds-the-grant-bearer-header-over-plain-http-to-the-grant-host-of-one-sandbox.md). Record 0481 put one fixed address in the grant list. One address cannot serve each environment, because each environment has its own service CIDR. The address must lie inside the service CIDR of its environment, so the gateway reaches a Service of that cluster. This record moves the address to `sandboxGrantAddresses` in each environment file and refuses an address outside the service CIDR.
+  - The reason: [The egress gateway adds the grant Bearer header over plain HTTP to the grant host of one sandbox](0481-the-egress-gateway-adds-the-grant-bearer-header-over-plain-http-to-the-grant-host-of-one-sandbox.md). It put one fixed address in the grant list. One address cannot serve each environment, because each environment has its own service CIDR. The address must lie inside the service CIDR of its environment, so the gateway reaches a Service of that cluster. This record moves the address to `sandboxGrantAddresses` in each environment file and refuses an address outside the service CIDR.
 
 ## Context
 
