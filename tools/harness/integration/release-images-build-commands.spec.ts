@@ -178,11 +178,10 @@ function miseGradle(): string {
 }
 
 function pinFailures(script: Call[], release: Call[]): string[] {
-  return release.flatMap((call, index) => {
+  return release.flatMap((call) => {
     const project = call.project;
     const scriptCall = script.find((item) => item.project === project);
-    const first = release.findIndex((c) => c.project === project) === index;
-    if (!first || project === undefined || scriptCall === undefined) {
+    if (project === undefined || scriptCall === undefined) {
       return [];
     }
     if (call.pins.length > 0) {
@@ -311,6 +310,30 @@ describe("the gate that compares the build script with the release job", () => {
     );
     expect(gateFailures(calls)).toEqual([
       "Only the release job runs: docker build apps/reference. Give the build script the same argument list, or add the call to the script.",
+    ]);
+  });
+
+  it("fails when a second release call for the same project runs other pins", () => {
+    const release = releaseCalls();
+    const sessionMapper = release.find(
+      (call) => call.project === "images/keycloak/session-mapper",
+    );
+    if (sessionMapper === undefined) {
+      throw new Error(
+        "The release job has no session mapper Gradle call. Keep that call or update the release image build spec.",
+      );
+    }
+    const changed = {
+      ...sessionMapper,
+      pins: ["java@temurin-25.0.2+10.0.LTS", "gradle@9.8.0"],
+    };
+    expect(
+      pinFailures(scriptCalls(recordedCalls(runBuild())), [
+        sessionMapper,
+        changed,
+      ]),
+    ).toEqual([
+      "Pins differ for images/keycloak/session-mapper: the release job runs java@temurin-25.0.2+10.0.LTS gradle@9.8.0, and the build script runs java@temurin-25.0.2+10.0.LTS gradle@9.9.1. Make the script use the release job's JDK and Gradle.",
     ]);
   });
 
