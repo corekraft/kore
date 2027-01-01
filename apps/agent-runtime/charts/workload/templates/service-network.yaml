@@ -7,22 +7,22 @@
 {{- fail "The feature agent-runtime-sandbox-reports is on, and undercurrent.namespace is empty. Set undercurrent.namespace to the namespace of the Undercurrent registration route in the values file of kore-agent-runtime, or keep the feature off." }}
 {{- end }}
 {{- if and $grants (not $grantsEgress.namespace) }}
-{{- fail "The feature agent-runtime-grants is on, and grants.grantsEgress.namespace is empty. Set grants.grantsEgress.namespace to the namespace of the pods of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- fail "The feature agent-runtime-grants is on, and grants.grantsEgress.namespace is empty. Set grants.grantsEgress.namespace to the namespace of the pods that answer the address of grants.baseUrl in the values file of kore-agent-runtime, or keep the feature off. When the address of grants.baseUrl goes through the gateway, those are the gateway pods." }}
 {{- end }}
 {{- if and $grants (not $grantsEgress.podLabel) }}
-{{- fail "The feature agent-runtime-grants is on, and grants.grantsEgress.podLabel is empty. Set grants.grantsEgress.podLabel to the label value app.kubernetes.io/name of the pods of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- fail "The feature agent-runtime-grants is on, and grants.grantsEgress.podLabel is empty. Set grants.grantsEgress.podLabel to the label value app.kubernetes.io/name of the pods that answer the address of grants.baseUrl in the values file of kore-agent-runtime, or keep the feature off. When the address of grants.baseUrl goes through the gateway, those are the gateway pods." }}
 {{- end }}
 {{- if and $grants (not $grantsEgress.podPort) }}
-{{- fail "The feature agent-runtime-grants is on, and grants.grantsEgress.podPort is empty. Set grants.grantsEgress.podPort to the port of the pods of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- fail "The feature agent-runtime-grants is on, and grants.grantsEgress.podPort is empty. Set grants.grantsEgress.podPort to the port of the pods that answer the address of grants.baseUrl in the values file of kore-agent-runtime, or keep the feature off. When the address of grants.baseUrl goes through the gateway, those are the gateway pods." }}
 {{- end }}
 {{- if and $grants (not $realmEgress.namespace) }}
-{{- fail "The feature agent-runtime-grants is on, and grants.realmEgress.namespace is empty. Set grants.realmEgress.namespace to the namespace of the pods of the realm of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- fail "The feature agent-runtime-grants is on, and grants.realmEgress.namespace is empty. Set grants.realmEgress.namespace to the namespace of the pods that answer the address of grants.realmTokenUrl in the values file of kore-agent-runtime, or keep the feature off. When the address of grants.realmTokenUrl goes through the gateway, those are the gateway pods." }}
 {{- end }}
 {{- if and $grants (not $realmEgress.podLabel) }}
-{{- fail "The feature agent-runtime-grants is on, and grants.realmEgress.podLabel is empty. Set grants.realmEgress.podLabel to the label value app.kubernetes.io/name of the pods of the realm of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- fail "The feature agent-runtime-grants is on, and grants.realmEgress.podLabel is empty. Set grants.realmEgress.podLabel to the label value app.kubernetes.io/name of the pods that answer the address of grants.realmTokenUrl in the values file of kore-agent-runtime, or keep the feature off. When the address of grants.realmTokenUrl goes through the gateway, those are the gateway pods." }}
 {{- end }}
 {{- if and $grants (not $realmEgress.podPort) }}
-{{- fail "The feature agent-runtime-grants is on, and grants.realmEgress.podPort is empty. Set grants.realmEgress.podPort to the port of the pods of the realm of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- fail "The feature agent-runtime-grants is on, and grants.realmEgress.podPort is empty. Set grants.realmEgress.podPort to the port of the pods that answer the address of grants.realmTokenUrl in the values file of kore-agent-runtime, or keep the feature off. When the address of grants.realmTokenUrl goes through the gateway, those are the gateway pods." }}
 {{- end -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

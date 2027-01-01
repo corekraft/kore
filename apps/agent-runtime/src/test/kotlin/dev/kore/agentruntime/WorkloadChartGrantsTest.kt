@@ -22,7 +22,7 @@ grants:
   realmCaKey: ca.crt
   realmTokenUrl: https://realm.example/token
   scope: openid
-  tokenAudience: grants
+  tokenAudience: https://keycloak.example/realms/platform
   grantsEgress:
     namespace: made-up-grants-ns
     podLabel: made-up-grants
@@ -92,6 +92,96 @@ class WorkloadChartGrantsTest {
     }
 
     @Test
+    fun `renders the realm issuer as the audience of the projected ServiceAccount token`(@TempDir folder: Path) {
+        val result = render(folder, GRANTS_VALUES)
+
+        assertEquals(0, result.exit, "helm failed: ${result.errors}")
+        assertEquals("https://keycloak.example/realms/platform", projectedAudience(result.output, "grants"))
+    }
+
+    @Test
+    fun `renders the Grants scope while it is set`(@TempDir folder: Path) {
+        val result = render(folder, GRANTS_VALUES)
+
+        assertEquals(0, result.exit, "helm failed: ${result.errors}")
+
+        val scope = deploymentEnv(result.output).single { it.at("name") == "AGENTRUNTIME_GRANTS_SCOPE" }
+
+        assertEquals("openid", scope.at("value"))
+    }
+
+    @Test
+    fun `renders no Grants scope variable while the scope is empty`(@TempDir folder: Path) {
+        val result = render(folder, withoutSetting("scope"))
+
+        assertEquals(0, result.exit, "helm failed: ${result.errors}")
+        assertTrue(
+            deploymentEnv(result.output).none { it.at("name") == "AGENTRUNTIME_GRANTS_SCOPE" },
+            "helm rendered AGENTRUNTIME_GRANTS_SCOPE with an empty grants.scope.",
+        )
+    }
+
+    @Test
+    fun `refuses a token audience that is not the realm issuer, and says why`(@TempDir folder: Path) {
+        val result = render(folder, GRANTS_VALUES.replace(
+            "tokenAudience: https://keycloak.example/realms/platform",
+            "tokenAudience: grants",
+        ))
+
+        assertNotEquals(0, result.exit, "helm accepted grants as grants.tokenAudience")
+
+        assertTrue(result.errors.contains("grants.tokenAudience is grants"), "helm failed without naming the token audience value.")
+        assertTrue(result.errors.contains("Keycloak checks the projected ServiceAccount token against the realm issuer"), "helm failed without saying why the audience must be the realm issuer.")
+        assertTrue(result.errors.contains("https://keycloak.example/realms/platform"), "helm failed without giving the realm issuer form.")
+    }
+
+    @Test
+    fun `refuses a base address that does not start with https, naming the value and why`(@TempDir folder: Path) {
+        val result = render(folder, GRANTS_VALUES.replace(
+            "baseUrl: https://grants.example",
+            "baseUrl: http://grants.example",
+        ))
+
+        assertNotEquals(0, result.exit, "helm accepted a grants.baseUrl that does not start with https://")
+
+        assertTrue(result.errors.contains("grants.baseUrl is http://grants.example"), "helm failed without naming the base address value.")
+        assertTrue(result.errors.contains("grants.baseUrl must be an https address"), "helm failed without saying why the base address must start with https://.")
+    }
+
+    @Test
+    fun `refuses a realm token address that does not start with https, naming the value and why`(@TempDir folder: Path) {
+        val result = render(folder, GRANTS_VALUES.replace(
+            "realmTokenUrl: https://realm.example/token",
+            "realmTokenUrl: http://realm.example/token",
+        ))
+
+        assertNotEquals(0, result.exit, "helm accepted a grants.realmTokenUrl that does not start with https://")
+
+        assertTrue(result.errors.contains("grants.realmTokenUrl is http://realm.example/token"), "helm failed without naming the realm token address value.")
+        assertTrue(result.errors.contains("grants.realmTokenUrl must be an https address"), "helm failed without saying why the realm token address must start with https://.")
+    }
+
+    @Test
+    fun `refuses the flag on without a Grants egress namespace, naming the address it answers`(@TempDir folder: Path) {
+        val result = render(folder, GRANTS_VALUES.replace("    namespace: made-up-grants-ns\n", ""))
+
+        assertNotEquals(0, result.exit, "helm accepted the flag on without grants.grantsEgress.namespace")
+
+        assertTrue(result.errors.contains("the pods that answer the address of grants.baseUrl"), "helm failed without naming the address that grants.grantsEgress answers.")
+        assertTrue(result.errors.contains("those are the gateway pods"), "helm failed without saying that through the gateway those are the gateway pods.")
+    }
+
+    @Test
+    fun `refuses the flag on without a realm egress namespace, naming the address it answers`(@TempDir folder: Path) {
+        val result = render(folder, GRANTS_VALUES.replace("    namespace: made-up-realm-ns\n", ""))
+
+        assertNotEquals(0, result.exit, "helm accepted the flag on without grants.realmEgress.namespace")
+
+        assertTrue(result.errors.contains("the pods that answer the address of grants.realmTokenUrl"), "helm failed without naming the address that grants.realmEgress answers.")
+        assertTrue(result.errors.contains("those are the gateway pods"), "helm failed without saying that through the gateway those are the gateway pods.")
+    }
+
+    @Test
     fun `refuses the flag on without a base address, naming the value`(@TempDir folder: Path) {
         val result = render(folder, withoutSetting("baseUrl"))
 
@@ -144,6 +234,16 @@ class WorkloadChartGrantsTest {
         val container = (deployment.at("spec", "template", "spec", "containers") as List<*>).single() as Map<*, *>
 
         return (container["env"] as List<*>).map { it as Map<*, *> }
+    }
+
+    private fun projectedAudience(render: String, volumeName: String): Any? {
+        val documents = Yaml().loadAll(render).mapNotNull { it as? Map<*, *> }
+        val deployment = documents.single { it["kind"] == "Deployment" }
+        val volumes = deployment.at("spec", "template", "spec", "volumes") as List<*>
+        val volume = volumes.map { it as Map<*, *> }.single { it["name"] == volumeName }
+        val sources = volume.at("projected", "sources") as List<*>
+        val source = sources.map { it as Map<*, *> }.single { it["serviceAccountToken"] != null }
+        return source.at("serviceAccountToken", "audience")
     }
 
     private fun manifests(text: String): List<Any?> = Yaml().loadAll(text).toList()
