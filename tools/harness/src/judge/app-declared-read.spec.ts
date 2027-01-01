@@ -20,17 +20,32 @@ const GRANTS_FLAGS = JSON.stringify({
   flags: [{ name: FLAG, default: false }],
 });
 
+const RESOURCES = "apps/grants/src/main/resources";
+const CONFIG_TEXT = "grants.worker-identity.enabled: false\n";
+
 const repoFiles: Record<string, string> = {
   "apps/grants/flags.yaml": GRANTS_FLAGS,
   [SOURCE]: "source text",
   [TEST]: "test text",
+  [`${RESOURCES}/application.yaml`]: CONFIG_TEXT,
+  [`${RESOURCES}/notes.txt`]: "grants.worker-identity.enabled: true",
   [OTHER_FLAGS]: JSON.stringify({
     flags: [{ name: "other.flag", default: false }],
   }),
 };
 
+const listing = (dir: string): string =>
+  Object.keys(repoFiles)
+    .filter(
+      (p) => p.startsWith(`${dir}/`) && !p.slice(dir.length + 1).includes("/"),
+    )
+    .join("\n");
+
 const api: Api = async (args) => {
   const target = args[args.length - 1] ?? "";
+  if (target === `repos/${REPO}/contents/${RESOURCES}?ref=${HEAD}`) {
+    return listing(RESOURCES);
+  }
   const path = target
     .replace(`repos/${REPO}/contents/`, "")
     .replace(`?ref=${HEAD}`, "");
@@ -63,6 +78,11 @@ describe("appDeclaredSourcesOf reads each changed app's flags file and source at
   it("reads the text of each changed non-test source and no test file", async () => {
     const read = await sourcesOf(api, changed);
     expect([...read.texts]).toEqual([[SOURCE, "source text"]]);
+  });
+
+  it("reads the head application config of an app that a changed source names, and no other resource", async () => {
+    const read = await sourcesOf(api, changed);
+    expect(read.config?.get("grants")).toBe(CONFIG_TEXT);
   });
 
   it("gives no sources when no changed file is an app source", async () => {
