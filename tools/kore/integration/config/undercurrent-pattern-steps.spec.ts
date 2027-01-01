@@ -7,44 +7,31 @@ import { afterEach, expect, test } from "vitest";
 import { parse } from "yaml";
 
 interface WorkflowStep { name?: string; run?: string; }
-
-interface Workflow {
-  jobs?: Record<string, { env?: Record<string, string>; steps?: WorkflowStep[] }>;
-}
-
+interface Workflow { jobs?: Record<string, { env?: Record<string, string>; steps?: WorkflowStep[] }>; }
 interface Fixture { root: string; repo: string; base: string; head: string; }
-
 interface StepResult { status: number | null; stdout: string; stderr: string; }
 
-const CHANGED_STEP =
-  "Find the published app folders that the pull request changes";
-const JUDGE_STEP =
-  "Judge each changed published app on each squash message with the safety-pattern check, the identity source on";
+const CHANGED_STEP = "Find the published app folders that the pull request changes";
+const JUDGE_STEP = "Judge each changed published app on each squash message with the safety-pattern check, the identity source on";
 const workflowPath = fileURLToPath(
-  new URL(
-    "../../../../.github/workflows/undercurrent-pattern-check.yml",
-    import.meta.url,
-  ),
+  new URL("../../../../.github/workflows/undercurrent-pattern-check.yml", import.meta.url),
 );
 const workflow = parse(await readFile(workflowPath, "utf8")) as Workflow;
 const job = workflow.jobs?.["undercurrent-pattern"];
 const publishedApps = job?.env?.["PUBLISHED_APPS"] ?? "";
 const directories: string[] = [];
+const REPORT = '{"verdict":"pass","findings":[]}';
 
 afterEach(async () => {
   await Promise.all(
-    directories
-      .splice(0)
-      .map((directory) => rm(directory, { recursive: true, force: true })),
+    directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })),
   );
 });
 
 function runScript(stepName: string): string {
   const step = job?.steps?.find((candidate) => candidate.name === stepName);
   if (step?.run === undefined) {
-    throw new Error(
-      `the workflow has no run script for the step "${stepName}"`,
-    );
+    throw new Error(`the workflow has no run script for the step "${stepName}"`);
   }
   return step.run;
 }
@@ -53,20 +40,10 @@ function git(repo: string, args: string[]): string {
   const result = spawnSync(
     "git",
     [
-      "-C",
-      repo,
-      "-c",
-      "user.name=kore-test",
-      "-c",
-      "user.email=test@example.com",
-      "-c",
-      "commit.gpgsign=false",
-      ...args,
+      "-C", repo, "-c", "user.name=kore-test", "-c", "user.email=test@example.com",
+      "-c", "commit.gpgsign=false", ...args,
     ],
-    {
-      encoding: "utf8",
-      env: cleanEnv(),
-    },
+    { encoding: "utf8", env: cleanEnv() },
   );
   if (result.status !== 0) {
     throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
@@ -80,10 +57,7 @@ function cleanEnv(): NodeJS.ProcessEnv {
   );
 }
 
-async function writeFiles(
-  repo: string,
-  files: Record<string, string | null>,
-): Promise<void> {
+async function writeFiles(repo: string, files: Record<string, string | null>): Promise<void> {
   for (const [path, text] of Object.entries(files)) {
     if (text === null) {
       await rm(join(repo, path));
@@ -115,10 +89,7 @@ async function fixture(
   return { root, repo, base, head };
 }
 
-function workflowEnv(
-  workspace: Fixture,
-  output: string,
-): Record<string, string> {
+function workflowEnv(workspace: Fixture, output: string): Record<string, string> {
   return {
     BASE: workspace.base,
     HEAD_SHA: workspace.head,
@@ -128,38 +99,66 @@ function workflowEnv(
   };
 }
 
-async function runChangedStep(
-  workspace: Fixture,
-): Promise<StepResult & { output: string }> {
-  const output = join(workspace.root, "github-output");
-  const result = runStep(
-    runScript(CHANGED_STEP),
-    workspace.repo,
-    workflowEnv(workspace, output),
-  );
-  const text = result.status === 0 ? await readFile(output, "utf8") : "";
-  return { ...result, output: text };
-}
-
-function runStep(
-  script: string,
-  cwd: string,
-  extra: Record<string, string>,
-): StepResult {
+function runStep(script: string, cwd: string, extra: Record<string, string>): StepResult {
   const result = spawnSync("bash", ["-c", script], {
     cwd,
     encoding: "utf8",
     env: { ...cleanEnv(), ...extra },
   });
-  return {
-    status: result.status,
-    stdout: result.stdout,
-    stderr: result.stderr,
-  };
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+async function runChangedStep(workspace: Fixture): Promise<StepResult & { output: string }> {
+  const output = join(workspace.root, "github-output");
+  const result = runStep(runScript(CHANGED_STEP), workspace.repo, workflowEnv(workspace, output));
+  const text = result.status === 0 ? await readFile(output, "utf8") : "";
+  return { ...result, output: text };
 }
 
 function expectApps(output: string, apps: string): void {
   expect(output.split("\n").filter(Boolean)).toEqual([`apps=${apps}`]);
+}
+
+const VERDICTS = {
+  pass: '{ verdict: "pass", findings: [] }',
+  fail: '{ verdict: "fail", findings: ["missing pattern"] }',
+  "fail-undercurrent":
+    'app === "apps/undercurrent" ? { verdict: "fail", findings: ["missing pattern"] } : { verdict: "pass", findings: [] }',
+} as const;
+
+function koreSource(mode: keyof typeof VERDICTS): string {
+  return `#!/usr/bin/env node
+const { appendFileSync } = require("node:fs");
+const path = process.argv[3] ?? "";
+const app = path.split("/").slice(-2).join("/");
+const message = path.includes("commit-messages") ? "commit-messages" : "pull-request-body";
+appendFileSync(process.env.MARKER, app + " " + message + "\\n");
+console.log(JSON.stringify(${VERDICTS[mode]}));
+`;
+}
+
+async function judge(
+  workspace: Fixture,
+  apps: string,
+  mode: keyof typeof VERDICTS,
+): Promise<{ result: StepResult; calls: string[] }> {
+  const squash = join(workspace.root, "squash");
+  await mkdir(squash);
+  await writeFile(join(squash, "commit-messages.txt"), "feat: change\n");
+  await writeFile(join(squash, "pull-request-body.txt"), "body\n");
+  const kore = join(workspace.root, "kore");
+  await writeFile(kore, koreSource(mode));
+  await chmod(kore, 0o755);
+  const runner = join(workspace.root, "runner");
+  await mkdir(runner);
+  const marker = join(workspace.root, "marker");
+  await writeFile(marker, "");
+  const result = runStep(runScript(JUDGE_STEP), workspace.root, {
+    ...workflowEnv(workspace, join(workspace.root, "github-output")),
+    CHANGED_APPS: apps, SQUASH_DIR: squash, RUNNER_TEMP: runner, KORE: kore, MARKER: marker,
+  });
+  const calls = (await readFile(marker, "utf8")).split("\n").filter(Boolean);
+  return { result, calls };
 }
 
 test("reports no changed published app when only an unrelated folder changes", async () => {
@@ -237,29 +236,11 @@ test("reports apps/lanes when a new file below apps/lanes has a non-ASCII name",
 
 test("exits 1 and names the app and squash message when kore reports a failing verdict", async () => {
   const workspace = await fixture({ "apps/lanes/index.ts": "one\n" });
-  const squash = join(workspace.root, "squash");
-  await mkdir(squash);
-  await writeFile(join(squash, "commit-messages.txt"), "feat: change lanes\n");
-  await writeFile(join(squash, "pull-request-body.txt"), "body\n");
-  const kore = join(workspace.root, "kore");
-  await writeFile(
-    kore,
-    `#!/usr/bin/env node\nconsole.log(JSON.stringify({ verdict: "fail", findings: ["missing pattern"] }));\n`,
-  );
-  await chmod(kore, 0o755);
-  const runner = join(workspace.root, "runner");
-  await mkdir(runner);
-  const output = join(workspace.root, "github-output");
-  const result = runStep(runScript(JUDGE_STEP), workspace.root, {
-    ...workflowEnv(workspace, output),
-    CHANGED_APPS: "apps/lanes",
-    SQUASH_DIR: squash,
-    RUNNER_TEMP: runner,
-    KORE: kore,
-  });
+  const { result, calls } = await judge(workspace, "apps/lanes", "fail");
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("apps/lanes");
   expect(result.stderr).toContain("commit-messages");
+  expect(calls).toEqual(["apps/lanes commit-messages"]);
 });
 
 test("refuses a pull request that changes more than one published app when one app fails", async () => {
@@ -267,31 +248,40 @@ test("refuses a pull request that changes more than one published app when one a
     "apps/lanes/index.ts": "one\n",
     "apps/undercurrent/index.ts": "two\n",
   });
-  const squash = join(workspace.root, "squash");
-  await mkdir(squash);
-  await writeFile(
-    join(squash, "commit-messages.txt"),
-    "feat: change two apps\n",
+  const { result, calls } = await judge(
+    workspace,
+    "apps/lanes apps/undercurrent",
+    "fail-undercurrent",
   );
-  await writeFile(join(squash, "pull-request-body.txt"), "body\n");
-  const kore = join(workspace.root, "kore");
-  await writeFile(
-    kore,
-    `#!/usr/bin/env node\nconst app = process.argv[3] ?? "";\nconst fail = app.includes("/apps/lanes");\nconsole.log(JSON.stringify(fail ? { verdict: "fail", findings: ["missing pattern"] } : { verdict: "pass", findings: [] }));\n`,
-  );
-  await chmod(kore, 0o755);
-  const runner = join(workspace.root, "runner");
-  await mkdir(runner);
-  const output = join(workspace.root, "github-output");
-  const result = runStep(runScript(JUDGE_STEP), workspace.root, {
-    ...workflowEnv(workspace, output),
-    CHANGED_APPS: "apps/lanes apps/undercurrent",
-    SQUASH_DIR: squash,
-    RUNNER_TEMP: runner,
-    KORE: kore,
-  });
   expect(result.status).toBe(1);
   expect(result.stderr).toContain(
     "One Identity-test line names a test of one app. When the pull request changes code in more than one published app, make one pull request for each app.",
   );
+  expect(calls).toEqual([
+    "apps/lanes commit-messages",
+    "apps/lanes pull-request-body",
+    "apps/undercurrent commit-messages",
+  ]);
+});
+
+test("passes every changed app and prints each report", async () => {
+  const workspace = await fixture({
+    "apps/lanes/index.ts": "one\n",
+    "apps/undercurrent/index.ts": "two\n",
+  });
+  const { result, calls } = await judge(
+    workspace,
+    "apps/lanes apps/undercurrent",
+    "pass",
+  );
+  expect(result.status).toBe(0);
+  expect(result.stdout.split("\n").filter((line) => line === REPORT)).toEqual([
+    REPORT, REPORT, REPORT, REPORT,
+  ]);
+  expect(calls).toEqual([
+    "apps/lanes commit-messages",
+    "apps/lanes pull-request-body",
+    "apps/undercurrent commit-messages",
+    "apps/undercurrent pull-request-body",
+  ]);
 });
