@@ -125,6 +125,72 @@ class SchemaCheckTest :
                     "snapshot.products[0] is missing the required field `lane`."
             }
 
+            it("accepts a lane with domains, capabilities and unassigned agents") {
+                SchemaCheck.check(fixture("lane/lane-capabilities")).shouldBeEmpty()
+            }
+
+            it("accepts a lane with no domains and no unassigned agents") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val lane = snapshot.get("products").get(0).get("lane") as ObjectNode
+                lane.remove("domains")
+                lane.remove("unassigned")
+
+                SchemaCheck.check(snapshot).shouldBeEmpty()
+            }
+
+            it("refuses a lane domain field the layout does not name and names that field") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val lane = snapshot.get("products").get(0).get("lane") as ObjectNode
+                lane.put("colour", "red")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane has an unknown field `colour`. The layout allows: working, blocked, spendTodayUsd, asOf, domains, unassigned."
+            }
+
+            it("refuses a lane agent field the layout does not name and names that field") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val agent =
+                    snapshot
+                        .get("products")
+                        .get(0)
+                        .get("lane")
+                        .get("domains")
+                        .get(0)
+                        .get("capabilities")
+                        .get(0)
+                        .get("agents")
+                        .get(0) as ObjectNode
+                agent.put("colour", "red")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane.domains[0].capabilities[0].agents[0] has an unknown field `colour`. The layout allows: name, state."
+            }
+
+            it("refuses an agent state that is not a word of the layout and names the value") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val agent =
+                    snapshot
+                        .get("products")
+                        .get(0)
+                        .get("lane")
+                        .get("domains")
+                        .get(0)
+                        .get("capabilities")
+                        .get(0)
+                        .get("agents")
+                        .get(0) as ObjectNode
+                agent.put("state", "idle")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane.domains[0].capabilities[0].agents[0].state is \"idle\". Use one of: working, waiting, blocked, silent, done, failed."
+            }
+
             it(
                 "accepts a snapshot with a lanes section of two lanes, and one with an empty section"
             ) {

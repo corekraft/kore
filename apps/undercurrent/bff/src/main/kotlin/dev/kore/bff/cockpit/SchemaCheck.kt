@@ -120,6 +120,8 @@ private val writerOutcomes = setOf("none", "merged", "sent-back", "failed")
 private val uptimeStates = setOf("up", "down", "unknown", "not-measured")
 private val mainStates = setOf("green", "red", "unknown")
 private val environmentStates = setOf("up", "down", "unknown")
+private val laneAgentStates =
+    setOf("working", "waiting", "blocked", "silent", "done", "failed")
 
 private fun Layout.lane(
     node: JsonNode,
@@ -245,14 +247,70 @@ private class Layout(
         val mandatesFrom = errors.size
         Mandates(this, mandateValues).section(json.get("mandates"))
         if (mandateValues) markFieldInvalid(errors, mandatesFrom)
-        each(json.get("products"), "snapshot.products") { node, path ->
-            if (fields(node, path, productFields)) {
-                node
-                    .get("lane")
-                    ?.takeUnless { it.isNull }
-                    ?.let { fields(it, "$path.lane", laneFields) }
+        each(json.get("products"), "snapshot.products") { node, path -> product(node, path) }
+    }
+
+    private fun product(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!fields(node, path, productFields)) return
+        node
+            .get("lane")
+            ?.takeUnless { it.isNull }
+            ?.let { lane ->
+                if (
+                    fields(
+                        lane,
+                        "$path.lane",
+                        laneFields,
+                        optional = listOf("domains", "unassigned"),
+                    )
+                ) {
+                    lane.get("domains")?.let {
+                        each(it, "$path.lane.domains") { item, itemPath ->
+                            laneDomain(item, itemPath)
+                        }
+                    }
+                    lane.get("unassigned")?.let {
+                        laneUnassigned(it, "$path.lane.unassigned")
+                    }
+                }
             }
+    }
+
+    private fun laneDomain(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!fields(node, path, listOf("domain", "spendTodayUsd", "capabilities"))) return
+        each(node.get("capabilities"), "$path.capabilities") { item, itemPath ->
+            laneCapability(item, itemPath)
         }
+    }
+
+    private fun laneCapability(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!fields(node, path, listOf("id", "spendTodayUsd", "agents"))) return
+        each(node.get("agents"), "$path.agents") { item, itemPath -> laneAgent(item, itemPath) }
+    }
+
+    private fun laneUnassigned(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!fields(node, path, listOf("spendTodayUsd", "agents"))) return
+        each(node.get("agents"), "$path.agents") { item, itemPath -> laneAgent(item, itemPath) }
+    }
+
+    private fun laneAgent(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!fields(node, path, listOf("name", "state"))) return
+        word(node.get("state"), "$path.state", laneAgentStates)
     }
 
     private fun service(
