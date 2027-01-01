@@ -54,6 +54,7 @@ class SecurityConfiguration {
                     "/events/stream",
                     "/claims",
                     "/claims/*/give-back",
+                    "/claims/*/end",
                     NextClaimController.PATH,
                     "/lanes/*/record",
                 )
@@ -86,6 +87,7 @@ class SecurityConfiguration {
                     "/events/stream",
                     "/claims",
                     "/claims/*/give-back",
+                    "/claims/*/end",
                     "/lanes/*/record",
                     LinkedIssuesController.PATH,
                     NextClaimController.PATH,
