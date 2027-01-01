@@ -1797,4 +1797,9 @@
       "home": "lanes",
       "why": "Keeps the queue orders of Lanes, their retry keys and their versions in the database when the database exists, lifting the limit of The queue orders, their retry keys and their versions live in memory until a durable queue store holds them, and keeps the flag lanes-weights off in every environment.",
     },
+  "0496":
+    {
+      "home": "factory",
+      "why": "The workflow permission guard refuses an unreadable on: value with either flag value, which the factory owns.",
+    },
 }
