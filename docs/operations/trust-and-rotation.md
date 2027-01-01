@@ -60,8 +60,7 @@ Move the pin in two steps:
    `image-policy` values. Add it to `trust.agentRuntimeMirrorSubjects` in the
    nonprod values. Add it to `appSigners.trust.subjects` in the local
    `image-policy` values. Keep every older commit in each list.
-2. Move the pin in `.github/workflows/images.yml` and in
-   `.github/workflows/agent-runtime-images.yml` to the same commit.
+2. Move the pin of each caller whose lists name the commit. A caller may move alone.
 
 The lists do not shrink in this step. A signature made by an older commit
 still names its subject, so it still verifies only while that subject stays
