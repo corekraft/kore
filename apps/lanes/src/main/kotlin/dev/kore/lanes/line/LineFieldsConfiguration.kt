@@ -18,7 +18,6 @@ class LineFieldsConfiguration {
         @Value("\${lanes.github.credential-file:}") credentialFile: String,
         @Value("\${lanes.github.base-url:https://api.github.com}") baseUrl: String,
         @Value("\${lanes.github.repository:corekraft/kore}") repository: String,
-        @Value("\${lanes.line.fields:false}") fieldsEnabled: Boolean,
     ): LineFieldsReader {
         val credentials = ChartCredentialSource(credentialFile, environment = System::getenv)
         val credentialConfigured =
@@ -37,7 +36,6 @@ class LineFieldsConfiguration {
             flags = flags,
             now = Instant::now,
             repository = repository,
-            fieldsEnabled = fieldsEnabled,
             log = { message -> log.warn(message) },
         )
     }

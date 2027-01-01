@@ -6,9 +6,13 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 
 class GrantsSettingsTest {
+    @TempDir
+    lateinit var dir: Path
     @Test
     fun `reads the address of Grants and the token file from the environment`() {
         val settings = GrantsSettings.from(
@@ -20,6 +24,36 @@ class GrantsSettingsTest {
 
         assertEquals(java.net.URI.create("https://credential-grants.kore-credential-provider.svc:8080"), settings.url)
         assertEquals(Path.of("/run/grants/token"), settings.tokenFile)
+    }
+
+    @Test
+    fun `keeps the settings of main when the CA file setting is empty`() {
+        val base = mapOf(
+            GrantsSettings.URL to "https://credential-grants.kore-credential-provider.svc:8080",
+            GrantsSettings.TOKEN_FILE to "/run/grants/token",
+        )
+
+        assertEquals(GrantsSettings.from(base), GrantsSettings.from(base + (GrantsSettings.CA_FILE to "")))
+    }
+
+    @Test
+    fun `refuses to start when the CA file does not exist, names the path and keeps the token out of the failure`() {
+        val token = "token-${java.util.UUID.randomUUID()}"
+        val tokenFile = Files.writeString(dir.resolve("token"), token)
+        val missing = dir.resolve("no-such-grants-ca.pem")
+        val settings = GrantsSettings.from(
+            mapOf(
+                GrantsSettings.URL to "https://credential-grants.kore-credential-provider.svc:8080",
+                GrantsSettings.TOKEN_FILE to tokenFile.toString(),
+                GrantsSettings.CA_FILE to missing.toString(),
+            ),
+        )
+
+        val failure = assertThrows(IllegalStateException::class.java) { settings.workerGrants() }
+
+        assertTrue(failure.message!!.contains(missing.toString()), failure.message)
+        assertTrue(failure.message!!.contains(GrantsSettings.CA_FILE), failure.message)
+        assertFalse(failure.message!!.contains(token), failure.message)
     }
 
     @Test

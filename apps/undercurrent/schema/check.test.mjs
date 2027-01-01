@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { checkSnapshot, unsupportedKeywords } from './check.mjs';
+import { checkSnapshot, literalFor, unsupportedKeywords } from './check.mjs';
 
 const schemaPath = new URL('./snapshot.schema.json', import.meta.url);
 const fixturesDir = new URL('./fixtures/', import.meta.url);
@@ -1443,3 +1443,93 @@ test('names the snapshot-with-factory fixture and the factory block in the READM
   assert.ok(readme.includes(`fixtures/${FACTORY_FIXTURE}`));
   assert.ok(readme.includes('## Factory in the snapshot'));
 });
+
+test('holds a literal for every pattern that a checked-in schema file states, and each literal is that pattern', () => {
+  const patterns = new Set();
+  for (const name of readdirSync(new URL('./', import.meta.url)).filter((file) => file.endsWith('.schema.json'))) {
+    collectPatterns(JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8')), patterns);
+  }
+  assert.ok(patterns.size > 0, 'no schema file states a pattern');
+  for (const pattern of patterns) {
+    const literal = literalFor(pattern);
+    assert.ok(literal, `${pattern} has no literal in check.mjs`);
+    assert.equal(literal.flags, 'u', `the literal for ${pattern} has no u flag`);
+    assert.equal(literal.source, regexpSource(pattern), `the literal for ${pattern} is another pattern`);
+  }
+});
+
+function schemaWithPattern(pattern) {
+  return {
+    'x-maxFileBytes': 1024,
+    type: 'object',
+    properties: { name: { type: 'string', pattern } },
+  };
+}
+
+function noLiteralMessage(pattern) {
+  return `Invalid regular expression: /${pattern}/u: check.mjs has no literal for this pattern. Add the pattern and its literal to PATTERNS in schema/check.mjs.`;
+}
+
+test('throws the no-literal error for an unlisted pattern, naming the fix', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('^never-listed$'), '{"name":"never-listed"}'),
+    { name: 'SyntaxError', message: noLiteralMessage('^never-listed$') },
+  );
+});
+
+test('throws the no-literal error for an unlisted pattern with a closed group', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('^(ab)$'), '{"name":"ab"}'),
+    { name: 'SyntaxError', message: noLiteralMessage('^(ab)$') },
+  );
+});
+
+test('throws the no-literal error for an unlisted pattern with a closed class', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('^[a-z]+$'), '{"name":"value"}'),
+    { name: 'SyntaxError', message: noLiteralMessage('^[a-z]+$') },
+  );
+});
+
+test('throws the unterminated character class error for a pattern with no closing bracket', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('['), '{"name":"value"}'),
+    { name: 'SyntaxError', message: 'Invalid regular expression: /[/u: Unterminated character class' },
+  );
+});
+
+test('throws the unterminated group error for a pattern with no closing bracket', () => {
+  assert.throws(
+    () => checkSnapshot(schemaWithPattern('('), '{"name":"value"}'),
+    { name: 'SyntaxError', message: 'Invalid regular expression: /(/u: Unterminated group' },
+  );
+});
+
+function regexpSource(pattern) {
+  let inClass = false;
+  let source = '';
+  for (let index = 0; index < pattern.length; index += 1) {
+    const char = pattern[index];
+    if (char === '\\') {
+      source += char + pattern[index + 1];
+      index += 1;
+      continue;
+    }
+    if (char === '[') inClass = true;
+    if (char === ']') inClass = false;
+    source += char === '/' && !inClass ? '\\/' : char;
+  }
+  return source;
+}
+
+function collectPatterns(node, found) {
+  if (Array.isArray(node)) {
+    for (const item of node) collectPatterns(item, found);
+    return;
+  }
+  if (node === null || typeof node !== 'object') return;
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'pattern' && typeof value === 'string') found.add(value);
+    else collectPatterns(value, found);
+  }
+}
