@@ -106,7 +106,11 @@ class GrantsWorkerGrantsTest {
     }
 
     private fun grants(limit: Duration = Duration.ofMillis(3500), bearerToken: () -> String? = { null }) =
-        GrantsWorkerGrants(java.net.URI.create("http://127.0.0.1:${server.address.port}/"), bearerToken, limit = limit)
+        GrantsWorkerGrants(
+            java.net.URI.create("http://127.0.0.1:${server.address.port}/"),
+            { _: Deadline -> bearerToken() },
+            limit = limit,
+        )
 
     private fun activeBody(state: String = "active") =
         """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
@@ -404,7 +408,7 @@ class GrantsWorkerGrantsTest {
             }
 
             assertTrue(failure.fix.orEmpty().contains(GrantsSettings.CA_FILE), failure.fix)
-            assertTrue(failure.fix.orEmpty().contains("CA that signs the certificate of Grants"), failure.fix)
+            assertTrue(failure.fix.orEmpty().contains("CA that signs the certificates of Grants and of the realm"), failure.fix)
         } finally {
             https.close()
         }
@@ -489,7 +493,7 @@ class GrantsWorkerGrantsTest {
         "The TLS connection to Grants was refused: $reason."
 
     private fun tlsFailureFix(): String =
-        "Check that the file in ${GrantsSettings.CA_FILE} holds the CA that signs the certificate of Grants, " +
+        "Check that the file in ${GrantsSettings.CA_FILE} holds the CA that signs the certificates of Grants and of the realm, " +
             "that the certificate names the host of ${GrantsSettings.URL}, and that it has not expired."
 
     private fun grantsHttps(pki: TestPki): GrantsHttps = GrantsHttps(pki)

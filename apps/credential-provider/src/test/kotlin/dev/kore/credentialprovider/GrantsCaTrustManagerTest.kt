@@ -19,7 +19,7 @@ class GrantsCaTrustManagerTest {
         val failure = assertThrows(IllegalStateException::class.java) { manager.acceptedIssuers }
 
         assertEquals(
-            "the Grants CA file has no CERTIFICATE block. Write the CA certificate into the file in PEM form.",
+            "the Grants and realm CA file has no CERTIFICATE block. Write the CA certificate into the file in PEM form.",
             failure.message,
         )
     }

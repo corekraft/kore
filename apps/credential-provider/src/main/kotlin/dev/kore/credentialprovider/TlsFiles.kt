@@ -171,9 +171,9 @@ internal class GrantsCaTrustManager(caFile: Path) : X509ExtendedTrustManager() {
     private val current = CurrentFile(
         caFile,
         GrantsSettings.CA_FILE,
-        "a PEM file of the CA that signs the certificate of Grants",
+        "a PEM file of the CA that signs the certificates of Grants and of the realm",
         {},
-        { trustManagerOf("Grants CA", it) },
+        { trustManagerOf("Grants and realm CA", it) },
     )
 
     override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
