@@ -230,9 +230,15 @@ pulls_per_page=100
 pulls_page_limit=10
 
 read_pulls_page() {
-  local page="$1" filter out status=0
+  local page="$1" filter out count_out status=0
   api_get "merged untagged release pull requests list" "repos/$repo/pulls?state=closed&base=main&head=${repo%%/*}:$release_branch&per_page=$pulls_per_page&page=$page" || return 1
   check_json "merged untagged release pull requests list" "$api_text" || return 1
+  count_out="$(jq -e 'length' 2>&1 <<<"$api_text")" || status=$?
+  if [ "$status" -ne 0 ]; then
+    error_text="merged untagged release pull requests list page $page answer is unreadable: it is empty or has no length, so the page counts as not read and the gate reads it again in the next poll"
+    return 1
+  fi
+  page_count="$count_out"
   filter='
     if type != "array" then error("the answer is not an array") else . end
     | map(
@@ -254,7 +260,6 @@ read_pulls_page() {
     return 1
   fi
   page_lines="$out"
-  page_count="$(jq 'length' <<<"$api_text")"
   return 0
 }
 
@@ -281,6 +286,17 @@ read_pending_pulls() {
   return 0
 }
 
+pending_has_commit() {
+  local wanted="$1" line commit
+  for line in "${pending_lines[@]}"; do
+    IFS=$'\t' read -r _ commit <<<"$line"
+    if [ "$commit" = "$wanted" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 join_by() {
   local delimiter="$1"
   shift
@@ -299,11 +315,21 @@ while :; do
   failures=()
   pending_lines=()
 
-  check_workflow "$sha" "" integration.yml integration-kore integration-harness
-  check_workflow "$sha" "" check.yml check
-
+  pending_error=""
   if ! read_pending_pulls; then
-    waiting+=("$error_text")
+    pending_error="$error_text"
+  fi
+
+  own_checked=1
+  if pending_has_commit "$sha"; then
+    own_checked=0
+  else
+    check_workflow "$sha" "" integration.yml integration-kore integration-harness
+    check_workflow "$sha" "" check.yml check
+  fi
+
+  if [ -n "$pending_error" ]; then
+    waiting+=("$pending_error")
   fi
 
   for line in "${pending_lines[@]}"; do
@@ -326,7 +352,9 @@ while :; do
   fi
 
   if [ "${#waiting[@]}" -eq 0 ]; then
-    echo "Commit $sha passed integration.yml integration-kore, integration.yml integration-harness and check.yml check."
+    if [ "$own_checked" = 1 ]; then
+      echo "Commit $sha passed integration.yml integration-kore, integration.yml integration-harness and check.yml check."
+    fi
     for line in "${pending_lines[@]}"; do
       IFS=$'\t' read -r number commit <<<"$line"
       echo "Release pull request #$number merge commit $commit passed integration.yml integration-kore, integration.yml integration-harness and check.yml check."

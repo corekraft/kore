@@ -11,6 +11,7 @@ import {
   RELEASE_PR,
   run,
   runList,
+  SHA,
   timedOut,
   wait,
 } from "./release-gate-wait-support.js";
@@ -237,6 +238,32 @@ describe("the release gate wait script names the advice for a merged untagged re
         "skipped",
         301,
       ),
+    );
+  });
+});
+
+describe("the release gate wait script when a merged untagged release pull request merge commit is the triggering commit", () => {
+  it("gives only the pending advice when the merge commit of a merged untagged release pull request is the triggering commit", () => {
+    const result = wait(
+      fixture({
+        integrationRuns: runList(run(301)),
+        checkRuns: runList(run(302)),
+        pulls: [pull(RELEASE_PR, SHA)],
+        extraJobs: {
+          301: jobs(
+            job("integration-kore", "completed", "cancelled"),
+            job("integration-harness"),
+            job("integration"),
+          ),
+          302: jobs(job("check")),
+        },
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      pendingConcluded(RELEASE_PR, SHA, "integration-kore", "cancelled", 301),
     );
   });
 });

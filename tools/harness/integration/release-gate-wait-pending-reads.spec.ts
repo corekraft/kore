@@ -5,6 +5,7 @@ import {
   greenIntegration,
   job,
   jobs,
+  passedLine,
   pendingConcluded,
   PENDING,
   pull,
@@ -204,6 +205,42 @@ describe("the release gate wait script reads the pending release pull requests i
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
       pendingConcluded(RELEASE_PR, PENDING, "integration-kore", "failure", 301),
+    );
+  });
+});
+
+const emptyAnswer = [{ kind: "raw" as const, body: "" }];
+const everyPageEmpty = Object.fromEntries(
+  Array.from({ length: 10 }, (_, index) => [
+    index === 0 ? "pulls" : `pulls@${index + 1}`,
+    emptyAnswer,
+  ]),
+);
+
+describe("the release gate wait script reads an empty pull request list answer as unreadable", () => {
+  it("waits and reads the list again when every page answers with an empty body, and does not refuse at the page limit", () => {
+    const result = wait(fixture({ faults: everyPageEmpty }), {
+      RELEASE_GATE_TIMEOUT_SECONDS: "30",
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe(passedLine);
+    expect(result.stderr).toBe("");
+    expect(result.sleeps).toStrictEqual(["0"]);
+    expect(
+      result.calls.filter((call) => call.includes("/pulls?")),
+    ).toHaveLength(2);
+  });
+
+  it("names the empty page as unreadable when the time limit ends the wait", () => {
+    const result = wait(fixture({ faults: everyPageEmpty }));
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      timedOut(
+        "merged untagged release pull requests list page 1 answer is unreadable: it is empty or has no length, so the page counts as not read and the gate reads it again in the next poll",
+      ),
     );
   });
 });
