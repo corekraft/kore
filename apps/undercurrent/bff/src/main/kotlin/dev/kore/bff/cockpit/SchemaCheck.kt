@@ -8,11 +8,13 @@ object SchemaCheck {
         runAddresses: Boolean = true,
         placesOnly: Boolean = false,
         mandateValues: Boolean = true,
+        laneRules: Boolean = false,
     ): List<String> =
         Layout(
                 if (runAddresses) factoryRunAddressFields else emptyList(),
                 placesOnly,
                 mandateValues,
+                laneRules,
             )
             .apply { snapshot(json) }
             .errors
@@ -84,7 +86,7 @@ private val factoryTotalFields =
 private val factoryTierFields = listOf("tier", "open")
 private val factoryTerminalFields = listOf("host", "live", "working")
 private val releaseFields = listOf("nonprodCommit", "mainHead", "behind")
-private const val FIELD_INVALID = "FIELD_INVALID"
+internal const val FIELD_INVALID = "FIELD_INVALID"
 private val commitShape = Regex("[0-9a-f]{40}")
 private val ageWords = setOf("none", "unknown")
 private val ideaFields =
@@ -120,7 +122,6 @@ private val writerOutcomes = setOf("none", "merged", "sent-back", "failed")
 private val uptimeStates = setOf("up", "down", "unknown", "not-measured")
 private val mainStates = setOf("green", "red", "unknown")
 private val environmentStates = setOf("up", "down", "unknown")
-private val laneAgentStates = setOf("working", "waiting", "blocked", "silent", "done", "failed")
 
 private fun Layout.lane(
     node: JsonNode,
@@ -167,6 +168,10 @@ private fun Layout.product(
                     optional = listOf("domains", "unassigned"),
                 )
             ) {
+                laneCount(lane.get("working"), "$path.lane.working")
+                laneCount(lane.get("blocked"), "$path.lane.blocked")
+                laneSpend(lane.get("spendTodayUsd"), "$path.lane.spendTodayUsd")
+                laneAsOf(lane.get("asOf"), "$path.lane.asOf")
                 lane.get("domains")?.let {
                     each(it, "$path.lane.domains") { item, itemPath ->
                         laneDomain(item, itemPath)
@@ -177,40 +182,6 @@ private fun Layout.product(
                 }
             }
         }
-}
-
-private fun Layout.laneDomain(
-    node: JsonNode,
-    path: String,
-) {
-    if (!fields(node, path, listOf("domain", "spendTodayUsd", "capabilities"))) return
-    each(node.get("capabilities"), "$path.capabilities") { item, itemPath ->
-        laneCapability(item, itemPath)
-    }
-}
-
-private fun Layout.laneCapability(
-    node: JsonNode,
-    path: String,
-) {
-    if (!fields(node, path, listOf("id", "spendTodayUsd", "agents"))) return
-    each(node.get("agents"), "$path.agents") { item, itemPath -> laneAgent(item, itemPath) }
-}
-
-private fun Layout.laneUnassigned(
-    node: JsonNode,
-    path: String,
-) {
-    if (!fields(node, path, listOf("spendTodayUsd", "agents"))) return
-    each(node.get("agents"), "$path.agents") { item, itemPath -> laneAgent(item, itemPath) }
-}
-
-private fun Layout.laneAgent(
-    node: JsonNode,
-    path: String,
-) {
-    if (!fields(node, path, listOf("name", "state"))) return
-    word(node.get("state"), "$path.state", laneAgentStates)
 }
 
 private fun Layout.factory(
@@ -266,10 +237,11 @@ private fun leftOutRefusal(
     }
 }
 
-private class Layout(
+internal class Layout(
     val runAddressFields: List<String>,
     private val placesOnly: Boolean,
     val mandateValues: Boolean,
+    val laneRules: Boolean,
 ) {
     val errors = mutableListOf<String>()
 
