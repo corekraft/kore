@@ -73,6 +73,6 @@ test('the card of the first product shows its two services and greys the one wit
     <ProductCard product={product} services={servicesOf(product, fixtureServices())} now={NOW} />,
   );
   const items = [...container.querySelectorAll('ul.product-services > li')];
-  expect(items.map((item) => item.textContent)).toStrictEqual(['undercurrent up', 'kore-api not-measured']);
+  expect(items.map((item) => item.textContent)).toStrictEqual(['undercurrent up', 'kore-api no reading']);
   expect(items.map((item) => item.getAttribute('data-grey'))).toStrictEqual(['false', 'true']);
 });
