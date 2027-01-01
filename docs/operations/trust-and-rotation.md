@@ -74,7 +74,6 @@ rotation is a deliberate act ([Serve the internal registry over TLS and verify i
 **Gap:** no `kore` command rotates it (plan Step 15, "Document trust roots,
 certificate rotation, secret rotation, and workload identity incident
 response"). The documented sequence is manual.
-
 Delete the
 `oci-registry-tls` Secret, and `oci-registry-ca` to replace the CA, in
 `kore-registry`. Then run `kore local up --environment local`. It reissues the
@@ -90,7 +89,6 @@ cert-manager renews `Certificate/kore-local` itself. To replace the host CA,
 run `mkcert -uninstall` and `mkcert -install` outside Kore. Delete the
 `kore-local-tls` Secret. Then rerun `kore local up --environment local`. Then
 `kore trust install --environment local` re-trusts the CA on the host.
-
 **Gap:** Kore does not test a CA replacement. It only installs the mkcert CA
 before it configures the Gateway (plan Step 15, same item as above).
 
