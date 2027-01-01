@@ -18,7 +18,7 @@ import { LaneRows } from './LaneRows';
 import { Ribbon } from './Ribbon';
 import { SessionEnded } from './SessionEnded';
 import { TopLine } from './TopLine';
-import { createQueryClient } from './query-client';
+import { createQueryClient, retryFailedRead } from './query-client';
 import { HEARTBEAT_FLAG } from './heartbeat';
 import { useHeartbeat } from './use-heartbeat';
 import { SignOut } from './SignOut';
@@ -39,6 +39,7 @@ function useOnFlags(): readonly string[] {
   const { data: onFlags = [] } = useQuery({
     queryKey: FLAGS_KEY,
     queryFn: () => readOnFlags(globalThis.fetch),
+    refetchInterval: retryFailedRead,
   });
   return onFlags;
 }
