@@ -13,6 +13,8 @@ const localOverlay = overlayOf("local");
 const issuer = "https://token.actions.githubusercontent.com";
 const listed =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc";
+const identityCorrection =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@bb91b02986f1e1b532c8539f3e4c0ecd833b8a54";
 
 const agentRuntime = "kore-app-agent-runtime";
 const mirror = "kore-app-agent-runtime-mirror";
@@ -71,12 +73,12 @@ test("with local-app-admission and agent-runtime-service on, kore-local renders 
   assert.equal(named(renderWith(localOverlay, localFlags), mirror), undefined);
 });
 
-test("the agent-runtime policy names exactly the local key and the one listed subject, with no pattern, no warn mode and no attestation", () => {
+test("the agent-runtime policy names exactly the local key and the two listed subjects, with no pattern, no warn mode and no attestation", () => {
   const policy = policyOf(renderWith(localOverlay, localFlags), agentRuntime);
   const subjects = [...policy.matchAll(/subject: "([^"]*)"/g)].map(
     (match) => match[1],
   );
-  assert.deepEqual(subjects, [listed]);
+  assert.deepEqual(subjects, [listed, identityCorrection]);
   assert.equal(policy.match(/ key:/g)?.length, 1);
   assert.doesNotMatch(policy, /mode: warn/);
   assert.doesNotMatch(policy, /attestations|subjectRegExp|issuerRegExp/);
