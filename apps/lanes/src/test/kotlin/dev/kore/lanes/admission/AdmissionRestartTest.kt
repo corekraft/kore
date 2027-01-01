@@ -84,6 +84,45 @@ class AdmissionRestartTest {
             .hasMessageContaining("above 2")
     }
 
+    @Test
+    fun `leaves no new waiting sandbox when another waiter fails to start during its admit`() {
+        val live = ledger()
+        live.admit("held", 1, "lanes", 2000, 1024)
+        live.admit("old", 1, "lanes", 1000, 1024)
+        store.refuseNextRunningSave = true
+        assertThatThrownBy { live.release("held", 1) }
+            .hasMessageContaining("refused the running state of `old`")
+        store.refuseNextRunningSave = true
+
+        assertThatThrownBy { live.admit("new", 1, "lanes", 1000, 1024) }
+            .hasMessageContaining("refused the running state of `old`")
+
+        assertThat(live.get("new")).isNull()
+        assertThat(store.load().singleOrNull { it.sandboxId == "new" }?.state)
+            .isNotIn(AdmissionState.WAITING, AdmissionState.RUNNING)
+        live.release("old", 1)
+        assertThat(live.get("new")).isNull()
+    }
+
+    @Test
+    fun `restores the released row of a sandbox when its new attempt fails to start`() {
+        val live = ledger()
+        live.admit("done", 1, "lanes", 1000, 1024)
+        live.release("done", 1)
+        store.refuseNextRunningSave = true
+
+        assertThatThrownBy { live.admit("done", 2, "lanes", 1000, 1024) }
+            .hasMessageContaining("refused the running state of `done`")
+
+        assertThat(live.get("done")).isNull()
+        val row = store.load().single { it.sandboxId == "done" }
+        assertThat(row.state).isEqualTo(AdmissionState.RELEASED)
+        assertThat(row.attempt).isEqualTo(1)
+        assertThatThrownBy { live.admit("done", 1, "lanes", 1000, 1024) }
+            .isInstanceOf(StaleAttempt::class.java)
+        assertThat(live.admit("done", 2, "lanes", 1000, 1024)).isEqualTo(Admission.Start)
+    }
+
     private class FakeAdmissionStore : AdmissionStore {
         private val rows = LinkedHashMap<String, StoredAdmission>()
         var refuseNextRunningSave = false

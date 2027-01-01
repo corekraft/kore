@@ -65,11 +65,25 @@ class AdmissionLedger(
         if (held == null) {
             refuseIfNeverFits(sandboxId, shape)
             val order = arrivalCount + 1
-            save(sandboxId, attempt, refusedAttempts[sandboxId], AdmissionState.WAITING, order, shape, null)
+            val previous = NewAttempt(
+                attempt = latest,
+                refusedAttempt = refusedAttempts[sandboxId],
+                order = arrivals[sandboxId],
+                releasedAt = releasedAt[sandboxId],
+                arrivalCount = arrivalCount,
+            )
+            save(sandboxId, attempt, previous.refusedAttempt, AdmissionState.WAITING, order, shape, null)
             waiting[sandboxId] = shape
             arrivals[sandboxId] = order
             arrivalCount = order
             releasedAt.remove(sandboxId)
+            latestAttempts[sandboxId] = attempt
+            return try {
+                answerFor(sandboxId, startWaiters())
+            } catch (failure: Throwable) {
+                undoNewAttempt(sandboxId, attempt, previous, failure)
+                throw failure
+            }
         } else if (held != shape) {
             val heldAttempt = checkNotNull(latest)
             val highestRefusedAttempt = maxOf(attempt, refusedAttempts[sandboxId] ?: attempt)
@@ -212,6 +226,71 @@ class AdmissionLedger(
             AdmissionState.RELEASED -> releasedAt[stored.sandboxId] = checkNotNull(stored.releasedAt)
         }
     }
+
+    private fun undoNewAttempt(
+        sandboxId: String,
+        attempt: Int,
+        previous: NewAttempt,
+        failure: Throwable,
+    ) {
+        try {
+            if (previous.attempt != null) {
+                save(
+                    sandboxId,
+                    previous.attempt,
+                    previous.refusedAttempt,
+                    AdmissionState.RELEASED,
+                    previous.order ?: 0,
+                    null,
+                    checkNotNull(previous.releasedAt),
+                )
+            } else {
+                save(
+                    sandboxId,
+                    attempt,
+                    previous.refusedAttempt,
+                    AdmissionState.RELEASED,
+                    previous.order ?: 0,
+                    null,
+                    Instant.now(),
+                )
+            }
+        } catch (rollbackFailure: Throwable) {
+            failure.addSuppressed(rollbackFailure)
+            return
+        }
+        running.remove(sandboxId)
+        waiting.remove(sandboxId)
+        if (previous.attempt != null) {
+            latestAttempts[sandboxId] = previous.attempt
+        } else {
+            latestAttempts.remove(sandboxId)
+        }
+        if (previous.refusedAttempt != null) {
+            refusedAttempts[sandboxId] = previous.refusedAttempt
+        } else {
+            refusedAttempts.remove(sandboxId)
+        }
+        if (previous.order != null) {
+            arrivals[sandboxId] = previous.order
+        } else {
+            arrivals.remove(sandboxId)
+        }
+        arrivalCount = previous.arrivalCount
+        if (previous.releasedAt != null) {
+            releasedAt[sandboxId] = previous.releasedAt
+        } else {
+            releasedAt.remove(sandboxId)
+        }
+    }
+
+    private data class NewAttempt(
+        val attempt: Int?,
+        val refusedAttempt: Int?,
+        val order: Long?,
+        val releasedAt: Instant?,
+        val arrivalCount: Long,
+    )
 
     private fun persist(sandboxId: String, state: AdmissionState, shape: AdmissionShape?) {
         val attempt = latestAttempts[sandboxId] ?: return
