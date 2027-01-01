@@ -251,7 +251,10 @@ export function openbaoLayers(repository: Repository): string[] {
   const component = repository.catalog.components.find(
     (entry) => entry.name === "openbao",
   );
-  assert.ok(component, "openbao is a catalog component");
+  assert.ok(
+    component,
+    "infra/catalog/components.yaml must hold the component openbao.",
+  );
   return componentValues(repository, component);
 }
 
