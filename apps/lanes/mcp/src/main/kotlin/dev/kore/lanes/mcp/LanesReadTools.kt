@@ -38,4 +38,11 @@ internal fun productArgument(arguments: Map<String, String>, toolName: String): 
 }
 
 fun defaultTools(): List<LanesMcpTool> =
-    listOf(ReadWeightsTool(), ReadQueueTool(), SetWeightTool(), OrderQueueTool())
+    listOf(
+        ReadWeightsTool(),
+        ReadQueueTool(),
+        SetWeightTool(),
+        OrderQueueTool(),
+        NextClaimTool(),
+        GiveBackClaimTool(),
+    )
