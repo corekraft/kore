@@ -190,7 +190,7 @@ test("scans the pushed Kotlin BFF image by digest directly after its push and si
   expect(scriptLinesOf(scanStep)).toEqual([
     'bash .github/scripts/scan-release-image.sh kotlin-bff "registry:$BFF_TEMPLATE_IMAGE@$BFF_TEMPLATE_DIGEST" || true',
   ]);
-  expect(scanStep?.["timeout-minutes"]).toBe(6);
+  expect(scanStep?.["timeout-minutes"]).toBe(9);
   expect(scanStep?.["continue-on-error"]).toBe(true);
   expect(stepNamed(publishName)?.["working-directory"]).toBe(
     "templates/kotlin-bff",
@@ -246,22 +246,18 @@ test("every step of the scan fails no release through continue-on-error or a fix
   }
   const fixedLimits: Record<string, number> = {
     "Install the pinned Node, Syft and Grype for the image scans": 3,
-    "Scan the pushed Kotlin BFF template image by digest": 6,
-    "Scan the Keycloak image before its push": 3,
+    "Scan the pushed Kotlin BFF template image by digest": 9,
+    "Scan the Keycloak image before its push": 9,
     "Collect the image scan database records": 3,
     "Name the image scan database record": 3,
     "Upload the image scan database records": 3,
   };
   for (const name of scanStepNames) {
-    const limit = fixedLimits[name] ?? 3;
-    const minutes = stepNamed(name)?.["timeout-minutes"] ?? 0;
-    expect(minutes, `${name} needs timeout-minutes`).toBeGreaterThan(0);
-    expect(
-      minutes,
-      `${name} needs a time limit of no more than ${limit} minutes`,
-    ).toBeLessThanOrEqual(limit);
-    if (fixedLimits[name] !== undefined) {
-      expect(minutes, name).toBe(limit);
+    const step = stepNamed(name);
+    const minutes = step?.["timeout-minutes"] ?? 0;
+    expect(minutes, `${name} needs timeout-minutes`).toBe(fixedLimits[name]);
+    if ((step?.run ?? "").includes(scanScriptPath)) {
+      expect(minutes * 60 * 1000, name).toBeGreaterThan(wholeRunBudgetMs);
     }
   }
 });

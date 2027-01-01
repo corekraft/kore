@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: The release job scans each image it builds in audit mode, keeps its report private, and gives the Kotlin BFF scan six minutes.
+summary: The release job scans each image it builds in audit mode, keeps its report private, and gives each scan step of its own nine minutes.
 date: 2027-01-01
 last-verified: 2027-01-01
 ---
@@ -29,6 +29,7 @@ This record also refines [Image scanning uses Syft and Grype, audit first](0258-
 4. **No credentials.** Scan tools get no signing token and no registry login.
 5. **Kotlin BFF image.** The release job scans the Kotlin BFF image by digest after its push. Jib builds and pushes in one step, so the scan follows the push. Before the switch to enforce, the scan moves before the signature. [Switch the image scan block of the release job from audit to enforce](https://github.com/corekraft/kore/issues/9050) makes that switch.
 6. **What was not taken.** The release job does not take a second tar build. A scan of a copy is no scan of the release.
+7. **No install for the scan source.** The release job runs the scan source without `npm ci`. Node must map each `.js` import to its `.ts` file. A small `registerHooks` loader in TypeScript does this. It replaces an install or a build in a job that holds the signing right.
 
 ## Consequences
 

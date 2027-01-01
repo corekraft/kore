@@ -243,7 +243,7 @@ jobs:
           # Both flags are deprecated in cosign 3.1.x and accepted until it drops them.
           mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "${BFF_TEMPLATE_IMAGE}@${BFF_TEMPLATE_DIGEST}"
       - name: Scan the pushed Kotlin BFF template image by digest
-        timeout-minutes: 6
+        timeout-minutes: 9
         continue-on-error: true
         run: |
           set -euo pipefail
@@ -371,7 +371,7 @@ jobs:
           KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
         run: bash images/keycloak/check-provider.sh "$KEYCLOAK_IMAGE:$TAG"
       - name: Scan the Keycloak image before its push
-        timeout-minutes: 3
+        timeout-minutes: 9
         continue-on-error: true
         env:
           KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
