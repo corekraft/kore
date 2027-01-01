@@ -24,11 +24,28 @@ export const skippedJob = (workflow: string, name: string) =>
 export const pendingConcluded = (
   number: number,
   commit: string,
+  name: string,
+  conclusion: string,
+  runId: number,
+) =>
+  `::error::release pull request #${number} merge commit ${commit}: integration.yml run ${runId} job ${name} concluded ${conclusion}. To continue, rerun the failed or cancelled jobs of run ${runId}, then start release.yaml again. If the job fails again, the fault is real. A new commit does not clear merge commit ${commit}. Owner-main decides how to clear pull request #${number}; do not change its label.\n`;
+
+export const pendingCancelled = (
+  number: number,
+  commit: string,
   subject: string,
   name: string,
   conclusion: string,
 ) =>
-  `::error::release pull request #${number} merge commit ${commit}: ${subject} job ${name} concluded ${conclusion}. Get the job green on that commit, then start release.yaml again; a fix needs a new commit.\n`;
+  `::error::release pull request #${number} merge commit ${commit}: ${subject} job ${name} concluded ${conclusion} in a cancelled run on commit ${commit}. The session that merges a batch cancels the push runs of each commit except the last one. If ${commit} is not the last commit of its batch, there is nothing to do: the release run of the last commit goes on. If ${commit} is the last one, rerun the cancelled run, then start release.yaml again.\n`;
+
+export const pendingSkipped = (
+  number: number,
+  commit: string,
+  subject: string,
+  name: string,
+) =>
+  `::error::release pull request #${number} merge commit ${commit}: ${subject} job ${name} was skipped on commit ${commit}. The release needs a job that ran. Open the push run and look for the cause. If a job before it failed, rerun the failed jobs of that run, then start release.yaml again. If a condition skipped the job, repair the condition in a new commit; the release run of that commit starts by itself.\n`;
 
 export const pendingWaiting = (
   number: number,

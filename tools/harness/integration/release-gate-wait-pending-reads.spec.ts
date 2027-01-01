@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CHECK,
   fixture,
   greenIntegration,
   job,
@@ -61,13 +62,7 @@ describe("the release gate wait script pending release pull requests", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      pendingConcluded(
-        RELEASE_PR,
-        PENDING,
-        "integration.yml run 301",
-        "integration-kore",
-        "failure",
-      ),
+      pendingConcluded(RELEASE_PR, PENDING, "integration-kore", "failure", 301),
     );
   });
 });
@@ -99,7 +94,7 @@ describe("the release gate wait script pending release pull requests", () => {
     );
   });
 
-  it("makes fewer than 1,000 gh calls an hour over a full wait, reading the list once and each finished run once", () => {
+  it("makes fewer than 1,000 gh calls an hour over a full wait, reading the list in each poll and each finished run once", () => {
     const result = wait(
       fixture({
         pulls: [
@@ -122,7 +117,7 @@ describe("the release gate wait script pending release pull requests", () => {
     expect(polls).toBeGreaterThan(10);
     expect(
       result.calls.filter((call) => call.includes("/pulls?")),
-    ).toHaveLength(1);
+    ).toHaveLength(polls + 1);
     expect(
       result.calls.filter((call) => call.includes(`head_sha=${PENDING}`)),
     ).toHaveLength(2);
@@ -134,5 +129,81 @@ describe("the release gate wait script pending release pull requests", () => {
     ).toHaveLength(1);
     const callsPerHour = (result.calls.length * 3600) / (polls * 180);
     expect(callsPerHour).toBeLessThan(1000);
+  });
+});
+
+const inProgressCheck = JSON.stringify(jobs(job("check", "in_progress", null)));
+
+describe("the release gate wait script reads the pending release pull requests in every poll", () => {
+  it("fails on a merged untagged release pull request that appears after the first poll", () => {
+    const result = wait(
+      fixture({
+        pulls: [
+          pull(RELEASE_PR, PENDING, {
+            integrationRuns: runList(run(301, { head: PENDING })),
+            checkRuns: runList(run(302, { head: PENDING })),
+          }),
+        ],
+        extraJobs: {
+          301: jobs(
+            job("integration-kore", "completed", "failure"),
+            job("integration-harness"),
+            job("integration"),
+          ),
+          302: jobs(job("check")),
+        },
+        faults: {
+          pulls: [{ kind: "raw", body: "[]" }],
+          [`jobs-${CHECK}`]: [
+            { kind: "raw", body: inProgressCheck },
+            { kind: "raw", body: inProgressCheck },
+          ],
+        },
+      }),
+      { RELEASE_GATE_TIMEOUT_SECONDS: "30" },
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      pendingConcluded(RELEASE_PR, PENDING, "integration-kore", "failure", 301),
+    );
+    expect(
+      result.calls.filter((call) => call.includes("/pulls?")),
+    ).toHaveLength(2);
+  });
+});
+
+describe("the release gate wait script reads the pending release pull requests in every poll", () => {
+  it("fails on a merged untagged release pull request that appears in the poll where the own commit is green", () => {
+    const result = wait(
+      fixture({
+        pulls: [
+          pull(RELEASE_PR, PENDING, {
+            integrationRuns: runList(run(301, { head: PENDING })),
+            checkRuns: runList(run(302, { head: PENDING })),
+          }),
+        ],
+        extraJobs: {
+          301: jobs(
+            job("integration-kore", "completed", "failure"),
+            job("integration-harness"),
+            job("integration"),
+          ),
+          302: jobs(job("check")),
+        },
+        faults: {
+          pulls: [{ kind: "raw", body: "[]" }],
+          [`jobs-${CHECK}`]: [{ kind: "raw", body: inProgressCheck }],
+        },
+      }),
+      { RELEASE_GATE_TIMEOUT_SECONDS: "30" },
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      pendingConcluded(RELEASE_PR, PENDING, "integration-kore", "failure", 301),
+    );
   });
 });

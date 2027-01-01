@@ -11,8 +11,8 @@ deadline=$(( $(date +%s) + timeout ))
 
 declare -A run_ids=()
 declare -A finished=()
-pulls_read=0
 pending_lines=()
+pull_number=""
 
 one_line() {
   printf '%s' "$1" | tr '\n' ' ' | cut -c1-240
@@ -147,12 +147,13 @@ record_failure() {
   local job="$4"
   local conclusion="$5"
   local jobs_json="$6"
-  if [ -n "$scope" ]; then
-    failures+=("$scope$subject job $job concluded $conclusion. Get the job green on that commit, then start release.yaml again; a fix needs a new commit.")
-  elif run_is_cancelled "$jobs_json"; then
-    failures+=("$subject job $job concluded $conclusion in a cancelled run on commit $commit. The session that merges a batch cancels the push runs of each commit except the last one. If $commit is not the last commit of its batch, there is nothing to do: the release run of the last commit goes on. If $commit is the last one, rerun the cancelled run, then start release.yaml again.")
+  local run_id="$7"
+  if run_is_cancelled "$jobs_json"; then
+    failures+=("$scope$subject job $job concluded $conclusion in a cancelled run on commit $commit. The session that merges a batch cancels the push runs of each commit except the last one. If $commit is not the last commit of its batch, there is nothing to do: the release run of the last commit goes on. If $commit is the last one, rerun the cancelled run, then start release.yaml again.")
   elif [ "$conclusion" = skipped ]; then
-    failures+=("$subject job $job was skipped on commit $commit. The release needs a job that ran. Open the push run and look for the cause. If a job before it failed, rerun the failed jobs of that run, then start release.yaml again. If a condition skipped the job, repair the condition in a new commit; the release run of that commit starts by itself.")
+    failures+=("$scope$subject job $job was skipped on commit $commit. The release needs a job that ran. Open the push run and look for the cause. If a job before it failed, rerun the failed jobs of that run, then start release.yaml again. If a condition skipped the job, repair the condition in a new commit; the release run of that commit starts by itself.")
+  elif [ -n "$scope" ]; then
+    failures+=("$scope$subject job $job concluded $conclusion. To continue, rerun the failed or cancelled jobs of run $run_id, then start release.yaml again. If the job fails again, the fault is real. A new commit does not clear merge commit $commit. Owner-main decides how to clear pull request #$pull_number; do not change its label.")
   else
     failures+=("$subject job $job concluded $conclusion on commit $commit. Get the job green on this commit, then start release.yaml again; a fix needs a new commit.")
   fi
@@ -215,7 +216,7 @@ check_workflow() {
       continue
     fi
     if [ "$conclusion" != success ]; then
-      record_failure "$commit" "$scope" "$subject" "$job" "$conclusion" "$jobs_json"
+      record_failure "$commit" "$scope" "$subject" "$job" "$conclusion" "$jobs_json" "$run_id"
       all_ok=0
     fi
   done
@@ -296,26 +297,23 @@ join_by() {
 while :; do
   waiting=()
   failures=()
+  pending_lines=()
 
   check_workflow "$sha" "" integration.yml integration-kore integration-harness
   check_workflow "$sha" "" check.yml check
 
-  if [ "$pulls_read" = 0 ]; then
-    if read_pending_pulls; then
-      pulls_read=1
-    else
-      waiting+=("$error_text")
-    fi
+  if ! read_pending_pulls; then
+    waiting+=("$error_text")
   fi
 
   for line in "${pending_lines[@]}"; do
     IFS=$'\t' read -r number commit <<<"$line"
     if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
       waiting+=("release pull request #$number has no readable merge commit: merge_commit_sha is $commit. Rerun the release once GitHub sets it")
-      pulls_read=0
       continue
     fi
     scope="release pull request #$number merge commit $commit: "
+    pull_number="$number"
     check_workflow "$commit" "$scope" integration.yml integration-kore integration-harness
     check_workflow "$commit" "$scope" check.yml check
   done

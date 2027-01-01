@@ -6,7 +6,9 @@ import {
   pageLimit,
   passedLine,
   PENDING,
+  pendingCancelled,
   pendingConcluded,
+  pendingSkipped,
   pull,
   RELEASE_PR,
   run,
@@ -66,13 +68,7 @@ describe("the release gate wait script release pull request states", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      pendingConcluded(
-        RELEASE_PR,
-        PENDING,
-        "integration.yml run 301",
-        "integration-kore",
-        "failure",
-      ),
+      pendingConcluded(RELEASE_PR, PENDING, "integration-kore", "failure", 301),
     );
   });
 
@@ -104,13 +100,7 @@ describe("the release gate wait script pages of merged release pull requests", (
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      pendingConcluded(
-        RELEASE_PR,
-        PENDING,
-        "integration.yml run 301",
-        "integration-kore",
-        "failure",
-      ),
+      pendingConcluded(RELEASE_PR, PENDING, "integration-kore", "failure", 301),
     );
   });
 
@@ -180,12 +170,73 @@ describe("the release gate wait script page of 99 merged release pull requests",
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      pendingConcluded(
+      pendingConcluded(RELEASE_PR, PENDING, "integration-kore", "failure", 301),
+    );
+  });
+});
+
+describe("the release gate wait script names the advice for a merged untagged release pull request", () => {
+  it("gives the cancelled advice of the own commit when a job of its merge commit is cancelled", () => {
+    const result = wait(
+      fixture({
+        pulls: [
+          pull(RELEASE_PR, PENDING, {
+            integrationRuns: runList(run(301, { head: PENDING })),
+            checkRuns: runList(run(302, { head: PENDING })),
+          }),
+        ],
+        extraJobs: {
+          301: jobs(
+            job("integration-kore", "completed", "cancelled"),
+            job("integration-harness"),
+            job("integration"),
+          ),
+          302: jobs(job("check")),
+        },
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      pendingCancelled(
         RELEASE_PR,
         PENDING,
         "integration.yml run 301",
         "integration-kore",
-        "failure",
+        "cancelled",
+      ),
+    );
+  });
+
+  it("gives the skipped advice of the own commit when a job of its merge commit is skipped", () => {
+    const result = wait(
+      fixture({
+        pulls: [
+          pull(RELEASE_PR, PENDING, {
+            integrationRuns: runList(run(301, { head: PENDING })),
+            checkRuns: runList(run(302, { head: PENDING })),
+          }),
+        ],
+        extraJobs: {
+          301: jobs(
+            job("integration-kore"),
+            job("integration-harness", "completed", "skipped"),
+            job("integration"),
+          ),
+          302: jobs(job("check")),
+        },
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      pendingSkipped(
+        RELEASE_PR,
+        PENDING,
+        "integration.yml run 301",
+        "integration-harness",
       ),
     );
   });
