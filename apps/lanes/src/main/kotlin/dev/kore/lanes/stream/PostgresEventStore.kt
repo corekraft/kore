@@ -9,18 +9,9 @@ import org.springframework.jdbc.core.RowMapper
 
 private val log = LoggerFactory.getLogger("dev.kore.lanes.stream")
 
-class PostgresEventStore(
-    private val jdbc: JdbcTemplate,
-    private val keptLimit: Int = DEFAULT_KEPT_LIMIT,
-) : EventStore {
+class PostgresEventStore(private val jdbc: JdbcTemplate) : EventStore {
     private val listeners = CopyOnWriteArrayList<(StoredEvent) -> Unit>()
     private val json = ObjectMapper()
-
-    init {
-        require(keptLimit >= 1) {
-            "The limit of kept events is $keptLimit. Set it to one or more, so that the newest event stays stored."
-        }
-    }
 
     @Synchronized
     override fun append(event: NewEvent): StoredEvent {
@@ -31,13 +22,12 @@ class PostgresEventStore(
             )
         }
         val stored = insert(event)
-        jdbc.update(DROP_OLDEST_SQL, stored.id - keptLimit)
         listeners.toList().forEach { notifyOne(it, stored) }
         return stored
     }
 
     override fun after(product: String, afterId: Long): List<StoredEvent> =
-        jdbc.query(AFTER_SQL, eventRow, product, afterId)
+        jdbc.query(AFTER_SQL, eventRow, product, afterId, PAGE_SIZE)
 
     override fun subscribe(listener: (StoredEvent) -> Unit): AutoCloseable {
         listeners += listener
@@ -94,16 +84,14 @@ class PostgresEventStore(
     }
 
     companion object {
-        const val DEFAULT_KEPT_LIMIT = 100_000
+        const val PAGE_SIZE = 1_000
 
         private const val INSERT_SQL =
             "INSERT INTO stream_events (kind, product, recorded_at, detail, request_key) VALUES (?, ?, ?, CAST(? AS jsonb), ?) RETURNING row_id"
         private const val BY_KEY_SQL =
             "SELECT row_id, kind, product, recorded_at, CAST(detail AS text) AS detail FROM stream_events WHERE request_key = ?"
         private const val AFTER_SQL =
-            "SELECT row_id, kind, product, recorded_at, CAST(detail AS text) AS detail FROM stream_events WHERE product = ? AND row_id > ? ORDER BY row_id"
-        private const val DROP_OLDEST_SQL =
-            "DELETE FROM stream_events WHERE row_id <= ?"
+            "SELECT row_id, kind, product, recorded_at, CAST(detail AS text) AS detail FROM stream_events WHERE product = ? AND row_id > ? ORDER BY row_id LIMIT ?"
     }
 }
 

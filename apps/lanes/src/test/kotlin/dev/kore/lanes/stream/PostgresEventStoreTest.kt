@@ -74,13 +74,49 @@ class PostgresEventStoreTest {
     }
 
     @Test
-    fun `drops the oldest events above the limit of kept events and keeps the newest`() {
-        val store = PostgresEventStore(ClaimsDatabase.migratedJdbc(), keptLimit = 2)
-        store.append(event(slot = "one"))
-        store.append(event(slot = "two"))
-        store.append(event(slot = "three"))
+    fun `keeps every event when the count passes the old limit of 100000`() {
+        val jdbc = ClaimsDatabase.migratedJdbc()
+        val store = PostgresEventStore(jdbc)
+        jdbc.update(
+            "INSERT INTO stream_events (kind, product, recorded_at, detail) " +
+                "SELECT 'claim-made', 'alpha', '2026-12-30T10:00:00Z', jsonb_build_object('slot', 'old') " +
+                "FROM generate_series(1, 100000)",
+        )
+        store.append(event(slot = "new"))
 
-        assertThat(store.after("alpha", 0).map { it.detail["slot"] }).containsExactly("two", "three")
+        val seen = mutableListOf<StoredEvent>()
+        var afterId = 0L
+        while (true) {
+            val page = store.after("alpha", afterId)
+            if (page.isEmpty()) break
+            seen += page
+            afterId = page.last().id
+        }
+
+        assertThat(seen.size).isEqualTo(100001)
+        assertThat(seen.map { it.id }.distinct().size).isEqualTo(100001)
+        assertThat(seen.last().detail["slot"]).isEqualTo("new")
+    }
+
+    @Test
+    fun `holds at most the page size in an answer and gives the next page after the last id`() {
+        val jdbc = ClaimsDatabase.migratedJdbc()
+        val store = PostgresEventStore(jdbc)
+        jdbc.update(
+            "INSERT INTO stream_events (kind, product, recorded_at, detail) " +
+                "SELECT 'claim-made', 'alpha', '2026-12-30T10:00:00Z', jsonb_build_object('slot', 'old') " +
+                "FROM generate_series(1, ${PostgresEventStore.PAGE_SIZE + 1})",
+        )
+
+        val first = store.after("alpha", 0)
+        val next = store.after("alpha", first.last().id)
+
+        assertThat(first.size).isEqualTo(PostgresEventStore.PAGE_SIZE)
+        assertThat(first.first().id).isEqualTo(1L)
+        assertThat(first.last().id).isEqualTo(PostgresEventStore.PAGE_SIZE.toLong())
+        assertThat(first.zipWithNext().all { (earlier, later) -> earlier.id < later.id }).isTrue()
+        assertThat(next.size).isEqualTo(1)
+        assertThat(next.single().id).isEqualTo(first.last().id + 1)
     }
 
     @Test
