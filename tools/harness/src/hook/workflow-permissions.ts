@@ -208,14 +208,14 @@ function parseFileWorkflow(file: string, text: string): ParsedFileWorkflow {
   if (raw.length > 0) {
     return { refusal: raw };
   }
+  const nodes = nodeProblems(file, text);
+  if (nodes.length > 0) {
+    return { refusal: nodes };
+  }
   const parsed = parseWorkflow(text);
   const faults = parseFaultProblems(file, parsed);
   if (faults.length > 0) {
     return { refusal: faults };
-  }
-  const nodes = nodeProblems(file, text);
-  if (nodes.length > 0) {
-    return { refusal: nodes };
   }
   const workflow = parsed.workflow;
   const duplicateOn = `${file}: on: appears more than once; keep one on: key`;

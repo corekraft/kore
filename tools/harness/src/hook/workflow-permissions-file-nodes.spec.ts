@@ -1,6 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { readonly } from "./workflow-permissions-support.js";
+import { readonly, release } from "./workflow-permissions-support.js";
 import { permissionProblems } from "./workflow-permissions.js";
+
+const RELEASE_ON =
+  'on:\n  push:\n    tags: ["v[0-9]+.[0-9]+.[0-9]+"]\n  workflow_dispatch:\n';
+
+describe("permissionProblems: explicit tags on on:", () => {
+  it("refuses the !!set tag on on:, naming the file, the line and the fix, with no trigger list read", () => {
+    const text = (readonly("ci.yml")["ci.yml"] ?? "").replace(
+      "on:\n  pull_request:",
+      "on: !!set {}",
+    );
+    expect(permissionProblems({ "ci.yml": text })).toEqual([
+      "ci.yml: line 2: explicit YAML tag !!set; write it without the tag",
+    ]);
+  });
+
+  it("refuses a !!merge tag on a map under on:, before the parser's warning, naming the file, the line and the fix", () => {
+    const text = (readonly("ci.yml")["ci.yml"] ?? "").replace(
+      "on:\n  pull_request:",
+      "on: !!merge {push: null}",
+    );
+    expect(permissionProblems({ "ci.yml": text })).toEqual([
+      "ci.yml: line 2: explicit YAML tag !!merge; write it without the tag",
+    ]);
+  });
+
+  it("refuses a release trigger list under a !!set tag, so pull_request is neither lost nor read as an empty list", () => {
+    const text = release().replace(
+      RELEASE_ON,
+      "on: !!set {push: null, pull_request: null}\n",
+    );
+    expect(permissionProblems({ "release.yaml": text })).toEqual([
+      "release.yaml: line 2: explicit YAML tag !!set; write it without the tag",
+    ]);
+  });
+});
 
 describe("permissionProblems: explicit YAML tags and self-referring aliases", () => {
   it("refuses an explicit tag on the on: value, naming the file, the line and the fix", () => {
