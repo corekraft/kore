@@ -257,7 +257,7 @@ test("the snapshot ServiceAccount is bound to the daily job's freshness Role, in
   });
 });
 
-test("every container of the snapshot job has CPU and memory requests equal to its limits", async () => {
+test("every container of the snapshot job, init containers included, has CPU and memory requests equal to its limits", async () => {
   const containers = resourcesOfEachContainer(await snapshotJob());
   expect(containers.length).toBeGreaterThan(0);
   for (const { requests, limits } of containers) {

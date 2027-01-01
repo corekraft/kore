@@ -42,6 +42,7 @@ export interface Container {
     volumeMounts?: unknown[];
     env: { name: string; value?: string }[];
   }[];
+  initContainers?: unknown[];
   volumes?: unknown[];
 }
 
@@ -127,7 +128,8 @@ interface Resources {
 }
 
 export function resourcesOfEachContainer(job: Container): Resources[] {
-  return job.containers!.map(
+  const containers = [...job.containers!, ...(job.initContainers ?? [])];
+  return containers.map(
     (container) => (container as unknown as { resources: Resources }).resources,
   );
 }
