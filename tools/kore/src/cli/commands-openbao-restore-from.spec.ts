@@ -133,7 +133,7 @@ function olderManifest(): string {
   });
 }
 
-function readerFor(): OpenBaoDrillRecordReader {
+function restore(flags: string[], runner: Runner, repo = repository()) {
   const record: DrillRecord = {
     fact: "restoreDrillPassed",
     environment: "nonprod",
@@ -143,17 +143,20 @@ function readerFor(): OpenBaoDrillRecordReader {
     sealKeyId: "seal-one",
     passed: true,
   };
-  return { read: vi.fn(async () => record) };
-}
-
-function context(flags: string[], runner: Runner, repo = repository()) {
-  return fakeContext({
-    command: "data",
-    action: "openbao-restore",
-    parsed: parseArgs(flags),
-    repository: repo,
+  const reader: OpenBaoDrillRecordReader = {
+    read: vi.fn(async () => record),
+  };
+  return openbaoSnapshotRestoreCommand(
+    fakeContext({
+      command: "data",
+      action: "openbao-restore",
+      parsed: parseArgs(flags),
+      repository: repo,
+      runner,
+    }),
     runner,
-  });
+    { reader, now: () => NOW },
+  );
 }
 
 beforeEach(() => {
@@ -165,11 +168,7 @@ test("with --from, the command reads the older snapshot the key names and prints
   const { runner, calls } = scriptedRunner();
   const admin = scriptedAdmin(OLDER_OBJECT, olderManifest());
   await expect(
-    openbaoSnapshotRestoreCommand(
-      context(["--identity", IDENTITY, "--from", OLDER_OBJECT], runner),
-      runner,
-      { reader: readerFor(), now: () => NOW },
-    ),
+    restore(["--identity", IDENTITY, "--from", OLDER_OBJECT], runner),
   ).rejects.toThrow(NOT_BUILT);
   expect(print).toHaveBeenCalledWith(OLDER_FACTS, false);
   expect(calls.map((call) => call[0])).toEqual(["kubectl", "kubectl", "sops"]);
@@ -184,11 +183,7 @@ test("with --from and no object key, the command refuses by name before it reads
   const { runner, calls } = scriptedRunner();
   scriptedAdmin(OLDER_OBJECT, olderManifest());
   await expect(
-    openbaoSnapshotRestoreCommand(
-      context(["--identity", IDENTITY, "--from"], runner),
-      runner,
-      { reader: readerFor(), now: () => NOW },
-    ),
+    restore(["--identity", IDENTITY, "--from"], runner),
   ).rejects.toThrow(
     "--from needs an object key: pass --from <object key> of an OpenBao snapshot the backup target holds, or drop --from to read the newest snapshot",
   );
@@ -201,14 +196,10 @@ test("with --from and the flag off, the command refuses with the same text as wi
   const { runner, calls } = scriptedRunner();
   const admin = scriptedAdmin(OLDER_OBJECT, olderManifest());
   await expect(
-    openbaoSnapshotRestoreCommand(
-      context(
-        ["--identity", IDENTITY, "--from", OLDER_OBJECT],
-        runner,
-        repository({}),
-      ),
+    restore(
+      ["--identity", IDENTITY, "--from", OLDER_OBJECT],
       runner,
-      { reader: readerFor(), now: () => NOW },
+      repository({}),
     ),
   ).rejects.toThrow(new Error(NOT_BUILT_FLAG_OFF));
   expect(calls).toEqual([]);
