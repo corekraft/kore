@@ -359,6 +359,7 @@ class WeightBoardTest {
             ProductWeight(product = "alpha", weight = 3, share = 1.0, realShare = 0.0, version = 0),
             ProductWeight(product = "beta", weight = 0, share = 0.0, realShare = 0.0, version = 0),
         )
+        verify(port, never()).openLeaves("beta")
     }
 
     @Test
@@ -371,6 +372,28 @@ class WeightBoardTest {
             ProductWeight(product = "alpha", weight = 0, share = 0.0, realShare = 0.0, version = 0),
             ProductWeight(product = "beta", weight = 0, share = 0.0, realShare = 0.0, version = 0),
         )
+        verifyNoInteractions(port)
+    }
+
+    @Test
+    fun `reads the open pull requests once for the listing and stops per product at the first eligible leaf`() {
+        given(store.currentWeights()).willReturn(mapOf("alpha" to 1L, "beta" to 1L))
+        given(port.openPullRequests()).willReturn(GitHubResult.Done(emptyList()))
+        given(port.openLeaves("alpha")).willReturn(GitHubResult.Done(leavesFor("alpha", first = 1)))
+        given(port.openLeaves("beta")).willReturn(GitHubResult.Done(leavesFor("beta", first = 101)))
+        given(port.issue(2)).willReturn(readyIssue(2, "alpha"))
+        given(port.issue(102)).willReturn(readyIssue(102, "beta"))
+
+        assertThat(listed()).containsExactly(
+            ProductWeight(product = "alpha", weight = 1, share = 0.5, realShare = 0.0, version = 0),
+            ProductWeight(product = "beta", weight = 1, share = 0.5, realShare = 0.0, version = 0),
+        )
+        verify(port, times(1)).openLeaves("alpha")
+        verify(port, times(1)).openLeaves("beta")
+        verify(port, times(1)).issue(2)
+        verify(port, times(1)).issue(102)
+        verify(port, times(1)).openPullRequests()
+        verifyNoMoreInteractions(port)
     }
 
     @Test
@@ -536,9 +559,34 @@ class WeightBoardTest {
         assertThat(board.listWeights()).isEqualTo(ListWeightsOutcome.Refused(refused))
     }
 
+    private fun leavesFor(product: String, first: Int): List<OpenLeaf> =
+        (0 until 50).map { index ->
+            OpenLeaf(
+                number = first + index,
+                labels =
+                    if (index == 0) {
+                        listOf("product-$product")
+                    } else {
+                        listOf("product-$product", "ready-for-agent")
+                    },
+            )
+        }
+
+    private fun readyIssue(number: Int, product: String): GitHubResult<IssueView> =
+        GitHubResult.Done(
+            IssueView(
+                number = number,
+                state = IssueState.OPEN,
+                labels = listOf("product-$product", "ready-for-agent"),
+                assignees = emptyList(),
+                subIssueCount = 0,
+                openBlockers = emptyList(),
+            ),
+        )
+
     private fun eligible(product: String, leaf: Int) {
         given(port.openLeaves(product))
-            .willReturn(GitHubResult.Done(listOf(OpenLeaf(leaf, listOf("product-$product")))))
+            .willReturn(GitHubResult.Done(listOf(OpenLeaf(leaf, listOf("product-$product", "ready-for-agent")))))
         given(port.issue(leaf))
             .willReturn(
                 GitHubResult.Done(

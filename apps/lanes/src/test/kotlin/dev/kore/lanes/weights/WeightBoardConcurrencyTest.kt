@@ -3,9 +3,11 @@ package dev.kore.lanes.weights
 import dev.kore.lanes.audit.AuditLog
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.OpenLeaf
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
@@ -144,6 +146,43 @@ class WeightBoardConcurrencyTest {
             assertThat(appends.get())
                 .describedAs("the write must wait until the listing has read the weights and the versions")
                 .isEqualTo(0)
+        } finally {
+            release.countDown()
+            listing.join()
+            writer.join()
+        }
+
+        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-w", version = 0, caller = "caller"))
+    }
+
+    @Test
+    fun `a write goes through while the GitHub port hangs in openLeaves`() {
+        val entries = CopyOnWriteArrayList<WeightEntry>()
+        val store = statefulStore(entries)
+        given(store.currentWeights()).willReturn(mapOf("alpha" to 3L))
+        val claims = mock(OpenClaimCounter::class.java)
+        given(claims.openClaimsByProduct()).willReturn(GitHubResult.Done(emptyMap()))
+        val insideOpenLeaves = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val port = mock(GitHubPort::class.java)
+        given(port.openLeaves("alpha")).willAnswer {
+            insideOpenLeaves.countDown()
+            release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            GitHubResult.Done(emptyList<OpenLeaf>())
+        }
+        val board = WeightBoard(store, claims, mock(AuditLog::class.java), port)
+        val outcome = AtomicReference<SetWeightOutcome>()
+        val listing = Thread { board.listWeights() }
+        val writer = Thread { outcome.set(board.setWeight("key-w", "alpha", 3, "x", 0, "caller")) }
+        try {
+            listing.start()
+            assertThat(insideOpenLeaves.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
+            writer.start()
+            writer.join(5000)
+            assertThat(writer.isAlive)
+                .describedAs("the write must not wait for the GitHub port")
+                .isFalse()
+            assertThat(outcome.get()).isEqualTo(SetWeightOutcome.Written)
         } finally {
             release.countDown()
             listing.join()
