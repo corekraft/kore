@@ -694,13 +694,21 @@ test('refuses an agent name with a token fragment or long hex', () => {
   }
 });
 
-test('refuses a capability id with a token fragment or long hex', () => {
+test('refuses a capability id with an underscore or a 20-hex run', () => {
   for (const name of ['refused-lane-capability-id-token.json', 'refused-lane-capability-id-hex.json']) {
     const errors = checkSnapshot(schema, readFixture(`lane/${name}`));
     assert.equal(errors.length, 1, `${name}: ${JSON.stringify(errors)}`);
     assert.equal(errors[0].path, '$.products[0].lane.domains[0].capabilities[0].id');
     assert.match(errors[0].message, /does not match/);
   }
+});
+
+test('refuses a capability id outside its lane domain', () => {
+  const errors = checkSnapshot(schema, readFixture('lane/refused-lane-capability-domain.json'));
+  assert.deepEqual(errors, [{
+    path: '$.products[0].lane.domains[0].capabilities[0].id',
+    message: '$.products[0].lane.domains[0].capabilities[0].id the capability id must start with the domain of its lane and a slash.',
+  }]);
 });
 
 test('accepts a lane with no domains part and no unassigned part', () => {

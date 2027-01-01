@@ -141,8 +141,9 @@ A link of a lane subject is an issue or a pull request of a repository in `allow
 - `fixtures/lane/refused-lane-agent-name.json` is refused. The name of agent `a1` is `/home/agent/x`, and the agent name pattern refuses the slashes and the path.
 - `fixtures/lane/refused-lane-agent-name-token.json` is refused. The name of agent `a1` is `ghp_`, and the agent name pattern refuses the token fragment.
 - `fixtures/lane/refused-lane-agent-name-hex.json` is refused. The name of agent `a1` is 40 hexadecimal characters, and the agent name pattern refuses the long hex string.
-- `fixtures/lane/refused-lane-capability-id-token.json` is refused. The capability id is `factory/ghp_`, and the capability id pattern refuses the token fragment and the underscore.
+- `fixtures/lane/refused-lane-capability-id-token.json` is refused. The capability id is `factory/ghp_`, and the capability id pattern refuses the two token looks (`ghp_` and `github_pat_`) and the underscore.
 - `fixtures/lane/refused-lane-capability-id-hex.json` is refused. The capability id holds 40 hexadecimal characters, and the capability id pattern refuses the long hex string.
+- `fixtures/lane/refused-lane-capability-domain.json` is refused. The capability id is `kore-api/x` in the lane domain `factory`, and the checker refuses a capability id whose part before the slash is not the domain of its lane.
 
 ## Lane record
 

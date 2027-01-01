@@ -242,6 +242,18 @@ function checkObject(node, value, path, root, errors) {
       visit(node.additionalProperties, child, childPath, root, errors);
     }
   }
+  checkLaneDomain(node, value, path, root, errors);
+}
+
+function checkLaneDomain(node, value, path, root, errors) {
+  if (node !== root.$defs?.laneDomain) return;
+  if (typeof value.domain !== 'string' || !Array.isArray(value.capabilities)) return;
+  value.capabilities.forEach((capability, index) => {
+    if (!isObject(capability) || typeof capability.id !== 'string') return;
+    if (capability.id.startsWith(`${value.domain}/`)) return;
+    const idPath = `${path}.capabilities[${index}].id`;
+    errors.push({ path: idPath, message: `${idPath} the capability id must start with the domain of its lane and a slash.` });
+  });
 }
 
 function resolveRef(ref, root) {
