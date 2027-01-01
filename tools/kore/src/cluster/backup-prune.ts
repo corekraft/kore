@@ -11,7 +11,7 @@ import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 
 export interface PruneOptions {
   runner: Runner;
-  admin: (credentials: S3Credentials) => ObjectAdmin;
+  admin: (credentials: S3Credentials) => ObjectAdmin & ObjectReader;
   confirm: ((question: string) => Promise<boolean>) | undefined;
   inCluster: boolean;
   signingKeys?: retention.RetentionCheck["signingKeys"];
@@ -29,6 +29,7 @@ interface PlannedSelection {
   selected: string[];
   reason?: string;
   unverified?: retention.UnverifiedSet[];
+  failure?: Error;
 }
 
 const PRUNE = "kore backup prune";
@@ -100,18 +101,30 @@ async function removeSelected(
   await removeAll(remover, selected, environment.name);
 }
 
-function canRead(admin: ObjectAdmin): admin is ObjectAdmin & ObjectReader {
-  return typeof (admin as { get?: unknown }).get === "function";
+function refusalPlan(
+  error: unknown,
+): { selected: string[]; failure: Error } | undefined {
+  if (!(error instanceof Error)) {
+    return undefined;
+  }
+  const selected = (error as { selected?: unknown }).selected;
+  if (
+    !Array.isArray(selected) ||
+    !selected.every((key) => typeof key === "string")
+  ) {
+    return undefined;
+  }
+  return { selected, failure: error };
 }
 
 async function planSelection(
   listed: readonly string[],
   kept: number,
-  reader: ObjectAdmin,
+  reader: ObjectAdmin & ObjectReader,
   environment: string,
   signingKeys: retention.RetentionCheck["signingKeys"],
 ): Promise<PlannedSelection> {
-  if (canRead(reader) && typeof retention.retentionPlan === "function") {
+  try {
     const plan = await retention.retentionPlan(listed, kept, {
       environment,
       signingKeys,
@@ -122,12 +135,13 @@ async function planSelection(
       ...(plan.reason === undefined ? {} : { reason: plan.reason }),
       ...(plan.unverified.length === 0 ? {} : { unverified: plan.unverified }),
     };
+  } catch (error) {
+    const refused = refusalPlan(error);
+    if (refused === undefined) {
+      throw error;
+    }
+    return refused;
   }
-  const reason = retention.retentionReason(listed, kept);
-  return {
-    selected: retention.prunableBackups(listed, kept),
-    ...(reason === undefined ? {} : { reason }),
-  };
 }
 
 export async function pruneBackups(
@@ -175,23 +189,33 @@ export async function pruneBackups(
     environment.name,
     options.signingKeys,
   );
-  const selected = plan.selected;
+  return await applyPlan(repository, options, secret, plan);
+}
+
+async function applyPlan(
+  repository: Repository,
+  options: PruneOptions,
+  secret: string,
+  plan: PlannedSelection,
+): Promise<PruneReport> {
+  const declared = repository.environment.backup!;
+  const { target } = declared;
+  const kept = declared.retention.daily;
+  const { selected } = plan;
   const extra = {
     ...(plan.reason === undefined ? {} : { reason: plan.reason }),
     ...(plan.unverified === undefined ? {} : { unverified: plan.unverified }),
   };
-  if (selected.length === 0) {
-    return {
-      status: "nothing-to-prune",
-      bucket: target.bucket,
-      deleted: [],
-      ...extra,
-    };
+  if (selected.length > 0) {
+    await confirmDelete(repository, options.confirm!, target, kept, selected);
+    await removeSelected(repository, options, secret, selected);
   }
-  await confirmDelete(repository, options.confirm, target, kept, selected);
-  await removeSelected(repository, options, secret, selected);
+  if (plan.failure !== undefined) {
+    throw plan.failure;
+  }
+  const status = selected.length === 0 ? "nothing-to-prune" : "pruned";
   return {
-    status: "pruned",
+    status,
     bucket: target.bucket,
     deleted: selected,
     ...extra,

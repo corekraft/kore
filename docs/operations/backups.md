@@ -129,8 +129,12 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
 - **Retention and prune (built, dark).** The newest 14 daily backups per database
   are kept, or the newest 3 in nonprod. Prune keeps the overlay's count: 14, or 3 in nonprod. Where the target cannot enforce that itself, `kore backup prune
 --environment vps` removes the rest as the controller: it lists with the read
-  credential, asks for consent on a terminal, and only then deletes with the
-  delete credential, each backup's manifest first. It refuses in a job or a pod,
+  credential, counts and deletes only dump sets that verify, and never counts or
+  deletes a set that does not verify; it reports unverified sets. Prune deletes
+  nothing when a bucket with a dump group lists no public key; a snapshot-only
+  bucket needs no public key and keeps its manifest-presence rule. It asks for
+  consent on a terminal, and only then deletes with the delete credential, each
+  backup's manifest and signature first. It refuses in a job or a pod,
   and while `database-backups` is off. `kore backup policy --environment vps`
   prints the box's write-only policy: `s3:PutObject` alone, with an explicit deny
   on every delete and retention right. The R2 bucket, `kore-backups`, expires

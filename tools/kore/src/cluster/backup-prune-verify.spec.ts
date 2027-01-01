@@ -10,6 +10,7 @@ import { pruneBackups, type PruneOptions } from "./backup-prune.js";
 import { retentionPlan } from "./backup-retention.js";
 import type { ObjectAdmin, ObjectReader } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
+import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 
 vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
 vi.mock("./backup-controller-credentials.js", () => ({
@@ -125,4 +126,24 @@ test("an unverified set stays in the report while other sets are pruned", async 
     deleted: [OLDER],
     unverified,
   });
+});
+
+test("a short group with an unverified set prunes the other groups and ends with its error", async () => {
+  const refused = Object.assign(
+    new Error(
+      "only 1 of 2 required sets verify under vps/golden-path/pg-main/app; unverified sets: vps/golden-path/pg-main/app/2026-11-01T02-00-00Z.sql.age",
+    ),
+    { selected: [OLDER] },
+  );
+  vi.mocked(retentionPlan).mockRejectedValue(refused);
+  const { deps, confirm, log } = world();
+  await expect(pruneBackups(repository(), deps)).rejects.toThrow(
+    "only 1 of 2 required sets verify under vps/golden-path/pg-main/app; unverified sets: vps/golden-path/pg-main/app/2026-11-01T02-00-00Z.sql.age",
+  );
+  expect(confirm).toHaveBeenCalled();
+  expect(log.filter((entry) => entry.startsWith("remove:"))).toEqual([
+    `remove:AK-DELETE:${OLDER}${MANIFEST_SUFFIX}`,
+    `remove:AK-DELETE:${OLDER}${MANIFEST_SUFFIX}${SIGNATURE_SUFFIX}`,
+    `remove:AK-DELETE:${OLDER}`,
+  ]);
 });

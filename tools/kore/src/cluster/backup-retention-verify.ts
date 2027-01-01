@@ -1,5 +1,14 @@
 import { parseBackupObject } from "./backup-layout.js";
 import { parseBackupManifest } from "./backup-manifest.js";
+import {
+  groupsOf,
+  planSnapshots,
+  retentionReasonFrom,
+  shortSetFailure,
+  type BackupEntry,
+  type ShortGroup,
+  type UnverifiedSet,
+} from "./backup-retention-shared.js";
 import { backupSigningKeys } from "./backup-signing-keys.js";
 import {
   verifySignedManifest,
@@ -8,28 +17,10 @@ import {
 import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 import { assertManifestDescribes } from "./restore-target-checks.js";
 
-const BACKUP_NAME = /^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)\.(sql|snap)\.age$/;
-
-const DAY_PARTITION = /\/date=\d{4}-\d{2}-\d{2}$/;
-
-type BackupKind = "dump" | "snapshot";
-
-interface BackupEntry {
-  key: string;
-  prefix: string;
-  kind: BackupKind;
-  stamp: string;
-}
-
 export interface RetentionCheck {
   environment: string;
   signingKeys?: SigningKeyList | undefined;
   read: (key: string) => Promise<string>;
-}
-
-export interface UnverifiedSet {
-  key: string;
-  reason: string;
 }
 
 export interface RetentionPlan {
@@ -38,35 +29,30 @@ export interface RetentionPlan {
   reason?: string;
 }
 
+export class RetentionRefusedError extends Error {
+  constructor(
+    message: string,
+    readonly selected: string[],
+  ) {
+    super(message);
+    this.name = "RetentionRefusedError";
+  }
+}
+
 type CheckedRetention = RetentionCheck & { signingKeys: SigningKeyList };
 
-function kindOf(extension: string): BackupKind {
-  return extension === "snap" ? "snapshot" : "dump";
+interface GroupPlan {
+  selected: string[];
+  unverified: UnverifiedSet[];
+  short?: ShortGroup;
+  failure?: string;
 }
 
-function groupsOf(keys: readonly string[]): Map<string, BackupEntry[]> {
-  const groups = new Map<string, BackupEntry[]>();
-  for (const key of keys) {
-    const slash = key.lastIndexOf("/");
-    const match = BACKUP_NAME.exec(key.slice(slash + 1));
-    if (slash === -1 || match === null) {
-      continue;
-    }
-    const prefix = key.slice(0, slash).replace(DAY_PARTITION, "");
-    const kind = kindOf(match[2]!);
-    const groupKey = `${kind} ${prefix}`;
-    const group = groups.get(groupKey) ?? [];
-    group.push({ key, prefix, kind, stamp: match[1]! });
-    groups.set(groupKey, group);
-  }
-  return groups;
-}
-
-function fullSetRule(kind: BackupKind): string {
-  if (kind === "snapshot") {
-    return "a snapshot counts only as a full set, so check that the snapshot job uploads its manifest beside the snapshot";
-  }
-  return "a backup counts only as a full set, so check that the backup job signs and uploads its manifest and signature";
+interface GroupPlans {
+  selected: string[];
+  unverified: UnverifiedSet[];
+  short: ShortGroup[];
+  failures: string[];
 }
 
 function checkedFor(check: RetentionCheck): CheckedRetention {
@@ -93,19 +79,17 @@ async function readObject(check: RetentionCheck, key: string) {
   }
 }
 
+function isComplete(entry: BackupEntry, present: ReadonlySet<string>): boolean {
+  const manifest = `${entry.key}${MANIFEST_SUFFIX}`;
+  return present.has(manifest) && present.has(`${manifest}${SIGNATURE_SUFFIX}`);
+}
+
 async function verifyEntry(
   entry: BackupEntry,
-  present: ReadonlySet<string>,
   check: CheckedRetention,
 ): Promise<string | undefined> {
   const manifestKey = `${entry.key}${MANIFEST_SUFFIX}`;
   const signatureKey = `${manifestKey}${SIGNATURE_SUFFIX}`;
-  if (!present.has(manifestKey)) {
-    return `the manifest ${manifestKey} is missing`;
-  }
-  if (!present.has(signatureKey)) {
-    return `the signature ${signatureKey} is missing`;
-  }
   const bytes = await readObject(check, manifestKey);
   const signature = await readObject(check, signatureKey);
   try {
@@ -125,103 +109,111 @@ async function verifyEntry(
   }
 }
 
-function shortGroupError(
-  entry: BackupEntry,
-  verified: number,
-  keep: number,
-  unverified: readonly UnverifiedSet[],
-  environment: string,
-): Error {
-  const details =
-    unverified.length === 0
-      ? ""
-      : `; unverified sets: ${unverified
-          .map((item) => `${item.key} (${item.reason})`)
-          .join("; ")}`;
-  return new Error(
-    `only ${verified} of ${keep} required sets verify under ${entry.prefix}: nothing in that group was deleted${details}; ${fullSetRule(entry.kind)}. Check the signing key list of ${environment} in tools/kore/src/cluster/backup-signing-keys.ts, then rerun kore backup prune --environment ${environment}`,
-  );
-}
-
-async function planGroup(
+async function planDumpGroup(
   entries: readonly BackupEntry[],
   keep: number,
   present: ReadonlySet<string>,
   check: CheckedRetention,
-): Promise<RetentionPlan> {
-  const checked: { entry: BackupEntry; reason: string | undefined }[] = [];
+): Promise<GroupPlan> {
+  const verified: BackupEntry[] = [];
+  const incomplete: BackupEntry[] = [];
+  const unverified: UnverifiedSet[] = [];
   for (const entry of entries) {
-    checked.push({ entry, reason: await verifyEntry(entry, present, check) });
-  }
-  const unverified = checked.flatMap(({ entry, reason }) =>
-    reason === undefined ? [] : [{ key: entry.key, reason }],
-  );
-  const verified = checked
-    .filter(({ reason }) => reason === undefined)
-    .map(({ entry }) => entry)
-    .sort((a, b) => b.stamp.localeCompare(a.stamp));
-  if (verified.length < keep) {
-    throw shortGroupError(
-      entries[0]!,
-      verified.length,
-      keep,
-      unverified,
-      check.environment,
-    );
-  }
-  const kept = new Set(verified.slice(0, keep).map((entry) => entry.key));
-  return {
-    selected: verified
-      .filter((entry) => !kept.has(entry.key))
-      .map((entry) => entry.key),
-    unverified,
-  };
-}
-
-function snapshotClause(
-  entry: BackupEntry,
-  full: number,
-  keep: number,
-): string {
-  if (full === 0) {
-    return `no full set of snapshot and manifest exists under ${entry.prefix}: nothing in that group was selected; ${fullSetRule("snapshot")}`;
-  }
-  return `only ${full} of ${keep} full sets exist under ${entry.prefix}: nothing in that group was selected; ${fullSetRule("snapshot")}`;
-}
-
-function planSnapshots(
-  entries: readonly BackupEntry[],
-  keep: number,
-  present: ReadonlySet<string>,
-): { selected: string[]; clause?: string } {
-  const sorted = [...entries].sort((a, b) => b.stamp.localeCompare(a.stamp));
-  const full = sorted.filter((entry) =>
-    present.has(`${entry.key}${MANIFEST_SUFFIX}`),
-  );
-  if (full.length < keep) {
-    return {
-      selected: [],
-      clause: snapshotClause(entries[0]!, full.length, keep),
-    };
-  }
-  const kept = full.slice(0, keep);
-  const oldestKept = kept.at(-1);
-  if (oldestKept === undefined) {
-    return { selected: [] };
-  }
-  const keptKeys = new Set(kept.map((entry) => entry.key));
-  const selected: string[] = [];
-  for (const entry of sorted) {
-    const isFull = present.has(`${entry.key}${MANIFEST_SUFFIX}`);
-    if (isFull) {
-      if (!keptKeys.has(entry.key)) {
-        selected.push(entry.key);
-      }
-    } else if (entry.stamp < oldestKept.stamp) {
-      selected.push(entry.key);
+    if (!isComplete(entry, present)) {
+      incomplete.push(entry);
+      continue;
+    }
+    const reason = await verifyEntry(entry, check);
+    if (reason === undefined) {
+      verified.push(entry);
+    } else {
+      unverified.push({ key: entry.key, reason });
     }
   }
-  return { selected };
+  verified.sort((a, b) => b.stamp.localeCompare(a.stamp));
+  const prefix = entries[0]!.prefix;
+  if (verified.length < keep) {
+    if (unverified.length > 0) {
+      return {
+        selected: [],
+        unverified,
+        failure: shortSetFailure({
+          kind: "dump",
+          prefix,
+          verified: verified.length,
+          keep,
+          unverified,
+          environment: check.environment,
+        }),
+      };
+    }
+    return {
+      selected: [],
+      unverified,
+      short: { kind: "dump", prefix, full: verified.length },
+    };
+  }
+  const kept = verified.slice(0, keep);
+  const oldestKept = kept.at(-1)!;
+  const keptKeys = new Set(kept.map((entry) => entry.key));
+  const selected = [
+    ...verified
+      .filter((entry) => !keptKeys.has(entry.key))
+      .map((entry) => entry.key),
+    ...incomplete
+      .filter((entry) => entry.stamp < oldestKept.stamp)
+      .map((entry) => entry.key),
+  ];
+  return { selected, unverified };
+}
+
+async function planGroupFor(
+  group: readonly BackupEntry[],
+  keep: number,
+  present: ReadonlySet<string>,
+  check: CheckedRetention,
+): Promise<GroupPlan> {
+  if (group[0]!.kind === "snapshot") {
+    const planned = planSnapshots(group, keep, present);
+    return {
+      selected: planned.selected,
+      unverified: [],
+      ...(planned.full < keep
+        ? {
+            short: {
+              kind: "snapshot",
+              prefix: group[0]!.prefix,
+              full: planned.full,
+            },
+          }
+        : {}),
+    };
+  }
+  return await planDumpGroup(group, keep, present, check);
+}
+
+async function planAllGroups(
+  groups: Map<string, BackupEntry[]>,
+  keep: number,
+  present: ReadonlySet<string>,
+  check: CheckedRetention,
+): Promise<GroupPlans> {
+  const selected: string[] = [];
+  const unverified: UnverifiedSet[] = [];
+  const short: ShortGroup[] = [];
+  const failures: string[] = [];
+  for (const group of groups.values()) {
+    const planned = await planGroupFor(group, keep, present, check);
+    selected.push(...planned.selected);
+    unverified.push(...planned.unverified);
+    if (planned.short !== undefined) {
+      short.push(planned.short);
+    }
+    if (planned.failure !== undefined) {
+      failures.push(planned.failure);
+    }
+  }
+  return { selected, unverified, short, failures };
 }
 
 export async function retentionPlan(
@@ -230,31 +222,27 @@ export async function retentionPlan(
   check: RetentionCheck,
 ): Promise<RetentionPlan> {
   const effective = checkedFor(check);
-  requireSigningKey(effective);
-  const present = new Set(keys);
-  const selected: string[] = [];
-  const unverified: UnverifiedSet[] = [];
-  const clauses: { prefix: string; clause: string }[] = [];
-  for (const group of groupsOf(keys).values()) {
-    if (group[0]!.kind === "snapshot") {
-      const planned = planSnapshots(group, keep, present);
-      selected.push(...planned.selected);
-      if (planned.clause !== undefined) {
-        clauses.push({ prefix: group[0]!.prefix, clause: planned.clause });
-      }
-      continue;
-    }
-    const planned = await planGroup(group, keep, present, effective);
-    selected.push(...planned.selected);
-    unverified.push(...planned.unverified);
+  const groups = groupsOf(keys);
+  const hasDumps = [...groups.values()].some(
+    (group) => group[0]!.kind === "dump",
+  );
+  if (hasDumps) {
+    requireSigningKey(effective);
   }
-  const ordered = clauses.sort((a, b) => (a.prefix < b.prefix ? -1 : 1));
-  const reason =
-    ordered.length === 0
-      ? undefined
-      : `${ordered.map((item) => item.clause).join("; ")}, then rerun kore backup prune`;
+  const present = new Set(keys);
+  const { selected, unverified, short, failures } = await planAllGroups(
+    groups,
+    keep,
+    present,
+    effective,
+  );
+  selected.sort();
+  if (failures.length > 0) {
+    throw new RetentionRefusedError(failures.join("; "), selected);
+  }
+  const reason = retentionReasonFrom(short, keep);
   return {
-    selected: selected.sort(),
+    selected,
     unverified,
     ...(reason === undefined ? {} : { reason }),
   };

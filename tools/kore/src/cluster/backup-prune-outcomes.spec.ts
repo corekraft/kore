@@ -7,8 +7,12 @@ import {
   errorText,
 } from "./backup-controller-credentials.js";
 import { pruneBackups, type PruneOptions } from "./backup-prune.js";
-import { prunableBackups, retentionReason } from "./backup-retention.js";
-import type { ObjectAdmin } from "./backup-s3-admin.js";
+import {
+  prunableBackups,
+  retentionPlan,
+  retentionReason,
+} from "./backup-retention.js";
+import type { ObjectAdmin, ObjectReader } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
 
 vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
@@ -19,6 +23,7 @@ vi.mock("./backup-controller-credentials.js", () => ({
 vi.mock("./backup-retention.js", () => ({
   prunableBackups: vi.fn(),
   retentionReason: vi.fn(),
+  retentionPlan: vi.fn(),
 }));
 
 const READ: S3Credentials = { accessKeyId: "AK-READ", secretAccessKey: "SK-R" };
@@ -77,24 +82,27 @@ function world(
       return secret.endsWith("-read") ? READ : DELETE;
     },
   );
-  const admin = vi.fn((credentials: S3Credentials): ObjectAdmin => ({
-    list: async (prefix) => {
-      log.push(`list:${credentials.accessKeyId}:${prefix}`);
-      if (options.listFailure !== undefined) {
-        throw new Error(options.listFailure);
-      }
-      return LISTING;
-    },
-    remove: async (key) => {
-      log.push(`remove:${credentials.accessKeyId}:${key}`);
-      if (options.failOn === key) {
-        throw new Error(
-          options.removeFailure ??
-            `removing ${key} from backups failed with HTTP 500`,
-        );
-      }
-    },
-  }));
+  const admin = vi.fn(
+    (credentials: S3Credentials): ObjectAdmin & ObjectReader => ({
+      list: async (prefix) => {
+        log.push(`list:${credentials.accessKeyId}:${prefix}`);
+        if (options.listFailure !== undefined) {
+          throw new Error(options.listFailure);
+        }
+        return LISTING;
+      },
+      get: async () => "",
+      remove: async (key) => {
+        log.push(`remove:${credentials.accessKeyId}:${key}`);
+        if (options.failOn === key) {
+          throw new Error(
+            options.removeFailure ??
+              `removing ${key} from backups failed with HTTP 500`,
+          );
+        }
+      },
+    }),
+  );
   const confirm = vi.fn(async (_question: string) => {
     log.push("confirm");
     return true;
@@ -113,6 +121,15 @@ beforeEach(() => {
   vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(prunableBackups).mockReturnValue([OLDER]);
   vi.mocked(retentionReason).mockReturnValue(undefined);
+  vi.mocked(retentionPlan).mockImplementation(async (keys, keep) => {
+    const selected = vi.mocked(prunableBackups)(keys, keep);
+    const reason = vi.mocked(retentionReason)(keys, keep);
+    return {
+      selected,
+      unverified: [],
+      ...(reason === undefined ? {} : { reason }),
+    };
+  });
   vi.mocked(errorText).mockImplementation((error) =>
     error instanceof Error ? error.message : String(error),
   );
