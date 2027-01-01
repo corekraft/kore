@@ -128,8 +128,13 @@ class IngestRouteTest :
                 val result = IngestRoute(appender).post(laneFixture("refused-lane-agent-name"))
 
                 result shouldBe
-                    IngestResult.Redacted(
-                        listOf("/products/0/lane/domains/0/capabilities/0/agents/0/name")
+                    IngestResult.Invalid(
+                        listOf(
+                            "FIELD_INVALID: snapshot.products[0].lane.domains[0].capabilities[0]" +
+                                ".agents[0].name must start with a letter or digit, then letters, " +
+                                "digits, dots, underscores or hyphens, with no run of 20 hex " +
+                                "characters and no GitHub token prefix."
+                        )
                     )
                 result.httpStatus shouldBe 422
                 appender.posts.shouldBeEmpty()
