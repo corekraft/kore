@@ -36,6 +36,11 @@ agentRuntimeOperatorClient:
   clientId: ""
 agentNonprodLaneClient:
   disabled: false
+platformSecretWriters:
+  enabled: false
+  disabled: false
+  clientId: ""
+  audience: ""
 lanesServiceClient:
   disabled: false
   clientId: ""

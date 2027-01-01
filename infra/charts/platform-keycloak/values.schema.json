@@ -116,6 +116,28 @@
         }
       }
     },
+    "platformSecretWriters": {
+      "description": "Renders the platform-secret-writers group, its public device-code client, an audience mapper and a groups mapper in the platform realm while enabled or disabled is true. The default is false, and the render holds none of them while both are false. While enabled or disabled is true, clientId and audience must both be set, or the render refuses.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "description": "True renders the platform-secret-writers Client with enabled false, with the flag on or off, as agentNonprodLaneClient.disabled does. Its objects keep their names, their orphan rule and the Prune=false annotation.",
+          "type": "boolean"
+        },
+        "clientId": {
+          "description": "The client id of one person's sign-in on the public device-code client.",
+          "type": "string"
+        },
+        "audience": {
+          "description": "The audience that the audience mapper adds to the access token of the client.",
+          "type": "string"
+        }
+      }
+    },
     "secretsApiTestClient": {
       "description": "The test Keycloak clients of the platform realm that carry the audience secrets-api for the live proof of the secrets API. The chart renders one Client, one ExternalSecret and one AudienceProtocolMapper for each entry of clients while enabled or disabled is true, and none while both are false. Turning the flag off does not end existing clients; set disabled to true for that. The default is false, and the render holds no test client while both are false. No test client has a groups claim: Secrets maps each caller by its azp claim.",
       "type": "object",
