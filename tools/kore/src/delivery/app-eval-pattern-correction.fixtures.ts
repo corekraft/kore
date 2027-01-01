@@ -3,6 +3,17 @@ import type { AppCommit, AppSource } from "./app-source.js";
 export const CORRECTED_SHA = "4f7efd2d61038ea135003b6fe5120ad3eabd7430";
 export const OTHER_SHA = "a".repeat(40);
 export const TICKET = "https://github.com/corekraft/kore/issues/9275";
+export const UNDERCURRENT_SHA = "cc4ecb99e751ea665983b44a575dc64ee409974e";
+export const UNDERCURRENT_SUBJECT =
+  "build(undercurrent): move the page server to Spring Boot 4.1.4 and a newer JDK base image (#9309)";
+export const UNDERCURRENT_TICKET =
+  "https://github.com/corekraft/kore/issues/9736";
+export const UNDERCURRENT_TEST = "tests/bff-build.test.mjs";
+export const UNDERCURRENT_PATHS = [
+  "bff/build.gradle.kts",
+  "image-secret-scan-accepted.json",
+  UNDERCURRENT_TEST,
+];
 
 const flagOf = (name: string) => ({
   name,
@@ -52,15 +63,25 @@ export const plain = commitAt(
   },
 );
 
+export const undercurrentBuild = (paths = UNDERCURRENT_PATHS) =>
+  commitAt(
+    UNDERCURRENT_SHA,
+    UNDERCURRENT_SUBJECT,
+    "no-behaviour-change",
+    paths,
+    { before: [], after: [] },
+  );
+
 export function sourceOf(
   commits: AppCommit[],
   head: { sha: string; message: string; flags: string[] },
+  changedPaths = ["src/app.ts", "flags.yaml"],
 ): AppSource {
   return {
     flagsText: async () => flagsWith(head.flags),
     baseFlagsText: async () => flagsWith([]),
     trackedPaths: async () => ["flags.yaml", "src/app.ts"],
-    changedPaths: async () => ["src/app.ts", "flags.yaml"],
+    changedPaths: async () => changedPaths,
     changes: async () => [],
     headText: async () => "",
     headMessage: async () => head.message,

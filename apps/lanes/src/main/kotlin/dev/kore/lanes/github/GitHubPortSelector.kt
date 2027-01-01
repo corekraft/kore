@@ -10,15 +10,16 @@ class GitHubPortSelector(
     private val credentials: CredentialSource,
     private val log: (String) -> Unit,
     private val adapterFor: (credential: String) -> GitHubPort,
+    private val anonymousAdapter: () -> GitHubPort,
 ) {
     fun select(): GitHubPort {
         if (!isOn(CLAIMS_FLAG, flags)) return FakeGitHubPort()
         val credential = credentials.read(REFERENCE)
         if (credential == null) {
             log(
-                "The GitHub credential $REFERENCE is absent, so every GitHub call is refused. Set ${chartVariableName(REFERENCE)} or lanes.github.credential-file, then restart the service."
+                "The GitHub credential $REFERENCE is absent, so every GitHub call is refused except the read of the open leaves, which reads with no credential. Set ${chartVariableName(REFERENCE)} or lanes.github.credential-file, then restart the service."
             )
-            return CredentialAbsentGitHubPort(REFERENCE, chartVariableName(REFERENCE))
+            return CredentialAbsentGitHubPort(REFERENCE, chartVariableName(REFERENCE), anonymousAdapter())
         }
         return adapterFor(credential)
     }

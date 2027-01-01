@@ -7,7 +7,7 @@ const fakes = vi.hoisted(() => ({
   host: { accept: {} },
   hook: { guard: {} },
   panes: { stop: {}, restart: {} },
-  session: { spawn: {} },
+  session: { spawn: {}, wait: {} },
   skill: { audit: {} },
   secret: { scan: {} },
   ste: { check: {} },
@@ -16,7 +16,10 @@ const fakes = vi.hoisted(() => ({
 
 vi.mock("../goal/index.js", () => ({ factoryShare: fakes.factoryShare }));
 vi.mock("../hook/index.js", () => ({ hook: fakes.hook }));
-vi.mock("./host-commands.js", () => ({ hostCommands: fakes.host }));
+vi.mock("./host-commands.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./host-commands.js")>()),
+  hostCommands: fakes.host,
+}));
 vi.mock("../session/index.js", () => ({
   panes: fakes.panes,
   sessionCommands: (shareOf: unknown) => {
@@ -49,8 +52,10 @@ describe("host domains", () => {
     expect(hostDomains["ste"]).toBe(fakes.ste);
   });
 
-  it("builds the session table from the session barrel, with goal's factory share for spawn", () => {
+  it("builds the session table from the session barrel, wraps spawn with the ticket gate, and keeps the other commands", () => {
     expect(fakes.built).toStrictEqual([fakes.factoryShare]);
-    expect(hostDomains["session"]).toBe(fakes.session);
+    expect(hostDomains["session"]).not.toBe(fakes.session);
+    expect(hostDomains["session"]?.["spawn"]).not.toBe(fakes.session["spawn"]);
+    expect(hostDomains["session"]?.["wait"]).toBe(fakes.session["wait"]);
   });
 });

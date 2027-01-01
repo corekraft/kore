@@ -82,7 +82,7 @@ export function LaneSubjectRows({
           <Row key={row.product} row={row} now={now} />
         ))}
       </ul>
-      {leftOut > 0 ? <p className="lane-missing">Lane subjects left out to stay under the size limit: {leftOut}</p> : null}
+      {leftOut > 0 ? <p className="lane-missing">Lane subjects not shown: {leftOut}</p> : null}
     </section>
   );
 }

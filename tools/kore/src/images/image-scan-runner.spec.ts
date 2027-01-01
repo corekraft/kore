@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { readDatabase, scanTarget } from "./image-scan-runner.js";
+import {
+  readDatabase,
+  scanTarget,
+  updateDatabase,
+} from "./image-scan-runner.js";
 import {
   dbJson,
   exited,
@@ -42,6 +46,37 @@ test("runs Syft on the built image and Grype on its SBOM, then reads the finding
       },
     ],
   });
+});
+
+test.each([
+  "docker:ghcr.io/corekraft/kore/reference:v1",
+  `registry:ghcr.io/corekraft/kore/templates/kotlin-bff@sha256:${"a".repeat(64)}`,
+])("passes the Syft source %s to Syft unchanged", (source) => {
+  const deps = fakeDeps({ files: { "out/reference.spdx.json": sbom } });
+  scanTarget(deps, { name: "reference", reference: source, outDir: "out" });
+  expect(deps.calls[0]?.args[0]).toBe(source);
+});
+
+test.each([
+  "docker-archive:templates/kotlin-bff/build/jib-image.tar",
+  "oci-archive:templates/kotlin-bff/build/jib-image.tar",
+])(
+  "treats the removed archive source %s as an image name to pull through docker",
+  (source) => {
+    const deps = fakeDeps({ files: { "out/reference.spdx.json": sbom } });
+    scanTarget(deps, { name: "reference", reference: source, outDir: "out" });
+    expect(deps.calls[0]?.args[0]).toBe(`docker:${source}`);
+  },
+);
+
+test("gives each finding the digest of the scanned image reference", () => {
+  const digest = `sha256:${"a".repeat(64)}`;
+  const scan = scanTarget(fakeDeps({}), {
+    name: "reference",
+    reference: `ghcr.io/corekraft/kore/reference@${digest}`,
+    outDir: "out",
+  });
+  expect(scan.findings[0]?.digest).toBe(digest);
 });
 
 test("names the cause image not readable when Syft exits non-zero", () => {
@@ -226,4 +261,17 @@ test("gives grype db status only the variables it needs", () => {
   const deps = fakeDeps({ environment: hostEnvironment });
   readDatabase(deps, "out");
   expect(deps.calls.map((call) => call.options.env)).toEqual([toolEnvironment]);
+});
+
+test("updates the Grype database with only the variables it needs, and reports whether it succeeded", () => {
+  const deps = fakeDeps({ environment: hostEnvironment });
+  expect(updateDatabase(deps, "out")).toBe(true);
+  expect(deps.calls.map((call) => [call.command, call.args])).toEqual([
+    ["grype", ["db", "update"]],
+  ]);
+  expect(deps.calls.map((call) => call.options.env)).toEqual([toolEnvironment]);
+});
+
+test("reports a failed database update without throwing", () => {
+  expect(updateDatabase(fakeDeps({ db: exited(1) }), "out")).toBe(false);
 });

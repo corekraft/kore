@@ -28,6 +28,7 @@ export interface ServerOptions {
   openApiDocument: Record<string, unknown>;
   flagOn: () => boolean;
   madeUpValues?: () => boolean;
+  environment: string;
   firstValue: FirstValueFactsPort;
   restorableBackup: RestorableBackupPort;
   log: (line: string) => void;
@@ -147,6 +148,7 @@ export async function answerRequest(
       log: options.log,
       flagOn: options.flagOn,
       madeUpValues: options.madeUpValues,
+      environment: options.environment,
       firstValue: options.firstValue,
       restorableBackup: options.restorableBackup,
     },

@@ -191,11 +191,19 @@ test("the stack declares the KV version 2 mount, the Kubernetes auth method and 
   assert.match(main, /token_max_ttl\s*=\s*60/);
 });
 
-test("the six OpenBao objects refuse destroy", () => {
-  assert.equal([...main.matchAll(/prevent_destroy\s*=\s*true/g)].length, 6);
+test("the six always-there OpenBao objects and the signing mount and key refuse destroy", () => {
+  assert.equal([...main.matchAll(/prevent_destroy\s*=\s*true/g)].length, 8);
+  assert.match(
+    main,
+    /resource "vault_mount" "dump_signing" \{[^}]*lifecycle \{\s*prevent_destroy = true/,
+  );
+  assert.match(
+    main,
+    /resource "vault_transit_secret_backend_key" "dump_signing" \{[^}]*lifecycle \{\s*prevent_destroy = true/,
+  );
 });
 
-test("the target gate reads the cluster name through an ephemeral resource, and the eight OpenBao objects wait for that read", () => {
+test("the target gate reads the cluster name through an ephemeral resource, and the twelve OpenBao objects wait for that read", () => {
   assert.match(main, /ephemeral "vault_generic_secret" "target"/);
   assert.doesNotMatch(main, /data "vault_generic_secret"/);
   assert.doesNotMatch(main, /terraform_data/);
@@ -205,7 +213,7 @@ test("the target gate reads the cluster name through an ephemeral resource, and 
         /depends_on\s*=\s*\[ephemeral\.vault_generic_secret\.target\]/g,
       ),
     ].length,
-    8,
+    12,
   );
 });
 

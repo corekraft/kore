@@ -150,3 +150,40 @@ test("the builder refuses an empty seal key id, and names where to read it", () 
     buildOpenBaoSnapshotManifest({ ...input, sealKeyId: "" }),
   ).toThrow(/current_key_id/);
 });
+
+test("an OpenBao snapshot manifest carries the name of the Job that made it, as snapshotJob", () => {
+  const manifest = buildOpenBaoSnapshotManifest({
+    ...input,
+    snapshotJob: "kore-backup-openbao-snapshot-29000000",
+  });
+  expect(manifest.snapshotJob).toBe("kore-backup-openbao-snapshot-29000000");
+  expect(
+    parseOpenBaoSnapshotManifest(
+      JSON.stringify(manifest),
+      "object.manifest.json",
+    ),
+  ).toEqual(manifest);
+});
+
+test("a manifest with no snapshotJob still parses, because manifests written before the field have none", () => {
+  const manifest = buildOpenBaoSnapshotManifest(input);
+  expect("snapshotJob" in manifest).toBe(false);
+  expect(
+    parseOpenBaoSnapshotManifest(
+      JSON.stringify(manifest),
+      "object.manifest.json",
+    ),
+  ).toEqual(manifest);
+});
+
+test("a manifest whose snapshotJob is not a string is refused with its key, and nothing is decrypted", () => {
+  const manifest = edited(
+    JSON.stringify(buildOpenBaoSnapshotManifest(input)),
+    (value) => {
+      value["snapshotJob"] = 29000000;
+    },
+  );
+  expect(() =>
+    parseOpenBaoSnapshotManifest(manifest, "key.manifest.json"),
+  ).toThrow(/key\.manifest\.json.*snapshotJob.*nothing was decrypted/);
+});

@@ -1,0 +1,41 @@
+{
+  "images": [
+    {
+      "digest": "sha256:0e539ed037fe6a4cedaa5d70506a0d3e1a2b8092336a4d9fbfaa115dd45d8816",
+      "commit": "a3b17d2519a3141303e979967b1ee887544eedf6",
+      "source": "The tags `0.1.0_a3b17d2519a3` and `published-a3b17d2519a3141303e979967b1ee887544eedf6` both give `0e539ed037fe` by `crane digest`.",
+      "flagNames": [
+        "agent-runtime.sandbox-api",
+        "agent-runtime.credential-filter",
+        "agent-runtime.substrate",
+        "agent-runtime.caller-tokens",
+        "agent-runtime.start-waits",
+        "agent-runtime.resume-waits",
+        "agent-runtime.ticket-work",
+        "agent-runtime.ticket-work-paths",
+        "agent-runtime.ticket-work-repeat",
+        "agent-runtime.key-set-time-limit"
+      ]
+    },
+    {
+      "digest": "sha256:12cbdee005305722800dc6613234ff75f11f0460536e3453d0fec6e2b336bad9",
+      "commit": "8ea2e3668f509005153d6b97cb43471de25631eb",
+      "source": "The approved image catalog names this digest with publish commit 8ea2e3668f509005153d6b97cb43471de25631eb; the GHCR tag `0.1.0_8ea2e3668f50` gives the same digest by `crane digest`.",
+      "flagNames": [
+        "agent-runtime.sandbox-api",
+        "agent-runtime.credential-filter",
+        "agent-runtime.substrate",
+        "agent-runtime.caller-tokens",
+        "agent-runtime.start-waits",
+        "agent-runtime.resume-waits",
+        "agent-runtime.ticket-work",
+        "agent-runtime.ticket-work-paths",
+        "agent-runtime.ticket-work-repeat",
+        "agent-runtime.ticket-work-lanes",
+        "agent-runtime.key-set-time-limit",
+        "agent-runtime.start-with-work",
+        "agent-runtime.transcript-volume"
+      ]
+    }
+  ]
+}

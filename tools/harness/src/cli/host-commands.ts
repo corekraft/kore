@@ -10,6 +10,8 @@ import {
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { rollout } from "./host-rollout-command.js";
 
+export { gatedSessionCommands } from "./session-spawn-gate.js";
+
 const ACCEPTED = 0;
 const HELD = 1;
 const REFUSED = 2;
@@ -45,7 +47,7 @@ export function acceptReport(verdict: RangeVerdict): string {
 
 const acceptHelp: CommandHelp = {
   purpose:
-    "Judges each commit of main since the applied commit against the accept rule of the host update decision, by every path it changes, and reports what the rule accepts or holds. Only files/ and templates/ of the base and neovim roles apply, and only docs/ is inert, less docs/decisions/ and docs/domains/. Any other path, a symlink, a submodule or a commit with two parents holds the commit. A commit with an apply path also needs the judge's merge into main and successful runs of check.yml check, check.yml scan and release.yaml integration, from the GitHub Actions app, for a push to main, on that commit. One held commit holds the whole range, and so does a missing --since. Each held commit is named with its reasons.",
+    "Judges each commit of main since the applied commit against the accept rule of the host update decision, by every path it changes, and reports what the rule accepts or holds. Only files/ and templates/ of the base and neovim roles apply, and only docs/ is inert, less docs/decisions/ and docs/domains/. Any other path, a symlink, a submodule or a commit with two parents holds the commit. A commit with an apply path also needs the judge's merge into main and successful runs of check.yml check, check.yml scan and release.yaml release-gate, from the GitHub Actions app, for a push to main, on that commit. One held commit holds the whole range, and so does a missing --since. Each held commit is named with its reasons.",
   when: "Before the host update applies anything, or to see what the rule holds over the history of main.",
   whenNot:
     "To apply a change to the host. This command only reports the rule's verdict; it applies nothing.",

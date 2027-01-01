@@ -108,7 +108,8 @@ internal class FakeAte : AteCommand {
 class SubstrateSandboxClusterTest {
     private val ate = FakeAte()
     private var installed = CommandResult("Claude Code 2.1.357 is at /home/agent/.local/bin/claude.\n", "", 0)
-    private val records = SandboxRecordFiles(Files.createTempDirectory(shared, "records"))
+    private val recordsDirectory = Files.createTempDirectory(shared, "records")
+    private val records = SandboxRecordFiles(recordsDirectory)
     private val settings = AgentRuntimeSettings.Substrate(
         atespace = "trial-space",
         template = "shell-template",
@@ -127,7 +128,17 @@ class SubstrateSandboxClusterTest {
         suborg: String = "factory",
         size: String = "standard",
         services: List<String> = emptyList(),
-    ) = SandboxSpec(id, suborg, "agent-runtime", "agent-runtime", "trial", SandboxSize(size, 4, 4), services = services)
+        grant: String? = null,
+    ) = SandboxSpec(
+        id,
+        suborg,
+        "agent-runtime",
+        "agent-runtime",
+        "trial",
+        SandboxSize(size, 4, 4),
+        services = services,
+        grant = grant,
+    )
 
     private val confined = listOf(
         "create egress-policy sandbox-7 -a trial-space -f <manifest>",
@@ -160,6 +171,45 @@ class SubstrateSandboxClusterTest {
         cluster.create(spec("7"), "session-1", started)
 
         assertEquals(policyOf(rule()), ate.policies["sandbox-7"])
+    }
+
+    @Test
+    fun `the actor with one grant gets the listed hosts and one http rule for the grant with its header and uri`() {
+        cluster.create(spec("7", grant = "made-up-payments"), "session-1", started)
+
+        assertEquals(
+            policyOf(
+                rule(),
+                """{"http":{"hostnames":["recording-api.kore-credential-provider.svc"],"ports":{"numbers":[80]},""" +
+                    """"effects":{"replaceHeaders":[{"header":"Authorization","prefix":"Bearer ",""" +
+                    """"credentialUri":"ate-secret://kore/factory/made-up-payments"}]}}}""",
+            ),
+            ate.policies["sandbox-7"],
+        )
+    }
+
+    @Test
+    fun `the record of a sandbox with one grant holds the grant name and no value, and the policy holds the uri only`() {
+        cluster.create(spec("7", grant = "made-up-payments"), "session-1", started)
+
+        val stored = Files.list(recordsDirectory).use { it.toList() }.single()
+        val text = Files.readString(stored)
+
+        assertTrue("\"grant\":\"made-up-payments\"" in text, text)
+        assertFalse("\"value\"" in text, text)
+        assertFalse("Bearer" in text, text)
+        assertTrue("ate-secret://kore/factory/made-up-payments" in checkNotNull(ate.policies["sandbox-7"]))
+    }
+
+    @Test
+    fun `a command is refused when the live policy lacks the grant rule, and the refusal names both lists`() {
+        cluster.create(spec("7", grant = "made-up-payments"), "session-1", started)
+        ate.livePolicy = policyOf(rule())
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.run("7", "date") }
+
+        assertTrue("sandbox-egress-hosts.txt and sandbox-grants.yaml" in failed.message.orEmpty(), failed.message)
+        assertTrue(ate.calls.none { it.startsWith("in sandbox-7: date") }, ate.calls.toString())
     }
 
     @Test

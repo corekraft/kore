@@ -18,6 +18,8 @@ owns:
     "tools/kore/src/config/backup-*",
     "tools/kore/src/config/database-backup*",
     "tools/kore/src/config/app-record-rules-backup.spec.ts",
+    "tools/kore/src/config/kore-backup-dockerfile.spec.ts",
+    "tools/kore/src/config/kore-backup-image-lock.spec.ts",
     "tools/kore/src/ops/recovery*",
     "tools/kore/src/ops/data-restore*",
     "tools/kore/src/platform/backup-*",

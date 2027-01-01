@@ -1,9 +1,9 @@
 package dev.kore.lanes.weights
 
-interface OpenClaimCounter {
-    fun openClaimsByProduct(): Map<String, Int>
-}
+import dev.kore.lanes.github.GitHubResult
 
-class ZeroOpenClaimCounter : OpenClaimCounter {
-    override fun openClaimsByProduct(): Map<String, Int> = emptyMap()
+interface OpenClaimCounter {
+    fun openClaimsByProduct(): GitHubResult<Map<String, Int>>
+
+    fun openWorkerClaimCount(): GitHubResult<Int>
 }

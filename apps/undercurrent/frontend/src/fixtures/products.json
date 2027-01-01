@@ -23,7 +23,7 @@
   ],
   "services": [
     {
-      "name": "Undercurrent",
+      "name": "undercurrent",
       "domain": "undercurrent",
       "ideas": [],
       "features": [],
@@ -39,7 +39,7 @@
       }
     },
     {
-      "name": "Flag service",
+      "name": "flag-service",
       "domain": "app-flags",
       "ideas": [],
       "features": [],
@@ -55,14 +55,14 @@
       }
     },
     {
-      "name": "kore API",
+      "name": "kore-api",
       "domain": "kore-api",
       "ideas": [],
       "features": [],
       "uptime": {}
     },
     {
-      "name": "Delivery probe",
+      "name": "delivery-probe",
       "domain": null,
       "ideas": [],
       "features": [],
