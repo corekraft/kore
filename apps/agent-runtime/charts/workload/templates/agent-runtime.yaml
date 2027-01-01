@@ -28,6 +28,7 @@
 {{- $grantsCaConfigMap := $grantsValues.caConfigMap | default "" }}
 {{- $grantsCaKey := $grantsValues.caKey | default "" }}
 {{- $grantsClientId := $grantsValues.clientId | default "" }}
+{{- $grantsSuborg := $grantsValues.suborg | default "" }}
 {{- $grantsRealmCaConfigMap := $grantsValues.realmCaConfigMap | default "" }}
 {{- $grantsRealmCaKey := $grantsValues.realmCaKey | default "" }}
 {{- $grantsRealmTokenUrl := $grantsValues.realmTokenUrl | default "" }}
@@ -47,6 +48,9 @@
 {{- end }}
 {{- if and $grants (not $grantsClientId) }}
 {{- fail "The feature agent-runtime-grants is on, and grants.clientId is empty. Set grants.clientId to the client id of the service in the realm of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- end }}
+{{- if and $grants (not $grantsSuborg) }}
+{{- fail "The feature agent-runtime-grants is on, and grants.suborg is empty. Set grants.suborg to the suborg of Grants in which this service starts agent sandboxes, for example acme, in the values file of kore-agent-runtime, or keep the feature off. A blank suborg would let the service start sandboxes in any suborg, so the value has no default." }}
 {{- end }}
 {{- if and $grants (not $grantsRealmCaConfigMap) }}
 {{- fail "The feature agent-runtime-grants is on, and grants.realmCaConfigMap is empty. Set grants.realmCaConfigMap to the name of the ConfigMap that holds the PEM file of the certificate authority of the realm of Grants, for example kore-local-ca, in the values file of kore-agent-runtime, or keep the feature off." }}
@@ -151,6 +155,8 @@ spec:
               value: {{ printf "/var/run/secrets/grants-ca/%s" $grantsCaKey | quote }}
             - name: AGENTRUNTIME_GRANTS_CLIENTID
               value: {{ $grantsClientId | quote }}
+            - name: AGENTRUNTIME_GRANTS_SUBORG
+              value: {{ $grantsSuborg | quote }}
             - name: AGENTRUNTIME_GRANTS_REALMTOKENURL
               value: {{ $grantsRealmTokenUrl | quote }}
             - name: AGENTRUNTIME_GRANTS_REALMCAFILE
