@@ -142,22 +142,37 @@ test("scans the Keycloak image in a step before its push and signature", () => {
   );
 });
 
-test("scans a local copy of the Kotlin BFF image in a step before its publish step", () => {
+test("builds and scans the Kotlin BFF image once before its push and signature", () => {
   const names = releaseSteps.map((step) => step.name);
-  const scan = names.indexOf(
-    "Scan a local copy of the Kotlin BFF image before its push",
+  const buildAndScan = names.indexOf(
+    "Build and scan the Kotlin BFF image before its push",
   );
   const publish = names.indexOf(
-    "Build, push, sign and verify the Kotlin BFF template image",
+    "Push, sign and verify the Kotlin BFF template image",
   );
-  expect(scan).toBeGreaterThan(-1);
-  expect(scan).toBeLessThan(publish);
-  const lines = linesOf(
-    "Scan a local copy of the Kotlin BFF image before its push",
+  expect(buildAndScan).toBeGreaterThan(-1);
+  expect(buildAndScan).toBeLessThan(publish);
+  const buildLines = linesOf(
+    "Build and scan the Kotlin BFF image before its push",
   );
-  expect(lines.join("\n")).toContain("jibBuildTar");
-  expect(lines.join("\n")).toContain("docker load");
-  expect(lines.join("\n")).toContain("--target kotlin-bff=");
+  expect(buildLines).toContain(
+    'mise exec -- gradle --no-daemon -p templates/kotlin-bff jibDockerBuild --image="$BFF_TEMPLATE_IMAGE:$TAG"',
+  );
+  expect(buildLines.join("\n")).toContain(
+    '--target kotlin-bff="$BFF_TEMPLATE_IMAGE:$TAG"',
+  );
+  const publishLines = linesOf(
+    "Push, sign and verify the Kotlin BFF template image",
+  );
+  expect(
+    publishLines.findIndex((line) => line.startsWith("docker push ")),
+  ).toBeLessThan(
+    publishLines.findIndex((line) => line.includes("cosign sign ")),
+  );
+  const gradleLines = releaseSteps
+    .flatMap((step) => (step.run ?? "").split("\n"))
+    .filter((line) => /\bgradle\b/.test(line) && line.includes("kotlin-bff"));
+  expect(gradleLines).toHaveLength(1);
 });
 
 test("runs every scan through the source loader and lets a failed scan stop no release", () => {
