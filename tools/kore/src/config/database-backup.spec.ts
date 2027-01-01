@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
+import type { BackupException } from "./backup-exceptions.js";
 import {
   backedUpDatabases,
   databaseBackupErrors,
@@ -28,6 +29,26 @@ function manifest(databases: unknown): unknown {
   };
 }
 
+function exception(overrides: Partial<BackupException> = {}): BackupException {
+  return {
+    file: "infra/environments/vps/backup-exceptions/database/leads--vps/leads-db.yaml",
+    environment: "vps",
+    name: "leads-db",
+    claim: { kind: "database", namespace: "leads--vps", name: "leads-db" },
+    reason: "the leads report copy can be rebuilt from source",
+    owner: "data-lead",
+    reviewDate: "2026-07-31",
+    acceptedDataLoss: "7 days of lead exports",
+    ...overrides,
+  };
+}
+
+const noBackupMessage = `${file}: database leads-db is Retain with no backup: true and no active BackupException for database claim leads--vps/leads-db; set spec.databases[].backup to true, or add a BackupException at infra/environments/vps/backup-exceptions/database/leads--vps/leads-db.yaml whose reviewDate has not expired`;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 test("a database that is not opted in is not backed up, and a silent one is not either", () => {
   const databases = [
     entry({ name: "leads-db", backup: false }),
@@ -55,6 +76,50 @@ test("the canary claim joins the platform-owned databases beside Keycloak's, and
 
 test("a record with no database entry has no database backed up", () => {
   expect(backedUpDatabases({})).toEqual([]);
+});
+
+test("an active exception passes the database backup rule for a backup false claim, and leaves backedUpDatabases empty", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
+  const databases = [entry({ name: "leads-db", backup: false })];
+  expect(backedUpDatabases({ databases })).toEqual([]);
+  expect(
+    databaseBackupErrors({
+      file,
+      manifest: manifest(databases),
+      backupTargetDeclared: false,
+      backupExceptions: [exception()],
+    }),
+  ).toEqual([]);
+});
+
+test("an expired exception makes the rule refuse that claim, naming the file, the field and the fix", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-08-01T00:00:00Z"));
+  expect(
+    databaseBackupErrors({
+      file,
+      manifest: manifest([entry({ name: "leads-db", backup: false })]),
+      backupTargetDeclared: true,
+      backupExceptions: [exception()],
+    }),
+  ).toEqual([noBackupMessage]);
+});
+
+test("an expired exception for another namespace does not refuse this claim", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-08-01T00:00:00Z"));
+  const other = exception({
+    claim: { kind: "database", namespace: "other--vps", name: "leads-db" },
+  });
+  expect(
+    databaseBackupErrors({
+      file,
+      manifest: manifest([entry({ name: "leads-db", backup: false })]),
+      backupTargetDeclared: true,
+      backupExceptions: [other],
+    }),
+  ).toEqual([]);
 });
 
 test("a Retain database with backup off is accepted, with or without a backup target", () => {
