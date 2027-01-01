@@ -1,4 +1,4 @@
-import { RELEASE_BRANCH, SHA } from "./release-gate-wait-constants.js";
+import { RELEASE_BRANCH, SHA } from "./release-gate-wait-constants-support.js";
 
 export const passedLine = `Commit ${SHA} passed integration.yml integration-kore, integration.yml integration-harness and check.yml check.\n`;
 

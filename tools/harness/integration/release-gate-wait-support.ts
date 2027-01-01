@@ -22,10 +22,10 @@ import {
   PENDING_LABEL,
   RELEASE_BRANCH,
   SHA,
-} from "./release-gate-wait-constants.js";
+} from "./release-gate-wait-constants-support.js";
 
-export * from "./release-gate-wait-constants.js";
-export * from "./release-gate-wait-messages.js";
+export * from "./release-gate-wait-constants-support.js";
+export * from "./release-gate-wait-messages-support.js";
 
 const FAKE_DATE = `#!/usr/bin/env bash
 set -euo pipefail
