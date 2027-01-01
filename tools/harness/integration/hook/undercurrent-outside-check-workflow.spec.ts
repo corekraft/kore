@@ -282,6 +282,22 @@ describe("the BFF probe reports the BFF up only when /api/health answers 200 wit
   });
 });
 
+describe("the BFF probe names the health route flag when /api/health answers 404", () => {
+  it("names undercurrent.bff-health-route in the failure text", () => {
+    const result = probe(BFF, {
+      bff: { body: "", output: "404 0.142", exit: 0 },
+    });
+
+    expect(result.status).toBe(1);
+    expect(summaryOf(result)).toMatch(/down 0\.142s HTTP 404/);
+    expect(outputOf(result)).toMatch(/^result=down$/m);
+    const lines = (result.stdout + result.stderr).trim().split("\n");
+    expect(lines.slice(1)).toEqual([
+      `The BFF health path ${ADDRESS}/api/health answered HTTP 404. undercurrent.bff-health-route can be off in the environment at UNDERCURRENT_PUBLIC_URL; activating the flag fixes this. Then run the undercurrent-outside-check workflow again with workflow_dispatch.`,
+    ]);
+  });
+});
+
 describe("the check fails when either the frontend or the BFF is down", () => {
   it("reports both healths up when the frontend and the BFF answer 200", () => {
     const frontend = probe(FRONTEND);

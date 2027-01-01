@@ -108,6 +108,10 @@ jobs:
           echo "line=$line" >> "$GITHUB_OUTPUT"
           if [ "$result" = "down" ]; then
             echo "$line"
-            echo "The BFF health path $base/api/health did not answer 200 with status UP and no other detail in time. Restore the BFF of Undercurrent, then run the undercurrent-outside-check workflow again with workflow_dispatch."
+            if [ "$status" = "404" ]; then
+              echo "The BFF health path $base/api/health answered HTTP 404. undercurrent.bff-health-route can be off in the environment at UNDERCURRENT_PUBLIC_URL; activating the flag fixes this. Then run the undercurrent-outside-check workflow again with workflow_dispatch."
+            else
+              echo "The BFF health path $base/api/health did not answer 200 with status UP and no other detail in time. Restore the BFF of Undercurrent, then run the undercurrent-outside-check workflow again with workflow_dispatch."
+            fi
             exit 1
           fi
