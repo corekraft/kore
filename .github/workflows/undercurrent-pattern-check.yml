@@ -132,6 +132,9 @@ jobs:
               if ! mise exec -- node "$KORE" app-check "$wt/$app" --base "$BASE" --identity-source > "$report" || ! jq -e '.verdict == "pass"' "$report" > /dev/null; then
                 cat "$report" >&2
                 echo "undercurrent-pattern-check did not pass on the $name squash message for $app, which the merge writes on main. Fix each finding above, which names the file or the message, then push. A report with no pass verdict counts as a failure." >&2
+                if [[ "$CHANGED_APPS" == *" "* ]]; then
+                  echo "One Identity-test line names a test of one app. When the pull request changes code in more than one published app, make one pull request for each app." >&2
+                fi
                 exit 1
               fi
               cat "$report"

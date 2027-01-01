@@ -226,3 +226,37 @@ test("exits 1 and names the app and squash message when kore reports a failing v
   expect(result.stderr).toContain("apps/lanes");
   expect(result.stderr).toContain("commit-messages");
 });
+
+test("refuses a pull request that changes more than one published app when one app fails", async () => {
+  const workspace = await fixture({
+    "apps/lanes/index.ts": "one\n",
+    "apps/undercurrent/index.ts": "two\n",
+  });
+  const squash = join(workspace.root, "squash");
+  await mkdir(squash);
+  await writeFile(
+    join(squash, "commit-messages.txt"),
+    "feat: change two apps\n",
+  );
+  await writeFile(join(squash, "pull-request-body.txt"), "body\n");
+  const kore = join(workspace.root, "kore");
+  await writeFile(
+    kore,
+    `#!/usr/bin/env node\nconst app = process.argv[3] ?? "";\nconst fail = app.includes("/apps/lanes");\nconsole.log(JSON.stringify(fail ? { verdict: "fail", findings: ["missing pattern"] } : { verdict: "pass", findings: [] }));\n`,
+  );
+  await chmod(kore, 0o755);
+  const runner = join(workspace.root, "runner");
+  await mkdir(runner);
+  const output = join(workspace.root, "github-output");
+  const result = runStep(runScript(JUDGE_STEP), workspace.root, {
+    ...workflowEnv(workspace, output),
+    CHANGED_APPS: "apps/lanes apps/undercurrent",
+    SQUASH_DIR: squash,
+    RUNNER_TEMP: runner,
+    KORE: kore,
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(
+    "One Identity-test line names a test of one app. When the pull request changes code in more than one published app, make one pull request for each app.",
+  );
+});
