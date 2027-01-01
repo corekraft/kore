@@ -10,7 +10,6 @@ import {
   databaseBackupsFlag,
   featureEnabled,
   openbaoRestoreLoginFlag,
-  openbaoSnapshotsFlag,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { mutateAction } from "./context.js";
@@ -83,7 +82,7 @@ export async function openbaoSnapshotRestoreCommand(
   if (!featureEnabled(repository.environment, openbaoRestoreLoginFlag)) {
     throw notBuilt(
       "the OpenBao snapshot restore",
-      openbaoSnapshotsFlag,
+      openbaoRestoreLoginFlag,
       restoreOpenBaoSnapshot,
       `. The restore policy it uses has a lifetime of ${restorePolicyLifetime}`,
     );

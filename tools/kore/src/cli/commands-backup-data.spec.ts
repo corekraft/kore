@@ -121,7 +121,7 @@ test("kore data clone refuses, naming database-backups and the ticket that build
   );
 });
 
-test("the OpenBao snapshot restore refuses while openbao-restore-login is off, with the text from main naming openbao-snapshots and the ticket that builds it", async () => {
+test("the OpenBao snapshot restore refuses while openbao-restore-login is off, naming openbao-restore-login and the ticket that builds it", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   const context = fakeContext({
     command: "data",
@@ -130,7 +130,7 @@ test("the OpenBao snapshot restore refuses while openbao-restore-login is off, w
   await expect(
     openbaoSnapshotRestoreCommand(context, sharedRunner),
   ).rejects.toThrow(
-    "the OpenBao snapshot restore is not built yet: it is gated by the flag openbao-snapshots and built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660), so it refuses until then. The restore policy it uses has a lifetime of 8 hours",
+    "the OpenBao snapshot restore is not built yet: it is gated by the flag openbao-restore-login and built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660), so it refuses until then. The restore policy it uses has a lifetime of 8 hours",
   );
   expect(featureEnabled).toHaveBeenCalledWith(
     context.repository.environment,
@@ -202,7 +202,7 @@ test.each([
   ],
   [
     "openbao-restore",
-    "the OpenBao snapshot restore is not built yet: it is gated by the flag openbao-snapshots and built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660), so it refuses until then. The restore policy it uses has a lifetime of 8 hours",
+    "the OpenBao snapshot restore is not built yet: it is gated by the flag openbao-restore-login and built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660), so it refuses until then. The restore policy it uses has a lifetime of 8 hours",
   ],
 ])(
   "kore data %s reaches its handler through the data command and refuses",
