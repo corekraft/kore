@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.junit.jupiter.api.extension.ExtendWith
@@ -115,15 +116,15 @@ class EventFeedTest {
     }
 
     @Test
-    fun `ends the stream and unsubscribes when the first replay fails, and reports the failure to the caller`() {
+    fun `unsubscribes when the first replay fails, and throws the failure to the caller`() {
         store.add(event())
         val callbacks = mutableListOf<Exception>()
         val feed = EventFeed(store, "alpha", afterId = 0L, { throw IllegalArgumentException("the event cannot be encoded") }, { callbacks += it })
 
-        feed.start()
+        assertThatThrownBy { feed.start() }.isInstanceOf(IllegalArgumentException::class.java)
 
         assertThat(store.listenerCount()).isZero()
-        assertThat(callbacks).hasSize(1).allMatch { it is IllegalArgumentException }
+        assertThat(callbacks).isEmpty()
     }
 
     @Test
@@ -141,7 +142,7 @@ class EventFeedTest {
     }
 
     @Test
-    fun `ends the stream of a caller whose send fails with an error of any kind, and the other callers still get the event`() {
+    fun `keeps a feed open and lets the store log a send error that does not end a stream, while the other callers still get the events`(capturedOutput: org.springframework.boot.test.system.CapturedOutput) {
         val memory = InMemoryEventStore()
         val sentByFailing = CopyOnWriteArrayList<Long>()
         val callbacks = CopyOnWriteArrayList<Exception>()
@@ -154,14 +155,23 @@ class EventFeedTest {
         failing.start()
         healthy.start()
 
-        val first = memory.append(event())
-        val second = memory.append(event())
-        waitUntil { healthyHeard.size == 2 && callbacks.size == 1 }
+        try {
+            val first = memory.append(event())
+            val second = memory.append(event())
+            waitUntil {
+                healthyHeard.size == 2 &&
+                    sentByFailing.size == 2 &&
+                    capturedOutput.all.contains("Fix the listener that threw.")
+            }
 
-        assertThat(healthyHeard).containsExactly(first.id, second.id)
-        assertThat(sentByFailing).containsExactly(first.id)
-        assertThat(callbacks).hasSize(1).allMatch { it is IllegalArgumentException }
-        healthy.close()
+            assertThat(healthyHeard).containsExactly(first.id, second.id)
+            assertThat(sentByFailing).containsExactly(first.id, first.id)
+            assertThat(callbacks).isEmpty()
+            assertThat(capturedOutput.all).contains("Fix the listener that threw.")
+        } finally {
+            failing.close()
+            healthy.close()
+        }
     }
 
     @Test

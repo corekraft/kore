@@ -1837,4 +1837,9 @@
       "home": "lanes",
       "why": "The linked issues read keeps only the linked issues of the repository it reads and marks a pull request unreadable when its list is cut or a linked issue lies in another repository or has no repository name.",
     },
+  "0502":
+    {
+      "home": "lanes",
+      "why": "A send runs on the lane of its own caller, one ended caller does not stop the others, a lane full of unread events ends only its stream, and the stream route refuses a caller over 64 open streams with 503.",
+    },
 }
