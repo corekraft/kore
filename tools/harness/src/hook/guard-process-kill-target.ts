@@ -50,6 +50,8 @@ export const boundValues =
       .filter(([variable]) => variable === name)
       .map(([, value]) => value);
 
+const OWN_SHELL_GROUP = "$$";
+
 function resolve(word: string, values: Values, typed = word): Target[] {
   if (match.PARENT_READ.test(word)) {
     return [{ kind: "parent" }];
@@ -57,14 +59,20 @@ function resolve(word: string, values: Values, typed = word): Target[] {
   if (/^[+-]?\d+$/.test(word)) {
     return [{ kind: "pid", pid: Number(word), word: typed, value: word }];
   }
-  if (match.PROCESS_ID.test(word) || match.PID_FILE.test(word)) {
+  const sign = /^-[^-]/.test(word) ? "-" : "";
+  const bare = word.slice(sign.length);
+  const own =
+    sign === ""
+      ? match.PROCESS_ID.test(bare) || match.PID_FILE.test(bare)
+      : bare === OWN_SHELL_GROUP;
+  if (own) {
     return [{ kind: "own" }];
   }
-  const name = match.VARIABLE.exec(word)?.[1];
+  const name = match.VARIABLE.exec(bare)?.[1];
   const bound = name === undefined ? [] : values(name);
   return bound.length === 0
     ? [{ kind: "unknown" }]
-    : bound.flatMap((value) => resolve(value, noValues, typed));
+    : bound.flatMap((value) => resolve(sign + value, noValues, typed));
 }
 
 function pidFinding(target: PidTarget, table: ProcessTable): Finding {
