@@ -17,6 +17,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
