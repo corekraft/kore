@@ -10,7 +10,7 @@ class FlagManifestTest {
     private val sixFields =
         listOf("name", "default", "owner", "safetyPattern", "expiry", "rollout")
 
-    private val twelveNames =
+    private val thirteenNames =
         listOf(
             "lanes-claims",
             "lanes-claims-mirror",
@@ -24,13 +24,14 @@ class FlagManifestTest {
             "lanes-view",
             "lanes-lane-records",
             "lanes-work",
+            "lanes-spend",
         )
 
     @Test
-    fun `finds twelve flags in the flags file, each with the six fields`() {
+    fun `finds thirteen flags in the flags file, each with the six fields`() {
         val flags = flagsYaml().get("flags")
 
-        assertThat(flags.size()).isEqualTo(12)
+        assertThat(flags.size()).isEqualTo(13)
         flags.forEach { flag ->
             val fieldNames = flag.properties().map { it.key }
             assertThat(fieldNames).containsExactlyInAnyOrderElementsOf(sixFields)
@@ -38,8 +39,8 @@ class FlagManifestTest {
     }
 
     @Test
-    fun `names the twelve Lanes flags in the order the flags file declares them`() {
-        assertThat(FlagManifest.bundled().names).containsExactlyElementsOf(twelveNames)
+    fun `names the thirteen Lanes flags in the order the flags file declares them`() {
+        assertThat(FlagManifest.bundled().names).containsExactlyElementsOf(thirteenNames)
     }
 
     @Test

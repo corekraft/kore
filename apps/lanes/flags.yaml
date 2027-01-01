@@ -45,7 +45,7 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on kore-nonprod moves a request from received to live", "Not on in any environment before [feat(lanes): a durable store holds the requests and the spend rows, so a restart keeps them](https://github.com/corekraft/kore/issues/9927) holds a durable store for the requests: a restart drops them today"],
+        "criteria": ["a live run on kore-nonprod moves a request from received to live", "Not on in any environment before [feat(lanes): a durable store holds the requests and the spend rows, so a restart keeps them](https://github.com/corekraft/kore/issues/9927) holds a durable store for the requests and the timeline lines: a restart drops them today"],
         "soakHours": 24
       }
     },
@@ -142,6 +142,21 @@
       "rollout": {
         "kind": "flag",
         "criteria": ["a live run on kore-nonprod gives a ticket to an agent sandbox under a consent and takes its result"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "lanes-spend",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod records a spend entry once, also when it is sent twice",
+          "Not on in any environment before [feat(lanes): a durable store holds the requests and the spend rows, so a restart keeps them](https://github.com/corekraft/kore/issues/9927) holds a durable store for requests and spend rows: a restart drops them today"
+        ],
         "soakHours": 24
       }
     }

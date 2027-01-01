@@ -1,16 +1,26 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  callsOf,
   jobText,
+  outputOf,
   permissionsOf,
   removeStepRoots,
   runStep,
+  summaryOf,
   type StepRun,
 } from "./app-images-workflow-support.js";
+import {
+  curlStub,
+  flagContent,
+  type Replies,
+} from "./undercurrent-outside-check-support.js";
+import { removeJobRoots, runJob, type JobRun } from "./workflow-job-support.js";
 
 afterEach(removeStepRoots);
+afterEach(removeJobRoots);
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const body = readFileSync(
@@ -21,64 +31,6 @@ const body = readFileSync(
 const FRONTEND = "Probe the frontend health";
 const BFF = "Probe the BFF health";
 const ADDRESS = "https://undercurrent.example.test";
-const BFF_BODY = '{"status":"UP"}';
-
-interface Reply {
-  readonly body?: string;
-  readonly output?: string;
-  readonly exit?: number;
-}
-
-interface Replies {
-  readonly frontend?: Reply;
-  readonly bff?: Reply;
-}
-
-const quote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
-
-function curlStub(replies: Replies): string {
-  const frontend = {
-    body: "",
-    output: "200 0.142",
-    exit: 0,
-    ...replies.frontend,
-  };
-  const bff = {
-    body: BFF_BODY,
-    output: "200 0.142",
-    exit: 0,
-    ...replies.bff,
-  };
-  return `out=""
-url=""
-while [ $# -gt 0 ]; do
-  case "$1" in
-    -o) out="$2"; shift 2 ;;
-    -w|--max-time) shift 2 ;;
-    -sS) shift ;;
-    *) url="$1"; shift ;;
-  esac
-done
-printf '%s\\n' "$url" >> "$CURL_CALLS"
-case "$url" in
-  */healthz)
-    body=${quote(frontend.body)}
-    output=${quote(frontend.output)}
-    exit_code=${frontend.exit}
-    ;;
-  */api/health)
-    body=${quote(bff.body)}
-    output=${quote(bff.output)}
-    exit_code=${bff.exit}
-    ;;
-  *) exit 2 ;;
-esac
-if [ -n "$out" ] && [ "$out" != "/dev/null" ]; then
-  printf '%s' "$body" > "$out"
-fi
-printf '%s' "$output"
-exit "$exit_code"`;
-}
 
 function probe(
   step: string,
@@ -96,18 +48,21 @@ function probe(
   });
 }
 
-function summaryOf(result: StepRun): string {
-  return readFileSync(join(result.root, "summary"), "utf8");
-}
-
-function outputOf(result: StepRun): string {
-  return readFileSync(join(result.root, "output"), "utf8");
-}
-
-function callsOf(result: StepRun): string[] {
-  return readFileSync(join(result.root, "calls"), "utf8")
-    .split("\n")
-    .filter((line) => line !== "");
+function runOutside(flags: string | null, replies: Replies = {}): JobRun {
+  return runJob(body, "outside", {
+    env: (root, step) => ({
+      GH_TOKEN: "test-token",
+      GH_REPO: "corekraft/kore",
+      UNDERCURRENT_PUBLIC_URL: ADDRESS,
+      GITHUB_OUTPUT: join(root, `output-${step.id ?? step.name}`),
+      GITHUB_STEP_SUMMARY: join(root, "summary"),
+      CURL_CALLS: join(root, "calls"),
+    }),
+    stubs: {
+      gh: flags === null ? "exit 1" : `printf '%s' '${flags}'`,
+      curl: curlStub(replies),
+    },
+  });
 }
 
 describe("the Undercurrent outside check runs once a day from a hosted runner, with no secret", () => {
@@ -328,5 +283,34 @@ describe("the check fails when either the frontend or the BFF is down", () => {
 
     expect(frontend.status).toBe(1);
     expect(outputOf(frontend)).toMatch(/^result=down$/m);
+  });
+
+  it("writes one line for the frontend down and one for the BFF up when the frontend probe fails", () => {
+    const result = runOutside(flagContent(true), {
+      frontend: { output: "503 0.210", exit: 0 },
+    });
+    expect(result.status).toBe(1);
+    const lines = readFileSync(join(result.root, "summary"), "utf8")
+      .trim()
+      .split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/ down 0\.210s HTTP 503$/);
+    expect(lines[1]).toMatch(/ up 0\.142s HTTP 200$/);
+  });
+
+  it("does not run the BFF probe or call curl when the flag is off", () => {
+    const result = runOutside(flagContent(false));
+
+    expect(result.status).toBe(0);
+    expect(result.steps.find((step) => step.name === BFF)?.ran).toBe(false);
+    expect(existsSync(join(result.root, "calls"))).toBe(false);
+  });
+
+  it("does not run the BFF probe or call curl when gh fails to read the flag", () => {
+    const result = runOutside(null);
+
+    expect(result.status).toBe(1);
+    expect(result.steps.find((step) => step.name === BFF)?.ran).toBe(false);
+    expect(existsSync(join(result.root, "calls"))).toBe(false);
   });
 });
