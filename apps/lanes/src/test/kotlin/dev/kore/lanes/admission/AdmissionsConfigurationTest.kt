@@ -9,7 +9,7 @@ class AdmissionsConfigurationTest {
     private val store = InMemoryWeightStore().apply { append(WeightEntry("heavy", 1, "test")) }
 
     private fun startedAfterRelease(flagOn: Boolean): String {
-        val ledger = AdmissionsConfiguration().admissionLedger(1000, 1024, store) { flagOn }
+        val ledger = AdmissionsConfiguration().admissionLedger(1000, 1024, store, { flagOn }, AdmissionStore.InMemory)
         ledger.admit("running", 1, "light", 1000, 1024)
         ledger.admit("oldest", 1, "light", 1000, 1024)
         ledger.admit("weighted", 1, "heavy", 1000, 1024)

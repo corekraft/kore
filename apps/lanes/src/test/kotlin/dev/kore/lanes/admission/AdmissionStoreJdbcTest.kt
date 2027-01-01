@@ -1,0 +1,54 @@
+package dev.kore.lanes.admission
+
+import dev.kore.lanes.claims.ClaimsDatabase
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Test
+
+class AdmissionStoreJdbcTest {
+    @Test
+    fun `counts a sandbox held in PostgreSQL against the node after a restart of Lanes`() {
+        val jdbc = ClaimsDatabase.migratedJdbc()
+        AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = JdbcAdmissionStore(jdbc))
+            .admit("held", 1, "lanes", 2000, 1024)
+
+        val restarted = AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = JdbcAdmissionStore(jdbc))
+
+        assertThat(restarted.admit("late", 1, "lanes", 1000, 1024)).isEqualTo(Admission.Wait(FullLimit.CPU))
+    }
+
+    @Test
+    fun `refuses a late put of a sandbox released before a restart of Lanes, read from PostgreSQL`() {
+        val jdbc = ClaimsDatabase.migratedJdbc()
+        AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = JdbcAdmissionStore(jdbc))
+            .admit("done", 1, "lanes", 1000, 1024)
+        AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = JdbcAdmissionStore(jdbc))
+            .release("done", 1)
+
+        val restarted = AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = JdbcAdmissionStore(jdbc))
+
+        assertThatThrownBy { restarted.admit("done", 1, "lanes", 1000, 1024) }
+            .isInstanceOf(StaleAttempt::class.java)
+            .hasMessageContaining("already saw attempt 1")
+    }
+
+    @Test
+    fun `keeps the shape and the order of a waiting sandbox in PostgreSQL`() {
+        val jdbc = ClaimsDatabase.migratedJdbc()
+        val store = JdbcAdmissionStore(jdbc)
+        val ledger = AdmissionLedger(nodeCpuMillis = 1000, nodeMemoryMiB = 21280, store = store)
+        ledger.admit("first", 1, "lanes", 1000, 1024)
+        ledger.admit("waiting", 3, "kore", 1000, 2048, "routes", listOf("db", "cache"))
+
+        assertThat(store.load().single { it.sandboxId == "waiting" }).isEqualTo(
+            StoredAdmission(
+                sandboxId = "waiting",
+                attempt = 3,
+                refusedAttempt = null,
+                state = AdmissionState.WAITING,
+                order = 2,
+                shape = AdmissionShape("kore", 1000, 2048, "routes", listOf("cache", "db")),
+            ),
+        )
+    }
+}

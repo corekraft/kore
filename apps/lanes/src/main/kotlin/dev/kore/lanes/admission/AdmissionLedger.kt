@@ -3,6 +3,8 @@ package dev.kore.lanes.admission
 import dev.kore.lanes.weights.SlotProduct
 import dev.kore.lanes.weights.choose
 import java.math.BigDecimal
+import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 
 enum class FullLimit { CPU, MEMORY, SANDBOXES, LARGE_SANDBOXES }
@@ -23,6 +25,8 @@ class StaleAttempt(sandboxId: String, attempt: Int, val latest: Int) : RuntimeEx
     "Lanes already saw attempt $latest of sandbox `$sandboxId`, so it refuses attempt $attempt.",
 )
 
+private val RELEASED_ID_LIFETIME: Duration = Duration.ofDays(30)
+
 class AdmissionLedger(
     private val nodeCpuMillis: Int,
     private val nodeMemoryMiB: Int,
@@ -30,21 +34,22 @@ class AdmissionLedger(
     private val maxLargeSandboxes: Int = 4,
     private val largeMemoryMiB: Int = 5320,
     private val weights: () -> Map<String, Long> = { emptyMap() },
+    private val store: AdmissionStore = AdmissionStore.InMemory,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
-    private data class Shape(
-        val product: String,
-        val cpuMillis: Int,
-        val memoryMiB: Int,
-        val lane: String,
-        val services: List<String>,
-    )
-
-    private val running = LinkedHashMap<String, Shape>()
-    private val waiting = LinkedHashMap<String, Shape>()
+    private val running = LinkedHashMap<String, AdmissionShape>()
+    private val waiting = LinkedHashMap<String, AdmissionShape>()
     private val lastGrants = HashMap<String, Instant>()
     private val latestAttempts = HashMap<String, Int>()
     private val refusedAttempts = HashMap<String, Int>()
+    private val releasedAt = HashMap<String, Instant>()
+    private val arrivals = HashMap<String, Long>()
     private var grants = 0L
+    private var arrivalCount = 0L
+
+    init {
+        store.load().sortedBy { it.order }.forEach(::restore)
+    }
 
     @Synchronized
     fun admit(
@@ -56,8 +61,9 @@ class AdmissionLedger(
         lane: String = "",
         services: List<String> = emptyList(),
     ): Admission {
+        forgetReleased()
         val latest = latestAttempts[sandboxId]
-        val shape = Shape(product, cpuMillis, memoryMiB, lane, services.sorted())
+        val shape = AdmissionShape(product, cpuMillis, memoryMiB, lane, services.sorted())
         val held = running[sandboxId] ?: waiting[sandboxId]
         if (latest != null && (attempt < latest || (attempt == latest && held == null))) {
             throw StaleAttempt(sandboxId, attempt, latest)
@@ -65,10 +71,13 @@ class AdmissionLedger(
         if (held == null) {
             refuseIfNeverFits(sandboxId, shape)
             waiting[sandboxId] = shape
+            arrivals[sandboxId] = ++arrivalCount
+            releasedAt.remove(sandboxId)
         } else if (held != shape) {
             val heldAttempt = checkNotNull(latest)
             val highestRefusedAttempt = maxOf(attempt, refusedAttempts[sandboxId] ?: attempt)
             refusedAttempts[sandboxId] = highestRefusedAttempt
+            persist(sandboxId)
             val latestAttempt = maxOf(heldAttempt, highestRefusedAttempt)
             throw ShapeConflict(
                 "Sandbox `$sandboxId` is held with product `${held.product}`, lane `${held.lane}`, " +
@@ -80,17 +89,22 @@ class AdmissionLedger(
             )
         }
         latestAttempts[sandboxId] = attempt
+        persist(sandboxId)
         return answerFor(sandboxId, startWaiters())
     }
 
     @Synchronized
     fun release(sandboxId: String, attempt: Int) {
+        forgetReleased()
         val latest = latestAttempts[sandboxId]
         if (latest != null && attempt < latest) return
         val refused = refusedAttempts.remove(sandboxId) ?: attempt
+        val wasHeld = sandboxId in running || sandboxId in waiting
         latestAttempts[sandboxId] = maxOf(attempt, refused)
         running.remove(sandboxId)
         waiting.remove(sandboxId)
+        if (wasHeld || latest == null) releasedAt[sandboxId] = clock.instant()
+        persist(sandboxId)
         startWaiters()
     }
 
@@ -107,6 +121,7 @@ class AdmissionLedger(
             val sandboxId = nextWaiter(currentWeights)
             val shape = waiting.getValue(sandboxId)
             fullLimitFor(shape)?.let { return it }
+            persist(sandboxId, AdmissionState.RUNNING, shape)
             running[sandboxId] = shape
             waiting.remove(sandboxId)
             lastGrants[shape.product] = Instant.ofEpochMilli(++grants)
@@ -132,7 +147,7 @@ class AdmissionLedger(
         return waiting.entries.first { chosen == null || it.value.product == chosen }.key
     }
 
-    private fun fullLimitFor(shape: Shape): FullLimit? =
+    private fun fullLimitFor(shape: AdmissionShape): FullLimit? =
         when {
             running.values.sumOf { it.cpuMillis.toLong() } + shape.cpuMillis > nodeCpuMillis -> FullLimit.CPU
             running.values.sumOf { it.memoryMiB.toLong() } + shape.memoryMiB > nodeMemoryMiB -> FullLimit.MEMORY
@@ -141,9 +156,9 @@ class AdmissionLedger(
             else -> null
         }
 
-    private fun isLarge(shape: Shape): Boolean = shape.memoryMiB >= largeMemoryMiB
+    private fun isLarge(shape: AdmissionShape): Boolean = shape.memoryMiB >= largeMemoryMiB
 
-    private fun refuseIfNeverFits(sandboxId: String, shape: Shape) {
+    private fun refuseIfNeverFits(sandboxId: String, shape: AdmissionShape) {
         require(shape.cpuMillis > 0 && shape.memoryMiB > 0) {
             "Sandbox `$sandboxId` asks for ${shape.cpuMillis} millicpu and ${shape.memoryMiB} MiB. " +
                 "Ask for a cpu and a memory above 0."
@@ -167,4 +182,51 @@ class AdmissionLedger(
 
     private fun refuseTooLarge(sandboxId: String, cause: String): Nothing =
         throw ShapeTooLarge("Sandbox `$sandboxId` can never start. $cause")
+
+    private fun restore(stored: StoredAdmission) {
+        latestAttempts[stored.sandboxId] = stored.attempt
+        stored.refusedAttempt?.let { refusedAttempts[stored.sandboxId] = it }
+        arrivals[stored.sandboxId] = stored.order
+        arrivalCount = maxOf(arrivalCount, stored.order)
+        when (stored.state) {
+            AdmissionState.RUNNING -> running[stored.sandboxId] = checkNotNull(stored.shape)
+            AdmissionState.WAITING -> waiting[stored.sandboxId] = checkNotNull(stored.shape)
+            AdmissionState.RELEASED -> releasedAt[stored.sandboxId] = checkNotNull(stored.releasedAt)
+        }
+    }
+
+    private fun forgetReleased() {
+        val cutoff = clock.instant().minus(RELEASED_ID_LIFETIME)
+        val expired = releasedAt.filterValues { it.isBefore(cutoff) }.keys.toList()
+        expired.forEach { sandboxId ->
+            releasedAt.remove(sandboxId)
+            latestAttempts.remove(sandboxId)
+            refusedAttempts.remove(sandboxId)
+            store.forget(sandboxId)
+        }
+    }
+
+    private fun persist(sandboxId: String) {
+        val state = when {
+            sandboxId in running -> AdmissionState.RUNNING
+            sandboxId in waiting -> AdmissionState.WAITING
+            else -> AdmissionState.RELEASED
+        }
+        persist(sandboxId, state, running[sandboxId] ?: waiting[sandboxId])
+    }
+
+    private fun persist(sandboxId: String, state: AdmissionState, shape: AdmissionShape?) {
+        val attempt = latestAttempts[sandboxId] ?: return
+        store.save(
+            StoredAdmission(
+                sandboxId = sandboxId,
+                attempt = attempt,
+                refusedAttempt = refusedAttempts[sandboxId],
+                state = state,
+                order = arrivals[sandboxId] ?: 0,
+                shape = shape,
+                releasedAt = releasedAt[sandboxId],
+            ),
+        )
+    }
 }
