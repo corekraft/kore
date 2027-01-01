@@ -1847,6 +1847,11 @@
       "home": "lanes",
       "why": "The MCP write tools set_weight and order_queue run through the flag lanes-mcp, which carries the criteria of lanes-weights because the tools change weights and queues, and they refuse a negative weight, version or leaf.",
     },
+  "0502":
+    {
+      "home": "lanes",
+      "why": "A send runs on the lane of its own caller, one ended caller does not stop the others, a lane full of unread events ends only its stream, and the stream route refuses a caller over 64 open streams with 503.",
+    },
   "0503":
     {
       "home": "identity",
