@@ -1,5 +1,7 @@
 package dev.kore.lanes.queues
 
+import org.springframework.dao.DuplicateKeyException
+
 data class ProductQueue(
     val product: String,
     val leaves: List<Int>,
@@ -31,7 +33,18 @@ class QueueBoard(
         completedOutcome(store.entries(), key, product, leaves, reason, version)
 
     @Synchronized
-    fun orderQueue(key: String, product: String, leaves: List<Int>, reason: String, version: Long): SetQueueOutcome {
+    fun orderQueue(key: String, product: String, leaves: List<Int>, reason: String, version: Long): SetQueueOutcome =
+        try {
+            writeQueue(key, product, leaves, reason, version)
+        } catch (violation: DuplicateKeyException) {
+            if (!violation.namesConstraint(CHANGED_VERSION_CONSTRAINT)) throw violation
+            writeQueue(key, product, leaves, reason, version)
+        }
+
+    private fun DuplicateKeyException.namesConstraint(constraint: String): Boolean =
+        mostSpecificCause.message.orEmpty().contains(constraint)
+
+    private fun writeQueue(key: String, product: String, leaves: List<Int>, reason: String, version: Long): SetQueueOutcome {
         val entries = store.entries()
         completedOutcome(entries, key, product, leaves, reason, version)?.let { return it }
         val current = entries.count { it.product == product && it.changed }.toLong()
@@ -80,5 +93,9 @@ class QueueBoard(
         val changed = entries.filter { it.product == product && it.changed }
         val last = changed.lastOrNull()
         return ProductQueue(product, last?.leaves ?: emptyList(), changed.size.toLong())
+    }
+
+    private companion object {
+        const val CHANGED_VERSION_CONSTRAINT = "queue_entries_product_version_changed"
     }
 }

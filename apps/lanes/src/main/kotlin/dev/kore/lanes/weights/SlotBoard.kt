@@ -31,9 +31,13 @@ class SlotBoard(
     private val store: SlotStore,
     private val claims: OpenClaimCounter,
     private val audit: AuditLog,
+    private val transaction: WriteTransaction = WithoutTransaction,
 ) {
     @Synchronized
-    fun setSlots(key: String, total: Long, reason: String, version: Long, caller: String): SetSlotsOutcome {
+    fun setSlots(key: String, total: Long, reason: String, version: Long, caller: String): SetSlotsOutcome =
+        transaction.run { writeSlots(key, total, reason, version, caller) }
+
+    private fun writeSlots(key: String, total: Long, reason: String, version: Long, caller: String): SetSlotsOutcome {
         val entries = store.entries()
         val stored = entries.firstOrNull { it.key == key && it.caller == caller }
         if (stored != null) {

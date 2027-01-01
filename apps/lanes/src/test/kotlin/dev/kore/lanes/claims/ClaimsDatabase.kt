@@ -3,6 +3,7 @@ package dev.kore.lanes.claims
 import java.sql.DriverManager
 import java.util.concurrent.atomic.AtomicInteger
 import org.flywaydb.core.Flyway
+import org.flywaydb.core.api.MigrationVersion
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.DriverManagerDataSource
 import org.testcontainers.postgresql.PostgreSQLContainer
@@ -21,18 +22,29 @@ internal object ClaimsDatabase {
     private val jdbcPrefix = listOf("jdbc", "postgresql://").joinToString(":")
 
     fun migratedJdbc(): JdbcTemplate {
+        val url = newDatabaseUrl()
+        flyway(url).migrate()
+        return jdbcOn(url)
+    }
+
+    fun newDatabaseUrl(): String {
         val name = "lanes_${counter.incrementAndGet()}"
         val host = "${container.host}:${container.firstMappedPort}"
         DriverManager.getConnection("$jdbcPrefix$host/${container.databaseName}", container.username, container.password)
             .use { connection ->
                 connection.createStatement().use { it.executeUpdate("CREATE DATABASE $name") }
             }
-        val url = "$jdbcPrefix$host/$name"
-        Flyway.configure()
-            .dataSource(url, container.username, container.password)
-            .locations("classpath:db/migration")
-            .load()
-            .migrate()
-        return JdbcTemplate(DriverManagerDataSource(url, container.username, container.password))
+        return "$jdbcPrefix$host/$name"
     }
+
+    fun flyway(url: String, target: MigrationVersion? = null): Flyway {
+        val configuration =
+            Flyway.configure()
+                .dataSource(url, container.username, container.password)
+                .locations("classpath:db/migration")
+        if (target != null) configuration.target(target)
+        return configuration.load()
+    }
+
+    fun jdbcOn(url: String): JdbcTemplate = JdbcTemplate(DriverManagerDataSource(url, container.username, container.password))
 }
