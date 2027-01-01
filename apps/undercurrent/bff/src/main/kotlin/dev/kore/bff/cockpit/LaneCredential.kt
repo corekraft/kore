@@ -76,11 +76,28 @@ class LaneRoute(
         val errors = LaneRecordCheck.check(json, textCheck.isOn(), limits)
         val name = if (errors.isEmpty()) json.get("name").stringValue() else ""
         return when {
-            errors.isNotEmpty() -> IngestResult.Invalid(errors)
-            limits && name !in ALLOWED_LANE_NAMES -> IngestResult.Invalid(listOf("/name"))
-            else -> textCheck.redactionOf("lane $name", json) ?: handOn(json)
+            errors.isNotEmpty() &&
+                limits &&
+                errors == listOf("") &&
+                recordBytes(json) > LANE_RECORD_MAX_BYTES -> {
+                IngestResult.Invalid(errors, laneRecordSizeFix)
+            }
+
+            errors.isNotEmpty() -> {
+                IngestResult.Invalid(errors)
+            }
+
+            limits && name !in ALLOWED_LANE_NAMES -> {
+                IngestResult.Invalid(listOf("/name"), laneNamesFix)
+            }
+
+            else -> {
+                textCheck.redactionOf("lane $name", json) ?: handOn(json)
+            }
         }
     }
+
+    private fun recordBytes(json: JsonNode): Int = json.toString().toByteArray(Charsets.UTF_8).size
 
     private fun handOn(json: JsonNode): IngestResult =
         when (val result = appender.append(LanePost(json))) {
@@ -181,7 +198,7 @@ class CockpitLaneController(
     private fun answerOf(result: IngestResult): ResponseEntity<String> =
         when (result) {
             is IngestResult.Invalid -> {
-                pointers(result.errors)
+                pointers(result.errors, result.fix)
             }
 
             is IngestResult.Redacted -> {

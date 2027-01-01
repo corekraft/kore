@@ -22,6 +22,13 @@ internal val ALLOWED_LANE_NAMES =
     setOf("undercurrent", "agent-runtime", "lanes", "identity", "secrets")
 internal const val LANE_RECORD_MAX_BYTES = 6144
 internal const val MAX_BYTES = 16384
+
+internal val laneNamesFix: String =
+    "Send one of these lane names: ${ALLOWED_LANE_NAMES.joinToString(", ")}."
+
+internal val laneRecordSizeFix: String =
+    "Make the record smaller: it may hold at most $LANE_RECORD_MAX_BYTES bytes as JSON in UTF-8."
+
 internal const val TEXT_MAX = 80
 private const val LIST_SMALL = 5
 private const val LIST_PULLS = 10

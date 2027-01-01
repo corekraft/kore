@@ -309,7 +309,8 @@ class LaneRouteTest :
                         .postLane("Bearer ${laneToken()}", laneText { put("name", "sixth") })
 
                 result.response.status shouldBe 422
-                result.response.contentAsString shouldBe """{"pointers":["/name"]}"""
+                result.response.contentAsString shouldBe
+                    """{"pointers":["/name"],"fix":"Send one of these lane names: undercurrent, agent-runtime, lanes, identity, secrets."}"""
                 recorder.posts.isEmpty() shouldBe true
             }
 
@@ -324,6 +325,7 @@ class LaneRouteTest :
                         .postLane("Bearer ${laneToken()}", laneText { put("name", "sixth") })
 
                 result.response.status shouldBe 202
+                result.response.contentAsString shouldBe ""
                 recorder.posts.size shouldBe 1
             }
 
@@ -357,6 +359,22 @@ class LaneRouteTest :
                         .postLane("Bearer ${laneToken()}", largeLaneText())
 
                 result.response.status shouldBe 422
+                result.response.contentAsString shouldBe
+                    """{"pointers":[""],"fix":"Make the record smaller: it may hold at most 6144 bytes as JSON in UTF-8."}"""
+                recorder.posts.isEmpty() shouldBe true
+            }
+
+            it("refuses a record that is not an object with the empty pointer and no size text") {
+                val recorder = LaneRecorder()
+
+                val result =
+                    laneMvc(
+                            LANES_ON,
+                            LaneRoute(recorder, RateGate(), limitsOn = { true }),
+                        )
+                        .postLane("Bearer ${laneToken()}", "[]")
+
+                result.response.status shouldBe 422
                 result.response.contentAsString shouldBe """{"pointers":[""]}"""
                 recorder.posts.isEmpty() shouldBe true
             }
@@ -372,7 +390,25 @@ class LaneRouteTest :
                         .postLane("Bearer ${laneToken()}", largeLaneText())
 
                 result.response.status shouldBe 202
+                result.response.contentAsString shouldBe ""
                 recorder.posts.size shouldBe 1
+            }
+
+            it(
+                "answers the old pointer-only body for a schema-invalid record when the limits flag is off"
+            ) {
+                val recorder = LaneRecorder()
+
+                val result =
+                    laneMvc(
+                            LANES_ON,
+                            LaneRoute(recorder, RateGate(), limitsOn = { false }),
+                        )
+                        .postLane("Bearer ${laneToken()}", laneText { put("colour", "red") })
+
+                result.response.status shouldBe 422
+                result.response.contentAsString shouldBe """{"pointers":["/colour"]}"""
+                recorder.posts.isEmpty() shouldBe true
             }
 
             it("answers 413 to a body over 16 KiB and stores nothing") {
