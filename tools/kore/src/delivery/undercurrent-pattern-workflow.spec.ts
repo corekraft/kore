@@ -38,17 +38,6 @@ function parsedStepRun(name: string): string {
   return judgeJob?.steps?.find((s) => s.name === name)?.run ?? "";
 }
 
-function jobRunsFor(action: string, changes: Record<string, unknown> = {}) {
-  const source = (judgeJob?.if ?? "true")
-    .replace(/github\.event\.action/g, "action")
-    .replace(/github\.event\.changes\.(\w+)/g, "changes.$1")
-    .replace(/'([^']*)'/g, '"$1"');
-
-  const evaluate = new Function("action", "changes", `return (${source});`);
-
-  return Boolean(evaluate(action, changes));
-}
-
 function step(name: string): string {
   const marker = `      - name: ${name}\n`;
 
@@ -143,18 +132,12 @@ describe("undercurrent-pattern-check trigger and identity", () => {
       "reopened",
       "edited",
     ]);
-
-    expect(jobRunsFor("edited", { title: { from: "old title" } })).toBe(true);
-
-    expect(jobRunsFor("edited", { body: { from: "old body" } })).toBe(true);
   });
 
-  test("starts no run for an edit of the base branch alone", () => {
-    expect(jobRunsFor("edited", { base: {} })).toBe(false);
-  });
+  test("has no job if, because GitHub counts a skipped job as passed, so every run of the check decides", () => {
+    expect(judgeJob).toBeDefined();
 
-  test("still runs for a new push to the pull request head", () => {
-    expect(jobRunsFor("synchronize")).toBe(true);
+    expect(Object.keys(judgeJob ?? {})).not.toContain("if");
   });
 
   test("names its job undercurrent-pattern, so that no required context takes the name check", () => {

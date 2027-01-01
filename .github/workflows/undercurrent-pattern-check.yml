@@ -20,7 +20,6 @@ env:
 
 jobs:
   undercurrent-pattern:
-    if: github.event.action != 'edited' || github.event.changes.title || github.event.changes.body
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
