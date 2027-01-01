@@ -3,6 +3,7 @@ import { inlineCode, renderOutput } from "./output.js";
 import { MAX_LISTED_TEST_FILES, renderSection } from "./section.js";
 
 vi.mock("./no-test.js", () => ({ noTestLine: vi.fn(), noTestOf: vi.fn() }));
+vi.mock("./run-facts.js", () => ({ actionsRunOf: vi.fn() }));
 
 vi.mock("./output.js", () => ({
   inlineCode: vi.fn(),
