@@ -35,6 +35,9 @@ test.each([
       },
     });
     expect(result.status).toBe(1);
+    expect(result.stderr).toBe(
+      "Read the log of the step that installs Node, Syft and Grype, set IMAGE_SCAN_PATH to their folders, then scan again.\n",
+    );
     expect(result.stdout).toBe(
       [
         "Mode: audit. Nothing is refused.",

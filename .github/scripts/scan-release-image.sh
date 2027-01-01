@@ -16,6 +16,7 @@ if [ -z "${IMAGE_SCAN_PATH:-}" ]; then
   echo "Mode: audit. Nothing is refused."
   echo "Database: not read."
   echo "$name: scan failed: tool missing"
+  echo "Read the log of the step that installs Node, Syft and Grype, set IMAGE_SCAN_PATH to their folders, then scan again." >&2
   exit 1
 fi
 
