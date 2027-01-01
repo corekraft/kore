@@ -1,4 +1,8 @@
 import { unclosedCommentAt, withoutComments } from "./app-declared-source.js";
+import {
+  arrayAnnotation,
+  statementFindings,
+} from "./app-declared-statements.js";
 
 export const FULL_ANNOTATION = /^\s*@[\w.:]+(?:\((?:[^()]|\([^()]*\))*\))?\s*$/;
 export const PACKAGE = /^\s*package\s/;
@@ -32,7 +36,7 @@ const DECLARATION_START = new RegExp(
 const IMPORT_ALIAS =
   /(?:^|;)\s*import\s+(?:`?[\w$]+`?\.)*`?([\w$]+)`?\s+as\s+`?([\w$]+)`?/g;
 const TYPEALIAS =
-  /\btypealias\s+`?([\w$]+)`?\s*=\s*(?:[\w$]+\.)*([\w$]+)(?![\w$])/;
+  /\btypealias\s+`?([\w$]+)`?\s*=\s*(?:[\w$]+\.)*`?([\w$]+)`?(?![\w$])/;
 
 export interface LineUnit {
   declared: number | undefined;
@@ -126,11 +130,10 @@ const typealiasFramework = (
 ): string =>
   `${path}:${line}: typealias ${alias} renames the framework annotation ${name}, and the app flag rule cannot follow a renamed annotation. Write @${name} without the typealias, then rerun the precheck`;
 
-function gapRefusals(
-  path: string,
+function unreadableLines(
   lines: readonly string[],
   units: readonly LineUnit[],
-): string[] {
+): number[] {
   const inDeclared = (line: number): boolean =>
     units.some(
       (unit) =>
@@ -143,7 +146,7 @@ function gapRefusals(
       PACKAGE.test(text) ||
       FULL_ANNOTATION.test(text) ||
       inDeclared(line);
-    return allowed ? [] : [cannotReadLine(path, line)];
+    return allowed ? [] : [line];
   });
 }
 
@@ -227,12 +230,18 @@ export function lineRefusals(
   units: readonly LineUnit[],
 ): string[] {
   const unclosed = unclosedCommentAt(text);
+  const gaps = unreadableLines(lines, units);
+  const statements = statementFindings(withoutComments(text));
   return [
     ...(unclosed === undefined ? [] : [unclosedComment(path, unclosed)]),
-    ...gapRefusals(path, lines, units),
+    ...gaps.map((line) => cannotReadLine(path, line)),
     ...bodyRefusals(path, lines, units),
     ...continuationRefusals(path, lines, units),
     ...aliasRefusals(path, text),
     ...typealiasRefusals(path, text),
+    ...statements.arrays.map((line) => arrayAnnotation(path, line)),
+    ...statements.unreadable
+      .filter((line) => !gaps.includes(line))
+      .map((line) => cannotReadLine(path, line)),
   ];
 }

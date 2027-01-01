@@ -29,10 +29,6 @@ describe("scanApp refuses an import alias of a framework annotation, however the
       "import org.springframework.stereotype.Component as `Comp`",
     ],
     [
-      "a second import on the same line",
-      "import a.B; import org.springframework.stereotype.Component as Comp",
-    ],
-    [
       "a comment before the alias",
       "import org.springframework.stereotype.Component /* x */ as Comp",
     ],
@@ -47,6 +43,22 @@ describe("scanApp refuses an import alias of a framework annotation, however the
       "class Evil",
     ]);
     expect(scan.refusals).toEqual([aliasOf(1, "Component", "Comp")]);
+  });
+
+  it("refuses the import alias and the code after the semicolon that shares its line", () => {
+    const scan = scanOf([
+      "import a.B; import org.springframework.stereotype.Component as Comp",
+      GATE,
+      "class Worker {",
+      "  val e = Evil()",
+      "}",
+      "@Comp",
+      "class Evil",
+    ]);
+    expect(scan.refusals).toEqual([
+      aliasOf(1, "Component", "Comp"),
+      `${PATH}:1: the app flag rule cannot read this line as a declaration; write the annotation on its own line above the class, or move this code to its own pull request`,
+    ]);
   });
 });
 
@@ -81,7 +93,10 @@ describe("scanApp refuses a framework annotation in the array form in the body o
     ["@field:[Service]", "  @field:[Service] class Inner", "Service"],
   ])("refuses %s on a line of a nested class", (_, line, name) => {
     const scan = scanOf([GATE, "class Worker {", line, "}"]);
-    expect(scan.refusals).toEqual([bodyFramework(3, name, "Worker")]);
+    expect(scan.refusals).toEqual([
+      bodyFramework(3, name, "Worker"),
+      `${PATH}:3: this line opens an array annotation, and the app flag rule cannot read one. Write each annotation on its own line, as @Name or @Name(...), then rerun the precheck`,
+    ]);
   });
 });
 

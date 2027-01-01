@@ -218,7 +218,10 @@ describe("scanApp reads a framework annotation on the declaration line of a gate
 
   it("refuses @Component that follows a closed class and a semicolon on the declaration line", () => {
     const scan = scanOf([GATE, "class Worker { }; @Component class Evil { }"]);
-    expect(scan.refusals).toEqual([bodyFramework(2, "Component", "Worker")]);
+    expect(scan.refusals).toEqual([
+      bodyFramework(2, "Component", "Worker"),
+      cannotRead(2),
+    ]);
   });
 });
 
