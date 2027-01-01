@@ -51,6 +51,43 @@ test("accepts a path whose steps stay inside the repository", () => {
   );
 });
 
+test("returns the unresolved path for a path below a regular file", async () => {
+  const worktree = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../../..",
+  );
+  const scratch = join(worktree, ".kore/tmp");
+  await mkdir(scratch, { recursive: true });
+  const base = await mkdtemp(join(scratch, "checked-values-path-notdir-"));
+  try {
+    await writeFile(join(base, "file.yaml"), "a: 1\n");
+    expect(checkedValuesPath(base, "file.yaml/child.yaml")).toBe(
+      join(base, "file.yaml/child.yaml"),
+    );
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("refuses a link that points to itself, naming the code, the path and the fix", async () => {
+  const worktree = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../../..",
+  );
+  const scratch = join(worktree, ".kore/tmp");
+  await mkdir(scratch, { recursive: true });
+  const base = await mkdtemp(join(scratch, "checked-values-path-eloop-"));
+  try {
+    await symlink("loop.yaml", join(base, "loop.yaml"));
+    expect(checkedValuesPath(base, "loop.yaml")).toEqual({
+      reason:
+        "path cannot be read (ELOOP): loop.yaml; repair the link or the permission, or remove the entry",
+    });
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
 describe("checkedValuesPath with real links", () => {
   const worktree = resolve(
     dirname(fileURLToPath(import.meta.url)),

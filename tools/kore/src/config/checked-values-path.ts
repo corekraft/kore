@@ -32,10 +32,13 @@ export function checkedValuesPath(
   try {
     realTarget = realpathSync(resolved);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") {
       return resolved;
     }
-    throw error;
+    return {
+      reason: `path cannot be read (${code}): ${path}; repair the link or the permission, or remove the entry`,
+    };
   }
   const realRoot = realpathSync(root);
   const realInner = relative(realRoot, realTarget);
