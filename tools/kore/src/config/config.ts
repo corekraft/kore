@@ -23,6 +23,7 @@ import {
   loadServiceRecords,
 } from "./service-registrations.js";
 import { validateRepository } from "./validate.js";
+export { fixedSystemNamespaces } from "./system-namespaces.js";
 import { ExemptionCheck } from "./exemption-check.js";
 import { FileExemptionSource } from "./exemption-source.js";
 import type {
