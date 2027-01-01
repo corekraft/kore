@@ -12,10 +12,12 @@ const COVERED_PATH = [
 ];
 const QUOTED = /(["'`])([\w.-]+)\1/g;
 const CONDITIONAL = /@ConditionalOnProperty\b/;
+const CLASS_ANNOTATION = /^@ConditionalOnProperty\(/;
+const MEMBER_ANNOTATION = /^\s+@ConditionalOnProperty\(/;
+const NAME_ARGUMENT = /\bname\s*=\s*(\[[^\]]*\]|"[^"]*")/;
 const HAVING_TRUE = /havingValue\s*=\s*["']true["']/;
 const MATCH_IF_MISSING = /matchIfMissing/;
 const BRANCH = /\b(if|when)\s*\(/;
-const NEGATED = /!/;
 const IMPORT = /^\s*import\s/;
 const LINE_COMMENT = /(^|\s)\/\/.*$/;
 const YAML_COMMENT = /(^|\s)#.*$/;
@@ -141,12 +143,37 @@ export function settingsOf(path: string, text: string): Setting[] | undefined {
 }
 
 export function gatesOnLine(line: string, app: string): string[] {
+  return CLASS_ANNOTATION.test(line) ? gateNamesOf(line, app) : [];
+}
+
+export interface NearGate {
+  flag: string;
+  kind: "branch" | "member";
+}
+
+export function nearGatesOnLine(line: string, app: string): NearGate[] {
+  if (BRANCH.test(line)) {
+    return namesIn(line, app).map((flag) => ({ flag, kind: "branch" }));
+  }
+  if (MEMBER_ANNOTATION.test(line)) {
+    return gateNamesOf(line, app).map((flag) => ({ flag, kind: "member" }));
+  }
+  return [];
+}
+
+function gateNamesOf(line: string, app: string): string[] {
   const annotated =
     CONDITIONAL.test(line) &&
     HAVING_TRUE.test(line) &&
     !MATCH_IF_MISSING.test(line);
-  const branched = BRANCH.test(line) && !NEGATED.test(line);
-  return annotated || branched ? namesIn(line, app) : [];
+  if (!annotated) {
+    return [];
+  }
+  const argument = NAME_ARGUMENT.exec(line)?.[1] ?? "";
+  const names = [...argument.matchAll(QUOTED)].map((m) => m[2] ?? "");
+  return names.length === 1 && names[0]?.startsWith(`${app}.`) === true
+    ? names
+    : [];
 }
 
 function namesIn(line: string, app: string): string[] {

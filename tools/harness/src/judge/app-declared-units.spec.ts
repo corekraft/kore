@@ -137,6 +137,53 @@ describe("placeUnits gives a top-level value and a top-level arrow function thei
   });
 });
 
+describe("placeUnits places a class whose gate sits between other annotations", () => {
+  it("places the class that carries the gate between an annotation above and one below it", () => {
+    const body = [
+      "package dev.kore.grants",
+      "",
+      '@Suppress("unused")',
+      GATE,
+      '@Deprecated("kept for the worker")',
+      "class Gated {",
+      "}",
+    ].join("\n");
+    const scan = scanOf(body);
+    expect(placeUnits(FLAG, scan).has(unitNamed(scan, "Gated").key)).toBe(true);
+  });
+});
+
+describe("placeUnits places no class whose only gate is a branch or a member", () => {
+  it("leaves a class unplaced when the flag is only a branch condition inside it", () => {
+    const body = [
+      "package dev.kore.grants",
+      "",
+      "class Worker {",
+      '    if (flags.isEnabled("grants.a")) start()',
+      "}",
+    ].join("\n");
+    const scan = scanOf(body);
+    expect(placeUnits(FLAG, scan).has(unitNamed(scan, "Worker").key)).toBe(
+      false,
+    );
+  });
+
+  it("leaves a class unplaced when the gate annotation sits on one of its members", () => {
+    const body = [
+      "package dev.kore.grants",
+      "",
+      "class Worker {",
+      `    ${GATE}`,
+      "    fun start(): Int = 1",
+      "}",
+    ].join("\n");
+    const scan = scanOf(body);
+    expect(placeUnits(FLAG, scan).has(unitNamed(scan, "Worker").key)).toBe(
+      false,
+    );
+  });
+});
+
 describe("placeUnits places no framework-loaded class by reference", () => {
   it.each(FRAMEWORK)(
     "leaves a @%s class unplaced when a gated class names it",

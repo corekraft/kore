@@ -43,6 +43,57 @@ describe("appDeclaredReadingOf counts a gate the app declares false", () => {
   });
 });
 
+const PUT_ON_CLASS =
+  "put @ConditionalOnProperty on the class, or move the gated part into its own class";
+
+const bodySources = (body: string) => ({
+  declared: sources.declared,
+  texts: new Map([[PATH, body]]),
+});
+
+describe("appDeclaredReadingOf refuses a class whose only gate is a branch, with its line", () => {
+  it("gives no gate and names the class, the flag and the line of the branch", () => {
+    const body = [
+      "package dev.kore.grants",
+      "",
+      "class Worker {",
+      '    if (flags.isEnabled("grants.a")) start()',
+      "}",
+    ].join("\n");
+    expect(
+      appDeclaredReadingOf([file(PATH, [])], [], bodySources(body)),
+    ).toEqual({
+      gates: [],
+      refusals: [
+        `Worker in ${PATH} gates ${FLAG} in a branch at line 4: ${PUT_ON_CLASS}, then rerun the precheck`,
+      ],
+      reached: [],
+    });
+  });
+});
+
+describe("appDeclaredReadingOf refuses a class whose only gate is a member, with its line", () => {
+  it("gives no gate and names the class, the flag and the line of the annotation", () => {
+    const body = [
+      "package dev.kore.grants",
+      "",
+      "class Worker {",
+      `    ${GATE}`,
+      "    fun start(): Int = 1",
+      "}",
+    ].join("\n");
+    expect(
+      appDeclaredReadingOf([file(PATH, [])], [], bodySources(body)),
+    ).toEqual({
+      gates: [],
+      refusals: [
+        `Worker in ${PATH} gates ${FLAG} on a member at line 4: ${PUT_ON_CLASS}, then rerun the precheck`,
+      ],
+      reached: [],
+    });
+  });
+});
+
 describe("appDeclaredReadingOf refuses a deleted source file, named by its path", () => {
   it("names the deleted file in a refusal", () => {
     const reading = appDeclaredReadingOf(

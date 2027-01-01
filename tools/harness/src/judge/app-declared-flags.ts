@@ -16,6 +16,7 @@ import {
   scanApp,
   subjectOf,
   type AppScan,
+  type Near,
   type Unit,
 } from "./app-declared-units.js";
 import { nonTestSources } from "./source-kind.js";
@@ -122,6 +123,22 @@ function unplacedRefusal(flag: string, unit: Unit): string {
     : `${subjectOf(unit)} in ${unit.file} loads with ${flag} off: no line gates it on that flag, and no gated class refers to it. Gate it behind the flag, or refer to it from a gated class, then rerun the precheck`;
 }
 
+function nearRefusal(flag: string, unit: Unit, near: Near): string {
+  const where = near.kind === "branch" ? "in a branch" : "on a member";
+  return `${subjectOf(unit)} in ${unit.file} gates ${flag} ${where} at line ${near.line}: put @ConditionalOnProperty on the class, or move the gated part into its own class, then rerun the precheck`;
+}
+
+function unplacedRefusals(
+  flag: string,
+  unit: Unit,
+  near: readonly Near[],
+): string[] {
+  const found = near.filter((n) => n.flag === flag && n.key === unit.key);
+  return found.length > 0
+    ? found.map((n) => nearRefusal(flag, unit, n))
+    : [unplacedRefusal(flag, unit)];
+}
+
 function envFormRefusals(
   flag: string,
   files: readonly ChangedFile[],
@@ -146,7 +163,7 @@ function readFlag(
   const placed = placeUnits(flag, scan);
   const unplaced = scan.units
     .filter((unit) => !placed.has(unit.key))
-    .map((unit) => unplacedRefusal(flag, unit));
+    .flatMap((unit) => unplacedRefusals(flag, unit, scan.near));
   const reached = scan.units.flatMap((unit) => {
     const from = placed.get(unit.key)?.reached;
     return from === undefined || context.newPaths.has(unit.file)
@@ -225,7 +242,9 @@ export function appDeclaredReadingOf(
   const scans = [...new Set(files.filter(isAppSource).map(appOf))].map((app) =>
     scanApp(app, files, sources.texts),
   );
-  const gated = scans.filter((scan) => scan.gates.length > 0);
+  const gated = scans.filter(
+    (scan) => scan.gates.length + scan.near.length > 0,
+  );
   if (gated.length === 0) {
     return undefined;
   }
@@ -238,16 +257,19 @@ export function appDeclaredReadingOf(
     ),
   };
   const readings = gated.flatMap((scan) =>
-    [...new Set(scan.gates.map((gate) => gate.flag))].map((flag) =>
-      readFlag(flag, scan, context),
-    ),
+    [
+      ...new Set([
+        ...scan.gates.map((gate) => gate.flag),
+        ...scan.near.map((near) => near.flag),
+      ]),
+    ].map((flag) => readFlag(flag, scan, context)),
   );
   return {
     gates: readings.flatMap((r) => r.gates),
     refusals: [
       ...uncoveredRefusals(files),
       ...scans
-        .filter((scan) => scan.gates.length === 0)
+        .filter((scan) => scan.gates.length + scan.near.length === 0)
         .flatMap((scan) => ungatedRefusals(files, scan)),
       ...scans.flatMap(unreadableRefusals),
       ...readings.flatMap((r) => r.refusals),

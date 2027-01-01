@@ -9,6 +9,9 @@ import {
 } from "./app-declared-source.js";
 import { file } from "./tooling.fixtures.js";
 
+const GATE =
+  '@ConditionalOnProperty(name = ["grants.a"], havingValue = "true")';
+
 describe("codeOf removes comments and import lines and keeps the line count", () => {
   it("blanks a line comment, a block comment and an import line, and keeps each line's place", () => {
     const text = [
@@ -42,6 +45,32 @@ describe("gatesOnLine counts a gate only for the app's own flags", () => {
   it("reads no flag from an annotation with matchIfMissing", () => {
     const line =
       '@ConditionalOnProperty(name = ["grants.a"], havingValue = "true", matchIfMissing = true)';
+    expect(gatesOnLine(line, "grants")).toEqual([]);
+  });
+
+  it("reads no gate from a branch whose condition is true or the flag", () => {
+    const line = 'if (true || flags.isEnabled("grants.a")) {';
+    expect(gatesOnLine(line, "grants")).toEqual([]);
+  });
+
+  it("reads no gate from a branch on the flag with other code beside it", () => {
+    const line = '    if (flags.isEnabled("grants.a")) { worker.start() }';
+    expect(gatesOnLine(line, "grants")).toEqual([]);
+  });
+
+  it("reads no gate from the annotation text inside a string", () => {
+    const line = `val sample = """${GATE}"""`;
+    expect(gatesOnLine(line, "grants")).toEqual([]);
+  });
+
+  it("reads no gate from an annotation indented under a class, which sits on a member", () => {
+    const line = `    ${GATE}`;
+    expect(gatesOnLine(line, "grants")).toEqual([]);
+  });
+
+  it("reads no gate from an annotation that names two flags", () => {
+    const line =
+      '@ConditionalOnProperty(name = ["grants.a", "grants.b"], havingValue = "true")';
     expect(gatesOnLine(line, "grants")).toEqual([]);
   });
 });

@@ -5,6 +5,8 @@ import {
   gatesOnLine,
   isAppSource,
   mentions,
+  nearGatesOnLine,
+  type NearGate,
 } from "./app-declared-source.js";
 
 export interface Unit {
@@ -14,6 +16,13 @@ export interface Unit {
   start: number;
   end: number;
   framework: boolean;
+  declared?: number;
+}
+
+export interface Near extends NearGate {
+  file: string;
+  line: number;
+  key: string;
 }
 
 export interface Reached {
@@ -30,6 +39,7 @@ export interface AppScan {
   units: Unit[];
   lines: ReadonlyMap<string, readonly string[]>;
   gates: { flag: string; file: string; line: number; key: string }[];
+  near: Near[];
   unreadable: string[];
 }
 
@@ -94,6 +104,7 @@ function unitsOf(path: string, lines: readonly string[]): Unit[] {
       start,
       end,
       framework: frameworkIn(lines, start, end),
+      declared: d.at,
     };
   });
   const first = starts[0] ?? 1;
@@ -123,6 +134,7 @@ export function scanApp(
   const units: Unit[] = [];
   const lines = new Map<string, readonly string[]>();
   const gates: AppScan["gates"] = [];
+  const near: Near[] = [];
   const unreadable: string[] = [];
   for (const file of files.filter((f) => isAppSource(f) && appOf(f) === app)) {
     const text = texts.get(file.path);
@@ -137,14 +149,22 @@ export function scanApp(
     codeLines.forEach((content, index) => {
       const line = index + 1;
       const unit = fileUnits.find((u) => u.start <= line && line <= u.end);
-      for (const flag of gatesOnLine(content, app)) {
-        if (unit !== undefined) {
-          gates.push({ flag, file: file.path, line, key: unit.key });
+      if (unit === undefined) {
+        return;
+      }
+      const inHeader = unit.declared !== undefined && line < unit.declared;
+      const flags = inHeader ? gatesOnLine(content, app) : [];
+      for (const flag of flags) {
+        gates.push({ flag, file: file.path, line, key: unit.key });
+      }
+      if (!inHeader) {
+        for (const found of nearGatesOnLine(content, app)) {
+          near.push({ ...found, file: file.path, line, key: unit.key });
         }
       }
     });
   }
-  return { app, units, lines, gates, unreadable };
+  return { app, units, lines, gates, near, unreadable };
 }
 
 function referenceTo(
