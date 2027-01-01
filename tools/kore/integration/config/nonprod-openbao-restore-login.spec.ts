@@ -19,6 +19,7 @@ import {
   restoreDifferences,
   restoreLayer,
   roleName,
+  seal,
   sealHostPath,
   sealMountPath,
   sections,
@@ -268,16 +269,6 @@ test("keeps the restore layer seal parts equal to the memory seal layer and noth
   const memorySeal = await readValues(repository, memorySealLayer);
   const restoreSections = sections(restore.server.ha.raft.config);
   const memorySealSections = sections(memorySeal.server.ha.raft.config);
-  const seal = (items: Section[], layer: string): string => {
-    const found = items.find(({ header }) =>
-      header.startsWith('seal "static"'),
-    );
-    assert.ok(
-      found,
-      `No seal "static" stanza in ${layer}. Add it, so that OpenBao reads the key from file:///openbao/seal/static-seal.key.`,
-    );
-    return found.text;
-  };
   assert.equal(
     seal(restoreSections, restoreLayer),
     seal(memorySealSections, memorySealLayer),

@@ -178,6 +178,17 @@ export function assertNamedDifferences(
   );
 }
 
+export function seal(items: Section[], layer: string): string {
+  const found = items.find(({ header }) =>
+    header.startsWith('seal "static"'),
+  );
+  assert.ok(
+    found,
+    `No seal "static" stanza in ${layer}. Add it, so that OpenBao reads the key from file:///openbao/seal/static-seal.key.`,
+  );
+  return found.text;
+}
+
 export function sections(config: string): Section[] {
   const result: Section[] = [];
   let current: string[] = [];
