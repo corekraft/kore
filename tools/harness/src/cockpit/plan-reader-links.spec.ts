@@ -173,6 +173,51 @@ describe("readPlan reads a blocker whose state was not read as unknown", () => {
   });
 });
 
+describe("readPlan reads the state of each blocker", () => {
+  it("does not block a step whose blocker is closed as not planned", () => {
+    const reading = readPlan(
+      planText(
+        "## Step 1: Read",
+        "",
+        "Next: write the states.",
+        "",
+        unticked(931),
+        "",
+        "## Step 2: Ship",
+        "",
+        unticked(932),
+      ),
+      facts({
+        931: { state: "open" },
+        932: { state: "open", blockedBy: [933] },
+        933: { state: "not_planned" },
+      }),
+    );
+
+    expect(reading.steps.map((step) => step.state)).toEqual(["now", "next"]);
+  });
+
+  it("blocks a step whose blocker is open", () => {
+    const reading = readPlan(
+      planText("## Step 1: Ship", "", unticked(941)),
+      facts({
+        941: { state: "open", blockedBy: [942] },
+        942: { state: "open" },
+      }),
+    );
+
+    expect(reading.steps).toEqual([
+      {
+        title: "Ship",
+        state: "blocked",
+        link: url(941),
+        proofLink: null,
+        reason: null,
+      },
+    ]);
+  });
+});
+
 describe("readPlan gives the purpose line and no count", () => {
   it("gives the first sentence of the purpose paragraph", () => {
     const reading = readPlan(

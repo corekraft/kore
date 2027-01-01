@@ -19,20 +19,16 @@ Refines: [Undercurrent shows each service as a cockpit of progress, activation a
 
 [Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots][decision-0281] sets the publisher and its snapshot. [The harness cockpit check is stricter than the ingest check, and one title or link does not stop a post][decision-0401] sets the cockpit check. The publisher took the done state of each plan ticket from the tick box of the plan. A ticket that a person closed on GitHub then kept a wrong state until a person ticked the box.
 
-This record refines [Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots](../../../decisions/0281-undercurrent-shows-each-service-as-a-cockpit-of-progress-activation-and-uptime-and-a-publisher-sends-it-redacted-snapshots.md). It changes the done state of a plan step. The done state now comes from the GitHub ticket state, with the tick box as fallback. [Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots][decision-0281] used the tick box. A ticket that a person closed on GitHub kept a wrong state until a person ticked the box.
-
-This record uses [The harness cockpit check is stricter than the ingest check, and one title or link does not stop a post](../../../decisions/0401-the-harness-cockpit-check-is-stricter-than-the-ingest-check-and-one-title-or-link-does-not-stop-a-post.md) without change. It does not refine that record.
+This record refines [Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots][decision-0281]: the done state of a plan step comes from the GitHub ticket state, with the tick box as the fallback. It uses [The harness cockpit check is stricter than the ingest check, and one title or link does not stop a post][decision-0401] without change.
 
 ## Decision
 
 1. A ticket closed as completed counts as done under an open tick box. A ticket closed as not planned or still open does not count as done.
 2. The publisher reads the plan ticket state and the blocked-by links from GitHub with `GITHUB_TOKEN` and `fetch`. It sends one GraphQL query with aliases for up to 50 tickets to `https://api.github.com/graphql`. The query asks each `issue(number)` for `state`, `stateReason` and `blockedBy(first: 50)`. The answer holds `totalCount`, `pageInfo.hasNextPage` and `nodes` with each blocker `url`, `state` and `stateReason`. The token goes only to `api.github.com`. A `hasNextPage` of true on the blocked-by links makes the blockers unknown.
-3. A blocker that is missing in the facts is unknown. The step stays blocked with the reason `blocked-by links unknown`. A completed blocker does not block. A free item stays free.
+3. Only an open blocker blocks a step. A blocker that is closed as completed does not block. A blocker that is closed as not planned does not block either, because nobody will do that work and the step must not wait for it. A blocker that is missing in the facts is unknown: the step stays blocked with the reason `blocked-by links unknown`. A free item stays free.
 4. A failed GitHub read warns on stderr and uses the tick box for that ticket. The dry-run path stays offline and reads no ticket.
 5. The read sends one request at a time. It reads at most 50 tickets in one request. One request has 10 s, and all requests have 60 s. The reader does not retry.
-6. The change adds no flag. It is a read-only read with the tick-box fallback.
-
-[feat(cockpit): the publisher takes the state of each plan ticket from GitHub, not from a box that a person ticks][issue-6086] asks for no flag.
+6. The change adds no flag. The section Reasons holds the exception and its reason.
 
 ## Reasons
 
@@ -52,5 +48,5 @@ This record uses [The harness cockpit check is stricter than the ingest check, a
 - The dry-run path reads no ticket and stays offline.
 - A plan ticket that a person closes as completed turns done without a ticked box.
 - A ticket with more than 50 blocked-by links keeps its state. The publisher marks its step blocked with the reason `blocked-by links unknown`.
-- The ticket facts keep the same one-step snapshot difference: the step `Backup Before Sole Proof`, in `infra/plans/24-undercurrent-cockpit.md` is `blocked` instead of `later`.
+- The first post after the merge changes one step of the present plans: `Backup Before Sole Proof` in `infra/plans/24-undercurrent-cockpit.md` shows `blocked` instead of `later`, because its blocker on GitHub is open.
 - A change to the read, the fallback or the limits needs a new record that refines this one.
