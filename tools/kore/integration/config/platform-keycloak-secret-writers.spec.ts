@@ -117,6 +117,25 @@ test("with the flag on the client is a public device-code client with service ac
   );
 });
 
+test("with disabled true the render sets the client to enabled false and changes no other object", async () => {
+  const chartDir = await chartDirectory();
+  const on = await render(chartDir, enabled);
+  const off = await render(chartDir, [
+    ...enabled,
+    "--set",
+    "platformSecretWriters.disabled=true",
+  ]);
+  const client = objectNamed(on, "Client", "platform-secret-writers");
+  assert.equal(fieldOf(client, "enabled"), "true");
+  assert.equal(
+    off,
+    on.replace(
+      client,
+      client.replace("    enabled: true\n", "    enabled: false\n"),
+    ),
+  );
+});
+
 test("with the flag on the audience mapper adds the configured audience to the secret writers client", async () => {
   const mapper = objectNamed(
     await render(await chartDirectory(), enabled),
@@ -150,6 +169,24 @@ test("with the flag on and clientId empty the render refuses and names platformS
     render(await chartDirectory(), [
       "--set",
       "platformSecretWriters.enabled=true",
+      "--set",
+      "platformSecretWriters.audience=secret-writers-test",
+    ]),
+    (error: Error & { stderr?: string }) => {
+      assert.match(
+        error.stderr ?? "",
+        /platformSecretWriters\.clientId is empty/,
+      );
+      return true;
+    },
+  );
+});
+
+test("with disabled true and clientId empty the render refuses and names platformSecretWriters.clientId", async () => {
+  await assert.rejects(
+    render(await chartDirectory(), [
+      "--set",
+      "platformSecretWriters.disabled=true",
       "--set",
       "platformSecretWriters.audience=secret-writers-test",
     ]),
