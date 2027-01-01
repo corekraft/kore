@@ -67,6 +67,24 @@ class LaneTicketWorkTest {
     }
 
     @Test
+    fun `refuses a request id with a character that no Idempotency-Key holds, with work-request-id-not-allowed, and calls no give`() {
+        for (requestId in listOf("req-1\nX-Extra: 1", "req\t1", "req-é", "req\u0001")) {
+            val result = work().give(sandbox, requestId, ticket) as WorkAnswer.Refused
+
+            assertThat(result.code).isEqualTo("work-request-id-not-allowed")
+            assertThat(result.message).isEqualTo(
+                "The request id of this give holds a character that the header Idempotency-Key does not hold, " +
+                    "so Lanes cannot give the ticket. The header holds only the printable ASCII characters from ! to ~, with no space.",
+            )
+            assertThat(result.next).isEqualTo(
+                "Send a request id of letters, digits and the printable ASCII characters from ! to ~, with no space. " +
+                    "Then send the same request id for each repeat of this give.",
+            )
+        }
+        assertThat(port.gives).isEmpty()
+    }
+
+    @Test
     fun `gives a ticket with the request id, the number and the sha256 of the title and body`() {
         port.nextGive = WorkAnswer.Shown(42, "working", null)
 

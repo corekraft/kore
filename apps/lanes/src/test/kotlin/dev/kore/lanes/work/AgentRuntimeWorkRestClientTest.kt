@@ -56,8 +56,34 @@ class AgentRuntimeWorkRestClientTest {
         val result = client.give(caller, sandbox, "req-1", 42, sha) as WorkAnswer.Refused
 
         assertThat(result.code).isEqualTo("RESULT_PATH")
+        assertThat(result.next).isEqualTo(
+            "This ticket ends in this state, and a give of this ticket number returns this state again. " +
+                "To go on, close the red ticket with the close route of the sandbox, then give another ticket of the queue.",
+        )
+    }
+
+    @Test
+    fun `refuses a give whose state is failed with WORK_NOT_STARTED, and asks for the same give again`() {
+        answerWith(200, """{"ticket":42,"state":"failed","code":"WORK_NOT_STARTED","digest":null}""")
+
+        val result = client.give(caller, sandbox, "req-1", 42, sha) as WorkAnswer.Refused
+
+        assertThat(result.code).isEqualTo("WORK_NOT_STARTED")
         assertThat(result.next)
-            .isEqualTo("Read the message and fix the cause. Then send the same give again with the same Idempotency-Key.")
+            .isEqualTo("Send the same give again with the same Idempotency-Key. agent-runtime counts it once.")
+    }
+
+    @Test
+    fun `refuses a give whose state is failed with another code, and says the ticket ends there`() {
+        answerWith(200, """{"ticket":42,"state":"failed","code":"WORK_EMPTY","digest":null}""")
+
+        val result = client.give(caller, sandbox, "req-1", 42, sha) as WorkAnswer.Refused
+
+        assertThat(result.code).isEqualTo("WORK_EMPTY")
+        assertThat(result.next).isEqualTo(
+            "This ticket ends in this state, and a give of this ticket number returns this state again. " +
+                "To go on, close the red ticket with the close route of the sandbox, then give another ticket of the queue.",
+        )
     }
 
     @Test
