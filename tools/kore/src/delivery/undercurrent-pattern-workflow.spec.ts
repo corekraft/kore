@@ -1,12 +1,23 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { parse } from "yaml";
 
 const WORKFLOWS_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
   "../../../../.github/workflows",
 );
+
+interface AppImagesJob {
+  uses?: unknown;
+  with?: { "images-folder"?: unknown };
+}
+
+const APP_IMAGES_USES =
+  /^(?:corekraft\/kore\/\.github\/workflows\/app-images\.yml@\S+|\.\/\.github\/workflows\/app-images\.yml)$/;
 
 const WORKFLOW = join(WORKFLOWS_DIR, "undercurrent-pattern-check.yml");
 
@@ -45,69 +56,36 @@ function declaredPublishedApps(): string[] {
 }
 
 function imagesFolders(text: string): string[] {
-  const lines = text.split("\n");
+  const document = parse(text) as {
+    jobs?: Record<string, AppImagesJob | null>;
+  } | null;
 
   const folders: string[] = [];
 
-  for (let i = 0; i < lines.length; i++) {
-    const usesLine = lines[i];
-
-    if (usesLine === undefined) {
+  for (const job of Object.values(document?.jobs ?? {})) {
+    if (typeof job?.uses !== "string" || !APP_IMAGES_USES.test(job.uses)) {
       continue;
     }
 
-    const uses = usesLine.match(
-      /^(\s*)uses:\s+(?:corekraft\/kore\/\.github\/workflows\/app-images\.yml@\S+|\.\/\.github\/workflows\/app-images\.yml)\s*$/,
-    );
+    const folder = job.with?.["images-folder"];
 
-    if (uses === null) {
-      continue;
-    }
-
-    const usesIndent = uses[1]?.length ?? 0;
-
-    for (let j = i + 1; j < lines.length; j++) {
-      const line = lines[j];
-
-      if (line === undefined || line.trim() === "") {
-        continue;
-      }
-
-      const indent = line.search(/\S/);
-
-      if (indent < usesIndent) {
-        break;
-      }
-
-      if (indent === usesIndent && !/^\s*with:\s*$/.test(line)) {
-        break;
-      }
-
-      const folder = line.match(
-        /^\s*images-folder:\s*["']?([^\s"']+)["']?\s*$/,
-      );
-
-      const value = folder?.[1];
-
-      if (value !== undefined) {
-        folders.push(value);
-        break;
-      }
+    if (typeof folder === "string") {
+      folders.push(folder);
     }
   }
 
   return folders;
 }
 
-function callerPublishedApps(): string[] {
+function callerPublishedApps(directory: string = WORKFLOWS_DIR): string[] {
   const folders: string[] = [];
 
-  for (const name of readdirSync(WORKFLOWS_DIR).sort()) {
-    if (!name.endsWith(".yml")) {
+  for (const name of readdirSync(directory).sort()) {
+    if (!name.endsWith(".yml") && !name.endsWith(".yaml")) {
       continue;
     }
 
-    const text = readFileSync(join(WORKFLOWS_DIR, name), "utf8");
+    const text = readFileSync(join(directory, name), "utf8");
 
     for (const folder of imagesFolders(text)) {
       if (folder.startsWith("apps/")) {
@@ -185,6 +163,41 @@ describe("images-folders helper", () => {
     ].join("\n");
 
     expect(imagesFolders(localCaller)).toEqual(["apps/undercurrent"]);
+  });
+
+  test("finds a caller whose quoted uses value has a comment behind it", () => {
+    const quotedCaller = [
+      "jobs:",
+      "  images:",
+      '    uses: "./.github/workflows/app-images.yml" # the shared image build',
+      "    with:",
+      "      images-folder: apps/undercurrent",
+      "",
+    ].join("\n");
+
+    expect(imagesFolders(quotedCaller)).toEqual(["apps/undercurrent"]);
+  });
+
+  test("reads a caller from a .yaml file as well as from a .yml file", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "kore-workflow-callers-"));
+
+    try {
+      await writeFile(
+        join(directory, "lanes-images.yml"),
+        "jobs:\n  images:\n    uses: ./.github/workflows/app-images.yml\n    with:\n      images-folder: apps/lanes\n",
+      );
+      await writeFile(
+        join(directory, "agent-runtime-images.yaml"),
+        "jobs:\n  images:\n    uses: ./.github/workflows/app-images.yml\n    with:\n      images-folder: apps/agent-runtime\n",
+      );
+
+      expect(callerPublishedApps(directory)).toEqual([
+        "apps/agent-runtime",
+        "apps/lanes",
+      ]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });
 
