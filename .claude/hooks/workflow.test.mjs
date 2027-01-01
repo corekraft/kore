@@ -541,7 +541,7 @@ test("check.yml runs the fast set, the scans and the release image build only", 
   ]);
 });
 
-test("the undercurrent job installs the browser and then runs the layout test, with no way to skip it", () => {
+test("the undercurrent-frontend job installs the browser and then runs the layout test, and neither Undercurrent job can skip its checks", () => {
   const text = check();
   const bff = text.slice(
     text.indexOf("\n  undercurrent:\n"),
