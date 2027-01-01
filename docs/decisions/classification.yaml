@@ -1842,4 +1842,9 @@
       "home": "lanes",
       "why": "The rules engine, the rule-file format and the dry-run stage of Lanes, behind the flag lanes-rules.",
     },
+  "0500":
+    {
+      "home": "lanes",
+      "why": "The MCP write tools set_weight and order_queue run through the flag lanes-mcp, which carries the criteria of lanes-weights because the tools change weights and queues, and they refuse a negative weight, version or leaf.",
+    },
 }

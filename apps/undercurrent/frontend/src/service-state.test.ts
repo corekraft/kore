@@ -5,6 +5,8 @@ import type { Feature, Service, Uptime } from './verdict';
 const NOW = new Date('2026-12-16T09:00:00Z');
 const FRESH = '2026-12-16T08:59:00Z';
 const STALE = '2026-12-16T08:50:00Z';
+const STALE_FEATURE = '2026-12-16T08:40:00Z';
+const FUTURE_FEATURE = '2026-12-16T09:30:00Z';
 
 function uptime(overrides: Partial<Uptime> = {}): Uptime {
   return {
@@ -18,12 +20,12 @@ function uptime(overrides: Partial<Uptime> = {}): Uptime {
   };
 }
 
-function offFeature(): Feature {
+function offFeature(asOf: string = FRESH): Feature {
   return {
     name: 'platform-portal',
     group: null,
     cells: { 'kore-nonprod': { cell: 'off', since: null, reason: null } },
-    asOf: FRESH,
+    asOf,
   };
 }
 
@@ -71,6 +73,39 @@ test('a platform service with an off feature shows switched off even when its re
     platform: true,
     features: [offFeature()],
     uptime: { 'kore-nonprod': uptime({ state: 'down' }) },
+  });
+  expect(serviceStateOf(off, NOW)).toBe('switched-off');
+});
+
+test('a platform service with a stale off feature and a fresh up reading shows up, not switched off', () => {
+  const off = service({
+    platform: true,
+    features: [offFeature(STALE_FEATURE)],
+  });
+  expect(serviceStateOf(off, NOW)).toBe('up');
+});
+
+test('a platform service with an off feature timestamped in the future and a fresh up reading shows up, not switched off', () => {
+  const off = service({
+    platform: true,
+    features: [offFeature(FUTURE_FEATURE)],
+  });
+  expect(serviceStateOf(off, NOW)).toBe('up');
+});
+
+test('a platform service with a stale off feature and a fresh down reading shows not up', () => {
+  const off = service({
+    platform: true,
+    features: [offFeature(STALE_FEATURE)],
+    uptime: { 'kore-nonprod': uptime({ state: 'down' }) },
+  });
+  expect(serviceStateOf(off, NOW)).toBe('not-up');
+});
+
+test('a platform service with a fresh off feature and a fresh up reading still shows switched off', () => {
+  const off = service({
+    platform: true,
+    features: [offFeature()],
   });
   expect(serviceStateOf(off, NOW)).toBe('switched-off');
 });

@@ -1,6 +1,7 @@
 package dev.kore.lanes.weights
 
 import dev.kore.lanes.audit.AuditLog
+import dev.kore.lanes.github.GitHubPort
 import java.util.concurrent.CopyOnWriteArrayList
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -66,6 +67,6 @@ class WeightIdempotencyKeyOwnershipTest {
             entries.add(it.getArgument<WeightEntry>(0))
             null
         }.`when`(store).append(any(WeightEntry::class.java) ?: WeightEntry("", 0, ""))
-        return WeightBoard(store, mock(OpenClaimCounter::class.java), mock(AuditLog::class.java))
+        return WeightBoard(store, mock(OpenClaimCounter::class.java), mock(AuditLog::class.java), mock(GitHubPort::class.java))
     }
 }
