@@ -18,9 +18,11 @@ import {
 } from "./hints-feature.js";
 import { allQuiet, NOT_BEHAVIOUR } from "./source-kind.js";
 import {
+  appDeclaredReadingOf,
   appFlagChanges,
   existingFlags,
   flipEntered,
+  productionTurnOns,
   undeclaredAppFlags,
   unreadableAppFlagFiles,
 } from "./feature-flags.js";
@@ -235,6 +237,10 @@ const BUILDERS: Record<Pattern, Builder> = {
     if (read.length > 0) {
       return { flags, flagPresentAndOff: true, existingFlags: read };
     }
+    const app = appDeclaredReadingOf(files, overlays, gates.appDeclared);
+    if (app?.refusals.length === 0) {
+      return { flags, flagPresentAndOff: true, appDeclaredFlags: app.gates };
+    }
     const { upstream, reached } = featureFlaggedGates(
       files,
       overlays,
@@ -244,6 +250,7 @@ const BUILDERS: Record<Pattern, Builder> = {
     return {
       flags,
       flagPresentAndOff: false,
+      ...(app === undefined ? {} : { appDeclaredRefusals: app.refusals }),
       ...(upstream.length > 0 ? { upstreamGates: upstream } : {}),
       ...(reached.length > 0 ? { componentGates: reached } : {}),
       ...(gates.overlayEdit !== undefined && !edit.ok
@@ -294,19 +301,6 @@ const BUILDERS: Record<Pattern, Builder> = {
       .map((o) => o.environment),
   }),
 };
-
-function productionTurnOns(
-  flags: readonly FlagChange[],
-  overlays: readonly BaseOverlay[],
-): FlagChange[] {
-  return flags.filter(
-    (f) =>
-      f.value &&
-      overlays.some(
-        (o) => o.environment === f.environment && o.production === true,
-      ),
-  );
-}
 
 export function hintsFor(
   pattern: Pattern,
