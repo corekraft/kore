@@ -15,8 +15,8 @@ run "policy_gives_each_caller_read_below_its_own_namespace" {
   }
 
   assert {
-    condition     = vault_policy.kore_suborgs.policy == "path \"kore-suborgs/data/{{identity.entity.aliases.auth_kubernetes_0a1b2c.metadata.service_account_namespace}}/*\" {\n  capabilities = [\"read\"]\n}\n"
-    error_message = "The kore-suborgs policy must give one read path, below the namespace of the calling ServiceAccount, and no other capability."
+    condition     = vault_policy.kore_suborgs.policy == "path \"kore-suborgs/data/{{identity.entity.aliases.auth_kubernetes_0a1b2c.metadata.service_account_namespace}}/*\" {\n  capabilities = [\"read\"]\n}\n\npath \"auth/token/lookup-self\" {\n  capabilities = [\"read\"]\n}\n\npath \"auth/token/revoke-self\" {\n  capabilities = [\"update\"]\n}\n"
+    error_message = "The kore-suborgs policy must give one read path, below the namespace of the calling ServiceAccount, plus the token self rights that External Secrets calls, and no other capability."
   }
 }
 
