@@ -70,7 +70,7 @@ function commitOf(release: string | undefined): string | undefined {
 const isNamed = (entry: unknown): boolean =>
   typeof (entry as { name?: unknown } | null)?.name === "string";
 
-function defaultsOf(text: string): Defaults | undefined {
+export function defaultsOf(text: string): Defaults | undefined {
   try {
     const list: unknown = (JSON.parse(text) as { flags?: unknown }).flags;
     if (!Array.isArray(list) || !list.every(isNamed)) {
