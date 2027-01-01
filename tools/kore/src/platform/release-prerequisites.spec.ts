@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { platformDnsOn } from "../config/index.js";
+import { featureEnabled, platformDnsOn } from "../config/index.js";
 import { ensureLocalCaTrust } from "../security/index.js";
 import { enrollSharedGatewayRoute } from "./enrollment.js";
 import { waitForKeycloakRealm } from "./keycloak-realm-wait.js";
@@ -28,6 +28,10 @@ const signInTestUser = fakeComponent({
   name: "kore-signin-test-user",
   namespace: "kore-signin-test",
 });
+const agentRuntime = fakeComponent({
+  name: "kore-agent-runtime",
+  namespace: "agent-runtime--nonprod",
+});
 const other = fakeComponent({ name: "policy", namespace: "kore-system" });
 
 let order: string[];
@@ -36,6 +40,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   order = [];
   vi.mocked(platformDnsOn).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockReturnValue(false);
   vi.mocked(ensureLocalCaTrust).mockImplementation(async (_r, _n, ns) => {
     order.push(`ca:${ns}`);
   });
@@ -100,8 +105,51 @@ test("with the platform DNS left out, the sign-in test user writes no local CA",
   expect(ensureLocalCaTrust).not.toHaveBeenCalled();
 });
 
-test("the local CA is applied for no component but the portal, the canary prober and the sign-in test user, nor for any of them with the platform DNS left out", async () => {
+test("with the agent-runtime service client flag on and the platform DNS on, the agent runtime's pods get the local CA in its namespace before the namespace is enrolled", async () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "agent-runtime-service-client",
+  );
+  const { runner } = fakeRunner();
+  await prepareConfigurationRelease(repository, runner, agentRuntime);
+  expect(order).toEqual([
+    "ca:agent-runtime--nonprod",
+    "shared-gateway:kore-agent-runtime",
+  ]);
+  expect(ensureLocalCaTrust).toHaveBeenCalledWith(
+    repository,
+    runner,
+    "agent-runtime--nonprod",
+  );
+});
+
+test("with the agent-runtime service client flag off the agent runtime writes no local CA, as kore-nonprod does today", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  await prepareConfigurationRelease(
+    repository,
+    fakeRunner().runner,
+    agentRuntime,
+  );
+  expect(ensureLocalCaTrust).not.toHaveBeenCalled();
+});
+
+test("with the agent-runtime service client flag on and the platform DNS left out, the agent runtime writes no local CA", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(platformDnsOn).mockReturnValue(false);
+  await prepareConfigurationRelease(
+    repository,
+    fakeRunner().runner,
+    agentRuntime,
+  );
+  expect(ensureLocalCaTrust).not.toHaveBeenCalled();
+});
+
+test("the local CA is applied for no component but the portal, the canary prober, the sign-in test user and the agent runtime with its flag on, nor for any of them with the platform DNS left out or the agent runtime flag off", async () => {
   await prepareConfigurationRelease(repository, fakeRunner().runner, other);
+  await prepareConfigurationRelease(
+    repository,
+    fakeRunner().runner,
+    agentRuntime,
+  );
   vi.mocked(platformDnsOn).mockReturnValue(false);
   await prepareConfigurationRelease(repository, fakeRunner().runner, portal);
   await prepareConfigurationRelease(repository, fakeRunner().runner, prober);

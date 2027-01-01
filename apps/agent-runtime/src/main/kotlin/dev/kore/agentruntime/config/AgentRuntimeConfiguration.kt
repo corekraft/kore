@@ -42,6 +42,9 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.undercurrent.ReportLog
+import dev.kore.agentruntime.undercurrent.SandboxReports
+import dev.kore.agentruntime.undercurrent.UndercurrentReportPort
 import dev.kore.agentruntime.substrate.AteProcess
 import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.RouterChannel
@@ -58,6 +61,7 @@ import java.io.File
 import java.nio.file.Path
 import java.time.Clock
 import java.util.UUID
+import java.util.concurrent.Executors
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Value
@@ -192,6 +196,7 @@ class AgentRuntimeConfiguration {
         flags: FlagSource,
         person: PersonValues,
         credentialFilter: ObjectProvider<CredentialFilter>,
+        reports: SandboxReports,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -207,11 +212,34 @@ class AgentRuntimeConfiguration {
         flags = flags,
         personClientId = person.clientId,
         credentialFilter = credentialFilter.getIfAvailable { NoFilter },
+        reports = reports,
     )
 
     @Bean
-    fun expirySweeper(service: SandboxService, settings: AgentRuntimeSettings, clock: Clock): ExpirySweeper =
-        ExpirySweeper(service, settings, clock)
+    fun sandboxReports(flags: FlagSource, clock: Clock, settings: AgentRuntimeSettings): SandboxReports {
+        val logger = LoggerFactory.getLogger("dev.kore.agentruntime.undercurrent")
+        return SandboxReports(
+            port = UndercurrentReportPort(settings.undercurrent.base, settings.undercurrent.tokenFile),
+            flags = flags,
+            clock = clock,
+            runs = Executors.newSingleThreadExecutor { Thread.ofVirtual().name("sandbox-reports").unstarted(it) },
+            log =
+                object : ReportLog {
+                    override fun warn(message: String) = logger.warn(message)
+
+                    override fun error(message: String, cause: Throwable) = logger.error(message, cause)
+                },
+        )
+    }
+
+    @Bean
+    fun expirySweeper(
+        service: SandboxService,
+        settings: AgentRuntimeSettings,
+        clock: Clock,
+        reports: SandboxReports,
+        ticketWork: ObjectProvider<TicketWork>,
+    ): ExpirySweeper = ExpirySweeper(service, settings, clock, reports, ticketWork.getIfAvailable())
 
     @Bean
     fun ticketSources(person: PersonValues): TicketSources {

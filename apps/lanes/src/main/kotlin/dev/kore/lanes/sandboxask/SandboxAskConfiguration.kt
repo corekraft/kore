@@ -10,7 +10,20 @@ import org.springframework.context.annotation.Configuration
 @Configuration(proxyBeanMethods = false)
 class SandboxAskConfiguration {
     @Bean
-    fun agentRuntimeCallerSource(): AgentRuntimeCallerSource = AbsentAgentRuntimeCallerSource()
+    fun agentRuntimeCallerSource(
+        @Value("\${lanes.agent-runtime.token-file:}") tokenFile: String,
+        @Value("\${lanes.agent-runtime.token-url:}") tokenUrl: String,
+        @Value("\${lanes.agent-runtime.client-id:}") clientId: String,
+        @Value("\${lanes.agent-runtime.token-connect-timeout:2s}") tokenConnectTimeout: Duration,
+        @Value("\${lanes.agent-runtime.token-request-timeout:10s}") tokenRequestTimeout: Duration,
+    ): AgentRuntimeCallerSource =
+        FederatedAgentRuntimeCallerSource(
+            tokenFile = tokenFile,
+            tokenUrl = tokenUrl,
+            clientId = clientId,
+            connectTimeout = tokenConnectTimeout,
+            requestTimeout = tokenRequestTimeout,
+        )
 
     @Bean
     fun sandboxAskPort(

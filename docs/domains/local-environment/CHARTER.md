@@ -45,8 +45,8 @@ unranked item ([Dormant domains](../dormant-domains.md)).
 
 ## What it offers
 
-Each line below is decided by an accepted ADR and names its capability id in
-[CAPABILITIES.md](CAPABILITIES.md).
+Each line below names its capability id in [CAPABILITIES.md](CAPABILITIES.md);
+the paragraph after them names items with no entry there: their record is proposed or absent, or their owner is open.
 
 - **A pinned k3d cluster that `kore local up` converges** (`local-k3d-cluster`).
   The overlay names the provider `k3d`, the cluster `kore-local` and the kube
@@ -64,15 +64,16 @@ spawn` refuses a writer while it is held
   (`local-gateway-node-port`). The overlay maps host 443 to the load balancer's
   port, which reaches the Gateway's node port; the mapping rides `platform-dns`
   ([The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)).
-
-Not yet a capability, so not offered as one: the nightly proof of a clean local
-up, which is proposed in
+Five items below have no entry in [CAPABILITIES.md](CAPABILITIES.md). Two of
+them have a proposed record only: the nightly proof of a clean local up,
+proposed in
 [The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md),
-and the loopback address for each host port, which is proposed in
+and the loopback address for each host port, proposed in
 [k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md).
-Two more are not decided by any accepted ADR: the `stop` and `down` commands,
-and the image tag reuse and registry tag pruning that [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md) also decides
-(see Open questions).
+The `down` command has no accepted record. Image tag reuse and registry tag
+pruning have accepted record
+[Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md),
+but their owner is open ([Open questions](#open-questions)).
 
 ## What it does not offer
 
@@ -228,8 +229,8 @@ and each use is listed above. None needs a request now.
 - **Who owns the image tag reuse and the registry tag pruning.** [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
   decides both and is classified here. Their flags, `local-image-reuse` and
   `registry-tag-pruning`, apply to local. Their code is Images': the local image
-  modules in `tools/kore/src/images/` and the registry chart's delete flag. This
-  charter neither claims that code nor lists the two as capabilities. Moving
+  modules in `tools/kore/src/images/` and the registry chart's delete flag. They have no entry in CAPABILITIES.md until that is settled. This charter does
+  not take their code or their owner; it names Images for their code. Moving
   either one changes a resource owner, so it goes to the owner as a brief under
   [Product scope and architecture reach the owner as researched, challenged briefs](../../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md).
 - **Values with no merged owner.** The grafana, loki, otel-agent, otel-collector,

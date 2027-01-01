@@ -246,6 +246,7 @@ const checkNeeds = new RegExp(
     "fast",
     "scan",
     "changes",
+    "release-images-build",
     "flag-service",
     "barrel-rule",
     "validate-catalogs",
@@ -492,7 +493,7 @@ test("a first job of full.yml records the commit of origin/main, and the shard a
   }
 });
 
-test("check.yml runs the fast set and the scans only", () => {
+test("check.yml runs the fast set, the scans and the release image build only", () => {
   const text = check();
   assert.match(
     text,
@@ -512,6 +513,7 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run test-integration-scanner-options",
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
     "bash .github/scripts/resolve-check-range.sh",
+    "bash .github/scripts/build-release-images.sh",
     "mise exec java@temurin-25.0.2+10.0.LTS -- sh scripts/check.sh bff",
     "sh scripts/check.sh frontend",
     "npm exec -- playwright-core install chromium-headless-shell",
@@ -1027,6 +1029,7 @@ const checkOutputs = (on = []) =>
       "tofu_static",
       "kore_unit",
       "base_image_node_version",
+      "release_images",
     ].map((name) => [name, on.includes(name)]),
   );
 

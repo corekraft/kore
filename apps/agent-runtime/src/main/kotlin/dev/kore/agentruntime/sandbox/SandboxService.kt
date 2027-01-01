@@ -16,6 +16,7 @@ import dev.kore.agentruntime.settings.SandboxSize
 import dev.kore.agentruntime.shape.ShapeCheck
 import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
+import dev.kore.agentruntime.undercurrent.SandboxReports
 import jakarta.annotation.PreDestroy
 import java.time.Clock
 import java.time.Duration
@@ -65,6 +66,7 @@ class SandboxService(
     private val personSessions: PersonSessions? = null,
     private val refills: Executor = Executor { Thread.ofVirtual().name("warm-pool-refill").start(it) },
     private val credentialFilter: CredentialFilter = NoFilter,
+    private val reports: SandboxReports? = null,
 ) {
     private val ends = EndRules(settings.expiry)
     private val identityLifetime = Duration.ofHours(minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong())
@@ -170,6 +172,7 @@ class SandboxService(
             throw waiting
         }
         asked?.let(waitingMarks::remove)
+        reports?.sandboxChanged(created)
         return StartResult(view(created), false)
     }
 
@@ -410,6 +413,7 @@ class SandboxService(
         kept.compute(record.spec.id) { _, own ->
             (own ?: moved).copy(runState = moved.runState, runVersion = moved.runVersion, runRequestId = moved.runRequestId)
         }
+        kept[record.spec.id]?.let { reports?.sandboxChanged(it) }
         return runStatusOf(moved)
     }
 
@@ -628,7 +632,14 @@ class SandboxService(
             val id = candidate.spec.id
             try {
                 locked(sandboxLocks, id) {
-                    stillLost(suborg, id)?.let { if (neverRan(it)) drop(it) else endAtOnce(merged(it), EndReason.LOST) }
+                    stillLost(suborg, id)?.let {
+                        if (neverRan(it)) {
+                            reports?.sandboxChanged(it.copy(state = SandboxState.GONE))
+                            drop(it)
+                        } else {
+                            endAtOnce(merged(it), EndReason.LOST)
+                        }
+                    }
                 }
             } catch (failed: SandboxActionFailed) {
                 finishedLater(id, failed)
@@ -653,6 +664,7 @@ class SandboxService(
             val fault = cluster.fault(id) ?: return@locked false
             val signIn = if (record.unfinished) signInMade(id) else true
             if (signIn == false) {
+                reports?.sandboxChanged(record.copy(state = SandboxState.GONE))
                 drop(record)
                 return@locked true
             }
@@ -733,6 +745,7 @@ class SandboxService(
         history.ending(
             PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed, causeOf(reason)),
         )
+        reports?.sandboxChanged(record.copy(state = SandboxState.GONE))
         cluster.delete(id)
         history.finishEnd(id)
         kept.remove(id)
@@ -1045,7 +1058,7 @@ class SandboxService(
 
     private fun keep(record: SandboxRecord, change: (SandboxRecord) -> SandboxRecord): SandboxRecord {
         val changed = kept.compute(record.spec.id) { _, own -> change(own?.let { over(record, it) } ?: record) }
-        return checkNotNull(changed).also(cluster::remember)
+        return checkNotNull(changed).also(cluster::remember).also { reports?.sandboxChanged(it) }
     }
 
     private fun view(record: SandboxRecord): SandboxView = SandboxView(

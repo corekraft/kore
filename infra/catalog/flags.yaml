@@ -115,6 +115,12 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "failed-job-alerts",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "reason": "The rule raises a notify-only alert when a Job fails in the namespaces in failedJobNamespaces. In vps, nonprod and prod it needs observability-query-data, and the chart refuses it without that flag."
+      },
+      {
         "name": "platform-alert-keep",
         "kind": "feature",
         "applies": ["local", "vps"]
@@ -641,6 +647,14 @@
         "reason": "OpenBao holds application secrets on vps only until nonprod and prod run it; local keeps sops with age and managed-example has no host role to place the seal key ([Application secrets come from OpenBao behind the platform secrets contract, one path per suborg](docs/domains/secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md))."
       },
       {
+        "name": "openbao-listener-tls",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "managed-example", "nonprod", "prod"],
+        "requires": ["openbao"],
+        "reason": "The OpenBao listener speaks TLS with a certificate from the cluster CA, and each client checks it; it needs the `openbao` flag, and only the vps overlay holds application secrets there ([OpenBao listener speaks TLS, behind a flag that is off](https://github.com/corekraft/kore/issues/9460))."
+      },
+      {
         "name": "secrets-api",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
@@ -896,12 +910,25 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "agent-runtime-sandbox-reports",
+        "kind": "feature",
+        "pending": true,
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "lanes-token-scopes",
         "kind": "feature",
         "applies": ["local", "nonprod"]
       },
       {
         "name": "egress-credential-provider",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "the egress gateway is part of Agent Substrate, which those environments do not run."
+      },
+      {
+        "name": "agent-runtime-grants",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["vps", "managed-example", "prod"],
@@ -916,6 +943,16 @@
       },
       {
         "name": "lanes-service-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
+        "name": "agent-runtime-service-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
+        "name": "credential-provider-service-client",
         "kind": "feature",
         "applies": ["local", "nonprod"]
       },
@@ -1061,6 +1098,11 @@
       },
       {
         "name": "pr-from-result",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "pr-from-result-ticket-gate",
         "kind": "harness",
         "applies": ["local"]
       },
