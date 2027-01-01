@@ -100,6 +100,12 @@ export const grantsValues: [string, string][] = [
   ["grants.realmEgress.podPort", "8444"],
 ];
 
+export const grantsGatewayValues: [string, string][] = [
+  ...grantsValues.filter(([name]) => !name.endsWith(".podLabel")),
+  ["grants.grantsEgress.gateway", "kore-gateway"],
+  ["grants.realmEgress.gateway", "kore-gateway"],
+];
+
 export function grantsOn(...pairs: [string, string][]): string[] {
   return [
     "--set",
@@ -153,6 +159,44 @@ export const realmEgressRule = {
       },
       podSelector: {
         matchLabels: { "app.kubernetes.io/name": "made-up-realm" },
+      },
+    },
+  ],
+  ports: [
+    { protocol: "TCP", port: 8444 },
+    { protocol: "TCP", port: 15008 },
+  ],
+};
+
+export const gatewayGrantsEgressRule = {
+  to: [
+    {
+      namespaceSelector: {
+        matchLabels: {
+          "kubernetes.io/metadata.name": "made-up-grants-ns",
+        },
+      },
+      podSelector: {
+        matchLabels: { "gateway.networking.k8s.io/gateway-name": "kore-gateway" },
+      },
+    },
+  ],
+  ports: [
+    { protocol: "TCP", port: 9443 },
+    { protocol: "TCP", port: 15008 },
+  ],
+};
+
+export const gatewayRealmEgressRule = {
+  to: [
+    {
+      namespaceSelector: {
+        matchLabels: {
+          "kubernetes.io/metadata.name": "made-up-realm-ns",
+        },
+      },
+      podSelector: {
+        matchLabels: { "gateway.networking.k8s.io/gateway-name": "kore-gateway" },
       },
     },
   ],
