@@ -20,7 +20,6 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.FlaggerSource
 import dev.kore.agentruntime.flags.KEY_SET_TIME_LIMIT
 import dev.kore.agentruntime.flags.SANDBOX_API
-import dev.kore.agentruntime.flags.RESUME_WAITS
 import dev.kore.agentruntime.flags.START_WAITS
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
@@ -46,6 +45,7 @@ import dev.kore.agentruntime.undercurrent.ReportLog
 import dev.kore.agentruntime.undercurrent.SandboxReports
 import dev.kore.agentruntime.undercurrent.UndercurrentReportPort
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.EgressPolicy
 import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
@@ -153,10 +153,9 @@ class AgentRuntimeConfiguration {
         }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
         val startWaits = { flags.isOn(START_WAITS, CLUSTER_SUBJECT) }
-        val resumeWaits = { flags.isOn(RESUME_WAITS, CLUSTER_SUBJECT) }
         val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate, startWaits)
         val records = SandboxRecordFiles(Path.of(substrate.records))
-        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel, resumeWaits)
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel)
     }
 
     @Bean
@@ -213,6 +212,7 @@ class AgentRuntimeConfiguration {
         personClientId = person.clientId,
         credentialFilter = credentialFilter.getIfAvailable { NoFilter },
         reports = reports,
+        grants = { EgressPolicy.grantNames() },
     )
 
     @Bean

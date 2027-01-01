@@ -11,6 +11,7 @@ import {
 import { noTestLine, noTestOf } from "./no-test.js";
 import { inlineCode, mermaid, renderOutput } from "./output.js";
 import { missingCommandOf, type ProofVerdict } from "./proof.js";
+import { actionsRunOf } from "./run-facts.js";
 
 export interface Run {
   command: string;
@@ -129,6 +130,8 @@ function proofBlocksOf(
 export interface Parts {
   head: string;
   runs: readonly Run[];
+  runLink?: string;
+  startedFromMain?: boolean;
   diagram?: string;
   diagramSkip?: string;
   proof?: Proof;
@@ -138,9 +141,32 @@ export interface Parts {
   noTestFails?: boolean | undefined;
 }
 
+function runLineOf(
+  link: string | undefined,
+  startedFromMain: boolean | undefined,
+  head: string,
+): string[] {
+  if (link === undefined) {
+    return [];
+  }
+  const start = startedFromMain === true ? ", started from main" : "";
+  return [`Run ${link}${start}. The run checks out head ${inlineCode(head)}.`];
+}
+
+export function runSectionOf(
+  env: Readonly<Record<string, string | undefined>>,
+) {
+  const run = actionsRunOf(env);
+  return run === undefined
+    ? {}
+    : { runLink: run.link, startedFromMain: run.startedFromMain };
+}
+
 export function renderSection({
   head,
   runs,
+  runLink,
+  startedFromMain,
   diagram,
   diagramSkip = DIAGRAM_SKIP,
   proof,
@@ -152,6 +178,7 @@ export function renderSection({
   const blocks = [
     "## Evidence",
     `Head: ${inlineCode(head)}`,
+    ...runLineOf(runLink, startedFromMain, head),
     "### Run",
     ...runs.map(
       (run) =>

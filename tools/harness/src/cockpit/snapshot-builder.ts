@@ -17,15 +17,23 @@ import {
   type PlatformService,
 } from "./platform-services.js";
 import { UNDERCURRENT_SERVICE, type UptimeField } from "./uptime-publish.js";
+import {
+  ProductsError,
+  readProductFiles,
+  type ProductFile,
+} from "../products/index.js";
 
 export interface SnapshotInput {
   observedAt: string;
   plans: PlanBlockInput[];
+  tickets?: Parameters<typeof planBlockOf>[1];
   uptime?: { environment: string; field: UptimeField } | undefined;
   mandates?: MandateRow[] | undefined;
   platformServices?: readonly PlatformService[] | undefined;
   platformLine?: string | undefined;
   onLeftOut?: ((notice: string) => void) | undefined;
+  productFiles?: ProductFile[] | undefined;
+  knownDomains?: string[] | undefined;
 }
 
 export interface FeatureSnapshot {
@@ -45,6 +53,13 @@ export interface ServiceSnapshot {
   uptime: Record<string, UptimeField>;
 }
 
+export interface ProductSnapshot {
+  slug: string;
+  name: string;
+  domains: string[];
+  lane: null;
+}
+
 export interface CockpitSnapshot {
   schemaVersion: 1;
   observedAt: string;
@@ -53,6 +68,7 @@ export interface CockpitSnapshot {
   plans: PlanBlock[];
   changes: never[];
   mandates?: MandateRow[];
+  products?: ProductSnapshot[];
 }
 
 export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
@@ -74,7 +90,10 @@ export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
     observedAt: input.observedAt,
     generatedAt: input.observedAt,
     plans: input.plans.map((plan) =>
-      withOwnLinks(withStepAliases(planBlockOf(plan)), input.onLeftOut),
+      withOwnLinks(
+        withStepAliases(planBlockOf(plan, input.tickets)),
+        input.onLeftOut,
+      ),
     ),
     services: [
       ...planServices.map((name) => ({
@@ -95,6 +114,9 @@ export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
     ],
     changes: [],
     ...(input.mandates === undefined ? {} : { mandates: input.mandates }),
+    ...(input.productFiles === undefined
+      ? {}
+      : { products: productsOf(input.productFiles) }),
   };
   const secrets = findBrokenRules(snapshot);
   if (secrets.size > 0) {
@@ -105,6 +127,22 @@ export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
     throw new SnapshotRefusal([], problems, new Map());
   }
   return snapshot;
+}
+
+function productsOf(productFiles: ProductFile[]): ProductSnapshot[] {
+  try {
+    return readProductFiles(productFiles).map((record) => ({
+      slug: record.slug,
+      name: record.name,
+      domains: record.domains,
+      lane: null,
+    }));
+  } catch (error) {
+    if (error instanceof ProductsError) {
+      throw new SnapshotRefusal([], [error.message], new Map());
+    }
+    throw error;
+  }
 }
 
 function notPlanned(

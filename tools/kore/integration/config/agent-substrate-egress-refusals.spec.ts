@@ -201,10 +201,10 @@ test.each(["10.42.0.1", "192.168.1.250", "203.0.113.7", "255.255.255.255"])(
 );
 
 test.each(["port", "ports", "anyHost"])(
-  "refuses the setting egress.%s, because the gateway passes on only port 443 to listed names",
+  "refuses the setting egress.%s, because the gateway passes on port 443 to listed names and only the port of each grant",
   async (setting) => {
     await expect(rendered(["--set", `egress.${setting}=8080`])).rejects.toThrow(
-      `egress.${setting} is not a setting. Set egress.hosts or egress.nodeRanges. The gateway passes on only port 443.`,
+      `egress.${setting} is not a setting. Set egress.hosts, egress.nodeRanges or egress.grants. The gateway passes on port 443 to listed names and on the port of each grant.`,
     );
   },
 );

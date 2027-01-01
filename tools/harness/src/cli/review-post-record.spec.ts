@@ -20,6 +20,7 @@ vi.mock("../judge/index.js", () => ({
   findingsFrom: vi.fn<(stdin: string, none: boolean) => string[]>(),
   ruleLabels: vi.fn<(findings: readonly string[]) => string[]>(),
   postReview: vi.fn<(...args: unknown[]) => Promise<ReviewPosted>>(),
+  requirePresentHead: vi.fn(),
 }));
 vi.mock("../sender/index.js", () => ({
   senderFrom: vi.fn<(...args: unknown[]) => Sender>(),
@@ -30,6 +31,7 @@ vi.mock("./judge-shared.js", () => ({
 }));
 
 const URL = "https://github.com/corekraft/kore/pull/42#issuecomment-1";
+const FULL_HEAD = `abc1234d${"0".repeat(32)}`;
 const FINDINGS = ["a:1 | Pin everything | x | y", "b:2 | Scope | x | y"];
 
 const posted = (over: Partial<ReviewPosted> = {}): ReviewPosted => ({
@@ -55,7 +57,7 @@ function fixture(options: Record<string, string | boolean>) {
     >();
   const io = {
     view: vi.fn<(pr: number) => Promise<PrView>>().mockResolvedValue({
-      headSha: "abc1234def5678",
+      headSha: FULL_HEAD,
     } as unknown as PrView),
     identity: () => Promise.resolve({}),
     reviewers: () => Promise.resolve(undefined),
@@ -64,7 +66,7 @@ function fixture(options: Record<string, string | boolean>) {
   };
   const context = {
     operand: "42",
-    options,
+    options: { head: FULL_HEAD, ...options },
     json: false,
     deps: {
       stdin: () => Promise.resolve(""),

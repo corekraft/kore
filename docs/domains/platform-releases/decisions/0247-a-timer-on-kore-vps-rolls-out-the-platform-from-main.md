@@ -40,7 +40,7 @@ This is the design. The flags `platform-rollout-shadow` and `platform-rollout-ap
 A held commit holds the whole range. The run then applies nothing, records the reason and sends an alert.
 
 1. A commit that the App of the judge did not merge into main.
-2. A commit without successful `check`, `scan` and `integration` runs on that commit.
+2. A commit without successful `check`, `scan` and `release-gate` runs on that commit.
 3. A commit that changes a check workflow and a cluster input together.
 4. A commit that changes the version pins in `infra/catalog/versions.yaml`.
 5. A change in `infra/hosts/` that the host does not have yet. This replaces the host check over SSH.
@@ -122,3 +122,7 @@ The timer has cluster admin, and cluster admin is root on this one node. So merg
 ## Dated note, 2026-12-11: the timer removes a release under five conditions
 
 The line "The timer never removes a release" no longer holds. The timer removes a release only when the five conditions of [The rollout timer on kore-vps removes a release only when five conditions hold](0254-the-rollout-timer-on-kore-vps-removes-a-release-only-when-five-conditions-hold.md) are all true. A session removes each release that stays.
+
+## Refinements
+
+- **2027-01-01: the rollout hold reads `release.yaml` `release-gate`.** The `release.yaml` `integration` job is removed, and `release-gate` replaces it ([ci(release): the release gate reads integration-kore, integration-harness and check of the push run](https://github.com/corekraft/kore/issues/9786)). Hold 2 needs `check.yml` `check`, `check.yml` `scan` and `release.yaml` `release-gate`. A commit between the applied commit and this change has the old job name `integration` and no `release-gate`. The rule holds that range. The timer cannot run now, because the apply flag is off. See [A release waits for the push runs of its own commit, not for a second run of the integration tests](0493-a-release-waits-for-the-push-runs-of-its-own-commit-not-for-a-second-run-of-the-integration-tests.md).

@@ -80,10 +80,10 @@ describe("quick checks refuse a style fault and a README gap, with the repair", 
   });
 });
 
-describe("quick checks skip files the format check cannot read", () => {
-  it("does not check a file the PR deletes, so a deleted file never refuses the PR", async () => {
+describe("quick checks skip a deleted file in the format check and keep its path in the static gates", () => {
+  it("does not run the format check on a deleted file, while the static gates still see its path", async () => {
     const gone = "tools/harness/src/cli/gone.ts";
-    const { context } = contextWith(
+    const { context, run } = contextWith(
       [],
       {
         [`tools/kore/node_modules/.bin/prettier --check ${gone}`]: {
@@ -95,8 +95,20 @@ describe("quick checks skip files the format check cannot read", () => {
       [gone],
     );
     await expect(runQuickChecks(context, VALID_BODY)).resolves.toBeUndefined();
+    expect(
+      run.mock.calls.some(
+        ([command]) => command === "tools/kore/node_modules/.bin/prettier",
+      ),
+    ).toBe(false);
+    expect(run.mock.calls).toContainEqual([
+      "mise",
+      ["run", "harness-check"],
+      { cwd: "/repo" },
+    ]);
   });
+});
 
+describe("quick checks skip files the format check cannot read", () => {
   it("does not check a Helm chart template, which is not plain YAML", async () => {
     const template =
       "infra/charts/agent-runtime-certificate/templates/certificate.yaml";
@@ -150,12 +162,17 @@ describe("quick checks skip files the format check cannot read", () => {
 });
 
 describe("quick checks check the named base, and say when prettier cannot start", () => {
-  it("lists the changed files of the named --base, not of main", async () => {
+  it("lists the format files and the CI changed files of the named --base, not of main", async () => {
     const { context, run } = contextWith([], {}, [], { base: "release" });
     await runQuickChecks(context, VALID_BODY);
     expect(run.mock.calls).toContainEqual([
       "git",
       ["diff", "--name-only", "--diff-filter=d", "origin/release...HEAD"],
+      expect.anything(),
+    ]);
+    expect(run.mock.calls).toContainEqual([
+      "git",
+      ["diff", "--no-renames", "--name-only", "origin/release...HEAD"],
       expect.anything(),
     ]);
   });
@@ -212,5 +229,62 @@ describe("quick checks name the rerun command the caller passes in each repair",
     ).rejects.toThrow(
       "tools/harness/src/cli/example.ts fails the format check. In /wt/other, the checkout of other-branch, run `mise run format tools/harness/src/cli/example.ts`, commit and push the fix, then rerun `harness pr quick-checks --head other-branch`.",
     );
+  });
+});
+
+describe("quick checks give the static and knowledge-base gates the CI changed-file list", () => {
+  it("runs the static and knowledge-base checks for a deleted file", async () => {
+    const { context, run } = contextWith([], {}, [
+      "docs/gone.md",
+      "infra/tofu/stacks/x/main.tf",
+    ]);
+    await runQuickChecks(context, VALID_BODY);
+    expect(run.mock.calls).toContainEqual([
+      "mise",
+      ["run", "validate-tofu"],
+      { cwd: "/repo" },
+    ]);
+    expect(run.mock.calls).toContainEqual([
+      "mise",
+      ["run", "kb-check", "--", "--strict"],
+      { cwd: "/repo" },
+    ]);
+  });
+
+  it("does not pass a deleted spec to test-related, while a deleted tofu file still starts the tofu step", async () => {
+    const { context, run } = contextWith([], {}, [
+      "tools/harness/src/cli/gone.spec.ts",
+      "infra/tofu/stacks/x/main.tf",
+    ]);
+    await runQuickChecks(context, VALID_BODY);
+    expect(run.mock.calls).toContainEqual([
+      "mise",
+      ["run", "validate-tofu"],
+      { cwd: "/repo" },
+    ]);
+    expect(
+      run.mock.calls.some(
+        ([command, args]) =>
+          command === "mise" && args[0] === "run" && args[1] === "test-related",
+      ),
+    ).toBe(false);
+  });
+
+  it("runs the static and knowledge-base checks for the old path of a renamed file", async () => {
+    const { context, run } = contextWith(["apps/guide.md"], {}, [
+      "docs/old.md",
+      "infra/tofu/stacks/x/main.tf",
+    ]);
+    await runQuickChecks(context, VALID_BODY);
+    expect(run.mock.calls).toContainEqual([
+      "mise",
+      ["run", "validate-tofu"],
+      { cwd: "/repo" },
+    ]);
+    expect(run.mock.calls).toContainEqual([
+      "mise",
+      ["run", "kb-check", "--", "--strict"],
+      { cwd: "/repo" },
+    ]);
   });
 });

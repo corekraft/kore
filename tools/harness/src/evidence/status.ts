@@ -1,6 +1,7 @@
 import { JudgeError } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import { noTestOf } from "./no-test.js";
+import { actionsRunOf } from "./run-facts.js";
 import type { Run } from "./section.js";
 
 export const EVIDENCE_STATUS = "kore/evidence";
@@ -14,6 +15,12 @@ export interface StatusInput {
   head: string;
   state: EvidenceState;
   digest: string;
+  targetUrl?: string;
+}
+
+export function runStatusOf(env: Readonly<Record<string, string | undefined>>) {
+  const run = actionsRunOf(env);
+  return run === undefined ? {} : { targetUrl: run.link };
 }
 
 export function stateOf(
@@ -44,6 +51,9 @@ export async function postEvidenceStatus(
       `context=${EVIDENCE_STATUS}`,
       "-f",
       `description=${input.digest}`,
+      ...(input.targetUrl === undefined
+        ? []
+        : ["-f", `target_url=${input.targetUrl}`]),
     ],
     { cwd: input.root },
   );

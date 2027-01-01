@@ -4,19 +4,22 @@ import {
   JudgeError,
   patternNoneOn,
 } from "../judge/index.js";
-import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
+import { bundleMainRoot } from "../runtime/index.js";
+import { checkoutOf } from "./checkout.js";
+import {
+  inCheckout,
+  knowledgeBaseRefusal,
+  MISE_SPAWN_FAILURE,
+  OUTPUT_TAIL,
+  PR_OPEN_RERUN,
+  quoted,
+  rerunOf,
+  staticRefusals,
+  type Checkout,
+  type ChecksContext,
+} from "./checks.js";
 
-export type ChecksContext = Pick<CommandContext, "deps" | "options">;
-
-interface Checkout {
-  root: string;
-  head: string | undefined;
-}
-
-interface Holding {
-  holder?: string;
-  stale?: string;
-}
+export type { ChecksContext };
 
 const PRETTIER = "tools/kore/node_modules/.bin/prettier";
 const HOOK_FORMATTED =
@@ -24,84 +27,14 @@ const HOOK_FORMATTED =
 const COMMANDS_FILE = "tools/kore/src/cli/commands.ts";
 const README_COMMANDS_SPEC = "tools/kore/src/cli/readme-commands.spec.ts";
 const MISSING_COMMAND = "is missing from the README Commands section";
-const UNIT_SPEC = /^tools\/(harness\/(src|tests)|kore\/src)\/.*\.spec\.ts$/;
+const RELATED_FILE = /^tools\/(harness\/(src|tests)|kore\/src)\//;
 const LIVE_SPEC = /\.live\.spec\.ts$/;
-const OUTPUT_TAIL = 1500;
-const WORKTREE_PREFIX = "worktree ";
-const PRUNABLE_PREFIX = "prunable";
-const MISE_SPAWN_FAILURE = "spawn mise";
-const RERUN = "harness pr open";
+const INTEGRATION_SPEC =
+  /(^|\/)integration\/|\.integration\.spec\.ts$|\.docker\.spec\.ts$/;
 
 function baseOf({ options }: ChecksContext): string {
   const base = options["base"];
   return typeof base === "string" ? base : "main";
-}
-
-function quoted(text: string): string {
-  return `\`${text}\``;
-}
-
-function rerunOf(head: string | undefined, command: string): string {
-  return quoted(head === undefined ? command : `${command} --head ${head}`);
-}
-
-function inCheckout(at: Checkout, sentence: string): string {
-  if (at.head === undefined) {
-    return sentence.charAt(0).toUpperCase() + sentence.slice(1);
-  }
-  return `In ${at.root}, the checkout of ${at.head}, ${sentence}`;
-}
-
-function worktreesHolding(porcelain: string, branch: string): Holding {
-  const holding: Holding = {};
-  for (const block of porcelain.split("\n\n")) {
-    const lines = block.split("\n");
-    const line = lines.find((text) => text.startsWith(WORKTREE_PREFIX));
-    if (line === undefined || !lines.includes(`branch refs/heads/${branch}`)) {
-      continue;
-    }
-    const path = line.slice(WORKTREE_PREFIX.length);
-    if (lines.some((text) => text.startsWith(PRUNABLE_PREFIX))) {
-      holding.stale ??= path;
-    } else {
-      return { holder: path };
-    }
-  }
-  return holding;
-}
-
-async function checkoutOf(
-  { deps, options }: ChecksContext,
-  command: string,
-): Promise<Checkout> {
-  const head = options["head"];
-  if (typeof head !== "string") {
-    return { root: await deps.root(), head: undefined };
-  }
-  const done = await deps.runner.run(
-    "git",
-    ["worktree", "list", "--porcelain"],
-    {
-      cwd: await deps.root(),
-    },
-  );
-  if (done.code !== 0) {
-    throw new JudgeError(
-      `git could not list the worktrees: ${done.stderr.trim()}. Run ${quoted("git worktree list")} in this checkout, then rerun ${rerunOf(head, command)}.`,
-    );
-  }
-  const holding = worktreesHolding(done.stdout, head);
-  if (holding.holder !== undefined) {
-    return { root: holding.holder, head };
-  }
-  if (holding.stale !== undefined) {
-    throw new JudgeError(
-      `The worktree at ${holding.stale} lists branch ${quoted(head)}, but it is prunable, so no checkout holds the branch. Run ${quoted(`git worktree remove ${holding.stale}`)} to drop that one stale entry, then ${quoted(`git worktree add <dir> ${head}`)} to check the branch out, then rerun ${rerunOf(head, command)}.`,
-    );
-  }
-  throw new JudgeError(
-    `No checkout holds branch ${quoted(head)}, so the quick checks cannot read it. Check it out with ${quoted(`git worktree add <dir> ${head}`)}, then rerun ${rerunOf(head, command)}.`,
-  );
 }
 
 async function fetchBase(context: ChecksContext, at: Checkout): Promise<void> {
@@ -122,13 +55,14 @@ async function fetchBase(context: ChecksContext, at: Checkout): Promise<void> {
 async function changedFiles(
   context: ChecksContext,
   at: Checkout,
+  diffFlags: readonly string[],
   command: string,
 ): Promise<string[]> {
   const { deps } = context;
   const base = baseOf(context);
   const done = await deps.runner.run(
     "git",
-    ["diff", "--name-only", "--diff-filter=d", `origin/${base}...HEAD`],
+    ["diff", ...diffFlags, `origin/${base}...HEAD`],
     { cwd: at.root },
   );
   if (done.code !== 0) {
@@ -141,6 +75,9 @@ async function changedFiles(
     .map((line) => line.trim())
     .filter((line) => line !== "");
 }
+
+const FORMAT_DIFF = ["--name-only", "--diff-filter=d"] as const;
+const CI_DIFF = ["--no-renames", "--name-only"] as const;
 
 async function declarationRefusal(
   context: ChecksContext,
@@ -264,17 +201,20 @@ async function testRefusal(
   files: readonly string[],
   rerun: string,
 ): Promise<void> {
-  const specs = files.filter(
-    (name) => UNIT_SPEC.test(name) && !LIVE_SPEC.test(name),
+  const related = files.filter(
+    (name) =>
+      RELATED_FILE.test(name) &&
+      !LIVE_SPEC.test(name) &&
+      !INTEGRATION_SPEC.test(name),
   );
-  if (specs.length === 0) {
+  if (related.length === 0) {
     return;
   }
   const { deps } = context;
-  const command = `mise run test-related ${specs.join(" ")}`;
+  const command = `mise run test-related ${related.join(" ")}`;
   const done = await deps.runner.run(
     "mise",
-    ["run", "test-related", ...specs],
+    ["run", "test-related", ...related],
     {
       cwd: at.root,
     },
@@ -302,16 +242,21 @@ async function testRefusal(
 export async function runQuickChecks(
   context: ChecksContext,
   body: string | undefined,
-  rerun = RERUN,
+  rerun = PR_OPEN_RERUN,
 ): Promise<void> {
   const at = await checkoutOf(context, rerun);
   await fetchBase(context, at);
   if (body !== undefined) {
     await declarationRefusal(context, at, body, rerun);
   }
-  const files = await changedFiles(context, at, rerun);
-  await formatRefusals(context, at, files, rerun);
+  const formatFiles = await changedFiles(context, at, FORMAT_DIFF, rerun);
+  await formatRefusals(context, at, formatFiles, rerun);
+  const files = await changedFiles(context, at, CI_DIFF, rerun);
   await readmeRefusal(context, at, files, rerun);
   await branchRefusal(context, at, rerun);
-  await testRefusal(context, at, files, rerun);
+  await staticRefusals(context, at, files);
+  if (files.length > 0) {
+    await knowledgeBaseRefusal(context, at);
+  }
+  await testRefusal(context, at, formatFiles, rerun);
 }

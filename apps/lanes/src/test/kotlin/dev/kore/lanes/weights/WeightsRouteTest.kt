@@ -30,6 +30,9 @@ class WeightsRouteTest {
     @Autowired
     private lateinit var audits: AuditStore
 
+    @Autowired
+    private lateinit var store: WeightStore
+
     private val setWeightToken = listOf("weights", "set", "weight").joinToString("-")
     private val readToken = listOf("weights", "read").joinToString("-")
     private val orderQueueToken = listOf("weights", "order", "queue").joinToString("-")
@@ -77,6 +80,27 @@ class WeightsRouteTest {
         assertThat(late.statusCode()).isEqualTo(409)
         assertThat(late.body()).contains("\"code\":\"version-stale\"")
         assertThat(list.body()).contains("\"product\":\"route-late\"").contains("\"weight\":5").contains("\"version\":2")
+    }
+
+    @Test
+    fun `answers 400 with the code bad-request for a product that is not a slug and stores no weight`() {
+        val response = put("/weights/Alpha", setWeightToken, """{"weight":3,"reason":"owner sets Alpha","version":0}""")
+        val list = get("/weights", readToken)
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"", "slug")
+        assertThat(store.entries().none { it.product == "Alpha" }).isTrue()
+        assertThat(audits.entries().none { it.subject == "weight/Alpha" }).isTrue()
+        assertThat(list.body()).doesNotContain("\"product\":\"Alpha\"")
+    }
+
+    @Test
+    fun `answers 204 to a set-weight call for the product lanes`() {
+        val response = put("/weights/lanes", setWeightToken, """{"weight":3,"reason":"owner sets lanes","version":0}""")
+        val list = get("/weights", readToken)
+
+        assertThat(response.statusCode()).isEqualTo(204)
+        assertThat(list.body()).contains("\"product\":\"lanes\",\"weight\":3")
     }
 
     @Test
@@ -143,6 +167,15 @@ class WeightsRouteTest {
         assertThat(late.statusCode()).isEqualTo(409)
         assertThat(audits.entries().filter { it.subject == "weight/audit-late" }).hasSize(2)
         assertThat(audits.entries().none { it.reason == "audit-late-stale" }).isTrue()
+    }
+
+    @Test
+    fun `answers 400 and writes no audit entry when the body of a weight change has no reason`() {
+        val response = put("/weights/audit-no-reason", setWeightToken, """{"weight":3,"version":0}""")
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"", "reason")
+        assertThat(audits.entries().filter { it.subject == "weight/audit-no-reason" }).isEmpty()
     }
 
     @Test
