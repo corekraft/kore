@@ -4,11 +4,12 @@ import {
   concluded,
   fixture,
   job,
+  skippedJob,
   wait,
 } from "./release-gate-wait-support.js";
 
-describe("the release gate wait script cancelled run", () => {
-  it("fails at once when check has conclusion cancelled", () => {
+describe("cancelled run messages", () => {
+  it("fails at once when check reports cancelled", () => {
     const result = wait(
       fixture({ checkJobs: [job("check", "completed", "cancelled")] }),
     );
@@ -20,7 +21,7 @@ describe("the release gate wait script cancelled run", () => {
     );
   });
 
-  it("fails at once when integration-harness has conclusion cancelled", () => {
+  it("fails at once when integration-harness reports cancelled", () => {
     const result = wait(
       fixture({
         integrationJobs: [
@@ -38,9 +39,11 @@ describe("the release gate wait script cancelled run", () => {
     );
   });
 
-  it("names the cancelled run when check fails and a sibling job has conclusion cancelled", () => {
+  it("names the cancelled run when a sibling job reports cancelled", () => {
+
     const result = wait(
       fixture({
+
         checkJobs: [
           job("fast", "completed", "cancelled"),
           job("scan", "completed", "cancelled"),
@@ -60,8 +63,8 @@ describe("the release gate wait script cancelled run", () => {
   });
 });
 
-describe("the release gate wait script failure lines", () => {
-  it("prints the old line when a job fails and no job has conclusion cancelled", () => {
+describe("failure lines", () => {
+  it("keeps the old line for a failed job", () => {
     const result = wait(
       fixture({
         checkJobs: [
@@ -76,7 +79,8 @@ describe("the release gate wait script failure lines", () => {
     expect(result.stderr).toBe(concluded("check.yml", "check", "failure"));
   });
 
-  it("prints both lines when integration has a cancelled job and check fails", () => {
+  it("adds a line when a sibling job reports cancelled", () => {
+
     const result = wait(
       fixture({
         integrationJobs: [
@@ -100,8 +104,63 @@ describe("the release gate wait script failure lines", () => {
   });
 });
 
-describe("the release gate wait script polling", () => {
-  it("keeps both run ids and makes four calls on the first poll and two on each later poll", () => {
+describe("skipped job message", () => {
+
+  it("names the cause and the way out when a job reports skipped", () => {
+
+    const result = wait(
+      fixture({
+        checkJobs: [job("static-checks", "completed", "skipped"), job("check", "completed", "skipped")],
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(skippedJob("check.yml", "check"));
+  });
+
+  it("keeps the failure and the cancellation text", () => {
+    const failed = wait(
+      fixture({ checkJobs: [job("check", "completed", "failure")] }),
+    );
+    const cancelled = wait(
+      fixture({
+        checkJobs: [job("check", "completed", "cancelled")],
+      }),
+    );
+
+    expect(failed.status).toBe(1);
+    expect(failed.stdout).toBe("");
+    expect(failed.stderr).toBe(concluded("check.yml", "check", "failure"));
+    expect(cancelled.status).toBe(1);
+    expect(cancelled.stdout).toBe("");
+    expect(cancelled.stderr).toBe(
+      cancelledRun("check.yml", "check", "cancelled"),
+    );
+  });
+
+  it("keeps the cancellation text in a cancelled run", () => {
+    const result = wait(
+      fixture({
+        checkJobs: [
+          job("static-checks", "completed", "cancelled"),
+          job("check", "completed", "skipped"),
+        ],
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      cancelledRun("check.yml", "check", "skipped"),
+    );
+  });
+});
+
+describe("polling", () => {
+
+  it("keeps both run ids and makes four calls on the first poll", () => {
+
     const result = wait(
       fixture({
         integrationJobs: [

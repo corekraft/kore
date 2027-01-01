@@ -155,6 +155,8 @@ require_job() {
   if [ "$conclusion" != success ]; then
     if run_is_cancelled "$jobs_json"; then
       failures+=("cancelled $workflow|$wanted|$conclusion")
+    elif [ "$conclusion" = skipped ]; then
+      failures+=("skipped $workflow|$wanted")
     else
       failures+=("$workflow job $wanted concluded $conclusion")
     fi
@@ -230,6 +232,12 @@ while :; do
           job="${rest%%|*}"
           conclusion="${rest#*|}"
           echo "::error::$workflow job $job concluded $conclusion in a cancelled run on commit $sha. The session that merges a batch cancels the push runs of each commit except the last one. If $sha is not the last commit of its batch, there is nothing to do: the release run of the last commit goes on. If $sha is the last one, rerun the cancelled run, then start release.yaml again." >&2
+          ;;
+        "skipped "*)
+          rest="${failure#skipped }"
+          workflow="${rest%%|*}"
+          job="${rest#*|}"
+          echo "::error::$workflow job $job was skipped on commit $sha. The release needs a job that ran. Open the push run and look for the cause. If a job before it failed, rerun the failed jobs of that run, then start release.yaml again. If a condition skipped the job, repair the condition in a new commit; the release run of that commit starts by itself." >&2
           ;;
         *)
           echo "::error::$failure on commit $sha. Get the job green on this commit, then start release.yaml again; a fix needs a new commit." >&2

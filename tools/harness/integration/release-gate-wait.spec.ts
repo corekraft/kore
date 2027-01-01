@@ -10,6 +10,7 @@ import {
   run,
   runList,
   SHA,
+  skippedJob,
   timedOut,
   wait,
 } from "./release-gate-wait-support.js";
@@ -56,7 +57,7 @@ describe("the release gate wait script", () => {
     );
   });
 
-  it("fails at once when integration-harness has conclusion skipped", () => {
+  it("fails at once and names the skipped job when integration-harness reports skipped", () => {
     const result = wait(
       fixture({
         integrationJobs: [
@@ -70,12 +71,13 @@ describe("the release gate wait script", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      concluded("integration.yml", "integration-harness", "skipped"),
+      skippedJob("integration.yml", "integration-harness"),
     );
   });
 });
 
 describe("the release gate wait script time limit", () => {
+
   it("fails at the time limit naming a required job that still runs", () => {
     const result = wait(
       fixture({ checkJobs: [job("check", "in_progress", null)] }),
@@ -118,7 +120,9 @@ describe("the release gate wait script time limit", () => {
 });
 
 describe("the release gate wait script when GitHub fails", () => {
+
   it("keeps waiting after one GitHub API error and passes on the next good answer", () => {
+
     const result = wait(
       fixture({
         faults: {
@@ -152,6 +156,7 @@ describe("the release gate wait script when GitHub fails", () => {
   });
 
   it("fails at the time limit when GitHub API errors continue, naming the cause", () => {
+
     const result = wait(
       fixture({
         faults: {
@@ -174,7 +179,9 @@ describe("the release gate wait script when GitHub fails", () => {
 });
 
 describe("the release gate wait script unreadable answers", () => {
+
   it("waits on a malformed JSON answer with its cause and never passes", () => {
+
     const result = wait(
       fixture({
         faults: {
@@ -191,6 +198,7 @@ describe("the release gate wait script unreadable answers", () => {
   });
 
   it("waits on an unreadable job answer with its cause and never passes", () => {
+
     const result = wait(
       fixture({
         faults: {
@@ -221,7 +229,9 @@ describe("the release gate wait script unreadable answers", () => {
 });
 
 describe("the release gate wait script run matching", () => {
+
   it("ignores a run of another commit and a fork run, and uses the newest matching push run", () => {
+
     const older = 104;
     const newer = 105;
     const wrongCommit = 106;
@@ -230,25 +240,30 @@ describe("the release gate wait script run matching", () => {
       fixture({
         integrationRuns: runList(
           run(wrongCommit, { head: OTHER }),
+
           run(fork, { repository: FORK_REPO }),
           run(older),
           run(newer),
         ),
+
         extraJobs: {
           [older]: jobs(
             job("integration-kore", "completed", "failure"),
             job("integration-harness"),
             job("integration"),
           ),
+
           [newer]: jobs(
             job("integration-kore"),
             job("integration-harness"),
             job("integration"),
           ),
+
           [wrongCommit]: jobs(
             job("integration-kore", "completed", "failure"),
             job("integration-harness"),
           ),
+
           [fork]: jobs(
             job("integration-kore", "completed", "failure"),
             job("integration-harness"),
@@ -262,6 +277,7 @@ describe("the release gate wait script run matching", () => {
   });
 
   it("fails at the time limit when only a run of another commit and a fork run exist", () => {
+
     const wrongCommit = 106;
     const fork = 107;
     const result = wait(

@@ -7,7 +7,7 @@ last-verified: 2027-01-01
 
 # ADR 0493: A release waits for the push runs of its own commit, not for a second run of the integration tests
 
-Source: [ci(release): gate release-please on push integration-kore, integration-harness and check](https://github.com/corekraft/kore/issues/9786)
+Source: [ci(release): the release gate reads integration-kore, integration-harness and check of the push run](https://github.com/corekraft/kore/issues/9786)
 
 Refines: [A timer on kore-vps applies the host layer and holds what the accept rule refuses](../../host-node/decisions/0245-a-timer-on-kore-vps-applies-the-host-layer-and-holds-what-the-accept-rule-refuses.md).
 

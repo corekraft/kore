@@ -220,3 +220,6 @@ export const cancelledRun = (
 
 export const concluded = (workflow: string, name: string, conclusion: string) =>
   `::error::${workflow} job ${name} concluded ${conclusion} on commit ${SHA}. Get the job green on this commit, then start release.yaml again; a fix needs a new commit.\n`;
+
+export const skippedJob = (workflow: string, name: string) =>
+  `::error::${workflow} job ${name} was skipped on commit ${SHA}. The release needs a job that ran. Open the push run and look for the cause. If a job before it failed, rerun the failed jobs of that run, then start release.yaml again. If a condition skipped the job, repair the condition in a new commit; the release run of that commit starts by itself.\n`;
