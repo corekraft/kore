@@ -1,4 +1,6 @@
-import { PROD_ENVIRONMENT, type Product, type Service } from './verdict';
+import { ageOf } from './age';
+import { freshnessOf } from './freshness';
+import { PROD_ENVIRONMENT, type Product, type Service, type Uptime } from './verdict';
 
 export function servicesOf(product: Product, services: Service[]): Service[] {
   return services.filter((service) => {
@@ -7,15 +9,22 @@ export function servicesOf(product: Product, services: Service[]): Service[] {
   });
 }
 
-export function ProductServices({ services }: { readonly services: Service[] }) {
+function prodReadoutOf(reading: Uptime | undefined, now: Date): { text: string; grey: boolean } {
+  if (reading === undefined) return { text: 'no reading', grey: true };
+  if (freshnessOf('uptime', reading.asOf, now) !== 'fresh') {
+    return { text: `stale, ${ageOf(reading.asOf, now)}`, grey: true };
+  }
+  return { text: reading.state, grey: false };
+}
+
+export function ProductServices({ services, now }: { readonly services: Service[]; readonly now: Date }) {
   return (
     <ul className="product-services">
       {services.map((service) => {
-        const reading = service.uptime[PROD_ENVIRONMENT];
-        const state = reading?.state ?? 'not-measured';
+        const readout = prodReadoutOf(service.uptime[PROD_ENVIRONMENT], now);
         return (
-          <li key={service.name} data-grey={String(reading === undefined)}>
-            {service.name} {state}
+          <li key={service.name} data-grey={String(readout.grey)}>
+            {service.name} {readout.text}
           </li>
         );
       })}
