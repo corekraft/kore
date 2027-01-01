@@ -25,7 +25,7 @@ class LanesPagesController(
 ) {
     @GetMapping("/lanes")
     fun index(principal: Principal?): ResponseEntity<*> {
-        if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+        if (!viewIsOn()) return ResponseEntity.notFound().build<Any>()
         if (principal == null) return signInRedirect()
         val products = catalog.products()
         val drawn = lines.linesOf(products)
@@ -38,7 +38,7 @@ class LanesPagesController(
 
     @GetMapping("/lanes/{product}")
     fun product(@PathVariable product: String, principal: Principal?): ResponseEntity<*> {
-        if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+        if (!viewIsOn()) return ResponseEntity.notFound().build<Any>()
         if (principal == null) return signInRedirect()
         if (product !in catalog.products()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
@@ -52,6 +52,8 @@ class LanesPagesController(
         return page("Lanes: ${HtmlUtils.htmlEscape(product)}", productPage.render(product))
     }
 
+    private fun viewIsOn(): Boolean = isOn(FLAG, flags)
+
     private fun signInRedirect(): ResponseEntity<Any> =
         ResponseEntity.status(HttpStatus.FOUND).location(URI.create(SecurityConfiguration.SIGN_IN_PATH)).build()
 
@@ -62,6 +64,6 @@ class LanesPagesController(
     }
 
     companion object {
-        const val FLAG = "lanes-view"
+        const val FLAG: String = "lanes-view"
     }
 }
