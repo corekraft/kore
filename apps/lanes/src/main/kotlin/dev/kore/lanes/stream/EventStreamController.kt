@@ -1,10 +1,12 @@
 package dev.kore.lanes.stream
 
+import dev.kore.lanes.LanesSettings
 import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
+import java.io.IOException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -20,6 +22,7 @@ class EventStreamController(
     private val store: EventStore,
     private val gate: BearerGate,
     private val flags: FlagSource,
+    private val settings: LanesSettings,
 ) {
     @GetMapping("/events/stream")
     fun stream(
@@ -43,11 +46,26 @@ class EventStreamController(
     private fun streamOf(product: String, afterId: Long): SseEmitter {
         val emitter = SseEmitter(NO_TIMEOUT)
         val feed =
-            EventFeed(store, product, afterId, { event ->
-                emitter.send(SseEmitter.event().id(event.id.toString()).name(event.kind).data(MAPPER.writeValueAsString(bodyOf(event))))
-            }, { error ->
-                emitter.completeWithError(error)
-            })
+            EventFeed(
+                store,
+                product,
+                afterId,
+                send = { event ->
+                    emitter.send(SseEmitter.event().id(event.id.toString()).name(event.kind).data(MAPPER.writeValueAsString(bodyOf(event))))
+                },
+                onSendFailed = { error ->
+                    emitter.completeWithError(error)
+                },
+                heartbeat = {
+                    try {
+                        emitter.send(SseEmitter.event().comment(KEEPALIVE_COMMENT))
+                    } catch (failure: IOException) {
+                        emitter.complete()
+                        throw failure
+                    }
+                },
+                heartbeatIntervalMillis = settings.eventStreamKeepaliveInterval.toMillis(),
+            )
         emitter.onCompletion { feed.close() }
         emitter.onTimeout { feed.close() }
         emitter.onError { feed.close() }
@@ -86,6 +104,7 @@ class EventStreamController(
         const val LAST_EVENT_ID = "Last-Event-ID"
         const val READ_SCOPE = "read"
         const val NO_TIMEOUT = -1L
+        const val KEEPALIVE_COMMENT = "keepalive"
         val SLUG = Regex("[a-z0-9]+(-[a-z0-9]+)*")
         val MAPPER: JsonMapper = JsonMapper.builder().build()
     }

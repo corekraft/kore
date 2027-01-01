@@ -17,7 +17,7 @@ describe("undercurrent-pattern-check workflow", () => {
     );
   });
 
-  test("names its job undercurrent-pattern, so that no required context is named check", () => {
+  test("names its job undercurrent-pattern, so that no required context takes the name check", () => {
     expect(workflow).toMatch(/^jobs:\n  undercurrent-pattern:\n/m);
     expect(workflow).not.toMatch(/^  check:$/m);
     expect(workflow).not.toMatch(/^\s*name: check$/m);
@@ -41,10 +41,24 @@ describe("undercurrent-pattern-check workflow", () => {
     );
   });
 
-  test("builds its tools from main, so a pull request cannot change the check that judges it", () => {
+  test("fetches the present main before checking it out as the judge", () => {
+    expect(workflow).toContain("git fetch origin main");
     expect(workflow).toContain(
-      'git worktree add --detach "$RUNNER_TEMP/judge" "$BASE_SHA"',
+      'echo "MAIN_SHA=$(git rev-parse origin/main)" >> "$GITHUB_ENV"',
     );
+  });
+
+  test("builds its tools from the present main, so a pull request cannot change the check that judges it", () => {
+    expect(workflow).toContain(
+      'git worktree add --detach "$RUNNER_TEMP/judge" "$MAIN_SHA"',
+    );
+  });
+
+  test("computes the merge base from MAIN_SHA and HEAD_SHA, not the old event base SHA", () => {
+    expect(workflow).toContain(
+      'echo "BASE=$(git merge-base "$MAIN_SHA" "$HEAD_SHA")" >> "$GITHUB_ENV"',
+    );
+    expect(workflow).not.toContain("github.event.pull_request.base.sha");
   });
 
   test("judges each squash message with kore app-check on apps/undercurrent, against the merge base, with --identity-source", () => {

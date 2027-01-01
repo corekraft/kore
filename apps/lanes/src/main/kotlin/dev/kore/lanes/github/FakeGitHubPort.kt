@@ -10,6 +10,7 @@ class FakeGitHubPort : GitHubPort {
     private val recorded = mutableListOf<GitHubCall>()
     private var refuseOpenPullRequests = false
     private var refuseIssueCode: String? = null
+    private var refuseOpenLeavesCode: String? = null
 
     val calls: List<GitHubCall>
         get() = recorded.toList()
@@ -39,9 +40,14 @@ class FakeGitHubPort : GitHubPort {
         refuseIssueCode = code
     }
 
+    fun refuseOpenLeaves(code: String) {
+        refuseOpenLeavesCode = code
+    }
+
     fun reset() {
         held.clear()
         refuseIssueCode = null
+        refuseOpenLeavesCode = null
     }
 
     override fun openPullRequests(): GitHubResult<List<PullRequestView>> {
@@ -102,14 +108,20 @@ class FakeGitHubPort : GitHubPort {
     override fun closePullRequest(number: Int): GitHubResult<Unit> =
         write(number) { recorded += GitHubCall.ClosePullRequest(number) }
 
-    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> {
+    override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> {
+        refuseOpenLeavesCode?.let { code ->
+            return GitHubResult.Refused(
+                code = code,
+                message = "The test called refuseOpenLeaves($code). Remove that call to read the open leaves.",
+            )
+        }
         val productLabel = "product-$productSlug"
         val leaves = held.values
             .filter { it.view.state == IssueState.OPEN }
             .filter { productLabel in it.view.labels }
             .filter { it.view.subIssueCount == 0 }
-            .map { it.view.number }
-            .sorted()
+            .map { OpenLeaf(it.view.number, it.view.labels) }
+            .sortedBy { it.number }
         return GitHubResult.Done(leaves)
     }
 

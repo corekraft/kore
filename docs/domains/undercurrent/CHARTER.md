@@ -7,6 +7,7 @@ owns:
     "docs/domains/undercurrent/**",
     "docs/domains/cockpit.md",
     "apps/undercurrent/**",
+    "tools/kore/src/config/kore-uptime-publisher-image.spec.ts",
   ]
 ---
 

@@ -27,6 +27,7 @@ data class QueueReadResponse(
     val leaves: List<Int>,
     val version: Long,
     val missingLabels: List<MissingLabel>,
+    val roundAgeSeconds: Long,
 )
 
 @RestController
@@ -110,6 +111,7 @@ class QueuesController(
                         leaves = result.value.leaves,
                         version = stored.version,
                         missingLabels = result.value.missingLabels,
+                        roundAgeSeconds = result.value.roundAgeSeconds,
                     ),
                 )
             is GitHubResult.Refused ->

@@ -24,6 +24,7 @@ import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkRecordUnreadable
 import dev.kore.agentruntime.work.WorkRefusal
 import dev.kore.agentruntime.work.WorkRefused
+import dev.kore.agentruntime.identity.WorkerIdentityUnavailable
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.AuditNotWritten
@@ -346,6 +347,10 @@ class ApiErrors {
     @ExceptionHandler
     fun identityRefused(error: IdentityRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNPROCESSABLE_CONTENT, error.code, error, emptyMap())
+
+    @ExceptionHandler
+    fun workerIdentityUnavailable(error: WorkerIdentityUnavailable): ResponseEntity<ApiError> =
+        refuse(HttpStatus.SERVICE_UNAVAILABLE, "IDENTITY_UNAVAILABLE", error, emptyMap(), retry = true)
 
     @ExceptionHandler
     fun workerNotRevoked(error: WorkerNotRevoked): ResponseEntity<ApiError> =
