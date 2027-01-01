@@ -10,16 +10,43 @@ import {
 } from "../../src/config/index.js";
 import { admissionGate } from "../../src/platform/index.js";
 
-test("in every environment, closed or open, the gate differs from today's list only by grants, and keeps agent-runtime--nonprod and kore-signin-test", async () => {
+const environments = ["local", "vps", "managed-example", "nonprod", "prod"];
+
+test("in every environment, closed or open, every catalog namespace except grants is a platform namespace", async () => {
+  for (const environment of environments) {
+    const repository = await loadRepository(environment);
+    const backups = featureEnabled(repository.environment, databaseBackupsFlag)
+      ? [backupJobNamespace, freshnessNamespace]
+      : [];
+    const applicationNamespaces = repository.catalog.components
+      .filter(({ applicationNamespace }) => applicationNamespace === true)
+      .map(({ namespace }) => namespace);
+    const expected = [
+      ...new Set([
+        "kore-system",
+        "kube-system",
+        "kube-public",
+        "kube-node-lease",
+        ...repository.catalog.components
+          .filter(({ applicationNamespace }) => applicationNamespace !== true)
+          .map(({ namespace }) => namespace),
+        ...backups,
+      ]),
+    ].sort();
+    for (const state of ["closed", "open"] as const) {
+      const now = admissionGate(repository, state).spec.parameters
+        .platformNamespaces;
+      expect(now).toEqual(expected);
+      expect(now).not.toContain("grants");
+      expect(applicationNamespaces).toEqual(["grants"]);
+    }
+  }
+});
+
+test("this change removes exactly grants from the gate list in every environment, closed or open, and adds no name", async () => {
   const differences: Record<string, { removed: string[]; added: string[] }> =
     {};
-  for (const environment of [
-    "local",
-    "vps",
-    "managed-example",
-    "nonprod",
-    "prod",
-  ]) {
+  for (const environment of environments) {
     const repository = await loadRepository(environment);
     const backups = featureEnabled(repository.environment, databaseBackupsFlag)
       ? [backupJobNamespace, freshnessNamespace]
@@ -47,12 +74,11 @@ test("in every environment, closed or open, the gate differs from today's list o
   }
   expect(differences).toEqual(
     Object.fromEntries(
-      ["local", "vps", "managed-example", "nonprod", "prod"].flatMap(
-        (environment) =>
-          ["closed", "open"].map((state) => [
-            `${environment} ${state}`,
-            { removed: ["grants"], added: [] },
-          ]),
+      environments.flatMap((environment) =>
+        ["closed", "open"].map((state) => [
+          `${environment} ${state}`,
+          { removed: ["grants"], added: [] },
+        ]),
       ),
     ),
   );

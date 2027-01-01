@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 
-test("the component schema declares applicationNamespace as a boolean that the platform namespace lists leave out", async () => {
+test("the component schema declares applicationNamespace as a boolean with its description", async () => {
   const schema = JSON.parse(
     await readFile(
       new URL(
