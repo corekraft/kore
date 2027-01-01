@@ -17,7 +17,8 @@ internal fun requireNotServiceAccountToken(
         given
     } catch (unresolved: IOException) {
         throw IllegalArgumentException(
-            "$setting cannot be resolved, so the provider cannot show that it is not the default ServiceAccount token. $fix",
+            "$setting cannot be resolved at $path (${unresolved.javaClass.simpleName}), so the provider cannot show that it is not the default ServiceAccount token. $fix",
+            unresolved,
         )
     }
     require(serviceAccountDirs.none { given.startsWith(it) || resolved.startsWith(it) }) {

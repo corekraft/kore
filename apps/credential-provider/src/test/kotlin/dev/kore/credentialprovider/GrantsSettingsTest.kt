@@ -337,7 +337,7 @@ class GrantsSettingsTest {
         }
 
         assertEquals(
-            "${GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE} cannot be resolved, so the provider cannot show that it is not the default ServiceAccount token. " +
+            "${GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE} cannot be resolved at $first (FileSystemException), so the provider cannot show that it is not the default ServiceAccount token. " +
                 "Mount a projected token with the audience of the realm token endpoint, and set ${GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE} to its path.",
             failure.message,
         )
