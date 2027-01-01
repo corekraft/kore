@@ -34,6 +34,7 @@ export function openBaoDrillRecordReader(): OpenBaoDrillRecordReader {
 
 export interface OpenBaoRestoreReadOptions {
   identity?: string | undefined;
+  from?: string | undefined;
   overwriteData: boolean;
   inCluster: boolean;
   env?: NodeJS.ProcessEnv;
@@ -59,6 +60,7 @@ interface OpenBaoReadGate {
   sealKeyId: string;
   environment: string;
   identity: string;
+  from: ReturnType<typeof parseOpenBaoSnapshotObject> | undefined;
 }
 
 function readGate(
@@ -95,11 +97,16 @@ function readGate(
       `the OpenBao seal key id is not set for ${environment.name}: set current_key_id in the static seal block of a values file the OpenBao render reads for ${environment.name}, and keep openbao-snapshots on`,
     );
   }
+  const from =
+    options.from === undefined
+      ? undefined
+      : parseOpenBaoSnapshotObject(options.from, environment.name);
   return {
     target: declared.target,
     sealKeyId,
     environment: environment.name,
     identity,
+    from,
   };
 }
 
@@ -151,10 +158,9 @@ export async function readOpenBaoRestore(
     { rerun: RESTORE, identity: gate.identity },
   );
   const admin = s3ObjectAdmin({ target: gate.target, credentials: read });
-  const object = newestSnapshot(
-    await admin.list(`${gate.environment}/`),
-    gate.environment,
-  );
+  const object =
+    gate.from ??
+    newestSnapshot(await admin.list(`${gate.environment}/`), gate.environment);
   const manifest = await admin.get(object.manifest);
   const stored = Buffer.from(await admin.get(object.object));
   checkOpenBaoSnapshot(

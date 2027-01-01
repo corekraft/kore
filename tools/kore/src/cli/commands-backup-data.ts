@@ -92,6 +92,11 @@ export async function openbaoSnapshotRestoreCommand(
       restoreOpenBaoSnapshot,
     );
   }
+  if (parsed.flags.get("from") === true) {
+    throw new Error(
+      "--from needs an object key: pass --from <object key> of an OpenBao snapshot the backup target holds, or drop --from to read the newest snapshot",
+    );
+  }
   await refuseIfRestoreObjectsAbsent(
     kubectlRestoreObjectReader(runner, repository.environment.kubeContext),
   );
@@ -100,6 +105,7 @@ export async function openbaoSnapshotRestoreCommand(
     runner,
     {
       identity: stringFlag(parsed, "identity"),
+      from: stringFlag(parsed, "from"),
       overwriteData: boolFlag(parsed, "overwrite-data"),
       inCluster: process.env["KUBERNETES_SERVICE_HOST"] !== undefined,
       ...(deps.now === undefined ? {} : { now: deps.now }),

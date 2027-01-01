@@ -283,7 +283,7 @@ test("usage names the OpenBao restore read with its identity and json flags, and
     .split("\n")
     .find((candidate) => candidate.startsWith("  kore data openbao-restore "));
   expect(line).toBe(
-    "  kore data openbao-restore --environment <name> [--identity <age-key-file>] [--json]   (with openbao-restore-login off it refuses and names openbao-snapshots; with it on it reads the backup target, the newest OpenBao snapshot and the drill record, takes --identity as the age key file, prints those facts with --json, then refuses because decryption and restore are not built)",
+    "  kore data openbao-restore --environment <name> [--identity <age-key-file>] [--from <object key>] [--json]   (with openbao-restore-login off it refuses and names openbao-snapshots; with it on it reads the backup target, the newest OpenBao snapshot or with --from the older one that the object key names, and the drill record, takes --identity as the age key file, prints those facts with --json, then refuses because decryption and restore are not built)",
   );
 });
 

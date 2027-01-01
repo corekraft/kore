@@ -156,6 +156,27 @@ test("a snapshot that passes the check returns its object name and artifact dige
   });
 });
 
+test.each([
+  ["an environment", snapshotWith(), { ...EXPECTED, environment: "nonprod" }],
+  [
+    "a seal key id",
+    snapshotWith(),
+    { ...EXPECTED, sealKeyId: OTHER_SEAL_KEY_ID },
+  ],
+  [
+    "a digest",
+    snapshotWith(manifestOf(), Buffer.from(CIPHER.replace("abc", "abd"))),
+    EXPECTED,
+  ],
+] as const)(
+  "the refusal for %s names --from as the way to choose an older snapshot",
+  (_name, snapshot, expected) => {
+    expect(() => checkOpenBaoSnapshot(snapshot, expected)).toThrow(
+      /run it with --from <object key> to name an older snapshot/,
+    );
+  },
+);
+
 test("the stored bytes of a snapshot that passes the check are decrypted, and their plaintext is returned", async () => {
   const decrypt = vi.fn(async () => PLAIN);
   const snapshot = snapshotWith();

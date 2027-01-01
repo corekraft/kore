@@ -18,6 +18,9 @@ export const OBJECT =
 export const MANIFEST_KEY = `${OBJECT}.manifest.json`;
 export const OTHER_OPENBAO =
   "nonprod/other/other/raft/2026-12-20T04-05-06Z.snap.age";
+export const OLDER_ID = "2026-12-19T04-05-06Z";
+export const OLDER_OBJECT = `nonprod/kore-openbao/openbao/raft/${OLDER_ID}.snap.age`;
+export const OLDER_MANIFEST_KEY = `${OLDER_OBJECT}.manifest.json`;
 export const DOCUMENT =
   "/repo/infra/environments/nonprod/controller-secrets/backup-write-read.enc.yaml";
 export const TARGET = {
@@ -81,15 +84,17 @@ export function manifestOf(
     environment?: string;
     sealKeyId?: string;
     ciphertext?: string;
+    createdAt?: string;
+    file?: string;
   } = {},
 ): string {
   return JSON.stringify(
     buildOpenBaoSnapshotManifest({
       environment: changes.environment ?? "nonprod",
-      createdAt: "2026-12-20T04:05:06.000Z",
+      createdAt: changes.createdAt ?? "2026-12-20T04:05:06.000Z",
       namespace: "kore-openbao",
       cluster: "openbao",
-      file: "2026-12-20T04-05-06Z.snap.age",
+      file: changes.file ?? "2026-12-20T04-05-06Z.snap.age",
       ciphertext: changes.ciphertext ?? CIPHER,
       kind: "off-host",
       recipients: [`age1${"q".repeat(58)}`],
@@ -147,6 +152,7 @@ export function scriptedRunner() {
 
 export function scriptedAdmin(
   world: {
+    object?: string;
     keys?: readonly string[];
     stored?: string;
     manifest?: string;
@@ -156,11 +162,13 @@ export function scriptedAdmin(
   list: ReturnType<typeof vi.fn>;
   remove: ReturnType<typeof vi.fn>;
 } {
+  const object = world.object ?? OBJECT;
+  const manifestKey = `${object}.manifest.json`;
   const objects: Record<string, string> = {
-    [OBJECT]: world.stored ?? CIPHER,
-    [MANIFEST_KEY]: world.manifest ?? manifestOf(),
+    [object]: world.stored ?? CIPHER,
+    [manifestKey]: world.manifest ?? manifestOf(),
   };
-  const keys = world.keys ?? [OBJECT, MANIFEST_KEY];
+  const keys = world.keys ?? [object, manifestKey];
   const get = vi.fn(async (key: string) => {
     const value = objects[key];
     if (value === undefined) {
