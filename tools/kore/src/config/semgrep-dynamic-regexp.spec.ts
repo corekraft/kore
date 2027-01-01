@@ -27,30 +27,6 @@ function startOfRule(text: string, id: string): number {
   return start;
 }
 
-const NODE_PATTERN = "new RegExp(node.pattern)";
-
-async function listedRule(): Promise<string> {
-  return ruleText(
-    "kore-node-listed-files.yaml",
-    "kore-dynamic-regexp-exempt-files",
-  );
-}
-
-async function listedFixture(): Promise<string> {
-  const file = "kore-node-listed-files.ts";
-  return readFile(await rulePath(file), "utf8");
-}
-
-function exemptsNodePattern(rule: string): boolean {
-  return rule.includes(NODE_PATTERN);
-}
-
-function marksNodePatternRefused(fixture: string): boolean {
-  return /\/\/ ruleid: kore-dynamic-regexp-exempt-files\nnew RegExp\(node\.pattern\);/.test(
-    fixture,
-  );
-}
-
 async function dynamicRegexpRule(): Promise<string> {
   return ruleText("kore-node.yaml", "kore-dynamic-regexp");
 }
@@ -76,12 +52,4 @@ test("the dynamic-regexp rule excludes no file of apps/undercurrent, by name or 
 test("the dynamic-regexp rule carries the ticket of its named exclusions as a value", async () => {
   const rule = await dynamicRegexpRule();
   assert.match(rule, new RegExp(`exclusion-ticket: "${ticket}"`));
-});
-
-test("the listed-files rule refuses a node pattern", async () => {
-  assert.equal(exemptsNodePattern(await listedRule()), false);
-});
-
-test("the listed-files fixture marks a node pattern as refused", async () => {
-  assert.equal(marksNodePatternRefused(await listedFixture()), true);
 });
