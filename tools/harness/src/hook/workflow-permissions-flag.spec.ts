@@ -32,6 +32,8 @@ const overlayWith = (flag: boolean) =>
   JSON.stringify({
     features: { "workflow-permissions-unreadable-on": flag },
   });
+const WRAPPED_REFUSAL =
+  "app-images.yml: job sign may sign or push only when workflow_call is the sole trigger, but app-images.yml runs on workflow_call, pull_request_target; keep only `on: workflow_call`";
 
 describe("workflowProblems: the unreadable-on flag comes from the local overlay", () => {
   it("refuses the wrapped list when the local overlay turns the flag on", async () => {
@@ -40,15 +42,15 @@ describe("workflowProblems: the unreadable-on flag comes from the local overlay"
     ).toEqual([UNREADABLE("app-images.yml", "on: [workflow_call,")]);
   });
 
-  it("keeps the old verdict when the local overlay turns the flag off", async () => {
+  it("refuses the wrapped list by its triggers when the local overlay turns the flag off", async () => {
     expect(
       await workflowProblems(port(withOverlay(overlayWith(false))), "/repo"),
-    ).toEqual([]);
+    ).toEqual([WRAPPED_REFUSAL]);
   });
 
-  it("keeps the old verdict when the local overlay is missing", async () => {
-    expect(await workflowProblems(port(withOverlay(null)), "/repo")).toEqual(
-      [],
-    );
+  it("refuses the wrapped list by its triggers when the local overlay is missing", async () => {
+    expect(await workflowProblems(port(withOverlay(null)), "/repo")).toEqual([
+      WRAPPED_REFUSAL,
+    ]);
   });
 });

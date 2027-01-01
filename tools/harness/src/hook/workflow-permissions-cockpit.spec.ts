@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { SIGNERS } from "./workflow-permissions-support.js";
+import { SIGNERS, UNREADABLE } from "./workflow-permissions-support.js";
 import { permissionProblems } from "./workflow-permissions.js";
+import { cockpitTriggerProblems } from "./workflow-permissions-cockpit.js";
 
 const FILE = "cockpit-publish.yml";
 const GATE =
@@ -152,6 +153,43 @@ describe("permissionProblems: the cockpit file runs only on schedule, push to ma
     });
     expect(check(text)).toEqual([
       `${FILE}: must not run on pull_request; it may run only on schedule, push to main and workflow_dispatch, so remove the trigger`,
+    ]);
+  });
+
+  it("reads a scalar number trigger as its text", () => {
+    const text = cockpit({ on: "on: 123" });
+    expect(permissionProblems({ [FILE]: text }, false)).toEqual([
+      `${FILE}: must not run on 123; it may run only on schedule, push to main and workflow_dispatch, so remove the trigger`,
+    ]);
+  });
+
+  it("refuses a mapping inside a flow list", () => {
+    const on = "on: [pull_request, {schedule: null}]";
+    expect(permissionProblems({ [FILE]: cockpit({ on }) }, false)).toEqual([
+      UNREADABLE(FILE, "on: [pull_request, {schedule: null}]"),
+    ]);
+  });
+
+  it("refuses a missing on value instead of reading no triggers", () => {
+    expect(permissionProblems({ [FILE]: cockpit({ on: "" }) }, true)).toEqual([
+      UNREADABLE(FILE, "on"),
+    ]);
+  });
+
+  it("refuses a null on value instead of reading no triggers", () => {
+    expect(
+      permissionProblems({ [FILE]: cockpit({ on: "on: null" }) }, true),
+    ).toEqual([UNREADABLE(FILE, "on: null")]);
+  });
+});
+
+describe("cockpitTriggerProblems: an on value it cannot read", () => {
+  it.each([
+    ["missing", undefined],
+    ["null", null],
+  ])("refuses an on value that is %s", (_form, on) => {
+    expect(cockpitTriggerProblems(FILE, on, "on")).toEqual([
+      UNREADABLE(FILE, "on"),
     ]);
   });
 });
