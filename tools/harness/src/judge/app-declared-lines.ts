@@ -2,12 +2,32 @@ import { unclosedCommentAt } from "./app-declared-source.js";
 
 export const FULL_ANNOTATION = /^\s*@[\w.:]+(?:\((?:[^()]|\([^()]*\))*\))?\s*$/;
 export const PACKAGE = /^\s*package\s/;
+export const FRAMEWORK_NAMES = [
+  "Component",
+  "Service",
+  "Repository",
+  "Controller",
+  "RestController",
+  "Configuration",
+  "ControllerAdvice",
+  "RestControllerAdvice",
+  "Scheduled",
+  "EventListener",
+];
 const CLOSING = /^}/;
 const OPENERS = "([{";
 const CLOSERS = ")]}";
 const QUOTED_TEXT = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
 const BODY_FRAMEWORK =
-  /@(Component|Service|Repository|Controller|RestController|Configuration|ControllerAdvice|RestControllerAdvice)\b/;
+  /@(?:\w+\.)*(Component|Service|Repository|Controller|RestController|Configuration|ControllerAdvice|RestControllerAdvice)\b/;
+const VALUE_TO_EQUALS =
+  /^(?:(?:public|private|internal|protected|export|const|lateinit)\s+)*(?:val|var|const)\s+[A-Za-z_$][\w$]*.*=\s*$/;
+const MODIFIERS =
+  "(?:(?:public|private|internal|protected|export|open|abstract|sealed|data|enum|annotation|final|static|suspend|inline|value|override|const|lateinit)\\s+)*";
+const DECLARATION_START = new RegExp(
+  `^${MODIFIERS}(?:class\\s+[A-Za-z_$]|interface\\s+[A-Za-z_$]|object\\s+[A-Za-z_$]|fun\\s+(?:<[^>]*>\\s*)?[A-Za-z_$]|(?:val|var)\\s+[A-Za-z_$])`,
+);
+const ALIAS = /^\s*import\s+(?:[\w$]+\.)*([\w$]+)\s+as\s+([\w$]+)/;
 
 export interface LineUnit {
   declared: number | undefined;
@@ -31,11 +51,32 @@ function bracketDepth(line: string): number {
   return depth;
 }
 
+export const continues = (line: string): boolean => VALUE_TO_EQUALS.test(line);
+
+function continuationEnd(
+  lines: readonly string[],
+  declared: number,
+  nextStart: number,
+): number {
+  let end = declared;
+  for (let line = declared + 1; line < nextStart; line += 1) {
+    const text = lines[line - 1] ?? "";
+    if (text.trim() === "" || /^\S/.test(text)) {
+      break;
+    }
+    end = line;
+  }
+  return end;
+}
+
 export function unitEnd(
   lines: readonly string[],
   declared: number,
   nextStart: number,
 ): number {
+  if (continues(lines[declared - 1] ?? "")) {
+    return continuationEnd(lines, declared, nextStart);
+  }
   if (bracketDepth(lines[declared - 1] ?? "") <= 0) {
     return declared;
   }
@@ -60,6 +101,17 @@ const bodyFramework = (
   subject: string,
 ): string =>
   `${path}:${line}: @${annotation} sits in the body of ${subject}, and the framework loads it on its own. Move it into its own gated class, then rerun the precheck`;
+
+const inValue = (path: string, line: number, declared: number): string =>
+  `${path}:${line}: a declaration or annotation sits in the value that starts at line ${declared}, and the app flag rule cannot read it there. Move it out of that value onto its own line at column 1, then rerun the precheck`;
+
+const renamedFramework = (
+  path: string,
+  line: number,
+  name: string,
+  alias: string,
+): string =>
+  `${path}:${line}: ${alias} renames the framework annotation ${name}, and the app flag rule cannot follow a renamed annotation. Import ${name} without an alias, then rerun the precheck`;
 
 function gapRefusals(
   path: string,
@@ -92,13 +144,50 @@ function bodyRefusals(
       return [];
     }
     const found: string[] = [];
-    for (let line = unit.declared + 1; line <= unit.end; line += 1) {
+    for (let line = unit.declared; line <= unit.end; line += 1) {
       const match = BODY_FRAMEWORK.exec(lines[line - 1] ?? "");
       if (match !== null) {
         found.push(bodyFramework(path, line, match[1] ?? "", unit.subject));
       }
     }
     return found;
+  });
+}
+
+function continuationRefusals(
+  path: string,
+  lines: readonly string[],
+  units: readonly LineUnit[],
+): string[] {
+  return units.flatMap((unit) => {
+    const declared = unit.declared;
+    if (declared === undefined || !continues(lines[declared - 1] ?? "")) {
+      return [];
+    }
+    const found: string[] = [];
+    let depth = bracketDepth(lines[declared - 1] ?? "");
+    for (let line = declared + 1; line <= unit.end; line += 1) {
+      const text = (lines[line - 1] ?? "").trim();
+      if (
+        text.startsWith("@") ||
+        (depth === 0 && DECLARATION_START.test(text))
+      ) {
+        found.push(inValue(path, line, declared));
+      }
+      depth += bracketDepth(lines[line - 1] ?? "");
+    }
+    return found;
+  });
+}
+
+function aliasRefusals(path: string, text: string): string[] {
+  return text.split("\n").flatMap((raw, index) => {
+    const match = ALIAS.exec(raw);
+    const name = match?.[1] ?? "";
+    if (match === null || !FRAMEWORK_NAMES.includes(name)) {
+      return [];
+    }
+    return [renamedFramework(path, index + 1, name, match[2] ?? "")];
   });
 }
 
@@ -113,5 +202,7 @@ export function lineRefusals(
     ...(unclosed === undefined ? [] : [unclosedComment(path, unclosed)]),
     ...gapRefusals(path, lines, units),
     ...bodyRefusals(path, lines, units),
+    ...continuationRefusals(path, lines, units),
+    ...aliasRefusals(path, text),
   ];
 }

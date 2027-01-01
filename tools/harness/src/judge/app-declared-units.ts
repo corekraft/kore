@@ -9,6 +9,7 @@ import {
   type NearGate,
 } from "./app-declared-source.js";
 import {
+  FRAMEWORK_NAMES,
   PACKAGE,
   lineRefusals,
   startsAbove,
@@ -57,8 +58,9 @@ const VALUE =
   /^(?:(?:public|private|internal|protected|export|const|lateinit)\s+)*(?:val|var|const|let|typealias)\s+([A-Za-z_$][\w$]*)/;
 const ARROW =
   /^(?=\S)(?:export\s+)?(?:default\s+)?(?:(?:const|let|var|val)\s+)?([A-Za-z_$][\w$]*)?.*=>/;
-const FRAMEWORK =
-  /@(?:Component|Service|Repository|Controller|RestController|Configuration|ControllerAdvice|RestControllerAdvice|Scheduled|EventListener)\b/;
+const FRAMEWORK = new RegExp(
+  `@(?:\\w+\\.)*(?:${FRAMEWORK_NAMES.join("|")})\\b`,
+);
 
 export const subjectOf = (unit: Unit): string =>
   unit.name ?? `the code at line ${unit.start}`;

@@ -222,3 +222,36 @@ describe("placeUnits places no framework-loaded class by reference", () => {
     );
   });
 });
+
+describe("scanApp reads a framework annotation with its package prefix as a framework annotation", () => {
+  const QUALIFIED = "@org.springframework.stereotype.Component";
+
+  it("marks a class that a package-prefixed framework annotation loads as framework-loaded", () => {
+    const scan = scanOf(
+      ["package dev.kore.grants", "", QUALIFIED, "class Helper {", "}"].join(
+        "\n",
+      ),
+    );
+    expect(unitNamed(scan, "Helper").framework).toBe(true);
+  });
+
+  it("leaves a package-prefixed framework class unplaced when a gated class names it", () => {
+    const scan = scanOf(
+      [
+        "package dev.kore.grants",
+        "",
+        QUALIFIED,
+        "class Helper {",
+        "}",
+        "",
+        GATE,
+        "class Gated {",
+        "    fun make(): Helper = Helper()",
+        "}",
+      ].join("\n"),
+    );
+    expect(placeUnits(FLAG, scan).has(unitNamed(scan, "Helper").key)).toBe(
+      false,
+    );
+  });
+});

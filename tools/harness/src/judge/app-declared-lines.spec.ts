@@ -128,3 +128,134 @@ describe("scanApp refuses a block comment that does not end", () => {
     ]);
   });
 });
+
+const inValue = (line: number, declared: number): string =>
+  `${PATH}:${line}: a declaration or annotation sits in the value that starts at line ${declared}, and the app flag rule cannot read it there. Move it out of that value onto its own line at column 1, then rerun the precheck`;
+
+const aliasOf = (line: number, name: string, alias: string): string =>
+  `${PATH}:${line}: ${alias} renames the framework annotation ${name}, and the app flag rule cannot follow a renamed annotation. Import ${name} without an alias, then rerun the precheck`;
+
+describe("scanApp reads the indented lines below a top-level value that ends with =", () => {
+  it("keeps a continuation line in the value's unit and refuses nothing", () => {
+    const scan = scanOf([
+      GATE,
+      "class Worker {",
+      "  val a = ID_FORM",
+      "}",
+      "private val ID_FORM =",
+      '    Regex("wid-")',
+    ]);
+    expect(scan.refusals).toEqual([]);
+    expect(scan.units.find((unit) => unit.name === "ID_FORM")?.end).toBe(6);
+  });
+
+  it("ends the value's unit at the first blank line", () => {
+    const scan = scanOf([
+      GATE,
+      "class Worker {",
+      "}",
+      "private val ID_FORM =",
+      '    Regex("wid-")',
+      "",
+      "val other = 1",
+    ]);
+    expect(scan.units.find((unit) => unit.name === "ID_FORM")?.end).toBe(5);
+    expect(scan.refusals).toEqual([]);
+  });
+
+  it("accepts an anonymous object inside a continuation", () => {
+    const scan = scanOf([
+      GATE,
+      "class Worker {",
+      "}",
+      "private val ID_FORM =",
+      "    object : Runnable {",
+      "    }",
+    ]);
+    expect(scan.refusals).toEqual([]);
+  });
+
+  it.each([
+    ["an annotation", "    @Lazy"],
+    ["a named class", "    class Evil {"],
+    ["a named interface", "    interface Evil"],
+    ["a named object", "    object Evil {"],
+    ["a named function", "    fun evil() = start()"],
+    ["a value", "    val x = 1"],
+    ["a variable", "    var x = 1"],
+  ])("refuses %s that starts a continuation line", (_, line) => {
+    const scan = scanOf([
+      GATE,
+      "class Worker {",
+      "}",
+      "private val ID_FORM =",
+      line,
+    ]);
+    expect(scan.refusals).toEqual([inValue(5, 4)]);
+  });
+
+  it("refuses an annotation and a class that follow an anonymous object in a continuation", () => {
+    const scan = scanOf([
+      GATE,
+      "class Worker {",
+      "  val a = ID_FORM",
+      "}",
+      "private val ID_FORM =",
+      "    object : Runnable {",
+      "    }",
+      " @Component",
+      " class Evil",
+    ]);
+    expect(scan.refusals).toContain(inValue(8, 5));
+  });
+});
+
+describe("scanApp reads a framework annotation on the declaration line of a gated class", () => {
+  it("refuses @Component that follows a nested class on the declaration line", () => {
+    const scan = scanOf([GATE, "class Worker { @Component class Evil }"]);
+    expect(scan.refusals).toEqual([bodyFramework(2, "Component", "Worker")]);
+  });
+
+  it("refuses @Component that follows a closed class and a semicolon on the declaration line", () => {
+    const scan = scanOf([GATE, "class Worker { }; @Component class Evil { }"]);
+    expect(scan.refusals).toEqual([bodyFramework(2, "Component", "Worker")]);
+  });
+});
+
+describe("scanApp refuses a framework annotation written with its package prefix in the body of a class", () => {
+  it("refuses @org.springframework.stereotype.Component on a line of a nested class", () => {
+    const scan = scanOf([
+      GATE,
+      "class Worker {",
+      "  @org.springframework.stereotype.Component",
+      "  class Inner",
+      "}",
+    ]);
+    expect(scan.refusals).toEqual([bodyFramework(3, "Component", "Worker")]);
+  });
+});
+
+describe("scanApp refuses an import that renames a framework annotation, on the import line", () => {
+  it("refuses the import that renames Component, though the class that uses the alias is on other lines", () => {
+    const scan = scanOf([
+      "import org.springframework.stereotype.Component as Comp",
+      GATE,
+      "class Worker {",
+      "  val e = Evil()",
+      "}",
+      "@Comp",
+      "class Evil",
+    ]);
+    expect(scan.refusals).toEqual([aliasOf(1, "Component", "Comp")]);
+  });
+
+  it("allows an import that renames a name no framework annotation uses", () => {
+    const scan = scanOf([
+      "import org.example.Widget as Gadget",
+      GATE,
+      "class Worker {",
+      "}",
+    ]);
+    expect(scan.refusals).toEqual([]);
+  });
+});
