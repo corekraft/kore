@@ -3,6 +3,7 @@ package dev.kore.lanes.weights
 import dev.kore.lanes.audit.AuditLog
 import dev.kore.lanes.audit.InMemoryAuditStore
 import dev.kore.lanes.github.GitHubResult
+import java.sql.SQLException
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -22,6 +23,7 @@ import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.verifyNoMoreInteractions
+import org.springframework.dao.DuplicateKeyException
 
 class WeightBoardTest {
     private val store = mock(WeightStore::class.java)
@@ -96,6 +98,21 @@ class WeightBoardTest {
 
         assertThat(retry).isEqualTo(SetWeightOutcome.Written)
         verify(store, times(2)).append(WeightEntry("alpha", 3, "x", key = "key-5", version = 0, caller = "caller"))
+    }
+
+    @Test
+    fun `writes once when a unique violation names another constraint, with no retry`() {
+        val violation =
+            DuplicateKeyException(
+                "duplicate key value violates unique constraint \"another_constraint\"",
+                SQLException("duplicate key value violates unique constraint \"another_constraint\""),
+            )
+        doThrow(violation).`when`(store).append(anyEntry())
+
+        assertThatThrownBy { board.setWeight("key-15", "alpha", 3, "x", 0, "caller") }
+            .isSameAs(violation)
+        verify(store, times(1)).entries()
+        verify(store, times(1)).append(anyEntry())
     }
 
     @Test
