@@ -123,9 +123,50 @@ class AdmissionRestartTest {
         assertThat(live.admit("done", 2, "lanes", 1000, 1024)).isEqualTo(Admission.Start)
     }
 
+    @Test
+    fun `starts the same attempt after a restart when the first admit of a new id failed`() {
+        val live = ledger()
+        store.refuseNextRunningSave = true
+
+        assertThatThrownBy { live.admit("new", 1, "lanes", 1000, 1024) }
+            .hasMessageContaining("refused the running state of `new`")
+
+        assertThat(ledger().admit("new", 1, "lanes", 1000, 1024)).isEqualTo(Admission.Start)
+    }
+
+    @Test
+    fun `keeps no waiter of a new id in memory when its rollback delete also fails`() {
+        val live = ledger()
+        store.refuseNextRunningSave = true
+        store.refuseNextDelete = true
+
+        assertThatThrownBy { live.admit("new", 1, "lanes", 1000, 1024) }
+            .hasMessageContaining("refused the running state of `new`")
+
+        assertThat(live.get("new")).isNull()
+        assertThat(live.admit("filler", 1, "lanes", 2000, 1024)).isEqualTo(Admission.Start)
+    }
+
+    @Test
+    fun `keeps no waiter of a released id in memory when its rollback save also fails`() {
+        val live = ledger()
+        live.admit("done", 1, "lanes", 1000, 1024)
+        live.release("done", 1)
+        store.refuseNextRunningSave = true
+        store.refuseNextReleasedSave = true
+
+        assertThatThrownBy { live.admit("done", 2, "lanes", 1000, 1024) }
+            .hasMessageContaining("refused the running state of `done`")
+
+        assertThat(live.get("done")).isNull()
+        assertThat(live.admit("filler", 1, "lanes", 2000, 1024)).isEqualTo(Admission.Start)
+    }
+
     private class FakeAdmissionStore : AdmissionStore {
         private val rows = LinkedHashMap<String, StoredAdmission>()
         var refuseNextRunningSave = false
+        var refuseNextReleasedSave = false
+        var refuseNextDelete = false
 
         fun stateOf(sandboxId: String): AdmissionState? = rows[sandboxId]?.state
 
@@ -136,7 +177,19 @@ class AdmissionRestartTest {
                 refuseNextRunningSave = false
                 error("The store refused the running state of `${admission.sandboxId}`.")
             }
+            if (refuseNextReleasedSave && admission.state == AdmissionState.RELEASED) {
+                refuseNextReleasedSave = false
+                error("The store refused the released state of `${admission.sandboxId}`.")
+            }
             rows[admission.sandboxId] = admission
+        }
+
+        override fun delete(sandboxId: String) {
+            if (refuseNextDelete) {
+                refuseNextDelete = false
+                error("The store refused the delete of `$sandboxId`.")
+            }
+            rows.remove(sandboxId)
         }
     }
 }

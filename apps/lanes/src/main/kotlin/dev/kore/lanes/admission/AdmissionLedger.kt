@@ -81,7 +81,7 @@ class AdmissionLedger(
             return try {
                 answerFor(sandboxId, startWaiters())
             } catch (failure: Throwable) {
-                undoNewAttempt(sandboxId, attempt, previous, failure)
+                undoNewAttempt(sandboxId, previous, failure)
                 throw failure
             }
         } else if (held != shape) {
@@ -229,7 +229,6 @@ class AdmissionLedger(
 
     private fun undoNewAttempt(
         sandboxId: String,
-        attempt: Int,
         previous: NewAttempt,
         failure: Throwable,
     ) {
@@ -245,19 +244,10 @@ class AdmissionLedger(
                     checkNotNull(previous.releasedAt),
                 )
             } else {
-                save(
-                    sandboxId,
-                    attempt,
-                    previous.refusedAttempt,
-                    AdmissionState.RELEASED,
-                    previous.order ?: 0,
-                    null,
-                    Instant.now(),
-                )
+                store.delete(sandboxId)
             }
         } catch (rollbackFailure: Throwable) {
             failure.addSuppressed(rollbackFailure)
-            return
         }
         running.remove(sandboxId)
         waiting.remove(sandboxId)

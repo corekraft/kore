@@ -92,6 +92,10 @@ class AdmissionReleaseTest {
 
         override fun load(): List<StoredAdmission> = rows.values.toList()
 
+        override fun delete(sandboxId: String) {
+            rows.remove(sandboxId)
+        }
+
         override fun save(admission: StoredAdmission) {
             if (failNextSave) {
                 failNextSave = false

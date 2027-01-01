@@ -70,4 +70,37 @@ class AdmissionStoreJdbcTest {
             ),
         )
     }
+
+    @Test
+    fun `forgets a sandbox whose row is deleted, so a restart admits its first attempt again, read from PostgreSQL`() {
+        val jdbc = ClaimsDatabase.migratedJdbc()
+        val store = JdbcAdmissionStore(jdbc)
+        store.save(
+            StoredAdmission(
+                sandboxId = "new",
+                attempt = 1,
+                refusedAttempt = null,
+                state = AdmissionState.WAITING,
+                order = 1,
+                shape = AdmissionShape("lanes", 1000, 1024, "", emptyList()),
+            ),
+        )
+
+        store.delete("new")
+
+        assertThat(store.load()).isEmpty()
+        val restarted = AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = store)
+
+        assertThat(restarted.admit("new", 1, "lanes", 1000, 1024)).isEqualTo(Admission.Start)
+    }
+
+    @Test
+    fun `deletes nothing and fails nothing when the row of a sandbox is already gone`() {
+        val jdbc = ClaimsDatabase.migratedJdbc()
+        val store = JdbcAdmissionStore(jdbc)
+
+        store.delete("never-saved")
+
+        assertThat(store.load()).isEmpty()
+    }
 }

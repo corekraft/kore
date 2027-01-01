@@ -26,6 +26,10 @@ class JdbcAdmissionStore(private val jdbc: JdbcTemplate) : AdmissionStore {
         )
     }
 
+    override fun delete(sandboxId: String) {
+        jdbc.update(DELETE_SQL, sandboxId)
+    }
+
     private companion object {
         val JSON = JsonMapper.builder().build()
 
@@ -58,6 +62,8 @@ class JdbcAdmissionStore(private val jdbc: JdbcTemplate) : AdmissionStore {
             FROM admissions
             ORDER BY admission_order
         """
+
+        const val DELETE_SQL = "DELETE FROM admissions WHERE sandbox_id = ?"
 
         const val SAVE_SQL = """
             INSERT INTO admissions (

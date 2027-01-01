@@ -27,9 +27,13 @@ interface AdmissionStore {
 
     fun save(admission: StoredAdmission)
 
+    fun delete(sandboxId: String)
+
     object InMemory : AdmissionStore {
         override fun load(): List<StoredAdmission> = emptyList()
 
         override fun save(admission: StoredAdmission) = Unit
+
+        override fun delete(sandboxId: String) = Unit
     }
 }

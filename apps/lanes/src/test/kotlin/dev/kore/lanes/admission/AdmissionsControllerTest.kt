@@ -160,6 +160,10 @@ class AdmissionsControllerTest {
             override fun save(admission: StoredAdmission) {
                 throw DataAccessResourceFailureException("The database is down.")
             }
+
+            override fun delete(sandboxId: String) {
+                throw DataAccessResourceFailureException("The database is down.")
+            }
         }
         val liveLedger = AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = failingStore)
         val live = AdmissionsController(liveLedger, gate) { it == "lanes-weights" }
