@@ -3,11 +3,14 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.sandbox.EndedSandbox
 import dev.kore.agentruntime.sandbox.History
 import dev.kore.agentruntime.sandbox.Notice
+import dev.kore.agentruntime.sandbox.OpenRevoke
+import dev.kore.agentruntime.sandbox.PendingEnd
 import dev.kore.agentruntime.sandbox.SuborgNotice
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -15,6 +18,17 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
+import tools.jackson.module.kotlin.jacksonObjectMapper
+
+private data class MainHistory(
+    val notices: List<SuborgNotice> = emptyList(),
+    val ended: List<EndedSandbox> = emptyList(),
+    val pending: Map<String, PendingEnd> = emptyMap(),
+    val endedKeys: Set<String> = emptySet(),
+    val signedOut: Set<String> = emptySet(),
+    val sawSignIn: Set<String> = emptySet(),
+    val openRevokes: Map<String, OpenRevoke> = emptyMap(),
+)
 
 @ExtendWith(OutputCaptureExtension::class)
 class HistoryFileTest {
@@ -35,6 +49,24 @@ class HistoryFileTest {
         HistoryFile(file).save(history)
 
         assertEquals(history, HistoryFile(file).load())
+    }
+
+    @Test
+    fun `a save with the transcript volume flag off writes the bytes of main`() {
+        HistoryFile(file).save(history)
+
+        val saved = Files.readAllBytes(file)
+        val main = MainHistory(
+            history.notices,
+            history.ended,
+            history.pending,
+            history.endedKeys,
+            history.signedOut,
+            history.sawSignIn,
+            history.openRevokes,
+        )
+        assertFalse(jacksonObjectMapper().readTree(String(saved)).has("transcriptEnds"))
+        assertTrue(saved.contentEquals(jacksonObjectMapper().writeValueAsString(main).toByteArray()))
     }
 
     @Test

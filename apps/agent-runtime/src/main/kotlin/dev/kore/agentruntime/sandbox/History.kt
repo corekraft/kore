@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.sandbox
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import java.time.Instant
 
 data class SuborgNotice(val suborg: String, val notice: Notice, val over: Boolean = false)
@@ -66,6 +67,7 @@ data class History(
     val signedOut: Set<String> = emptySet(),
     val sawSignIn: Set<String> = emptySet(),
     val openRevokes: Map<String, OpenRevoke> = emptyMap(),
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
     val transcriptEnds: Map<String, TranscriptEnd> = emptyMap(),
 )
 
