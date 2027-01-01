@@ -3,6 +3,8 @@ package dev.kore.lanes.stream
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -11,8 +13,10 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 
 @ExtendWith(OutputCaptureExtension::class)
-class InMemoryEventStoreTest {
+class InMemoryEventStoreTest : EventStoreSubscriberContract() {
     private val store = InMemoryEventStore()
+
+    override fun newStore(): EventStore = InMemoryEventStore()
 
     private fun event(product: String, kind: String = "claim-made") =
         NewEvent(kind = kind, product = product, at = "2026-12-23T09:00:00Z", detail = mapOf("claim" to "c-1"))
@@ -21,6 +25,11 @@ class InMemoryEventStoreTest {
         NewEvent(kind = kind, product = "alpha", at = "2026-12-23T09:00:00Z", detail = mapOf("claim" to "c-1"), key = key)
 
     private fun clockAt(instant: String): Clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC)
+
+    private fun waitUntil(condition: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!condition() && System.nanoTime() < deadline) Thread.sleep(5)
+    }
 
     @Test
     fun `gives each appended event the next id after the one before it`() {
@@ -44,10 +53,11 @@ class InMemoryEventStoreTest {
 
     @Test
     fun `tells a subscriber each event appended after it subscribed, until it closes the subscription`() {
-        val seen = mutableListOf<Long>()
-        val subscription = store.subscribe { seen += it.id }
+        val seen = CopyOnWriteArrayList<Long>()
+        val subscription = store.subscribe(listener = { seen += it.id })
 
         val first = store.append(event("alpha"))
+        waitUntil { seen.size == 1 }
         subscription.close()
         store.append(event("alpha"))
 
@@ -56,11 +66,12 @@ class InMemoryEventStoreTest {
 
     @Test
     fun `a listener that throws neither stops the other listeners nor fails the append`() {
-        val seen = mutableListOf<Long>()
-        store.subscribe { throw IllegalStateException("the listener is broken") }
-        store.subscribe { seen += it.id }
+        val seen = CopyOnWriteArrayList<Long>()
+        store.subscribe(listener = { throw IllegalStateException("the listener is broken") })
+        store.subscribe(listener = { seen += it.id })
 
         val stored = store.append(event("alpha"))
+        waitUntil { seen.isNotEmpty() }
 
         assertThat(seen).containsExactly(stored.id)
         assertThat(store.after("alpha", afterId = 0L).map { it.id }).containsExactly(stored.id)
@@ -68,9 +79,10 @@ class InMemoryEventStoreTest {
 
     @Test
     fun `logs the fix of a listener that throws, and that a resume sends the event again`(output: CapturedOutput) {
-        store.subscribe { throw IllegalStateException("the listener is broken") }
+        store.subscribe(listener = { throw IllegalStateException("the listener is broken") })
 
         store.append(event("alpha"))
+        waitUntil { output.all.contains("Fix the listener that threw.") }
 
         assertThat(output.all).contains(
             "Fix the listener that threw. A stream that resumes with Last-Event-ID below its id sends it again.",
@@ -88,10 +100,11 @@ class InMemoryEventStoreTest {
 
     @Test
     fun `a run that stopped after its append, run again with the same key, tells no listener twice`() {
-        val heard = mutableListOf<Long>()
-        store.subscribe { throw IllegalStateException("the listener is broken") }
-        store.subscribe { heard += it.id }
+        val heard = CopyOnWriteArrayList<Long>()
+        store.subscribe(listener = { throw IllegalStateException("the listener is broken") })
+        store.subscribe(listener = { heard += it.id })
         val first = store.append(keyed("k-2"))
+        waitUntil { heard.isNotEmpty() }
 
         val rerun = store.append(keyed("k-2"))
 
