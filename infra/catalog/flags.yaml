@@ -647,6 +647,13 @@
         "reason": "OpenBao holds application secrets on vps only until nonprod and prod run it; local keeps sops with age and managed-example has no host role to place the seal key ([Application secrets come from OpenBao behind the platform secrets contract, one path per suborg](docs/domains/secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md))."
       },
       {
+        "name": "openbao-restore-login",
+        "kind": "feature",
+        "applies": ["nonprod"],
+        "reason": "The render includes the restore login and its own mount only while this value is on: one ServiceAccount by exact name in its namespace, a 900-second token, and one policy with update on the snapshot restore path. Off by default, never in prod, on only for a rebuild in nonprod, before a fresh OpenBao first starts, and off again after the restore. [The OpenBao restore login layer takes its own Kubernetes auth mount, role and snapshot-only policy, behind the flag openbao-restore-login](docs/domains/secrets/decisions/0478-the-openbao-restore-login-layer-takes-its-own-kubernetes-auth-mount-role-and-snapshot-only-policy-behind-the-flag-openbao-restore-login.md), section \"Conditions before the flag goes on\", holds the only list of what must be true first.",
+        "requires": ["openbao"]
+      },
+      {
         "name": "openbao-listener-tls",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
