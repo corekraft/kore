@@ -12,3 +12,7 @@ export const FLAGS_RETRY_FLAG = 'undercurrent.flags-retry';
 export function platformCardsOn(onFlags: readonly string[]): boolean {
   return onFlags.includes(COCKPIT_PLATFORM_CARDS_FLAG);
 }
+
+export function productCardsOn(onFlags: readonly string[]): boolean {
+  return onFlags.includes('undercurrent.cockpit-product-card');
+}

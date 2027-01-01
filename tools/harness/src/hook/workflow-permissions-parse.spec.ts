@@ -86,13 +86,23 @@ jobs:
     ]);
   });
 
-  it("refuses a warning, naming the file and line and judging nothing else", () => {
+  it("refuses an explicit tag the parser cannot resolve, naming the file, the line and the fix", () => {
     const text = CI.replace(
       "permissions:\n  contents: read",
       "permissions: !foo {}",
     );
     expect(permissionProblems({ "ci.yml": text })).toEqual([
-      "ci.yml: line 4: workflow YAML warning: Unresolved tag: !foo; fix the YAML so the whole workflow reads",
+      "ci.yml: line 4: explicit YAML tag !foo; write it without the tag",
+    ]);
+  });
+
+  it("refuses a parser warning that carries no tag, naming the file, the line and the warning text", () => {
+    const text = CI.replace(
+      "permissions:\n  contents: read",
+      "permissions: &top: {}",
+    );
+    expect(permissionProblems({ "ci.yml": text })).toEqual([
+      "ci.yml: line 4: workflow YAML warning: Anchor ending in : is ambiguous; fix the YAML so the whole workflow reads",
     ]);
   });
 
