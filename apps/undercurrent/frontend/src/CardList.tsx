@@ -59,7 +59,7 @@ export function CardList({
       <SandboxRows sandboxes={snapshot.sandboxes} now={now} />
       <div className="cockpit-grid">
         {products.length > 0
-          ? products.map((product) => <ProductCard key={product.slug} product={product} />)
+          ? products.map((product) => <ProductCard key={product.slug} product={product} now={now} />)
           : rankServices(snapshot, now).map((service, index) => (
               <div key={index} id={cardAnchor(service.name)} className="cockpit-slot">
                 <Card
