@@ -3,11 +3,15 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.sandbox.EndedSandbox
 import dev.kore.agentruntime.sandbox.History
 import dev.kore.agentruntime.sandbox.Notice
+import dev.kore.agentruntime.sandbox.OpenRevoke
+import dev.kore.agentruntime.sandbox.PendingEnd
 import dev.kore.agentruntime.sandbox.SuborgNotice
+import dev.kore.agentruntime.sandbox.TranscriptEnd
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -15,6 +19,17 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
+import tools.jackson.module.kotlin.jacksonObjectMapper
+
+private data class MainHistory(
+    val notices: List<SuborgNotice> = emptyList(),
+    val ended: List<EndedSandbox> = emptyList(),
+    val pending: Map<String, PendingEnd> = emptyMap(),
+    val endedKeys: Set<String> = emptySet(),
+    val signedOut: Set<String> = emptySet(),
+    val sawSignIn: Set<String> = emptySet(),
+    val openRevokes: Map<String, OpenRevoke> = emptyMap(),
+)
 
 @ExtendWith(OutputCaptureExtension::class)
 class HistoryFileTest {
@@ -35,6 +50,57 @@ class HistoryFileTest {
         HistoryFile(file).save(history)
 
         assertEquals(history, HistoryFile(file).load())
+    }
+
+    @Test
+    fun `a save with the transcript volume flag off writes the bytes of main`() {
+        HistoryFile(file).save(history)
+
+        val saved = Files.readAllBytes(file)
+        val main = MainHistory(
+            history.notices,
+            history.ended,
+            history.pending,
+            history.endedKeys,
+            history.signedOut,
+            history.sawSignIn,
+            history.openRevokes,
+        )
+        assertFalse(jacksonObjectMapper().readTree(String(saved)).has("transcriptEnds"))
+        assertTrue(saved.contentEquals(jacksonObjectMapper().writeValueAsString(main).toByteArray()))
+    }
+
+    @Test
+    fun `a pending transcript end is saved until its transcript end is recorded`() {
+        val end = TranscriptEnd("factory", Instant.parse("2026-12-23T10:00:00Z"), false)
+        HistoryFile(file).save(History(pendingTranscriptEnds = mapOf("8" to end)))
+
+        assertEquals(end, HistoryFile(file).load().pendingTranscriptEnds["8"])
+    }
+
+    @Test
+    fun `an empty pending transcript map stays out of the saved JSON`() {
+        HistoryFile(file).save(history)
+
+        assertFalse(jacksonObjectMapper().readTree(Files.readString(file)).has("pendingTranscriptEnds"))
+    }
+
+    @Test
+    fun `a pending end with no transcript mark is saved with no mark, as main saves it`() {
+        val ended = EndedSandbox("8", "factory", null, "a6", Instant.parse("2026-12-23T10:00:00Z"), false)
+        HistoryFile(file).save(History(pending = mapOf("8" to PendingEnd(ended, null, null))))
+
+        val pending = jacksonObjectMapper().readTree(Files.readString(file)).path("pending").path("8")
+        assertTrue(pending.has("ended"), pending.toString())
+        assertFalse(pending.has("marked"), pending.toString())
+    }
+
+    @Test
+    fun `a pending end keeps its transcript mark through a restart`() {
+        val ended = EndedSandbox("9", "factory", null, "a6", Instant.parse("2026-12-23T10:00:00Z"), false)
+        HistoryFile(file).save(History(pending = mapOf("9" to PendingEnd(ended, null, null, marked = false))))
+
+        assertEquals(false, HistoryFile(file).load().pending["9"]?.marked)
     }
 
     @Test
