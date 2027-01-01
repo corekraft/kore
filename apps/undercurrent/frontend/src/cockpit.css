@@ -966,6 +966,10 @@ body:has(.cockpit-screen) .cell {
   color: var(--muted);
 }
 
+.cockpit-screen .product-services li[data-grey='true'] {
+  color: var(--muted);
+}
+
 .cockpit-screen .lane-head {
   display: flex;
   align-items: baseline;
