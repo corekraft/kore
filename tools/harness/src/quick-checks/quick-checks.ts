@@ -303,5 +303,5 @@ export async function runQuickChecks(
   await branchRefusal(context, at);
   await staticRefusals(context, at, files);
   await knowledgeBaseRefusal(context, at, files);
-  await testRefusal(context, at, files);
+  await testRefusal(context, at, formatFiles);
 }

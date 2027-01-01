@@ -211,6 +211,25 @@ describe("quick checks give the static and knowledge-base gates the CI changed-f
     ]);
   });
 
+  it("does not pass a deleted spec to test-related, while a deleted tofu file still starts the tofu step", async () => {
+    const { context, run } = contextWith([], {}, [
+      "tools/harness/src/cli/gone.spec.ts",
+      "infra/tofu/stacks/x/main.tf",
+    ]);
+    await runQuickChecks(context, VALID_BODY);
+    expect(run.mock.calls).toContainEqual([
+      "mise",
+      ["run", "validate-tofu"],
+      { cwd: "/repo" },
+    ]);
+    expect(
+      run.mock.calls.some(
+        ([command, args]) =>
+          command === "mise" && args[0] === "run" && args[1] === "test-related",
+      ),
+    ).toBe(false);
+  });
+
   it("runs the static and knowledge-base checks for the old path of a renamed file", async () => {
     const { context, run } = contextWith(["apps/guide.md"], {}, [
       "docs/old.md",

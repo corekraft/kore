@@ -217,10 +217,10 @@ export async function knowledgeBaseRefusal(
   }
   const output = `${done.stdout}${done.stderr}`.trim();
   if (onlyGithubSkipped(output)) {
-    const command = [step.command, ...step.args].join(" ");
-    throw new JudgeError(
-      `${quoted(command)} could not read the GitHub issue state because GitHub rate-limited it: ${output.slice(-OUTPUT_TAIL) || "no output"}. Every part that reads only the checkout ran and passed. ${inCheckout(at, `wait for the GitHub rate limit to reset, then rerun ${rerunOf(at.head)}.`)}`,
+    context.deps.stderr(
+      "kb-check could not read the issue state, because GitHub limits the requests. All other parts passed. CI repeats this check.\n",
     );
+    return;
   }
   throw stepFailure(at, step, done);
 }

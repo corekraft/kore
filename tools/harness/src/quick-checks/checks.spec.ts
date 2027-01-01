@@ -51,11 +51,12 @@ function contextWith(results: Record<string, Result> = {}) {
       return results[key] ?? { code: 0, stdout: "", stderr: "" };
     },
   );
+  const stderr = vi.fn<(text: string) => void>();
   const context = {
     options: {},
-    deps: { runner: { run } },
+    deps: { runner: { run }, stderr },
   } as unknown as ChecksContext;
-  return { context, run };
+  return { context, run, stderr };
 }
 
 describe("quick check messages", () => {
@@ -226,25 +227,20 @@ describe("knowledge base refusal runs kb-check only for its paths", () => {
     "capability status could not read its evidence: gh api graphql for the capability items was refused: API rate limit exceeded",
   ].join("\n");
 
-  it("refuses the GitHub rate-limit output with a wait and rerun repair and no commit instruction", async () => {
-    const { context } = contextWith({
+  it("warns on stderr and does not refuse when the GitHub rate limit is the only finding", async () => {
+    const { context, stderr } = contextWith({
       "mise run kb-check -- --strict": {
         code: 1,
         stdout: RATE_LIMITED,
         stderr: "",
       },
     });
-    const refusal = await knowledgeBaseRefusal(context, AT, [
-      "docs/guide.md",
-    ]).then(
-      () => "",
-      (error: unknown) => (error as Error).message,
+    await expect(
+      knowledgeBaseRefusal(context, AT, ["docs/guide.md"]),
+    ).resolves.toBeUndefined();
+    expect(stderr).toHaveBeenCalledWith(
+      "kb-check could not read the issue state, because GitHub limits the requests. All other parts passed. CI repeats this check.\n",
     );
-    expect(refusal).toContain("GitHub rate limit");
-    expect(refusal).toContain(
-      "wait for the GitHub rate limit to reset, then rerun `harness pr open --head abc123`.",
-    );
-    expect(refusal).not.toContain("commit");
   });
 
   it("keeps the commit repair when the rate-limit output also carries another finding", async () => {
