@@ -43,7 +43,7 @@ class AgentRuntimeWorkRestClientTest {
     }
 
     @Test
-    fun `shows the state of a give that works, waits or is checked`() {
+    fun `shows the state of a give that is checked`() {
         answerWith(200, """{"ticket":42,"state":"checked","code":null,"digest":"d-1"}""")
 
         assertThat(client.give(caller, sandbox, "req-1", 42, sha)).isEqualTo(WorkAnswer.Shown(42, "checked", "d-1"))

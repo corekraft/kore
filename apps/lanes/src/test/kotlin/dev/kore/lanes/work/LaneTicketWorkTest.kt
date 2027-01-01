@@ -29,7 +29,7 @@ class LaneTicketWorkTest {
         assertThat(result.code).isEqualTo("not-enabled")
         assertThat(result.message).contains("lanes-work")
         assertThat(result.next)
-            .isEqualTo("Ask lanes-lead about the flag lanes-work. Until it is on, give the ticket in the present way.")
+            .isEqualTo("Ask lanes-lead to turn on the flag lanes-work, then send the call again.")
         assertThat(port.gives).isEmpty()
     }
 
@@ -101,7 +101,7 @@ class LaneTicketWorkTest {
         val off = work(flagOn = false).take(sandbox, 42) as WorkAnswer.Refused
         assertThat(off.code).isEqualTo("not-enabled")
         assertThat(off.next)
-            .isEqualTo("Ask lanes-lead about the flag lanes-work. Until it is on, take the result in the present way.")
+            .isEqualTo("Ask lanes-lead to turn on the flag lanes-work, then send the call again.")
         assertThat(port.takes).containsExactly(FakeTicketWorkPort.Take(sandbox, 42))
     }
 }

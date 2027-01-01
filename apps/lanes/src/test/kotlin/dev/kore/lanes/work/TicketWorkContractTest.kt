@@ -13,7 +13,9 @@ import tools.jackson.databind.json.JsonMapper
 class TicketWorkContractTest {
     private val document: JsonNode = JsonMapper.builder().build().readTree(contractFile.readText())
     private val paths = document.path("paths")
-    private val giveOperation = paths.path("/api/v1/agent-sandboxes/{id}/work").path("post")
+    private val givePath = paths.properties().map { it.key }.single { it.endsWith("/agent-sandboxes/{id}/work") }
+    private val resultPath = paths.properties().map { it.key }.single { it.endsWith("/agent-sandboxes/{id}/work/result") }
+    private val giveOperation = paths.path(givePath).path("post")
     private val giveSchema = giveOperation.path("requestBody").path("content").path("application/json").path("schema")
     private val client = AgentRuntimeWorkRestClient("https://agent-runtime.test",mock(HttpClient::class.java), Duration.ofSeconds(10))
     private val caller = AgentRuntimeCaller("runtime-token", "lanes-client", "made-up-suborg")
@@ -27,6 +29,7 @@ class TicketWorkContractTest {
         val names = parameters.map { it.path("name").asString() + "@" + it.path("in").asString() }
 
         assertThat(giveOperation.isObject).isTrue()
+        assertThat(request.uri().path).isEqualTo(givePath.replace("{id}", "sbx-1"))
         assertThat(request.method()).isEqualTo("POST")
         assertThat(names).containsExactlyInAnyOrder("id@path", "Idempotency-Key@header")
     }
@@ -45,8 +48,9 @@ class TicketWorkContractTest {
     @Test
     fun `takes the result from the GET route of the contract`() {
         val request = client.resultRequest(caller, "sbx-1")
-        val result = paths.path("/api/v1/agent-sandboxes/{id}/work/result").path("get")
+        val result = paths.path(resultPath).path("get")
 
+        assertThat(request.uri().path).isEqualTo(resultPath.replace("{id}", "sbx-1"))
         assertThat(request.method()).isEqualTo("GET")
         assertThat(result.isObject).isTrue()
     }

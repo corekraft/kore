@@ -42,7 +42,7 @@ class LaneTicketWork(
         WorkAnswer.Refused(
             code = "not-enabled",
             message = "The flag lanes-work is off, so Lanes cannot $action.",
-            next = "Ask lanes-lead about the flag lanes-work. Until it is on, $action in the present way.",
+            next = "Ask lanes-lead to turn on the flag lanes-work, then send the call again.",
         )
 
     private fun callerAbsent(action: String) =
