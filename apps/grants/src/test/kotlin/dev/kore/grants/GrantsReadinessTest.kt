@@ -33,17 +33,33 @@ class GrantsReadinessTest {
         try {
             val port = checkNotNull(context.environment.getProperty("local.server.port")) { "Spring Boot did not publish local.server.port. Read GrantsReadinessTest.kt and check that the test sets server.port=0." }.toInt()
             val readiness = get(port, "/actuator/health/readiness")
-            assertEquals(503, readiness.statusCode())
-            assertEquals("""{"status":"DOWN"}""", readiness.body())
+            assertEquals(
+                503,
+                readiness.statusCode(),
+                "The readiness response at /actuator/health/readiness is not 503 when the database refuses connections. Read apps/grants/src/main/resources/application.yaml and check that management.endpoint.health.group.readiness.include includes db.",
+            )
+            assertEquals(
+                """{"status":"DOWN"}""",
+                readiness.body(),
+                "The readiness response body is not the JSON with status DOWN. Read apps/grants/src/main/resources/application.yaml and check that management.endpoint.health.group.readiness.include includes db.",
+            )
             assertTrue(output.all.contains("DataSource health check failed")) {
-                "The readiness check does not log its failed database check. Read GrantsReadinessTest.kt and check that the test uses CapturedOutput."
+                "The readiness check does not log its failed database check. Read apps/grants/src/test/kotlin/dev/kore/grants/GrantsReadinessTest.kt and check that the test uses CapturedOutput, and read apps/grants/src/main/resources/application.yaml and check that the readiness group includes db."
             }
             assertTrue(output.all.contains("Connection refused")) {
-                "The readiness check does not log the refused database connection. Read GrantsReadinessTest.kt and check that the test keeps the database down at 127.0.0.1:1."
+                "The readiness check does not log the refused database connection. Read apps/grants/src/test/kotlin/dev/kore/grants/GrantsReadinessTest.kt and check that the test keeps the database down at 127.0.0.1:1."
             }
             val liveness = get(port, "/actuator/health/liveness")
-            assertEquals(200, liveness.statusCode())
-            assertEquals("""{"status":"UP"}""", liveness.body())
+            assertEquals(
+                200,
+                liveness.statusCode(),
+                "The liveness response at /actuator/health/liveness is not 200 when the database refuses connections. Read apps/grants/src/main/resources/application.yaml and check that management.endpoint.health.group.liveness.include does not include db.",
+            )
+            assertEquals(
+                """{"status":"UP"}""",
+                liveness.body(),
+                "The liveness response body is not the JSON with status UP. Read apps/grants/src/main/resources/application.yaml and check that management.endpoint.health.group.liveness.include lists livenessState only.",
+            )
         } finally {
             context.close()
         }
