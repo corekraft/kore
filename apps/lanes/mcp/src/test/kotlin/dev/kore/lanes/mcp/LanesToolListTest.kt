@@ -11,7 +11,14 @@ class LanesToolListTest {
         val tools = defaultTools()
         val operations = openApiOperations()
 
-        assertThat(tools.map { it.name }).containsExactly("read_weights", "read_queue", "set_weight", "order_queue")
+        assertThat(tools.map { it.name }).containsExactly(
+            "read_weights",
+            "read_queue",
+            "set_weight",
+            "order_queue",
+            "next_claim",
+            "give_back_claim",
+        )
         for (tool in tools) {
             assertThat(tool.name.lowercase()).describedAs("name of ${tool.name}").doesNotContain("merge")
             assertThat(tool.description.lowercase()).describedAs("description of ${tool.name}").doesNotContain("merge")
