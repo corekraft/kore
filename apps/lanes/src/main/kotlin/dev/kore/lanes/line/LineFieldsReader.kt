@@ -15,6 +15,8 @@ data class LineSubIssue(
     val title: String,
     val link: String,
     val state: IssueState,
+    val blockedBy: Int = 0,
+    val totalBlockedBy: Int = 0,
 )
 
 private data class OpenPullRequest(
@@ -45,71 +47,110 @@ private data class LineFieldsSnapshot(
     fun fieldsFor(product: String): SourceFields = fieldsByProduct[product] ?: SourceFields()
 }
 
+private class ReadCalls {
+    var count = 0
+}
+
+private class ReadOutcome(
+    val result: GitHubResult<LineFieldsSnapshot>,
+    val calls: Int,
+)
+
 class LineFieldsReader(
     private val rest: LineRest,
     private val flags: FlagSource,
     private val now: () -> Instant,
     private val repository: String,
-    private val fieldsEnabled: Boolean = false,
     private val log: (String) -> Unit = {},
 ) {
+    private val lock = Any()
     private var attemptedAt: Instant? = null
     private var lastSnapshot: LineFieldsSnapshot? = null
-    private var callsInRead = 0
+    private var reading = false
+    private val blockedBy = BlockedByReader(rest, log)
 
-    @Synchronized
     fun fieldsFor(product: String, allRequests: List<SourceRequest>): SourceFields {
-        if (!fieldsEnabled) return SourceFields()
-        if (!isOn(FLAG, flags)) return SourceFields()
+        if (!isOn("lanes-line-fields", flags)) return SourceFields()
         val readAt = now()
-        val lastAttempt = attemptedAt
-        if (lastAttempt == null || Duration.between(lastAttempt, readAt) >= READ_EVERY) {
-            attemptedAt = readAt
-            when (val read = readAll(allRequests, readAt)) {
-                is GitHubResult.Done -> {
-                    lastSnapshot = read.value
-                    log("line-fields-read calls=$callsInRead")
+        var snapshot: LineFieldsSnapshot? = null
+        val due =
+            synchronized(lock) {
+                val lastAttempt = attemptedAt
+                val startRead = !reading && (lastAttempt == null || Duration.between(lastAttempt, readAt) >= READ_EVERY)
+                if (startRead) {
+                    attemptedAt = readAt
+                    reading = true
+                } else {
+                    snapshot = lastSnapshot
                 }
-                is GitHubResult.Refused ->
-                    log("line-fields-refused ${read.code}: ${read.message} calls=$callsInRead")
+                startRead
             }
+        if (!due) return snapshotFields(snapshot, product, readAt)
+        val outcome =
+            try {
+                readAll(allRequests, readAt)
+            } catch (failure: Throwable) {
+                synchronized(lock) { reading = false }
+                throw failure
+            }
+        snapshot =
+            synchronized(lock) {
+                reading = false
+                when (val result = outcome.result) {
+                    is GitHubResult.Done -> {
+                        lastSnapshot = result.value
+                        result.value
+                    }
+                    is GitHubResult.Refused -> lastSnapshot
+                }
+            }
+        when (val result = outcome.result) {
+            is GitHubResult.Done -> log("line-fields-read calls=${outcome.calls}")
+            is GitHubResult.Refused -> log("line-fields-refused ${result.code}: ${result.message} calls=${outcome.calls}")
         }
-        val snapshot = lastSnapshot ?: return SourceFields()
+        return snapshotFields(snapshot, product, readAt)
+    }
+
+    private fun snapshotFields(snapshot: LineFieldsSnapshot?, product: String, readAt: Instant): SourceFields {
+        if (snapshot == null) return SourceFields()
         if (Duration.between(snapshot.readAt, readAt) > READ_EVERY) return SourceFields()
         return snapshot.fieldsFor(product)
     }
 
-    private fun readAll(allRequests: List<SourceRequest>, readAt: Instant): GitHubResult<LineFieldsSnapshot> =
-        try {
-            callsInRead = 0
-            val products = allRequests.map { it.product }.distinct()
-            val requestIssues = allRequests.mapNotNull { issueNumberIn(it.link) }.distinct()
-            val subIssuesByRequest = linkedMapOf<Int, List<LineSubIssue>>()
-            for (number in requestIssues) {
-                when (val subIssues = readSubIssues(number)) {
-                    is GitHubResult.Refused -> return subIssues
-                    is GitHubResult.Done -> subIssuesByRequest[number] = subIssues.value
+    private fun readAll(allRequests: List<SourceRequest>, readAt: Instant): ReadOutcome {
+        val calls = ReadCalls()
+        val result =
+            try {
+                val products = allRequests.map { it.product }.distinct()
+                val requestIssues = allRequests.mapNotNull { issueNumberIn(it.link) }.distinct()
+                val subIssuesByRequest = linkedMapOf<Int, List<LineSubIssue>>()
+                for (number in requestIssues) {
+                    when (val subIssues = readSubIssues(number, calls)) {
+                        is GitHubResult.Refused -> return ReadOutcome(subIssues, calls.count)
+                        is GitHubResult.Done -> subIssuesByRequest[number] = subIssues.value
+                    }
                 }
+                val pullRequests =
+                    when (val read = readOpenPullRequests(calls)) {
+                        is GitHubResult.Refused -> return ReadOutcome(read, calls.count)
+                        is GitHubResult.Done -> read.value
+                    }
+                val asks =
+                    when (val read = readOpenAsks(calls)) {
+                        is GitHubResult.Refused -> return ReadOutcome(read, calls.count)
+                        is GitHubResult.Done -> read.value
+                    }
+                GitHubResult.Done(snapshotOf(allRequests, products, subIssuesByRequest, pullRequests, asks, readAt))
+            } catch (failure: IncompleteAnswer) {
+                GitHubResult.Refused("line-answer-incomplete", failure.message.orEmpty())
             }
-            val pullRequests =
-                when (val read = readOpenPullRequests()) {
-                    is GitHubResult.Refused -> return read
-                    is GitHubResult.Done -> read.value
-                }
-            val asks =
-                when (val read = readOpenAsks()) {
-                    is GitHubResult.Refused -> return read
-                    is GitHubResult.Done -> read.value
-                }
-            GitHubResult.Done(snapshotOf(allRequests, products, subIssuesByRequest, pullRequests, asks, readAt))
-        } catch (failure: IncompleteAnswer) {
-            GitHubResult.Refused("line-answer-incomplete", failure.message.orEmpty())
-        }
+        return ReadOutcome(result, calls.count)
+    }
 
-    private fun readSubIssues(requestNumber: Int): GitHubResult<List<LineSubIssue>> =
+    private fun readSubIssues(requestNumber: Int, calls: ReadCalls): GitHubResult<List<LineSubIssue>> =
         when (
             val pages =
-                readPages { page ->
+                readPages(calls) { page ->
                     "issues/$requestNumber/sub_issues?per_page=$PAGE_SIZE&page=$page"
                 }
         ) {
@@ -123,13 +164,15 @@ class LineFieldsReader(
                             title = textField(item, "title", path),
                             link = textField(item, "html_url", path),
                             state = if (textField(item, "state", path) == "open") IssueState.OPEN else IssueState.CLOSED,
+                            blockedBy = nestedIntField(item, "issue_dependencies_summary", "blocked_by", path),
+                            totalBlockedBy = nestedIntField(item, "issue_dependencies_summary", "total_blocked_by", path),
                         )
                     },
                 )
         }
 
-    private fun readOpenPullRequests(): GitHubResult<List<OpenPullRequest>> =
-        when (val pages = readPages { page -> "pulls?state=open&per_page=$PAGE_SIZE&page=$page" }) {
+    private fun readOpenPullRequests(calls: ReadCalls): GitHubResult<List<OpenPullRequest>> =
+        when (val pages = readPages(calls) { page -> "pulls?state=open&per_page=$PAGE_SIZE&page=$page" }) {
             is GitHubResult.Refused -> pages
             is GitHubResult.Done ->
                 GitHubResult.Done(
@@ -149,12 +192,12 @@ class LineFieldsReader(
                 )
         }
 
-    private fun readOpenAsks(): GitHubResult<List<OpenAsk>> {
+    private fun readOpenAsks(calls: ReadCalls): GitHubResult<List<OpenAsk>> {
         val asks = linkedMapOf<Int, OpenAsk>()
         for (label in ASK_LABELS) {
             when (
                 val pages =
-                    readPages { page ->
+                    readPages(calls) { page ->
                         "issues?state=open&labels=$label&per_page=$PAGE_SIZE&page=$page"
                     }
             ) {
@@ -177,7 +220,7 @@ class LineFieldsReader(
         return GitHubResult.Done(asks.values.toList())
     }
 
-    private fun readPages(pathOf: (Int) -> String): GitHubResult<List<JsonNode>> {
+    private fun readPages(calls: ReadCalls, pathOf: (Int) -> String): GitHubResult<List<JsonNode>> {
         val items = mutableListOf<JsonNode>()
         var page = 1
         while (true) {
@@ -189,7 +232,7 @@ class LineFieldsReader(
                         "Close older items or narrow the read, then read again.",
                 )
             }
-            callsInRead++
+            calls.count++
             when (val answer = rest.get(path)) {
                 is GitHubResult.Refused -> return answer
                 is GitHubResult.Done -> {
@@ -243,12 +286,18 @@ class LineFieldsReader(
                 }
             }
         }
+        val blockersByProduct =
+            blockedBy.read(
+                at = readAt,
+                subIssuesByProduct = fieldsByProduct.mapValues { (_, fields) -> fields.openSubIssues.values.toList() },
+            )
         return LineFieldsSnapshot(
             readAt = readAt,
             fieldsByProduct =
-                fieldsByProduct.mapValues { (_, fields) ->
+                fieldsByProduct.mapValues { (product, fields) ->
                     SourceFields(
                         currentWork = fields.currentWork.values.map { SourceItem(it.title, it.link) },
+                        blockers = blockersByProduct[product],
                         asks = fields.asks,
                         pullRequests = fields.pullRequests,
                         fieldsReadAt = readAt,
@@ -263,6 +312,16 @@ class LineFieldsReader(
     private fun intField(item: JsonNode, field: String, path: String): Int {
         val value = item.get(field)
         if (value == null || !value.isIntegralNumber || !value.canConvertToInt()) throw IncompleteAnswer(field, path)
+        return value.asInt()
+    }
+
+    private fun nestedIntField(item: JsonNode, objectField: String, field: String, path: String): Int {
+        val parent = item.get(objectField)
+        if (parent == null || !parent.isObject) throw IncompleteAnswer("$objectField.$field", path)
+        val value = parent.get(field)
+        if (value == null || !value.isIntegralNumber || !value.canConvertToInt()) {
+            throw IncompleteAnswer("$objectField.$field", path)
+        }
         return value.asInt()
     }
 
@@ -307,7 +366,6 @@ class LineFieldsReader(
         )
 
     private companion object {
-        const val FLAG = "lanes-view"
         const val PAGE_SIZE = 100
         const val PAGE_LIMIT = 50
         const val PRODUCT_LABEL_PREFIX = "product-"
