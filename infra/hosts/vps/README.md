@@ -119,6 +119,7 @@ service drop-in trims the root filesystem only, at nice 19 and idle I/O priority
 until owner-main's live run, and the overlay turns it on only after that run. With the flag
 off, the role removes both drop-ins and restarts the timer, so the stock weekly schedule and the stock service return. The prod and nonprod VMs keep the weekly timer. `kore-worktree-prune.timer`
 runs `harness session prune --apply` every 6 hours. The flag `agent-runner-prune-finds-hc` is off by default, in `infra/environments/prod/environment.yaml`. When it is on, the unit's `PATH` holds `~/.local/bin`, where `hc` is, and the unit passes `--require-check`, so a pass that can check no worktree fails instead of keeping every worktree.
+The flag `agent-runner-neovim-config` in the same file is off by default. When it is on, the `agents` role gives `agent` the owner's Neovim config at a pinned commit, the locked plugins and tree-sitter parsers, and extra pinned tools in `~/.config/mise/conf.d/nvim.toml`. Agent sessions run as the same account, so they get these tools too. Turning the flag off again removes nothing.
 The agent runner sets `agents_loop_host: false`, so the delivery loop's timers
 (triage, decision schedule, ledger copy, delivery, scorecard) stay on
 `kore-agents`. The `hc` role installs hc for `debian` on the host, the two

@@ -1,0 +1,92 @@
+- name: Create the agent's mise conf.d directory
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.config/mise/conf.d"
+    state: directory
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+
+- name: Pin the tools of the Neovim config
+  ansible.builtin.template:
+    src: mise-neovim.toml.j2
+    dest: "/home/{{ agents_user }}/.config/mise/conf.d/nvim.toml"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0644"
+
+- name: Install the tools of the Neovim config
+  ansible.builtin.command: /usr/local/bin/mise install --yes
+  become: true
+  become_user: "{{ agents_user }}"
+  args:
+    chdir: "/home/{{ agents_user }}"
+  register: agents_neovim_tools_install
+  changed_when: "'installed 0 tools' not in agents_neovim_tools_install.stderr"
+
+- name: Clone the pinned Neovim config
+  ansible.builtin.git:
+    repo: "{{ agents_neovim_config_repo }}"
+    dest: "/home/{{ agents_user }}/.config/nvim"
+    version: "{{ agents_neovim_config_commit }}"
+  become: true
+  become_user: "{{ agents_user }}"
+
+- name: Read the lockfile of the Neovim config
+  ansible.builtin.slurp:
+    src: "/home/{{ agents_user }}/.config/nvim/lazy-lock.json"
+  register: agents_neovim_lock
+  when: not ansible_check_mode
+
+- name: Clone the locked lazy.nvim
+  ansible.builtin.git:
+    repo: https://github.com/folke/lazy.nvim.git
+    dest: "/home/{{ agents_user }}/.local/share/nvim/lazy/lazy.nvim"
+    version: "{{ (agents_neovim_lock.content | b64decode | from_json)['lazy.nvim'].commit }}"
+  become: true
+  become_user: "{{ agents_user }}"
+  when: not ansible_check_mode
+
+- name: Restore the locked Neovim plugins
+  ansible.builtin.command:
+    argv: [/usr/local/bin/mise, exec, --, nvim, --headless, "+Lazy! restore", +qa]
+  become: true
+  become_user: "{{ agents_user }}"
+  args:
+    chdir: "/home/{{ agents_user }}"
+  changed_when: false
+
+- name: Build the tree-sitter parsers
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/mise
+      - exec
+      - --
+      - nvim
+      - --headless
+      - "+lua require('nvim-treesitter').install(vim.json.decode([==[{{ agents_neovim_parsers | to_json }}]==])):wait(600000)"
+      - +qa
+  become: true
+  become_user: "{{ agents_user }}"
+  args:
+    chdir: "/home/{{ agents_user }}"
+  changed_when: false
+
+- name: Prove that nvim-tree and the parsers load
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/mise
+      - exec
+      - --
+      - nvim
+      - --headless
+      - >-
+        +lua local ok = pcall(function() require('nvim-tree')
+        for _, name in ipairs(vim.json.decode([==[{{ agents_neovim_parsers | to_json }}]==]))
+        do assert(vim.treesitter.language.add(name), name) end end)
+        if not ok then vim.cmd('cquit') end
+      - +qa
+  become: true
+  become_user: "{{ agents_user }}"
+  args:
+    chdir: "/home/{{ agents_user }}"
+  changed_when: false

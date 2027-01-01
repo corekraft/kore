@@ -149,6 +149,7 @@
       "epyc-ingress-play-vars": true,
       "agent-runner-fstrim-four-hours": false,
       "agent-runner-prune-finds-hc": false,
+      "agent-runner-neovim-config": false,
       "postgresql-image-mirror": true,
       "overlay-mirror-values": true,
       "overlay-real-domain": false,

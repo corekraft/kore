@@ -23,6 +23,37 @@ agents_tools:
   sops: "3.13.3"
   "npm:@earendil-works/pi-coding-agent": "1.7.0"
 
+agents_neovim_config_flag: false
+agents_neovim_config_repo: https://github.com/junners/kickstart.nvim.git
+agents_neovim_config_commit: f045ba048d50fd45dfffd6c8999f6f1a71361287
+agents_neovim_tools:
+  tree-sitter: "0.27.2"
+  ripgrep: "16.0.0"
+  fd: "10.5.2"
+  "aqua:LuaLS/lua-language-server": "3.18.2"
+  "npm:@fsouza/prettierd": "0.28.0"
+  "npm:@mdx-js/language-server": "0.6.3"
+  "npm:@salesforce/aura-language-server": "4.12.13"
+  "npm:@salesforce/lwc-language-server": "4.12.13"
+  "npm:cspell-lsp": "1.0.5"
+  "npm:ktfmt": "0.59.0"
+  "npm:prettier": "3.8.5"
+  "npm:typescript-language-server": "5.3.0"
+agents_neovim_parsers:
+  - bash
+  - c
+  - diff
+  - gitignore
+  - html
+  - json
+  - lua
+  - luadoc
+  - markdown
+  - markdown_inline
+  - query
+  - vim
+  - vimdoc
+
 agents_herdr_core_version: "0.1.23"
 agents_herdr_core_sha256: "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d"
 
