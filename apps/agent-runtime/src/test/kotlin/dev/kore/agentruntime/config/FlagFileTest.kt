@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.config
 
+import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
@@ -9,9 +10,11 @@ import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
+import dev.kore.agentruntime.flags.TICKET_WORK_LANES
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.nio.file.Files
 import java.nio.file.Path
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -76,20 +79,46 @@ class FlagFileTest {
     }
 
     @Test
-    fun `a declared file that names an unknown flag stops the start and lists the flags of the service`() {
-        val message = refusal(file("""{"flags":{"agent-runtime.sandbox-apy":true}}""").toString())
+    fun `a declared file that names an unknown flag starts and writes one warning line for each unknown flag`() {
+        val logger = LoggerFactory.getLogger(FlagManifest::class.java) as Logger
+        val warnings = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(warnings)
+        val path = file(
+            """{"flags":{"agent-runtime.sandbox-apy":true,"agent-runtime.started-now":false}}""",
+        )
+        try {
+            source(path.toString())
+        } finally {
+            logger.detachAppender(warnings)
+        }
 
-        assertTrue("agent-runtime.sandbox-apy" in message, message)
-        assertTrue(SANDBOX_API in message, message)
+        assertEquals(2, warnings.list.size)
+        warnings.list.forEach { assertEquals(Level.WARN, it.level) }
+        val messages = warnings.list.map { it.formattedMessage }
+        assertTrue(messages.any { "agent-runtime.sandbox-apy" in it && path.toString() in it }, messages.toString())
+        assertTrue(messages.any { "agent-runtime.started-now" in it && path.toString() in it }, messages.toString())
+    }
+
+    @Test
+    fun `an unknown flag in the declared file turns on no behaviour`() {
+        val flags = source(
+            file("""{"flags":{"agent-runtime.sandbox-apy":true,"agent-runtime.start-waits-typo":true}}""").toString(),
+        )
+
+        assertFalse(flags.isOn(SANDBOX_API, "session-1"))
+        assertFalse(flags.isOn("agent-runtime.sandbox-apy", "session-1"))
+        assertFalse(flags.isOn("agent-runtime.start-waits-typo", "session-1"))
     }
 
     @Test
     fun `a declared file with a value that is not true or false stops the start and names the flag`() {
-        listOf(""""true"""", "1", "null").forEach { value ->
-            val message = refusal(file("""{"flags":{"$SANDBOX_API":$value}}""").toString())
+        listOf(SANDBOX_API, "agent-runtime.start-waits-typo").forEach { flag ->
+            listOf(""""true"""", "1", "null").forEach { value ->
+                val message = refusal(file("""{"flags":{"$flag":$value}}""").toString())
 
-            assertTrue(SANDBOX_API in message, message)
-            assertTrue("true or false" in message, message)
+                assertTrue(flag in message, message)
+                assertTrue("true or false" in message, message)
+            }
         }
     }
 
@@ -147,6 +176,32 @@ class FlagFileTest {
         manifest(api = false, callers = true).requireCallerCheck()
         manifest(api = false, callers = false).requireCallerCheck()
         assertThrows(IllegalStateException::class.java) { manifest(api = true, callers = false).requireCallerCheck() }
+    }
+
+    @Test
+    fun `an older service starts with the present flag file and warns of the flag that it does not know`() {
+        val older = FlagManifest.parse(
+            """{"flags":[${
+                FlagManifest.bundled().names.filter { it != TICKET_WORK_LANES }.joinToString(",") {
+                    """{"name":"$it","default":false}"""
+                }
+            }]}""",
+        )
+        val present = Path.of("../../infra/environments/nonprod/flags/agent-runtime.json")
+        val logger = LoggerFactory.getLogger(FlagManifest::class.java) as Logger
+        val warnings = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(warnings)
+        val flags = try {
+            older.overriddenBy(present)
+        } finally {
+            logger.detachAppender(warnings)
+        }
+
+        val warning = warnings.list.single()
+        assertEquals(Level.WARN, warning.level)
+        assertTrue(TICKET_WORK_LANES in warning.formattedMessage, warning.formattedMessage)
+        assertTrue(present.toString() in warning.formattedMessage, warning.formattedMessage)
+        assertTrue(flags.isOn(SUBSTRATE, "session-1"))
     }
 
     @Test
