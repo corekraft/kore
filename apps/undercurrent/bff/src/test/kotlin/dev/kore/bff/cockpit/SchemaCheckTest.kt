@@ -138,7 +138,7 @@ class SchemaCheckTest :
                 SchemaCheck.check(snapshot).shouldBeEmpty()
             }
 
-            it("refuses a lane domain field the layout does not name and names that field") {
+            it("refuses a lane field the layout does not name and names that field") {
                 val snapshot = fixture("lane/lane-capabilities")
                 val lane = snapshot.get("products").get(0).get("lane") as ObjectNode
                 lane.put("colour", "red")
@@ -189,6 +189,72 @@ class SchemaCheckTest :
 
                 errors.single() shouldBe
                     "snapshot.products[0].lane.domains[0].capabilities[0].agents[0].state is \"idle\". Use one of: working, waiting, blocked, silent, done, failed."
+            }
+
+            it("refuses an agent state under the unassigned part of a lane and names the value") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val agent =
+                    snapshot
+                        .get("products")
+                        .get(0)
+                        .get("lane")
+                        .get("unassigned")
+                        .get("agents")
+                        .get(0) as ObjectNode
+                agent.put("state", "idle")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane.unassigned.agents[0].state is \"idle\". Use one of: working, waiting, blocked, silent, done, failed."
+            }
+
+            it("refuses an unknown field on the unassigned part of a lane and names that field") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val unassigned =
+                    snapshot.get("products").get(0).get("lane").get("unassigned") as ObjectNode
+                unassigned.put("colour", "red")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane.unassigned has an unknown field `colour`. The layout allows: spendTodayUsd, agents."
+            }
+
+            it("refuses an unknown field on a lane domain and names that field") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val domain =
+                    snapshot
+                        .get("products")
+                        .get(0)
+                        .get("lane")
+                        .get("domains")
+                        .get(0) as ObjectNode
+                domain.put("colour", "red")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane.domains[0] has an unknown field `colour`. The layout allows: domain, spendTodayUsd, capabilities."
+            }
+
+            it("refuses an unknown field on a capability and names that field") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val capability =
+                    snapshot
+                        .get("products")
+                        .get(0)
+                        .get("lane")
+                        .get("domains")
+                        .get(0)
+                        .get("capabilities")
+                        .get(0) as ObjectNode
+                capability.put("colour", "red")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane.domains[0].capabilities[0] has an unknown field `colour`. The layout allows: id, spendTodayUsd, agents."
             }
 
             it(
