@@ -72,9 +72,11 @@ refused ([The application admission gate, closed at the end of the foundation](p
 _Avoid_: Activation (alone), enablement, opt-in
 
 **Platform namespace**:
-A namespace the admission gate never gates: the system namespaces and each
-catalog component's namespace, except the namespace of a component that sets
-`applicationNamespace` to true while that component is active in the environment, listed in the constraint's parameters ([The application admission gate, closed at the end of the foundation](policy/decisions/0054-application-admission-gate-closed-at-foundation.md)). The rule is in [A component marks its namespace as an application namespace, and one rule defines the platform namespaces](policy/decisions/0506-a-component-marks-its-namespace-as-an-application-namespace-and-one-rule-defines-the-platform-namespaces.md).
+A namespace the admission gate never gates, listed in the constraint's
+parameters: the system namespaces and each catalog component's namespace.
+The list leaves out the namespace of a component that sets
+`applicationNamespace` to true while that component is active in the
+environment. The gate is in [The application admission gate, closed at the end of the foundation](policy/decisions/0054-application-admission-gate-closed-at-foundation.md). The rule is in [A component marks its namespace as an application namespace, and one rule defines the platform namespaces](policy/decisions/0506-a-component-marks-its-namespace-as-an-application-namespace-and-one-rule-defines-the-platform-namespaces.md).
 _Avoid_: Platform project, infra namespace
 
 ## From Data services

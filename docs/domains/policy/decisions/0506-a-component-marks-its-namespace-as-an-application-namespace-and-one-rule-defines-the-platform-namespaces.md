@@ -31,7 +31,7 @@ No environment installs Grants today. The flag `grants-service` is off in every 
    - The namespace of each catalog component. The rule omits the namespace of a component that sets `applicationNamespace` to true, but only while that component is active in the environment. A component with no `featureFlag` is always active. A component with a `featureFlag` is active only while that flag is on, read with `featureEnabled`. While the component is inactive, its namespace stays in the list.
    - The backup namespaces. The rule adds them while the flag `database-backups` is on.
 3. The admission gate and the Crossplane Secret binding both call `platformNamespaces`. Neither keeps its own list.
-4. The catalog refuses a value that is not a boolean. It also refuses `applicationNamespace` set to true on a fixed system namespace. It refuses the same field in a namespace that holds a component without the field. Each refusal names its component, its namespace, and the fix.
+4. The catalog refuses a value that is not a boolean. It also refuses `applicationNamespace` set to true on a fixed system namespace. It refuses the same field in a namespace that holds a component without the field. The two namespace refusals name the component, its namespace and the fix. The non-boolean refusal names the component and the fix.
 
 ## Reasons
 
