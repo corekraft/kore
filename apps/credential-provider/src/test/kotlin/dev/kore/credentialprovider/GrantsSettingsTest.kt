@@ -53,7 +53,7 @@ class GrantsSettingsTest {
 
         assertTrue(failure.message!!.contains(missing.toString()), failure.message)
         assertTrue(failure.message!!.contains(GrantsSettings.CA_FILE), failure.message)
-        assertTrue(failure.message!!.contains("CA that signs the certificates of Grants and of the realm"), failure.message)
+        assertTrue(failure.message!!.contains("CA that signs the certificates of Grants"), failure.message)
         assertFalse(failure.message!!.contains(token), failure.message)
     }
 
@@ -271,5 +271,76 @@ class GrantsSettingsTest {
             failure.message,
         )
         assertFalse(failure.message!!.contains("keycloak.kore-identity.svc"), failure.message)
+    }
+
+    private val exchangeEnv = mapOf(
+        GrantsSettings.URL to "https://credential-grants.kore-credential-provider.svc:8080",
+        GrantsSettings.TOKEN_ENDPOINT to "https://keycloak.platform.kore.internal/realms/platform/protocol/openid-connect/token",
+        GrantsSettings.CLIENT_ID to "spiffe://cluster.local/ns/kore-credential-provider/sa/credential-provider",
+    )
+
+    @Test
+    fun `refuses the default ServiceAccount token as the assertion file, and names the setting and the fix`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            GrantsSettings.from(
+                exchangeEnv + (GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE to "/var/run/secrets/kubernetes.io/serviceaccount/token"),
+            )
+        }
+
+        assertTrue(failure.message!!.contains(GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE), failure.message)
+        assertTrue(failure.message!!.contains("projected token"), failure.message)
+    }
+
+    @Test
+    fun `refuses the default ServiceAccount token written with .. in its path, and names the setting`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            GrantsSettings.from(
+                exchangeEnv + (
+                    GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE to
+                        "/var/run/secrets/openbao/../kubernetes.io/serviceaccount/token"
+                    ),
+            )
+        }
+
+        assertTrue(failure.message!!.contains(GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE), failure.message)
+    }
+
+    @Test
+    fun `refuses a symbolic link to the default ServiceAccount token, and names the setting`() {
+        val root = dir.toRealPath()
+        val defaultDir = Files.createDirectories(root.resolve("serviceaccount"))
+        Files.writeString(defaultDir.resolve("token"), "token")
+        val link = Files.createSymbolicLink(root.resolve("assertion-token"), defaultDir.resolve("token"))
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            GrantsSettings.from(
+                exchangeEnv + (GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE to link.toString()),
+                serviceAccountDirs = listOf(defaultDir),
+            )
+        }
+
+        assertTrue(failure.message!!.contains(GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE), failure.message)
+    }
+
+    @Test
+    fun `reads the token CA file of the realm token endpoint apart from the CA file of Grants`() {
+        val settings = GrantsSettings.from(
+            exchangeEnv + mapOf(
+                GrantsSettings.CA_FILE to "/run/grants/ca.pem",
+                GrantsSettings.TOKEN_CA_FILE to "/run/realm/ca.pem",
+                GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE to "/run/keycloak/token",
+            ),
+        )
+
+        assertEquals(Path.of("/run/grants/ca.pem"), settings.caFile)
+        assertEquals(Path.of("/run/realm/ca.pem"), settings.tokenCaFile)
+    }
+
+    @Test
+    fun `keeps the token CA file unset when the setting is blank, so the realm uses the system roots`() {
+        val base = exchangeEnv + (GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE to "/run/keycloak/token")
+
+        assertNull(GrantsSettings.from(base + (GrantsSettings.TOKEN_CA_FILE to "")).tokenCaFile)
+        assertEquals(GrantsSettings.from(base), GrantsSettings.from(base + (GrantsSettings.TOKEN_CA_FILE to "")))
     }
 }

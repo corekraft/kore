@@ -141,6 +141,7 @@ class GrantsTokenExchangeTest {
     ): Map<String, String> = mapOf(
         GrantsSettings.URL to grantsUrl,
         GrantsSettings.CA_FILE to caFile.toString(),
+        GrantsSettings.TOKEN_CA_FILE to caFile.toString(),
         TOKEN_ENDPOINT to tokenEndpoint,
         CLIENT_ID to clientId,
         SERVICE_ACCOUNT_TOKEN_FILE to serviceAccountTokenFile.toString(),
@@ -571,7 +572,7 @@ class GrantsTokenExchangeTest {
     }
 
     @Test
-    fun `refuses a token endpoint whose certificate another CA signs, with the message and the fix in separate texts that name the CA of Grants and the realm`() {
+    fun `refuses a token endpoint whose certificate another CA signs, and the fix names the token CA setting and not the CA of Grants`() {
         val pki = pki()
         val other = pki()
         val projected = "projected-${UUID.randomUUID()}"
@@ -597,8 +598,8 @@ class GrantsTokenExchangeTest {
             assertTrue(failure.message!!.contains("TLS connection to the token endpoint was refused"), failure.message)
             assertFalse(failure.message!!.contains(GrantsSettings.CA_FILE), failure.message)
             assertFalse(failure.message!!.contains("Check that"), failure.message)
-            assertTrue(failure.fix!!.contains(GrantsSettings.CA_FILE), failure.fix)
-            assertTrue(failure.fix!!.contains("CA that signs the certificates of Grants and of the realm"), failure.fix)
+            assertTrue(failure.fix!!.contains(GrantsSettings.TOKEN_CA_FILE), failure.fix)
+            assertTrue(failure.fix!!.contains("CA that signs the certificate of the realm token endpoint"), failure.fix)
             assertFalse(failure.message!!.contains(projected), failure.message)
             assertFalse(failure.fix!!.contains(projected), failure.fix)
         } finally {
@@ -846,6 +847,146 @@ class GrantsTokenExchangeTest {
             assertEquals(2, calls.get())
         } finally {
             tokenServer.close()
+        }
+    }
+
+    @Test
+    fun `refuses to give out a token that an invalidation rejected while its exchange was in flight`() {
+        val pki = pki()
+        val rejected = accessToken("grants", Instant.now().plusSeconds(300))
+        val calls = AtomicInteger(0)
+        lateinit var exchange: GrantsTokenExchange
+        val tokenServer = TestHttps(pki) { request ->
+            request.requestBody.readAllBytes()
+            if (calls.incrementAndGet() == 2) exchange.invalidate()
+            answerJson(request, 200, """{"access_token":"$rejected","expires_in":300}""")
+        }
+        try {
+            exchange = GrantsTokenExchange(
+                tokenEndpoint = JavaUri.create(tokenServer.url("/token")),
+                clientId = "client-${UUID.randomUUID()}",
+                serviceAccountTokenFile = tokenFileWith("projected-${UUID.randomUUID()}"),
+                tokenCaFile = pki.caFile,
+                http = grantsHttpClient(pki.caFile, GrantsCa.REALM),
+            )
+            val deadline = Deadline.afterMillis(5000)
+            assertEquals(rejected, exchange.accessToken(deadline))
+            exchange.invalidate()
+
+            val failure = assertThrows(GrantsFailure::class.java) { exchange.accessToken(deadline) }
+
+            assertEquals(2, calls.get())
+            assertFalse(failure.message!!.contains(rejected), failure.message)
+            assertFalse(failure.fix!!.contains(rejected), failure.fix)
+        } finally {
+            tokenServer.close()
+        }
+    }
+
+    @Test
+    fun `names the client and assertion settings, not the token endpoint, when the token endpoint refuses the assertion with 400`() {
+        val pki = pki()
+        val tokenServer = TestHttps(pki) { exchange ->
+            exchange.requestBody.readAllBytes()
+            answerJson(exchange, 400, """{"error":"invalid_client"}""")
+        }
+        try {
+            val settings = GrantsSettings.from(
+                env(
+                    tokenEndpoint = tokenServer.url("/token"),
+                    grantsUrl = "https://127.0.0.1:9/",
+                    caFile = pki.caFile,
+                    clientId = "client-${UUID.randomUUID()}",
+                    serviceAccountTokenFile = tokenFileWith("projected-${UUID.randomUUID()}"),
+                ),
+            )
+
+            val failure = assertThrows(GrantsFailure::class.java) {
+                settings.workerGrants().findBySandbox("alpha")
+            }
+
+            assertEquals("the token endpoint refused the client assertion or request with status 400", failure.message)
+            assertTrue(failure.fix!!.contains(CLIENT_ID), failure.fix)
+            assertTrue(failure.fix!!.contains(SERVICE_ACCOUNT_TOKEN_FILE), failure.fix)
+            assertFalse(failure.fix!!.contains(TOKEN_ENDPOINT), failure.fix)
+            assertFalse(failure.retryable)
+        } finally {
+            tokenServer.close()
+        }
+    }
+
+    @Test
+    fun `names a TLS failure of the token endpoint and does not retry it when no token CA file is set`() {
+        val pki = pki()
+        val tokenServer = TestHttps(pki) { exchange ->
+            exchange.requestBody.readAllBytes()
+            answerJson(exchange, 200, "{}")
+        }
+        try {
+            val settings = GrantsSettings.from(
+                mapOf(
+                    GrantsSettings.URL to "https://127.0.0.1:9/",
+                    TOKEN_ENDPOINT to tokenServer.url("/token"),
+                    CLIENT_ID to "client-${UUID.randomUUID()}",
+                    SERVICE_ACCOUNT_TOKEN_FILE to tokenFileWith("projected-${UUID.randomUUID()}").toString(),
+                ),
+            )
+
+            val failure = assertThrows(GrantsFailure::class.java) {
+                settings.workerGrants().findBySandbox("alpha")
+            }
+
+            assertTrue(
+                failure.message!!.startsWith("The TLS connection to the token endpoint was refused: "),
+                failure.message,
+            )
+            assertFalse(failure.retryable)
+            assertTrue(failure.fix!!.contains(GrantsSettings.TOKEN_CA_FILE), failure.fix)
+        } finally {
+            tokenServer.close()
+        }
+    }
+
+    @Test
+    fun `trusts each address only through its own CA file, and the realm CA never passes the Grants certificate`() {
+        val grantsPki = pki()
+        val realmPki = pki()
+        val grantsServer = TestHttps(grantsPki) { exchange ->
+            exchange.requestBody.readAllBytes()
+            answerJson(exchange, 200, activeIdentity())
+        }
+        val realmServer = TestHttps(realmPki) { exchange ->
+            exchange.requestBody.readAllBytes()
+            answerJson(exchange, 200, """{"access_token":"${accessToken("grants", Instant.now().plusSeconds(300))}","expires_in":300}""")
+        }
+        fun settingsWith(grantsCa: Path, realmCa: Path?): GrantsSettings = GrantsSettings.from(
+            buildMap<String, String> {
+                put(GrantsSettings.URL, grantsServer.url("/"))
+                put(GrantsSettings.CA_FILE, grantsCa.toString())
+                put(TOKEN_ENDPOINT, realmServer.url("/token"))
+                put(CLIENT_ID, "client-${UUID.randomUUID()}")
+                put(SERVICE_ACCOUNT_TOKEN_FILE, tokenFileWith("projected-${UUID.randomUUID()}").toString())
+                if (realmCa != null) put(GrantsSettings.TOKEN_CA_FILE, realmCa.toString())
+            },
+        )
+        try {
+            val identity = settingsWith(grantsPki.caFile, realmPki.caFile).workerGrants().findBySandbox("alpha")
+            assertEquals("worker-alpha", identity!!.workerIdentityId)
+
+            val grantsCaForRealm = assertThrows(GrantsFailure::class.java) {
+                settingsWith(grantsPki.caFile, null).workerGrants().findBySandbox("alpha")
+            }
+            assertTrue(grantsCaForRealm.message!!.startsWith("The TLS connection to the token endpoint was refused: "), grantsCaForRealm.message)
+            assertTrue(grantsCaForRealm.fix!!.contains(GrantsSettings.TOKEN_CA_FILE), grantsCaForRealm.fix)
+
+            val realmCaForGrants = assertThrows(GrantsFailure::class.java) {
+                settingsWith(realmPki.caFile, realmPki.caFile).workerGrants().findBySandbox("alpha")
+            }
+            assertTrue(realmCaForGrants.message!!.startsWith("The TLS connection to Grants was refused: "), realmCaForGrants.message)
+            assertTrue(realmCaForGrants.fix!!.contains(GrantsSettings.CA_FILE), realmCaForGrants.fix)
+        } finally {
+            grantsServer.close()
+            realmServer.close()
         }
     }
 }
