@@ -73,6 +73,25 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the shape names one grant in secrets behind the app grant flag, and no field takes a host or an address`() {
+        val shape = schema("WorkloadShape").path("properties")
+        val secrets = shape.path("secrets").path("description").asString()
+
+        assertTrue("one grant" in secrets, secrets)
+        assertTrue("agent-runtime.grants" in secrets, secrets)
+        assertEquals(listOf("vcpu", "memoryGiB", "egress", "secrets", "timeLimitHours"), shape.propertyNames().toList())
+    }
+
+    @Test
+    fun `the answer 422 of the start names the grant refusals TOO_MANY_GRANTS, UNKNOWN_GRANT and NO_IDENTITY_PORT`() {
+        val description = start().path("responses").path("422").path("description").asString()
+
+        listOf("TOO_MANY_GRANTS", "UNKNOWN_GRANT", "NO_IDENTITY_PORT").forEach { code ->
+            assertTrue(code in description, "The answer 422 of the start does not name $code: $description")
+        }
+    }
+
+    @Test
     fun `the start route lists the answers 201, 202, 400, 404, 409, 410, 422 and 429`() {
         val answers = start().path("responses").propertyNames()
 

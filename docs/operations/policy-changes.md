@@ -67,17 +67,26 @@ warn` admits with a warning, `enforce` denies
 Local is on `enforce`; a new policy starts on `warn`.
 
 The offline tests prove refusal with violations, with stale or missing
-evidence, and the rollback. The live round trip is opt-in, and it needs the two platform locks that
-`kore local up` takes, each in its own variable. `KORE_PLATFORM_CHART_LOCK`
-names the `platform-charts.lock.json`, fetched with
-`kore local fetch-lock --output <platform-charts.lock.json> --newest-on-main`.
-`KORE_PLATFORM_TEMPLATE_LOCK` names the `template-images.lock.json`, fetched
-with `gh release download --pattern template-images.lock.json --dir <directory>`.
-Run it as `KORE_PLATFORM_CHART_LOCK=<path> KORE_PLATFORM_TEMPLATE_LOCK=<path>
-npm --prefix tools/kore run test:live:policy`. It promotes
+evidence, and the rollback. The live round trip (`test:live:policy`) is opt-in.
+It needs a running kore-local cluster, a `reference` Deployment, a fresh
+zero-violation audit of `kore-workload-identity`, and the
+`kore-workload-identity` constraint at `dryrun`. Run it as
+`npm --prefix tools/kore run test:live:policy`. It promotes
 `kore-workload-identity`, proves a default-ServiceAccount workload is rejected,
 rolls back, and proves it is admitted again. It has not run live yet, and no
 committed constraint is promoted.
+
+The preload `tools/kore/src/runtime/live-lock-setup.ts` of the live suites only
+calls `holdLiveLock` and reads no lock variable. `liveDeliveryLocks` in
+`tools/kore/src/platform/live-locks.ts` reads two lock variables:
+`KORE_PLATFORM_CHART_LOCK` names the `platform-charts.lock.json`, fetched with
+`kore local fetch-lock --output <platform-charts.lock.json> --newest-on-main`,
+and `KORE_PLATFORM_TEMPLATE_LOCK` names the `template-images.lock.json`, fetched
+with `gh release download --pattern template-images.lock.json --dir <directory>`.
+Among the live suites, only `tools/kore/src/platform/gateway.live.spec.ts`
+(`test:live:gateway`) reads them today, through `platformUpLive`. `kore local up`
+takes both locks as CLI flags, not from those variables, and `nightly.sh`
+exports the variables for the suites.
 
 **Gap:** no live proof yet that every constraint audits clean; the OPA
 authorizer has no audit mode.

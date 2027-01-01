@@ -84,9 +84,13 @@ describe.each(CALLERS)("permissionProblems: the triggers of %s", (file) => {
   it.each([
     ["one other branch", "  push:\n    branches: [release]"],
     ["no branch filter", "  push:"],
-    ["a block list of branches", "  push:\n    branches:\n      - main"],
   ])("refuses a push with %s", (_form, on) => {
     expect(caller(file, imagesCaller({ on }))).toEqual([BRANCH(file)]);
+  });
+
+  it("accepts a push with a block list of branches that names only main", () => {
+    const on = "  push:\n    branches:\n      - main";
+    expect(caller(file, imagesCaller({ on }))).toEqual([]);
   });
 
   it("refuses a bare trigger line with no key, which the reader cannot read", () => {
@@ -138,8 +142,8 @@ describe.each(CALLERS)("permissionProblems: the scopes of %s", (file) => {
 
   it("refuses a write scope other than the two signing scopes on the images job", () => {
     const text = imagesCaller().replace(
-      "      packages: write\n",
-      "      packages: write\n      contents: write\n",
+      "      contents: read\n      id-token: write\n      packages: write\n",
+      "      contents: write\n      id-token: write\n      packages: write\n",
     );
     expect(caller(file, text)).toEqual([
       `${file}: job images requests contents: write; it may request only id-token: write and packages: write, so drop the rest`,

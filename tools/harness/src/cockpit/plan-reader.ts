@@ -2,9 +2,11 @@ import { listItemSpans, nextBlocks, type ItemSpan } from "../plan/index.js";
 
 export type StepState = "done" | "now" | "blocked" | "next" | "later";
 
+export type TicketState = "open" | "completed" | "not_planned";
+
 export interface TicketFact {
-  open: boolean;
-  blockedBy: readonly string[];
+  state: TicketState;
+  blockedBy: readonly string[] | null;
 }
 
 export type TicketFacts = ReadonlyMap<string, TicketFact>;
@@ -14,7 +16,7 @@ export interface PlanStep {
   state: StepState;
   link: string | null;
   proofLink: string | null;
-  reason: "unticked" | null;
+  reason: "blocked-by links unknown" | null;
 }
 
 export interface PlanReading {
@@ -49,7 +51,7 @@ interface Judged {
   title: string;
   open: boolean;
   blocked: boolean;
-  unticked: boolean;
+  blockedCause: "blocked-by links unknown" | null;
   now: boolean;
   link: string | null;
   proofLink: string | null;
@@ -62,7 +64,8 @@ export function readPlan(markdown: string, tickets: TicketFacts): PlanReading {
     nowIndex === -1
       ? -1
       : judged.findIndex(
-          (row, index) => index > nowIndex && row.open && !row.now,
+          (row, index) =>
+            index > nowIndex && row.open && !row.now && !row.blocked,
         );
   return {
     purpose: purposeOf(markdown),
@@ -71,7 +74,7 @@ export function readPlan(markdown: string, tickets: TicketFacts): PlanReading {
       state: stateOf(row, index === nextIndex),
       link: row.link,
       proofLink: row.proofLink,
-      reason: row.unticked ? "unticked" : null,
+      reason: row.blockedCause,
     })),
   };
 }
@@ -115,34 +118,53 @@ function itemOf(span: ItemSpan): Item {
 }
 
 function judge(row: Row, tickets: TicketFacts): Judged {
-  const open = row.items.filter((item) => !item.checked);
+  const open = row.items.filter((item) => !itemDone(item, tickets));
+  const done = row.items.filter((item) => itemDone(item, tickets));
   const isOpen = open.length > 0;
-  const unticked =
-    isOpen && open.every((item) => factOf(item, tickets)?.open === false);
   const blocked =
-    isOpen && open.every((item) => waitsOnOpenBlocker(item, tickets));
+    isOpen && open.every((item) => waitsOnBlocker(item, tickets));
+  const blockedCause =
+    blocked && open.some((item) => unknownBlockers(item, tickets))
+      ? "blocked-by links unknown"
+      : null;
   return {
     title: row.title,
     open: isOpen,
     blocked,
-    unticked,
-    now: isOpen && (row.holdsNext || unticked),
+    blockedCause,
+    now: isOpen && row.holdsNext,
     link: open[0]?.link ?? null,
-    proofLink:
-      row.items.find((item) => item.checked && item.link !== null)?.link ??
-      null,
+    proofLink: done.find((item) => item.link !== null)?.link ?? null,
   };
+}
+
+function itemDone(item: Item, tickets: TicketFacts): boolean {
+  const fact = factOf(item, tickets);
+  return fact === undefined ? item.checked : fact.state === "completed";
 }
 
 function factOf(item: Item, tickets: TicketFacts): TicketFact | undefined {
   return item.link === null ? undefined : tickets.get(item.link);
 }
 
-function waitsOnOpenBlocker(item: Item, tickets: TicketFacts): boolean {
+function waitsOnBlocker(item: Item, tickets: TicketFacts): boolean {
   const fact = factOf(item, tickets);
   return (
     fact !== undefined &&
-    fact.blockedBy.some((blocker) => tickets.get(blocker)?.open === true)
+    (fact.blockedBy === null ||
+      fact.blockedBy.some((blocker) => {
+        const state = tickets.get(blocker)?.state;
+        return state === undefined || state === "open";
+      }))
+  );
+}
+
+function unknownBlockers(item: Item, tickets: TicketFacts): boolean {
+  const fact = factOf(item, tickets);
+  return (
+    fact !== undefined &&
+    (fact.blockedBy === null ||
+      fact.blockedBy.some((blocker) => tickets.get(blocker) === undefined))
   );
 }
 

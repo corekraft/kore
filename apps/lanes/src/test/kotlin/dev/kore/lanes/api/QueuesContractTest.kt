@@ -86,7 +86,8 @@ class QueuesContractTest {
         assertThat(responseRef("get", "/queues/{product}", "503")).isEqualTo("#/components/schemas/Error")
         val description = dig("paths", "/queues/{product}", "get", "responses", "503", "description").toString()
         assertThat(description)
-            .contains("credential-absent", "github-unavailable", "not-enabled", "too-many-blockers", "issue-not-found")
+            .contains("github-unavailable", "not-enabled", "too-many-blockers", "page-limit", "issue-not-found")
+            .doesNotContain("credential-absent")
     }
 
     @Test
@@ -140,10 +141,18 @@ class QueuesContractTest {
     fun `answers GET queues with the queue of the product and its missing labels`() {
         assertThat(responseRef("get", "/queues/{product}", "200")).isEqualTo("#/components/schemas/QueueRead")
         assertThat(dig("components", "schemas", "QueueRead", "required").asList())
-            .containsExactlyInAnyOrder("product", "leaves", "version", "missingLabels")
+            .containsExactlyInAnyOrder("product", "leaves", "version", "missingLabels", "roundAgeSeconds")
         val version = dig("components", "schemas", "QueueRead", "properties", "version").asMap()
         assertThat(version["type"]).isEqualTo("integer")
         assertThat(version["minimum"]).isEqualTo(0)
+    }
+
+    @Test
+    fun `names the age of the round in whole seconds on GET queues`() {
+        val age = dig("components", "schemas", "QueueRead", "properties", "roundAgeSeconds").asMap()
+        assertThat(age["type"]).isEqualTo("integer")
+        assertThat(age["minimum"]).isEqualTo(0)
+        assertThat(age["description"].toString()).contains("five minutes")
     }
 
     @Test
@@ -246,6 +255,14 @@ class QueuesContractTest {
         assertThat(product["required"]).isEqualTo(true)
         assertThat(dig("components", "schemas", "Event", "properties", "kind", "enum").asList())
             .containsExactlyInAnyOrder("slot-free", "wake", "state-too-old")
+    }
+
+    @Test
+    fun `names the keepalive comment and says the client ignores it and it has no id`() {
+        val description = dig("paths", "/events/stream", "get", "responses", "200", "description").toString()
+        assertThat(description)
+            .contains("keepalive")
+            .contains("A client ignores the comment and the comment has no id.")
     }
 
     @Test

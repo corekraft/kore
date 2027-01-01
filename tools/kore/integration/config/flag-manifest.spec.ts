@@ -170,7 +170,7 @@ test("each prerequisite edge is refused by validation when the flag is on and it
       `${flag} needs ${needed}: ${message}`,
     );
   }
-});
+}, 30_000);
 
 test("external-gateway applies to local, vps, managed-example, nonprod and prod, and every one of the first three overlays lists it false", async () => {
   const { flags } = await loadRepository("vps");

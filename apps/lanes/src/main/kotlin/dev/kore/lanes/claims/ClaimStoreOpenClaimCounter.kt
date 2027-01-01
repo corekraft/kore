@@ -4,8 +4,11 @@ import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.productSlugOf
 import dev.kore.lanes.weights.OpenClaimCounter
 import org.springframework.beans.factory.ObjectProvider
+
+private const val CLAIMS_FLAG = "lanes-claims"
 
 class ClaimStoreOpenClaimCounter(
     private val storeProvider: ObjectProvider<ClaimStore>,
@@ -14,7 +17,12 @@ class ClaimStoreOpenClaimCounter(
 ) : OpenClaimCounter {
     override fun openClaimsByProduct(): GitHubResult<Map<String, Int>> {
         if (!isOn(CLAIMS_FLAG, flags)) return GitHubResult.Done(emptyMap())
-        val store = storeProvider.getIfUnique() ?: return GitHubResult.Done(emptyMap())
+        val store =
+            storeProvider.getIfUnique()
+                ?: return GitHubResult.Refused(
+                    code = "no-durable-store",
+                    message = "This Lanes install has no claim database",
+                )
         val counts = mutableMapOf<String, Int>()
         for (claim in store.list(ClaimFilter(open = true)).filter { it.role == Role.WORKER }) {
             when (val product = productOf(claim.leaf)) {
@@ -25,21 +33,28 @@ class ClaimStoreOpenClaimCounter(
         return GitHubResult.Done(counts)
     }
 
+    override fun openWorkerClaimCount(): GitHubResult<Int> {
+        if (!isOn(CLAIMS_FLAG, flags)) {
+            return GitHubResult.Refused(
+                code = "not-enabled",
+                message = "Lanes could not count the open worker claims because the flag lanes-claims is off.",
+            )
+        }
+        val store =
+            storeProvider.getIfUnique()
+                ?: return GitHubResult.Refused(
+                    code = "no-durable-store",
+                    message = "This Lanes install has no claim database",
+                )
+        return GitHubResult.Done(store.list(ClaimFilter(open = true)).count { it.role == Role.WORKER })
+    }
+
     private fun productOf(leaf: Int): GitHubResult<String?> {
         val issue = when (val result = port.issue(leaf)) {
             is GitHubResult.Done -> result.value
             is GitHubResult.Refused -> return result
         }
-        val product =
-            issue.labels
-                .firstOrNull { it.startsWith(PRODUCT_LABEL_PREFIX) }
-                ?.removePrefix(PRODUCT_LABEL_PREFIX)
-                ?.takeIf { it.isNotBlank() }
+        val product = productSlugOf(issue.labels)
         return GitHubResult.Done(product)
-    }
-
-    private companion object {
-        const val CLAIMS_FLAG = "lanes-claims"
-        const val PRODUCT_LABEL_PREFIX = "product-"
     }
 }

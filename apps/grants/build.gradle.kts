@@ -34,6 +34,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    inputs.property("KORE_POSTGRESQL_URL", providers.environmentVariable("KORE_POSTGRESQL_URL").orElse(""))
+    inputs.property("KORE_POSTGRESQL_USER", providers.environmentVariable("KORE_POSTGRESQL_USER").orElse(""))
 }
 
 val graalvmBase =

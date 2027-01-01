@@ -116,6 +116,12 @@
         "components": ["openbao"]
       },
       {
+        "name": "openbao-listener-tls",
+        "step": 8,
+        "capability": "health-condition",
+        "components": ["kore-openbao-listener-certificate"]
+      },
+      {
         "name": "sealed-secrets",
         "step": 8,
         "capability": "health-condition",
@@ -251,6 +257,12 @@
         "step": 11,
         "capability": "controller",
         "components": ["kore-agent-runtime-certificate", "kore-agent-runtime"]
+      },
+      {
+        "name": "grants-service",
+        "step": 11,
+        "capability": "controller",
+        "components": ["kore-grants-certificate"]
       },
       {
         "name": "agent-substrate",

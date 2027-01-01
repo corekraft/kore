@@ -187,6 +187,7 @@ const EXPORTED: readonly string[] = [
   "releaseProofOn",
   "renderPrBody",
   "requireJudge",
+  "requirePresentHead",
   "reviewBody",
   "reviewCheck",
   "reviewRunLine",
@@ -251,6 +252,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.summary).toBe(precheckSummary.summary);
   expect(judge.findingsFrom).toBe(reviewFindings.findingsFrom);
   expect(judge.postReview).toBe(reviewPost.postReview);
+  expect(judge.requirePresentHead).toBe(reviewPost.requirePresentHead);
   expect(judge.ReviewRun).toBe(reviewRun.ReviewRun);
   expect(judge.reviewBody).toBe(reviewVerdict.reviewBody);
   expect(judge.ruleLabels).toBe(reviewRules.ruleLabels);
