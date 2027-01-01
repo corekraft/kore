@@ -26,6 +26,10 @@ For the work of a ticket, the relay unpacks the source to `~/ticket/source`, mak
 
 The flag `agent-runtime.ticket-work-paths` is off by default. With it on, a ticket may name the files that its work changes in a section `## Files`, one path in backticks on each dash line. The service adds the named files to the source of the sandbox. A named path that a fixed rule refuses, such as `apps/agent-runtime/flags.yaml`, stops the work before it starts, with the code `WORK_FILES` and a message that names the path. A changed path outside the allowed forms refuses the result with `RESULT_PATH`. The answer gives its `path` only when the path can be named. With the flag off, the section is ignored and a ticket takes the rule for documents only. The named files count against the same limits as `docs/` of main, so `WORK_SOURCE_SIZE` tells the caller to name fewer or smaller files.
 
+The flag agent-runtime.work-refused-codes is off by default. With it on, a 409 WORK_REFUSED answer carries a fixed cause in detail.cause. The retry field is true only for CLAUDE_WORKING and INPUT_LINE_NOT_EMPTY.
+
+Any other cause gives retry false. An old relay or an unknown code gives retry false and cause RELAY_CAUSE_UNKNOWN. The service never copies the relay text into the answer.
+
 Claude Code starts in an empty work folder: the relay opens the terminal `main` in `~/work`. It takes a ticket only when the running Claude Code started there.
 
 From a source, the relay takes only plain files and folders with plain names. A plain name is printable ASCII, with no part that is empty, `.`, `..` or `.git`. The relay takes at most 1200 files, 2 MiB in one file and 12 MiB in total. A new ticket needs a run number higher than each run number before it.

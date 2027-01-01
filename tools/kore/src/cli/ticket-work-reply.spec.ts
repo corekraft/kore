@@ -108,11 +108,12 @@ describe("refusalFor", () => {
     expect(text).not.toContain("until it is free");
   });
 
-  test("says that a refused start runs nothing, and sends the person to the message of the service", () => {
+  test("says that a refused start runs nothing, and does what the message of the service says", () => {
     const text = refusalFor(409, { code: "WORK_REFUSED" });
-    expect(text).toContain("and nothing runs");
-    expect(text).toContain("Read the message of the service");
-    expect(text).toContain("run the same command again");
+    expect(text).toContain(
+      "The relay refused the start and nothing runs. Do what the message of the service says.",
+    );
+    expect(text).not.toContain("run the same command again");
   });
 
   test("tells a 401 to confirm the sign-in again", () => {

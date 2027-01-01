@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.config
 
+import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.work.TicketSources
@@ -22,6 +23,6 @@ class TicketWorkWiringTest {
     fun `a service whose cluster is not Substrate gives no ticket work, so the route answers WORK_OFF`() {
         val unread = TicketSources { error("no ticket is read when the cluster is not Substrate") }
 
-        assertNull(AgentRuntimeConfiguration().ticketWork(FakeSandboxCluster(), settings, unread))
+        assertNull(AgentRuntimeConfiguration().ticketWork(FakeSandboxCluster(), settings, unread, FlagSource { _, _ -> false }))
     }
 }

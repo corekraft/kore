@@ -39,6 +39,7 @@ class AgentSandboxWorkReportTest {
             ticket: Int,
             files: Boolean,
             furtherTickets: Boolean,
+            refusedCodes: Boolean,
             admit: (TicketSource) -> Unit,
             beforeStart: () -> Unit,
         ): WorkStatus = WorkStatus(ticket, WorkState.WORKING, null, null)
@@ -60,6 +61,7 @@ class AgentSandboxWorkReportTest {
             ticket: Int,
             files: Boolean,
             furtherTickets: Boolean,
+            refusedCodes: Boolean,
             admit: (TicketSource) -> Unit,
             beforeStart: () -> Unit,
         ): WorkStatus =
