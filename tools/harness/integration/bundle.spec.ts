@@ -1,5 +1,12 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -44,18 +51,59 @@ describe("bundled harness", () => {
     ).toHaveProperty("version");
   });
 
-  it("the built skills/bin/harness.mjs parses workflow YAML", () => {
-    const result = spawnSync(
-      process.execPath,
-      [bundle, "judge", "declaration"],
-      {
-        cwd: temp,
-        input: "Refs #8467\nSafety pattern: no-behaviour-change\n",
-        encoding: "utf8",
-      },
+  it("the built skills/bin/harness.mjs judges a workflow with the YAML parser", () => {
+    const root = mkdtempSync(join(temp, "workflow-root-"));
+    mkdirSync(join(root, "infra/plans"), { recursive: true });
+    const workflows = join(root, ".github/workflows");
+    mkdirSync(workflows, { recursive: true });
+    writeFileSync(
+      join(workflows, "good.yml"),
+      `name: good
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - run: echo hi
+`,
     );
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain("PR body declaration: ok");
+    const run = (args: string[]) =>
+      spawnSync(process.execPath, [bundle, ...args], {
+        cwd: temp,
+        encoding: "utf8",
+        env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+      });
+    const good = run(["hook", "workflow-permissions", "--strict"]);
+    expect(good.status).toBe(0);
+    expect(good.stdout).toBe("");
+    expect(good.stderr).toBe("");
+
+    writeFileSync(
+      join(workflows, "good.yml"),
+      `name: good
+on:
+  pull_request:
+permissions: {<<: {contents: write}}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - run: echo hi
+`,
+    );
+    const bad = run(["hook", "workflow-permissions", "--strict"]);
+    expect(bad.status).toBe(1);
+    expect(bad.stdout).toBe("");
+    expect(bad.stderr).toBe(
+      "good.yml: the YAML merge key `<<` appears under permissions; write the keys out in full under permissions and drop the merge key\n",
+    );
   });
 
   it("loads only Node built-ins, by any import form, with no dynamic loads", () => {

@@ -112,7 +112,11 @@ function triggerNames(on: unknown): string[] | null {
       .map((trigger) => trigger.trim())
       .filter(Boolean);
   }
-  return (scalarText(on) ?? "")
+  const text = scalarText(on);
+  if (text === undefined) {
+    return null;
+  }
+  return text
     .replace(/[[\]]/g, "")
     .split(",")
     .map((t) => t.trim())

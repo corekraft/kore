@@ -175,8 +175,12 @@ function jobListProblems(
   jobs: unknown,
   on: string[] | null,
 ): string[] {
-  const map = isMap(jobs) ? jobs : {};
-  return Object.entries(map).flatMap(
+  if (!isMap(jobs) || Object.keys(jobs).length === 0) {
+    return [
+      `${file}: jobs is not a map of job names, so the guard cannot check any job; write jobs: with one key for each job`,
+    ];
+  }
+  return Object.entries(jobs).flatMap(
     ([name, job]) =>
       evidenceJobProblems(file, name, job, on) ??
       cockpit.cockpitJobProblems(file, name, job) ??

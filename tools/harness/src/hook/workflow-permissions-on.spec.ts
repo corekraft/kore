@@ -97,6 +97,26 @@ describe("permissionProblems: with the flag off, the release on: value keeps its
   });
 });
 
+describe("permissionProblems: an on: value that is missing or null", () => {
+  it("refuses a release workflow with no on key", () => {
+    expect(
+      permissionProblems(
+        { "release.yaml": release().replace(RELEASE_ON, "") },
+        true,
+      ),
+    ).toEqual([UNREADABLE("release.yaml", "on")]);
+  });
+
+  it("refuses a release workflow whose on value is null", () => {
+    expect(
+      permissionProblems(
+        { "release.yaml": release().replace(RELEASE_ON, "on: null\n") },
+        true,
+      ),
+    ).toEqual([UNREADABLE("release.yaml", "on: null")]);
+  });
+});
+
 describe("permissionProblems: a file with both on: and true: keys", () => {
   const both = release().replace(
     "permissions:\n",
@@ -130,5 +150,12 @@ describe("triggers: values parsed from YAML", () => {
   ])("reads %s scalar as its trigger text", (_kind, yaml, name) => {
     const { workflow } = parseWorkflow(yaml);
     expect(triggers(workflow["on"])).toEqual([name]);
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["null", null],
+  ])("refuses an on value that is %s", (_form, on) => {
+    expect(triggers(on)).toBeNull();
   });
 });

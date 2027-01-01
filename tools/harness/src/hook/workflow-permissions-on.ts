@@ -148,19 +148,19 @@ export function triggers(on: unknown): string[] | null {
   }
   if (Array.isArray(on)) {
     const names = on.map(scalarText);
-    if (names.some((trigger) => trigger === undefined)) {
-      return null;
-    }
-    return names
-      .filter((trigger): trigger is string => trigger !== undefined)
-      .map((trigger) => trigger.trim())
-      .filter(Boolean);
+    return names.some((trigger) => trigger === undefined)
+      ? null
+      : names
+          .filter((trigger): trigger is string => trigger !== undefined)
+          .map((trigger) => trigger.trim())
+          .filter(Boolean);
   }
-  return (scalarText(on) ?? "")
-    .replace(/[[\]]/g, "")
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
+  const text = scalarText(on);
+  if (text === undefined) {
+    return null;
+  }
+  const parts = text.replace(/[[\]]/g, "").split(",");
+  return parts.map((part) => part.trim()).filter(Boolean);
 }
 
 export function imagesTriggerProblems(
