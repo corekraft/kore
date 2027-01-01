@@ -56,7 +56,7 @@ const constraintsLine =
 const certificateLine =
   "platform up leaves kore-local-tls to Argo CD; its source is infra/charts/platform-certificate.\n";
 const localSummary =
-  "To change one of them, merge the change of its source to main. Then run kore local fetch-lock --output <platform-charts.lock.json> --commit <merge-sha> and kore platform up --environment local --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>.\n";
+  "To change one of them, merge the change of its source to main. Then run kore local fetch-lock --output <platform-charts.lock.json> --commit <merge-sha> and gh release download --pattern template-images.lock.json --dir <directory> and kore platform up --environment local --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>.\n";
 
 function handedOver(...handed: Component[]): void {
   vi.mocked(helmInstalledComponents).mockImplementation(
@@ -143,7 +143,7 @@ test("on a managed environment the change command names the release lock and tha
   expect(write.mock.calls).toEqual([
     [constraintsLine],
     [
-      "To change one of them, merge the change of its source to main. Then run gh release download <vX.Y.Z> --pattern platform-charts.lock.json --pattern template-images.lock.json and kore platform up --environment production --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>. Both locks must be of the same release.\n",
+      "To change one of them, merge the change of its source to main. Then cut a release <vX.Y.Z> after the merge. Then run gh release download <vX.Y.Z> --pattern platform-charts.lock.json --dir <directory> and gh release download <vX.Y.Z> --pattern template-images.lock.json --dir <directory> and kore platform up --environment production --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>. Both locks must be of the same release.\n",
     ],
   ]);
   write.mockRestore();

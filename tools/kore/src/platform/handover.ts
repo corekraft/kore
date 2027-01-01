@@ -60,12 +60,18 @@ function leftToArgocdLine(component: Component): string {
 function changeCommandLine(repository: Repository): string {
   const { environment } = repository;
   const local = isLocalProvider(environment);
-  const fetchLock = local
+  const fetchChartLock = local
     ? "kore local fetch-lock --output <platform-charts.lock.json> --commit <merge-sha>"
-    : "gh release download <vX.Y.Z> --pattern platform-charts.lock.json --pattern template-images.lock.json";
+    : "gh release download <vX.Y.Z> --pattern platform-charts.lock.json --dir <directory>";
+  const fetchTemplateLock = local
+    ? "gh release download --pattern template-images.lock.json --dir <directory>"
+    : "gh release download <vX.Y.Z> --pattern template-images.lock.json --dir <directory>";
+  const releaseStep = local
+    ? ""
+    : " Then cut a release <vX.Y.Z> after the merge.";
   const platformUp = `kore platform up --environment ${environment.name} --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>`;
   const sameRelease = local ? "" : " Both locks must be of the same release.";
-  return `To change one of them, merge the change of its source to main. Then run ${fetchLock} and ${platformUp}.${sameRelease}`;
+  return `To change one of them, merge the change of its source to main.${releaseStep} Then run ${fetchChartLock} and ${fetchTemplateLock} and ${platformUp}.${sameRelease}`;
 }
 
 async function handedToArgocd(
