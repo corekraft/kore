@@ -147,6 +147,7 @@ export const realDeps: ScanDeps = {
       maxBuffer: outputLimitBytes,
       timeout: options.timeoutMs,
       env: options.env,
+      killSignal: "SIGKILL",
     });
     return resultOfSpawn(command, result, Date.now() - started);
   },
