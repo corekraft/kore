@@ -97,7 +97,14 @@ describe("ReviewRun reviews one PR head and posts the verdict for it", () => {
     expect(io.read).toHaveBeenCalledWith("pr42-reviewer");
     expect(io.close).toHaveBeenCalledWith("pr42-reviewer");
     expect(postReview).toHaveBeenCalledExactlyOnceWith(
-      { pr: 42, findings: [], dryRun: false, sender: WHO, runLine: RUN_LINE },
+      {
+        pr: 42,
+        head: HEAD_A,
+        findings: [],
+        dryRun: false,
+        sender: WHO,
+        runLine: RUN_LINE,
+      },
       view(HEAD_A),
       expect.any(Function),
     );
@@ -203,7 +210,7 @@ describe("ReviewRun never posts a verdict for a head it did not review", () => {
     const done = await new ReviewRun(io).run(42, WHO);
     expect(io.spawn).toHaveBeenCalledTimes(2);
     expect(postReview).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
+      expect.objectContaining({ head: HEAD_B }),
       view(HEAD_B),
       expect.any(Function),
     );
