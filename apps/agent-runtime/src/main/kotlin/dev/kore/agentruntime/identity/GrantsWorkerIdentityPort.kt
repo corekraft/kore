@@ -188,7 +188,8 @@ class GrantsWorkerIdentityPort(
 
     private fun holdNote(request: IdentityRequest): String =
         "Grants may hold a worker identity until ${request.expiresAt}. " +
-            "The same start with the same Idempotency-Key takes it up again."
+            "The same start with the same Idempotency-Key takes it up again unless the service has restarted. " +
+            "After a `SANDBOX_CONFLICT` answer, send a new Idempotency-Key."
 
     private fun identityOf(body: String): Answered? =
         runCatching {

@@ -172,13 +172,17 @@ class GrantsWorkerIdentityPortTest {
     }
 
     @Test
-    fun `a timeout says that Grants may hold an identity until the end time, and that the same start takes it up again`() {
+    fun `a timeout says that Grants may hold an identity until the end time, and that the same start takes it up again until a restart`() {
         grants.fails = HttpTimeoutException("The call timed out.")
 
         val failure = assertThrows(WorkerIdentityUnavailable::class.java) { port.issue(request) }
 
         assertTrue("Grants may hold a worker identity until ${request.expiresAt}." in failure.message!!, failure.message)
-        assertTrue("The same start with the same Idempotency-Key takes it up again." in failure.message!!, failure.message)
+        assertTrue(
+            "The same start with the same Idempotency-Key takes it up again unless the service has restarted. " +
+                "After a `SANDBOX_CONFLICT` answer, send a new Idempotency-Key." in failure.message!!,
+            failure.message,
+        )
     }
 
     @Test
@@ -188,7 +192,11 @@ class GrantsWorkerIdentityPortTest {
         val failure = assertThrows(WorkerIdentityUnavailable::class.java) { port.issue(request) }
 
         assertTrue("Grants may hold a worker identity until ${request.expiresAt}." in failure.message!!, failure.message)
-        assertTrue("The same start with the same Idempotency-Key takes it up again." in failure.message!!, failure.message)
+        assertTrue(
+            "The same start with the same Idempotency-Key takes it up again unless the service has restarted. " +
+                "After a `SANDBOX_CONFLICT` answer, send a new Idempotency-Key." in failure.message!!,
+            failure.message,
+        )
     }
 
     @Test
