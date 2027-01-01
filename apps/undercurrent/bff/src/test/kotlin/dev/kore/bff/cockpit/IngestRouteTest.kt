@@ -118,7 +118,8 @@ class IngestRouteTest :
             }
 
             it(
-                "refuses a lane agent whose name holds a home-directory path with 422 and does not hand it to the appender"
+                "refuses a lane agent whose name holds a home-directory path with 422 " +
+                    "and does not hand it to the appender"
             ) {
                 val appender = RecordingAppender()
 

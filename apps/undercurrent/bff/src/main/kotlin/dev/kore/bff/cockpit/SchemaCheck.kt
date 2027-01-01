@@ -151,6 +151,69 @@ private fun Layout.lane(
     }
 }
 
+private fun Layout.product(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, productFields)) return
+    node
+        .get("lane")
+        ?.takeUnless { it.isNull }
+        ?.let { lane ->
+            if (
+                fields(
+                    lane,
+                    "$path.lane",
+                    laneFields,
+                    optional = listOf("domains", "unassigned"),
+                )
+            ) {
+                lane.get("domains")?.let {
+                    each(it, "$path.lane.domains") { item, itemPath ->
+                        laneDomain(item, itemPath)
+                    }
+                }
+                lane.get("unassigned")?.let {
+                    laneUnassigned(it, "$path.lane.unassigned")
+                }
+            }
+        }
+}
+
+private fun Layout.laneDomain(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, listOf("domain", "spendTodayUsd", "capabilities"))) return
+    each(node.get("capabilities"), "$path.capabilities") { item, itemPath ->
+        laneCapability(item, itemPath)
+    }
+}
+
+private fun Layout.laneCapability(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, listOf("id", "spendTodayUsd", "agents"))) return
+    each(node.get("agents"), "$path.agents") { item, itemPath -> laneAgent(item, itemPath) }
+}
+
+private fun Layout.laneUnassigned(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, listOf("spendTodayUsd", "agents"))) return
+    each(node.get("agents"), "$path.agents") { item, itemPath -> laneAgent(item, itemPath) }
+}
+
+private fun Layout.laneAgent(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, listOf("name", "state"))) return
+    word(node.get("state"), "$path.state", laneAgentStates)
+}
+
 private fun Layout.factory(
     node: JsonNode,
     path: String,
@@ -250,67 +313,11 @@ private class Layout(
         each(json.get("products"), "snapshot.products") { node, path -> product(node, path) }
     }
 
-    private fun product(
-        node: JsonNode,
-        path: String,
+    private fun markFieldInvalid(
+        errors: MutableList<String>,
+        from: Int,
     ) {
-        if (!fields(node, path, productFields)) return
-        node
-            .get("lane")
-            ?.takeUnless { it.isNull }
-            ?.let { lane ->
-                if (
-                    fields(
-                        lane,
-                        "$path.lane",
-                        laneFields,
-                        optional = listOf("domains", "unassigned"),
-                    )
-                ) {
-                    lane.get("domains")?.let {
-                        each(it, "$path.lane.domains") { item, itemPath ->
-                            laneDomain(item, itemPath)
-                        }
-                    }
-                    lane.get("unassigned")?.let {
-                        laneUnassigned(it, "$path.lane.unassigned")
-                    }
-                }
-            }
-    }
-
-    private fun laneDomain(
-        node: JsonNode,
-        path: String,
-    ) {
-        if (!fields(node, path, listOf("domain", "spendTodayUsd", "capabilities"))) return
-        each(node.get("capabilities"), "$path.capabilities") { item, itemPath ->
-            laneCapability(item, itemPath)
-        }
-    }
-
-    private fun laneCapability(
-        node: JsonNode,
-        path: String,
-    ) {
-        if (!fields(node, path, listOf("id", "spendTodayUsd", "agents"))) return
-        each(node.get("agents"), "$path.agents") { item, itemPath -> laneAgent(item, itemPath) }
-    }
-
-    private fun laneUnassigned(
-        node: JsonNode,
-        path: String,
-    ) {
-        if (!fields(node, path, listOf("spendTodayUsd", "agents"))) return
-        each(node.get("agents"), "$path.agents") { item, itemPath -> laneAgent(item, itemPath) }
-    }
-
-    private fun laneAgent(
-        node: JsonNode,
-        path: String,
-    ) {
-        if (!fields(node, path, listOf("name", "state"))) return
-        word(node.get("state"), "$path.state", laneAgentStates)
+        for (index in from until errors.size) errors[index] = "$FIELD_INVALID: ${errors[index]}"
     }
 
     private fun service(
@@ -553,10 +560,3 @@ private class Mandates(
 
 private fun isWholeNumber(node: JsonNode): Boolean =
     isInteger(node) && node.decimalValue().signum() >= 0
-
-private fun markFieldInvalid(
-    errors: MutableList<String>,
-    from: Int,
-) {
-    for (index in from until errors.size) errors[index] = "$FIELD_INVALID: ${errors[index]}"
-}
