@@ -49,7 +49,7 @@ jobs:
         id: changed
         run: |
           set -euo pipefail
-          files="$(git -C "$GITHUB_WORKSPACE" diff --name-only "$BASE" "$HEAD_SHA")"
+          files="$(git -C "$GITHUB_WORKSPACE" -c core.quotePath=false diff --no-renames --name-only "$BASE" "$HEAD_SHA")"
           changed=()
           for app in $PUBLISHED_APPS; do
             if grep -q "^$app/" <<< "$files"; then

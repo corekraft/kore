@@ -102,20 +102,35 @@ function cleanEnv(): NodeJS.ProcessEnv {
   );
 }
 
-async function fixture(changes: Record<string, string>): Promise<Fixture> {
+async function writeFiles(
+  repo: string,
+  files: Record<string, string | null>,
+): Promise<void> {
+  for (const [path, text] of Object.entries(files)) {
+    if (text === null) {
+      await rm(join(repo, path));
+      continue;
+    }
+    await mkdir(dirname(join(repo, path)), { recursive: true });
+    await writeFile(join(repo, path), text);
+  }
+}
+
+async function fixture(
+  changes: Record<string, string | null>,
+  baseChanges: Record<string, string> = {},
+): Promise<Fixture> {
   const root = await mkdtemp(join(tmpdir(), "kore-pattern-steps-"));
   directories.push(root);
   const repo = join(root, "repo");
   await mkdir(repo, { recursive: true });
   git(repo, ["init", "--quiet"]);
   await writeFile(join(repo, "README.md"), "base\n");
+  await writeFiles(repo, baseChanges);
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "--quiet", "-m", "base"]);
   const base = git(repo, ["rev-parse", "HEAD"]).trim();
-  for (const [path, text] of Object.entries(changes)) {
-    await mkdir(dirname(join(repo, path)), { recursive: true });
-    await writeFile(join(repo, path), text);
-  }
+  await writeFiles(repo, changes);
   git(repo, ["add", "-A"]);
   git(repo, ["commit", "--quiet", "-m", "change"]);
   const head = git(repo, ["rev-parse", "HEAD"]).trim();
@@ -198,6 +213,26 @@ test("does not count a folder whose name starts with a published app folder", as
   const result = await runChangedStep(workspace);
   expect(result.status).toBe(0);
   expectApps(result.output, "");
+});
+
+test("reports apps/lanes when a file moves from apps/lanes to docs", async () => {
+  const text =
+    Array.from({ length: 25 }, (_, index) => `line ${index + 1}`).join("\n") +
+    "\n";
+  const workspace = await fixture(
+    { "apps/lanes/moved.md": null, "docs/moved.md": text },
+    { "apps/lanes/moved.md": text },
+  );
+  const result = await runChangedStep(workspace);
+  expect(result.status).toBe(0);
+  expectApps(result.output, "apps/lanes");
+});
+
+test("reports apps/lanes when a new file below apps/lanes has a non-ASCII name", async () => {
+  const workspace = await fixture({ "apps/lanes/\u00e4.txt": "one\n" });
+  const result = await runChangedStep(workspace);
+  expect(result.status).toBe(0);
+  expectApps(result.output, "apps/lanes");
 });
 
 test("exits 1 and names the app and squash message when kore reports a failing verdict", async () => {
