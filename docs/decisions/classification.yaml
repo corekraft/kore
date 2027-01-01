@@ -1822,6 +1822,11 @@
       "home": "platform-releases",
       "why": "The release gate waits for the push runs of integration-kore, integration-harness and check on its own commit, and does not run the integration tests a second time.",
     },
+  "0495":
+    {
+      "home": "lanes",
+      "why": "Keeps the weights, the events and the audit trail of Lanes in the database when the database exists, lifting the memory limits until a restart, and keeps the flag lanes-weights off until its criteria hold.",
+    },
   "0496":
     {
       "home": "factory",
@@ -1831,5 +1836,10 @@
     {
       "home": "lanes",
       "why": "The linked issues read keeps only the linked issues of the repository it reads and marks a pull request unreadable when its list is cut or a linked issue lies in another repository or has no repository name.",
+    },
+  "0500":
+    {
+      "home": "lanes",
+      "why": "The MCP write tools set_weight and order_queue run through the flag lanes-mcp, which carries the criteria of lanes-weights because the tools change weights and queues, and they refuse a negative weight, version or leaf.",
     },
 }

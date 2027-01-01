@@ -1,6 +1,7 @@
 package dev.kore.lanes.weights
 
 import dev.kore.lanes.audit.AuditLog
+import dev.kore.lanes.github.GitHubPort
 import java.util.concurrent.CopyOnWriteArrayList
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -28,6 +29,23 @@ class WeightIdempotencyKeyOwnershipTest {
     }
 
     @Test
+    fun `gives no repeated answer for an entry with no caller to any caller`() {
+        listOf("caller-a", "caller-b").forEach { caller ->
+            val entries = CopyOnWriteArrayList<WeightEntry>()
+            entries.add(WeightEntry("alpha", 3, "owner sets alpha", key = "shared-key", version = 0, changed = false))
+            val board = boardOver(entries)
+
+            val outcome = board.setWeight("shared-key", "alpha", 3, "owner sets alpha", 0, caller)
+
+            assertThat(outcome).isEqualTo(SetWeightOutcome.Written)
+            assertThat(entries).containsExactly(
+                WeightEntry("alpha", 3, "owner sets alpha", key = "shared-key", version = 0, changed = false),
+                WeightEntry("alpha", 3, "owner sets alpha", key = "shared-key", version = 0, caller = caller),
+            )
+        }
+    }
+
+    @Test
     fun `refuses a key that the same caller sends with another weight, as key reused`() {
         val entries = CopyOnWriteArrayList<WeightEntry>()
         val board = boardOver(entries)
@@ -49,6 +67,6 @@ class WeightIdempotencyKeyOwnershipTest {
             entries.add(it.getArgument<WeightEntry>(0))
             null
         }.`when`(store).append(any(WeightEntry::class.java) ?: WeightEntry("", 0, ""))
-        return WeightBoard(store, mock(OpenClaimCounter::class.java), mock(AuditLog::class.java))
+        return WeightBoard(store, mock(OpenClaimCounter::class.java), mock(AuditLog::class.java), mock(GitHubPort::class.java))
     }
 }

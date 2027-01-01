@@ -8,3 +8,7 @@ export const COCKPIT_PLATFORM_CARDS_FLAG = 'undercurrent.cockpit-platform-cards'
 export const FLAGS_KEY = ['flags'] as const;
 export const SESSION_END_FLAG = 'undercurrent.session-end';
 export const FLAGS_RETRY_FLAG = 'undercurrent.flags-retry';
+
+export function platformCardsOn(onFlags: readonly string[]): boolean {
+  return onFlags.includes(COCKPIT_PLATFORM_CARDS_FLAG);
+}

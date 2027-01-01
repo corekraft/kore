@@ -8,11 +8,16 @@ import dev.kore.lanes.github.GitHubPort
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.jdbc.core.JdbcTemplate
+
+fun weightStoreOf(jdbc: JdbcTemplate?): WeightStore = if (jdbc == null || jdbc.dataSource == null) InMemoryWeightStore() else PostgresWeightStore(jdbc)
+
+fun writeTransactionOf(jdbc: JdbcTemplate?): WriteTransaction = if (jdbc == null || jdbc.dataSource == null) WithoutTransaction else DatabaseTransaction(jdbc)
 
 @Configuration(proxyBeanMethods = false)
 class WeightsConfiguration {
     @Bean
-    fun weightStore(): WeightStore = InMemoryWeightStore()
+    fun weightStore(jdbc: ObjectProvider<JdbcTemplate>): WeightStore = weightStoreOf(jdbc.getIfAvailable())
 
     @Bean
     fun openClaimCounter(
@@ -22,8 +27,13 @@ class WeightsConfiguration {
     ): OpenClaimCounter = ClaimStoreOpenClaimCounter(storeProvider, port, flags)
 
     @Bean
-    fun weightBoard(store: WeightStore, claims: OpenClaimCounter, audit: AuditLog): WeightBoard =
-        WeightBoard(store, claims, audit)
+    fun weightBoard(
+        store: WeightStore,
+        claims: OpenClaimCounter,
+        audit: AuditLog,
+        port: GitHubPort,
+        jdbc: ObjectProvider<JdbcTemplate>,
+    ): WeightBoard = WeightBoard(store, claims, audit, port, writeTransactionOf(jdbc.getIfAvailable()))
 
     @Bean
     fun slotStore(): SlotStore = InMemorySlotStore()
