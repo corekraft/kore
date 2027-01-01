@@ -115,15 +115,32 @@ class TranscriptVolumeTest {
     }
 
     @Test
-    fun `with the transcript volume flag on, an unmarked start uses the transcript store as its archive`() {
+    fun `with the transcript volume flag on and an archive adapter, an unmarked start checks the room and starts`() {
         val volume = volume(FlagSource { flag, _ -> flag == TRANSCRIPT_VOLUME }, usable = TRANSCRIPT_LIMIT_BYTES.toLong())
 
-        val view = service(volume, NoArchiveAdapter).start(unmarked)
+        val view = service(volume, FakeArchivePort()).start(unmarked)
 
         assertEquals("7", view.id)
         assertEquals(1, stores)
         assertNotNull(cluster.find("7"))
         assertEquals(emptyList<String>(), alerts)
+    }
+
+    @Test
+    fun `with the transcript volume flag on and no archive adapter, an unmarked start is refused`() {
+        val flags = FlagSource { flag, _ -> flag == TRANSCRIPT_VOLUME }
+        val volume = volume(flags, usable = TRANSCRIPT_LIMIT_BYTES.toLong())
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) {
+            service(volume, NoArchiveAdapter).start(unmarked)
+        }
+
+        assertEquals(
+            "blocked: no archive adapter is set, so an agent sandbox with no mark could not end; ask the owner of " +
+                "agent-runtime to set an archive adapter.",
+            refused.message,
+        )
+        assertNull(cluster.find("7"))
     }
 
     @Test

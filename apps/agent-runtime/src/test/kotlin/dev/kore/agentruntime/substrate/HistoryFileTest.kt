@@ -70,6 +70,24 @@ class HistoryFileTest {
     }
 
     @Test
+    fun `a pending end with no transcript mark is saved with no mark, as main saves it`() {
+        val ended = EndedSandbox("8", "factory", null, "a6", Instant.parse("2026-12-23T10:00:00Z"), false)
+        HistoryFile(file).save(History(pending = mapOf("8" to PendingEnd(ended, null, null))))
+
+        val pending = jacksonObjectMapper().readTree(Files.readString(file)).path("pending").path("8")
+        assertTrue(pending.has("ended"), pending.toString())
+        assertFalse(pending.has("marked"), pending.toString())
+    }
+
+    @Test
+    fun `a pending end keeps its transcript mark through a restart`() {
+        val ended = EndedSandbox("9", "factory", null, "a6", Instant.parse("2026-12-23T10:00:00Z"), false)
+        HistoryFile(file).save(History(pending = mapOf("9" to PendingEnd(ended, null, null, marked = false))))
+
+        assertEquals(false, HistoryFile(file).load().pending["9"]?.marked)
+    }
+
+    @Test
     fun `a history file that does not parse is kept aside, is named in the log and counts as damaged`(
         output: CapturedOutput,
     ) {

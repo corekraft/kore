@@ -145,7 +145,7 @@ class SandboxService(
         val asked = request.requestKey?.let { "${request.suborg}/$it" }
         if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
         if (request.requestKey != null && history.hasEnded(request.suborg, request.requestKey)) throw StartEnded()
-        if (!request.signIn && archiveFor(request.suborg, false) == null) throw SandboxActionUnavailable(NO_UNMARKED)
+        if (!request.signIn && noArchive) throw SandboxActionUnavailable(NO_UNMARKED)
         if (request.signIn) {
             if (!cluster.keepsRecords) {
                 throw SandboxActionUnavailable(if (noArchive) NO_MARK else "$NO_MARK, or start with signIn false")
@@ -669,6 +669,7 @@ class SandboxService(
         if (live?.state == SandboxState.ARCHIVING) return false
         live?.let { signOutAgain(merged(it)) }
         cluster.delete(id)
+        history.pendingEnd(id)?.let { recordTranscriptEnd(it) }
         history.finishEnd(id)
         kept[id]?.let { record -> keep(record) { it.copy(state = SandboxState.GONE) } }
         return true
@@ -797,7 +798,15 @@ class SandboxService(
         val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, endedAt, signed, reason)
         val lastEnd = LastEnd.NO_ADAPTER_UNREAD.takeIf { noArchive && reason == EndReason.LOST }
         history.ending(
-            PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed, causeOf(reason)),
+            PendingEnd(
+                ended,
+                spec.requestKey,
+                lastEnd,
+                id in signInUnchecked,
+                id in signOutFailed,
+                causeOf(reason),
+                transcriptMark(spec),
+            ),
         )
         reports?.sandboxChanged(record.copy(state = SandboxState.GONE))
         cluster.delete(id)
@@ -813,6 +822,16 @@ class SandboxService(
         EndReason.CRASHED -> EndCause.CRASHED
         EndReason.SUSPENDED -> EndCause.SUSPENDED
         EndReason.LOST -> EndCause.LOST
+    }
+
+    private fun transcriptMark(spec: SandboxSpec): Boolean? =
+        spec.signIn.takeIf { flags.isOn(TRANSCRIPT_VOLUME, spec.suborg) }
+
+    private fun recordTranscriptEnd(end: PendingEnd) {
+        val marked = end.marked ?: return
+        if (flags.isOn(TRANSCRIPT_VOLUME, end.ended.suborg)) {
+            history.transcriptEnded(end.ended.id, end.ended.suborg, end.ended.endedAt, marked)
+        }
     }
 
     private fun finishedLater(id: String, failed: RuntimeException) {
@@ -1013,7 +1032,15 @@ class SandboxService(
             val expired = archiving.endedBy == SandboxEnd.EXPIRY
             val cause = if (expired) ends.cause(record, endedAt) else EndCause.STOPPED
             history.ending(
-                PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed, cause),
+                PendingEnd(
+                    ended,
+                    spec.requestKey,
+                    lastEnd,
+                    id in signInUnchecked,
+                    id in signOutFailed,
+                    cause,
+                    transcriptMark(spec),
+                ),
             )
         }
         cluster.delete(id)

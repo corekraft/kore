@@ -49,6 +49,8 @@ data class PendingEnd(
     val unchecked: Boolean = false,
     val signOutFailed: Boolean = false,
     val cause: EndCause = EndCause.STOPPED,
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    val marked: Boolean? = null,
 )
 
 data class OpenRevoke(

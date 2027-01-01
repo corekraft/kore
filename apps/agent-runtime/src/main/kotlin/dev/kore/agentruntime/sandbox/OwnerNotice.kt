@@ -187,6 +187,9 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     fun pendingEnds(): Set<String> = history.pending.keys.toSet()
 
     @Synchronized
+    fun pendingEnd(id: String): PendingEnd? = history.pending[id]
+
+    @Synchronized
     fun endedAtOnce(id: String): Boolean = history.pending[id]?.ended?.endedBecause != null
 
     @Synchronized

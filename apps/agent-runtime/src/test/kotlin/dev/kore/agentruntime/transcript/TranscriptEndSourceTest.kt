@@ -231,6 +231,24 @@ class TranscriptEndSourceTest {
     }
 
     @Test
+    fun `a lost end whose delete fails once records its transcript end when finishEnds finishes it`() {
+        val history = ServiceHistory()
+        val cluster = FakeSandboxCluster()
+        val service = endingService(history, cluster, FakeArchivePort())
+        val view = service.start(unmarked)
+        cluster.loseSandbox(view.id)
+        cluster.failDeleteOnce(view.id)
+
+        service.endLost("factory")
+        assertNull(history.transcriptEnd(view.id))
+
+        service.finishEnds()
+
+        assertEquals(TranscriptEnd("factory", endedAt, false), history.transcriptEnd(view.id))
+        assertNull(cluster.find(view.id))
+    }
+
+    @Test
     fun `an archive that is not confirmed writes no transcript end and keeps the agent sandbox`() {
         val history = ServiceHistory()
         val cluster = FakeSandboxCluster()
