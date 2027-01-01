@@ -8,6 +8,7 @@ import dev.kore.agentruntime.Application
 import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.GRANTS
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
@@ -212,6 +213,14 @@ class FlagFileTest {
         manifest(api = false, callers = true).requireCallerCheck()
         manifest(api = false, callers = false).requireCallerCheck()
         assertThrows(IllegalStateException::class.java) { manifest(api = true, callers = false).requireCallerCheck() }
+    }
+
+    @Test
+    fun `the grants flag is named in the bundled flags and is off by default`() {
+        val flags = FlagManifest.bundled()
+
+        assertTrue(GRANTS in flags.names, flags.names.toString())
+        assertFalse(flags.isOn(GRANTS, "session-1"))
     }
 
     @Test

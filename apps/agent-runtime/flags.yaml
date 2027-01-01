@@ -2,6 +2,21 @@
   "service": "agent-runtime",
   "flags": [
     {
+      "name": "agent-runtime.grants",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod starts one marked agent sandbox with the grant made-up-payments; a command in it calls the test receiver and prints only its answer, which says match, other or absent; the answer is match, and no output, log or run record holds the value of the grant",
+          "first the image that declares this flag runs on kore-nonprod, then the flag file names it"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.sandbox-api",
       "default": false,
       "owner": "agent-runtime-lead",
