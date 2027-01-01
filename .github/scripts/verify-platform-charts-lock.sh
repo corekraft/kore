@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+readonly MAX_PARALLEL_CHARTS=8
+
 : "${IDENTITY:?IDENTITY must name the signer identity}"
 : "${ISSUER:?ISSUER must name the OIDC issuer}"
 [ -f platform-charts.lock.json ] || {
@@ -46,6 +48,7 @@ verify_one() {
 
 names=()
 pids=()
+codes=()
 while IFS= read -r ref; do
   [ -n "$ref" ] || continue
   chart="${ref%@*}"
@@ -53,9 +56,14 @@ while IFS= read -r ref; do
   names+=("$name")
   verify_one "$ref" "$work/tuf/$name" > "$work/logs/$name.log" 2>&1 &
   pids+=("$!")
+  if [ "${#pids[@]}" -ge "$MAX_PARALLEL_CHARTS" ]; then
+    code=0
+    wait "${pids[0]}" || code=$?
+    codes+=("$code")
+    pids=("${pids[@]:1}")
+  fi
 done < "$work/refs"
 
-codes=()
 for pid in "${pids[@]}"; do
   code=0
   wait "$pid" || code=$?
@@ -65,8 +73,9 @@ done
 failed=0
 for index in "${!names[@]}"; do
   name="${names[$index]}"
+  printf '=== %s ===\n' "$name" >&2
+  cat "$work/logs/$name.log" >&2
   if [ "${codes[$index]}" -ne 0 ]; then
-    cat "$work/logs/$name.log" >&2
     echo "::error::chart $name failed" >&2
     failed=1
   fi

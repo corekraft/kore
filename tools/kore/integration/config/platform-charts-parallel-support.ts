@@ -75,7 +75,15 @@ case "$cmd" in
       exit 1
     fi
     if [ -n "\${FAKE_WAIT:-}" ]; then
+      if [ -n "\${FAKE_TRACK:-}" ]; then
+        mkdir -p "$FAKE_ACTIVE"
+        : > "$FAKE_ACTIVE/$name"
+      fi
       sleep "$FAKE_WAIT"
+      if [ -n "\${FAKE_TRACK:-}" ]; then
+        find "$FAKE_ACTIVE" -type f | wc -l >> "$FAKE_ACTIVE_COUNTS"
+        rm -f "$FAKE_ACTIVE/$name"
+      fi
     fi
     digest="$(jq -r --arg n "$name" '.[$n]' "$FAKE_DIGESTS")"
     printf '%s\\n' "$digest" > "$FAKE_STATE/digest-$name"
@@ -114,8 +122,17 @@ case "$cmd" in
         esac
       fi
       if [ -n "\${FAKE_VERIFY_WAIT:-}" ]; then
+        if [ -n "\${FAKE_TRACK:-}" ]; then
+          mkdir -p "$FAKE_ACTIVE"
+          : > "$FAKE_ACTIVE/$name"
+        fi
         sleep "$FAKE_VERIFY_WAIT"
+        if [ -n "\${FAKE_TRACK:-}" ]; then
+          find "$FAKE_ACTIVE" -type f | wc -l >> "$FAKE_ACTIVE_COUNTS"
+          rm -f "$FAKE_ACTIVE/$name"
+        fi
       fi
+      echo "$name: verified" >&2
       echo "$ref" >> "$FAKE_VERIFIES"
       exit 0
     fi
@@ -193,6 +210,8 @@ async function workspace(rows: Row[]) {
     FAKE_SIGNS: join(dir, "signs"),
     FAKE_VERIFIES: join(dir, "verifies"),
     FAKE_TUF: join(dir, "tuf_log"),
+    FAKE_ACTIVE: join(dir, "active"),
+    FAKE_ACTIVE_COUNTS: join(dir, "active-counts"),
   };
   return { ...paths, env };
 }

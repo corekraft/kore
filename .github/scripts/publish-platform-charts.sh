@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+readonly MAX_PARALLEL_CHARTS=8
+
 [ "$#" -eq 1 ] || { echo "usage: $0 <tag|main>" >&2; exit 2; }
 mode="$1"
 case "$mode" in
@@ -83,6 +85,7 @@ publish_one() {
 
 names=()
 pids=()
+codes=()
 while IFS= read -r row; do
   [ -n "$row" ] || continue
   name="$(jq -r .name <<< "$row")"
@@ -91,10 +94,15 @@ while IFS= read -r row; do
   names+=("$name")
   publish_one "$name" "$version" "$file" > "$work/logs/$name.log" 2>&1 &
   pids+=("$!")
+  if [ "${#pids[@]}" -ge "$MAX_PARALLEL_CHARTS" ]; then
+    code=0
+    wait "${pids[0]}" || code=$?
+    codes+=("$code")
+    pids=("${pids[@]:1}")
+  fi
 done < packaged.ndjson
 [ "${#names[@]}" -gt 0 ] || { echo "packaged.ndjson has no charts" >&2; exit 1; }
 
-codes=()
 for pid in "${pids[@]}"; do
   code=0
   wait "$pid" || code=$?
@@ -104,8 +112,9 @@ done
 failed=0
 for index in "${!names[@]}"; do
   name="${names[$index]}"
+  printf '=== %s ===\n' "$name" >&2
+  cat "$work/logs/$name.log" >&2
   if [ "${codes[$index]}" -ne 0 ]; then
-    cat "$work/logs/$name.log" >&2
     echo "::error::chart $name failed" >&2
     failed=1
   fi

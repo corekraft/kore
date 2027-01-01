@@ -124,3 +124,54 @@ test("main mode signs only a digest the main identity does not already verify", 
   assert.equal(fails.result.status, 0, failureOf(fails.result));
   assert.equal(lines(fails.env.FAKE_SIGNS).length, rows.length);
 });
+
+test("the publish script prints every chart log under its name in packaged order", async () => {
+  const rows = rowsFor(NAMES);
+  const run = await runPublish(rows, "tag");
+  assert.equal(run.result.status, 0, failureOf(run.result));
+  const output = String(run.result.stderr ?? "");
+  const headers = rows.map((row) => output.indexOf(`=== ${row.name} ===`));
+  for (const [index, row] of rows.entries()) {
+    const header = headers[index] ?? -1;
+    assert.ok(header >= 0, `header for ${row.name}`);
+    if (index > 0) {
+      assert.ok(
+        header > (headers[index - 1] ?? -1),
+        `${row.name} header is in packaged order`,
+      );
+    }
+    const digest = output.indexOf(`Digest: ${digestOf(row)}`, header);
+    assert.ok(digest > header, `digest of ${row.name} is below its name`);
+    const next = headers[index + 1] ?? output.length;
+    assert.ok(digest < next, `digest of ${row.name} is inside its block`);
+  }
+});
+
+test("tag mode fails when cosign verify refuses the signature, names the chart and writes no entries", async () => {
+  const rows = rowsFor(NAMES.slice(0, 3));
+  const failed = rows[1]?.name ?? "";
+  const run = await runPublish(rows, "tag", { FAKE_FAIL_VERIFY: failed });
+  assert.notEqual(run.result.status, 0);
+  assert.match(failureOf(run.result), /signature verification failed/);
+  assert.match(
+    failureOf(run.result),
+    new RegExp(`::error::chart ${failed} failed`),
+  );
+  assert.equal(existsSync(run.entries), false);
+});
+
+test("tag mode fails when the registry digest differs, names the chart and writes no entries", async () => {
+  const rows = rowsFor(NAMES.slice(0, 3));
+  const failed = rows[1]?.name ?? "";
+  const run = await runPublish(rows, "tag", { FAKE_WRONG_DIGEST: failed });
+  assert.notEqual(run.result.status, 0);
+  assert.match(
+    failureOf(run.result),
+    /already published with a different digest/,
+  );
+  assert.match(
+    failureOf(run.result),
+    new RegExp(`::error::chart ${failed} failed`),
+  );
+  assert.equal(existsSync(run.entries), false);
+});
