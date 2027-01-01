@@ -1812,4 +1812,9 @@
       "home": "platform-releases",
       "why": "The release gate waits for the push runs of integration-kore, integration-harness and check on its own commit, and does not run the integration tests a second time.",
     },
+  "0495":
+    {
+      "home": "lanes",
+      "why": "Keeps the weights, the events and the audit trail of Lanes in the database when the database exists, lifting the memory limits until a restart, and keeps the flag lanes-weights off until its criteria hold.",
+    },
 }
