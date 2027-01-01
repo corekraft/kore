@@ -1797,6 +1797,11 @@
       "home": "identity",
       "why": "Sets that Grants serves only HTTPS and that the platform component kore-grants-certificate owns its Certificate, which the identity domain owns.",
     },
+  "0489":
+    {
+      "home": "factory",
+      "why": "Starts the new process-kill target refusals in audit rule process-kill-target and records their audit window, which the factory owns.",
+    },
   "0490":
     {
       "home": "identity",

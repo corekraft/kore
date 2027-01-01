@@ -11,6 +11,8 @@ Source: [`infra/plans/12-self-improving-loop.md` § Step 4](../../../../infra/pl
 
 Refines: [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) and [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)
 
+Refined by: [The process-kill target rule starts in audit](0489-the-process-kill-target-rule-starts-in-audit.md). The new refusals of the process-kill guard start in audit rule process-kill-target, while the refusals of this record stay in enforce.
+
 ## Context
 
 On 2026-12-07 one `pkill` stopped the sessions of the [Capability Tiers Plan](../../../../infra/plans/19-capability-tiers.md). On 2026-12-23 one loop that gave the result of a process search to `kill` stopped 63 processes, and 40 of them were writers. The ticket [Guard refuses pkill and killall, which stopped two lanes on kore-agents](https://github.com/corekraft/kore/issues/3795) records both faults.
