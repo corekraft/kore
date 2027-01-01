@@ -1,6 +1,7 @@
 package dev.kore.lanes.sandboxask
 
 import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.work.AgentRuntimeBaseUrl
 import java.net.http.HttpClient
 import java.time.Duration
 
@@ -35,6 +36,6 @@ class SandboxAskPortSelector(
 
     companion object {
         const val CLAIMS_FLAG = "lanes-claims"
-        const val BASE_URL_PROPERTY = "lanes.agent-runtime.base-url"
+        const val BASE_URL_PROPERTY = AgentRuntimeBaseUrl.PROPERTY
     }
 }

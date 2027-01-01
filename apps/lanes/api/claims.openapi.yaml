@@ -126,7 +126,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LeafNotEligibleError'
         '502':
-          description: agent-runtime refused the sandbox ask. The code is sandbox-waiting, sandbox-token-refused, sandbox-starts-off, sandbox-action-failed, sandbox-ask-refused, sandbox-ask-failed, sandbox-ask-unavailable, sandbox-ask-bad-answer or agent-runtime-base-url-absent.
+          description: agent-runtime refused the sandbox ask. The code is sandbox-waiting, sandbox-token-refused, sandbox-starts-off, sandbox-action-failed, sandbox-ask-refused, sandbox-ask-failed, sandbox-ask-unavailable, sandbox-ask-bad-answer, agent-runtime-base-url-absent, work-base-url-invalid or work-base-url-not-https.
           content:
             application/json:
               schema:
@@ -484,6 +484,8 @@ components:
             - sandbox-ask-unavailable
             - sandbox-ask-bad-answer
             - agent-runtime-base-url-absent
+            - work-base-url-invalid
+            - work-base-url-not-https
         message:
           type: string
           description: What went wrong.

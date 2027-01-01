@@ -64,6 +64,22 @@ class AgentRuntimeBaseUrlTest {
     }
 
     @Test
+    fun `every refusal names the base URL property and says to restart the service`() {
+        val refusals = listOf(
+            "agent-runtime.kore.svc",
+            "https://user@agent-runtime.example.com",
+            "http://agent-runtime.example.com",
+            "ftp://agent-runtime.kore.svc",
+        ).map { url -> AgentRuntimeBaseUrl.refusalOf(url) }
+
+        refusals.forEach { refusal ->
+            assertThat(refusal?.next).isNotNull()
+                .contains("lanes.agent-runtime.base-url")
+                .contains("restart the service")
+        }
+    }
+
+    @Test
     fun `names the refused part of a base URL without echoing its value`() {
         val userPart = AgentRuntimeBaseUrl.refusalOf("https://user:secret@agent-runtime.example.com")
         val query = AgentRuntimeBaseUrl.refusalOf("https://agent-runtime.example.com?token=abc")
