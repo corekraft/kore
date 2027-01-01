@@ -178,7 +178,7 @@ test("the OpenBao snapshot restore passes the refusal of the restore object prec
   const runner = { run } as unknown as Runner;
   vi.mocked(kubectlRestoreObjectReader).mockReturnValue(reader);
   const refusal =
-    "the namespace kore-backup is absent, so the OpenBao restore did not run; turn on the flag database-backups in this environment, then run the restore again";
+    "the namespace kore-backup is absent, so the OpenBao restore did not run; no person or agent may turn on the flag database-backups in this environment: the flag goes on only through harness flag activate, after its recorded proof, and the restore stays refused until then";
   vi.mocked(refuseIfRestoreObjectsAbsent).mockRejectedValue(new Error(refusal));
   const context = fakeContext({
     command: "data",

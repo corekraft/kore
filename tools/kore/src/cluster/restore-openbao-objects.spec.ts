@@ -24,7 +24,7 @@ function madeUpReader(present: {
   };
 }
 
-test("refuseIfRestoreObjectsAbsent refuses an absent namespace, names it and says to turn on database-backups", async () => {
+test("refuseIfRestoreObjectsAbsent refuses an absent namespace and names the flag activation rule", async () => {
   const { reader, hasServiceAccount } = madeUpReader({
     namespace: false,
     serviceAccount: true,
@@ -33,18 +33,18 @@ test("refuseIfRestoreObjectsAbsent refuses an absent namespace, names it and say
     OpenBaoRefusedError,
   );
   await expect(refuseIfRestoreObjectsAbsent(reader)).rejects.toThrow(
-    "the namespace kore-backup is absent, so the OpenBao restore did not run; turn on the flag database-backups in this environment, then run the restore again",
+    "the namespace kore-backup is absent, so the OpenBao restore did not run; no person or agent may turn on the flag database-backups in this environment: the flag goes on only through harness flag activate, after its recorded proof, and the restore stays refused until then",
   );
   expect(hasServiceAccount).not.toHaveBeenCalled();
 });
 
-test("refuseIfRestoreObjectsAbsent refuses an absent ServiceAccount, names it and says to turn on database-backups", async () => {
+test("refuseIfRestoreObjectsAbsent refuses an absent ServiceAccount and names the flag activation rule", async () => {
   const { reader, hasNamespace, hasServiceAccount } = madeUpReader({
     namespace: true,
     serviceAccount: false,
   });
   await expect(refuseIfRestoreObjectsAbsent(reader)).rejects.toThrow(
-    "the ServiceAccount kore-backup-openbao-restore in namespace kore-backup is absent, so the OpenBao restore did not run; turn on the flag database-backups in this environment, then run the restore again",
+    "the ServiceAccount kore-backup-openbao-restore in namespace kore-backup is absent, so the OpenBao restore did not run; no person or agent may turn on the flag database-backups in this environment: the flag goes on only through harness flag activate, after its recorded proof, and the restore stays refused until then",
   );
   expect(hasNamespace).toHaveBeenCalledWith("kore-backup");
   expect(hasServiceAccount).toHaveBeenCalledWith(
