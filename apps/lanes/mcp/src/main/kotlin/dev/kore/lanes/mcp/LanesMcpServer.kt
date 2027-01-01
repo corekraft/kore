@@ -54,6 +54,12 @@ class McpSession(val token: String?)
 interface LanesMcpTool {
     val name: String
 
+    val description: String
+
+    val method: String
+
+    val path: String
+
     fun routeFor(arguments: Map<String, String>): ApiRoute
 }
 
