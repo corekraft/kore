@@ -72,6 +72,7 @@ const entryPoints = [
   "featureEnabled",
   "featureHelmArgs",
   "findRoot",
+  "fixedSystemNamespaces",
   "flagEntry",
   "flagManifestErrors",
   "foreignCertificateName",

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { loadRepository } from "../../src/config/index.js";
+import { featureEnabled, loadRepository } from "../../src/config/index.js";
 import {
   activationLabel,
   assertAdmissionGateOpen,
@@ -45,8 +45,22 @@ test("the gate is born closed for the current generation and exempts every platf
   });
   const parameters = gate.spec.parameters;
   for (const component of repository.catalog.components) {
+    const active =
+      component.applicationNamespace === true &&
+      (component.featureFlag === undefined ||
+        featureEnabled(repository.environment, component.featureFlag));
+    if (active) {
+      expect(parameters.platformNamespaces).not.toContain(component.namespace);
+      continue;
+    }
     expect(parameters.platformNamespaces).toContain(component.namespace);
   }
+  expect(
+    repository.catalog.components
+      .filter(({ applicationNamespace }) => applicationNamespace === true)
+      .map(({ namespace }) => namespace),
+  ).toEqual(["grants"]);
+  expect(parameters.platformNamespaces).toContain("grants");
   expect(parameters.platformNamespaces).not.toContain("reference");
   expect(parameters.platformNamespaces).not.toContain("default");
   expect(parameters.bootstrapGroups).toContain("kore:bootstrap");

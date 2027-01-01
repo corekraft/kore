@@ -16,6 +16,7 @@ test("the app barrel exposes exactly the lifecycle entry points, the verificatio
     "appStatus",
     "appUp",
     "appUpRelease",
+    "bindCrossplaneSecrets",
     "releaseArgs",
     "verifyLockedImageArgs",
   ]);

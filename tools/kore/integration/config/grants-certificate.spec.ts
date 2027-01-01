@@ -208,6 +208,7 @@ test("the catalog declares kore-grants-certificate in namespace grants after kor
     name: "kore-grants-certificate",
     phase: "configuration",
     namespace: NAMESPACE,
+    applicationNamespace: true,
     kind: "local-chart",
     chart: CHART,
     version: "local",

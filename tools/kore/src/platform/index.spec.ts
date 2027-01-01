@@ -62,6 +62,7 @@ const runtimeNames = [
   "platformClaimsStatus",
   "platformDestroy",
   "platformGeneration",
+  "platformNamespaces",
   "platformPreflight",
   "platformRender",
   "platformRequests",

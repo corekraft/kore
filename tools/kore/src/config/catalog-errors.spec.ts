@@ -7,6 +7,7 @@ import {
 } from "./crd-ownership.js";
 import { componentPatchErrors } from "./patch-validation.js";
 import { takeOwnershipWithoutReason } from "./helm-options.js";
+import { applicationNamespaceErrors } from "./application-namespace-errors.js";
 import type { Component } from "./types.js";
 import { fakeComponent, fakeEnvironment } from "./config-support.js";
 
@@ -17,6 +18,9 @@ vi.mock("./crd-ownership.js", () => ({
 }));
 vi.mock("./patch-validation.js", () => ({ componentPatchErrors: vi.fn() }));
 vi.mock("./helm-options.js", () => ({ takeOwnershipWithoutReason: vi.fn() }));
+vi.mock("./application-namespace-errors.js", () => ({
+  applicationNamespaceErrors: vi.fn(),
+}));
 
 const environment = fakeEnvironment({
   provider: "k3d",
@@ -33,6 +37,7 @@ beforeEach(() => {
   vi.mocked(crdNameFormatErrors).mockReturnValue([]);
   vi.mocked(componentPatchErrors).mockReturnValue([]);
   vi.mocked(takeOwnershipWithoutReason).mockReturnValue(false);
+  vi.mocked(applicationNamespaceErrors).mockReturnValue([]);
 });
 
 test("a release that takes over objects without a reason is named, and the others are not", () => {
@@ -107,5 +112,20 @@ test("each component's name errors and patch errors follow the catalog-wide erro
     "catalog-wide",
     "kore-registry: bad name",
     "kore-ui: patch error",
+  ]);
+});
+
+test("the applicationNamespace errors are reported after the CRD and patch errors, and each one is named as the catalog's error", () => {
+  const components = [component("kore-grants-certificate")];
+  vi.mocked(crdGroupErrors).mockReturnValue(["catalog-wide"]);
+  vi.mocked(applicationNamespaceErrors).mockReturnValue([
+    "kore-grants-certificate: applicationNamespace must be a boolean. Set it to true or false in infra/catalog/components.yaml.",
+  ]);
+  expect(catalogErrors(environment, components)).toEqual([
+    "catalog-wide",
+    "kore-grants-certificate: applicationNamespace must be a boolean. Set it to true or false in infra/catalog/components.yaml.",
+  ]);
+  expect(vi.mocked(applicationNamespaceErrors).mock.calls).toEqual([
+    [components],
   ]);
 });
