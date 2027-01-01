@@ -18,6 +18,10 @@ import { flagManifestErrors } from "./flag-manifest.js";
 import { overlayErrors, overlayWarnings } from "./overlay-errors.js";
 import { hostPortTableErrors } from "./overlay-port-table.js";
 
+vi.mock("node:fs/promises", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:fs/promises")>()),
+  readdir: vi.fn(),
+}));
 vi.mock("node:path");
 vi.mock("./alert-email.js");
 vi.mock("./backup-endpoint.js", () => ({ backupEndpointErrors: vi.fn() }));

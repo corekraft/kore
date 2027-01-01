@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
+  absolute,
   internalGateway,
   isLocalProvider,
   platformPlan,
@@ -12,11 +13,21 @@ import {
   releaseArgs,
 } from "./release.js";
 
-vi.mock("../config/index.js");
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
+  absolute: vi.fn(),
+  internalGateway: vi.fn(),
+  isLocalProvider: vi.fn(),
+  platformPlan: vi.fn(),
+  registryPlan: vi.fn(),
+}));
 
 const repository = fakeRepository();
 
 beforeEach(() => {
+  vi.mocked(absolute).mockImplementation((repo, path) =>
+    path.startsWith("/") ? path : `${repo.root}/${path}`,
+  );
   vi.mocked(isLocalProvider).mockReturnValue(true);
   vi.mocked(platformPlan).mockReturnValue({
     domain: "kore.internal",
@@ -69,6 +80,53 @@ test("a release passes the gateway, registry, secret store and telemetry setting
 test("a release sets no image and no secret version when neither is given", () => {
   const args = releaseArgs(repository, "reference", "reference", "/charts/w");
   expect(args.join(" ")).not.toMatch(/image\.|secretVersion=/);
+});
+
+test("a workload's values files come before every --set-string argument, so no values file can change the image digest or the platform fields", () => {
+  const values = [
+    "infra/environments/local/values/grants.yaml",
+    "infra/environments/local/values/grants-nodes.yaml",
+  ];
+  const args = releaseArgs(repository, "grants", "grants", "/charts/w", {
+    image: fakeImage(),
+    values,
+  });
+  expect(args).toEqual([
+    "upgrade",
+    "--install",
+    "grants",
+    "/charts/w",
+    "--values",
+    `/repo/${values[0]}`,
+    "--values",
+    `/repo/${values[1]}`,
+    "--namespace",
+    "grants",
+    "--kube-context",
+    "k3d-kore-local",
+    "--wait",
+    "--timeout",
+    "10m",
+    "--rollback-on-failure",
+    "--set-string",
+    "platform.gateway.name=kore-gateway",
+    "--set-string",
+    "platform.gateway.namespace=kore-system",
+    "--set-string",
+    "platform.gateway.hostname=kore.internal",
+    "--set-string",
+    "platform.registry.address=registry.kore.local:30500",
+    "--set-string",
+    "platform.secretStore=kore-store",
+    "--set-string",
+    "platform.otlpEndpoint=http://otel.kore-system:4318",
+    "--set-string",
+    "image.repository=registry.kore.local:30500/reference",
+    "--set-string",
+    `image.digest=${digest}`,
+    "--set-string",
+    "image.pullPolicy=Never",
+  ]);
 });
 
 test("a release carries the secret version only when the source has one", () => {
@@ -127,4 +185,24 @@ test("the local pull policy is never Always or IfNotPresent", () => {
     "--set-string",
     "image.pullPolicy=Never",
   ]);
+});
+
+test("a values path that is absolute is refused, naming the path, the cause and the fix", () => {
+  expect(() =>
+    releaseArgs(repository, "grants", "grants", "/charts/w", {
+      values: ["/etc/passwd"],
+    }),
+  ).toThrow(
+    "application values path is absolute: /etc/passwd; use a path relative to the repository root, or remove the entry",
+  );
+});
+
+test("a values path that leaves the repository root is refused, naming the path, the cause and the fix", () => {
+  expect(() =>
+    releaseArgs(repository, "grants", "grants", "/charts/w", {
+      values: ["../outside.yaml"],
+    }),
+  ).toThrow(
+    "application values path leaves the repository root: ../outside.yaml; use a path inside the repository, or remove the entry",
+  );
 });

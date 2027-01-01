@@ -1,4 +1,5 @@
 import {
+  checkedValuesPath,
   isLocalProvider,
   platformPlan,
   registryPlan,
@@ -7,19 +8,35 @@ import {
 } from "../config/index.js";
 import type { LockedImage } from "../images/index.js";
 
+function valuesFilePath(repository: Repository, path: string): string {
+  const checked = checkedValuesPath(repository.root, path);
+  if (typeof checked !== "string") {
+    throw new Error(`application values ${checked.reason}`);
+  }
+  return checked;
+}
+
 export function releaseArgs(
   repository: Repository,
   name: string,
   release: string,
   chartPath: string,
-  extras: { image?: LockedImage; secretVersion?: string } = {},
+  extras: {
+    image?: LockedImage;
+    secretVersion?: string;
+    values?: string[];
+  } = {},
 ): string[] {
-  const { image, secretVersion } = extras;
+  const { image, secretVersion, values } = extras;
   const args = [
     "upgrade",
     "--install",
     release,
     chartPath,
+    ...(values ?? []).flatMap((path) => [
+      "--values",
+      valuesFilePath(repository, path),
+    ]),
     "--namespace",
     name,
     "--kube-context",

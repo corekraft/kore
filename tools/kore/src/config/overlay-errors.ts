@@ -6,6 +6,7 @@ import {
   readAdmissionDenyValues,
 } from "./admission-deny-errors.js";
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
+import { applicationValuesErrors } from "./application-values.js";
 import { backupEndpointErrors } from "./backup-endpoint.js";
 import { backupTargetErrors } from "./backup-target.js";
 import { canaryProberImageErrors } from "./canary-prober-image.js";
@@ -220,6 +221,7 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
     ...canaryProberDnsErrors(environment),
     ...unknownOverlayErrors(environment, names),
     ...unknownLeftOutErrors(environment, names),
+    ...(await applicationValuesErrors(repository)),
     ...(await componentSourceErrors(repository, manifests)),
     ...(await hostPortTableErrors(repository)),
     ...(

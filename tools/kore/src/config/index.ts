@@ -46,7 +46,7 @@ export {
   loadRepository,
   orderedComponents,
 } from "./config.js";
-export { componentValues } from "./component-values.js";
+export { applicationValues, componentValues } from "./component-values.js";
 export {
   checkCrdOwnership,
   providerCrdGroupErrors,
@@ -232,7 +232,7 @@ export {
   type NodeBudget,
 } from "./node-capacity.js";
 export type { Amount, PlatformRequests } from "./capacity-fit.js";
-export { findRoot } from "./config.js";
+export { checkedValuesPath, findRoot } from "./config.js";
 export { withBackstageAfterConfig } from "./backstage-after-config.js";
 export {
   appliedFlags,
