@@ -110,7 +110,7 @@ function parseGrant(
   }
   if (port === plainRoutePort) {
     throw unusable(
-      `holds the port "${port}" in grant ${name}, which the plain route does not carry`,
+      `holds the port "${port}" in grant ${name}, which the plain route does not carry; write another port, such as 80`,
     );
   }
   const podPort = entry.podPort;

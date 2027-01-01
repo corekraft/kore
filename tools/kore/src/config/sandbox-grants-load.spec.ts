@@ -158,7 +158,7 @@ test("refuses port 443 of a grant, because the plain route carries no TLS, and n
   );
 
   await expect(load(localWith())).rejects.toThrow(
-    'holds the port "443" in grant made-up-payments, which the plain route does not carry',
+    'holds the port "443" in grant made-up-payments, which the plain route does not carry; write another port, such as 80',
   );
 });
 
