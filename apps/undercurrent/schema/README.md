@@ -139,6 +139,10 @@ A link of a lane subject is an issue or a pull request of a repository in `allow
 
 - `fixtures/lane/lane-capabilities.json` is accepted. It is `fixtures/all-well.json` with a product whose lane carries `domains` and `unassigned`.
 - `fixtures/lane/refused-lane-agent-name.json` is refused. The name of agent `a1` is `/home/agent/x`, and the agent name pattern refuses the slashes and the path.
+- `fixtures/lane/refused-lane-agent-name-token.json` is refused. The name of agent `a1` is `ghp_`, and the agent name pattern refuses the token fragment.
+- `fixtures/lane/refused-lane-agent-name-hex.json` is refused. The name of agent `a1` is 40 hexadecimal characters, and the agent name pattern refuses the long hex string.
+- `fixtures/lane/refused-lane-capability-id-token.json` is refused. The capability id is `factory/ghp_`, and the capability id pattern refuses the token fragment and the underscore.
+- `fixtures/lane/refused-lane-capability-id-hex.json` is refused. The capability id holds 40 hexadecimal characters, and the capability id pattern refuses the long hex string.
 
 ## Lane record
 

@@ -681,8 +681,26 @@ test('refuses an agent name with a path', () => {
   const errors = checkSnapshot(schema, readFixture('lane/refused-lane-agent-name.json'));
   assert.deepEqual(errors, [{
     path: '$.products[0].lane.domains[0].capabilities[0].agents[0].name',
-    message: '$.products[0].lane.domains[0].capabilities[0].agents[0].name does not match ^[A-Za-z0-9][A-Za-z0-9._-]*$.',
+    message: '$.products[0].lane.domains[0].capabilities[0].agents[0].name does not match ^(?![A-Za-z0-9._-]*(ghp_|github_pat_|[0-9a-f]{20}))[A-Za-z0-9][A-Za-z0-9._-]*$.',
   }]);
+});
+
+test('refuses an agent name with a token fragment or long hex', () => {
+  for (const name of ['refused-lane-agent-name-token.json', 'refused-lane-agent-name-hex.json']) {
+    const errors = checkSnapshot(schema, readFixture(`lane/${name}`));
+    assert.equal(errors.length, 1, `${name}: ${JSON.stringify(errors)}`);
+    assert.equal(errors[0].path, '$.products[0].lane.domains[0].capabilities[0].agents[0].name');
+    assert.match(errors[0].message, /does not match/);
+  }
+});
+
+test('refuses a capability id with a token fragment or long hex', () => {
+  for (const name of ['refused-lane-capability-id-token.json', 'refused-lane-capability-id-hex.json']) {
+    const errors = checkSnapshot(schema, readFixture(`lane/${name}`));
+    assert.equal(errors.length, 1, `${name}: ${JSON.stringify(errors)}`);
+    assert.equal(errors[0].path, '$.products[0].lane.domains[0].capabilities[0].id');
+    assert.match(errors[0].message, /does not match/);
+  }
 });
 
 test('accepts a lane with no domains part and no unassigned part', () => {
