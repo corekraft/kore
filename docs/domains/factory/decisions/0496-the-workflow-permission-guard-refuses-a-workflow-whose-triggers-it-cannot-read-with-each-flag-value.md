@@ -25,6 +25,6 @@ Refines: [The signer guard refuses an on: value it cannot read whole, behind wor
 ## Consequences
 
 - With the flag off, a missing or null `on:`, and a list with an entry that is no name, passed before and are refused now.
-- With the flag on, a missing `on:` and an `on:` with nothing after it passed before too, and are refused now. Each other form keeps its verdict.
+- With the flag on, a missing `on:` and an `on:` with nothing after it passed before too, and are refused now. This record changes no other verdict.
 - The 23 workflow files of the repository pass with both flag values, as before.
 - Way back: revert the change.
