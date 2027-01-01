@@ -152,6 +152,16 @@ describe("evaluateBash weighing", () => {
   });
 });
 
+describe("a fault in the process-kill guard", () => {
+  it("lets a throw from checkProcessKill out of evaluateBash unchanged", async () => {
+    const failure = new Error("boom in the process-kill guard");
+    vi.mocked(checkProcessKill).mockImplementation(() => {
+      throw failure;
+    });
+    await expect(evaluateBash("kill 1", ctx)).rejects.toBe(failure);
+  });
+});
+
 describe("the target rule of the process-kill guard", () => {
   it("weighs a warning for an unresolved pid after the modes, so no mode turns it into a block", async () => {
     const warning: Hit = {

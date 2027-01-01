@@ -101,11 +101,7 @@ export async function evaluateBash(
     found.push(await bareGlob(command, ctx), equalsWord(command));
   }
   found.push(domainLeak(command, ctx.platformDomain));
-  const killRefusal = faulted(
-    "process-kill",
-    () => checkProcessKill(command),
-    ctx,
-  );
+  const killRefusal = checkProcessKill(command);
   const killTarget = faulted(
     "process-kill-target",
     () => checkProcessKillTarget(command, table),
