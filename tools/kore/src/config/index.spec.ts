@@ -122,6 +122,7 @@ const entryPoints = [
   "nodeBudget",
   "nodeCount",
   "notApplicableReason",
+  "openbaoRestoreLoginFlag",
   "openbaoSnapshotsFlag",
   "orderedComponents",
   "organizationServiceApisFlag",

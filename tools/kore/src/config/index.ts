@@ -142,6 +142,7 @@ export type {
 } from "./config.js";
 export { patchableKinds, probeFields, probeNames } from "./patch-validation.js";
 export { approvedImageList, imageListErrors } from "./approved.js";
+export { openbaoRestoreLoginFlag, openbaoSnapshotsFlag } from "./features.js";
 export type { ApprovedEntry } from "./approved.js";
 export {
   agentgatewayMeshEnrollmentFlag,
@@ -153,7 +154,6 @@ export {
   autoscalingFlag,
   backupRequestHookFlag,
   databaseBackupsFlag,
-  openbaoSnapshotsFlag,
   componentGatedOff,
   namespacedEntry,
   readinessGatedOff,
