@@ -51,10 +51,7 @@ class WorkloadChartTlsTest {
             assertEquals(200, secure.statusCode())
             assertEquals("ok", secure.body())
             val plain = runCatching { request(HttpClient.newHttpClient(), "http", port) }
-            assertTrue(
-                plain.isFailure || plain.getOrNull()?.statusCode() != 200,
-                "Plain HTTP got a normal answer. Read apps/grants/charts/workload/templates/grants.yaml and check that the probes and the Service use HTTPS.",
-            )
+            assertTrue(plain.isFailure || plain.getOrNull()?.statusCode() != 200)
         }
     }
 

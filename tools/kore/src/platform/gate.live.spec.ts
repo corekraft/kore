@@ -36,6 +36,22 @@ test(
     assert.ok(image, "the catalog approves at least one image");
     const before = await readAdmissionGate(repository, runner);
     assert.ok(before, "run kore local up first: the platform gate must exist");
+    const gateJson = await kubectl(cluster, [
+      "get",
+      admissionGateResource,
+      admissionGateName,
+      "--output",
+      "json",
+    ]);
+    const { spec } = JSON.parse(gateJson.output) as {
+      spec: { parameters: { platformNamespaces: string[] } };
+    };
+    const platformNamespaces = spec.parameters.platformNamespaces;
+    assert.ok(
+      platformNamespaces.includes("keycloak") &&
+        !platformNamespaces.includes("grants"),
+      `the platform gate must list keycloak and not grants in spec.parameters.platformNamespaces, but lists ${JSON.stringify(platformNamespaces)}: rerun kore platform up to apply the gate`,
+    );
 
     await assertRbac(cluster);
     await proveAdmission(cluster, image);
