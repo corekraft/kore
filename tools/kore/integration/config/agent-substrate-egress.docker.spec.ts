@@ -9,11 +9,15 @@ import {
   type ListedGrant,
 } from "./agent-substrate-egress-grants-support.js";
 import {
+  containerName,
   containers,
+  copyArguments,
+  createArguments,
   envoyConfig,
   gateway,
   object,
-  validateArguments,
+  removeArguments,
+  startArguments,
   writeEnvoyFiles,
 } from "./agent-substrate-egress-support.js";
 
@@ -41,12 +45,13 @@ async function validate(
   config: string,
   directory: string,
 ): Promise<Validation> {
+  const name = containerName();
   try {
-    const { stdout, stderr } = await run(
-      "docker",
-      validateArguments(image, config, directory),
-      { maxBuffer: 1 << 24 },
-    );
+    await run("docker", createArguments(image, config, name));
+    await run("docker", copyArguments(directory, name));
+    const { stdout, stderr } = await run("docker", startArguments(name), {
+      maxBuffer: 1 << 24,
+    });
     return { code: 0, output: `${stdout}${stderr}` };
   } catch (error) {
     const failure = error as {
@@ -59,6 +64,8 @@ async function validate(
       code: failure.code ?? "unknown",
       output: `${failure.message}\n${failure.stdout ?? ""}${failure.stderr ?? ""}`,
     };
+  } finally {
+    await run("docker", removeArguments(name)).catch(() => undefined);
   }
 }
 

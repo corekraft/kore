@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -136,24 +137,39 @@ export async function object(
   return (await rendered(values)).find((manifest) => id(manifest) === name)!;
 }
 
-export function validateArguments(
+export function containerName(): string {
+  return `agent-substrate-envoy-${randomUUID()}`;
+}
+
+export function createArguments(
   image: string,
   config: string,
-  directory: string,
+  name: string,
 ): string[] {
   return [
-    "run",
-    "--rm",
+    "create",
     "--network",
     "none",
-    "--volume",
-    `${directory}:/etc/envoy:ro`,
+    "--name",
+    name,
     image,
     "--mode",
     "validate",
     "--config-yaml",
     config,
   ];
+}
+
+export function copyArguments(directory: string, name: string): string[] {
+  return ["cp", `${directory}/.`, `${name}:/etc/envoy/`];
+}
+
+export function startArguments(name: string): string[] {
+  return ["start", "-a", name];
+}
+
+export function removeArguments(name: string): string[] {
+  return ["rm", "-f", name];
 }
 
 export async function writeEnvoyFiles(
