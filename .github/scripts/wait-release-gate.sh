@@ -162,7 +162,7 @@ wait_on() {
     own_waiting=1
     add_advice "$own_advice"
   else
-    add_advice "Inspect the push runs of integration.yml and check.yml on $commit. Then fix what blocks them or rerun that run."
+    add_advice "Inspect the push runs of integration.yml and check.yml on $commit. If a run failed or was cancelled, rerun it. When both runs end with success, start release.yaml again."
   fi
 }
 
@@ -203,7 +203,7 @@ check_workflow() {
         wait_on "" "$commit" "$workflow has no push run on $commit"
       else
         waiting+=("${scope}$workflow has no push run on $commit")
-        add_advice "If $commit has no push run, a new release run does not clear it. Wait for its push run on main, or ask owner-main how to clear release pull request #$pull_number."
+        add_advice "If $commit has no push run, a new release run does not clear it. Wait for its push run on main to end with success, then start release.yaml again, or ask owner-main how to clear release pull request #$pull_number."
       fi
       return
     fi

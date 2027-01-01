@@ -14,10 +14,7 @@ export const timedOutWith = (waiting: string, advice: string[]) =>
   `::error::The release gate timed out after 0 seconds: ${waiting}. ${advice.join(" ")}\n`;
 
 export const pendingAdvice = (commit: string) =>
-  `Inspect the push runs of integration.yml and check.yml on ${commit}. Then fix what blocks them or rerun that run.`;
-
-export const noPushRunAdvice = (number: number, commit: string) =>
-  `If ${commit} has no push run, a new release run does not clear it. Wait for its push run on main, or ask owner-main how to clear release pull request #${number}.`;
+  `Inspect the push runs of integration.yml and check.yml on ${commit}. If a run failed or was cancelled, rerun it. When both runs end with success, start release.yaml again.`;
 
 export const listAdvice = `Inspect the request repos/corekraft/kore/pulls?state=closed&base=main&head=corekraft:${RELEASE_BRANCH}, which lists the merged untagged release pull requests.`;
 
