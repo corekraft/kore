@@ -1,13 +1,33 @@
 package dev.kore.lanes.push
 
 import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.line.RequestSource
+import java.time.Instant
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.scheduling.annotation.EnableScheduling
 
+@EnableScheduling
 @Configuration(proxyBeanMethods = false)
 class LaneSubjectConfiguration {
+    @Bean
+    fun laneSubjectPushJob(
+        flags: FlagSource,
+        requests: RequestSource,
+        port: LaneSubjectPort,
+    ): LaneSubjectPushJob {
+        val log = LoggerFactory.getLogger("dev.kore.lanes.push")
+        return LaneSubjectPushJob(
+            flags = flags,
+            requests = requests,
+            port = port,
+            now = { Instant.now() },
+            log = { line -> log.info(line) },
+        )
+    }
+
     @Bean
     fun laneSubjectPort(
         flags: FlagSource,

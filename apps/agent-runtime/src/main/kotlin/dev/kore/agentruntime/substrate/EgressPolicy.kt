@@ -1,14 +1,32 @@
 package dev.kore.agentruntime.substrate
 
+import org.yaml.snakeyaml.Yaml
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
 private const val LIST = "sandbox-egress-hosts.txt"
+private const val GRANTS = "sandbox-grants.yaml"
 private const val HTTPS = 443
+private const val HTTP_PREFIX = "Bearer "
 private val HOST = Regex("([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}")
+private const val LABEL = "[a-z0-9]([a-z0-9-]*[a-z0-9])?"
+private val GRANT_HOST = Regex("$LABEL\\.$LABEL\\.svc")
+private val GRANT_NAME = Regex(LABEL)
 
-class EgressPolicy(private val hosts: List<String>) {
+data class Grant(val name: String, val host: String, val port: Int, val header: String)
+
+class EgressPolicy(
+    private val hosts: List<String>,
+    private val grants: Map<String, Grant> = emptyMap(),
+    private val grantsFromFile: (() -> Map<String, Grant>)? = null,
+) {
     private val json = JsonMapper.builder().build()
+
+    private val activeGrants: Map<String, Grant> by lazy {
+        val loaded = grantsFromFile?.invoke() ?: grants
+        requireGrants(loaded)
+        loaded
+    }
 
     init {
         require(hosts.isNotEmpty()) {
@@ -20,17 +38,58 @@ class EgressPolicy(private val hosts: List<String>) {
                     "An agent sandbox reaches each host on port $HTTPS only."
             }
         }
+        requireGrants(grants)
     }
 
-    fun manifest(atespace: String): String =
-        json.writeValueAsString(
+    private fun requireGrants(grants: Map<String, Grant>) {
+        grants.values.forEach { grant ->
+            require(GRANT_HOST.matches(grant.host)) {
+                "$GRANTS holds \"${grant.host}\" in grant ${grant.name}. Write the full Service name of the receiver " +
+                    "on the host line, such as recording-api.kore-credential-provider.svc: no cluster.local, " +
+                    "no dot at the end and no port."
+            }
+            require(grant.port in 1..65535) {
+                "$GRANTS holds the port ${grant.port} in grant ${grant.name}. Write a TCP port from 1 to 65535."
+            }
+            require(grant.header.isNotBlank()) {
+                "$GRANTS holds no header in grant ${grant.name}. Write the header line, such as Authorization."
+            }
+        }
+    }
+
+    fun manifest(atespace: String, grantName: String? = null, credentialUri: String? = null): String {
+        val rules = mutableListOf<Any>(
+            mapOf("tlsPassthrough" to mapOf("hostnames" to hosts, "ports" to mapOf("numbers" to listOf(HTTPS)))),
+        )
+        if (grantName != null) {
+            val grant = activeGrants[grantName] ?: throw IllegalArgumentException(
+                "No grant named \"$grantName\" in $GRANTS, so no agent sandbox starts. " +
+                    "Add the grant to $GRANTS or start the agent sandbox without it.",
+            )
+            val http = mutableMapOf<String, Any>(
+                "hostnames" to listOf(grant.host),
+                "ports" to mapOf("numbers" to listOf(grant.port)),
+            )
+            if (credentialUri != null) {
+                http["effects"] = mapOf(
+                    "replaceHeaders" to listOf(
+                        mapOf(
+                            "header" to grant.header,
+                            "prefix" to HTTP_PREFIX,
+                            "credentialUri" to credentialUri,
+                        ),
+                    ),
+                )
+            }
+            rules += mapOf("http" to http)
+        }
+        return json.writeValueAsString(
             mapOf(
                 "metadata" to mapOf("atespace" to atespace, "name" to "default"),
-                "rules" to listOf(
-                    mapOf("tlsPassthrough" to mapOf("hostnames" to hosts, "ports" to mapOf("numbers" to listOf(HTTPS)))),
-                ),
+                "rules" to rules,
             ),
         )
+    }
 
     fun isHeldBy(live: JsonNode): Boolean {
         val rule = live.path("rules").values().singleOrNull() ?: return false
@@ -43,11 +102,64 @@ class EgressPolicy(private val hosts: List<String>) {
     }
 
     companion object {
-        fun listed(): EgressPolicy {
+        fun listed(): EgressPolicy = EgressPolicy(readHosts(), grantsFromFile = { readGrants() })
+
+        private fun readHosts(): List<String> {
             val list = checkNotNull(EgressPolicy::class.java.getResource("/$LIST")) {
                 "The service holds no $LIST, so no agent sandbox starts. Build the service from the repository again."
             }
-            return EgressPolicy(list.readText().lines().map { it.trim() }.filter { it.isNotEmpty() })
+            return list.readText().lines().map { it.trim() }.filter { it.isNotEmpty() }
+        }
+
+        private fun readGrants(): Map<String, Grant> {
+            val file = checkNotNull(EgressPolicy::class.java.getResource("/$GRANTS")) {
+                "The service holds no $GRANTS, so no agent sandbox starts. Build the service from the repository again."
+            }
+            return readGrants(file.readText())
+        }
+
+        internal fun readGrants(text: String): Map<String, Grant> {
+            val document = try {
+                Yaml().load<Any?>(text)
+            } catch (failed: RuntimeException) {
+                throw IllegalArgumentException(
+                    "$GRANTS is no YAML, so no agent sandbox starts. " +
+                        "Write grants as a map of grant name to host, port and header.",
+                    failed,
+                )
+            }
+            val raw = (document as? Map<*, *>)?.get("grants") as? Map<*, *>
+                ?: throw IllegalArgumentException(
+                    "$GRANTS has no grants map, so no agent sandbox starts. " +
+                        "Write grants as a map of grant name to host, port and header.",
+                )
+            require(raw.isNotEmpty()) {
+                "$GRANTS names no grant, so no agent sandbox starts. Write the grant of each host, with its port and header."
+            }
+            return raw.entries.associate { (rawName, rawEntry) ->
+                val name = rawName as? String ?: throw IllegalArgumentException(
+                    "$GRANTS holds a grant name that is no string. Write each grant name as a lower-case label.",
+                )
+                require(GRANT_NAME.matches(name)) {
+                    "$GRANTS holds \"$name\". Write each grant name as a lower-case label: letters, digits and hyphens."
+                }
+                val entry = rawEntry as? Map<*, *> ?: throw IllegalArgumentException(
+                    "$GRANTS gives grant $name no entry. Write host, port and header under grant $name.",
+                )
+                val host = entry["host"] as? String ?: throw IllegalArgumentException(
+                    "$GRANTS gives grant $name no host. Write the full Service name of the receiver on the host line.",
+                )
+                val port = when (val rawPort = entry["port"]) {
+                    is Int -> rawPort
+                    else -> null
+                } ?: throw IllegalArgumentException(
+                    "$GRANTS gives grant $name no port. Write a TCP port from 1 to 65535 on the port line.",
+                )
+                val header = entry["header"] as? String ?: throw IllegalArgumentException(
+                    "$GRANTS gives grant $name no header. Write the header line, such as Authorization.",
+                )
+                name to Grant(name, host, port, header)
+            }
         }
     }
 }
