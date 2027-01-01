@@ -408,3 +408,63 @@ test('refuses a platform mark that is not true or false', () => {
 
   expect(refusalsAt(refusals, '$.services[0].platform')).toHaveLength(1);
 });
+
+function laneFixture(): Record<string, unknown> {
+  return JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'lane-capabilities.json'), 'utf8')) as Record<string, unknown>;
+}
+
+function laneOf(snapshot: Record<string, unknown>, index: number): Record<string, unknown> {
+  return (snapshot.products as Record<string, unknown>[])[index].lane as Record<string, unknown>;
+}
+
+function firstAgentOf(lane: Record<string, unknown>): Record<string, unknown> {
+  const domain = (lane.domains as Record<string, unknown>[])[0];
+  const capability = (domain.capabilities as Record<string, unknown>[])[0];
+  return (capability.agents as Record<string, unknown>[])[0];
+}
+
+test('accepts the lane capabilities fixture of the frontend', () => {
+  const text = readFileSync(join(import.meta.dirname, 'fixtures', 'lane-capabilities.json'), 'utf8');
+  expect(checkSnapshot(text)).toStrictEqual([]);
+});
+
+test('accepts a product lane that has no domains and no unassigned group', () => {
+  const copy = laneFixture();
+  const lane = laneOf(copy, 1);
+  delete lane.domains;
+  delete lane.unassigned;
+  expect(checkSnapshot(JSON.stringify(copy))).toStrictEqual([]);
+});
+
+test('refuses an agent name that holds a private path, and says so twice, in this order', () => {
+  const copy = laneFixture();
+  firstAgentOf(laneOf(copy, 1)).name = '/home/agent/x';
+  const refusals = checkSnapshot(JSON.stringify(copy));
+  expect(refusals.map((refusal) => refusal.message)).toStrictEqual([
+    '$.products[1].lane.domains[0].capabilities[0].agents[0].name should be an agent name of 1 to 80 letters, digits, dots, hyphens and underscores.',
+    '$.products[1].lane.domains[0].capabilities[0].agents[0].name holds a token or a private path, which the screen refuses. Remove it.',
+  ]);
+});
+
+function firstCapabilityOf(lane: Record<string, unknown>): Record<string, unknown> {
+  const domain = (lane.domains as Record<string, unknown>[])[0];
+  return (domain.capabilities as Record<string, unknown>[])[0];
+}
+
+test('refuses a capability id that is not <domain>/<slug>, and names its path', () => {
+  const copy = laneFixture();
+  firstCapabilityOf(laneOf(copy, 1)).id = 'factory';
+  const refusals = checkSnapshot(JSON.stringify(copy));
+  expect(refusals.map((refusal) => refusal.message)).toStrictEqual([
+    '$.products[1].lane.domains[0].capabilities[0].id should be a capability id, <domain>/<slug>, in lower case.',
+  ]);
+});
+
+test('refuses an agent name with a run of 20 hex characters, and names its path', () => {
+  const copy = laneFixture();
+  firstAgentOf(laneOf(copy, 1)).name = '0123456789abcdef0123';
+  const refusals = checkSnapshot(JSON.stringify(copy));
+  expect(refusals.map((refusal) => refusal.message)).toStrictEqual([
+    '$.products[1].lane.domains[0].capabilities[0].agents[0].name should be an agent name of 1 to 80 letters, digits, dots, hyphens and underscores.',
+  ]);
+});

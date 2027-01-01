@@ -5,13 +5,9 @@ import {
   isLocalProvider,
   type Repository,
 } from "../config/index.js";
-import {
-  backupJobNamespace,
-  databaseBackupsFlag,
-  freshnessNamespace,
-} from "../cluster/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { declaredGateParameters } from "./admission-gate-schema.js";
+import { platformNamespaces } from "./platform-namespaces.js";
 
 export const admissionGateResource =
   "koreapplicationadmission.constraints.gatekeeper.sh";
@@ -33,8 +29,6 @@ export const controllerIdentities = [
     "cronjob-controller",
   ].map((name) => `system:serviceaccount:kube-system:${name}`),
 ];
-
-const systemNamespaces = ["kube-system", "kube-public", "kube-node-lease"];
 
 export interface AdmissionGate {
   apiVersion: "constraints.gatekeeper.sh/v1beta1";
@@ -71,23 +65,10 @@ export function platformGeneration(repository: Repository): string {
   return `g-${digest.slice(0, 12)}`;
 }
 
-function backupNamespaces(repository: Repository): string[] {
-  return featureEnabled(repository.environment, databaseBackupsFlag)
-    ? [backupJobNamespace, freshnessNamespace]
-    : [];
-}
-
 export function admissionGate(
   repository: Repository,
   state: "closed" | "open",
 ): AdmissionGate {
-  const platformNamespaces = [
-    ...new Set([
-      ...systemNamespaces,
-      ...repository.catalog.components.map((component) => component.namespace),
-      ...backupNamespaces(repository),
-    ]),
-  ].sort();
   return {
     apiVersion: "constraints.gatekeeper.sh/v1beta1",
     kind: "KoreApplicationAdmission",
@@ -122,7 +103,7 @@ export function admissionGate(
       parameters: {
         generation: platformGeneration(repository),
         state,
-        platformNamespaces,
+        platformNamespaces: platformNamespaces(repository),
         bootstrapGroups: isLocalProvider(repository.environment)
           ? [bootstrapGroup, "system:masters"]
           : [bootstrapGroup],

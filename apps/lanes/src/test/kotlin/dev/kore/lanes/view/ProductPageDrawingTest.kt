@@ -15,10 +15,34 @@ class ProductPageDrawingTest {
     private val requests = mock(RequestBook::class.java)
     private val timeline = mock(TimelineStore::class.java)
     private val lines = mock(LineDrawing::class.java)
-    private val drawing = ProductPageDrawing(requests, timeline, lines)
+    private val weights = mock(WeightDrawing::class.java)
+    private val drawing = ProductPageDrawing(requests, timeline, lines, weights)
 
     init {
         given(lines.linesOf(listOf("alpha"))).willReturn(mapOf("alpha" to "<div class=\"line\">LINE</div>"))
+        given(weights.render("alpha")).willReturn("<section class=\"weight\">WEIGHT</section>")
+    }
+
+    @Test
+    fun `shows the weight part of the product with the line and the requests`() {
+        given(requests.list("alpha", null)).willReturn(emptyList())
+
+        assertThat(drawing.render("alpha")).isEqualTo(
+            "<section class=\"weight\">WEIGHT</section><div class=\"line\">LINE</div>" +
+                "<section class=\"requests\"></section>",
+        )
+    }
+
+    @Test
+    fun `draws the page byte-equal to the page before the weight part when the weights call is off`() {
+        val offWeights = mock(ProductWeights::class.java)
+        given(offWeights.read()).willReturn(WeightsRead.Off)
+        val offDrawing = ProductPageDrawing(requests, timeline, lines, WeightDrawing(offWeights))
+        given(requests.list("alpha", null)).willReturn(emptyList())
+
+        assertThat(offDrawing.render("alpha")).isEqualTo(
+            "<div class=\"line\">LINE</div><section class=\"requests\"></section>",
+        )
     }
 
     @Test
