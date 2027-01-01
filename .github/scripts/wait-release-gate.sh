@@ -229,7 +229,7 @@ while :; do
           rest="${rest#*|}"
           job="${rest%%|*}"
           conclusion="${rest#*|}"
-          echo "::error::$workflow job $job concluded $conclusion in a cancelled run on commit $sha. A newer commit on main most likely replaced this run; its own release run goes on and there is nothing to do. If no newer commit exists, rerun the cancelled run, then start release.yaml again." >&2
+          echo "::error::$workflow job $job concluded $conclusion in a cancelled run on commit $sha. The session that merges a batch cancels the push runs of each commit except the last one. If $sha is not the last commit of its batch, there is nothing to do: the release run of the last commit goes on. If $sha is the last one, rerun the cancelled run, then start release.yaml again." >&2
           ;;
         *)
           echo "::error::$failure on commit $sha. Get the job green on this commit, then start release.yaml again; a fix needs a new commit." >&2

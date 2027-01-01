@@ -216,7 +216,7 @@ export const cancelledRun = (
   name: string,
   conclusion: string,
 ) =>
-  `::error::${workflow} job ${name} concluded ${conclusion} in a cancelled run on commit ${SHA}. A newer commit on main most likely replaced this run; its own release run goes on and there is nothing to do. If no newer commit exists, rerun the cancelled run, then start release.yaml again.\n`;
+  `::error::${workflow} job ${name} concluded ${conclusion} in a cancelled run on commit ${SHA}. The session that merges a batch cancels the push runs of each commit except the last one. If ${SHA} is not the last commit of its batch, there is nothing to do: the release run of the last commit goes on. If ${SHA} is the last one, rerun the cancelled run, then start release.yaml again.\n`;
 
 export const concluded = (workflow: string, name: string, conclusion: string) =>
   `::error::${workflow} job ${name} concluded ${conclusion} on commit ${SHA}. Get the job green on this commit, then start release.yaml again; a fix needs a new commit.\n`;

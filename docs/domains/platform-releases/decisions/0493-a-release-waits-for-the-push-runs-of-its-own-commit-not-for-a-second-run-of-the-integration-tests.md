@@ -1,0 +1,34 @@
+---
+status: accepted
+summary: The release gate waits for the push runs of integration-kore, integration-harness and check on its own commit, and a red, skipped, cancelled or missing job ends it red.
+date: 2027-01-01
+last-verified: 2027-01-01
+---
+
+# ADR 0493: A release waits for the push runs of its own commit, not for a second run of the integration tests
+
+Source: [ci(release): gate release-please on push integration-kore, integration-harness and check](https://github.com/corekraft/kore/issues/9786)
+
+Refines: [A timer on kore-vps applies the host layer and holds what the accept rule refuses](../../host-node/decisions/0245-a-timer-on-kore-vps-applies-the-host-layer-and-holds-what-the-accept-rule-refuses.md).
+
+It also refines [A timer on kore-vps rolls out the platform from main](0247-a-timer-on-kore-vps-rolls-out-the-platform-from-main.md).
+
+## Context
+
+A push to main runs `integration.yml`. `release.yaml` ran the integration tests a second time in its `integration` job. That took about 30 minutes of runner time per push, and GitHub Actions allows 20 jobs at once.
+
+## Decision
+
+- The job `release-gate` of `release.yaml` replaces the job `integration`.
+- It waits for `integration-kore` and `integration-harness` of the push run of `integration.yml`, and for `check` of the push run of `check.yml`, on the same commit.
+- A red, skipped, cancelled or missing job ends the gate red.
+- An unreadable GitHub answer counts as waiting, never as a pass.
+- Polls are 180 seconds apart, because of the limit of 1,000 requests per hour.
+- The time limit is 3,000 seconds.
+
+## Consequences
+
+- A push to main always runs both integration jobs (`range=false`).
+- The commits before the last one of a merged batch have cancelled push runs. Their gate ends red, and the last commit decides.
+- The host accept rule holds a hand apply for a range that contains such a commit, or a commit older than this change.
+- `A commit whose push runs were cancelled is already held today, because its check run is not successful. This change adds no new hold for it.`
