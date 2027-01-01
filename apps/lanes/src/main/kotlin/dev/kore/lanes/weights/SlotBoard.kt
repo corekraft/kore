@@ -2,6 +2,7 @@ package dev.kore.lanes.weights
 
 import dev.kore.lanes.audit.AuditLog
 import dev.kore.lanes.github.GitHubResult
+import org.springframework.dao.DuplicateKeyException
 
 data class SlotView(
     val total: Long,
@@ -35,7 +36,15 @@ class SlotBoard(
 ) {
     @Synchronized
     fun setSlots(key: String, total: Long, reason: String, version: Long, caller: String): SetSlotsOutcome =
-        transaction.run { writeSlots(key, total, reason, version, caller) }
+        try {
+            transaction.run { writeSlots(key, total, reason, version, caller) }
+        } catch (violation: DuplicateKeyException) {
+            if (!violation.namesConstraint(CHANGED_VERSION_CONSTRAINT)) throw violation
+            transaction.run { writeSlots(key, total, reason, version, caller) }
+        }
+
+    private fun DuplicateKeyException.namesConstraint(constraint: String): Boolean =
+        mostSpecificCause.message.orEmpty().contains(constraint)
 
     private fun writeSlots(key: String, total: Long, reason: String, version: Long, caller: String): SetSlotsOutcome {
         val entries = store.entries()
@@ -78,5 +87,6 @@ class SlotBoard(
 
     private companion object {
         const val SLOTS_SUBJECT = "slots"
+        const val CHANGED_VERSION_CONSTRAINT = "slot_entries_version_changed"
     }
 }

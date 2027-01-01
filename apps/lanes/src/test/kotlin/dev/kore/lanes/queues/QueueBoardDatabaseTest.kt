@@ -21,7 +21,7 @@ class QueueBoardDatabaseTest {
         val outcomes = raceOn(
             jdbc,
             { it.orderQueue("key-1", "alpha", listOf(11, 12), "first", 0) },
-            { it.orderQueue("key-2", "alpha", listOf(12, 11), "second", 0) },
+            { it.orderQueue("key-2", "alpha", listOf(11, 12), "second", 0) },
         )
 
         assertThat(outcomes).containsExactlyInAnyOrder(
