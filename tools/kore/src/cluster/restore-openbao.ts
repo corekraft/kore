@@ -34,12 +34,12 @@ export function checkOpenBaoSnapshot(
   );
   if (manifest.environment !== expected.environment) {
     throw new OpenBaoRefusedError(
-      `the snapshot ${snapshot.object} is from environment "${manifest.environment}", not "${expected.environment}"; nothing was decrypted. Pick a snapshot of ${expected.environment}`,
+      `the snapshot ${snapshot.object} is from environment "${manifest.environment}", not "${expected.environment}"; nothing was decrypted. The command reads the newest snapshot under ${expected.environment}/, so check that the daily OpenBao snapshot job of ${expected.environment} writes to this target, then wait for a new snapshot and run the command again`,
     );
   }
   if (manifest.sealKeyId !== expected.sealKeyId) {
     throw new OpenBaoRefusedError(
-      `the snapshot ${snapshot.object} was taken under seal key id "${manifest.sealKeyId}", and this OpenBao holds "${expected.sealKeyId}"; a restore works only with the same seal key, so nothing was decrypted. Pick a snapshot taken under the current seal key`,
+      `the snapshot ${snapshot.object} was taken under seal key id "${manifest.sealKeyId}", and this OpenBao holds "${expected.sealKeyId}"; a restore works only with the same seal key, so nothing was decrypted. Check current_key_id in the static seal block of the OpenBao config for ${expected.environment}, then wait for the daily OpenBao snapshot job to write a new snapshot under that key id, and run the command again`,
     );
   }
   if (
@@ -47,7 +47,7 @@ export function checkOpenBaoSnapshot(
     snapshot.stored.byteLength !== manifest.artifact.bytes
   ) {
     throw new OpenBaoRefusedError(
-      `the stored object ${snapshot.object} does not match its manifest (digest or size differs); nothing was decrypted. Pick another snapshot, or check that the target holds the object the job wrote`,
+      `the stored object ${snapshot.object} does not match its manifest (digest or size differs); nothing was decrypted. Check that the target holds the object the daily OpenBao snapshot job wrote, then wait for a new snapshot and run the command again`,
     );
   }
   return { object: snapshot.object, sha256: manifest.artifact.sha256 };

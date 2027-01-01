@@ -225,7 +225,7 @@ test("refuses a manifest mismatch before it reads the drill record", async () =>
       now: () => NOW,
     }),
   ).rejects.toThrow(
-    `the snapshot ${OBJECT} is from environment "local", not "nonprod"; nothing was decrypted. Pick a snapshot of nonprod`,
+    `the snapshot ${OBJECT} is from environment "local", not "nonprod"; nothing was decrypted. The command reads the newest snapshot under nonprod/, so check that the daily OpenBao snapshot job of nonprod writes to this target, then wait for a new snapshot and run the command again`,
   );
   expect(calls.map((call) => call[0])).toEqual(["kubectl", "kubectl", "sops"]);
   expect(s3ObjectAdmin).toHaveBeenCalledWith({

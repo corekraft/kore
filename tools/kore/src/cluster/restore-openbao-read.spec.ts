@@ -143,22 +143,22 @@ test.each([
   [
     "another environment in the manifest",
     { manifest: manifestOf({ environment: "local" }) },
-    `the snapshot ${OBJECT} is from environment "local", not "nonprod"; nothing was decrypted. Pick a snapshot of nonprod`,
+    `the snapshot ${OBJECT} is from environment "local", not "nonprod"; nothing was decrypted. The command reads the newest snapshot under nonprod/, so check that the daily OpenBao snapshot job of nonprod writes to this target, then wait for a new snapshot and run the command again`,
   ],
   [
     "another seal key id",
     { manifest: manifestOf({ sealKeyId: "seal-two" }) },
-    `the snapshot ${OBJECT} was taken under seal key id "seal-two", and this OpenBao holds "seal-one"; a restore works only with the same seal key, so nothing was decrypted. Pick a snapshot taken under the current seal key`,
+    `the snapshot ${OBJECT} was taken under seal key id "seal-two", and this OpenBao holds "seal-one"; a restore works only with the same seal key, so nothing was decrypted. Check current_key_id in the static seal block of the OpenBao config for nonprod, then wait for the daily OpenBao snapshot job to write a new snapshot under that key id, and run the command again`,
   ],
   [
     "a digest mismatch",
     { stored: CIPHER.replace("abc", "abd") },
-    `the stored object ${OBJECT} does not match its manifest (digest or size differs); nothing was decrypted. Pick another snapshot, or check that the target holds the object the job wrote`,
+    `the stored object ${OBJECT} does not match its manifest (digest or size differs); nothing was decrypted. Check that the target holds the object the daily OpenBao snapshot job wrote, then wait for a new snapshot and run the command again`,
   ],
   [
     "a size mismatch",
     { stored: `${CIPHER}extra` },
-    `the stored object ${OBJECT} does not match its manifest (digest or size differs); nothing was decrypted. Pick another snapshot, or check that the target holds the object the job wrote`,
+    `the stored object ${OBJECT} does not match its manifest (digest or size differs); nothing was decrypted. Check that the target holds the object the daily OpenBao snapshot job wrote, then wait for a new snapshot and run the command again`,
   ],
   [
     "no OpenBao snapshot",
