@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { parseAllDocuments } from "yaml";
@@ -133,6 +134,38 @@ export async function object(
   values: string[] = [],
 ): Promise<Manifest> {
   return (await rendered(values)).find((manifest) => id(manifest) === name)!;
+}
+
+export function validateArguments(
+  image: string,
+  config: string,
+  directory: string,
+): string[] {
+  return [
+    "run",
+    "--rm",
+    "--network",
+    "none",
+    "--volume",
+    `${directory}:/etc/envoy:ro`,
+    image,
+    "--mode",
+    "validate",
+    "--config-yaml",
+    config,
+  ];
+}
+
+export async function writeEnvoyFiles(
+  data: Record<string, string>,
+): Promise<string> {
+  const directory = await mkdtemp(join(tmpdir(), "agent-substrate-envoy-"));
+  await Promise.all(
+    Object.entries(data).map(([name, content]) =>
+      writeFile(join(directory, name), content),
+    ),
+  );
+  return directory;
 }
 
 export async function envoyConfig(values: string[] = []): Promise<string> {

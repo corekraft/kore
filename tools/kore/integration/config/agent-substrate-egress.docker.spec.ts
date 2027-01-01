@@ -1,13 +1,21 @@
 import { execFile } from "node:child_process";
+import { rm } from "node:fs/promises";
 import { promisify } from "node:util";
-import { beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
   grantsOff,
   grantsOn,
   listedGrants,
   type ListedGrant,
 } from "./agent-substrate-egress-grants-support.js";
-import { containers, envoyConfig } from "./agent-substrate-egress-support.js";
+import {
+  containers,
+  envoyConfig,
+  gateway,
+  object,
+  validateArguments,
+  writeEnvoyFiles,
+} from "./agent-substrate-egress-support.js";
 
 const run = promisify(execFile);
 const nodeAddress = "203.0.113.7";
@@ -28,21 +36,15 @@ async function envoyImage(): Promise<string> {
   return envoy!.image;
 }
 
-async function validate(image: string, config: string): Promise<Validation> {
+async function validate(
+  image: string,
+  config: string,
+  directory: string,
+): Promise<Validation> {
   try {
     const { stdout, stderr } = await run(
       "docker",
-      [
-        "run",
-        "--rm",
-        "--network",
-        "none",
-        image,
-        "--mode",
-        "validate",
-        "--config-yaml",
-        config,
-      ],
+      validateArguments(image, config, directory),
       { maxBuffer: 1 << 24 },
     );
     return { code: 0, output: `${stdout}${stderr}` };
@@ -67,13 +69,23 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
     let off = "";
     let on = "";
     let grants: ListedGrant[] = [];
+    let directory = "";
 
     beforeAll(async () => {
       image = await envoyImage();
       off = withNodeAddress(await envoyConfig(grantsOff));
       grants = await listedGrants();
       on = withNodeAddress(await envoyConfig(grantsOn(grants)));
+      directory = await writeEnvoyFiles(
+        (await object(`ConfigMap/${gateway}`, grantsOff)).data!,
+      );
     }, 300_000);
+
+    afterAll(async () => {
+      if (directory) {
+        await rm(directory, { recursive: true, force: true });
+      }
+    });
 
     test("the config rendered with agent-runtime-grants on holds the listed grant and its address", () => {
       expect(grants).toHaveLength(1);
@@ -82,12 +94,12 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
     });
 
     test("the pinned Envoy validates the config rendered with agent-runtime-grants off", async () => {
-      const checked = await validate(image, off);
+      const checked = await validate(image, off, directory);
       expect(checked.code, checked.output).toBe(0);
     }, 600_000);
 
     test("the pinned Envoy validates the config rendered with agent-runtime-grants on and one grant", async () => {
-      const checked = await validate(image, on);
+      const checked = await validate(image, on, directory);
       expect(checked.code, checked.output).toBe(0);
     }, 600_000);
   },
