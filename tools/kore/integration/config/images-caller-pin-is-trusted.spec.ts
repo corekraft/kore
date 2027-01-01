@@ -2,8 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { parse } from "yaml";
-import { localAppSubjects } from "../../src/config/app-signers.js";
-import { findRoot, loadRepository } from "../../src/config/index.js";
+import { findRoot } from "../../src/config/index.js";
 
 const previousLocalSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@808fdaeb29f14b7be94277515a847cb2681371bc";
@@ -18,19 +17,37 @@ async function pinnedSubject(): Promise<string> {
   return `https://github.com/${workflow.jobs.images.uses}`;
 }
 
+async function imagePolicyValues(environment: string): Promise<unknown> {
+  return parse(
+    await readFile(
+      join(
+        await findRoot(),
+        "infra/environments",
+        environment,
+        "values/image-policy.yaml",
+      ),
+      "utf8",
+    ),
+  );
+}
+
 test("the app images commit that images.yml pins is a local app signer, with the older local signer kept", async () => {
   const pinned = await pinnedSubject();
-  const local = await loadRepository("local");
+  const values = (await imagePolicyValues("local")) as {
+    appSigners: { trust: { subjects: string[] } };
+  };
 
-  expect(localAppSubjects(local)).toEqual([previousLocalSubject, pinned]);
+  expect(values.appSigners.trust.subjects).toEqual([
+    previousLocalSubject,
+    pinned,
+  ]);
 });
 
 test("the app images commit that images.yml pins is a trusted app subject of nonprod", async () => {
   const pinned = await pinnedSubject();
-  const nonprod = await loadRepository("nonprod");
-  const trust = nonprod.imageTrustValues?.["trust"] as
-    | { appSubjects?: string[] }
-    | undefined;
+  const values = (await imagePolicyValues("nonprod")) as {
+    trust?: { appSubjects?: string[] };
+  };
 
-  expect(trust?.appSubjects).toContain(pinned);
+  expect(values.trust?.appSubjects).toContain(pinned);
 });
