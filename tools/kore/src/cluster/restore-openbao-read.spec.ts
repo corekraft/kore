@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { judgeDrillRecord } from "../security/index.js";
 import { s3ObjectAdmin } from "./backup-s3-admin.js";
 import {
@@ -29,6 +29,34 @@ vi.mock("./backup-s3-admin.js", () => ({ s3ObjectAdmin: vi.fn() }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+test("the read gives sops the identity named by --identity as SOPS_AGE_KEY_FILE when the environment has none", async () => {
+  vi.stubEnv("SOPS_AGE_KEY_FILE", "");
+  const { run, runner } = scriptedRunner();
+  const { reader } = madeUpReader();
+  scriptedAdmin({ keys: [OBJECT, MANIFEST_KEY] });
+  await readOpenBaoRestore(
+    repository(),
+    runner,
+    options({ identity: "/keys/flag-identity.txt" }),
+    reader,
+    judgeDrillRecord,
+  );
+  expect(run).toHaveBeenCalledWith(
+    "sops",
+    ["--decrypt", "--output-type", "json", DOCUMENT],
+    {
+      capture: true,
+      env: expect.objectContaining({
+        SOPS_AGE_KEY_FILE: "/keys/flag-identity.txt",
+      }),
+    },
+  );
 });
 
 test("reads the newest snapshot through the controller read credential, checks the manifest before the drill record, and returns the facts", async () => {

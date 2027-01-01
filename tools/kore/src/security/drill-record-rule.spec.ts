@@ -98,3 +98,45 @@ test("judgeDrillRecord accepts a snapshot id at the same instant as the record d
   });
   expect(judgeDrillRecord(record, NOW)).toBe(true);
 });
+
+test.each([
+  ["2026-02-31T09:30:00Z", "2026-03-04T12:00:00.000Z"],
+  ["2026-04-31T09:30:00Z", "2026-05-02T12:00:00.000Z"],
+])(
+  "judgeDrillRecord refuses the date %s, a day the calendar does not have",
+  (date, now) => {
+    const record = validRecord({
+      date,
+      snapshotId: "2026-02-20T04-05-06Z",
+    });
+    expect(judgeDrillRecord(record, new Date(now))).toBe(false);
+  },
+);
+
+test("judgeDrillRecord accepts the leap day 2028-02-29", () => {
+  const record = validRecord({
+    date: "2028-02-29T09:30:00Z",
+    snapshotId: "2028-02-29T04-05-06Z",
+  });
+  expect(judgeDrillRecord(record, new Date("2028-03-01T12:00:00.000Z"))).toBe(
+    true,
+  );
+});
+
+test("judgeDrillRecord refuses a snapshot id that names a day the calendar does not have", () => {
+  const record = validRecord({
+    date: "2026-03-04T09:30:00Z",
+    snapshotId: "2026-02-31T04-05-06Z",
+  });
+  expect(judgeDrillRecord(record, new Date("2026-03-05T12:00:00.000Z"))).toBe(
+    false,
+  );
+});
+
+test("judgeDrillRecord refuses a date that is not an ISO 8601 UTC time", () => {
+  const record = validRecord({
+    date: "2026-12-19",
+    snapshotId: "2026-12-18T04-05-06Z",
+  });
+  expect(judgeDrillRecord(record, NOW)).toBe(false);
+});

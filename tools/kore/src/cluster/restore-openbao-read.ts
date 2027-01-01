@@ -58,6 +58,7 @@ interface OpenBaoReadGate {
   target: NonNullable<Repository["environment"]["backup"]>["target"];
   sealKeyId: string;
   environment: string;
+  identity: string;
 }
 
 function readGate(
@@ -94,7 +95,12 @@ function readGate(
       `the OpenBao seal key id is not set for ${environment.name}: set current_key_id in the static seal block of a values file the OpenBao render reads for ${environment.name}, and keep openbao-snapshots on`,
     );
   }
-  return { target: declared.target, sealKeyId, environment: environment.name };
+  return {
+    target: declared.target,
+    sealKeyId,
+    environment: environment.name,
+    identity,
+  };
 }
 
 function newestSnapshot(
@@ -142,7 +148,7 @@ export async function readOpenBaoRestore(
     repository.root,
     gate.environment,
     `${gate.target.credentials.secret}-read`,
-    RESTORE,
+    { rerun: RESTORE, identity: gate.identity },
   );
   const admin = s3ObjectAdmin({ target: gate.target, credentials: read });
   const object = newestSnapshot(

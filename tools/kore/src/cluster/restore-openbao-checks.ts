@@ -5,7 +5,8 @@ export type { DrillRecord };
 
 const DRILL_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const SNAPSHOT_ID_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z$/;
-const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+const DATE_SHAPE =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?Z$/;
 
 export const DRILL_TICKET =
   "[Live drill: restore an OpenBao snapshot into a throwaway OpenBao and read a made-up value back](https://github.com/corekraft/kore/issues/9463)";
@@ -34,16 +35,43 @@ function parseSnapshotId(snapshotId: string): number {
   if (typeof snapshotId !== "string" || !SNAPSHOT_ID_SHAPE.test(snapshotId)) {
     return NaN;
   }
-  return Date.parse(
+  return parseCalendarDate(
     snapshotId.replace(/T(\d{2})-(\d{2})-(\d{2})Z$/, "T$1:$2:$3Z"),
   );
 }
 
-function parseDate(date: string): number {
-  if (typeof date !== "string" || !DATE_SHAPE.test(date)) {
+function textFields(date: string): number[] | undefined {
+  const text = DATE_SHAPE.exec(date);
+  if (text === null) {
+    return undefined;
+  }
+  return [...text.slice(1, 7), (text[7] ?? "").padEnd(3, "0").slice(0, 3)].map(
+    Number,
+  );
+}
+
+function calendarFields(at: number): number[] {
+  const date = new Date(at);
+  return [
+    date.getUTCFullYear(),
+    date.getUTCMonth() + 1,
+    date.getUTCDate(),
+    date.getUTCHours(),
+    date.getUTCMinutes(),
+    date.getUTCSeconds(),
+    date.getUTCMilliseconds(),
+  ];
+}
+
+function parseCalendarDate(date: string): number {
+  const written = textFields(date);
+  const at = Date.parse(date);
+  if (written === undefined || Number.isNaN(at)) {
     return NaN;
   }
-  return Date.parse(date);
+  return calendarFields(at).every((field, index) => field === written[index])
+    ? at
+    : NaN;
 }
 
 function checkExpectedEnvironment(
@@ -90,7 +118,7 @@ function checkDrillSnapshot(
   const snapshotAt = parseSnapshotId(record.snapshotId);
   if (Number.isNaN(snapshotAt)) {
     throw new OpenBaoRefusedError(
-      `the drill record snapshotId (snapshot id) is "${record.snapshotId}", not of the form YYYY-MM-DDTHH-MM-SSZ, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
+      `the drill record snapshotId (snapshot id) is "${record.snapshotId}", not of the form YYYY-MM-DDTHH-MM-SSZ naming a day the calendar has, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   if (record.snapshotId !== expected.snapshotId) {
@@ -98,10 +126,15 @@ function checkDrillSnapshot(
       `the drill record snapshot id (snapshotId) is "${record.snapshotId}", not "${expected.snapshotId}", so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
-  const drilledAt = parseDate(record.date);
-  if (Number.isNaN(drilledAt)) {
+  if (!DATE_SHAPE.test(record.date)) {
     throw new OpenBaoRefusedError(
       `the drill record date is "${record.date}", not an ISO 8601 UTC time, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
+    );
+  }
+  const drilledAt = parseCalendarDate(record.date);
+  if (Number.isNaN(drilledAt)) {
+    throw new OpenBaoRefusedError(
+      `the drill record date "${record.date}" names a day the calendar does not have, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
   }
   if (drilledAt > now.getTime()) {
