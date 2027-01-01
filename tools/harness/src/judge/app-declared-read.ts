@@ -6,7 +6,8 @@ import { fileAt } from "./hostname-claims-tree.js";
 import type { Api } from "./manifest-source.js";
 
 const flagsFileOf = (app: string): string => `apps/${app}/flags.yaml`;
-const CONFIG_FILE = /^application[^/]*\.ya?ml$/;
+const CONFIG_FILE = /^application[^/]*\.(ya?ml|properties)$/;
+const SRC_MAIN = "/src/main/";
 const NOT_FOUND = /HTTP 404|Not Found/;
 
 async function listedFiles(
@@ -31,27 +32,32 @@ async function listedFiles(
   }
 }
 
-async function configOf(
+export const moduleFolderOf = (path: string): string | undefined => {
+  const at = path.indexOf(SRC_MAIN);
+  return at === -1 ? undefined : path.slice(0, at);
+};
+
+function foldersOf(app: string, sources: readonly ChangedFile[]): string[] {
+  const modules = sources
+    .filter((file) => appOf(file) === app)
+    .map((file) => moduleFolderOf(file.path))
+    .filter((folder): folder is string => folder !== undefined);
+  return [...new Set([`apps/${app}`, ...modules])];
+}
+
+async function configPathsIn(
   api: Api,
   repo: string,
+  folder: string,
   headSha: string,
-  app: string,
-): Promise<string> {
-  const texts: string[] = [];
-  for (const path of await listedFiles(
-    api,
-    repo,
-    `apps/${app}/src/main/resources`,
-    headSha,
-  )) {
-    if (CONFIG_FILE.test(path.slice(path.lastIndexOf("/") + 1))) {
-      const text = await fileAt(api, repo, path, headSha);
-      if (text !== undefined) {
-        texts.push(text);
-      }
-    }
-  }
-  return texts.join("\n");
+): Promise<string[]> {
+  const listed = [
+    ...(await listedFiles(api, repo, folder, headSha)),
+    ...(await listedFiles(api, repo, `${folder}/src/main/resources`, headSha)),
+  ];
+  return listed.filter((path) =>
+    CONFIG_FILE.test(path.slice(path.lastIndexOf("/") + 1)),
+  );
 }
 
 export async function appDeclaredSourcesOf(
@@ -66,14 +72,18 @@ export async function appDeclaredSourcesOf(
   }
   const apps = new Set(sources.map(appOf));
   const declared = new Map<string, ReadonlyMap<string, boolean | undefined>>();
-  const config = new Map<string, string>();
+  const config = new Map<string, string | undefined>();
   for (const app of apps) {
     const text = await fileAt(api, repo, flagsFileOf(app), headSha);
     const defaults = text === undefined ? undefined : defaultsOf(text);
     if (defaults !== undefined) {
       declared.set(app, defaults);
     }
-    config.set(app, await configOf(api, repo, headSha, app));
+    for (const folder of foldersOf(app, sources)) {
+      for (const path of await configPathsIn(api, repo, folder, headSha)) {
+        config.set(path, await fileAt(api, repo, path, headSha));
+      }
+    }
   }
   const texts = new Map<string, string>();
   for (const file of sources) {

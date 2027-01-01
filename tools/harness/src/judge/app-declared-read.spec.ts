@@ -14,6 +14,8 @@ const SOURCE =
   "apps/grants/src/main/kotlin/dev/kore/grants/worker/WorkerIdentityConfig.kt";
 const TEST =
   "apps/grants/src/test/kotlin/dev/kore/grants/worker/WorkerIdentityTest.kt";
+const MODULE_SOURCE =
+  "apps/grants/worker/src/main/kotlin/dev/kore/grants/worker/WorkerExtra.kt";
 const OTHER_FLAGS = "apps/other/flags.yaml";
 
 const GRANTS_FLAGS = JSON.stringify({
@@ -21,6 +23,7 @@ const GRANTS_FLAGS = JSON.stringify({
 });
 
 const RESOURCES = "apps/grants/src/main/resources";
+const MODULE_RESOURCES = "apps/grants/worker/src/main/resources";
 const CONFIG_TEXT = "grants.worker-identity.enabled: false\n";
 
 const repoFiles: Record<string, string> = {
@@ -29,6 +32,9 @@ const repoFiles: Record<string, string> = {
   [TEST]: "test text",
   [`${RESOURCES}/application.yaml`]: CONFIG_TEXT,
   [`${RESOURCES}/notes.txt`]: "grants.worker-identity.enabled: true",
+  [`${MODULE_RESOURCES}/application.yml`]: CONFIG_TEXT,
+  [`${MODULE_RESOURCES}/application-local.properties`]:
+    "grants.worker-identity.enabled=false\n",
   [OTHER_FLAGS]: JSON.stringify({
     flags: [{ name: "other.flag", default: false }],
   }),
@@ -43,12 +49,12 @@ const listing = (dir: string): string =>
 
 const api: Api = async (args) => {
   const target = args[args.length - 1] ?? "";
-  if (target === `repos/${REPO}/contents/${RESOURCES}?ref=${HEAD}`) {
-    return listing(RESOURCES);
-  }
   const path = target
     .replace(`repos/${REPO}/contents/`, "")
     .replace(`?ref=${HEAD}`, "");
+  if (args.includes("--jq")) {
+    return listing(path);
+  }
   const text = target.endsWith(`?ref=${HEAD}`) ? repoFiles[path] : undefined;
   if (text === undefined) {
     throw new Error(`gh api ${target} failed: HTTP 404 Not Found`);
@@ -82,7 +88,24 @@ describe("appDeclaredSourcesOf reads each changed app's flags file and source at
 
   it("reads the head application config of an app that a changed source names, and no other resource", async () => {
     const read = await sourcesOf(api, changed);
-    expect(read.config?.get("grants")).toBe(CONFIG_TEXT);
+    expect([...(read.config ?? [])]).toEqual([
+      [`${RESOURCES}/application.yaml`, CONFIG_TEXT],
+    ]);
+  });
+
+  it("reads the application config of the module folder of a changed source, as .yml and .properties as well", async () => {
+    const read = await sourcesOf(api, [
+      ...changed,
+      file(MODULE_SOURCE, [[add("class WorkerExtra {")]]),
+    ]);
+    expect([...(read.config ?? [])]).toEqual([
+      [`${RESOURCES}/application.yaml`, CONFIG_TEXT],
+      [`${MODULE_RESOURCES}/application.yml`, CONFIG_TEXT],
+      [
+        `${MODULE_RESOURCES}/application-local.properties`,
+        "grants.worker-identity.enabled=false\n",
+      ],
+    ]);
   });
 
   it("gives no sources when no changed file is an app source", async () => {
