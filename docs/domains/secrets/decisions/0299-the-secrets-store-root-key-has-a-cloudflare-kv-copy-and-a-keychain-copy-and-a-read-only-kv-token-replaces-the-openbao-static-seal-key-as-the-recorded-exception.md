@@ -97,3 +97,5 @@ The owner does these steps by hand. No agent reads, moves or prints a key.
 1. Make the KV namespace in the existing Cloudflare account. Write the root key into it as one value.
 2. Make the read token. Limit it to read rights on that one KV namespace. Place it in the root-only file on the host, with mode 0400.
 3. Make the keychain copy. Store the same root key in the keychain of the owner's Mac.
+
+The server runs as user 100 and cannot read the host file. The host then removes that file. An init container must copy the root key into pod memory, which stays until the pod or the node goes away. [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621) names that init container. The boot swap check sees only the swap of the virtual machine, not the swap of the host kore-epyc. No real secret enters before the host repair of [Turn off or encrypt the swap of kore-epyc before a real secret value enters a store](https://github.com/corekraft/kore/issues/9731).
