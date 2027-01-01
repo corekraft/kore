@@ -1870,6 +1870,6 @@
   "0514":
     {
       "home": "identity",
-      "why": "Decides that the platform secret writers group and client are off by default, and that the disabled switch ends the client and keeps every object, which the identity domain owns.",
+      "why": "Decides that the platform secret writers group and client are off by default, and that the platformSecretWriters.disabled switch ends the client and keeps every object, which the identity domain owns.",
     },
 }
