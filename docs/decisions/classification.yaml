@@ -1787,6 +1787,16 @@
       "home": "platform-releases",
       "why": "The check run of a release pull request builds the release job's images, and a failed build blocks the merge: the job pushes nothing and refines the release checks decision.",
     },
+  "0487":
+    {
+      "home": "identity",
+      "why": "Sets that Grants serves only HTTPS and that the platform component kore-grants-certificate owns its Certificate, which the identity domain owns.",
+    },
+  "0490":
+    {
+      "home": "identity",
+      "why": "Decides that the Grants client of the credential provider trusts only the CA file in a setting, which the identity domain owns.",
+    },
   "0491":
     {
       "home": "images",
@@ -1796,5 +1806,10 @@
     {
       "home": "lanes",
       "why": "Keeps the queue orders of Lanes, their retry keys and their versions in the database when the database exists, lifting the limit of The queue orders, their retry keys and their versions live in memory until a durable queue store holds them, and keeps the flag lanes-weights off in every environment.",
+    },
+  "0493":
+    {
+      "home": "platform-releases",
+      "why": "The release gate waits for the push runs of integration-kore, integration-harness and check on its own commit, and does not run the integration tests a second time.",
     },
 }

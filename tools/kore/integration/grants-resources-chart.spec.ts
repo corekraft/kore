@@ -11,6 +11,17 @@ type Manifest = {
   spec?: Record<string, unknown>;
 };
 
+type WorkloadManifest = {
+  kind?: string;
+  spec?: {
+    template?: {
+      spec?: {
+        containers?: { startupProbe?: unknown }[];
+      };
+    };
+  };
+};
+
 async function renderedManifests(): Promise<Manifest[]> {
   const repository = await loadRepository("local");
   const { stdout } = await new ProcessRunner().run(
@@ -35,6 +46,22 @@ async function postgresqlClaims(): Promise<Manifest[]> {
   return (await renderedManifests()).filter(
     (manifest) => manifest.kind === "PostgreSQLInstance",
   );
+}
+
+async function workloadManifests(): Promise<WorkloadManifest[]> {
+  const repository = await loadRepository("local");
+  const { stdout } = await new ProcessRunner().run(
+    "helm",
+    [
+      "template",
+      "grants-workload",
+      join(repository.root, "apps/grants/charts/workload"),
+    ],
+    { capture: true },
+  );
+  return parseAllDocuments(stdout)
+    .map((document) => document.toJS() as WorkloadManifest | null)
+    .filter((value): value is WorkloadManifest => value !== null);
 }
 
 async function grantsDockerfile(): Promise<string> {
@@ -62,6 +89,23 @@ test("the grants-db claim retains its data, asks for 1Gi of storage and pins Pos
     retentionPolicy: "Retain",
     storageSize: "1Gi",
     compatibilityVersion: 18,
+  });
+});
+
+test("the grants container gates startup on an HTTPS liveness probe with a 5-second period and 60 failures", async () => {
+  const deployment = (await workloadManifests()).find(
+    ({ kind }) => kind === "Deployment",
+  );
+  const container = deployment?.spec?.template?.spec?.containers?.[0];
+
+  expect(container?.startupProbe).toEqual({
+    httpGet: {
+      path: "/actuator/health/liveness",
+      port: "http",
+      scheme: "HTTPS",
+    },
+    failureThreshold: 60,
+    periodSeconds: 5,
   });
 });
 

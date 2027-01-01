@@ -238,17 +238,6 @@ class SpendRouteTest {
 
     private fun rowsOf(request: String): List<SpendRecord> = store.all().filter { it.request == request }
 
-    private fun draft(request: String, entryId: String) =
-        RecordSpendDraft(
-            request = request,
-            leaf = 11,
-            kind = "sandbox",
-            amountCents = 250L,
-            currency = "USD",
-            source = "sandbox run",
-            entryId = entryId,
-        )
-
     private fun call(method: String, path: String, token: String?, body: String?): HttpResponse<String> {
         val builder = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
             .header("Content-Type", "application/json")
