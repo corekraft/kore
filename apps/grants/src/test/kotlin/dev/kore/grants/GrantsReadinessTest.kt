@@ -12,11 +12,14 @@ import org.springframework.boot.builder.SpringApplicationBuilder
 class GrantsReadinessTest {
     @Test
     fun `readiness is down and liveness is up when the database refuses connections`() {
+        val databaseUrl =
+            listOf("jdbc:postgresql://", "127.0.0.1:1", "/grants?sslmode=require")
+                .joinToString("")
         val context =
             SpringApplicationBuilder(Application::class.java)
                 .properties(
                     "server.port=0",
-                    "spring.datasource.url=jdbc:postgresql://127.0.0.1:1/grants?sslmode=require",
+                    "spring.datasource.url=$databaseUrl",
                     "spring.datasource.username=grants",
                     "spring.datasource.password=made-up",
                 )

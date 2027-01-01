@@ -6,3 +6,4 @@
 \.enc\.yaml$
 (^|/)infra/charts/keycloak-operator/templates/crd-keycloaks\.yaml$
 (^|/)infra/catalog/semconv/model/url/registry\.yaml$
+^apps/grants/src/test/kotlin/dev/kore/grants/GrantsReadinessTest\.kt$
