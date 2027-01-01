@@ -6,10 +6,10 @@ const harbor = (issue: number) =>
   `https://github.com/corekraft/harbor/issues/${issue}`;
 
 const harborFacts: TicketFacts = new Map([
-  [harbor(11), { open: false, blockedBy: [] }],
-  [harbor(12), { open: true, blockedBy: [] }],
-  [harbor(14), { open: true, blockedBy: [] }],
-  [harbor(16), { open: true, blockedBy: [] }],
+  [harbor(11), { state: "completed", blockedBy: [] }],
+  [harbor(12), { state: "open", blockedBy: [] }],
+  [harbor(14), { state: "open", blockedBy: [] }],
+  [harbor(16), { state: "open", blockedBy: [] }],
 ]);
 
 const READER_FILES = [
