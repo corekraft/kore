@@ -15,17 +15,17 @@ import { cleanGitEnv } from "../src/testing/index.js";
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../../..");
 const SCRIPT = ".github/scripts/wait-release-gate.sh";
-export const SHA = "1".repeat(40);
-export const OTHER = "2".repeat(40);
-export const PENDING = "3".repeat(40);
-export const OTHER_PENDING = "4".repeat(40);
-export const RELEASE_BRANCH = "release-please--branches--main";
-export const RELEASE_PR = 9784;
-export const OTHER_RELEASE_PR = 9785;
-const OWN_REPO = { full_name: "corekraft/kore" };
-export const FORK_REPO = { full_name: "someone/kore" };
-const INT = 101;
-const CHECK = 202;
+import {
+  CHECK,
+  INT,
+  OWN_REPO,
+  PENDING_LABEL,
+  RELEASE_BRANCH,
+  SHA,
+} from "./release-gate-wait-constants.js";
+
+export * from "./release-gate-wait-constants.js";
+export * from "./release-gate-wait-messages.js";
 
 const FAKE_DATE = `#!/usr/bin/env bash
 set -euo pipefail
@@ -121,8 +121,13 @@ type Fault =
 
 type RunList = ReturnType<typeof runList>;
 
+export type PullState = "open" | "merged" | "tagged";
+
 export type PendingPull = {
   number: number;
+  state: "open" | "closed";
+  merged_at: string | null;
+  labels: { name: string }[];
   head: { ref: string; repo: { full_name: string } | null };
   merge: string | null;
   integrationRuns: RunList;
@@ -133,13 +138,18 @@ export function pull(
   number: number,
   merge: string | null,
   options: {
+    state?: PullState;
     head?: PendingPull["head"];
     integrationRuns?: RunList;
     checkRuns?: RunList;
   } = {},
 ): PendingPull {
+  const state = options.state ?? "merged";
   return {
     number,
+    state: state === "open" ? "open" : "closed",
+    merged_at: state === "open" ? null : "2027-01-01T00:00:00Z",
+    labels: state === "tagged" ? [] : [{ name: PENDING_LABEL }],
     head: options.head ?? { ref: RELEASE_BRANCH, repo: OWN_REPO },
     merge,
     integrationRuns: options.integrationRuns ?? runList(),
@@ -181,6 +191,9 @@ export function fixture({
   return {
     pulls: pulls.map((pending) => ({
       number: pending.number,
+      state: pending.state,
+      merged_at: pending.merged_at,
+      labels: pending.labels,
       head: pending.head,
       merge_commit_sha: pending.merge,
     })),
@@ -266,41 +279,3 @@ export const greenIntegration = jobs(
   job("integration-harness"),
   job("integration"),
 );
-
-export const passedLine = `Commit ${SHA} passed integration.yml integration-kore, integration.yml integration-harness and check.yml check.\n`;
-
-export const pendingPassedLine = (number: number, commit: string) =>
-  `Release pull request #${number} merge commit ${commit} passed integration.yml integration-kore, integration.yml integration-harness and check.yml check.\n`;
-
-export const timedOut = (waiting: string) =>
-  `::error::The release gate timed out after 0 seconds on commit ${SHA}: ${waiting}. Inspect the push runs of integration.yml and check.yml on ${SHA}, fix what blocks them, or rerun the release.\n`;
-
-export const cancelledRun = (
-  workflow: string,
-  name: string,
-  conclusion: string,
-) =>
-  `::error::${workflow} job ${name} concluded ${conclusion} in a cancelled run on commit ${SHA}. The session that merges a batch cancels the push runs of each commit except the last one. If ${SHA} is not the last commit of its batch, there is nothing to do: the release run of the last commit goes on. If ${SHA} is the last one, rerun the cancelled run, then start release.yaml again.\n`;
-
-export const concluded = (workflow: string, name: string, conclusion: string) =>
-  `::error::${workflow} job ${name} concluded ${conclusion} on commit ${SHA}. Get the job green on this commit, then start release.yaml again; a fix needs a new commit.\n`;
-
-export const skippedJob = (workflow: string, name: string) =>
-  `::error::${workflow} job ${name} was skipped on commit ${SHA}. The release needs a job that ran. Open the push run and look for the cause. If a job before it failed, rerun the failed jobs of that run, then start release.yaml again. If a condition skipped the job, repair the condition in a new commit; the release run of that commit starts by itself.\n`;
-
-export const pendingConcluded = (
-  number: number,
-  commit: string,
-  subject: string,
-  name: string,
-  conclusion: string,
-) =>
-  `::error::release pull request #${number} merge commit ${commit}: ${subject} job ${name} concluded ${conclusion}. Get the job green on that commit, then start release.yaml again; a fix needs a new commit.\n`;
-
-export const pendingWaiting = (
-  number: number,
-  commit: string,
-  subject: string,
-  name: string,
-  state: string,
-) => `release pull request #${number} merge commit ${commit}: ${subject} job ${name} is still ${state}`;

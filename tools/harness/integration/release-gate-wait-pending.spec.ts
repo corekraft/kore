@@ -22,7 +22,7 @@ import {
 } from "./release-gate-wait-support.js";
 
 describe("the release gate wait script pending release pull requests", () => {
-  it("passes as before when no release pull request is open", () => {
+  it("passes as before when no merged untagged release pull request exists", () => {
     const result = wait(fixture({ pulls: [] }));
 
     expect(result.status, result.stderr).toBe(0);

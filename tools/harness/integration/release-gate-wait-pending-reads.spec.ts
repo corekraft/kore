@@ -29,7 +29,7 @@ describe("the release gate wait script pending release pull requests", () => {
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
       timedOut(
-        "open release pull requests list request failed (exit 1): HTTP 502 from GitHub",
+        "merged untagged release pull requests list request failed (exit 1): HTTP 502 from GitHub",
       ),
     );
   });

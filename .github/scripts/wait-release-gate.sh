@@ -6,6 +6,7 @@ poll="${RELEASE_GATE_POLL_SECONDS:-180}"
 repo="$GH_REPO"
 sha="$SHA"
 release_branch=release-please--branches--main
+pending_label="autorelease: pending"
 deadline=$(( $(date +%s) + timeout ))
 
 declare -A run_ids=()
@@ -226,8 +227,13 @@ check_workflow() {
 
 read_pending_pulls() {
   local filter out status=0 line
-  api_get "open release pull requests list" "repos/$repo/pulls?state=open&base=main&per_page=100" || return 1
-  check_json "open release pull requests list" "$api_text" || return 1
+  api_get "merged untagged release pull requests list" "repos/$repo/pulls?state=closed&base=main&head=${repo%%/*}:$release_branch&per_page=100" || return 1
+  check_json "merged untagged release pull requests list" "$api_text" || return 1
+  if [ "$(jq -r 'if (type == "array") and (length == 100) then "yes" else "no" end' <<<"$api_text")" = yes ]; then
+    error_text="The merged untagged release pull requests list of $release_branch is a full page of 100 items, so a merged untagged release pull request on a later page cannot be read. The gate refuses rather than read none. Make the gate read the next page of the list, then start release.yaml again."
+    failures+=("$error_text")
+    return 1
+  fi
   filter='
     if type != "array" then error("the answer is not an array") else . end
     | map(
@@ -238,13 +244,14 @@ read_pending_pulls() {
         | if (.merge_commit_sha != null) and ((.merge_commit_sha | type) != "string") then error("a pull request merge_commit_sha is not a string or null") else . end
       )
     | map(select((.head.ref == $branch) and ((.head.repo.full_name? // "") == $repo)))
+    | map(select((.merged_at != null) and any(.labels[]; .name == $label)))
     | sort_by(.number)
     | .[]
     | "\(.number)\t\(.merge_commit_sha // "null")"
   '
-  out="$(jq -r --arg branch "$release_branch" --arg repo "$repo" "$filter" 2>&1 <<<"$api_text")" || status=$?
+  out="$(jq -r --arg branch "$release_branch" --arg repo "$repo" --arg label "$pending_label" "$filter" 2>&1 <<<"$api_text")" || status=$?
   if [ "$status" -ne 0 ]; then
-    error_text="open release pull requests list answer is unreadable: $(one_line "$out")"
+    error_text="merged untagged release pull requests list answer is unreadable: $(one_line "$out")"
     return 1
   fi
   pending_lines=()
