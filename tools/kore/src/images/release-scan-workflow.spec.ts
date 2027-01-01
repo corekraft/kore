@@ -9,7 +9,6 @@ interface Step {
   run?: string;
   if?: string;
   uses?: string;
-  env?: Record<string, string>;
   with?: Record<string, string>;
   "continue-on-error"?: boolean;
   "working-directory"?: string;
@@ -56,27 +55,15 @@ function commandIndex(lines: string[], pattern: RegExp): number {
 }
 
 const inlineScans = [
-  {
-    step: "Build and push the reference image",
-    scan: "scan-release-image.sh reference ",
-  },
-  {
-    step: "Build, push, sign and verify the static frontend template image",
-    scan: "scan-release-image.sh static-frontend ",
-  },
-  {
-    step: "Build, push, sign and verify the Backstage image",
-    scan: "scan-release-image.sh backstage ",
-  },
-  {
-    step: "Build, push, sign and verify the kore-backup image",
-    scan: "scan-release-image.sh kore-backup ",
-  },
-  {
-    step: "Build, push, sign and verify the canary-prober image",
-    scan: "scan-release-image.sh canary-prober ",
-  },
-];
+  "Build and push the reference image|reference",
+  "Build, push, sign and verify the static frontend template image|static-frontend",
+  "Build, push, sign and verify the Backstage image|backstage",
+  "Build, push, sign and verify the kore-backup image|kore-backup",
+  "Build, push, sign and verify the canary-prober image|canary-prober",
+].map((entry) => {
+  const [step, name] = entry.split("|") as [string, string];
+  return { step, scan: `scan-release-image.sh ${name} ` };
+});
 
 const scanStepNames = [
   "Install the pinned Node, Syft and Grype for the image scans",
@@ -301,6 +288,24 @@ test("collects and uploads the database records even when the release stops", ()
   expect(names).toContain(
     "image-scan-database-${{ github.run_id }}-${{ github.run_attempt }}",
   );
+});
+
+test("collects a scan incomplete record and public line for each image that left none", () => {
+  const script = linesOf("Collect the image scan database records").join("\n");
+  const collected = /for name in ([^;]+); do/.exec(script)?.[1]?.split(" ");
+  const scanned = scanCalls.map(
+    (line) => /scan-release-image\.sh ([a-z-]+) /.exec(line)?.[1] ?? "",
+  );
+  expect(collected?.sort()).toEqual(scanned.sort());
+  expect(script).toContain(
+    'file="$RUNNER_TEMP/image-scan/$name.database.json"',
+  );
+  expect(script).toContain('if [ ! -f "$file" ]; then');
+  expect(script).toContain(
+    'printf \'{"target":"%s","database":{"cause":"scan incomplete"}}\\n\' "$name" > "$file"',
+  );
+  expect(script).toContain('echo "$name: scan failed: scan incomplete"');
+  expect(script).not.toContain("'[]'");
 });
 
 test("attaches each run's database record to the release without replacing an existing asset", () => {

@@ -12,6 +12,15 @@ export interface Invocation {
 
 export type BudgetedRun = { result: CommandResult } | { problem: string };
 
+export class ToolFailure extends Error {
+  readonly original: unknown;
+
+  constructor(original: unknown) {
+    super("A scan tool did not complete.");
+    this.original = original;
+  }
+}
+
 export function runWithinBudget(
   deps: ScanDeps,
   outDir: string,
@@ -32,10 +41,15 @@ export function runWithinBudget(
       problem: `The scan budget of the job is used up before ${tool} starts. The time used is kept in ${path}. ${fixFor(path)}`,
     };
   }
-  const result = deps.run(invocation.command, invocation.args, {
-    timeoutMs: Math.min(toolBudgetMs, remainingMs),
-    env: invocation.env,
-  });
+  let result: CommandResult;
+  try {
+    result = deps.run(invocation.command, invocation.args, {
+      timeoutMs: Math.min(toolBudgetMs, remainingMs),
+      env: invocation.env,
+    });
+  } catch (error) {
+    throw new ToolFailure(error);
+  }
   deps.write(path, JSON.stringify({ runId, usedMs: used + result.durationMs }));
   return { result };
 }

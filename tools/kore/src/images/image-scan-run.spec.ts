@@ -212,10 +212,18 @@ test("reports a failed scan as scan incomplete when the scanner throws unexpecte
   expect(publicLines.join("\n")).not.toContain("secret scanner");
 });
 
-test("prints one fixed line for an unexpected failure, without its message", () => {
+test("prints only the error name, code and phase for an unexpected failure, with no tool text, path or job log", () => {
+  const marker = ["scanner", "output", "marker"].join("-");
   const deps = runDeps();
-  deps.mkdir = () => {
-    throw new Error("disk exploded at /secret/path");
+  const write = deps.write.bind(deps);
+  deps.write = (path, text) => {
+    if (path.endsWith(".database.json")) {
+      throw Object.assign(new Error(`${marker} at /secret/path`), {
+        name: "Error",
+        code: "EACCES",
+      });
+    }
+    write(path, text);
   };
   const errors: string[] = [];
   const exitCode = main(
@@ -226,6 +234,52 @@ test("prints one fixed line for an unexpected failure, without its message", () 
   );
   expect(exitCode).toBe(2);
   expect(errors).toEqual([
-    "The image scan stopped unexpectedly. Run it again with a readable --out directory, and read that directory or the job log for the cause.",
+    "The image scan stopped unexpectedly during the record phase: Error EACCES. Fix the permissions, then run it again.",
   ]);
+  expect(errors.join("\n")).not.toContain(marker);
+  expect(errors.join("\n")).not.toContain("/secret/path");
+  expect(errors.join("\n")).not.toContain("job log");
+});
+
+test("prints Error ENOSPC with its advice when the ignore file read stops on a full disk", () => {
+  const deps = runDeps();
+  deps.readText = () => {
+    throw Object.assign(
+      new Error("ENOSPC: no space left on device, open '/secret/path'"),
+      { code: "ENOSPC" },
+    );
+  };
+  const errors: string[] = [];
+  const exitCode = main(
+    runArgs,
+    deps,
+    () => {},
+    (line) => errors.push(line),
+  );
+  expect(exitCode).toBe(2);
+  expect(errors).toEqual([
+    "The image scan stopped unexpectedly during the ignore file phase: Error ENOSPC. Free space on the disk, then run it again.",
+  ]);
+  expect(errors.join("\n")).not.toContain("/secret/path");
+});
+
+test("prints the database phase when the out folder cannot be created", () => {
+  const deps = runDeps();
+  deps.mkdir = () => {
+    throw Object.assign(new Error("disk exploded at /secret/path"), {
+      code: "EACCES",
+    });
+  };
+  const errors: string[] = [];
+  const exitCode = main(
+    runArgs,
+    deps,
+    () => {},
+    (line) => errors.push(line),
+  );
+  expect(exitCode).toBe(2);
+  expect(errors).toEqual([
+    "The image scan stopped unexpectedly during the database phase: Error EACCES. Fix the permissions, then run it again.",
+  ]);
+  expect(errors.join("\n")).not.toContain("/secret/path");
 });

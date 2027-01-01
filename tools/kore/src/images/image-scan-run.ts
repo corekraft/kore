@@ -12,6 +12,7 @@ import {
   type ScanCause,
   type TargetScan,
 } from "./image-scan-judge.js";
+import { ToolFailure } from "./image-scan-budget.js";
 import {
   readDatabase,
   realDeps,
@@ -33,10 +34,32 @@ export interface ImageScanRun {
 const scanNotRunCode = 1;
 const unexpectedExitCode = 2;
 const ignoreFile = "infra/catalog/image-scan-ignore.json";
-const unexpectedLine =
-  "The image scan stopped unexpectedly. Run it again with a readable --out directory, and read that directory or the job log for the cause.";
+
+type ScanPhase = "ignore file" | "database" | "scan" | "record";
 
 class ArgumentError extends Error {}
+
+class PhaseFailure extends Error {
+  readonly phase: ScanPhase;
+  readonly original: unknown;
+
+  constructor(phase: ScanPhase, original: unknown) {
+    super("The image scan stopped unexpectedly.");
+    this.phase = phase;
+    this.original = original;
+  }
+}
+
+function inPhase<T>(phase: ScanPhase, operation: () => T): T {
+  try {
+    return operation();
+  } catch (error) {
+    if (error instanceof PhaseFailure) {
+      throw error;
+    }
+    throw new PhaseFailure(phase, error);
+  }
+}
 
 export const realRunDeps: RunDeps = {
   ...realDeps,
@@ -45,35 +68,50 @@ export const realRunDeps: RunDeps = {
 
 export function runImageScan(argv: string[], deps: RunDeps): ImageScanRun {
   const { targets, outDir, reportFile } = parseArguments(argv);
-  deps.mkdir(outDir);
-  const { ignore, ignoreProblem } = readIgnore(deps.readText(ignoreFile));
-  tryUpdateDatabase(deps, outDir);
-  const database = checkDatabase(deps, outDir);
-  const now = deps.now?.() ?? new Date().toISOString();
-  const scans = targets.map((target) => scanOne(deps, { ...target, outDir }));
-  const verdict = judgeImageScan({
-    now,
-    database,
-    scans,
-    ignore,
-    ignoreProblem,
+  const { ignore, ignoreProblem } = inPhase("ignore file", () =>
+    readIgnore(deps.readText(ignoreFile)),
+  );
+  const { database, now } = inPhase("database", () => {
+    deps.mkdir(outDir);
+    tryUpdateDatabase(deps, outDir);
+    return {
+      database: checkDatabase(deps, outDir),
+      now: deps.now?.() ?? new Date().toISOString(),
+    };
   });
-  const databaseFault = databaseCause(database, now);
-  for (const target of targets) {
-    deps.write(
-      `${outDir}/${target.name}.database.json`,
-      `${JSON.stringify(record(target.name, database, databaseFault), null, 2)}\n`,
+  const outcome = inPhase("scan", () => {
+    const scans = targets.map((target) => scanOne(deps, { ...target, outDir }));
+    return {
+      scans,
+      verdict: judgeImageScan({
+        now,
+        database,
+        scans,
+        ignore,
+        ignoreProblem,
+      }),
+    };
+  });
+  return inPhase("record", () => {
+    const databaseFault = databaseCause(database, now);
+    for (const target of targets) {
+      deps.write(
+        `${outDir}/${target.name}.database.json`,
+        `${JSON.stringify(record(target.name, database, databaseFault), null, 2)}\n`,
+      );
+    }
+    if (reportFile) {
+      deps.write(reportFile, renderImageScanVerdict(outcome.verdict, database));
+    }
+    const causes = outcome.scans.map((scan) =>
+      failureCause(scan, databaseFault),
     );
-  }
-  if (reportFile) {
-    deps.write(reportFile, renderImageScanVerdict(verdict, database));
-  }
-  const causes = scans.map((scan) => failureCause(scan, databaseFault));
-  return {
-    publicLines: publicOutput(scans, database, causes),
-    scanFailed: causes.some((cause) => cause !== undefined),
-    verdict,
-  };
+    return {
+      publicLines: publicOutput(outcome.scans, database, causes),
+      scanFailed: causes.some((cause) => cause !== undefined),
+      verdict: outcome.verdict,
+    };
+  });
 }
 
 function publicOutput(
@@ -126,8 +164,11 @@ function failureCause(
 function tryUpdateDatabase(deps: RunDeps, outDir: string): void {
   try {
     updateDatabase(deps, outDir);
-  } catch {
-    return;
+  } catch (error) {
+    if (error instanceof ToolFailure) {
+      return;
+    }
+    throw error;
   }
 }
 
@@ -135,7 +176,10 @@ function checkDatabase(deps: RunDeps, outDir: string): DatabaseCheck {
   try {
     return readDatabase(deps, outDir);
   } catch (error) {
-    return { cause: "scan incomplete", problem: problemOf(error) };
+    if (!(error instanceof ToolFailure)) {
+      throw error;
+    }
+    return { cause: "scan incomplete", problem: problemOf(error.original) };
   }
 }
 
@@ -146,12 +190,15 @@ function scanOne(
   try {
     return scanTarget(deps, target);
   } catch (error) {
+    if (!(error instanceof ToolFailure)) {
+      throw error;
+    }
     return {
       target: target.name,
       status: "incomplete",
       findings: [],
       cause: "scan incomplete",
-      problem: problemOf(error),
+      problem: problemOf(error.original),
     };
   }
 }
@@ -227,9 +274,38 @@ export function main(
     }
     return scanFailed ? scanNotRunCode : 0;
   } catch (error) {
-    printError(error instanceof ArgumentError ? error.message : unexpectedLine);
+    printError(
+      error instanceof ArgumentError ? error.message : unexpectedLine(error),
+    );
     return unexpectedExitCode;
   }
+}
+
+function unexpectedLine(error: unknown): string {
+  const phase = error instanceof PhaseFailure ? error.phase : "record";
+  const original = error instanceof PhaseFailure ? error.original : error;
+  const name = original instanceof Error ? original.name : "Error";
+  const code = systemCode(original);
+  const cause = code ? `${name} ${code}` : name;
+  return `The image scan stopped unexpectedly during the ${phase} phase: ${cause}. ${adviceFor(code)}`;
+}
+
+function systemCode(error: unknown): string | undefined {
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  return typeof code === "string" && code.length > 0 ? code : undefined;
+}
+
+function adviceFor(code: string | undefined): string {
+  if (code === "ENOSPC") {
+    return "Free space on the disk, then run it again.";
+  }
+  if (code === "EACCES" || code === "EPERM") {
+    return "Fix the permissions, then run it again.";
+  }
+  if (code === "ENOENT") {
+    return "Create the missing file or folder, then run it again.";
+  }
+  return "Fix the cause of the error, then run it again.";
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

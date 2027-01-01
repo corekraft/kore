@@ -459,14 +459,17 @@ jobs:
         run: |
           set -euo pipefail
           records="$RUNNER_TEMP/image-scan-records"
-          mkdir -p "$records"
+          mkdir -p "$records" "$RUNNER_TEMP/image-scan"
+          for name in reference static-frontend kotlin-bff backstage kore-backup keycloak canary-prober; do
+            file="$RUNNER_TEMP/image-scan/$name.database.json"
+            if [ ! -f "$file" ]; then
+              printf '{"target":"%s","database":{"cause":"scan incomplete"}}\n' "$name" > "$file"
+              echo "$name: scan failed: scan incomplete"
+            fi
+          done
           shopt -s nullglob
           files=("$RUNNER_TEMP"/image-scan/*.database.json)
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo '[]' > "$records/image-scan-database.json"
-          else
-            jq -s '.' "${files[@]}" > "$records/image-scan-database.json"
-          fi
+          jq -s '.' "${files[@]}" > "$records/image-scan-database.json"
       - id: record
         name: Name the image scan database record
         timeout-minutes: 3
