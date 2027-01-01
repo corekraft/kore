@@ -13,4 +13,3 @@ mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p ima
 cp images/keycloak/session-mapper/build/libs/keycloak-session-mapper.jar "$keycloak_context/session-mapper.jar"
 docker build --file images/keycloak/Dockerfile --tag kore-release-check/keycloak:check "$keycloak_context"
 docker build --file images/canary-prober/Dockerfile --tag kore-release-check/canary-prober:check tools/kore
-docker build --file images/uptime-publisher/Dockerfile --tag kore-release-check/kore-uptime-publisher:check tools/harness

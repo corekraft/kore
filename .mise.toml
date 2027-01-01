@@ -227,8 +227,8 @@ description = "Run the integration config specs that pin the reference app Docke
 run = "npm --prefix tools/kore run test:integration -- integration/config/config-pins.spec.ts integration/config/image-pins.spec.ts"
 
 [tasks.test-unit-base-image-pins]
-description = "Run the unit config specs that pin the Node base images of the Backstage, kore-backup and canary-prober Dockerfiles, the release steps of the uptime publisher image, and the Node version job of check.yml. Reads files only; no cluster and no Docker"
-run = "mise run test-related tools/kore/src/config/backstage-dockerfile.spec.ts tools/kore/src/config/kore-backup-dockerfile.spec.ts tools/kore/src/config/kore-uptime-publisher-image.spec.ts tools/kore/src/config/canary-prober-dockerfile.spec.ts tools/kore/src/config/base-image-node-version.spec.ts"
+description = "Run the unit config specs that pin the Node base images of the Backstage, kore-backup and canary-prober Dockerfiles and the Node version job of check.yml. Reads files only; no cluster and no Docker"
+run = "mise run test-related tools/kore/src/config/backstage-dockerfile.spec.ts tools/kore/src/config/kore-backup-dockerfile.spec.ts tools/kore/src/config/canary-prober-dockerfile.spec.ts tools/kore/src/config/base-image-node-version.spec.ts"
 
 [tasks.test-integration-lanes-image]
 description = "Run the config spec of the lanes image: its Jib plugin, base image, Spring Boot pins in the lanes build and its mcp subproject, and its user. No cluster and no Docker"
@@ -1034,7 +1034,7 @@ run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .g
 
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"
-run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/uptime-publisher/Dockerfile images/keycloak/Dockerfile"
+run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/keycloak/Dockerfile"
 
 [tasks.scan]
 description = "Run every security and quality scan"
