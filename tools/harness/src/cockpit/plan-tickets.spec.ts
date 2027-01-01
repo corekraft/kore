@@ -242,7 +242,7 @@ describe("ticketFactsOf advises when the answer has no repository", () => {
     );
 
     expect(warnings).toEqual([
-      `Could not read issue #9306 from GitHub (API rate limit already exceeded for site ID installation.). The plan uses the tick box of that ticket instead. Read the message of GitHub above. If it names a rate limit, wait until the limit resets, at most one hour. If not, check that GITHUB_TOKEN can read this repository. Then run the command again.\n`,
+      `Could not read the ticket ${link(9306)} from GitHub (API rate limit already exceeded for site ID installation.). The plan uses the tick box of that ticket instead. Read the message of GitHub above. If it names a rate limit, wait until the limit resets, at most one hour. If not, check that GITHUB_TOKEN can read this repository. Then run the command again.\n`,
     ]);
   });
 
@@ -251,7 +251,7 @@ describe("ticketFactsOf advises when the answer has no repository", () => {
     const warnings = await warningsOf({ data: {} }, 9307);
 
     expect(warnings).toEqual([
-      `Could not read issue #9307 from GitHub (the answer has no repository). The plan uses the tick box of that ticket instead. GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.\n`,
+      `Could not read the ticket ${link(9307)} from GitHub (the answer has no repository). The plan uses the tick box of that ticket instead. GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.\n`,
     ]);
   });
 });

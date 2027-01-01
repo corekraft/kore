@@ -10,7 +10,7 @@ const link = (issue: number) =>
   `https://github.com/corekraft/kore/issues/${issue}`;
 
 const issueFailure = (issue: number, reason: string, fix: string) =>
-  `Could not read issue #${issue} from GitHub (${reason}). The plan uses the tick box of that ticket instead. ${fix}\n`;
+  `Could not read the ticket ${link(issue)} from GitHub (${reason}). The plan uses the tick box of that ticket instead. ${fix}\n`;
 
 const requestFailure = (count: number, reason: string, fix: string) =>
   `Could not read ${count} plan ticket${count === 1 ? "" : "s"} from GitHub (${reason}). The plan uses the tick box of each of those tickets instead. ${fix}\n`;
@@ -275,7 +275,7 @@ describe("ticketFactsOf advises the network and missing issue fixes", () => {
     expect(await readOf(fetch, planOfOne(9301))).toEqual({
       facts: [],
       warnings: [
-        `Could not read issue #9301 from GitHub (status 500). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`,
+        `Could not read the ticket ${link(9301)} from GitHub (status 500). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`,
       ],
     });
   });
@@ -291,7 +291,7 @@ describe("ticketFactsOf advises the network and missing issue fixes", () => {
     expect(await readOf(fetch, planOfOne(9302))).toEqual({
       facts: [],
       warnings: [
-        `Could not read issue #9302 from GitHub (Could not resolve to an Issue with the number of 9302.). The plan uses the tick box of that ticket instead. Check that the link in the plan names an issue that exists, and that GITHUB_TOKEN can read it, then run the command again.\n`,
+        `Could not read the ticket ${link(9302)} from GitHub (Could not resolve to an Issue with the number of 9302.). The plan uses the tick box of that ticket instead. Check that the link in the plan names an issue that exists, and that GITHUB_TOKEN can read it, then run the command again.\n`,
       ],
     });
   });
@@ -306,7 +306,7 @@ describe("ticketFactsOf advises the network and missing issue fixes", () => {
     expect(await readOf(fetch, planOfOne(9305))).toEqual({
       facts: [],
       warnings: [
-        `Could not read issue #9305 from GitHub (the answer has no issue). The plan uses the tick box of that ticket instead. Check that the link in the plan names an issue that exists, and that GITHUB_TOKEN can read it, then run the command again.\n`,
+        `Could not read the ticket ${link(9305)} from GitHub (the answer has no issue). The plan uses the tick box of that ticket instead. Check that the link in the plan names an issue that exists, and that GITHUB_TOKEN can read it, then run the command again.\n`,
       ],
     });
   });
@@ -335,7 +335,7 @@ describe("ticketFactsOf advises the blocked-by limit and unknown answer fixes", 
     expect(await readOf(fetch, planOfOne(9303))).toEqual({
       facts: [[link(9303), { state: "open", blockedBy: null }]],
       warnings: [
-        `Could not read the blocked-by links of issue #9303 from GitHub (GitHub listed more than 50 blocked-by links, the most one read returns (BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts)). The ticket keeps its state, and its step stays blocked. Remove blocked-by links that are not needed, or raise BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts, then run the command again.\n`,
+        `Could not read the blocked-by links of the ticket ${link(9303)} from GitHub (GitHub listed more than 50 blocked-by links, the most one read returns (BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts)). The ticket keeps its state, and its step stays blocked. Remove blocked-by links that are not needed, or raise BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts, then run the command again.\n`,
       ],
     });
   });
@@ -349,7 +349,7 @@ describe("ticketFactsOf advises the blocked-by limit and unknown answer fixes", 
     expect(await readOf(fetch, planOfOne(9304))).toEqual({
       facts: [],
       warnings: [
-        `Could not read issue #9304 from GitHub (the answer has no state). The plan uses the tick box of that ticket instead. GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.\n`,
+        `Could not read the ticket ${link(9304)} from GitHub (the answer has no state). The plan uses the tick box of that ticket instead. GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.\n`,
       ],
     });
   });

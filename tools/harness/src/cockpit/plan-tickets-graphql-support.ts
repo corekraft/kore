@@ -7,10 +7,10 @@ export const link = (issue: number) =>
   `https://github.com/corekraft/kore/issues/${issue}`;
 
 export const issueFailure = (issue: number, reason: string, fix: string) =>
-  `Could not read issue #${issue} from GitHub (${reason}). The plan uses the tick box of that ticket instead. ${fix}\n`;
+  `Could not read the ticket ${link(issue)} from GitHub (${reason}). The plan uses the tick box of that ticket instead. ${fix}\n`;
 
 export const blockersFailure = (issue: number, reason: string, fix: string) =>
-  `Could not read the blocked-by links of issue #${issue} from GitHub (${reason}). The ticket keeps its state, and its step stays blocked. ${fix}\n`;
+  `Could not read the blocked-by links of the ticket ${link(issue)} from GitHub (${reason}). The ticket keeps its state, and its step stays blocked. ${fix}\n`;
 
 export const BLOCKED_BY_LIMIT_REASON =
   "GitHub listed more than 50 blocked-by links, the most one read returns (BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts)";

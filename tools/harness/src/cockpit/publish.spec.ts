@@ -328,7 +328,7 @@ describe("publishOf reads each plan ticket from GitHub with GITHUB_TOKEN", () =>
       hasFact: false,
       ok: true,
       firstError:
-        "Could not read issue #5002 from GitHub (status 500). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n",
+        "Could not read the ticket https://github.com/corekraft/kore/issues/5002 from GitHub (status 500). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n",
     });
   });
 });

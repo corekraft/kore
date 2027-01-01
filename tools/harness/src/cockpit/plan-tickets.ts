@@ -231,11 +231,11 @@ function issueLinksOf(planTexts: readonly string[]): IssueLink[] {
 }
 
 function issueFailure(issue: number, reason: string, fix: string): string {
-  return `Could not read issue #${issue} from GitHub (${reason}). The plan uses the tick box of that ticket instead. ${fix}\n`;
+  return `Could not read the ticket https://github.com/${REPO_OWNER}/${REPO_NAME}/issues/${issue} from GitHub (${reason}). The plan uses the tick box of that ticket instead. ${fix}\n`;
 }
 
 function blockersFailure(issue: number, reason: string, fix: string): string {
-  return `Could not read the blocked-by links of issue #${issue} from GitHub (${reason}). The ticket keeps its state, and its step stays blocked. ${fix}\n`;
+  return `Could not read the blocked-by links of the ticket https://github.com/${REPO_OWNER}/${REPO_NAME}/issues/${issue} from GitHub (${reason}). The ticket keeps its state, and its step stays blocked. ${fix}\n`;
 }
 
 function requestFailureNotice(
