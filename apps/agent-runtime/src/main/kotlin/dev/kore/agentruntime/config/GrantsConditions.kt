@@ -10,6 +10,4 @@ abstract class SettingSetCondition(private val setting: String) : Condition {
         Binder.get(context.environment).bind(setting, String::class.java).orElse(null)?.isNotBlank() == true
 }
 
-class GrantsWorkerIdentityCondition : SettingSetCondition("agent-runtime.grants.base-url")
-
 class GrantsSignInCondition : SettingSetCondition("agent-runtime.grants.client-id")

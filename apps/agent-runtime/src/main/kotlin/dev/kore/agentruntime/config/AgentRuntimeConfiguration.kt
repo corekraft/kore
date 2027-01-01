@@ -20,17 +20,10 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.FlaggerSource
 import dev.kore.agentruntime.flags.KEY_SET_TIME_LIMIT
 import dev.kore.agentruntime.flags.SANDBOX_API
-import dev.kore.agentruntime.flags.RESUME_WAITS
 import dev.kore.agentruntime.flags.START_WAITS
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
-import dev.kore.agentruntime.identity.GrantsSignIn
-import dev.kore.agentruntime.identity.GrantsWorkerIdentityPort
-import dev.kore.agentruntime.identity.HttpGrantsTransport
-import dev.kore.agentruntime.identity.NO_GRANTS_SIGN_IN
-import dev.kore.agentruntime.identity.ServiceAccountGrantsSignIn
 import dev.kore.agentruntime.identity.WorkerIdentityPort
-import dev.kore.agentruntime.identity.grantsHttpClient
 import dev.kore.agentruntime.result.GitHubHosts
 import dev.kore.agentruntime.result.HttpGitHubTransport
 import dev.kore.agentruntime.sandbox.ArchivePort
@@ -52,6 +45,7 @@ import dev.kore.agentruntime.undercurrent.ReportLog
 import dev.kore.agentruntime.undercurrent.SandboxReports
 import dev.kore.agentruntime.undercurrent.UndercurrentReportPort
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.EgressPolicy
 import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
@@ -72,7 +66,6 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Conditional
 import org.springframework.context.annotation.Configuration
 
 private const val CALLERS_OFF = "The service cannot tell who calls, because its caller check is off. Ask the " +
@@ -160,10 +153,9 @@ class AgentRuntimeConfiguration {
         }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
         val startWaits = { flags.isOn(START_WAITS, CLUSTER_SUBJECT) }
-        val resumeWaits = { flags.isOn(RESUME_WAITS, CLUSTER_SUBJECT) }
         val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate, startWaits)
         val records = SandboxRecordFiles(Path.of(substrate.records))
-        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel, resumeWaits)
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel)
     }
 
     @Bean
@@ -220,6 +212,7 @@ class AgentRuntimeConfiguration {
         personClientId = person.clientId,
         credentialFilter = credentialFilter.getIfAvailable { NoFilter },
         reports = reports,
+        grants = { EgressPolicy.grantNames() },
     )
 
     @Bean
@@ -284,44 +277,6 @@ class AgentRuntimeConfiguration {
         }
         val ledger = ConsentLedger(Path.of(settings.substrate.records, "consent"), consent, clock)
         return ConsentWork(consent, ledger)
-    }
-
-    @Bean
-    @Conditional(GrantsSignInCondition::class)
-    fun grantsSignIn(settings: AgentRuntimeSettings): GrantsSignIn {
-        val grants = settings.grants
-        check(grants.realmTokenUrl.isNotBlank()) {
-            "agent-runtime.grants.client-id has a value, so agent-runtime.grants.realm-token-url must be set. " +
-                "Set it to the token endpoint of the realm, such as https://<host>/realms/platform/protocol/openid-connect/token."
-        }
-        check(grants.realmTokenUrl.startsWith("https://")) {
-            "agent-runtime.grants.realm-token-url is ${grants.realmTokenUrl}. Set it to an https address of the realm, " +
-                "because each call carries a client assertion."
-        }
-        check(grants.realmCaFile.isNotBlank()) {
-            "agent-runtime.grants.client-id has a value, so agent-runtime.grants.realm-ca-file must be set. " +
-                "Set it to the PEM file of the certificate authority of the realm, mounted in the pod."
-        }
-        return ServiceAccountGrantsSignIn(
-            realmTokenUrl = grants.realmTokenUrl,
-            clientId = grants.clientId,
-            tokenFile = grants.tokenFile,
-            scope = grants.scope.ifBlank { null },
-            client = grantsHttpClient(grants.realmCaFile, "agent-runtime.grants.realm-ca-file"),
-            clock = Clock.systemUTC(),
-        )
-    }
-
-    @Bean
-    @Conditional(GrantsWorkerIdentityCondition::class)
-    fun grantsWorkerIdentity(
-        settings: AgentRuntimeSettings,
-        signIns: ObjectProvider<GrantsSignIn>,
-    ): WorkerIdentityPort {
-        val grants = settings.grants
-        val signIn = signIns.getIfAvailable() ?: NO_GRANTS_SIGN_IN
-        val client = grantsHttpClient(grants.caFile, "agent-runtime.grants.ca-file")
-        return GrantsWorkerIdentityPort(HttpGrantsTransport(grants.baseUrl, client), signIn)
     }
 
     @Bean

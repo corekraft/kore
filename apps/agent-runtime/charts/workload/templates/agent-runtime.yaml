@@ -22,38 +22,14 @@
 {{- if and $reports (not $undercurrentBase) }}
 {{- fail "The feature agent-runtime-sandbox-reports is on, and undercurrent.base is empty. Set undercurrent.base to the base address of the Undercurrent registration route in the values file of kore-agent-runtime, or keep the feature off." }}
 {{- end }}
+{{- $grants := index (.Values.features | default dict) "agent-runtime-grants" }}
 {{- $grantsBase := ((.Values.grants | default dict).baseUrl | default "") }}
-{{- $grantsCaConfigMap := ((.Values.grants | default dict).caConfigMap | default "") }}
-{{- $grantsCaKey := ((.Values.grants | default dict).caKey | default "") }}
-{{- $grantsClientId := ((.Values.grants | default dict).clientId | default "") }}
-{{- $grantsRealmCaConfigMap := ((.Values.grants | default dict).realmCaConfigMap | default "") }}
-{{- $grantsRealmCaKey := ((.Values.grants | default dict).realmCaKey | default "") }}
-{{- $grantsRealmTokenUrl := ((.Values.grants | default dict).realmTokenUrl | default "") }}
-{{- $grantsScope := ((.Values.grants | default dict).scope | default "") }}
-{{- $grantsTokenAudience := ((.Values.grants | default dict).tokenAudience | default "") }}
-{{- if and $grantsBase (not (hasPrefix "https://" $grantsBase)) }}
-{{- fail (printf "grants.baseUrl is %s, which does not start with https://. Set grants.baseUrl to an https address of Grants, in the values file of kore-agent-runtime, because each call carries a token." $grantsBase) }}
+{{- $grantsCa := ((.Values.grants | default dict).caFile | default "") }}
+{{- if and $grants (not $grantsBase) }}
+{{- fail "The feature agent-runtime-grants is on, and grants.baseUrl is empty. Set grants.baseUrl to the base address of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
 {{- end }}
-{{- if and $grantsRealmTokenUrl (not (hasPrefix "https://" $grantsRealmTokenUrl)) }}
-{{- fail (printf "grants.realmTokenUrl is %s, which does not start with https://. Set grants.realmTokenUrl to an https address of the realm of Grants, in the values file of kore-agent-runtime, because each call carries a client assertion." $grantsRealmTokenUrl) }}
-{{- end }}
-{{- if and $grantsClientId (not $grantsRealmTokenUrl) }}
-{{- fail "The Grants sign-in is on, because grants.clientId is set, and grants.realmTokenUrl is empty. Set grants.realmTokenUrl to the token address of the realm of Grants, in the values file of kore-agent-runtime, or clear grants.clientId to turn the sign-in off." }}
-{{- end }}
-{{- if and $grantsClientId (not $grantsTokenAudience) }}
-{{- fail "The Grants sign-in is on, because grants.clientId is set, and grants.tokenAudience is empty. Set grants.tokenAudience to the audience of the projected token of Grants, in the values file of kore-agent-runtime, or clear grants.clientId to turn the sign-in off." }}
-{{- end }}
-{{- if and (or $grantsBase $grantsClientId) (not $grantsCaConfigMap) }}
-{{- fail "Grants is on, because grants.baseUrl or grants.clientId is set, and grants.caConfigMap is empty. Set grants.caConfigMap to the name of the ConfigMap that holds the PEM file of the certificate authority of Grants, in the values file of kore-agent-runtime, or clear grants.baseUrl and grants.clientId to turn Grants off." }}
-{{- end }}
-{{- if and (or $grantsBase $grantsClientId) (not $grantsRealmCaConfigMap) }}
-{{- fail "Grants is on, because grants.baseUrl or grants.clientId is set, and grants.realmCaConfigMap is empty. Set grants.realmCaConfigMap to the name of the ConfigMap that holds the PEM file of the certificate authority of the realm of Grants, in the values file of kore-agent-runtime, or clear grants.baseUrl and grants.clientId to turn Grants off." }}
-{{- end }}
-{{- if and $grantsCaConfigMap (not $grantsCaKey) }}
-{{- fail "grants.caConfigMap is set, and grants.caKey is empty. Set grants.caKey to the key of the ConfigMap that holds the PEM file of the certificate authority of Grants, for example ca.pem, in the values file of kore-agent-runtime. The pod mounts the file under that key." }}
-{{- end }}
-{{- if and $grantsRealmCaConfigMap (not $grantsRealmCaKey) }}
-{{- fail "grants.realmCaConfigMap is set, and grants.realmCaKey is empty. Set grants.realmCaKey to the key of the ConfigMap that holds the PEM file of the certificate authority of the realm of Grants, for example realm-ca.pem, in the values file of kore-agent-runtime. The pod mounts the file under that key." }}
+{{- if and $grants (not $grantsCa) }}
+{{- fail "The feature agent-runtime-grants is on, and grants.caFile is empty. Set grants.caFile to the PEM file of the certificate authority of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
 {{- end }}
 apiVersion: v1
 kind: ServiceAccount
@@ -133,31 +109,11 @@ spec:
             - name: AGENTRUNTIME_UNDERCURRENT_TOKENFILE
               value: /var/run/secrets/undercurrent/token
             {{- end }}
-            {{- if $grantsBase }}
+            {{- if $grants }}
             - name: AGENTRUNTIME_GRANTS_BASEURL
               value: {{ $grantsBase | quote }}
-            {{- end }}
-            {{- if $grantsCaConfigMap }}
             - name: AGENTRUNTIME_GRANTS_CAFILE
-              value: {{ printf "/var/run/secrets/grants-ca/%s" $grantsCaKey | quote }}
-            {{- end }}
-            {{- if $grantsRealmCaConfigMap }}
-            - name: AGENTRUNTIME_GRANTS_REALMCAFILE
-              value: {{ printf "/var/run/secrets/grants-realm-ca/%s" $grantsRealmCaKey | quote }}
-            {{- end }}
-            {{- if $grantsClientId }}
-            - name: AGENTRUNTIME_GRANTS_CLIENTID
-              value: {{ $grantsClientId | quote }}
-            - name: AGENTRUNTIME_GRANTS_TOKENFILE
-              value: /var/run/secrets/grants/token
-            {{- end }}
-            {{- if $grantsRealmTokenUrl }}
-            - name: AGENTRUNTIME_GRANTS_REALMTOKENURL
-              value: {{ $grantsRealmTokenUrl | quote }}
-            {{- end }}
-            {{- if $grantsScope }}
-            - name: AGENTRUNTIME_GRANTS_SCOPE
-              value: {{ $grantsScope | quote }}
+              value: {{ $grantsCa | quote }}
             {{- end }}
             {{- if kindIs "map" .Values.flags }}
             - name: AGENTRUNTIME_FLAGSFILE
@@ -217,15 +173,6 @@ spec:
             {{- if $reports }}
             - {name: undercurrent, mountPath: /var/run/secrets/undercurrent, readOnly: true}
             {{- end }}
-            {{- if $grantsClientId }}
-            - {name: grants, mountPath: /var/run/secrets/grants, readOnly: true}
-            {{- end }}
-            {{- if $grantsCaConfigMap }}
-            - {name: grants-ca, mountPath: /var/run/secrets/grants-ca, readOnly: true}
-            {{- end }}
-            {{- if $grantsRealmCaConfigMap }}
-            - {name: grants-realm-ca, mountPath: /var/run/secrets/grants-realm-ca, readOnly: true}
-            {{- end }}
             {{- if kindIs "map" .Values.flags }}
             - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
             {{- end }}
@@ -279,29 +226,6 @@ spec:
                   audience: undercurrent-registration
                   expirationSeconds: 3600
                   path: token
-        {{- end }}
-        {{- if $grantsClientId }}
-        - name: grants
-          projected:
-            sources:
-              - serviceAccountToken:
-                  audience: {{ $grantsTokenAudience | quote }}
-                  expirationSeconds: 600
-                  path: token
-        {{- end }}
-        {{- if $grantsCaConfigMap }}
-        - name: grants-ca
-          configMap:
-            name: {{ $grantsCaConfigMap | quote }}
-            items:
-              - {key: {{ $grantsCaKey | quote }}, path: {{ $grantsCaKey | quote }}}
-        {{- end }}
-        {{- if $grantsRealmCaConfigMap }}
-        - name: grants-realm-ca
-          configMap:
-            name: {{ $grantsRealmCaConfigMap | quote }}
-            items:
-              - {key: {{ $grantsRealmCaKey | quote }}, path: {{ $grantsRealmCaKey | quote }}}
         {{- end }}
         {{- if kindIs "map" .Values.flags }}
         - name: flags

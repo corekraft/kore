@@ -1,12 +1,12 @@
 package dev.kore.agentruntime.undercurrent
 
-import dev.kore.agentruntime.identity.READ_TOKEN_FILE
-import dev.kore.agentruntime.identity.readProjectedToken
 import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.Path
 import java.time.Duration
 import tools.jackson.databind.json.JsonMapper
 
@@ -14,7 +14,7 @@ class UndercurrentReportPort(
     private val baseUrl: String,
     private val tokenFile: String,
     private val client: HttpClient = HttpClient.newHttpClient(),
-    private val readTokenFile: (String) -> String = READ_TOKEN_FILE,
+    private val readTokenFile: (String) -> String = { Files.readString(Path.of(it)) },
 ) : ReportPort {
     override fun send(report: SandboxReport): ReportAnswer {
         if (baseUrl.isBlank()) {
@@ -80,7 +80,12 @@ class UndercurrentReportPort(
             ),
         )
 
-    private fun readToken(): String? = readProjectedToken(tokenFile, readTokenFile)
+    private fun readToken(): String? =
+        try {
+            readTokenFile(tokenFile).trim().ifBlank { null }?.takeIf { token -> token.all { it in '!'..'~' } }
+        } catch (failure: IOException) {
+            null
+        }
 
     private companion object {
         const val BASE_SETTING = "agent-runtime.undercurrent.base"

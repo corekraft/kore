@@ -18,16 +18,5 @@ githubEgress: { read: "", ranges: [] }
 callerTokens: { issuer: "", jwkSetUri: "" }
 tls: { issuer: "" }
 person: { clientId: "" }
-grants:
-  baseUrl: ""
-  caConfigMap: ""
-  caKey: ""
-  clientId: ""
-  realmCaConfigMap: ""
-  realmCaKey: ""
-  realmTokenUrl: ""
-  scope: ""
-  tokenAudience: ""
-  grantsEgress: { namespace: "", podLabel: "", podPort: "" }
-  realmEgress: { namespace: "", podLabel: "", podPort: "" }
+grants: { baseUrl: "", caFile: "" }
 serviceLimits: {}

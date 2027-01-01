@@ -11,10 +11,10 @@ const EVIDENCE_JOB = {
   },
 } as const;
 
-type Node = { [key: string]: string | Node };
+type Node = { [key: string]: unknown };
 
 const isMap = (value: unknown): value is Node =>
-  typeof value === "object" && value !== null;
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function scopeProblems(job: Node): string[] {
   const requested = isMap(job["permissions"]) ? job["permissions"] : {};

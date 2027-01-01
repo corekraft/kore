@@ -51,7 +51,7 @@ class GrantsWorkerIdentityPortTest {
         val refused = assertInstanceOf(IdentityAnswer.Refused::class.java, port.issue(request))
 
         assertEquals(GRANT_MISMATCH, refused.code)
-        assertTrue("made-up-payments" in refused.message, refused.message)
+        assertTrue("recording-api" in refused.message, refused.message)
         assertEquals(
             listOf("POST /api/v1/worker-identities", "DELETE /api/v1/worker-identities/wid-1"),
             grants.calls,

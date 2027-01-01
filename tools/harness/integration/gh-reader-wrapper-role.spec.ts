@@ -1,5 +1,11 @@
-import { execFileSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -84,6 +90,31 @@ describe("the agents role delivers the gh wrapper", () => {
     expect(read("defaults/main.yaml")).toMatch(
       /agents_gh_helper: "!\/home\/\{\{ agents_user \}\}\/\.local\/share\/mise\/shims\/gh auth git-credential"/,
     );
+  });
+});
+
+describe("the gh-reader mint uses the absolute mise node shim", () => {
+  it("mints a token through the absolute mise node shim with a short PATH", () => {
+    const defaults = read("defaults/main.yaml");
+    const match = defaults.match(/^agents_gh_reader_mint: "(.+)"$/m);
+    expect(match, "the agents_gh_reader_mint default").not.toBeNull();
+    const home = mkdtempSync(join(tmpdir(), "gh-reader-mint-"));
+    const mint = (match?.[1] ?? "")
+      .replaceAll("/home/{{ agents_user }}", home)
+      .replaceAll("{{ agents_user }}", home);
+
+    const shim = join(home, ".local/share/mise/shims/node");
+    mkdirSync(dirname(shim), { recursive: true });
+    writeFileSync(shim, "#!/bin/sh\necho token\n");
+    chmodSync(shim, 0o755);
+    const shortPath = mkdtempSync(join(tmpdir(), "gh-reader-short-path-"));
+    const result = spawnSync("/bin/sh", ["-c", mint], {
+      env: cleanGitEnv({ PATH: shortPath }),
+      encoding: "utf8",
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("token\n");
   });
 });
 

@@ -1757,9 +1757,74 @@
       "home": "lanes",
       "why": "Starts one agent sandbox for a claim, binds the claim and its Idempotency-Key to the holder, and stores the leaf-already-claimed refusal so a late repeat gets the stored 409.",
     },
+  "0477":
+    {
+      "home": "agent-runtime",
+      "why": "The Lanes client gives a ticket and takes its result under a consent, off, and agent-runtime owns it.",
+    },
   "0481":
     {
       "home": "agent-runtime",
       "why": "Sets how the egress gateway routes the grant host of one sandbox.",
+    },
+  "0482":
+    {
+      "home": "images",
+      "why": "Decides the temporary exception for the live runs of the pull request that pins glob, js-yaml and ws past the new scan advisories: the local portal image comes from a run branch and the proof has no agent-sandbox archive; the exception ends when that pull request merges.",
+    },
+  "0483":
+    {
+      "home": "identity",
+      "why": "Sets when the credential provider chart renders, and the pod token and trust settings it fixes, which the identity domain owns.",
+    },
+  "0484":
+    {
+      "home": "data-protection",
+      "why": "Signs each backup dump with OpenBao transit, so a restore, a drill and a prune refuse a dump with no valid signature.",
+    },
+  "0485":
+    {
+      "home": "platform-releases",
+      "why": "The check run of a release pull request builds the release job's images, and a failed build blocks the merge: the job pushes nothing and refines the release checks decision.",
+    },
+  "0486":
+    {
+      "home": "undercurrent",
+      "why": "Decides that the cockpit publisher reads each plan ticket state and blocked-by links from GitHub, with a tick-box fallback and bounded limits, which the undercurrent domain owns.",
+    },
+  "0487":
+    {
+      "home": "identity",
+      "why": "Sets that Grants serves only HTTPS and that the platform component kore-grants-certificate owns its Certificate, which the identity domain owns.",
+    },
+  "0489":
+    {
+      "home": "factory",
+      "why": "Starts the new process-kill target refusals in audit rule process-kill-target and records their audit window, which the factory owns.",
+    },
+  "0490":
+    {
+      "home": "identity",
+      "why": "Decides that the Grants client of the credential provider trusts only the CA file in a setting, which the identity domain owns.",
+    },
+  "0491":
+    {
+      "home": "images",
+      "why": "An image scan ignore entry names its image by name or by digest, and applies only to findings of that image, which the images domain owns.",
+    },
+  "0492":
+    {
+      "home": "lanes",
+      "why": "Keeps the queue orders of Lanes, their retry keys and their versions in the database when the database exists, lifting the limit of The queue orders, their retry keys and their versions live in memory until a durable queue store holds them, and keeps the flag lanes-weights off in every environment.",
+    },
+  "0493":
+    {
+      "home": "platform-releases",
+      "why": "The release gate waits for the push runs of integration-kore, integration-harness and check on its own commit, and does not run the integration tests a second time.",
+    },
+  "0496":
+    {
+      "home": "factory",
+      "why": "The workflow permission guard refuses an unreadable on: value with either flag value, which the factory owns.",
     },
 }

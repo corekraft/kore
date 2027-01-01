@@ -8,7 +8,6 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
-import java.security.cert.X509Certificate
 import java.time.Duration
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
@@ -46,27 +45,18 @@ class HttpGrantsTransport(
     }
 }
 
-fun readCertificates(file: String, setting: String): List<X509Certificate> {
-    check(file.isNotBlank()) {
-        "$setting is not set. Set it to the PEM file of the certificate authority that signs the server."
+fun grantsHttpClient(caFile: String): HttpClient {
+    check(caFile.isNotBlank()) {
+        "agent-runtime.grants.ca-file is not set. Set it to the PEM file of the certificate authority of Grants."
     }
-    val certificates = runCatching {
-        File(file).inputStream().use { CertificateFactory.getInstance("X.509").generateCertificates(it) }
+    val certificate = runCatching {
+        File(caFile).inputStream().use { CertificateFactory.getInstance("X.509").generateCertificate(it) }
     }.getOrElse {
-        error("$setting names $file, which cannot be read as PEM certificates. Mount the PEM file there.")
-    }.filterIsInstance<X509Certificate>()
-    check(certificates.isNotEmpty()) {
-        "$setting names $file, which holds no PEM certificate. Put the PEM file of the certificate authority in it."
+        error("agent-runtime.grants.ca-file names $caFile, which cannot be read as a PEM certificate. Mount the PEM file there.")
     }
-    return certificates
-}
-
-fun grantsHttpClient(caFile: String, setting: String): HttpClient {
     val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
         load(null, null)
-        readCertificates(caFile, setting).forEachIndexed { index, certificate ->
-            setCertificateEntry("$setting-${index + 1}", certificate)
-        }
+        setCertificateEntry("grants-ca", certificate)
     }
     val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
     val tls = SSLContext.getInstance("TLS").apply { init(null, trust.trustManagers, null) }

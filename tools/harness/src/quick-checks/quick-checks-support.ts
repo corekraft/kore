@@ -26,7 +26,9 @@ export function contextWith(
       ) {
         return { code: 0, stdout: changed.join("\n"), stderr: "" };
       }
-      if (key === "git diff --name-only origin/main...HEAD") {
+      if (
+        /^git diff --no-renames --name-only origin\/.+\.\.\.HEAD$/.test(key)
+      ) {
         return {
           code: 0,
           stdout: [...changed, ...deleted].join("\n"),

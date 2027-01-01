@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Lanes weights and slots API
   version: 0.1.0
-  description: The weights API of Lanes. The owner sets the weight of each product and the total of worker slots. Each change writes an audit entry.
+  description: The weights API of Lanes. The owner sets the weight of each product and the total of worker slots. Each change writes an audit entry. An Idempotency-Key belongs to its caller.
 paths:
   /weights/{product}:
     put:
@@ -34,9 +34,9 @@ paths:
               $ref: '#/components/schemas/SetWeightRequest'
       responses:
         '204':
-          description: The server sets the weight and returns no body. A repeat of an Idempotency-Key that completed with the same product, weight, reason and version gets this answer too, and writes nothing.
+          description: The server sets the weight and returns no body. A repeat by the same caller of an Idempotency-Key that completed with the same product, weight, reason and version gets this answer too, and writes nothing.
         '400':
-          description: The weight is not a whole number of zero or more. The code is weight-invalid. A reason longer than 200 characters has the code reason-invalid, and a reason that holds a token or a path has the code reason-refused. A missing or invalid Idempotency-Key header, a missing or invalid version, or any other invalid body has the code bad-request. An Idempotency-Key that completed for another change has the code bad-request too.
+          description: The product is not a slug of lower-case letters, digits and hyphens, and Lanes stored no weight. The code is bad-request. The weight is not a whole number of zero or more. The code is weight-invalid. A reason longer than 200 characters has the code reason-invalid, and a reason that holds a token or a path has the code reason-refused. A missing or invalid Idempotency-Key header, a missing or invalid version, or any other invalid body has the code bad-request. An Idempotency-Key that the same caller completed for another change has the code bad-request too.
           content:
             application/json:
               schema:
@@ -100,6 +100,15 @@ paths:
       security:
         - oauth2:
             - set-weight
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A new key for each new change, and the same key on each retry of that change. Lanes keeps the key of each change that it answered with 204, and keys and versions last only until a restart.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
       requestBody:
         required: true
         content:
@@ -108,9 +117,9 @@ paths:
               $ref: '#/components/schemas/SetSlotsRequest'
       responses:
         '204':
-          description: The server sets the total and writes an audit entry. It returns no body.
+          description: The server sets the total and writes an audit entry. It returns no body. A repeat by the same caller of an Idempotency-Key that completed with the same total, reason and version gets this answer too, and writes nothing.
         '400':
-          description: The body is not a valid request. The code is bad-request.
+          description: The total is not a whole number of zero or more, or the body is not valid JSON. The code is bad-request. A reason longer than 200 characters has the code reason-invalid, and a reason that holds a token or a path has the code reason-refused. A missing or invalid Idempotency-Key header, a missing or invalid version, or any other invalid body has the code bad-request. An Idempotency-Key that the same caller completed for another change has the code bad-request too.
           content:
             application/json:
               schema:
@@ -123,6 +132,60 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: The token lacks the set-weight scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The version is not the current version of the slots, and the Idempotency-Key is new. The code is version-stale. No total is stored. Read GET /slots and decide again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      operationId: getSlots
+      summary: Read the total number of worker slots and the slots that open worker claims use.
+      security:
+        - oauth2:
+            - read
+      responses:
+        '200':
+          description: The total, the number of open claims with the role worker and the version.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - total
+                  - usedByWorkers
+                  - version
+                properties:
+                  total:
+                    type: integer
+                    minimum: 0
+                    description: The total number of worker slots that the shares divide.
+                  usedByWorkers:
+                    type: integer
+                    minimum: 0
+                    description: The number of open claims with the role worker. Claims with the role envoy or lane-lead do not count.
+                  version:
+                    type: integer
+                    minimum: 0
+                    description: The version of the slots. It is 0 before any total is set, and it grows by 1 with each stored change.
+        '401':
+          description: The caller sent no valid token. The code is unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the read scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Lanes cannot count the open worker claims. The code is not-enabled when the flag lanes-claims is off, or no-durable-store when the claim store is not available.
           content:
             application/json:
               schema:
@@ -168,6 +231,7 @@ components:
       required:
         - total
         - reason
+        - version
       properties:
         total:
           type: integer
@@ -175,7 +239,13 @@ components:
           description: The total number of worker slots that the shares divide.
         reason:
           type: string
-          description: Why the owner changes the total. The audit entry keeps it.
+          minLength: 1
+          maxLength: 200
+          description: Why the owner changes the total. The audit entry keeps it. It passes the redaction check.
+        version:
+          type: integer
+          minimum: 0
+          description: The version of the slots that this change starts from. GET /slots returns it. It is 0 before any total is set, and it grows by 1 with each stored change.
     ProductWeight:
       type: object
       required:
@@ -254,6 +324,7 @@ components:
             - github-unavailable
             - too-many-blockers
             - issue-not-found
+            - not-enabled
         message:
           type: string
           description: What went wrong.

@@ -66,8 +66,6 @@ class AgentRuntimeSettings(
     class Undercurrent(val base: String = "", val tokenFile: String = "")
 
     class Grants(
-        val baseUrl: String = "",
-        val caFile: String = "",
         val clientId: String = "",
         val realmTokenUrl: String = "",
         val realmCaFile: String = "",

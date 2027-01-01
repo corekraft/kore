@@ -1,25 +1,74 @@
 package dev.kore.lanes.mcp
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class LanesMcpServerTest {
+    private fun serverWithFlags(flags: Map<String, Boolean>) =
+        LanesMcpServer.fromFlags(
+            flags = flags,
+            api = FakeLanesApi(emptySet()),
+            log = McpLog {},
+        )
+
     @Test
-    fun `lists no tools while lanesMcpEnabled is false`() {
-        val server = LanesMcpServer(lanesMcpEnabled = false)
+    fun `gives an empty tool list and a refusal that names lanes-mcp when the flag map has no lanes-mcp`() {
+        val server = serverWithFlags(emptyMap())
+
+        assertThat(server.toolList()).isEmpty()
+        assertThatThrownBy {
+            server.callTool("read_weights", emptyMap(), McpSession("tok-7f3a"))
+        }
+            .isInstanceOf(LanesMcpException::class.java)
+            .hasMessageContaining("lanes-mcp")
+            .hasMessageNotContaining("lanesMcpEnabled")
+    }
+
+    @Test
+    fun `gives an empty tool list and a refusal that names lanes-mcp when lanes-mcp is false`() {
+        val server = serverWithFlags(mapOf("lanes-mcp" to false))
+
+        assertThat(server.toolList()).isEmpty()
+        assertThatThrownBy {
+            server.callTool("read_weights", emptyMap(), McpSession("tok-7f3a"))
+        }
+            .isInstanceOf(LanesMcpException::class.java)
+            .hasMessageContaining("lanes-mcp")
+            .hasMessageNotContaining("lanesMcpEnabled")
+    }
+
+    @Test
+    fun `tells the caller to ask lanes-lead about lanes-mcp when the flag is off`() {
+        val server = serverWithFlags(mapOf("lanes-mcp" to false))
+
+        assertThatThrownBy {
+            server.callTool("read_weights", emptyMap(), McpSession("tok-7f3a"))
+        }
+            .isInstanceOf(LanesMcpException::class.java)
+            .hasMessage(
+                "No tool named `read_weights` is registered, because the flag `lanes-mcp` is off. " +
+                    "Ask lanes-lead about `lanes-mcp`; the flag stays off until its criteria in " +
+                    "apps/lanes/flags.yaml hold.",
+            )
+    }
+
+    @Test
+    fun `lists read_weights and read_queue when lanes-mcp is true`() {
+        val server = serverWithFlags(mapOf("lanes-mcp" to true))
+
+        assertThat(server.toolList()).containsExactly("read_weights", "read_queue")
+    }
+
+    @Test
+    fun `keeps the server off when only another flag is true`() {
+        val server = serverWithFlags(mapOf("lanes-claims" to true))
 
         assertThat(server.toolList()).isEmpty()
     }
 
     @Test
-    fun `lists no tools while lanesMcpEnabled is true, because the server has no tool yet`() {
-        val server = LanesMcpServer(lanesMcpEnabled = true)
-
-        assertThat(server.toolList()).isEmpty()
-    }
-
-    @Test
-    fun `defaults lanesMcpEnabled to false when no setting is given`() {
-        assertThat(LanesMcpServer().lanesMcpEnabled).isFalse()
+    fun `names the flag constant lanes-mcp`() {
+        assertThat(LanesMcpServer.FLAG).isEqualTo("lanes-mcp")
     }
 }

@@ -1,0 +1,57 @@
+package dev.kore.agentruntime.config
+
+import dev.kore.agentruntime.identity.GrantsSignIn
+import dev.kore.agentruntime.identity.GrantsWorkerIdentityPort
+import dev.kore.agentruntime.identity.HttpGrantsTransport
+import dev.kore.agentruntime.identity.NO_GRANTS_SIGN_IN
+import dev.kore.agentruntime.identity.ServiceAccountGrantsSignIn
+import dev.kore.agentruntime.identity.WorkerIdentityPort
+import dev.kore.agentruntime.identity.grantsHttpClient
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.time.Clock
+import org.springframework.beans.factory.ObjectProvider
+import org.springframework.beans.factory.annotation.Value
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Conditional
+import org.springframework.context.annotation.Configuration
+
+@Configuration(proxyBeanMethods = false)
+class GrantsIdentityConfiguration {
+    @Bean
+    @ConditionalOnExpression("'\${agent-runtime.grants.base-url:}' != ''")
+    fun grantsWorkerIdentity(
+        @Value("\${agent-runtime.grants.base-url}") baseUrl: String,
+        @Value("\${agent-runtime.grants.ca-file:}") caFile: String,
+        signIns: ObjectProvider<GrantsSignIn>,
+    ): WorkerIdentityPort {
+        val signIn = signIns.getIfAvailable() ?: NO_GRANTS_SIGN_IN
+        return GrantsWorkerIdentityPort(HttpGrantsTransport(baseUrl, grantsHttpClient(caFile)), signIn)
+    }
+
+    @Bean
+    @Conditional(GrantsSignInCondition::class)
+    fun grantsSignIn(settings: AgentRuntimeSettings): GrantsSignIn {
+        val grants = settings.grants
+        check(grants.realmTokenUrl.isNotBlank()) {
+            "agent-runtime.grants.client-id has a value, so agent-runtime.grants.realm-token-url must be set. " +
+                "Set it to the token endpoint of the realm, such as https://<host>/realms/platform/protocol/openid-connect/token."
+        }
+        check(grants.realmTokenUrl.startsWith("https://")) {
+            "agent-runtime.grants.realm-token-url is ${grants.realmTokenUrl}. Set it to an https address of the realm, " +
+                "because each call carries a client assertion."
+        }
+        check(grants.realmCaFile.isNotBlank()) {
+            "agent-runtime.grants.client-id has a value, so agent-runtime.grants.realm-ca-file must be set. " +
+                "Set it to the PEM file of the certificate authority of the realm, mounted in the pod."
+        }
+        return ServiceAccountGrantsSignIn(
+            realmTokenUrl = grants.realmTokenUrl,
+            clientId = grants.clientId,
+            tokenFile = grants.tokenFile,
+            scope = grants.scope.ifBlank { null },
+            client = grantsHttpClient(grants.realmCaFile),
+            clock = Clock.systemUTC(),
+        )
+    }
+}

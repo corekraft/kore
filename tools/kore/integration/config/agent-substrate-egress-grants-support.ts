@@ -9,6 +9,7 @@ import {
 } from "./agent-substrate-egress-support.js";
 
 export const root = await findRoot();
+export const gatewayPortToken = "__GATEWAY_PORT__";
 export const grantList =
   "apps/agent-runtime/src/main/resources/sandbox-grants.yaml";
 export const component = "kore-agent-substrate";
@@ -83,6 +84,21 @@ export async function listedGrants(): Promise<ListedGrant[]> {
     grant,
     ...entry,
   }));
+}
+
+export function replaceGatewayPort(text: string, port: unknown): string {
+  if (typeof port !== "number" || !Number.isInteger(port) || port <= 0) {
+    throw new Error(
+      `gateway port is missing or not a number: ${String(port)}. Set gateways.internal.port in the local overlay to a whole-number port and rerun.`,
+    );
+  }
+  const occurrence = String(port);
+  if (!text.includes(occurrence)) {
+    throw new Error(
+      `the rendered text holds no gateway port ${port}. The golden file must hold the ${gatewayPortToken} token; check that the render and the golden file both name the gateway port.`,
+    );
+  }
+  return text.replaceAll(occurrence, gatewayPortToken);
 }
 
 export function grantsOn(grants: ListedGrant[]): string[] {
