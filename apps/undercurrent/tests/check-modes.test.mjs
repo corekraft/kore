@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 const repoDir = fileURLToPath(new URL('..', import.meta.url));
 const checkSh = join(repoDir, 'scripts', 'check.sh');
+const cleanGitEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+);
 
 function writeStub(path, name, logPath, fail) {
   writeFileSync(
@@ -43,7 +46,7 @@ function workspace(t, { fail = '' } = {}) {
 }
 
 function runCheck(work, mode) {
-  const env = { ...process.env, PATH: `${work.binDir}${delimiter}${process.env.PATH}` };
+  const env = { ...cleanGitEnv, PATH: `${work.binDir}${delimiter}${process.env.PATH}` };
   delete env.NODE_TEST_CONTEXT;
   const args = mode === undefined ? [checkSh] : [checkSh, mode];
   const result = spawnSync('sh', args, { cwd: work.dir, env, encoding: 'utf8' });
