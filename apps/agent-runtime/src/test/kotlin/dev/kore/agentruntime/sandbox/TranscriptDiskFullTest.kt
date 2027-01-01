@@ -30,7 +30,7 @@ class TranscriptDiskFullTest {
     private val alerts = mutableListOf<String>()
     private var usable = 0L
     private val store by lazy { TranscriptFileStore(directory, "https://transcripts.example") }
-    private val room = TranscriptRoom(FlagSource { _, _ -> true }, { usable }, AlertPort { alerts += it })
+    private val room by lazy { TranscriptRoom(FlagSource { _, _ -> true }, directory, { usable }, AlertPort { alerts += it }) }
     private val unmarked = SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)
 
     private val settings = AgentRuntimeSettings(

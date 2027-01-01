@@ -302,7 +302,7 @@ test("the API accepts the first value when the record of its own environment hol
   );
 });
 
-test("the API refuses the write and logs the source and the cause when the drill records read fails", async () => {
+test("the API refuses the write and logs the source and the error name, never the error message, when the drill records read fails", async () => {
   const { deps, write, log } = apiDeps({
     read: async () => {
       throw new Error("drill store unavailable");
@@ -316,8 +316,10 @@ test("the API refuses the write and logs the source and the cause when the drill
   expect(write).not.toHaveBeenCalled();
   const lines = log.mock.calls.map(([entry]) => String(entry));
   const sourceLines = lines.filter((line) => line.includes("drill records"));
-  expect(sourceLines).toHaveLength(1);
-  expect(sourceLines[0]).toContain("drill store unavailable");
+  expect(sourceLines).toEqual([
+    "The read of the drill records failed with Error. The first-value gate counts the facts as missing.",
+  ]);
+  expect(lines.join("\n")).not.toContain("drill store unavailable");
   expect(lines.join("\n")).not.toContain("value-under-test-7f3a");
 });
 

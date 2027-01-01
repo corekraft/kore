@@ -32,7 +32,7 @@ export function ProductCard({
           </Fragment>
         ))}
       </p>
-      <ProductServices services={services} />
+      <ProductServices services={services} now={now} />
     </article>
   );
 }

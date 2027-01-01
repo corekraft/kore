@@ -556,6 +556,23 @@ test("the undercurrent job installs the browser and then runs the layout test, w
   assert.doesNotMatch(job.slice(checks), /^\s+(if|continue-on-error):/m);
 });
 
+test("the flag-service job of check.yml and of full.yml each has timeout-minutes 25", () => {
+  const files = {
+    "check.yml": check(),
+    "full.yml": readFileSync(join(workflows, "full.yml"), "utf8"),
+  };
+  for (const [file, text] of Object.entries(files)) {
+    const match = text.match(
+      /\n  flag-service:\n(?:.*\n)*?    timeout-minutes: (\d+)\n/,
+    );
+    assert.equal(
+      match?.[1],
+      "25",
+      `${file}: the flag-service job needs timeout-minutes: 25`,
+    );
+  }
+});
+
 test("check.yml runs the type-aware lint of each changed package only when the type-aware-lint-in-ci flag is on", () => {
   const text = check();
   const start = text.indexOf(

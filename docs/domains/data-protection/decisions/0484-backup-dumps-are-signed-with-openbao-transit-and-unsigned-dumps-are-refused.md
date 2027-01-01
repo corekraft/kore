@@ -27,3 +27,14 @@ A backup manifest names the digest and size of each dump, but nothing in the man
 
 - No environment changes until the key-list ticket fills the signing key list and `database-backups` is turned on, one environment at a time.
 - A restore or a drill that finds no signature refuses the dump, so an operator sees the refusal instead of a silent load.
+
+## Refinement, 2027-01-01: prune keeps only sets that verify
+
+- Only a verified dump set counts as kept. A snapshot counts by its manifest alone.
+- A complete set that does not verify is never deleted. Prune names it.
+- Prune deletes an incomplete dump older than the oldest kept set.
+- A set that changes between check and delete loses nothing. The code verifies kept sets first. Deleted sets are past the count.
+- When a group is short because a set does not verify, that group keeps everything. Prune goes on with the other groups by the same rules. The run ends with an error.
+- This refinement replaces the dump rule of the Prune bullet in the Decision section. That bullet counts a set as good when its manifest and its signature are present. Reason: presence does not prove that the signature verifies. Only a verified dump set can count as kept. A snapshot counts by its manifest alone.
+- A prune of a bucket with a dump group and an empty signing key list deletes nothing and refuses. A snapshot-only bucket needs no key. Reason: without a key, the code cannot check any dump signature, so no dump can count as kept.
+- A prune goes on with the other groups when one group is short. Reason: a short group must not block the pruning of the other groups. The run ends with an error, so an operator sees the short group.

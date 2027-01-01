@@ -1,18 +1,42 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { parse } from "yaml";
 
 const WORKFLOWS_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
   "../../../../.github/workflows",
 );
 
+interface AppImagesJob {
+  uses?: unknown;
+  with?: { "images-folder"?: unknown };
+}
+
+const APP_IMAGES_USES =
+  /^(?:corekraft\/kore\/\.github\/workflows\/app-images\.yml@\S+|\.\/\.github\/workflows\/app-images\.yml)$/;
+
 const WORKFLOW = join(WORKFLOWS_DIR, "undercurrent-pattern-check.yml");
 
 const workflow = readFileSync(WORKFLOW, "utf8");
 
 const topLevel = workflow.slice(0, workflow.indexOf("\njobs:"));
+
+type Step = { name?: string; run?: string };
+
+const workflowDocument = parse(workflow) as {
+  on?: { pull_request?: { types?: unknown } };
+  jobs?: Record<string, { if?: string; steps?: Step[] }>;
+};
+
+const judgeJob = workflowDocument.jobs?.["undercurrent-pattern"];
+
+function parsedStepRun(name: string): string {
+  return judgeJob?.steps?.find((s) => s.name === name)?.run ?? "";
+}
 
 function step(name: string): string {
   const marker = `      - name: ${name}\n`;
@@ -45,69 +69,36 @@ function declaredPublishedApps(): string[] {
 }
 
 function imagesFolders(text: string): string[] {
-  const lines = text.split("\n");
+  const document = parse(text) as {
+    jobs?: Record<string, AppImagesJob | null>;
+  } | null;
 
   const folders: string[] = [];
 
-  for (let i = 0; i < lines.length; i++) {
-    const usesLine = lines[i];
-
-    if (usesLine === undefined) {
+  for (const job of Object.values(document?.jobs ?? {})) {
+    if (typeof job?.uses !== "string" || !APP_IMAGES_USES.test(job.uses)) {
       continue;
     }
 
-    const uses = usesLine.match(
-      /^(\s*)uses:\s+(?:corekraft\/kore\/\.github\/workflows\/app-images\.yml@\S+|\.\/\.github\/workflows\/app-images\.yml)\s*$/,
-    );
+    const folder = job.with?.["images-folder"];
 
-    if (uses === null) {
-      continue;
-    }
-
-    const usesIndent = uses[1]?.length ?? 0;
-
-    for (let j = i + 1; j < lines.length; j++) {
-      const line = lines[j];
-
-      if (line === undefined || line.trim() === "") {
-        continue;
-      }
-
-      const indent = line.search(/\S/);
-
-      if (indent < usesIndent) {
-        break;
-      }
-
-      if (indent === usesIndent && !/^\s*with:\s*$/.test(line)) {
-        break;
-      }
-
-      const folder = line.match(
-        /^\s*images-folder:\s*["']?([^\s"']+)["']?\s*$/,
-      );
-
-      const value = folder?.[1];
-
-      if (value !== undefined) {
-        folders.push(value);
-        break;
-      }
+    if (typeof folder === "string") {
+      folders.push(folder);
     }
   }
 
   return folders;
 }
 
-function callerPublishedApps(): string[] {
+function callerPublishedApps(directory: string = WORKFLOWS_DIR): string[] {
   const folders: string[] = [];
 
-  for (const name of readdirSync(WORKFLOWS_DIR).sort()) {
-    if (!name.endsWith(".yml")) {
+  for (const name of readdirSync(directory).sort()) {
+    if (!name.endsWith(".yml") && !name.endsWith(".yaml")) {
       continue;
     }
 
-    const text = readFileSync(join(WORKFLOWS_DIR, name), "utf8");
+    const text = readFileSync(join(directory, name), "utf8");
 
     for (const folder of imagesFolders(text)) {
       if (folder.startsWith("apps/")) {
@@ -132,6 +123,21 @@ describe("undercurrent-pattern-check trigger and identity", () => {
     );
 
     expect(workflow).not.toContain('"apps/undercurrent/**"');
+  });
+
+  test("runs for an edit of the pull request title or body, so the check judges the text the merge writes", () => {
+    expect(workflowDocument.on?.pull_request?.types).toEqual([
+      "opened",
+      "synchronize",
+      "reopened",
+      "edited",
+    ]);
+  });
+
+  test("has no job if, because GitHub counts a skipped job as passed, so every run of the check decides", () => {
+    expect(judgeJob).toBeDefined();
+
+    expect(Object.keys(judgeJob ?? {})).not.toContain("if");
   });
 
   test("names its job undercurrent-pattern, so that no required context takes the name check", () => {
@@ -173,6 +179,30 @@ describe("undercurrent-pattern-check trigger and identity", () => {
   });
 });
 
+describe("undercurrent-pattern-check git steps", () => {
+  test("fetches main into refs/remotes/origin/main, and ends the step red when rev-parse fails", () => {
+    expect(parsedStepRun("Fetch the present main")).toBe(`set -euo pipefail
+git fetch origin +refs/heads/main:refs/remotes/origin/main
+main_sha="$(git rev-parse --verify refs/remotes/origin/main)" || { echo "git rev-parse cannot read refs/remotes/origin/main, so the check has no present main. Check that the fetch above reached origin main, then push again." >&2; exit 1; }
+echo "MAIN_SHA=$main_sha" >> "$GITHUB_ENV"
+`);
+  });
+
+  test("ends the merge-base step red when git merge-base fails, before it writes BASE", () => {
+    expect(parsedStepRun("Find the merge base of the pull request"))
+      .toBe(`set -euo pipefail
+base="$(git merge-base "$MAIN_SHA" "$HEAD_SHA")" || { echo "git merge-base failed for main at $MAIN_SHA and the head $HEAD_SHA, so the check has no base. Check that both commits are in the checkout, then push again." >&2; exit 1; }
+echo "BASE=$base" >> "$GITHUB_ENV"
+`);
+  });
+
+  test("compares each app with --ignore-submodules=none, so a changed submodule entry cannot hide", () => {
+    expect(parsedStepRun(CHANGED_STEP)).toContain(
+      'git -C "$GITHUB_WORKSPACE" diff --quiet --ignore-submodules=none "$BASE" "$HEAD_SHA" -- "$app/" || status=$?',
+    );
+  });
+});
+
 describe("images-folders helper", () => {
   test("finds a local-form app-images.yml caller and returns its app folder", () => {
     const localCaller = [
@@ -185,6 +215,41 @@ describe("images-folders helper", () => {
     ].join("\n");
 
     expect(imagesFolders(localCaller)).toEqual(["apps/undercurrent"]);
+  });
+
+  test("finds a caller whose quoted uses value has a comment behind it", () => {
+    const quotedCaller = [
+      "jobs:",
+      "  images:",
+      '    uses: "./.github/workflows/app-images.yml" # the shared image build',
+      "    with:",
+      "      images-folder: apps/undercurrent",
+      "",
+    ].join("\n");
+
+    expect(imagesFolders(quotedCaller)).toEqual(["apps/undercurrent"]);
+  });
+
+  test("reads a caller from a .yaml file as well as from a .yml file", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "kore-workflow-callers-"));
+
+    try {
+      await writeFile(
+        join(directory, "lanes-images.yml"),
+        "jobs:\n  images:\n    uses: ./.github/workflows/app-images.yml\n    with:\n      images-folder: apps/lanes\n",
+      );
+      await writeFile(
+        join(directory, "agent-runtime-images.yaml"),
+        "jobs:\n  images:\n    uses: ./.github/workflows/app-images.yml\n    with:\n      images-folder: apps/agent-runtime\n",
+      );
+
+      expect(callerPublishedApps(directory)).toEqual([
+        "apps/agent-runtime",
+        "apps/lanes",
+      ]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });
 
@@ -213,8 +278,10 @@ describe("declared published apps", () => {
 
   test("computes the merge base from MAIN_SHA and HEAD_SHA, not the old event base SHA", () => {
     expect(workflow).toContain(
-      'echo "BASE=$(git merge-base "$MAIN_SHA" "$HEAD_SHA")" >> "$GITHUB_ENV"',
+      'base="$(git merge-base "$MAIN_SHA" "$HEAD_SHA")" || {',
     );
+
+    expect(workflow).toContain('echo "BASE=$base" >> "$GITHUB_ENV"');
 
     expect(workflow).not.toContain("github.event.pull_request.base.sha");
   });
@@ -249,10 +316,8 @@ describe("declared published apps", () => {
 
 describe("undercurrent-pattern-check judge", () => {
   test("fetches the present main before checking it out as the judge", () => {
-    expect(workflow).toContain("git fetch origin main");
-
     expect(workflow).toContain(
-      'echo "MAIN_SHA=$(git rev-parse origin/main)" >> "$GITHUB_ENV"',
+      "git fetch origin +refs/heads/main:refs/remotes/origin/main",
     );
   });
 

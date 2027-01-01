@@ -4,16 +4,17 @@ import {
   controllerCredentials,
   errorText,
 } from "./backup-controller-credentials.js";
-import { prunableBackups, retentionReason } from "./backup-retention.js";
-import type { ObjectAdmin } from "./backup-s3-admin.js";
+import * as retention from "./backup-retention.js";
+import type { ObjectAdmin, ObjectReader } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
 import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 
 export interface PruneOptions {
   runner: Runner;
-  admin: (credentials: S3Credentials) => ObjectAdmin;
+  admin: (credentials: S3Credentials) => ObjectAdmin & ObjectReader;
   confirm: ((question: string) => Promise<boolean>) | undefined;
   inCluster: boolean;
+  signingKeys?: retention.RetentionCheck["signingKeys"];
 }
 
 export interface PruneReport {
@@ -21,6 +22,14 @@ export interface PruneReport {
   bucket: string;
   deleted: string[];
   reason?: string;
+  unverified?: retention.UnverifiedSet[];
+}
+
+interface PlannedSelection {
+  selected: string[];
+  reason?: string;
+  unverified?: retention.UnverifiedSet[];
+  failure?: Error;
 }
 
 const PRUNE = "kore backup prune";
@@ -92,6 +101,42 @@ async function removeSelected(
   await removeAll(remover, selected, environment.name);
 }
 
+function refusalPlan(
+  error: unknown,
+): { selected: string[]; failure: Error } | undefined {
+  if (!(error instanceof retention.RetentionRefusedError)) {
+    return undefined;
+  }
+  return { selected: error.selected, failure: error };
+}
+
+async function planSelection(
+  listed: readonly string[],
+  kept: number,
+  reader: ObjectAdmin & ObjectReader,
+  environment: string,
+  signingKeys: retention.RetentionCheck["signingKeys"],
+): Promise<PlannedSelection> {
+  try {
+    const plan = await retention.retentionPlan(listed, kept, {
+      environment,
+      signingKeys,
+      read: (key) => reader.get(key),
+    });
+    return {
+      selected: plan.selected,
+      ...(plan.reason === undefined ? {} : { reason: plan.reason }),
+      ...(plan.unverified.length === 0 ? {} : { unverified: plan.unverified }),
+    };
+  } catch (error) {
+    const refused = refusalPlan(error);
+    if (refused === undefined) {
+      throw error;
+    }
+    return refused;
+  }
+}
+
 export async function pruneBackups(
   repository: Repository,
   options: PruneOptions,
@@ -127,20 +172,51 @@ export async function pruneBackups(
     `${secret}-read`,
     { rerun: PRUNE },
   );
-  const listed = await listBackups(options.admin(read), environment.name);
+  const reader = options.admin(read);
+  const listed = await listBackups(reader, environment.name);
   const kept = declared.retention.daily;
-  const selected = prunableBackups(listed, kept);
-  const reason = retentionReason(listed, kept);
-  const why = reason === undefined ? {} : { reason };
-  if (selected.length === 0) {
-    return {
-      status: "nothing-to-prune",
-      bucket: target.bucket,
-      deleted: [],
-      ...why,
-    };
+  const plan = await planSelection(
+    listed,
+    kept,
+    reader,
+    environment.name,
+    options.signingKeys,
+  );
+  return await applyPlan(repository, options, secret, plan);
+}
+
+async function applyPlan(
+  repository: Repository,
+  options: PruneOptions,
+  secret: string,
+  plan: PlannedSelection,
+): Promise<PruneReport> {
+  const declared = repository.environment.backup!;
+  const { target } = declared;
+  const kept = declared.retention.daily;
+  const { selected } = plan;
+  const extra = {
+    ...(plan.reason === undefined ? {} : { reason: plan.reason }),
+    ...(plan.unverified === undefined ? {} : { unverified: plan.unverified }),
+  };
+  if (selected.length > 0) {
+    await confirmDelete(repository, options.confirm!, target, kept, selected);
+    await removeSelected(repository, options, secret, selected);
   }
-  await confirmDelete(repository, options.confirm, target, kept, selected);
-  await removeSelected(repository, options, secret, selected);
-  return { status: "pruned", bucket: target.bucket, deleted: selected, ...why };
+  if (plan.failure !== undefined) {
+    if (plan.failure instanceof retention.RetentionRefusedError) {
+      throw new retention.RetentionRefusedError(
+        `${plan.failure.message}; the prune deleted ${selected.length} key(s) of the other groups`,
+        plan.failure.selected,
+      );
+    }
+    throw plan.failure;
+  }
+  const status = selected.length === 0 ? "nothing-to-prune" : "pruned";
+  return {
+    status,
+    bucket: target.bucket,
+    deleted: selected,
+    ...extra,
+  };
 }

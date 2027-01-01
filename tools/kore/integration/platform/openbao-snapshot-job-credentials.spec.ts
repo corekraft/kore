@@ -11,9 +11,17 @@ import {
   egress,
   flagOn,
   renderTemplate,
+  snapshotEnvironments,
   snapshotJob,
+  snapshotJobOfOverlay,
+  snapshotOverlay,
   snapshotTemplate,
+  withBackupEndpoint,
 } from "./openbao-snapshot-job-support.js";
+
+const recoveryRecipientRefusal =
+  "the recovery recipient is not set in .sops.yaml";
+const environmentsWithoutRecoveryRecipient = ["vps"];
 
 async function openbaoSealKeyId(): Promise<string> {
   const values = JSON.parse(
@@ -46,13 +54,84 @@ test("with openbao-snapshots on and no seal key id, the render refuses before th
   ).toThrow(/backupJob\.openbaoSealKeyId must be handed in by kore/);
 });
 
-test("the snapshot job's credential Secret names do not end in -read or -delete", async () => {
-  const snapshotVariables = awsVariablesOf(await snapshotJob());
-  for (const variable of snapshotVariables) {
-    expect(variable.valueFrom?.secretKeyRef.name).not.toMatch(
-      /-(read|delete)$/,
-    );
-  }
+test("with the real overlay of the environment and the snapshot flag on in the test, the snapshot job's credential Secret names do not end in -read or -delete", async () => {
+  await withBackupEndpoint(async () => {
+    const environments = await snapshotEnvironments();
+    expect(
+      environments,
+      "no environment declares backup.target and is in the applies list of openbao-snapshots: declare backup.target in an environment overlay, or add the environment to the flag's applies in infra/catalog/flags.yaml",
+    ).not.toEqual([]);
+    let checked = 0;
+    for (const environment of environments) {
+      const job = await snapshotJobOfOverlay(environment).then(
+        (value) => value,
+        (error: unknown) => {
+          if (!String(error).includes(recoveryRecipientRefusal)) {
+            throw error;
+          }
+          return undefined;
+        },
+      );
+      if (job === undefined) {
+        continue;
+      }
+      checked += 1;
+      const snapshotVariables = awsVariablesOf(job);
+      expect(
+        snapshotVariables.length,
+        `the snapshot job of ${environment.name} gives it AWS credentials`,
+      ).toBeGreaterThan(0);
+      for (const variable of snapshotVariables) {
+        expect(
+          variable.valueFrom?.secretKeyRef.name,
+          environment.name,
+        ).not.toMatch(/-(read|delete)$/);
+      }
+    }
+    expect(
+      checked,
+      "no snapshot environment loads, so no Secret name was read: check the overlays that declare backup.target",
+    ).toBeGreaterThan(0);
+  });
+});
+
+test("with the snapshot flag on and database-backups off, the render refuses and names database-backups", async () => {
+  await withBackupEndpoint(async () => {
+    const environments = await snapshotEnvironments();
+    expect(
+      environments,
+      "no environment declares backup.target and is in the applies list of openbao-snapshots: declare backup.target in an environment overlay, or add the environment to the flag's applies in infra/catalog/flags.yaml",
+    ).not.toEqual([]);
+    let rendered = 0;
+    for (const environment of environments) {
+      if (environmentsWithoutRecoveryRecipient.includes(environment.name)) {
+        await expect(
+          snapshotOverlay(environment, true),
+          `the load check refuses ${environment.name} until .sops.yaml lists its recovery recipient`,
+        ).rejects.toThrow(recoveryRecipientRefusal);
+        continue;
+      }
+      const loaded = await snapshotOverlay(environment, true);
+      const repository = {
+        ...loaded,
+        environment: {
+          ...loaded.environment,
+          features: {
+            ...loaded.environment.features,
+            "database-backups": false,
+          },
+        },
+      };
+      expect(() =>
+        renderTemplate(repository, snapshotTemplate, egress),
+      ).toThrow("openbao-snapshots needs database-backups on");
+      rendered += 1;
+    }
+    expect(
+      rendered,
+      "no environment that loads was rendered with database-backups off: check the overlays that declare backup.target",
+    ).toBeGreaterThan(0);
+  });
 });
 
 test("the snapshot job reads the daily job's credential Secret keys", async () => {

@@ -94,6 +94,7 @@ function reconciledNames(): string[] {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.spyOn(process.stderr, "write").mockImplementation(() => true);
   handoverFlagOff();
   vi.mocked(helmReleaseStatus).mockResolvedValue(undefined);
   vi.mocked(readinessFailure).mockResolvedValue(undefined);
