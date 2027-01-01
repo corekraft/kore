@@ -70,6 +70,18 @@ test("the flag on refuses a plain http OpenBao address in capital letters, becau
   );
 });
 
+test("the local profile with openbao.allowHttp true refuses an OpenBao address in capital letters, such as HTTP://, because only the lowercase http:// scheme is the recorded plain-http exception", async () => {
+  await assert.rejects(
+    render(true, {
+      ...madeUpValues,
+      profile: "local",
+      "openbao.allowHttp": "true",
+      "credentialProvider.openBaoAddress": "HTTP://openbao.kore-credential-provider.svc:8200",
+    }),
+    (error: Error) => error.message.includes("credentialProvider.openBaoAddress is not an https address"),
+  );
+});
+
 test("the flag on refuses a Grants or OpenBao address that does not start with https://, such as a bare host name, because the token would not be sent over TLS", async () => {
   await assert.rejects(
     render(true, {
