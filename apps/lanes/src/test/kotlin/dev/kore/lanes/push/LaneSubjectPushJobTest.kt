@@ -1,6 +1,8 @@
 package dev.kore.lanes.push
 
 import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.line.FakeLineRest
+import dev.kore.lanes.line.LineFieldsReader
 import dev.kore.lanes.line.RequestRead
 import dev.kore.lanes.line.RequestSource
 import dev.kore.lanes.line.SourceRequest
@@ -38,8 +40,9 @@ class LaneSubjectPushJobTest {
         source: RequestSource,
         sink: LaneSubjectPort = port,
         flags: FlagSource = flagOn,
-        build: (String, List<SourceRequest>, Instant) -> SubjectBuild = { product, requests, moment ->
-            buildSubject(product, requests, moment)
+        fieldsFor: (String, List<SourceRequest>) -> SourceFields = { _, _ -> SourceFields() },
+        build: (String, List<SourceRequest>, Instant, SourceFields) -> SubjectBuild = { product, requests, moment, fields ->
+            buildSubject(product, requests, moment, fields)
         },
     ) = LaneSubjectPushJob(
         flags = flags,
@@ -47,8 +50,71 @@ class LaneSubjectPushJobTest {
         port = sink,
         now = { clock },
         log = { line -> lines += line },
+        fieldsFor = fieldsFor,
         build = build,
     )
+
+    private fun reader(rest: FakeLineRest, flags: FlagSource = { name -> name == "lanes-line-fields" }) =
+        LineFieldsReader(
+            rest = rest,
+            flags = flags,
+            now = { clock },
+            repository = "corekraft/kore",
+        )
+
+    @Test
+    fun `pushes a subject that holds the fields from the line fields reader`() {
+        val rest =
+            FakeLineRest { path ->
+                when {
+                    path == "issues/100/sub_issues?per_page=100&page=1" ->
+                        FakeLineRest.done(
+                            """[{"number":101,"title":"Build the line","html_url":"https://github.com/corekraft/kore/issues/101","state":"open","labels":[],"issue_dependencies_summary":{"blocked_by":0,"total_blocked_by":0}}]""",
+                        )
+                    path == "pulls?state=open&per_page=100&page=1" ->
+                        FakeLineRest.done(
+                            """[{"number":200,"title":"Build the line PR","html_url":"https://github.com/corekraft/kore/pull/200","body":"Refs #101"}]""",
+                        )
+                    path.contains("labels=") -> FakeLineRest.done("[]")
+                    else -> FakeLineRest.refused("unexpected-call", "Unexpected GET $path")
+                }
+            }
+        val lineFields = reader(rest)
+        val source = ScriptedRequestSource(done(request("1", link = "https://github.com/corekraft/kore/issues/100")))
+
+        jobOf(source, fieldsFor = lineFields::fieldsFor).run()
+
+        val subject = port.pushes.single()
+        assertThat(subject.fieldsReadAt).isEqualTo("2026-12-30T10:00:00Z")
+        assertThat(subject.currentWork)
+            .isEqualTo(
+                LaneList(total = 1, items = listOf(LaneItem("Build the line", "https://github.com/corekraft/kore/issues/101"))),
+            )
+        assertThat(subject.pullRequests)
+            .isEqualTo(
+                LaneList(total = 1, items = listOf(LaneItem("Build the line PR", "https://github.com/corekraft/kore/pull/200"))),
+            )
+        assertThat(subject.asks).isEqualTo(LaneList(total = 0, items = emptyList<LaneItem>()))
+        assertThat(subject.blockers).isEqualTo(LaneList(total = 0, items = emptyList<LaneBlocker>()))
+    }
+
+    @Test
+    fun `pushes a subject with no fields when the line fields reader gives none`() {
+        val rest = FakeLineRest { FakeLineRest.refused("unexpected-call", "Unexpected GET") }
+        val lineFields = reader(rest, flags = flagOff)
+        val source = ScriptedRequestSource(done(request("1", link = "https://github.com/corekraft/kore/issues/100")))
+
+        jobOf(source, fieldsFor = lineFields::fieldsFor).run()
+
+        val subject = port.pushes.single()
+        assertThat(subject.fieldsReadAt).isNull()
+        assertThat(subject.currentWork).isNull()
+        assertThat(subject.blockers).isNull()
+        assertThat(subject.asks).isNull()
+        assertThat(subject.pullRequests).isNull()
+        assertThat(subject.toJson()).doesNotContain("fieldsReadAt", "currentWork", "blockers", "asks", "pullRequests")
+        assertThat(rest.paths).isEmpty()
+    }
 
     @Test
     fun `pushes one subject for a product with requests when the flag is on`() {
@@ -179,11 +245,16 @@ class LaneSubjectPushJobTest {
 
     @Test
     fun `gives no push for a product whose subject is refused, and logs subject-refused for it`() {
-        val refusingBroken: (String, List<SourceRequest>, Instant) -> SubjectBuild = { product, requests, moment ->
+        val refusingBroken: (String, List<SourceRequest>, Instant, SourceFields) -> SubjectBuild = {
+            product,
+            requests,
+            moment,
+            fields,
+            ->
             if (product == "broken") {
                 SubjectBuild.Refused("subject-refused", "Fake refusal for the broken product.")
             } else {
-                buildSubject(product, requests, moment)
+                buildSubject(product, requests, moment, fields)
             }
         }
         val job = jobOf(ScriptedRequestSource(done(request("1", product = "broken"), request("2"))), build = refusingBroken)

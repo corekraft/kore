@@ -4,6 +4,8 @@ import productsFixture from './fixtures/products.json';
 import { ProductCard } from './ProductCard';
 import type { Product, Snapshot } from './verdict';
 
+const NOW = new Date('2026-12-16T09:00:00Z');
+
 afterEach(() => {
   cleanup();
 });
@@ -19,19 +21,34 @@ function chipTexts(container: HTMLElement): string[] {
 }
 
 test('the card of the first product shows its name and one chip for each domain, in order', () => {
-  const { container } = render(<ProductCard product={productAt(0)} />);
+  const { container } = render(<ProductCard product={productAt(0)} now={NOW} />);
   expect(container.textContent).toContain('Undercurrent: the factory view');
   expect(chipTexts(container)).toStrictEqual(['undercurrent', 'kore-api', 'factory']);
 });
 
 test('the card of the second product shows its name and its one domain chip', () => {
-  const { container } = render(<ProductCard product={productAt(1)} />);
+  const { container } = render(<ProductCard product={productAt(1)} now={NOW} />);
   expect(container.textContent).toContain('Flagger');
   expect(chipTexts(container)).toStrictEqual(['app-flags']);
 });
 
 test('a product with no domain shows no chip', () => {
-  const { container } = render(<ProductCard product={{ slug: 'bare', name: 'Bare', domains: [], lane: null }} />);
+  const { container } = render(<ProductCard product={{ slug: 'bare', name: 'Bare', domains: [], lane: null }} now={NOW} />);
   expect(container.textContent).toContain('Bare');
   expect(chipTexts(container)).toStrictEqual([]);
+});
+
+test('the card of the second product shows its fresh lane line with three parts that are not grey', () => {
+  const { container } = render(<ProductCard product={productAt(1)} now={NOW} />);
+  const line = container.querySelector('p.lane-line');
+  expect(line?.textContent).toBe('4 working · 1 blocked · $12 today');
+  expect(line?.querySelectorAll('span[data-grey="false"]')).toHaveLength(3);
+  expect(line?.querySelectorAll('span[data-grey="true"]')).toHaveLength(0);
+});
+
+test('the card of the first product shows no lane data as one grey part', () => {
+  const { container } = render(<ProductCard product={productAt(0)} now={NOW} />);
+  const line = container.querySelector('p.lane-line');
+  expect(line?.textContent).toBe('no lane data');
+  expect(line?.querySelectorAll('span[data-grey="true"]')).toHaveLength(1);
 });

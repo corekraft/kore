@@ -7,6 +7,7 @@ vi.mock("./output.js", () => ({
   renderOutput: vi.fn(),
 }));
 vi.mock("./proof.js", () => ({ missingCommandOf: vi.fn() }));
+vi.mock("./run-facts.js", () => ({ actionsRunOf: vi.fn() }));
 
 const SECTION = "## Evidence\n\nHead: `abc`\n\n### Run\n\nnone\n";
 

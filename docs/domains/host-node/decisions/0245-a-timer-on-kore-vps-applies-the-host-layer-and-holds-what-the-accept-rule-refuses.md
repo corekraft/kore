@@ -54,7 +54,7 @@ The sources are [the host update ruling](https://github.com/corekraft/kore/issue
 - Each other path holds the commit, for each author and each check result.
 - A symlink, a submodule or a commit with two parents also holds it.
 - A commit with an apply path also needs a merge into main by the App of the judge.
-- It also needs three successful runs: `check.yml` `check`, `check.yml` `scan` and `release.yaml` `integration`.
+- It also needs three successful runs: `check.yml` `check`, `check.yml` `scan` and `release.yaml` `release-gate`.
 - Each run must come from the GitHub Actions app, for a push to main, on that commit.
 - A missing run holds. A run with one of these names that did not succeed holds, from each source.
 - A test pins the three pairs, and a caller cannot replace them with `--check`.
@@ -124,3 +124,4 @@ The sources are [the host update ruling](https://github.com/corekraft/kore/issue
 ## Refinements
 
 - **2026-12-22: the kore-vps playbook is removed.** kore-vps expired, and the owner ordered its Ansible target removed ([Remove the Ansible target kore-vps, which expired](https://github.com/corekraft/kore/issues/8173)). The hand apply that this record names, `mise run vps-apply`, is removed with `infra/hosts/vps/site.yaml`. Which play applies the host layer is open, on [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
+- **2026-12-30: the host accept rule reads `release.yaml` `release-gate`.** The `release.yaml` `integration` job is removed, and `release-gate` replaces it ([ci(release): the release gate reads integration-kore, integration-harness and check of the push run](https://github.com/corekraft/kore/issues/9786)). The accept rule needs three successful runs: `check.yml` `check`, `check.yml` `scan` and `release.yaml` `release-gate`. A commit between the applied commit and this change has the old job name `integration` and no `release-gate`. The rule holds that range. The hold stops nothing today, because no host update can run now. No person or session gets past it without a changed rule. owner-main accepted this fact. See [A release waits for the push runs of its own commit, not for a second run of the integration tests](../../platform-releases/decisions/0493-a-release-waits-for-the-push-runs-of-its-own-commit-not-for-a-second-run-of-the-integration-tests.md).

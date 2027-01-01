@@ -12,6 +12,8 @@ vi.mock("./output.js", () => ({
   renderOutput: vi.fn(),
 }));
 
+vi.mock("./run-facts.js", () => ({ actionsRunOf: vi.fn() }));
+
 vi.mock("./proof.js", () => ({
   missingCommandOf: vi.fn(),
 }));

@@ -5,6 +5,7 @@ import {
 
 export interface GrypeFinding {
   target: string;
+  digest?: string;
   id: string;
   severity: "Critical" | "High";
   fixed: boolean;
@@ -81,6 +82,7 @@ interface GrypeMatch {
 export function parseGrypeFindings(
   target: string,
   grypeReport: string,
+  digest?: string,
 ): GrypeFinding[] | undefined {
   const { matches } = JSON.parse(grypeReport) as { matches?: GrypeMatch[] };
   if (!Array.isArray(matches)) {
@@ -92,6 +94,7 @@ export function parseGrypeFindings(
     )
     .map(({ vulnerability }) => ({
       target,
+      ...(digest ? { digest } : {}),
       id: vulnerability.id,
       severity: vulnerability.severity as "Critical" | "High",
       fixed: vulnerability.fix?.state === "fixed",
@@ -135,7 +138,8 @@ export function judgeImageScan(input: ImageScanInput): ImageScanVerdict {
     input.ignore,
     input.now.slice(0, 10),
   );
-  const accepted = new Set(active.map((entry) => entry.vulnerability));
+  const accepts = (finding: GrypeFinding) =>
+    active.some((entry) => acceptsFinding(entry, finding));
   const blocking: string[] = [];
   if (input.ignoreProblem) {
     blocking.push(input.ignoreProblem);
@@ -159,14 +163,14 @@ export function judgeImageScan(input: ImageScanInput): ImageScanVerdict {
     }
   }
   for (const finding of findings) {
-    if (finding.fixed && !accepted.has(finding.id)) {
+    if (finding.fixed && !accepts(finding)) {
       blocking.push(
         `${finding.target}: ${finding.id} has a fix and no accepted entry. Fix the image, or accept the finding with a reason and an expiry date in ${ignoreFile}.`,
       );
     }
   }
   for (const entry of expired) {
-    if (findings.some((finding) => finding.id === entry.vulnerability)) {
+    if (findings.some((finding) => acceptsFinding(entry, finding))) {
       blocking.push(
         `Ignore entry ${entry.vulnerability} expired on ${entry.expires}, and a built image still has the finding. Renew the entry with a reason and a new date, or fix the image.`,
       );
@@ -176,12 +180,23 @@ export function judgeImageScan(input: ImageScanInput): ImageScanVerdict {
     mode: "audit",
     refuses: false,
     findings,
-    missing: findings.filter(
-      (finding) => !finding.fixed && !accepted.has(finding.id),
-    ),
+    missing: findings.filter((finding) => !finding.fixed && !accepts(finding)),
     expired,
     blocking,
   };
+}
+
+function acceptsFinding(
+  entry: ImageScanIgnoreEntry,
+  finding: GrypeFinding,
+): boolean {
+  if (entry.vulnerability !== finding.id) {
+    return false;
+  }
+  return (
+    entry.image === finding.target ||
+    (finding.digest !== undefined && entry.image === finding.digest)
+  );
 }
 
 export function renderImageScanVerdict(

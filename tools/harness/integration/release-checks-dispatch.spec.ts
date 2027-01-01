@@ -63,7 +63,7 @@ const JOB_NAMES: Record<string, string[]> = {
     "integration",
   ],
   "release.yaml": [
-    "integration",
+    "release-gate",
     "release-please",
     "dispatch",
     "guard",
@@ -75,7 +75,6 @@ const JOB_NAMES: Record<string, string[]> = {
     "attach-kore-backup-lock",
     "attach-keycloak-image-lock",
     "attach-canary-prober-lock",
-    "attach-kore-uptime-publisher-lock",
     "charts",
     "charts-main",
     "attach-chart-lock",

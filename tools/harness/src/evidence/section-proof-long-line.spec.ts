@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderSection } from "./section.js";
+
+vi.mock("./run-facts.js", () => ({ actionsRunOf: vi.fn() }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const BASE = "1111222233334444555566667777888899990000";
