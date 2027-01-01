@@ -1,4 +1,4 @@
-const DEFAULT_WORKERS = 2;
+const DEFAULT_WORKERS = 4;
 
 export function testWorkers(env = process.env) {
   const override = env.KORE_TEST_WORKERS;
