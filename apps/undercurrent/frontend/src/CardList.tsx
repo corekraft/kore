@@ -96,6 +96,7 @@ export function CardList({
                   activation={service.name === APP_NAME ? (activation ?? undefined) : undefined}
                   uptimeStrip={uptimeStrip}
                   glanceStages={glanceStages}
+                  serviceStates={serviceStates}
                   serviceState={cardServiceState(service, serviceStates, now, shown)}
                 />
               </div>

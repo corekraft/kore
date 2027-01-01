@@ -258,11 +258,12 @@ function missingSentence(missing: string[]): string {
   return `No ${named} reported.`;
 }
 
-function missingParts(service: Service, hasPlan: boolean, readingCount: number): string[] {
-  if (service.platform === true) return [];
+function missingParts(service: Service, hasPlan: boolean, readingCount: number, serviceStates: boolean): string[] {
+  const card = service.platform === true;
+  if (serviceStates && card) return [];
   return [
-    ...(!hasPlan ? ['plan'] : []),
-    ...(service.ideas.length === 0 ? ['ideas'] : []),
+    ...(!hasPlan && !card ? ['plan'] : []),
+    ...(service.ideas.length === 0 && !card ? ['ideas'] : []),
     ...(service.features.length === 0 ? ['features'] : []),
     ...(readingCount === 0 ? ['uptime'] : []),
   ];
@@ -281,6 +282,7 @@ export function Card({
   activation = [],
   uptimeStrip = false,
   glanceStages = false,
+  serviceStates = false,
   serviceState,
 }: {
   readonly service: Service;
@@ -295,6 +297,7 @@ export function Card({
   readonly activation?: ActivationStage[];
   readonly uptimeStrip?: boolean;
   readonly glanceStages?: boolean;
+  readonly serviceStates?: boolean;
   readonly serviceState?: ServiceState;
 }) {
   const readings = Object.entries(service.uptime).flatMap(([environment, reading]) =>
@@ -303,7 +306,7 @@ export function Card({
   const environments = [...new Set(service.features.flatMap((feature) => Object.keys(feature.cells)))].sort((left, right) =>
     left.localeCompare(right),
   );
-  const missing = missingParts(service, plan !== undefined, readings.length);
+  const missing = missingParts(service, plan !== undefined, readings.length, serviceStates);
   const hasReadouts = readings.length + service.features.length + service.ideas.length > 0;
   const stateWord = kind === 'stale' && !hasReadouts ? NOTHING_REPORTED : KIND_WORD[kind];
   const cardStateWord = serviceState === undefined ? null : SERVICE_STATE_WORD[serviceState];

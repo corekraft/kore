@@ -149,3 +149,30 @@ test('a platform card with no features or reading shows no missing sentence', ()
   );
   expect(container.querySelector('article[data-service="Keycloak"] .quiet')).toBeNull();
 });
+
+test('with the flag off a platform card with no features or reading keeps its missing sentence', () => {
+  const { container } = render(
+    <CardList snapshot={SERVICES} source="file" now={NOW} />,
+  );
+  expect(container.querySelector('article[data-service="Keycloak"] .quiet')?.textContent).toBe(
+    'No features or uptime reported.',
+  );
+});
+
+test('with the flag off a snapshot of platform services only keeps the not connected line', () => {
+  const reading: AvailabilityShown = {
+    kind: 'answer',
+    availability: {
+      state: 'up',
+      parts: [{ name: 'undercurrent-bff', availableReplicas: 1, specReplicas: 1 }],
+      checkedAt: FRESH,
+    },
+  };
+  const platformOnly = snapshotWith([platform('Keycloak', undefined)]);
+  const { container } = render(
+    <SummaryBar snapshot={platformOnly} now={NOW} availability={reading} />,
+  );
+  expect(container.querySelector('.summary-not-connected')?.textContent).toBe(
+    'Ideas, features and uptime history not connected yet',
+  );
+});

@@ -150,7 +150,7 @@ function AvailabilitySummary({
   const current = currentStepShown(snapshot, now);
   const rest = current === null ? verdict.lookFirst : verdict.lookFirst.filter((item) => !isMissingPartItem(item));
   const lookFirst = [...availabilityItem(reading, pods, heartbeat), ...rest].slice(0, LOOK_FIRST_LIMIT);
-  const notConnected = notConnectedLine(missingParts(snapshot));
+  const notConnected = notConnectedLine(missingParts(snapshot, serviceStates));
   return (
     <section
       className="summary-bar"
@@ -368,8 +368,10 @@ function isMissingPartItem(item: LookFirstItem): boolean {
   return MISSING_PART_ENDINGS.some((ending) => item.text.endsWith(ending));
 }
 
-function missingParts(snapshot: Snapshot): Part[] {
-  const services = snapshot.services.filter((service) => service.platform !== true);
+function missingParts(snapshot: Snapshot, serviceStates: boolean): Part[] {
+  const services = serviceStates
+    ? snapshot.services.filter((service) => service.platform !== true)
+    : snapshot.services;
   if (services.length === 0 && snapshot.services.length > 0) return [];
   const parts: Part[] = [];
   if (services.every((service) => service.ideas.length === 0)) parts.push('ideas');
