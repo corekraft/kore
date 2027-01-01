@@ -24,7 +24,11 @@ import { releaseArgs } from "./release.js";
 vi.mock("node:fs/promises");
 vi.mock("node:path");
 vi.mock("../images/index.js");
-vi.mock("../platform/index.js");
+vi.mock("../platform/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../platform/index.js")>()),
+  argsFingerprint: vi.fn(),
+  releaseMatchesFingerprint: vi.fn(),
+}));
 vi.mock("./release.js");
 
 const name = "reference";

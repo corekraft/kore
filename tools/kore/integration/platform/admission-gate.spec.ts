@@ -45,8 +45,18 @@ test("the gate is born closed for the current generation and exempts every platf
   });
   const parameters = gate.spec.parameters;
   for (const component of repository.catalog.components) {
+    if (component.applicationNamespace === true) {
+      expect(parameters.platformNamespaces).not.toContain(component.namespace);
+      continue;
+    }
     expect(parameters.platformNamespaces).toContain(component.namespace);
   }
+  expect(
+    repository.catalog.components
+      .filter(({ applicationNamespace }) => applicationNamespace === true)
+      .map(({ namespace }) => namespace),
+  ).toEqual(["grants"]);
+  expect(parameters.platformNamespaces).not.toContain("grants");
   expect(parameters.platformNamespaces).not.toContain("reference");
   expect(parameters.platformNamespaces).not.toContain("default");
   expect(parameters.bootstrapGroups).toContain("kore:bootstrap");
