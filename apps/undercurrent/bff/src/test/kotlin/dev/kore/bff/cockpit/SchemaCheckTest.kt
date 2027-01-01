@@ -660,6 +660,41 @@ class SchemaCheckTest :
                     listOf("FIELD_INVALID: $CAPABILITY.id $ID_PREFIX_RULE")
             }
 
+            it(
+                "refuses a product lane count that is negative, not whole or not a number, and names its field"
+            ) {
+                for (field in listOf("working", "blocked")) {
+                    for (value in listOf("-1", "1.5", "\"3\"", "null")) {
+                        val snapshot = laneFixture("lane-capabilities")
+                        (snapshot.at("/products/0/lane") as ObjectNode).set(
+                            field,
+                            ObjectMapper().readTree(value),
+                        )
+
+                        withClue("$field = $value") {
+                            SchemaCheck.check(snapshot) shouldBe
+                                listOf("FIELD_INVALID: $PRODUCT_LANE.$field $COUNT_RULE")
+                        }
+                    }
+                }
+            }
+
+            it("accepts a product lane count of 0 or more for working and blocked") {
+                for (field in listOf("working", "blocked")) {
+                    for (value in listOf("0", "7")) {
+                        val snapshot = laneFixture("lane-capabilities")
+                        (snapshot.at("/products/0/lane") as ObjectNode).set(
+                            field,
+                            ObjectMapper().readTree(value),
+                        )
+
+                        withClue("$field = $value") {
+                            SchemaCheck.check(snapshot).shouldBeEmpty()
+                        }
+                    }
+                }
+            }
+
             it("names the field and never the value in a lane refusal") {
                 val snapshot = laneFixture("lane-capabilities")
                 snapshot.firstAgent().put("name", "/home/agent/secret-path")
@@ -689,12 +724,15 @@ private const val NAME_SHAPE_RULE =
     "must start with a letter or digit, then letters, digits, dots, underscores or hyphens, " +
         "with no run of 20 hex characters and no GitHub token prefix."
 private const val SPEND_RULE = "must be a number of 0 or more, or null."
+private const val PRODUCT_LANE = "snapshot.products[0].lane"
+private const val COUNT_RULE = "must be a whole number of 0 or more."
 
 private val spendParents =
     listOf(
         "/products/0/lane/domains/0" to "$DOMAIN.spendTodayUsd",
         "/products/0/lane/domains/0/capabilities/0" to "$CAPABILITY.spendTodayUsd",
         "/products/0/lane/unassigned" to "snapshot.products[0].lane.unassigned.spendTodayUsd",
+        "/products/0/lane" to "$PRODUCT_LANE.spendTodayUsd",
     )
 
 private val refusedLaneFixtures: Map<String, String> =

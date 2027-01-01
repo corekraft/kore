@@ -139,6 +139,7 @@ private const val LANE_NAME_SHAPE_RULE =
     "must start with a letter or digit, then letters, digits, dots, underscores or hyphens, " +
         "with no run of 20 hex characters and no GitHub token prefix."
 private const val LANE_SPEND_RULE = "must be a number of 0 or more, or null."
+private const val LANE_COUNT_RULE = "must be a whole number of 0 or more."
 
 private fun Layout.lane(
     node: JsonNode,
@@ -185,6 +186,9 @@ private fun Layout.product(
                     optional = listOf("domains", "unassigned"),
                 )
             ) {
+                laneCount(lane.get("working"), "$path.lane.working")
+                laneCount(lane.get("blocked"), "$path.lane.blocked")
+                laneSpend(lane.get("spendTodayUsd"), "$path.lane.spendTodayUsd")
                 lane.get("domains")?.let {
                     each(it, "$path.lane.domains") { item, itemPath ->
                         laneDomain(item, itemPath)
@@ -253,6 +257,15 @@ private fun Layout.laneSpend(
     if (node == null || node.isNull) return
     if (node.isNumber && node.decimalValue().signum() >= 0) return
     errors += "$FIELD_INVALID: $path $LANE_SPEND_RULE"
+}
+
+private fun Layout.laneCount(
+    node: JsonNode?,
+    path: String,
+) {
+    if (node == null) return
+    if (isInteger(node) && node.decimalValue().signum() >= 0) return
+    errors += "$FIELD_INVALID: $path $LANE_COUNT_RULE"
 }
 
 private fun Layout.laneAgent(
