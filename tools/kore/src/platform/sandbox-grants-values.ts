@@ -22,5 +22,13 @@ export function sandboxGrantsHelmArgs(
     podPort,
     address,
   }));
-  return ["--set-json", `egress.grants=${JSON.stringify(grants)}`];
+  const grantsArgs = ["--set-json", `egress.grants=${JSON.stringify(grants)}`];
+  if (grants.length === 0) {
+    return grantsArgs;
+  }
+  const serviceCidr =
+    repository.environment?.k3d?.serviceCidr ??
+    repository.environment?.cluster?.serviceCidr ??
+    "";
+  return [...grantsArgs, "--set", `egress.serviceCidr=${serviceCidr}`];
 }

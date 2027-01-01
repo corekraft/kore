@@ -204,7 +204,7 @@ test.each(["port", "ports", "anyHost"])(
   "refuses the setting egress.%s, because the gateway passes on port 443 to listed names and only the port of each grant",
   async (setting) => {
     await expect(rendered(["--set", `egress.${setting}=8080`])).rejects.toThrow(
-      `egress.${setting} is not a setting. Set egress.hosts, egress.nodeRanges or egress.grants. The gateway passes on port 443 to listed names and on the port of each grant.`,
+      `egress.${setting} is not a setting. Set egress.hosts, egress.nodeRanges, egress.grants or egress.serviceCidr. The gateway passes on port 443 to listed names and on the port of each grant.`,
     );
   },
 );

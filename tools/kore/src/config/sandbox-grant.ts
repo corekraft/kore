@@ -13,4 +13,7 @@ declare module "./types.js" {
   interface Repository {
     sandboxGrants?: readonly SandboxGrant[] | undefined;
   }
+  interface Environment {
+    sandboxGrantAddresses?: Record<string, string>;
+  }
 }

@@ -26,7 +26,10 @@ const listHolds = (content: string | Error) => {
 
 const load = (on: boolean) =>
   loadSandboxGrants("/repo", {
+    name: "local",
     features: { "agent-runtime-grants": on },
+    k3d: { clusterName: "kore-local", serviceCidr: "10.96.0.0/12", ports: [] },
+    sandboxGrantAddresses: { "made-up-payments": "10.96.0.60" },
   });
 
 const refusal = async (content: string) => {
@@ -73,27 +76,27 @@ test("gives no grant, and reads no file, while agent-runtime-grants is off", asy
 test.each([
   [
     "a missing host",
-    "    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n",
+    "    port: 80\n    podPort: 8080\n    header: Authorization\n",
     'holds the host "undefined" in grant made-up-payments',
   ],
   [
     "a missing port",
-    "    host: recording-api.kore-credential-provider.svc\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n",
+    "    host: recording-api.kore-credential-provider.svc\n    podPort: 8080\n    header: Authorization\n",
     'holds the port "undefined" in grant made-up-payments',
   ],
   [
     "a malformed host",
-    "    host: recording-api.kore-credential-provider\n    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n",
+    "    host: recording-api.kore-credential-provider\n    port: 80\n    podPort: 8080\n    header: Authorization\n",
     'holds the host "recording-api.kore-credential-provider" in grant made-up-payments',
   ],
   [
     "a wildcard host",
-    '    host: "*.kore-credential-provider.svc"\n    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n',
+    '    host: "*.kore-credential-provider.svc"\n    port: 80\n    podPort: 8080\n    header: Authorization\n',
     'holds the host "*.kore-credential-provider.svc" in grant made-up-payments',
   ],
   [
     "a bad port",
-    "    host: recording-api.kore-credential-provider.svc\n    port: eighty\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n",
+    "    host: recording-api.kore-credential-provider.svc\n    port: eighty\n    podPort: 8080\n    header: Authorization\n",
     'holds the port "eighty" in grant made-up-payments',
   ],
 ])("refuses %s, and returns no grant route", async (_, entry, message) => {

@@ -57,7 +57,7 @@ async function grantRoutes(values: string[]): Promise<GrantRoute[]> {
   return typed.route_config.virtual_hosts.map(({ routes }) => routes[0]!);
 }
 
-test("refuses the same grant host name at another private address, because the gateway dials only the fixed address", async () => {
+test("dials the fixed address that the environment gives the grant, with no name lookup cluster, and dials the other address when the environment gives that one", async () => {
   const [grant] = await listedGrants();
   const values = grantsOn([grant!]);
 
@@ -76,16 +76,31 @@ test("refuses the same grant host name at another private address, because the g
   ).toEqual([{ address: "10.96.0.61", port_value: 80 }]);
 });
 
-test("routes the grant host to its fixed address with the name lookup off on that route", async () => {
+test("routes the grant host to its fixed address, and switches the dynamic forward proxy off on that route with the FilterConfig of the pinned Envoy", async () => {
   const [grant] = await listedGrants();
   const values = grantsOn([grant!]);
   const [route] = await grantRoutes(values);
 
   expect(route!.route.cluster).toBe(grantCluster);
   expect(
-    route!.typed_per_filter_config?.["envoy.filters.http.dynamic_forward_proxy"]
-      ?.disabled,
-  ).toBe(true);
+    route!.typed_per_filter_config?.[
+      "envoy.filters.http.dynamic_forward_proxy"
+    ],
+  ).toEqual({
+    "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig",
+    disabled: true,
+  });
+});
+
+test("gives every DNS cache of the gateway one setting under the name egress_dns_cache, so Envoy sees one cache and no conflict", async () => {
+  const [grant] = await listedGrants();
+  const caches = dnsCaches(await envoy(grantsOn([grant!])));
+
+  expect(caches.length).toBeGreaterThan(1);
+  for (const cache of caches) {
+    expect(cache.name).toBe("egress_dns_cache");
+    expect(cache).toEqual(caches[0]);
+  }
 });
 
 test("refuses the Service port of the grant host at the network policy, which names the pod port", async () => {

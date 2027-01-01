@@ -1,8 +1,8 @@
 {{- $patch := fromYaml (.Files.Get "patches/egress-gateway.yaml") }}
 {{- $hosts := .Values.egress.hosts }}
 {{- range $setting, $_ := .Values.egress }}
-{{- if not (has $setting (list "hosts" "nodeRanges" "grants")) }}
-{{- fail (printf "egress.%s is not a setting. Set egress.hosts, egress.nodeRanges or egress.grants. The gateway passes on port 443 to listed names and on the port of each grant." $setting) }}
+{{- if not (has $setting (list "hosts" "nodeRanges" "grants" "serviceCidr")) }}
+{{- fail (printf "egress.%s is not a setting. Set egress.hosts, egress.nodeRanges, egress.grants or egress.serviceCidr. The gateway passes on port 443 to listed names and on the port of each grant." $setting) }}
 {{- end }}
 {{- end }}
 {{- if not (kindIs "slice" $hosts) }}
@@ -17,8 +17,16 @@
 {{- if not (kindIs "slice" $grants) }}
 {{- fail "egress.grants is not a list. Write a list of grant hosts with their ports, or [] to let nothing out." }}
 {{- end }}
+{{- $serviceCidr := toString (default "" .Values.egress.serviceCidr) }}
+{{- if and (not (empty $grants)) (eq $serviceCidr "") }}
+{{- fail "egress.serviceCidr is empty, and egress.grants names a grant. Set the service CIDR of the environment, such as 10.96.0.0/12, because each grant address must lie inside it: k3d.serviceCidr for a k3d environment or cluster.serviceCidr for a managed one." }}
+{{- end }}
+{{- if and (not (empty $grants)) (not (regexMatch "^([0-9]{1,3}\\.){3}[0-9]{1,3}/([0-9]|[12][0-9]|3[0-2])$" $serviceCidr)) }}
+{{- fail (printf "egress.serviceCidr is %q. Write the service CIDR of the environment in the form 10.96.0.0/12, because each grant address must lie inside it." $serviceCidr) }}
+{{- end }}
 {{- $grantPorts := list }}
 {{- $grantEntries := list }}
+{{- $grantHosts := list }}
 {{- range $grant := $grants }}
 {{- if not (kindIs "map" $grant) }}
 {{- fail (printf "egress.grants holds %v. Write each grant as a mapping with host, port, podPort and address, such as {host: recording-api.kore-credential-provider.svc, port: 80, podPort: 8080, address: 10.96.0.60}." $grant) }}
@@ -30,6 +38,10 @@
 {{- if not (regexMatch "^[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.svc$" $host) }}
 {{- fail (printf "egress.grants holds host %q. Write the full Service name of the receiver in lower case, such as recording-api.kore-credential-provider.svc: no cluster.local, no dot at the end and no port." $host) }}
 {{- end }}
+{{- if has $host $grantHosts }}
+{{- fail (printf "egress.grants holds the host %q twice. Give each host one grant, with one port, because the gateway routes each host to one address." $host) }}
+{{- end }}
+{{- $grantHosts = append $grantHosts $host }}
 {{- $port := index $grant "port" }}
 {{- $portNumber := 0 }}
 {{- $portOk := false }}
@@ -39,6 +51,9 @@
 {{- end }}
 {{- if not $portOk }}
 {{- fail (printf "egress.grants holds port %q. Write a TCP port from 1 to 65535 as a number, such as port: 80." (toString $port)) }}
+{{- end }}
+{{- if eq $portNumber 443 }}
+{{- fail "egress.grants holds port 443, which the plain route does not carry. Write a port other than 443, such as port: 80, because 443 is the TLS route of the gateway." }}
 {{- end }}
 {{- $podPort := index $grant "podPort" }}
 {{- $podPortNumber := 0 }}
@@ -56,6 +71,15 @@
 {{- end }}
 {{- if regexMatch "^(127\\.|169\\.254\\.)" $address }}
 {{- fail (printf "egress.grants holds address %q, which is a loopback or link-local address. Write the fixed IPv4 address of the Service, such as address: 10.96.0.60." $address) }}
+{{- end }}
+{{- $blockSize := 1 }}
+{{- range until (int (sub 32 (atoi (index (splitList "/" $serviceCidr) 1)))) }}
+{{- $blockSize = mul $blockSize 2 }}
+{{- end }}
+{{- $blockStart := mul (div (include "substrate.ipv4Number" (index (splitList "/" $serviceCidr) 0) | atoi) $blockSize) $blockSize }}
+{{- $addressNumber := include "substrate.ipv4Number" $address | atoi }}
+{{- if or (lt $addressNumber $blockStart) (ge $addressNumber (add $blockStart $blockSize)) }}
+{{- fail (printf "egress.grants holds address %q, which lies outside egress.serviceCidr %s. Write an address inside %s, the range that the Services of this cluster take." $address $serviceCidr $serviceCidr) }}
 {{- end }}
 {{- $grantPorts = append $grantPorts $portNumber }}
 {{- $grantEntries = append $grantEntries (dict "host" $host "port" $portNumber "podPort" $podPortNumber "address" $address) }}
@@ -125,12 +149,17 @@
 {{- $hcm := index (index $cleartext "filters") 0 }}
 {{- $hcmConfig := index $hcm "typed_config" }}
 {{- $_ := set $hcmConfig "access_log" (list (include "substrate.accessLog" $patch.passthroughLog | fromJson)) }}
+{{- range $filter := $hcmConfig.http_filters }}
+{{- if eq $filter.name "envoy.filters.http.dynamic_forward_proxy" }}
+{{- $_ := set $filter.typed_config "dns_cache_config" $resolver }}
+{{- end }}
+{{- end }}
 {{- $upstream := index (index $hcmConfig "route_config" "virtual_hosts") 0 }}
 {{- $grantVirtuals := list }}
 {{- range $index, $entry := $grantEntries }}
 {{- $route := deepCopy (index $upstream.routes 0) }}
 {{- $_ := set $route "route" (dict "cluster" (printf "egress_grant_%d" $index) "timeout" "0s") }}
-{{- $perRoute := dict "@type" "type.googleapis.com/envoy.extensions.filters.http.dynamic_forward_proxy.v3.PerRouteConfig" "disabled" true }}
+{{- $perRoute := dict "@type" "type.googleapis.com/envoy.config.route.v3.FilterConfig" "disabled" true }}
 {{- $_ := set $route "typed_per_filter_config" (dict "envoy.filters.http.dynamic_forward_proxy" $perRoute) }}
 {{- $domains := list (index $entry "host") (printf "%s:%d" (index $entry "host") (index $entry "port")) }}
 {{- $grantVirtuals = append $grantVirtuals (dict "name" (printf "grant-%d" $index) "domains" $domains "routes" (list $route)) }}
