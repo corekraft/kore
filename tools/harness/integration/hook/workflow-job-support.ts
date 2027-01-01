@@ -80,8 +80,11 @@ function readOutputs(path: string | undefined): Map<string, string> {
   let source: string;
   try {
     source = readFileSync(path, "utf8");
-  } catch {
-    return new Map();
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code === "ENOENT") {
+      return new Map();
+    }
+    throw error;
   }
   const values = new Map<string, string>();
   for (const line of source.split("\n")) {
