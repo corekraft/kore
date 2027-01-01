@@ -350,6 +350,10 @@ run = "mise run test-related tools/kore/src/config/keycloak-image-release.spec.t
 description = "Run the lock spec of the Keycloak image alone: the approved list's keycloak entry names the v0.75.0 digest and its release signer, its source names the release, and the mirror check exempts the image. Reads the catalog, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/keycloak-image-lock.spec.ts"
 
+[tasks.test-integration-keycloak-operator-pins]
+description = "Run the pins spec of the Keycloak server and operator: the approved list, the catalog, the Dockerfile, the session mapper's version, lockfile and verification data, the common and mirror overlays, and the operator chart name Keycloak 26.8.4 and no 26.8.2. Reads files, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/keycloak-operator-pins.spec.ts"
+
 [tasks.test-integration-mirror-images]
 description = "Run the integration specs that check the approved image list against each platform mirror: managed-example, nonprod, prod and vps, the agent substrate mirror, and the managed lock. Each image needs a mirror rewrite or an exemption in every mirror environment. Reads the catalog and renders charts with helm; no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/config-mirror.spec.ts integration/config/config-nonprod-prod-mirror.spec.ts integration/config/agent-substrate-nonprod-mirror.spec.ts integration/config/vps-gated-layers-load.spec.ts integration/images/managed-lock.spec.ts"

@@ -1,10 +1,10 @@
 {
   "operator":
     {
-      "image": "quay.io/keycloak/keycloak-operator:26.8.2@sha256:df890db951b595fe46f3f985301a38b76fcfcc264f06201c54dfaf28adeba19e"
+      "image": "quay.io/keycloak/keycloak-operator:26.8.4@sha256:0463b4a4ec9ffe2b153a665e4ed9289cbd7f04dff3388125dbc64f6ec6fbbae7"
     },
   "keycloak":
     {
-      "image": "quay.io/keycloak/keycloak:26.8.2@sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0"
+      "image": "quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165"
     }
 }
