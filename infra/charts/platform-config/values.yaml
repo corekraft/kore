@@ -41,6 +41,7 @@ backupJobs:
   openbaoCluster: openbao
   openbaoAddress: "http://openbao-active.openbao:8200"
   openbaoTokenAudience: openbao
+  openbaoBackupSignAudience: openbao-backup-sign
   openbaoSnapshotEgress: []
   resources: { cpu: 250m, memory: 384Mi }
   watcherProbePort: 8081

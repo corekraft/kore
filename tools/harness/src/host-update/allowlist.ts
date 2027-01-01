@@ -20,5 +20,5 @@ export const REQUIRED_RUNS: readonly {
 }[] = [
   { workflow: ".github/workflows/check.yml", job: "check" },
   { workflow: ".github/workflows/check.yml", job: "scan" },
-  { workflow: ".github/workflows/release.yaml", job: "integration" },
+  { workflow: ".github/workflows/release.yaml", job: "release-gate" },
 ];

@@ -1,6 +1,7 @@
 package dev.kore.lanes.weights
 
 import dev.kore.lanes.api.ErrorBody
+import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import org.assertj.core.api.Assertions.assertThat
@@ -78,6 +79,21 @@ class WeightsControllerTest {
     }
 
     @Test
+    fun `answers 400 with the code bad-request and writes nothing when the product is not a slug`() {
+        val controller = WeightsController(board, gate, flagOn)
+        admit()
+
+        val response = controller.setWeight("Alpha", "Bearer t", "key-1", validBody)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.message).contains("Alpha").contains("not a slug")
+        assertThat(error.next).contains("slug")
+        verifyNoInteractions(board)
+    }
+
+    @Test
     fun `answers 400 with the code bad-request and writes nothing when the Idempotency-Key header is missing`() {
         val controller = WeightsController(board, gate, flagOn)
         admit()
@@ -138,7 +154,23 @@ class WeightsControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("bad-request")
-        assertThat(error.message).contains("key reused").contains("keys and versions last only until a restart")
+        assertThat(error.message).contains("key reused")
+    }
+
+    @Test
+    fun `says in the key-reused answer that keys and versions last after a restart only with a database`() {
+        val controller = WeightsController(board, gate, flagOn)
+        admit()
+        given(board.setWeight("key-1", "alpha", 3, "r", 0, "caller")).willReturn(SetWeightOutcome.KeyReused)
+
+        val response = controller.setWeight("alpha", "Bearer t", "key-1", validBody)
+
+        assertThat((response.body as ErrorBody).message).isEqualTo(
+            "Refused, key reused: the Idempotency-Key completed for another weight change. " +
+                "Lanes keeps the key of each change that it answered with 204. " +
+                "With a database, Lanes keeps keys and versions after a restart. " +
+                "Without a database, they last until a restart.",
+        )
     }
 
     @Test
@@ -158,12 +190,48 @@ class WeightsControllerTest {
         val controller = WeightsController(board, gate, flagOn)
         val weights = listOf(ProductWeight(product = "alpha", weight = 3, share = 1.0, realShare = 0.0, version = 1))
         given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted("caller"))
-        given(board.listWeights()).willReturn(weights)
+        given(board.listWeights()).willReturn(ListWeightsOutcome.Done(weights))
 
         val response = controller.listWeights("Bearer t")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isEqualTo(weights)
+    }
+
+    @Test
+    fun `answers 503 with the refusal cause when the open claim count cannot read a claimed leaf`() {
+        val controller = WeightsController(board, gate, flagOn)
+        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted("caller"))
+        val refused = GitHubResult.Refused("github-unavailable", "GitHub is down.")
+        given(board.listWeights()).willReturn(ListWeightsOutcome.Refused(refused))
+
+        val response = controller.listWeights("Bearer t")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("github-unavailable")
+        assertThat(error.message).isEqualTo("GitHub is down.")
+        assertThat(error.next)
+            .isEqualTo("Read the message. Do the fix that it names, then call this route again. If GitHub did not answer, retry later.")
+    }
+
+    @Test
+    fun `gives the next text of issue-not-found with the leaf of the open claim when GitHub cannot read that leaf`() {
+        val controller = WeightsController(board, gate, flagOn)
+        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted("caller"))
+        val refused = GitHubResult.Refused("issue-not-found", "Issue 21 is not on the repository.", leaf = 21)
+        given(board.listWeights()).willReturn(ListWeightsOutcome.Refused(refused))
+
+        val response = controller.listWeights("Bearer t")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("issue-not-found")
+        assertThat(error.message).isEqualTo("Issue 21 is not on the repository.")
+        assertThat(error.next)
+            .isEqualTo(
+                "Leaf 21 has no issue on GitHub. End its claim, or have the envoy remove it from the queue, then call this route again.",
+            )
     }
 
     private fun admit() {

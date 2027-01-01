@@ -168,6 +168,8 @@ export const platformPortalFlag = "platform-portal";
 
 export const keychainSecretReadFlag = "keychain-secret-read";
 
+export const secretsApiTestClientFlag = "secrets-api-test-client";
+
 export const keycloakWaitFlag = "platform-keycloak-wait";
 
 export const backstageStartupProbeFlag = "backstage-startup-probe";
@@ -237,6 +239,8 @@ export const databaseRoleSplitFlag = "database-role-split";
 export const databaseBackupsFlag = "database-backups";
 export const applicationAdmissionDenyFlag = "application-admission-deny";
 export const backupRequestHookFlag = "backup-request-hook";
+
+export const openbaoRestoreLoginFlag = "openbao-restore-login";
 
 export const openbaoSnapshotsFlag = "openbao-snapshots";
 

@@ -34,7 +34,7 @@ class ClaimsRouteFlagOffTest {
 
     @Test
     fun `answers 404 on the claims route when the flag is off`() {
-        val body = """{"leaf":1,"sandbox":"test-sandbox","role":"worker"}"""
+        val body = """{"leaf":1,"role":"worker"}"""
         val key = "test-key"
 
         val response = post(authorization = "Bearer $makeClaimToken", body = body, idempotencyKey = key)

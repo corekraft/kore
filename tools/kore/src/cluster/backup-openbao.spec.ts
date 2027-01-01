@@ -6,7 +6,7 @@ import {
   type OpenBaoSnapshotDeps,
   type OpenBaoSnapshotJob,
 } from "./backup-openbao.js";
-import { snapshotOf } from "../testing/index.js";
+import { snapshotOf } from "./backup-openbao-snapshot.fixtures.js";
 
 const steps = vi.hoisted(() => ({
   backupRecipients: vi.fn(),
@@ -44,6 +44,9 @@ const MANIFEST = `${OBJECT}.manifest.json`;
 const BUILT_MANIFEST = { built: "by the manifest builder" };
 const LAYOUT = { file: FILE, object: OBJECT, manifest: MANIFEST };
 
+const CRON_JOB = "kore-backup-openbao-snapshot";
+const JOB_NAME = `${CRON_JOB}-29000000`;
+
 const job: OpenBaoSnapshotJob = {
   environment: "vps",
   namespace: "openbao",
@@ -52,6 +55,8 @@ const job: OpenBaoSnapshotJob = {
   recipients: RECIPIENTS,
   sealKeyId: SEAL_KEY_ID,
   now: NOW,
+  cronJob: CRON_JOB,
+  snapshotJob: JOB_NAME,
 };
 
 beforeEach(() => {
@@ -97,6 +102,33 @@ function scriptedDeps() {
     snapshot: scripted.snapshot,
   };
 }
+
+test("a snapshot whose snapshotJob names a Job of another CronJob is refused before OpenBao is read, and nothing is stored", async () => {
+  const { deps, login, snapshot, store, record } = scriptedDeps();
+  await expect(
+    runOpenBaoSnapshot(deps, {
+      ...job,
+      snapshotJob: `kore-backup-daily-29000000`,
+    }),
+  ).rejects.toThrow(
+    /"kore-backup-daily-29000000" is not a Job of the CronJob kore-backup-openbao-snapshot/,
+  );
+  expect(login).not.toHaveBeenCalled();
+  expect(snapshot).not.toHaveBeenCalled();
+  expect(store.put).not.toHaveBeenCalled();
+  expect(record).not.toHaveBeenCalled();
+});
+
+test("a snapshot whose snapshotJob has no digits after the CronJob's name and its dash is refused too", async () => {
+  const { deps, login } = scriptedDeps();
+  await expect(
+    runOpenBaoSnapshot(deps, {
+      ...job,
+      snapshotJob: `${CRON_JOB}-by-hand`,
+    }),
+  ).rejects.toThrow(/is not a Job of the CronJob/);
+  expect(login).not.toHaveBeenCalled();
+});
 
 test("the job logs in with its token as the snapshot role, then reads the snapshot with the token that login returns", async () => {
   const { deps, login, snapshot } = scriptedDeps();
@@ -157,6 +189,7 @@ test("the manifest is built from the run's facts, and is stored after its object
     recipients: RECIPIENTS,
     dumpVersion: "2.7.3",
     sealKeyId: SEAL_KEY_ID,
+    snapshotJob: JOB_NAME,
   });
   expect(store.put).toHaveBeenNthCalledWith(
     2,

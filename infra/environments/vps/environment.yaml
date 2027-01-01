@@ -55,6 +55,7 @@
   "features":
     {
       "agent-runtime-images": false,
+      "credential-provider": false,
       "secret-reference-kind": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
@@ -81,6 +82,7 @@
       "collector-health-alerts": false,
       "window-verdict-alerts": false,
       "event-push-target": false,
+      "failed-job-alerts": false,
       "platform-alert-keep": false,
       "observability-query-data": false,
       "service-probes": false,
@@ -168,6 +170,7 @@
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "openbao": false,
+      "openbao-listener-tls": false,
       "secrets-api": false,
       "database-backups": false,
       "backup-request-hook": false,
@@ -232,7 +235,8 @@
       "openbao":
         [
           "infra/environments/vps/values/mirror/openbao.yaml",
-          "infra/environments/vps/values/openbao.yaml"
+          "infra/environments/vps/values/openbao.yaml",
+          "infra/environments/vps/values/openbao-listener-tls.yaml"
         ],
       "sealed-secrets":
         ["infra/environments/vps/values/mirror/sealed-secrets.yaml"],

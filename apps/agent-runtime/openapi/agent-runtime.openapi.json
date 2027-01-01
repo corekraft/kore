@@ -22,7 +22,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
+            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client. CONSENT_REFUSED: the caller is a client that the consent names, and the consent covers only the three calls to give a ticket, read its state and read its result.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
@@ -70,7 +70,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "HOLDER_FORBIDDEN: the holder is not the caller. PERSON_NOT_ALLOWED: the token is of a person.",
+            "description": "HOLDER_FORBIDDEN: the holder is not the caller. PERSON_NOT_ALLOWED: the token is of a person. CONSENT_REFUSED: the caller is a client that the consent names, and the consent covers only the three calls to give a ticket, read its state and read its result.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -86,7 +86,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created. A code of Identity, such as GRANT_NOT_APPROVED: Identity refuses the worker identity, and nothing is created. ACTION_NOT_AVAILABLE: signIn is true and the history of the marked agent sandboxes is damaged, or signIn is false and no archive adapter is set, or signIn is true while an archive or results adapter is set and either no credential filter is wired or the flag agent-runtime.credential-filter is off for the suborg, and nothing is created.",
+            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, TOO_MANY_GRANTS, UNKNOWN_GRANT, NO_IDENTITY_PORT, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created. A code of Identity, such as GRANT_NOT_APPROVED: Identity refuses the worker identity, and nothing is created. ACTION_NOT_AVAILABLE: signIn is true and the history of the marked agent sandboxes is damaged, or signIn is false and no archive adapter is set, or signIn is true while an archive or results adapter is set and either no credential filter is wired or the flag agent-runtime.credential-filter is off for the suborg, and nothing is created.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "429": {
@@ -117,7 +117,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_NOT_ALLOWED: the token is of the person, who has no right on this call. Send it with the token of an agent client.",
+            "description": "PERSON_NOT_ALLOWED: the token is of the person, who has no right on this call. Send it with the token of an agent client. CONSENT_REFUSED: the caller is a client that the consent names, and the consent covers only the three calls to give a ticket, read its state and read its result.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
@@ -145,7 +145,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_REFUSED: the token is of the client of the person, but it holds a claim for a suborg, or it is not the token of the one named person. SANDBOX_NOT_MARKED: the person reads only an agent sandbox that is marked for sign-in.",
+            "description": "PERSON_REFUSED: the token is of the client of the person, but it holds a claim for a suborg, or it is not the token of the one named person. SANDBOX_NOT_MARKED: the person reads only an agent sandbox that is marked for sign-in. CONSENT_REFUSED: the caller is a client that the consent names, and the consent covers only the three calls to give a ticket, read its state and read its result.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -179,7 +179,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
+            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client. CONSENT_REFUSED: the caller is a client that the consent names, and the consent covers only the three calls to give a ticket, read its state and read its result.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -221,7 +221,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
+            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client. CONSENT_REFUSED: the caller is a client that the consent names, and the consent covers only the three calls to give a ticket, read its state and read its result.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -267,7 +267,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
+            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client. CONSENT_REFUSED: the caller is a client that the consent names, and the consent covers only the three calls to give a ticket, read its state and read its result.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -319,7 +319,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client runs a command in it. PERSON_NOT_ALLOWED: the token is of a person.",
+            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client runs a command in it. PERSON_NOT_ALLOWED: the token is of a person. CONSENT_REFUSED: the caller is a client that the consent names, and the consent covers only the three calls to give a ticket, read its state and read its result.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -589,7 +589,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the agent sandbox has no mark. NOT_THE_HOLDER: the caller does not hold the agent sandbox.",
+            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the agent sandbox has no mark. NOT_THE_HOLDER: the caller does not hold the agent sandbox. CONSENT_REFUSED: the caller is a client that the consent names, and the consent covers only the three calls to give a ticket, read its state and read its result.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -622,7 +622,7 @@
     "/api/v1/agent-sandboxes/{id}/work/result": {
       "get": {
         "operationId": "getTicketResultFromAgentSandbox",
-        "summary": "Fetch the result of a checked ticket work from a marked agent sandbox. Only the person to whom the agent sandbox belongs may.",
+        "summary": "Fetch the result of a checked ticket work from a marked agent sandbox. The person to whom the agent sandbox belongs may read the result. The client that a consent names may read the result of a ticket that it gave under the consent for that sandbox.",
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
         "responses": {
           "200": {
@@ -685,7 +685,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client opens its terminal. PERSON_REFUSED: the token is of the client of the person, but it holds a claim for a suborg, or it is not the token of the one named person. SANDBOX_NOT_MARKED: the person opens only an agent sandbox that is marked for sign-in.",
+            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client opens its terminal. PERSON_REFUSED: the token is of the client of the person, but it holds a claim for a suborg, or it is not the token of the one named person. SANDBOX_NOT_MARKED: the person opens only an agent sandbox that is marked for sign-in. CONSENT_REFUSED: the caller is a client that the consent names, and the consent covers only the three calls to give a ticket, read its state and read its result.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -813,7 +813,7 @@
           "secrets": {
             "type": "array",
             "items": { "type": "string" },
-            "description": "Secret names. The start refuses a list that is not empty, until the service applies this field."
+            "description": "The grant name of the one grant that the agent sandbox gets, as a name in sandbox-grants.yaml: at most one grant name. While the flag agent-runtime.grants is off, the start refuses a list that is not empty. A name that the list does not name is refused with 422 UNKNOWN_GRANT, and two or more names with 422 TOO_MANY_GRANTS. The caller names no host, port, header or address: the service takes them from the list."
           },
           "timeLimitHours": {
             "type": "integer",

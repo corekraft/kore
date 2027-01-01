@@ -31,6 +31,7 @@ const policiesFolder = "infra/policies";
 const chartsFolder = "infra/charts";
 const systemNamespaces = ["kube-node-lease", "kube-public", "kube-system"];
 const insideWebhook: Record<string, string> = {
+  grants: "an application runs there, so the namespace stays inside the webhook",
   "kore-signin-test":
     "a rule there refuses, so the namespace stays inside the webhook",
 };

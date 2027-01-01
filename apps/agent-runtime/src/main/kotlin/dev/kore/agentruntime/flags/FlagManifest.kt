@@ -3,6 +3,7 @@ package dev.kore.agentruntime.flags
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -34,20 +35,39 @@ class FlagManifest private constructor(private val defaults: Map<String, Boolean
             throw IllegalStateException(shape, invalid)
         }
         check(flags.isObject) { shape }
-        val stated = flags.properties().associate { (name, value) ->
-            check(name in names) {
-                "The flag file $file names $name, which the service does not have. Remove it, or use one of " +
-                    "${names.joinToString()}."
-            }
+        val entries = flags.properties().toList()
+        entries.forEach { (name, value) ->
             check(value.isBoolean) {
                 "The flag file $file gives $name a value that is not true or false. Set it to true or false."
             }
-            name to value.booleanValue()
         }
-        return FlagManifest(defaults + stated)
+        val known = entries.filter { (name, _) -> name in names }.associate { (name, value) -> name to value.booleanValue() }
+        val unknown = entries.filter { (name, _) -> name !in names }.map { (name, _) -> name }
+        val result = FlagManifest(defaults + known)
+        if (unknown.isNotEmpty()) {
+            if (result.isOn(UNKNOWN_FLAGS_WARN, CLUSTER_SUBJECT)) {
+                unknown.forEach { name ->
+                    log.warn(
+                        "The flag file {} names {}, which the service does not have. Remove {} from the file, or " +
+                            "update the service image that reads it. The service ignores the value.",
+                        file,
+                        name,
+                        name,
+                    )
+                }
+            } else {
+                val name = unknown.first()
+                throw IllegalStateException(
+                    "The flag file $file names $name, which the service does not have. Remove it, or use one of " +
+                        "${names.joinToString()}.",
+                )
+            }
+        }
+        return result
     }
 
     companion object {
+        private val log = LoggerFactory.getLogger(FlagManifest::class.java)
         private const val RESOURCE = "/flags.yaml"
 
         fun bundled(): FlagManifest {

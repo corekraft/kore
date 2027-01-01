@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RecordedOutcome } from "../outcome/index.js";
 import { renderSection, spliceSection } from "./section.js";
+
+vi.mock("./run-facts.js", () => ({ actionsRunOf: vi.fn() }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const SAFETY = "Safety pattern: none";

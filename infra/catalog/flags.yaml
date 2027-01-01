@@ -115,6 +115,12 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "failed-job-alerts",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "reason": "The rule raises a notify-only alert when a Job fails in the namespaces in failedJobNamespaces. In vps, nonprod and prod it needs observability-query-data, and the chart refuses it without that flag."
+      },
+      {
         "name": "platform-alert-keep",
         "kind": "feature",
         "applies": ["local", "vps"]
@@ -516,6 +522,13 @@
         "applies": ["local"]
       },
       {
+        "name": "secrets-api-test-client",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "The two Keycloak test clients exist only in kore-local and kore-nonprod. They must never exist in prod, so the flag does not apply to vps, managed-example or prod."
+      },
+      {
         "name": "shadow-migration",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -543,9 +556,15 @@
       {
         "name": "grants-service",
         "kind": "feature",
-        "applies": ["local", "vps", "nonprod", "prod"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["app-delivery", "golden-path-databases"],
         "gates": ["apps/grants/**"]
+      },
+      {
+        "name": "credential-provider",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "gates": ["apps/credential-provider/**"]
       },
       {
         "name": "app-delivery-bump-checklist",
@@ -626,6 +645,21 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "managed-example"],
         "reason": "OpenBao holds application secrets on vps only until nonprod and prod run it; local keeps sops with age and managed-example has no host role to place the seal key ([Application secrets come from OpenBao behind the platform secrets contract, one path per suborg](docs/domains/secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md))."
+      },
+      {
+        "name": "openbao-restore-login",
+        "kind": "feature",
+        "applies": ["nonprod"],
+        "reason": "The render includes the restore login and its own mount only while this value is on: one ServiceAccount by exact name in its namespace, a 900-second token, and one policy with update on the snapshot restore path. Off by default, never in prod, on only for a rebuild in nonprod, before a fresh OpenBao first starts, and off again after the restore. [The OpenBao restore login layer takes its own Kubernetes auth mount, role and snapshot-only policy, behind the flag openbao-restore-login](docs/domains/secrets/decisions/0478-the-openbao-restore-login-layer-takes-its-own-kubernetes-auth-mount-role-and-snapshot-only-policy-behind-the-flag-openbao-restore-login.md), section \"Conditions before the flag goes on\", holds the only list of what must be true first.",
+        "requires": ["openbao"]
+      },
+      {
+        "name": "openbao-listener-tls",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "managed-example", "nonprod", "prod"],
+        "requires": ["openbao"],
+        "reason": "The OpenBao listener speaks TLS with a certificate from the cluster CA, and each client checks it; it needs the `openbao` flag, and only the vps overlay holds application secrets there ([OpenBao listener speaks TLS, behind a flag that is off](https://github.com/corekraft/kore/issues/9460))."
       },
       {
         "name": "secrets-api",
@@ -883,6 +917,12 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "agent-runtime-sandbox-reports",
+        "kind": "feature",
+        "pending": true,
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "lanes-token-scopes",
         "kind": "feature",
         "applies": ["local", "nonprod"]
@@ -895,11 +935,33 @@
         "reason": "the egress gateway is part of Agent Substrate, which those environments do not run."
       },
       {
+        "name": "agent-runtime-grants",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "the egress gateway is part of Agent Substrate, which those environments do not run."
+      },
+      {
         "name": "image-digest-check",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["vps", "managed-example", "nonprod", "prod"],
         "reason": "the check lists the OPA authorizer image of kore-local only, in the namespace opa-system that kore-local creates by default. Each other environment keeps the key false until the check lists its own images."
+      },
+      {
+        "name": "lanes-service-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
+        "name": "agent-runtime-service-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
+        "name": "credential-provider-service-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
       },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
@@ -1047,6 +1109,11 @@
         "applies": ["local"]
       },
       {
+        "name": "pr-from-result-ticket-gate",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "decision-brief-dedupe",
         "kind": "harness",
         "applies": ["local"],
@@ -1148,6 +1215,11 @@
       },
       {
         "name": "flag-activate-accepts-merge-run",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "flag-activate-refuses-not-applicable",
         "kind": "harness",
         "applies": ["local"]
       },

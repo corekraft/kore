@@ -40,5 +40,6 @@
   "infra/catalog/semconv/model/vcs/registry.yaml": "block style kept back: vendored upstream registry file, copied unchanged, so a --fix rewrite would edit vendored content",
   "infra/catalog/semconv/model/webengine/registry.yaml": "block style kept back: vendored upstream registry file, copied unchanged, so a --fix rewrite would edit vendored content",
   "infra/charts/platform-apis/templates/service-xrd.yaml": "block style kept back until a live run: the chart does not render without environment values, so no identity check proves it",
-  "infra/charts/platform-config/templates/secret-store.yaml": "block style kept back until a live run: the chart does not render without environment values, so no identity check proves it"
+  "infra/charts/platform-config/templates/secret-store.yaml": "block style kept back until a live run: the chart does not render without environment values, so no identity check proves it",
+  "tools/kore/integration/config/agent-substrate-egress-grants.golden.yaml": "block style kept back: rendered helm output (golden fixture), copied unchanged, so a --fix rewrite would edit rendered content"
 }

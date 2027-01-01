@@ -56,8 +56,10 @@
     {
       "environment-records-stage": false,
       "agent-runtime-images": false,
+      "credential-provider": false,
       "secret-reference-kind": false,
       "egress-credential-provider": false,
+      "agent-runtime-grants": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
@@ -66,6 +68,7 @@
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
+      "secrets-api-test-client": false,
       "flag-service-gateway-route": false,
       "grants-service": false,
       "acme-dns01": true,
@@ -83,6 +86,9 @@
       "agent-nonprod-lane-client": false,
       "agent-runtime-owner-client": true,
       "lanes-token-scopes": false,
+      "lanes-service-client": false,
+      "agent-runtime-service-client": false,
+      "credential-provider-service-client": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
@@ -91,10 +97,13 @@
       "kore-login": false,
       "certificate-capture": false,
       "event-push-target": false,
+      "failed-job-alerts": false,
       "external-dns": false,
       "ingress-agentgateway": false,
       "managed-empty-target-check": false,
       "openbao": false,
+      "openbao-restore-login": false,
+      "openbao-listener-tls": false,
       "secrets-api": false,
       "secrets-api-made-up-values": false,
       "otlp-route": false,
@@ -272,7 +281,11 @@
         ["infra/environments/nonprod/values/mirror/metrics-server.yaml"],
       "external-dns":
         ["infra/environments/nonprod/values/mirror/external-dns.yaml"],
-      "openbao": ["infra/environments/nonprod/values/mirror/openbao.yaml"],
+      "openbao":
+        [
+          "infra/environments/nonprod/values/mirror/openbao.yaml",
+          "infra/environments/nonprod/values/openbao-restore-login.yaml"
+        ],
       "sealed-secrets":
         ["infra/environments/nonprod/values/mirror/sealed-secrets.yaml"]
     }

@@ -11,13 +11,14 @@ import {
   COCKPIT_SCREEN_FLAG,
   COCKPIT_UPTIME_STRIP_FLAG,
   FLAGS_KEY,
+  platformCardsOn,
   SESSION_END_FLAG,
 } from './flags';
 import { LaneRows } from './LaneRows';
 import { Ribbon } from './Ribbon';
 import { SessionEnded } from './SessionEnded';
 import { TopLine } from './TopLine';
-import { createQueryClient } from './query-client';
+import { createQueryClient, retryFailedRead } from './query-client';
 import { HEARTBEAT_FLAG } from './heartbeat';
 import { useHeartbeat } from './use-heartbeat';
 import { SignOut } from './SignOut';
@@ -38,6 +39,7 @@ function useOnFlags(): readonly string[] {
   const { data: onFlags = [] } = useQuery({
     queryKey: FLAGS_KEY,
     queryFn: () => readOnFlags(globalThis.fetch),
+    refetchInterval: retryFailedRead,
   });
   return onFlags;
 }
@@ -84,6 +86,7 @@ function useCockpit() {
     uptimeStrip: cockpitOn && onFlags.includes(COCKPIT_UPTIME_STRIP_FLAG),
     glanceStages: cockpitOn && onFlags.includes(COCKPIT_GLANCE_STAGES_FLAG),
     productCards: cockpitOn && onFlags.includes(COCKPIT_PRODUCT_CARD_FLAG),
+    serviceStates: cockpitOn && platformCardsOn(onFlags),
     heartbeat,
     availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null,
     activation: cockpitOn && activationOn ? (activation ?? []) : null,
@@ -117,6 +120,7 @@ function Screen() {
     uptimeStrip,
     glanceStages,
     productCards,
+    serviceStates,
   } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
     return (
@@ -132,6 +136,7 @@ function Screen() {
         uptimeStrip={uptimeStrip}
         glanceStages={glanceStages}
         productCards={productCards}
+        serviceStates={serviceStates}
       />
     );
   }

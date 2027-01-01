@@ -5,6 +5,7 @@ import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
+import dev.kore.lanes.timeline.TimelineStore
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 class RequestsController(
     private val book: RequestBook,
+    private val timeline: TimelineStore,
     private val gate: BearerGate,
     private val flags: FlagSource,
 ) {
@@ -36,20 +38,61 @@ class RequestsController(
         }
     }
 
+    @PostMapping("/requests/{key}/grilling")
+    fun moveRequestToGrilling(
+        @PathVariable("key") key: String,
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+    ): ResponseEntity<*> {
+        gateOf(authorization, WRITE_SCOPE)?.let { return it }
+        return move(key) {
+            book.moveToGrilling(key)
+        }
+    }
+
+    @PostMapping("/requests/{key}/specced")
+    fun moveRequestToSpecced(
+        @PathVariable("key") key: String,
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<*> {
+        gateOf(authorization, WRITE_SCOPE)?.let { return it }
+        return move(key) {
+            val draft = parseSpecRequest(body)
+            book.moveToSpecced(key, draft.briefLink, draft.specIssue)
+        }
+    }
+
+    @PostMapping("/requests/{key}/close")
+    fun closeRequest(
+        @PathVariable("key") key: String,
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<*> {
+        gateOf(authorization, WRITE_SCOPE)?.let { return it }
+        return move(key) {
+            val draft = parseCloseRequest(body)
+            book.close(key, draft.reason, draft.note)
+        }
+    }
+
     @GetMapping("/requests/{key}")
     fun readRequest(
         @PathVariable("key") key: String,
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
     ): ResponseEntity<*> {
         gateOf(authorization, READ_SCOPE)?.let { return it }
-        val request = book.read(key) ?: return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
-            ErrorBody(
-                code = "request-not-found",
-                message = "No request has the key `$key`.",
-                next = "Send GET /requests to list the requests that exist, then send one of their keys.",
-            ),
-        )
+        val request = book.read(key) ?: return requestNotFound(key)
         return ResponseEntity.ok(request)
+    }
+
+    @GetMapping("/requests/{key}/timeline")
+    fun readRequestTimeline(
+        @PathVariable("key") key: String,
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+    ): ResponseEntity<*> {
+        gateOf(authorization, READ_SCOPE)?.let { return it }
+        if (book.read(key) == null) return requestNotFound(key)
+        return ResponseEntity.ok(timeline.lines(key).map { it.toView() })
     }
 
     @GetMapping("/requests")
@@ -67,14 +110,32 @@ class RequestsController(
         }
     }
 
+    private fun move(key: String, act: () -> Request?): ResponseEntity<*> =
+        try {
+            val request = act() ?: return requestNotFound(key)
+            ResponseEntity.ok(request)
+        } catch (refusal: StateMoveInvalid) {
+            ResponseEntity.status(HttpStatus.CONFLICT).body(refusal.error)
+        } catch (refusal: RequestRefused) {
+            ResponseEntity.badRequest().body(refusal.error)
+        }
+
+    private fun requestNotFound(key: String): ResponseEntity<*> =
+        ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+            ErrorBody(
+                code = "request-not-found",
+                message = "No request has the key `$key`.",
+                next = "Send GET /requests to list the requests that exist, then send one of their keys.",
+            ),
+        )
+
     private fun gateOf(authorization: String?, scope: String): ResponseEntity<*>? {
-        if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+        if (!isOn("lanes-requests", flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, scope)
         return if (verdict is GateVerdict.Refused) ResponseEntity.status(verdict.status).body(verdict.error) else null
     }
 
     companion object {
-        const val FLAG = "lanes-requests"
         const val WRITE_SCOPE = "write-request-state"
         const val READ_SCOPE = "read"
     }

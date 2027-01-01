@@ -59,7 +59,7 @@ export function scanTarget(
   const syftRun = runWithinBudget(deps, outDir, "Syft", {
     command: "syft",
     args: [
-      `docker:${reference}`,
+      syftSource(reference),
       "-o",
       `spdx-json=${spdx}`,
       "-o",
@@ -90,7 +90,16 @@ export function scanTarget(
   if ("problem" in grypeRun) {
     return budgetFailure(name, grypeRun.problem);
   }
-  return grypeOutcome(name, grypeRun.result);
+  return grypeOutcome(name, reference, grypeRun.result);
+}
+
+export function updateDatabase(deps: ScanDeps, outDir: string): boolean {
+  const run = runWithinBudget(deps, outDir, "grype db update", {
+    command: "grype",
+    args: ["db", "update"],
+    env: toolEnvironment(deps, outDir),
+  });
+  return "result" in run && !run.result.timedOut && run.result.code === 0;
 }
 
 export function readDatabase(deps: ScanDeps, outDir: string): DatabaseCheck {
@@ -152,7 +161,11 @@ export const realDeps: ScanDeps = {
   processId: () => process.pid,
 };
 
-function grypeOutcome(name: string, grype: CommandResult): TargetScan {
+function grypeOutcome(
+  name: string,
+  reference: string,
+  grype: CommandResult,
+): TargetScan {
   if (grype.timedOut) {
     return timeLimitFailure(name, "Grype");
   }
@@ -161,7 +174,7 @@ function grypeOutcome(name: string, grype: CommandResult): TargetScan {
       ? failure(name, "failed", "tool missing", "Grype is not on PATH.")
       : failure(name, "failed", "scan incomplete", exitProblem("Grype", grype));
   }
-  const findings = readFindings(name, grype.stdout);
+  const findings = readFindings(name, reference, grype.stdout);
   if (!findings) {
     return failure(
       name,
@@ -244,12 +257,22 @@ function sbomHasPackages(text: string | undefined): boolean {
   }
 }
 
-function readFindings(target: string, report: string) {
+function readFindings(target: string, reference: string, report: string) {
   try {
-    return parseGrypeFindings(target, report);
+    return parseGrypeFindings(target, report, imageDigest(reference));
   } catch {
     return undefined;
   }
+}
+
+function syftSource(reference: string): string {
+  return /^(docker|registry):/.test(reference)
+    ? reference
+    : `docker:${reference}`;
+}
+
+function imageDigest(reference: string): string | undefined {
+  return /@(sha256:[0-9a-f]{64})$/.exec(reference)?.[1];
 }
 
 function databaseStatus(stdout: string): DatabaseStatus | undefined {

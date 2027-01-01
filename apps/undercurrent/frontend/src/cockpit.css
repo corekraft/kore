@@ -331,6 +331,38 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .summary-services a[data-availability='cannot-tell'] { --c: var(--muted); }
 .cockpit-screen .summary-services a[data-availability='cannot-tell']::before { content: '?'; }
 
+.cockpit-screen .summary-services a[data-state='up'] { --c: var(--ok); }
+.cockpit-screen .summary-services a[data-state='up']::before { content: '✓'; }
+.cockpit-screen .summary-services a[data-state='not-up'] { --c: var(--bad); }
+.cockpit-screen .summary-services a[data-state='not-up']::before { content: '✕'; }
+.cockpit-screen .summary-services a[data-state='switched-off'] { --c: var(--muted); }
+.cockpit-screen .summary-services a[data-state='switched-off']::before { content: '○'; }
+.cockpit-screen .summary-services a[data-state='not-known'] { --c: var(--muted); }
+.cockpit-screen .summary-services a[data-state='not-known']::before { content: '?'; }
+
+.cockpit-screen .cockpit-card[data-service-state='up'] { --c: var(--ok); }
+.cockpit-screen .cockpit-card[data-service-state='not-up'] { --c: var(--bad); }
+.cockpit-screen .cockpit-card[data-service-state='switched-off'],
+.cockpit-screen .cockpit-card[data-service-state='not-known'] { --c: var(--muted); }
+.cockpit-screen .cockpit-card[data-service-state] .led {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 2px solid var(--c);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  clip-path: none;
+  color: var(--c);
+  font: 700 0.8rem/1 var(--mono);
+}
+.cockpit-screen .cockpit-card[data-service-state='up'] .led::before { content: '✓'; }
+.cockpit-screen .cockpit-card[data-service-state='not-up'] .led::before { content: '✕'; }
+.cockpit-screen .cockpit-card[data-service-state='switched-off'] .led::before { content: '○'; }
+.cockpit-screen .cockpit-card[data-service-state='not-known'] .led::before { content: '?'; }
+
 .cockpit-screen .summary-not-measured,
 .cockpit-screen .summary-not-connected {
   margin: 0.75rem 0 0;

@@ -1,5 +1,7 @@
 import {
   exportRetainedData,
+  kubectlRestoreObjectReader,
+  refuseIfRestoreObjectsAbsent,
   restoreFromTarget,
   restoreRetainedData,
   runOnDemandBackup,
@@ -7,6 +9,7 @@ import {
 import {
   databaseBackupsFlag,
   featureEnabled,
+  openbaoRestoreLoginFlag,
   openbaoSnapshotsFlag,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -65,11 +68,23 @@ export function dataCloneCommand(): never {
   throw notBuilt("kore data clone", databaseBackupsFlag, cloneDatabase);
 }
 
-export function openbaoSnapshotRestoreCommand(): never {
-  throw notBuilt(
-    "the OpenBao snapshot restore",
-    openbaoSnapshotsFlag,
-    restoreOpenBaoSnapshot,
+export async function openbaoSnapshotRestoreCommand(
+  context: CommandContext,
+  runner: Runner,
+): Promise<void> {
+  const { repository } = context;
+  if (!featureEnabled(repository.environment, openbaoRestoreLoginFlag)) {
+    throw notBuilt(
+      "the OpenBao snapshot restore",
+      openbaoSnapshotsFlag,
+      restoreOpenBaoSnapshot,
+    );
+  }
+  await refuseIfRestoreObjectsAbsent(
+    kubectlRestoreObjectReader(runner, repository.environment.kubeContext),
+  );
+  throw new Error(
+    `the OpenBao snapshot restore itself is not built yet: it is built by ${restoreOpenBaoSnapshot.title} (${restoreOpenBaoSnapshot.url}), so it refuses until then`,
   );
 }
 
@@ -122,6 +137,7 @@ export async function dataCommand(context: CommandContext): Promise<number> {
     backup: async (backupContext, runner) =>
       dataBackupCommand(backupContext, runner),
     clone: async () => dataCloneCommand(),
-    "openbao-restore": async () => openbaoSnapshotRestoreCommand(),
+    "openbao-restore": async (openbaoContext, runner) =>
+      openbaoSnapshotRestoreCommand(openbaoContext, runner),
   });
 }

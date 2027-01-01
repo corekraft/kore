@@ -55,6 +55,7 @@
   "features":
     {
       "agent-runtime-images": false,
+      "credential-provider": false,
       "secret-reference-kind": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
@@ -87,10 +88,12 @@
       "kore-login": false,
       "certificate-capture": false,
       "event-push-target": false,
+      "failed-job-alerts": false,
       "external-dns": false,
       "ingress-agentgateway": false,
       "managed-empty-target-check": false,
       "openbao": false,
+      "openbao-listener-tls": false,
       "secrets-api": false,
       "otlp-route": false,
       "platform-argocd-delivery": true,
