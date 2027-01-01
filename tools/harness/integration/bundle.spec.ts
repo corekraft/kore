@@ -1,11 +1,6 @@
-import { execFileSync } from "node:child_process";
-import {
-  cpSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-} from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,26 +13,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 const here = dirname(fileURLToPath(import.meta.url));
 const harnessRoot = resolve(here, "..");
 const bundle = resolve(harnessRoot, "../../skills/bin/harness.mjs");
-const esbuild = resolve(harnessRoot, "node_modules/.bin/esbuild");
 
 let temp = "";
 beforeAll(() => {
   temp = mkdtempSync(join(tmpdir(), "harness-bundle-"));
-  execFileSync(
-    esbuild,
-    [
-      "src/main.ts",
-      "--bundle",
-      "--platform=node",
-      "--format=esm",
-      "--target=node26",
-      "--legal-comments=none",
-      `--outfile=${join(temp, "built", "harness.mjs")}`,
-      "--log-level=error",
-    ],
-    { cwd: harnessRoot },
-  );
-  cpSync(join(temp, "built", "harness.mjs"), join(temp, "harness.mjs"));
+  execFileSync(process.execPath, ["build.mjs", join(temp, "harness.mjs")], {
+    cwd: harnessRoot,
+    stdio: "inherit",
+  });
 });
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
@@ -61,11 +44,25 @@ describe("bundled harness", () => {
     ).toHaveProperty("version");
   });
 
+  it("the built skills/bin/harness.mjs parses workflow YAML", () => {
+    const result = spawnSync(
+      process.execPath,
+      [bundle, "judge", "declaration"],
+      {
+        cwd: temp,
+        input: "Refs #8467\nSafety pattern: no-behaviour-change\n",
+        encoding: "utf8",
+      },
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("PR body declaration: ok");
+  });
+
   it("loads only Node built-ins, by any import form, with no dynamic loads", () => {
     const code = readFileSync(bundle, "utf8");
     const specs = importSpecifiers(code);
     expect(specs.length).toBeGreaterThan(0);
-    expect(specs.filter((spec) => !spec.startsWith("node:"))).toEqual([]);
+    expect(specs.filter((spec) => !isBuiltin(spec))).toEqual([]);
     expect(hasNonLiteralLoad(code)).toBe(false);
   });
 });
