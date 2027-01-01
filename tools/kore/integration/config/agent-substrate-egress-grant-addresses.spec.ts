@@ -53,7 +53,7 @@ test("refuses a grant with no address at render, and says which fields to write"
 
 test("refuses a grant when no service CIDR is set, and names egress.serviceCidr", async () => {
   await expect(render([grant("10.96.0.60")], null)).rejects.toThrow(
-    "egress.serviceCidr is empty",
+    "egress.serviceCidr is empty, and egress.grants names a grant. Set the service CIDR of the environment, such as 10.96.0.0/12, in its environment file, because each grant address must lie inside it.",
   );
 });
 

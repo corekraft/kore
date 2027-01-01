@@ -66,7 +66,7 @@ describe("waiting for a container to log a text", () => {
     ).resolves.toBeUndefined();
   });
 
-  test("gives up after 120 tries, 100ms apart, with an error that names the container and the text", async () => {
+  test("gives up after 60 seconds, 100ms apart, with an error that names the container, the missing texts and the log text", async () => {
     fakeDocker.logs.set(container, { stdout: "", stderr: "" });
     let failure: unknown;
     const waiting = waitForLog(container, [text]).catch((error: unknown) => {
