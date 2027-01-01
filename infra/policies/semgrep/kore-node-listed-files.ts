@@ -22,7 +22,7 @@ new RegExp(
     )
     .join(".*")}$`,
 );
-// ok: kore-dynamic-regexp-exempt-files
+// ruleid: kore-dynamic-regexp-exempt-files
 new RegExp(node.pattern);
 // ok: kore-dynamic-regexp-exempt-files
 new RegExp(`\\bkore(?: --)? ${command}\\b`);

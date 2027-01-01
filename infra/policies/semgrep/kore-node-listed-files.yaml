@@ -15,8 +15,6 @@ rules:
       - pattern-not: |
           new RegExp(`^${glob.split("**").map((part) => part.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")).join(".*")}$`)
       - pattern-not: |
-          new RegExp(node.pattern)
-      - pattern-not: |
           new RegExp(`\\bkore(?: --)? ${command}\\b`)
       - pattern-not: |
           new RegExp(source)

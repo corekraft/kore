@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { checkSnapshot, unsupportedKeywords } from './check.mjs';
+import { checkSnapshot, literalFor, unsupportedKeywords } from './check.mjs';
 
 const schemaPath = new URL('./snapshot.schema.json', import.meta.url);
 const fixturesDir = new URL('./fixtures/', import.meta.url);
@@ -1443,3 +1443,66 @@ test('names the snapshot-with-factory fixture and the factory block in the READM
   assert.ok(readme.includes(`fixtures/${FACTORY_FIXTURE}`));
   assert.ok(readme.includes('## Factory in the snapshot'));
 });
+
+test('holds a literal for every pattern that a checked-in schema file states, and each literal is that pattern', () => {
+  const patterns = new Set();
+  for (const name of readdirSync(new URL('./', import.meta.url)).filter((file) => file.endsWith('.schema.json'))) {
+    collectPatterns(JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8')), patterns);
+  }
+  assert.ok(patterns.size > 0, 'no schema file states a pattern');
+  for (const pattern of patterns) {
+    const literal = literalFor(pattern);
+    assert.ok(literal, `${pattern} has no literal in check.mjs`);
+    assert.equal(literal.flags, 'u', `the literal for ${pattern} has no u flag`);
+    assert.equal(literal.source, regexpSource(pattern), `the literal for ${pattern} is another pattern`);
+  }
+});
+
+test('checks a schema pattern with no literal entry as a plain string match', () => {
+  const unlisted = {
+    'x-maxFileBytes': 1024,
+    type: 'object',
+    properties: { name: { type: 'string', pattern: '^never-listed$' } },
+  };
+  assert.deepEqual(checkSnapshot(unlisted, '{"name":"never-listed"}'), []);
+  assert.deepEqual(checkSnapshot(unlisted, '{"name":"other"}'), [
+    { path: '$.name', message: '$.name does not match ^never-listed$.' },
+  ]);
+});
+
+test('throws the syntax error for a malformed schema pattern', () => {
+  const bad = { 'x-maxFileBytes': 1024, type: 'object', properties: { name: { type: 'string', pattern: '[' } } };
+  assert.throws(
+    () => checkSnapshot(bad, '{"name":"value"}'),
+    { name: 'SyntaxError', message: 'Invalid regular expression: /[/u: Unterminated character class' },
+  );
+});
+
+function regexpSource(pattern) {
+  let inClass = false;
+  let source = '';
+  for (let index = 0; index < pattern.length; index += 1) {
+    const char = pattern[index];
+    if (char === '\\') {
+      source += char + pattern[index + 1];
+      index += 1;
+      continue;
+    }
+    if (char === '[') inClass = true;
+    if (char === ']') inClass = false;
+    source += char === '/' && !inClass ? '\\/' : char;
+  }
+  return source;
+}
+
+function collectPatterns(node, found) {
+  if (Array.isArray(node)) {
+    for (const item of node) collectPatterns(item, found);
+    return;
+  }
+  if (node === null || typeof node !== 'object') return;
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'pattern' && typeof value === 'string') found.add(value);
+    else collectPatterns(value, found);
+  }
+}
