@@ -50,7 +50,7 @@ const nextSteps: Record<string, string> = {
   WORK_SECRET:
     "The service found a secret in the result of an earlier ticket. End the agent sandbox, then end the session in the account settings.",
   WORK_REFUSED:
-    "The relay refused the start and nothing runs. Read the message of the service, correct that cause, then run the same command again.",
+    "The relay refused the start and nothing runs. Do what the message of the service says.",
   WORK_NOT_STARTED:
     "The work did not start. Run the command again to start it.",
   WORK_EMPTY:
