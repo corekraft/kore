@@ -225,15 +225,13 @@ check_workflow() {
   fi
 }
 
-read_pending_pulls() {
-  local filter out status=0 line
-  api_get "merged untagged release pull requests list" "repos/$repo/pulls?state=closed&base=main&head=${repo%%/*}:$release_branch&per_page=100" || return 1
+pulls_per_page=100
+pulls_page_limit=10
+
+read_pulls_page() {
+  local page="$1" filter out status=0
+  api_get "merged untagged release pull requests list" "repos/$repo/pulls?state=closed&base=main&head=${repo%%/*}:$release_branch&per_page=$pulls_per_page&page=$page" || return 1
   check_json "merged untagged release pull requests list" "$api_text" || return 1
-  if [ "$(jq -r 'if (type == "array") and (length == 100) then "yes" else "no" end' <<<"$api_text")" = yes ]; then
-    error_text="The merged untagged release pull requests list of $release_branch is a full page of 100 items, so a merged untagged release pull request on a later page cannot be read. The gate refuses rather than read none. Make the gate read the next page of the list, then start release.yaml again."
-    failures+=("$error_text")
-    return 1
-  fi
   filter='
     if type != "array" then error("the answer is not an array") else . end
     | map(
@@ -254,12 +252,31 @@ read_pending_pulls() {
     error_text="merged untagged release pull requests list answer is unreadable: $(one_line "$out")"
     return 1
   fi
-  pending_lines=()
-  while IFS= read -r line; do
-    if [ -n "$line" ]; then
-      pending_lines+=("$line")
+  page_lines="$out"
+  page_count="$(jq 'length' <<<"$api_text")"
+  return 0
+}
+
+read_pending_pulls() {
+  local page=1 line lines=()
+  while :; do
+    read_pulls_page "$page" || return 1
+    while IFS= read -r line; do
+      if [ -n "$line" ]; then
+        lines+=("$line")
+      fi
+    done <<<"$page_lines"
+    if [ "$page_count" -lt "$pulls_per_page" ]; then
+      break
     fi
-  done <<<"$out"
+    if [ "$page" -ge "$pulls_page_limit" ]; then
+      error_text="The merged untagged release pull requests list of $release_branch holds 10 full pages of 100 items, which is the page limit of the release gate. A merged untagged release pull request on page 11 or later cannot be read, so the gate refuses rather than read none. Raise the page limit in .github/scripts/wait-release-gate.sh, then start release.yaml again."
+      failures+=("$error_text")
+      return 1
+    fi
+    page=$((page + 1))
+  done
+  pending_lines=("${lines[@]}")
   return 0
 }
 

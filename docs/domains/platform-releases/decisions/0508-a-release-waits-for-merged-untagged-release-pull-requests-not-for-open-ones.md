@@ -1,11 +1,11 @@
 ---
 status: accepted
-summary: The release gate waits for the push runs of each merged release pull request that has no tag yet. It does not wait for an open release pull request, and it refuses a full page of 100 pull requests.
+summary: The release gate waits for the push runs of each merged release pull request that has no tag yet. It does not wait for an open release pull request. It reads all pages up to 10 and refuses only past 10 pages.
 date: 2027-01-01
 last-verified: 2027-01-01
 ---
 
-# ADR 0503: A release waits for merged untagged release pull requests, not for open ones
+# ADR 0508: A release waits for merged untagged release pull requests, not for open ones
 
 Source: [ci(release): the release gate reads integration-kore, integration-harness and check of the push run](https://github.com/corekraft/kore/issues/9786)
 
@@ -23,13 +23,14 @@ A merged release pull request that has no tag yet carries the label `autorelease
 - The gate waits only for a merged pull request that carries the label `autorelease: pending`.
 - The gate does not read an open pull request, and it does not check its merge commit.
 - The gate does not check a merged pull request that lacks the label `autorelease: pending`.
-- The gate reads one page of 100 pull requests. A full page ends the gate red at once, because the gate cannot read a merged untagged pull request on a later page.
+- The gate reads all pages of 100 pull requests, from page 1, up to 10 pages. It reads the next page while a page holds 100 pull requests.
+- The gate refuses only past 10 pages, when each of the 10 pages holds 100 pull requests. It then cannot read a merged untagged pull request on a later page, so it ends red.
+- A page that fails to read counts as not read. The gate waits and retries, and it never passes.
 
 ## Consequences
 
 - An open release pull request no longer blocks a release.
 - A merged untagged release pull request still blocks a release until its push runs pass.
-- When the list holds 100 closed release pull requests, every release refuses until the gate reads the next page. The list held 98 on 2027-01-01, so that limit is two releases away. This record does not change that. Reading the next page needs its own change.
 
 ## Ways back
 

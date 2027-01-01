@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   fixture,
-  fullPage,
   job,
   jobs,
+  pageLimit,
   passedLine,
   PENDING,
   pendingConcluded,
@@ -11,6 +11,7 @@ import {
   RELEASE_PR,
   run,
   runList,
+  timedOut,
   wait,
 } from "./release-gate-wait-support.js";
 
@@ -81,16 +82,75 @@ describe("the release gate wait script release pull request states", () => {
     expect(
       result.calls.filter((call) => call.includes("/pulls?")),
     ).toStrictEqual([
-      "api repos/corekraft/kore/pulls?state=closed&base=main&head=corekraft:release-please--branches--main&per_page=100",
+      "api repos/corekraft/kore/pulls?state=closed&base=main&head=corekraft:release-please--branches--main&per_page=100&page=1",
     ]);
   });
 });
 
-describe("the release gate wait script full page of merged release pull requests", () => {
-  it("refuses a full page of 100 pull requests at once, naming the page, so a later release pull request cannot read as none", () => {
+const taggedPage = (first: number) =>
+  Array.from({ length: 100 }, (_, index) =>
+    pull(first + index, null, { state: "tagged" }),
+  );
+
+describe("the release gate wait script pages of merged release pull requests", () => {
+  it("reads a second page after a full page of 100 pull requests, and fails on a red merged untagged one on it", () => {
     const result = wait(
       fixture({
-        pulls: Array.from({ length: 100 }, (_, index) =>
+        pulls: [...taggedPage(1000), redPull("merged")],
+        extraJobs: { 301: redIntegration, 302: jobs(job("check")) },
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      pendingConcluded(
+        RELEASE_PR,
+        PENDING,
+        "integration.yml run 301",
+        "integration-kore",
+        "failure",
+      ),
+    );
+  });
+
+  it("passes a full page of 100 pull requests that an empty second page follows", () => {
+    const result = wait(fixture({ pulls: taggedPage(1000) }));
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe(passedLine);
+    expect(result.stderr).toBe("");
+    expect(
+      result.calls.filter((call) => call.includes("/pulls?")).length,
+    ).toBe(2);
+  });
+
+});
+
+describe("the release gate wait script page limit of merged release pull requests", () => {
+  it("waits when the second page of the list cannot be read, and does not pass", () => {
+    const result = wait(
+      fixture({
+        pulls: taggedPage(1000),
+        faults: {
+          "pulls@2": [{ kind: "api-error", message: "HTTP 502 from GitHub" }],
+        },
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      timedOut(
+        "merged untagged release pull requests list request failed (exit 1): HTTP 502 from GitHub",
+      ),
+    );
+  });
+
+  it("refuses past the page limit of 10 full pages, naming the limit, and never reads an eleventh page", () => {
+    const result = wait(
+      fixture({
+        pulls: Array.from({ length: 1000 }, (_, index) =>
           pull(1000 + index, null, { state: "tagged" }),
         ),
       }),
@@ -98,10 +158,16 @@ describe("the release gate wait script full page of merged release pull requests
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toBe(fullPage);
+    expect(result.stderr).toBe(pageLimit);
     expect(result.sleeps).toStrictEqual([]);
+    expect(
+      result.calls.filter((call) => call.includes("/pulls?")),
+    ).toHaveLength(10);
   });
 
+});
+
+describe("the release gate wait script page of 99 merged release pull requests", () => {
   it("reads a page of 99 pull requests in full and fails on the red merged untagged one on it", () => {
     const tagged = Array.from({ length: 98 }, (_, index) =>
       pull(1000 + index, null, { state: "tagged" }),

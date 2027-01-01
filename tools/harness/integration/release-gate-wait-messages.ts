@@ -39,4 +39,4 @@ export const pendingWaiting = (
 ) =>
   `release pull request #${number} merge commit ${commit}: ${subject} job ${name} is still ${state}`;
 
-export const fullPage = `::error::The merged untagged release pull requests list of ${RELEASE_BRANCH} is a full page of 100 items, so a merged untagged release pull request on a later page cannot be read. The gate refuses rather than read none. Make the gate read the next page of the list, then start release.yaml again.\n`;
+export const pageLimit = `::error::The merged untagged release pull requests list of ${RELEASE_BRANCH} holds 10 full pages of 100 items, which is the page limit of the release gate. A merged untagged release pull request on page 11 or later cannot be read, so the gate refuses rather than read none. Raise the page limit in .github/scripts/wait-release-gate.sh, then start release.yaml again.\n`;

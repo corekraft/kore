@@ -1857,9 +1857,9 @@
       "home": "lanes",
       "why": "A send runs on the lane of its own caller, one ended caller does not stop the others, a lane full of unread events ends only its stream, and the stream route refuses a caller over 64 open streams with 503.",
     },
-  "0503":
+  "0508":
     {
       "home": "platform-releases",
-      "why": "The release gate waits for the push runs of a merged release pull request that still carries autorelease: pending, not for an open one, and it refuses a full page of 100 closed release pull requests.",
+      "why": "The release gate waits for the push runs of a merged release pull request that still carries autorelease: pending, not for an open one, and it reads up to 10 pages of 100 closed release pull requests, refusing only past 10 full pages.",
     },
 }

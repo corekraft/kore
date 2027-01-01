@@ -46,8 +46,10 @@ const FAKE_GH = `#!/usr/bin/env bash
 set -euo pipefail
 printf '%s\\n' "$*" >> "$FAKE_LOG"
 url="$2"
-key="$(jq -r --arg url "$url" '
-  if ($url | contains("/pulls?")) then "pulls"
+page=1
+case "$url" in *'?page='* | *'&page='*) page="\${url##*page=}" ;; esac
+key="$(jq -r --arg url "$url" --arg page "$page" '
+  if ($url | contains("/pulls?")) then "pulls" + (if $page == "1" then "" else "@" + $page end)
   elif ($url | contains("/actions/workflows/integration.yml/runs")) then
     "integrationRuns" + (($url | sub(".*head_sha="; "") | sub("&.*$"; "")) as $sha | if $sha == $ENV.SHA then "" else "@" + $sha end)
   elif ($url | contains("/actions/workflows/check.yml/runs")) then
@@ -77,8 +79,8 @@ if [ -n "$fault" ]; then
       ;;
   esac
 fi
-jq -c --arg k "$key" '
-  if $k == "pulls" then (.pulls // [])
+jq -c --arg k "$key" --argjson first "$(( (page - 1) * 100 ))" '
+  if ($k | startswith("pulls")) then ((.pulls // [])[$first:($first + 100)])
   elif ($k | startswith("jobs-")) then (($k | sub("^jobs-"; "")) as $id | (.jobs[$id] // {"total_count": 0, "jobs": []}))
   else (.runs[$k] // {"total_count": 0, "workflow_runs": []})
   end
