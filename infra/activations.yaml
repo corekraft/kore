@@ -188,6 +188,24 @@
       "environment": "local",
       "activatedAt": "2026-12-28T19:23:54.947Z",
       "proof": "0363"
+    },
+    {
+      "flag": "signin-test-user-proof",
+      "environment": "local",
+      "activatedAt": "2026-12-31T18:05:45.244Z",
+      "proof": "measurement"
+    },
+    {
+      "flag": "app-delivery",
+      "environment": "local",
+      "activatedAt": "2026-12-31T18:07:12.024Z",
+      "proof": "measurement"
+    },
+    {
+      "flag": "golden-path-databases",
+      "environment": "local",
+      "activatedAt": "2026-12-31T18:07:15.079Z",
+      "proof": "measurement"
     }
   ]
 }
