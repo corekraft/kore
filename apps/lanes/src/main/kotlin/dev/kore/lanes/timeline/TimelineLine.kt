@@ -24,7 +24,31 @@ data class TimelineLine(
         require(refusal(lineId) == null) { "lineId must not contain a secret value; build it from the rule and event names" }
     }
 
+    fun toView(): TimelineLineView =
+        TimelineLineView(
+            at = at.toString(),
+            rule = rule,
+            event = event,
+            before = before,
+            after = after,
+            result =
+                when (result) {
+                    TimelineResult.FIRED -> "fired"
+                    TimelineResult.REFUSED -> "refused"
+                    TimelineResult.DRY_RUN -> "dry-run"
+                },
+        )
+
     companion object {
         val LINE_ID_PATTERN = Regex("^[A-Za-z0-9._:-]{1,128}$")
     }
 }
+
+data class TimelineLineView(
+    val at: String,
+    val rule: String,
+    val event: String,
+    val before: String?,
+    val after: String?,
+    val result: String,
+)

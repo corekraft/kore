@@ -49,7 +49,9 @@ class GitHubAdapter(
     override fun closePullRequest(number: Int): GitHubResult<Unit> = notEnabled("closePullRequest")
 
     override fun openPullRequests(): GitHubResult<List<PullRequestView>> {
-        if (!isOn(CLAIMS_FLAG, flagSource)) return claimsOff()
+        if (!isOn(CLAIMS_FLAG, flagSource)) {
+            return claimsOff()
+        }
         return try {
             val pullRequests = mutableListOf<PullRequestView>()
             var cursor: String? = null
@@ -78,6 +80,9 @@ class GitHubAdapter(
                                 number
                                 title
                                 url
+                                repository {
+                                  nameWithOwner
+                                }
                                 labels(first: 50) {
                                   pageInfo {
                                     hasNextPage
@@ -102,9 +107,9 @@ class GitHubAdapter(
                 val response = rest.graphql(query, variables)
                 val dataNode = response.path("data")
                 if (dataNode.isNull || dataNode.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent data. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                val repository = dataNode.path("repository")
-                if (repository.isNull || repository.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent data. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                val prsNode = repository.path("pullRequests")
+                val repositoryNode = dataNode.path("repository")
+                if (repositoryNode.isNull || repositoryNode.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent data. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
+                val prsNode = repositoryNode.path("pullRequests")
                 val pageInfo = prsNode.path("pageInfo")
                 if (pageInfo.isNull || pageInfo.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent pageInfo. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
                 val prNodesArray = prsNode.path("nodes")
@@ -122,35 +127,46 @@ class GitHubAdapter(
                     val issuesPageInfo = issuesRef.path("pageInfo")
                     if (issuesPageInfo.isNull || issuesPageInfo.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent pageInfo. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
                     if (!issuesPageInfo.path("hasNextPage").isBoolean) return unavailable(GitHubRequestFailed("/graphql", null, reason = "hasNextPage not boolean. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                    if (issuesPageInfo.path("hasNextPage").asBoolean(false)) {
-                        return unavailable(GitHubRequestFailed("/graphql", null, reason = "pull request $prNumber closes more than 20 issues. Link at most 20 issues to it, then read again.", method = "POST"))
-                    }
                     val issuesArray = issuesRef.path("nodes")
                     if (!issuesArray.isArray) return unavailable(GitHubRequestFailed("/graphql", null, reason = "nodes not array. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
                     val prTitle = prNode.path("title").asText()
                     val prUrl = prNode.path("url").asText()
                     val issues = mutableListOf<LinkedIssue>()
-                    for (issueNode in issuesArray) {
-                        val issueNumber = issueNode.path("number").asInt()
-                        val labelsRef = issueNode.path("labels")
-                        if (labelsRef.isNull || labelsRef.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent labels. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                        val labelsPageInfo = labelsRef.path("pageInfo")
-                        if (labelsPageInfo.isNull || labelsPageInfo.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent pageInfo. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                        if (!labelsPageInfo.path("hasNextPage").isBoolean) return unavailable(GitHubRequestFailed("/graphql", null, reason = "hasNextPage not boolean. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                        if (labelsPageInfo.path("hasNextPage").asBoolean(false)) {
-                            return unavailable(GitHubRequestFailed("/graphql", null, reason = "an issue of pull request $prNumber has more than 50 labels. Remove labels from that issue, then read again.", method = "POST"))
+                    var unreadable = issuesPageInfo.path("hasNextPage").asBoolean(false)
+                    if (!unreadable) {
+                        for (issueNode in issuesArray) {
+                            val issueRepository = issueNode.path("repository").path("nameWithOwner").asText(null)
+                            if (issueRepository == null) {
+                                unreadable = true
+                                break
+                            }
+                            if (!issueRepository.equals(repository, ignoreCase = true)) {
+                                unreadable = true
+                                break
+                            }
+                            val issueNumber = issueNode.path("number").asInt()
+                            val labelsRef = issueNode.path("labels")
+                            if (labelsRef.isNull || labelsRef.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent labels. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
+                            val labelsPageInfo = labelsRef.path("pageInfo")
+                            if (labelsPageInfo.isNull || labelsPageInfo.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent pageInfo. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
+                            if (!labelsPageInfo.path("hasNextPage").isBoolean) return unavailable(GitHubRequestFailed("/graphql", null, reason = "hasNextPage not boolean. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
+                            if (labelsPageInfo.path("hasNextPage").asBoolean(false)) {
+                                unreadable = true
+                                break
+                            }
+                            val labelsArray = labelsRef.path("nodes")
+                            if (!labelsArray.isArray) return unavailable(GitHubRequestFailed("/graphql", null, reason = "nodes not array. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
+                            val issueTitle = issueNode.path("title").asText()
+                            val issueUrl = issueNode.path("url").asText()
+                            val labels = mutableListOf<String>()
+                            for (labelNode in labelsArray) {
+                                labels += labelNode.path("name").asText()
+                            }
+                            issues += LinkedIssue(issueNumber, issueTitle, issueUrl, labels)
                         }
-                        val labelsArray = labelsRef.path("nodes")
-                        if (!labelsArray.isArray) return unavailable(GitHubRequestFailed("/graphql", null, reason = "nodes not array. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))
-                        val issueTitle = issueNode.path("title").asText()
-                        val issueUrl = issueNode.path("url").asText()
-                        val labels = mutableListOf<String>()
-                        for (labelNode in labelsArray) {
-                            labels += labelNode.path("name").asText()
-                        }
-                        issues += LinkedIssue(issueNumber, issueTitle, issueUrl, labels)
                     }
-                    pullRequests += PullRequestView(prNumber, prTitle, prUrl, issues)
+                    if (unreadable) issues.clear()
+                    pullRequests += PullRequestView(prNumber, prTitle, prUrl, issues, unreadable)
                 }
             }
             GitHubResult.Done(pullRequests)

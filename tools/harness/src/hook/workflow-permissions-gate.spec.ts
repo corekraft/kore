@@ -96,9 +96,7 @@ describe("permissionProblems: only the named charts-main job may sign on main", 
   });
 });
 
-describe("permissionProblems: a signing job's if: is one line equal to its gate", () => {
-  const lineMessage = (name: string, runsOn: string, gate: string) =>
-    `release.yaml: signing job ${name} must run only for ${runsOn}; its if: spans more than one line, and the gate must be one line equal to the exact condition, so write \`if: ${gate}\` on one line`;
+describe("permissionProblems: a signing job's if: must equal its gate", () => {
   const CONT = ["\n      || true", "\n      - || true"];
 
   it("refuses a charts-main job whose if: continues onto a second line", () => {
@@ -106,7 +104,7 @@ describe("permissionProblems: a signing job's if: is one line equal to its gate"
       expect(
         permissionProblems(releaseYaml("charts-main", `${MAIN}${cont}`)),
       ).toEqual([
-        lineMessage("charts-main", "main", "github.ref == 'refs/heads/main'"),
+        `release.yaml: signing job charts-main must run only for main; ${MAIN_FIX}`,
       ]);
     }
   });
@@ -116,7 +114,7 @@ describe("permissionProblems: a signing job's if: is one line equal to its gate"
     (name) => {
       for (const cont of CONT) {
         expect(permissionProblems(releaseYaml(name, `${TAG}${cont}`))).toEqual([
-          lineMessage(name, "tags", "github.ref_type == 'tag'"),
+          `release.yaml: signing job ${name} must run only for tags; ${TAG_FIX}`,
         ]);
       }
     },
@@ -130,7 +128,9 @@ describe("permissionProblems: a signing job's if: is one line equal to its gate"
             ifRelease: `github.ref_type == 'tag'${cont}`,
           }),
         }),
-      ).toEqual([lineMessage("release", "tags", "github.ref_type == 'tag'")]);
+      ).toEqual([
+        `release.yaml: signing job release must run only for tags; ${TAG_FIX}`,
+      ]);
     }
   });
 });
