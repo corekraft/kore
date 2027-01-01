@@ -90,8 +90,7 @@ async function caught(promise: Promise<unknown>): Promise<unknown> {
 describe("sandbox client requests", () => {
   it("start builds POST /api/v1/agent-sandboxes with the JSON body of the request", async () => {
     const { client, calls } = clientFor([{ status: 201, body: SANDBOX }]);
-    const answer = await client.start(START_REQUEST);
-    expect(answer).toEqual(SANDBOX);
+    expect(await client.start(START_REQUEST)).toEqual(SANDBOX);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(`${BASE_URL}/api/v1/agent-sandboxes`);
     expect(calls[0]?.init.method).toBe("POST");
@@ -100,7 +99,8 @@ describe("sandbox client requests", () => {
       "Content-Type": "application/json",
       "Idempotency-Key": "start-key-1",
     });
-    expect(JSON.parse(String(calls[0]?.init.body))).toEqual(START_BODY);
+    expect(typeof calls[0]?.init.body).toBe("string");
+    expect(JSON.parse(calls[0]?.init.body as string)).toEqual(START_BODY);
   });
 
   it("get, list and stop build the GET, GET with ?suborg= and DELETE requests", async () => {
