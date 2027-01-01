@@ -171,10 +171,10 @@ class SandboxGrantTest {
     }
 
     @Test
-    fun `the A2 body, marked with one grant, asks its identity for that grant and keeps it on the sandbox`() {
-        val a2 = SandboxRequest("acme", "a6", "lanes", "7468", "session-1", false, signIn = true, shape = shape(listOf(GRANT)))
+    fun `the start body with sign in and one grant asks its identity for that grant and keeps it on the sandbox`() {
+        val start = SandboxRequest("acme", "a6", "lanes", "7468", "session-1", false, signIn = true, shape = shape(listOf(GRANT)))
 
-        val view = service().start(a2)
+        val view = service().start(start)
 
         assertEquals(
             IdentityRequest(
