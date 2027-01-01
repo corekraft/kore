@@ -26,6 +26,26 @@ export interface OpenBaoSnapshotJob {
   recipients: readonly string[];
   sealKeyId: string;
   now: Date;
+  cronJob: string;
+  snapshotJob: string;
+}
+
+export function refuseForeignSnapshotJob(
+  snapshotJob: string,
+  cronJob: string,
+): void {
+  const prefix = `${cronJob}-`;
+  const suffix = snapshotJob.slice(prefix.length);
+  if (
+    snapshotJob.startsWith(prefix) &&
+    suffix !== "" &&
+    /^[0-9]+$/.test(suffix)
+  ) {
+    return;
+  }
+  throw new Error(
+    `${JSON.stringify(snapshotJob)} is not a Job of the CronJob ${cronJob}, so nothing was read: a Job of that CronJob is named ${cronJob}-<digits>. Run the snapshot from its CronJob, not by hand, and check that the pod has the label batch.kubernetes.io/job-name`,
+  );
 }
 
 export interface OpenBaoSnapshotDeps {
@@ -47,6 +67,7 @@ export async function runOpenBaoSnapshot(
   deps: OpenBaoSnapshotDeps,
   job: OpenBaoSnapshotJob,
 ): Promise<OpenBaoSnapshotOutcome> {
+  refuseForeignSnapshotJob(job.snapshotJob, job.cronJob);
   const recipients = backupRecipients({
     canary: false,
     recipients: job.recipients,
@@ -83,6 +104,7 @@ export async function runOpenBaoSnapshot(
     recipients,
     dumpVersion: version,
     sealKeyId: job.sealKeyId,
+    snapshotJob: job.snapshotJob,
   });
   const body = Buffer.from(ciphertext);
   await deps.store.put(names.object, body, "application/octet-stream");

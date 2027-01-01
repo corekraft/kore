@@ -5,6 +5,7 @@ import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
+import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -80,7 +81,18 @@ class AdmissionsController(
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, ADMIT_SCOPE)
         if (verdict is GateVerdict.Refused) return refused(verdict.status, verdict.error)
-        return call()
+        return try {
+            call()
+        } catch (failure: DataAccessException) {
+            refused(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                ErrorBody(
+                    code = "admission-store-unavailable",
+                    message = "Lanes cannot reach the database that holds the admissions.",
+                    next = "Check `spring.datasource.url` and the database connection, then send the call again.",
+                ),
+            )
+        }
     }
 
     private fun admit(sandboxId: String, request: AdmitRequest): ResponseEntity<*> {

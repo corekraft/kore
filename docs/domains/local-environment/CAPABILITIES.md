@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Local environment offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the nightly proof, the loopback host addresses and the stop and down commands wait on their decisions.
+summary: The capabilities Local environment offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items.
 last-verified: 2026-11-30
 capabilities:
   [
@@ -120,27 +120,3 @@ removed, so only the node port and the 443 mapping are this capability's.
 - **Items:** none open.
 - **Environments:** local, on idea 0051's confirmed live run (#1210), the
   activation of `platform-dns` that this mapping rides.
-
-## Not yet a capability
-
-Each one takes its record once decided. None is listed above, because none
-rests on an accepted ADR or a closed decision item yet
-([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
-Refinements of 2026-11-29).
-
-- **The nightly proof of a clean local up** ([The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md), `proposed`): `nightly.yml`
-  runs `kore local up` once a night on a hosted Linux runner, runs every named
-  integration suite against that cluster, and purges last, under bounded
-  command timeouts. The ADR names #356 and #363. It takes its record when the
-  ADR is accepted.
-- **Loopback host addresses for each mapped port** ([k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md), `proposed`): each
-  `k3d.ports` entry carries a `hostAddress` in 127.0.0.0/8, and the drift check
-  compares it. It takes its record when the ADR is accepted.
-- **`kore local stop` and `kore local down`, and `down --prune`:** built
-  commands. [The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md) names `stop` and `down` as composing the same domains as
-  `local up`, and [k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md) names `down --prune` for recreating a cluster. No
-  accepted ADR decides them. They take a record when a decision names them.
-- **Image tag reuse and registry tag pruning** ([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md), flags
-  `local-image-reuse` and `registry-tag-pruning`): decided by an accepted ADR,
-  but their owner and code are open, so the charter's Open questions hold them
-  until the owner settles it.

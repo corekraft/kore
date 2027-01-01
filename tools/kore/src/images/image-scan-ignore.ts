@@ -1,4 +1,5 @@
 export interface ImageScanIgnoreEntry {
+  image: string;
   vulnerability: string;
   reason: string;
   expires: string;
@@ -31,7 +32,7 @@ export function parseImageScanIgnore(text: string): ImageScanIgnoreEntry[] {
 function validateEntry(value: unknown): ImageScanIgnoreEntry {
   if (typeof value !== "object" || value === null) {
     throw new Error(
-      "An ignore entry must be an object with vulnerability, reason and expires.",
+      "An ignore entry must be an object with image, vulnerability, reason and expires.",
     );
   }
   const entry = value as Partial<ImageScanIgnoreEntry>;
@@ -40,6 +41,12 @@ function validateEntry(value: unknown): ImageScanIgnoreEntry {
   if (!vulnerability) {
     throw new Error(
       'An ignore entry has no vulnerability ID. Name it, such as "CVE-2026-0001".',
+    );
+  }
+  const image = typeof entry.image === "string" ? entry.image.trim() : "";
+  if (!image) {
+    throw new Error(
+      `Ignore entry ${vulnerability} has no image. Name the image by name or digest, such as "reference" or "sha256:...".`,
     );
   }
   if (typeof entry.reason !== "string" || !entry.reason.trim()) {
@@ -62,7 +69,7 @@ function validateEntry(value: unknown): ImageScanIgnoreEntry {
       `Ignore entry ${vulnerability} has an expiry date that is not a calendar day: ${expires}. Use YYYY-MM-DD.`,
     );
   }
-  return { vulnerability, reason: entry.reason, expires };
+  return { image, vulnerability, reason: entry.reason, expires };
 }
 
 export function splitByExpiry(

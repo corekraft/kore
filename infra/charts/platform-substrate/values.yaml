@@ -94,6 +94,7 @@ replicas:
 egress:
   hosts: []
   nodeRanges: []
+  grants: []
 apiServer:
   bootstrapOwners:
     - kore-no-bootstrap-owner

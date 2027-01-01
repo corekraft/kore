@@ -1,13 +1,17 @@
 package dev.kore.lanes.weights
 
 import dev.kore.lanes.audit.AuditLog
+import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.OpenLeaf
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.anyString
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.mock
@@ -22,7 +26,7 @@ class WeightBoardConcurrencyTest {
             val entries = CopyOnWriteArrayList<WeightEntry>()
             val store = statefulStore(entries)
             val audit = mock(AuditLog::class.java)
-            val board = WeightBoard(store, mock(OpenClaimCounter::class.java), audit)
+            val board = WeightBoard(store, mock(OpenClaimCounter::class.java), audit, mock(GitHubPort::class.java))
             val start = CountDownLatch(1)
             val outcomes = CopyOnWriteArrayList<SetWeightOutcome>()
             val callers = List(2) {
@@ -51,7 +55,7 @@ class WeightBoardConcurrencyTest {
                 entries.add(it.getArgument<WeightEntry>(0))
                 null
             }.`when`(store).append(any(WeightEntry::class.java) ?: WeightEntry("", 0, ""))
-            val board = WeightBoard(store, mock(OpenClaimCounter::class.java), mock(AuditLog::class.java))
+            val board = WeightBoard(store, mock(OpenClaimCounter::class.java), mock(AuditLog::class.java), mock(GitHubPort::class.java))
             val start = CountDownLatch(1)
             val outcomes = CopyOnWriteArrayList<SetWeightOutcome>()
             val callers = listOf("key-a" to 3L, "key-b" to 5L).map { (key, weight) ->
@@ -87,7 +91,7 @@ class WeightBoardConcurrencyTest {
             entries.add(it.getArgument<WeightEntry>(0))
             null
         }.`when`(store).append(any(WeightEntry::class.java) ?: WeightEntry("", 0, ""))
-        val board = WeightBoard(store, mock(OpenClaimCounter::class.java), mock(AuditLog::class.java))
+        val board = WeightBoard(store, mock(OpenClaimCounter::class.java), mock(AuditLog::class.java), mock(GitHubPort::class.java))
         val outcomes = CopyOnWriteArrayList<SetWeightOutcome>()
         val first = Thread { outcomes.add(board.setWeight("key-a", "alpha", 3, "x", 0, "caller")) }
         val second = Thread { outcomes.add(board.setWeight("key-b", "alpha", 5, "y", 0, "caller")) }
@@ -105,7 +109,7 @@ class WeightBoardConcurrencyTest {
             second.join()
         }
 
-        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-a", version = 0))
+        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-a", version = 0, caller = "caller"))
         assertThat(outcomes).containsExactlyInAnyOrder(SetWeightOutcome.Written, SetWeightOutcome.StaleVersion(current = 1))
     }
 
@@ -129,7 +133,9 @@ class WeightBoardConcurrencyTest {
         }.`when`(store).append(any(WeightEntry::class.java) ?: WeightEntry("", 0, ""))
         val claims = mock(OpenClaimCounter::class.java)
         given(claims.openClaimsByProduct()).willReturn(GitHubResult.Done(emptyMap()))
-        val board = WeightBoard(store, claims, mock(AuditLog::class.java))
+        val port = mock(GitHubPort::class.java)
+        given(port.openLeaves(anyString())).willReturn(GitHubResult.Done(emptyList()))
+        val board = WeightBoard(store, claims, mock(AuditLog::class.java), port)
         val listing = Thread { board.listWeights() }
         val writer = Thread { board.setWeight("key-w", "alpha", 3, "x", 0, "caller") }
         try {
@@ -146,7 +152,44 @@ class WeightBoardConcurrencyTest {
             writer.join()
         }
 
-        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-w", version = 0))
+        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-w", version = 0, caller = "caller"))
+    }
+
+    @Test
+    fun `a write goes through while the GitHub port hangs in openLeaves`() {
+        val entries = CopyOnWriteArrayList<WeightEntry>()
+        val store = statefulStore(entries)
+        given(store.currentWeights()).willReturn(mapOf("alpha" to 3L))
+        val claims = mock(OpenClaimCounter::class.java)
+        given(claims.openClaimsByProduct()).willReturn(GitHubResult.Done(emptyMap()))
+        val insideOpenLeaves = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val port = mock(GitHubPort::class.java)
+        given(port.openLeaves("alpha")).willAnswer {
+            insideOpenLeaves.countDown()
+            release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            GitHubResult.Done(emptyList<OpenLeaf>())
+        }
+        val board = WeightBoard(store, claims, mock(AuditLog::class.java), port)
+        val outcome = AtomicReference<SetWeightOutcome>()
+        val listing = Thread { board.listWeights() }
+        val writer = Thread { outcome.set(board.setWeight("key-w", "alpha", 3, "x", 0, "caller")) }
+        try {
+            listing.start()
+            assertThat(insideOpenLeaves.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
+            writer.start()
+            writer.join(5000)
+            assertThat(writer.isAlive)
+                .describedAs("the write must not wait for the GitHub port")
+                .isFalse()
+            assertThat(outcome.get()).isEqualTo(SetWeightOutcome.Written)
+        } finally {
+            release.countDown()
+            listing.join()
+            writer.join()
+        }
+
+        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-w", version = 0, caller = "caller"))
     }
 
     private fun statefulStore(entries: CopyOnWriteArrayList<WeightEntry>): WeightStore {

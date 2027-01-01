@@ -95,9 +95,15 @@ class RequestsContractTest {
     }
 
     @Test
-    fun `gives the request record its ten fields`() {
+    fun `gives the request record its eleven fields`() {
         assertThat(dig("components", "schemas", "Request", "properties").asMap().keys)
             .containsExactlyInAnyOrderElementsOf(RECORD_FIELDS)
+    }
+
+    @Test
+    fun `gives the note at most 500 characters on the close call and on the request`() {
+        assertThat(dig("components", "schemas", "Request", "properties", "note", "maxLength").toString()).isEqualTo("500")
+        assertThat(dig("components", "schemas", "CloseRequest", "properties", "note", "maxLength").toString()).isEqualTo("500")
     }
 
     @Test
@@ -336,7 +342,7 @@ class RequestsContractTest {
         val NUMBERS_FIELDS = listOf("spendCents", "currency", "byRequest", "currencies", "ideaToLive")
         val RECORD_FIELDS = listOf(
             "key", "title", "product", "sourceLink", "state", "stopTheLine",
-            "steer", "endReason", "briefLink", "specIssue",
+            "steer", "endReason", "briefLink", "specIssue", "note",
         )
         val STATES = listOf("received", "grilling", "specced", "delivering", "live", "closed")
         val END_REASONS = listOf("duplicate", "does-not-fit", "vetoed", "superseded")

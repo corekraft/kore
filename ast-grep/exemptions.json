@@ -96,6 +96,7 @@
   "tools/harness/integration/fixtures/retro/charlie.jsonl": "JSON Lines data with no comment syntax",
   "tools/kore/integration/app/fixtures/reference-workload-flag-off.yaml": "rendered helm output (golden fixture)",
   "tools/kore/integration/app/fixtures/workload-default-render.golden.yaml": "rendered helm output (golden fixture)",
+  "tools/kore/integration/config/agent-substrate-egress-grants.golden.yaml": "rendered helm output (golden fixture)",
   "tools/kore/integration/config/fixtures/golden-path-delivery-app-delivery.golden.yaml": "rendered helm output (golden fixture)",
   "tools/kore/integration/config/fixtures/golden-path-delivery-default.golden.yaml": "rendered helm output (golden fixture)",
   "tools/kore/integration/config/fixtures/golden-path-workload-default.golden.yaml": "rendered helm output (golden fixture)",

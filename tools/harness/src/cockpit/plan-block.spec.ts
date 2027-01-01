@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { planBlockOf } from "./plan-block.js";
+import type { TicketFacts } from "./plan-reader.js";
 
 const PLAN = [
   "# Demo Plan",
@@ -91,6 +92,85 @@ describe("planBlockOf gives each step the fields the snapshot schema names", () 
         link: "https://github.com/corekraft/kore/issues/5002",
         proofLink: null,
       },
+    ]);
+  });
+});
+
+describe("planBlockOf reads each step state from the ticket facts it is given", () => {
+  const url = (issue: number) =>
+    `https://github.com/corekraft/kore/issues/${issue}`;
+  const facts: TicketFacts = new Map([
+    [url(5001), { state: "completed", blockedBy: [] }],
+    [url(5002), { state: "not_planned", blockedBy: [] }],
+  ]);
+
+  it("prints a closed completed ticket with an open box as done, and a closed not-planned ticket as not done", () => {
+    const text = [
+      "## Purpose",
+      "",
+      "Show the demo cockpit.",
+      "",
+      "### Step 0: Add the probe",
+      "",
+      "- [ ] [Completed work](" + url(5001) + ")",
+      "",
+      "### Step 1: Run the probe",
+      "",
+      "- [x] [Dropped work](" + url(5002) + ")",
+      "",
+    ].join("\n");
+
+    expect(
+      planBlockOf(
+        { service: "demo", planFile: "demo.md", text },
+        facts,
+      ).steps.map((step) => step.state),
+    ).toEqual(["done", "later"]);
+  });
+});
+
+describe("planBlockOf reads a step with unknown blocked-by links as blocked", () => {
+  it("sets the blockedCause notice and does not name the step next", () => {
+    const url = (issue: number) =>
+      `https://github.com/corekraft/kore/issues/${issue}`;
+    const text = [
+      "## Purpose",
+      "",
+      "Show the demo cockpit.",
+      "",
+      "### Step 0: Add the probe",
+      "",
+      "Next: run the probe.",
+      "",
+      "- [ ] [Open work](" + url(5101) + ")",
+      "",
+      "### Step 1: Run the probe",
+      "",
+      "- [ ] [Unknown blockers](" + url(5102) + ")",
+      "",
+      "### Step 2: Prove it",
+      "",
+      "- [ ] [Open work](" + url(5103) + ")",
+      "",
+    ].join("\n");
+    const facts: TicketFacts = new Map([
+      [url(5101), { state: "open", blockedBy: [] }],
+      [url(5102), { state: "open", blockedBy: null }],
+      [url(5103), { state: "open", blockedBy: [] }],
+    ]);
+
+    expect(
+      planBlockOf(
+        { service: "demo", planFile: "demo.md", text },
+        facts,
+      ).steps.map((step) => ({
+        state: step.state,
+        blockedCause: step.blockedCause,
+      })),
+    ).toEqual([
+      { state: "now", blockedCause: null },
+      { state: "blocked", blockedCause: "blocked-by links unknown" },
+      { state: "next", blockedCause: null },
     ]);
   });
 });

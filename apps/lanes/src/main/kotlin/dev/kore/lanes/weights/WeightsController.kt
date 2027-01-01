@@ -33,6 +33,7 @@ class WeightsController(
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, SET_WEIGHT_SCOPE)
         if (verdict !is GateVerdict.Admitted) return ResponseEntity.status((verdict as GateVerdict.Refused).status).body(verdict.error)
+        if (!SLUG.matches(product)) return ResponseEntity.badRequest().body(badProduct(product))
         val key = try {
             parseIdempotencyKey(idempotencyKey)
         } catch (refusal: WeightRefused) {
@@ -52,6 +53,12 @@ class WeightsController(
         }
     }
 
+    private fun badProduct(product: String) = ErrorBody(
+        code = "bad-request",
+        message = "The product `$product` is not a slug. A slug holds lower-case letters, digits and hyphens, such as alpha.",
+        next = "Send the product as a slug of lower-case letters, digits and hyphens, for example `/weights/alpha`.",
+    )
+
     private fun staleVersion(product: String, sent: Long, current: Long) = ErrorBody(
         code = "version-stale",
         message = "The version $sent of the weight of $product is not the current version $current. Lanes stored no weight.",
@@ -60,7 +67,7 @@ class WeightsController(
 
     private fun keyReused() = ErrorBody(
         code = "bad-request",
-        message = "Refused, key reused: the Idempotency-Key completed for another weight change. Lanes keeps the key of each change that it answered with 204, and keys and versions last only until a restart.",
+        message = "Refused, key reused: the Idempotency-Key completed for another weight change. Lanes keeps the key of each change that it answered with 204. With a database, Lanes keeps keys and versions after a restart. Without a database, they last until a restart.",
         next = "Send the change again with a new Idempotency-Key for a new change, or with the same product, weight, reason and version as the first call.",
     )
 
@@ -80,8 +87,9 @@ class WeightsController(
     }
 
     companion object {
-        const val FLAG = "lanes-weights"
+        private const val FLAG = "lanes-weights"
         const val SET_WEIGHT_SCOPE = "set-weight"
         const val READ_SCOPE = "read"
+        private val SLUG = Regex("[a-z0-9]+(-[a-z0-9]+)*")
     }
 }

@@ -12,6 +12,7 @@ vi.mock("../judge/index.js", () => ({
   findingsFrom: vi.fn(() => []),
   ruleLabels: vi.fn(() => []),
   postReview: vi.fn<(...args: unknown[]) => Promise<ReviewPosted>>(),
+  requirePresentHead: vi.fn(),
 }));
 vi.mock("../sender/index.js", () => ({
   senderFrom: vi.fn(() => ({ command: "review post" })),
@@ -30,11 +31,13 @@ const posted: ReviewPosted = {
   posted: true,
 };
 
+const FULL_HEAD = `abc1234d${"0".repeat(32)}`;
+
 function fixture(reviewers: readonly string[] | undefined) {
   const io = {
     view: vi
       .fn<(pr: number) => Promise<PrView>>()
-      .mockResolvedValue({ headSha: "abc1234def5678" } as unknown as PrView),
+      .mockResolvedValue({ headSha: FULL_HEAD } as unknown as PrView),
     identity: vi.fn(),
     reviewers: vi.fn(() => Promise.resolve(reviewers)),
     comment: vi.fn<(pr: number, body: string) => Promise<string>>(),
@@ -42,7 +45,7 @@ function fixture(reviewers: readonly string[] | undefined) {
   };
   const context = {
     operand: "42",
-    options: { none: true },
+    options: { head: FULL_HEAD, none: true },
     json: false,
     deps: { stdin: () => Promise.resolve(""), stdout: vi.fn(), env: {} },
   } as unknown as CommandContext;
