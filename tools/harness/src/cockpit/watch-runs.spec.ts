@@ -97,7 +97,7 @@ describe("reading the post runs", () => {
         "--limit",
         "50",
         "--json",
-        "databaseId,status,conclusion,url,displayTitle",
+        "databaseId,status,conclusion,url,displayTitle,createdAt",
       ],
       { timeoutMs: 60_000 },
     );
@@ -141,7 +141,7 @@ describe("the ingest answer of a finished run", () => {
       "202",
       1,
       [
-        `The ingest API answered 202 ${at}, but the run ended with conclusion failure. Read the failed steps with gh run view 6 --log-failed. After the fix, post once by hand with \`harness cockpit lane-publish\`, then start the watch again. The watch stops.\n`,
+        `The ingest API answered 202 ${at}, but the run ended with conclusion failure. Read the failed steps with gh run view 6 --log-failed. After the fix, post once by hand with \`harness cockpit lane-publish --accept-run 6\`, then start the watch again. The watch stops.\n`,
       ],
     ],
     [
@@ -150,7 +150,7 @@ describe("the ingest answer of a finished run", () => {
       "500",
       1,
       [
-        `The ingest API answered with status 500 ${at}. The watch stops. Read the run log with gh run view 6 --log and fix the cause. Then post once by hand with \`harness cockpit lane-publish\` and start the watch again: a start reads the newest run of each lane and of the factory, and stops while that run did not answer 202.\n`,
+        `The ingest API answered with status 500 ${at}. The watch stops. Read the run log with gh run view 6 --log and fix the cause. Then post once by hand with \`harness cockpit lane-publish --accept-run 6\` and start the watch again: a start reads the newest run of each lane and of the factory, and stops while that run did not answer 202.\n`,
       ],
     ],
   ])("%s", async (_case, conclusion, status, result, said) => {
@@ -227,6 +227,8 @@ describe("a run that cannot be read cleanly", () => {
     expect(await answerOf(reader.input, LANE, 5)).toEqual({
       unread: cause,
       command: `gh run view 6 ${flag}`,
+      retry:
+        "post once by hand with `harness cockpit lane-publish --accept-run 6`",
     });
     expect(reader.runner.run).toHaveBeenCalledWith(
       "gh",
@@ -242,7 +244,7 @@ describe("a post job that GitHub skipped", () => {
 
     expect(await answerOf(reader.input, LANE, 5)).toBe(1);
     expect(reader.stderr).toEqual([
-      `The run https://github.com/corekraft/kore/actions/runs/6 was skipped, so nothing was posted. The post job of ${LANE} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo corekraft/kore\`. Ask owner-main; do not set it yourself. When the variable is 'true' again, post once by hand with \`harness cockpit lane-publish\`, then start the watch again. The watch stops.\n`,
+      `The run https://github.com/corekraft/kore/actions/runs/6 was skipped, so nothing was posted. The post job of ${LANE} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo corekraft/kore\`. Ask owner-main; do not set it yourself. When the variable is 'true' again, post once by hand with \`harness cockpit lane-publish --accept-run 6\`, then start the watch again. The watch stops.\n`,
     ]);
     expect(reader.runner.run).toHaveBeenCalledTimes(1);
   });
