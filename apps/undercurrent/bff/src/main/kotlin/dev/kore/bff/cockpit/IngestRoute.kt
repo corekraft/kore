@@ -43,9 +43,12 @@ sealed interface IngestResult {
     }
 }
 
+internal const val LANE_RULES_FLAG = "undercurrent.cockpit-lane-rules"
+
 class IngestRoute(
     private val appender: RecordAppender,
     private val textCheck: CockpitTextCheck = CockpitTextCheck({ emptySet() }),
+    private val onNames: () -> Set<String> = { emptySet() },
 ) {
     fun post(
         json: JsonNode,
@@ -58,6 +61,7 @@ class IngestRoute(
                 runAddresses,
                 placesOnly = textCheck.isOn(),
                 mandateValues = mandateValues,
+                laneRules = LANE_RULES_FLAG in onNames(),
             )
         if (errors.isNotEmpty()) return IngestResult.Invalid(errors)
         return textCheck.redactionOf("snapshot", json) ?: handOn(json)

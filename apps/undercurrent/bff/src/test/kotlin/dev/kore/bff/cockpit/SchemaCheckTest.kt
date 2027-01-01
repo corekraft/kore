@@ -530,12 +530,37 @@ class SchemaCheckTest :
         describe("SchemaCheck.check of the lane contract") {
             it("refuses each refused lane fixture with the field and rule it breaks") {
                 for ((name, message) in refusedLaneFixtures) {
-                    withClue(name) { SchemaCheck.check(laneFixture(name)) shouldBe listOf(message) }
+                    withClue(name) { checkLanes(laneFixture(name)) shouldBe listOf(message) }
                 }
             }
 
             it("has a refusal case for every refused lane fixture") {
                 refusedLaneFixtureFiles() shouldBe refusedLaneFixtures.keys
+            }
+
+            it(
+                "answers each refused lane fixture and a bad product lane asOf with no lane refusal when the lane rules flag is off"
+            ) {
+                for (name in refusedLaneFixtures.keys) {
+                    withClue(name) { SchemaCheck.check(laneFixture(name)).shouldBeEmpty() }
+                }
+
+                val snapshot = laneFixture("lane-capabilities")
+                (snapshot.at("/products/0/lane") as ObjectNode).put("asOf", BAD_AS_OF)
+
+                SchemaCheck.check(snapshot).shouldBeEmpty()
+            }
+
+            it(
+                "refuses a product lane asOf that is not a UTC date-time, and names its field and not its value"
+            ) {
+                val snapshot = laneFixture("lane-capabilities")
+                (snapshot.at("/products/0/lane") as ObjectNode).put("asOf", BAD_AS_OF)
+
+                val errors = checkLanes(snapshot)
+
+                errors shouldBe listOf("FIELD_INVALID: $PRODUCT_LANE.asOf $UTC_DATE_TIME_RULE")
+                errors.single() shouldNotContain BAD_AS_OF
             }
 
             it("accepts every lane fixture that is not refused, including lane-capabilities") {
@@ -544,7 +569,7 @@ class SchemaCheckTest :
                 accepted shouldContain "lane-capabilities.json"
                 for (file in accepted) {
                     withClue(file) {
-                        SchemaCheck.check(laneFixture(file.removeSuffix(".json"))).shouldBeEmpty()
+                        checkLanes(laneFixture(file.removeSuffix(".json"))).shouldBeEmpty()
                     }
                 }
             }
@@ -552,8 +577,7 @@ class SchemaCheckTest :
             it("refuses each refused lane fixture with the text check flag on, by the same rule") {
                 for ((name, message) in refusedLaneFixtures) {
                     withClue(name) {
-                        SchemaCheck.check(laneFixture(name), placesOnly = true) shouldBe
-                            listOf(message)
+                        checkLanes(laneFixture(name), placesOnly = true) shouldBe listOf(message)
                     }
                 }
             }
@@ -564,7 +588,7 @@ class SchemaCheckTest :
                     snapshot.firstDomain().put("domain", domain)
                     snapshot.firstDomain().set("capabilities", noCapabilities())
 
-                    SchemaCheck.check(snapshot) shouldBe
+                    checkLanes(snapshot) shouldBe
                         listOf("FIELD_INVALID: $DOMAIN.domain $DOMAIN_RULE")
                 }
             }
@@ -574,7 +598,7 @@ class SchemaCheckTest :
                 snapshot.firstDomain().put("domain", "x".repeat(40))
                 snapshot.firstDomain().set("capabilities", noCapabilities())
 
-                SchemaCheck.check(snapshot).shouldBeEmpty()
+                checkLanes(snapshot).shouldBeEmpty()
             }
 
             it("refuses a spend below 0 or a spend that is not a number, and names its field") {
@@ -587,8 +611,7 @@ class SchemaCheckTest :
                         )
 
                         withClue("$path = $value") {
-                            SchemaCheck.check(snapshot) shouldBe
-                                listOf("FIELD_INVALID: $path $SPEND_RULE")
+                            checkLanes(snapshot) shouldBe listOf("FIELD_INVALID: $path $SPEND_RULE")
                         }
                     }
                 }
@@ -604,7 +627,7 @@ class SchemaCheckTest :
                         )
 
                         withClue("$parent = $value") {
-                            SchemaCheck.check(snapshot).shouldBeEmpty()
+                            checkLanes(snapshot).shouldBeEmpty()
                         }
                     }
                 }
@@ -615,7 +638,7 @@ class SchemaCheckTest :
                     val snapshot = laneFixture("lane-capabilities")
                     snapshot.firstAgent().put("name", name)
 
-                    SchemaCheck.check(snapshot) shouldBe
+                    checkLanes(snapshot) shouldBe
                         listOf("FIELD_INVALID: $AGENT.name $NAME_LENGTH_RULE")
                 }
             }
@@ -624,15 +647,14 @@ class SchemaCheckTest :
                 val snapshot = laneFixture("lane-capabilities")
                 snapshot.firstAgent().put("name", "x".repeat(80))
 
-                SchemaCheck.check(snapshot).shouldBeEmpty()
+                checkLanes(snapshot).shouldBeEmpty()
             }
 
             it("refuses a capability id whose second part is 41 characters, and names its field") {
                 val snapshot = laneFixture("lane-capabilities")
                 snapshot.firstCapability().put("id", "factory/" + "x".repeat(41))
 
-                SchemaCheck.check(snapshot) shouldBe
-                    listOf("FIELD_INVALID: $CAPABILITY.id $ID_RULE")
+                checkLanes(snapshot) shouldBe listOf("FIELD_INVALID: $CAPABILITY.id $ID_RULE")
             }
 
             it("accepts a capability id of two 40-character parts under a 40-character domain") {
@@ -649,14 +671,14 @@ class SchemaCheckTest :
                         ObjectMapper().createArrayNode().add(capability),
                     )
 
-                SchemaCheck.check(snapshot).shouldBeEmpty()
+                checkLanes(snapshot).shouldBeEmpty()
             }
 
             it("refuses a capability id whose part before the slash only starts with its domain") {
                 val snapshot = laneFixture("lane-capabilities")
                 snapshot.firstCapability().put("id", "factory2/x")
 
-                SchemaCheck.check(snapshot) shouldBe
+                checkLanes(snapshot) shouldBe
                     listOf("FIELD_INVALID: $CAPABILITY.id $ID_PREFIX_RULE")
             }
 
@@ -672,7 +694,7 @@ class SchemaCheckTest :
                         )
 
                         withClue("$field = $value") {
-                            SchemaCheck.check(snapshot) shouldBe
+                            checkLanes(snapshot) shouldBe
                                 listOf("FIELD_INVALID: $PRODUCT_LANE.$field $COUNT_RULE")
                         }
                     }
@@ -689,7 +711,7 @@ class SchemaCheckTest :
                         )
 
                         withClue("$field = $value") {
-                            SchemaCheck.check(snapshot).shouldBeEmpty()
+                            checkLanes(snapshot).shouldBeEmpty()
                         }
                     }
                 }
@@ -699,7 +721,7 @@ class SchemaCheckTest :
                 val snapshot = laneFixture("lane-capabilities")
                 snapshot.firstAgent().put("name", "/home/agent/secret-path")
 
-                val errors = SchemaCheck.check(snapshot)
+                val errors = checkLanes(snapshot)
 
                 errors shouldBe listOf("FIELD_INVALID: $AGENT.name $NAME_SHAPE_RULE")
                 errors.single() shouldNotContain "secret-path"
@@ -726,6 +748,10 @@ private const val NAME_SHAPE_RULE =
 private const val SPEND_RULE = "must be a number of 0 or more, or null."
 private const val PRODUCT_LANE = "snapshot.products[0].lane"
 private const val COUNT_RULE = "must be a whole number of 0 or more."
+private const val BAD_AS_OF = "2026-13-01T08:55:00Z"
+private const val UTC_DATE_TIME_RULE =
+    "must be a UTC date-time of up to 80 characters that ends in Z, " +
+        "such as 2026-12-16T08:55:00Z."
 
 private val spendParents =
     listOf(
@@ -746,6 +772,11 @@ private val refusedLaneFixtures: Map<String, String> =
     )
 
 private fun laneFixture(name: String): ObjectNode = fixture("lane/$name")
+
+private fun checkLanes(
+    json: JsonNode,
+    placesOnly: Boolean = false,
+): List<String> = SchemaCheck.check(json, placesOnly = placesOnly, laneRules = true)
 
 private fun noCapabilities(): JsonNode = ObjectMapper().createArrayNode()
 

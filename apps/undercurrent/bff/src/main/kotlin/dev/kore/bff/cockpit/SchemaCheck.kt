@@ -8,11 +8,13 @@ object SchemaCheck {
         runAddresses: Boolean = true,
         placesOnly: Boolean = false,
         mandateValues: Boolean = true,
+        laneRules: Boolean = false,
     ): List<String> =
         Layout(
                 if (runAddresses) factoryRunAddressFields else emptyList(),
                 placesOnly,
                 mandateValues,
+                laneRules,
             )
             .apply { snapshot(json) }
             .errors
@@ -140,6 +142,10 @@ private const val LANE_NAME_SHAPE_RULE =
         "with no run of 20 hex characters and no GitHub token prefix."
 private const val LANE_SPEND_RULE = "must be a number of 0 or more, or null."
 private const val LANE_COUNT_RULE = "must be a whole number of 0 or more."
+private const val UTC_DATE_TIME_MAX = 80
+private const val UTC_DATE_TIME_RULE =
+    "must be a UTC date-time of up to $UTC_DATE_TIME_MAX characters that ends in Z, " +
+        "such as 2026-12-16T08:55:00Z."
 
 private fun Layout.lane(
     node: JsonNode,
@@ -189,6 +195,7 @@ private fun Layout.product(
                 laneCount(lane.get("working"), "$path.lane.working")
                 laneCount(lane.get("blocked"), "$path.lane.blocked")
                 laneSpend(lane.get("spendTodayUsd"), "$path.lane.spendTodayUsd")
+                laneAsOf(lane.get("asOf"), "$path.lane.asOf")
                 lane.get("domains")?.let {
                     each(it, "$path.lane.domains") { item, itemPath ->
                         laneDomain(item, itemPath)
@@ -207,7 +214,11 @@ private fun Layout.laneDomain(
 ) {
     if (!fields(node, path, listOf("domain", "spendTodayUsd", "capabilities"))) return
     val domain = node.get("domain")
-    if (domain != null && !(domain.isString && laneSlugShape.matches(domain.stringValue()))) {
+    if (
+        laneRules &&
+            domain != null &&
+            !(domain.isString && laneSlugShape.matches(domain.stringValue()))
+    ) {
         errors += "$FIELD_INVALID: $path.domain $LANE_DOMAIN_RULE"
     }
     laneSpend(node.get("spendTodayUsd"), "$path.spendTodayUsd")
@@ -233,6 +244,7 @@ private fun Layout.laneCapabilityId(
     path: String,
     domainName: String?,
 ) {
+    if (!laneRules) return
     val id = node.takeIf { it.isString }?.stringValue()
     if (id == null || !laneCapabilityIdShape.matches(id)) {
         errors += "$FIELD_INVALID: $path $LANE_ID_RULE"
@@ -254,7 +266,7 @@ private fun Layout.laneSpend(
     node: JsonNode?,
     path: String,
 ) {
-    if (node == null || node.isNull) return
+    if (!laneRules || node == null || node.isNull) return
     if (node.isNumber && node.decimalValue().signum() >= 0) return
     errors += "$FIELD_INVALID: $path $LANE_SPEND_RULE"
 }
@@ -263,9 +275,19 @@ private fun Layout.laneCount(
     node: JsonNode?,
     path: String,
 ) {
-    if (node == null) return
+    if (!laneRules || node == null) return
     if (isInteger(node) && node.decimalValue().signum() >= 0) return
     errors += "$FIELD_INVALID: $path $LANE_COUNT_RULE"
+}
+
+private fun Layout.laneAsOf(
+    node: JsonNode?,
+    path: String,
+) {
+    if (!laneRules || node == null) return
+    val value = node.takeIf { it.isString }?.stringValue()
+    if (value != null && value.length <= UTC_DATE_TIME_MAX && UtcDateTime.isValid(value)) return
+    errors += "$FIELD_INVALID: $path $UTC_DATE_TIME_RULE"
 }
 
 private fun Layout.laneAgent(
@@ -281,6 +303,7 @@ private fun Layout.laneAgentName(
     node: JsonNode,
     path: String,
 ) {
+    if (!laneRules) return
     val name = node.takeIf { it.isString }?.stringValue()
     if (name == null || name.length !in 1..LANE_NAME_MAX) {
         errors += "$FIELD_INVALID: $path $LANE_NAME_LENGTH_RULE"
@@ -346,6 +369,7 @@ private class Layout(
     val runAddressFields: List<String>,
     private val placesOnly: Boolean,
     val mandateValues: Boolean,
+    val laneRules: Boolean,
 ) {
     val errors = mutableListOf<String>()
 

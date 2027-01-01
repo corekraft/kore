@@ -120,12 +120,29 @@ class IngestRouteTest :
             }
 
             it(
-                "refuses a lane agent whose name holds a home-directory path with 422 " +
-                    "and does not hand it to the appender"
+                "redacts a lane agent whose name holds a home-directory path with 422 " +
+                    "when the lane rules flag is off, and does not hand it to the appender"
             ) {
                 val appender = RecordingAppender()
 
                 val result = IngestRoute(appender).post(laneFixture("refused-lane-agent-name"))
+
+                result shouldBe
+                    IngestResult.Redacted(
+                        listOf("/products/0/lane/domains/0/capabilities/0/agents/0/name")
+                    )
+                result.httpStatus shouldBe 422
+                appender.posts.shouldBeEmpty()
+            }
+
+            it(
+                "refuses a lane agent whose name holds a home-directory path with 422 " +
+                    "when the lane rules flag is on, and does not hand it to the appender"
+            ) {
+                val appender = RecordingAppender()
+                val flagOn = IngestRoute(appender, onNames = { setOf(LANE_RULES_FLAG) })
+
+                val result = flagOn.post(laneFixture("refused-lane-agent-name"))
 
                 result shouldBe
                     IngestResult.Invalid(
