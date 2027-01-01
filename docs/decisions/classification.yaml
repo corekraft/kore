@@ -1862,4 +1862,9 @@
       "home": "identity",
       "why": "Decides that the Grants readiness group always includes the database health, that the liveness group never includes it, and that Grants still does not start without a database address, which the identity domain owns.",
     },
+  "0504":
+    {
+      "home": "lanes",
+      "why": "Keeps the slot total, its keys and its versions of Lanes in the database when the database exists, writes the slot audit entry in the same transaction as the slot write, and keeps the flag lanes-weights off in every environment.",
+    },
 }
