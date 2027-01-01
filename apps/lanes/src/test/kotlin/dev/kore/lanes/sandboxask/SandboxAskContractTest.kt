@@ -70,7 +70,7 @@ class SandboxAskContractTest {
 
     private fun client() =
         SandboxAskRestClient(
-            "http://agent-runtime.test",
+            "https://agent-runtime.test",
             mock(HttpClient::class.java),
             Duration.ofSeconds(10),
             callerSource,

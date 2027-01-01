@@ -24,7 +24,7 @@ class SandboxAskRestClientTest {
     private fun client(
         requestTimeout: Duration = Duration.ofSeconds(10),
         source: AgentRuntimeCallerSource = callerSource,
-    ) = SandboxAskRestClient("http://agent-runtime.test", http, requestTimeout, source)
+    ) = SandboxAskRestClient("https://agent-runtime.test", http, requestTimeout, source)
 
     private fun answerWith(status: Int, body: String) {
         @Suppress("UNCHECKED_CAST")
@@ -274,6 +274,55 @@ class SandboxAskRestClientTest {
 
         val absent = client(source = AbsentAgentRuntimeCallerSource()).release("sbx-7")
         assertThat(absent).isInstanceOf(SandboxReleaseResult.Refused::class.java)
+    }
+
+    @Test
+    fun `refuses ask and release with work-base-url-invalid before any token or request when the base address has a user part`() {
+        assertRefusedBeforeAnyCall("https://user:secret@agent-runtime.test", "work-base-url-invalid")
+    }
+
+    @Test
+    fun `refuses ask and release with work-base-url-invalid before any token or request when the base address has a query`() {
+        assertRefusedBeforeAnyCall("https://agent-runtime.test?token=abc", "work-base-url-invalid")
+    }
+
+    @Test
+    fun `refuses ask and release with work-base-url-invalid before any token or request when the base address has a fragment`() {
+        assertRefusedBeforeAnyCall("https://agent-runtime.test#section-xyz", "work-base-url-invalid")
+    }
+
+    @Test
+    fun `refuses ask and release with work-base-url-not-https before any token or request when the scheme is not allowed`() {
+        assertRefusedBeforeAnyCall("ftp://agent-runtime.test", "work-base-url-not-https")
+        assertRefusedBeforeAnyCall("http://agent-runtime.test", "work-base-url-not-https")
+    }
+
+    @Test
+    fun `refuses ask and release with work-base-url-invalid before any token or request when the base address has no host`() {
+        assertRefusedBeforeAnyCall("https:///api", "work-base-url-invalid")
+        assertRefusedBeforeAnyCall("agent-runtime.test", "work-base-url-invalid")
+    }
+
+    @Test
+    fun `refuses ask without echoing the user part of the base address`() {
+        val source = mock(AgentRuntimeCallerSource::class.java)
+
+        val result = SandboxAskRestClient("https://user:secret@agent-runtime.test", http, Duration.ofSeconds(10), source)
+            .ask("c-42", ask) as SandboxAskResult.Refused
+
+        assertThat(result.message).contains("user part").doesNotContain("secret")
+    }
+
+    private fun assertRefusedBeforeAnyCall(baseUrl: String, code: String) {
+        val source = mock(AgentRuntimeCallerSource::class.java)
+        val unsafe = SandboxAskRestClient(baseUrl, http, Duration.ofSeconds(10), source)
+
+        val asked = unsafe.ask("c-42", ask) as SandboxAskResult.Refused
+        val released = unsafe.release("sbx-7") as SandboxReleaseResult.Refused
+
+        assertThat(asked.code).`as`(baseUrl).isEqualTo(code)
+        assertThat(released.code).`as`(baseUrl).isEqualTo(code)
+        verifyNoInteractions(source, http)
     }
 
     private companion object {

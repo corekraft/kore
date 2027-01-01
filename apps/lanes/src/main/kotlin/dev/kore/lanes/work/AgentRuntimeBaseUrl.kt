@@ -8,6 +8,7 @@ internal object AgentRuntimeBaseUrl {
 
     fun refusalOf(baseUrl: String): WorkAnswer.Refused? {
         val uri = parse(baseUrl) ?: return invalid()
+        refusedPartOf(uri)?.let { return it }
         val host = uri.host.removePrefix("[").removeSuffix("]").lowercase()
         return when (uri.scheme.lowercase()) {
             "https" -> null
@@ -15,6 +16,14 @@ internal object AgentRuntimeBaseUrl {
             else -> refusedScheme(uri.scheme)
         }
     }
+
+    private fun refusedPartOf(uri: URI): WorkAnswer.Refused? =
+        when {
+            uri.rawUserInfo != null -> refusedPart("user part")
+            uri.rawQuery != null -> refusedPart("query")
+            uri.rawFragment != null -> refusedPart("fragment")
+            else -> null
+        }
 
     private fun parse(baseUrl: String): URI? {
         val uri =
@@ -34,6 +43,13 @@ internal object AgentRuntimeBaseUrl {
             code = "work-base-url-invalid",
             message = "The base URL of agent-runtime is not a URL with a scheme and a host, so Lanes makes no call.",
             next = "Set the base URL of agent-runtime to a full https URL, such as https://agent-runtime.kore.svc, then send the call again.",
+        )
+
+    private fun refusedPart(part: String) =
+        WorkAnswer.Refused(
+            code = "work-base-url-invalid",
+            message = "The base URL of agent-runtime has a $part, which Lanes refuses because the bearer token goes along with each call. The value of the $part is not shown here, so Lanes makes no call.",
+            next = "Set the base URL of agent-runtime to a URL with only a scheme, a host and an optional port, such as https://agent-runtime.kore.svc, then send the call again.",
         )
 
     private fun refusedHttp(host: String) =

@@ -1,5 +1,6 @@
 package dev.kore.lanes.sandboxask
 
+import dev.kore.lanes.work.AgentRuntimeBaseUrl
 import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
@@ -17,6 +18,7 @@ class SandboxAskRestClient(
     private val callerSource: AgentRuntimeCallerSource = AbsentAgentRuntimeCallerSource(),
 ) : SandboxAskPort {
     override fun ask(key: String, request: SandboxAskRequest): SandboxAskResult {
+        AgentRuntimeBaseUrl.refusalOf(baseUrl)?.let { return SandboxAskResult.Refused(it.code, it.message, it.next) }
         val caller = callerSource.caller() ?: return credentialAbsent()
         val httpRequest = buildRequest(key, request, caller)
         return try {
@@ -35,6 +37,7 @@ class SandboxAskRestClient(
     }
 
     override fun release(sandboxId: String): SandboxReleaseResult {
+        AgentRuntimeBaseUrl.refusalOf(baseUrl)?.let { return SandboxReleaseResult.Refused(it.code, it.message, it.next) }
         val caller = callerSource.caller()
             ?: return SandboxReleaseResult.Refused(
                 code = "credential-absent",

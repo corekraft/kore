@@ -47,4 +47,30 @@ class AgentRuntimeBaseUrlTest {
         assertThat(AgentRuntimeBaseUrl.refusalOf("agent-runtime.kore.svc")?.code).isEqualTo("work-base-url-invalid")
         assertThat(AgentRuntimeBaseUrl.refusalOf("http://a b")?.code).isEqualTo("work-base-url-invalid")
     }
+
+    @Test
+    fun `refuses a base URL with a user part, a query or a fragment even when its scheme and host are allowed`() {
+        val refused = listOf(
+            "https://user@agent-runtime.example.com",
+            "https://user:secret@agent-runtime.example.com",
+            "https://agent-runtime.example.com?token=abc",
+            "https://agent-runtime.example.com#fragment",
+            "http://localhost:8080?token=abc",
+        )
+
+        refused.forEach { url ->
+            assertThat(AgentRuntimeBaseUrl.refusalOf(url)?.code).`as`(url).isEqualTo("work-base-url-invalid")
+        }
+    }
+
+    @Test
+    fun `names the refused part of a base URL without echoing its value`() {
+        val userPart = AgentRuntimeBaseUrl.refusalOf("https://user:secret@agent-runtime.example.com")
+        val query = AgentRuntimeBaseUrl.refusalOf("https://agent-runtime.example.com?token=abc")
+        val fragment = AgentRuntimeBaseUrl.refusalOf("https://agent-runtime.example.com#section-xyz")
+
+        assertThat(userPart?.message).contains("user part").doesNotContain("secret")
+        assertThat(query?.message).contains("query").doesNotContain("abc")
+        assertThat(fragment?.message).contains("fragment").doesNotContain("section-xyz")
+    }
 }
