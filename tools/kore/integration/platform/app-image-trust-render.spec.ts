@@ -206,7 +206,7 @@ const localAppSigner =
 const localValues = async (): Promise<Record<string, unknown>> =>
   JSON.parse(await readFile(localOverlay, "utf8"));
 
-test("only the local overlay names an app signer, the one exact commit in appSigners", async () => {
+test("only the local overlay names app signers, the two exact commits in appSigners", async () => {
   assert.deepEqual((await localValues()).appSigners, {
     trust: {
       type: "keyless",
