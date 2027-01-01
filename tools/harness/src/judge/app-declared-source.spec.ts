@@ -3,9 +3,11 @@ import {
   codeOf,
   envFormOf,
   gatesOnLine,
+  isAppSource,
   isCovered,
   mentions,
   setsTrue,
+  unclosedCommentAt,
 } from "./app-declared-source.js";
 import { file } from "./tooling.fixtures.js";
 
@@ -30,6 +32,49 @@ describe("codeOf removes comments and import lines and keeps the line count", ()
       "",
       "}",
     ]);
+  });
+});
+
+describe("codeOf drops only the comments that sit outside strings", () => {
+  it("keeps a slash-star inside a double-quoted string", () => {
+    expect(codeOf('  val p = "/api/**"\n}')).toBe('  val p = "/api/**"\n}');
+  });
+
+  it("keeps a slash-star inside a triple-quoted string", () => {
+    expect(codeOf('val r = """/* kept"""\n// gone')).toBe(
+      'val r = """/* kept"""\n',
+    );
+  });
+
+  it("keeps a slash-star inside a template string that spans lines", () => {
+    const text = ["val t = `", "/* kept */", "`"].join("\n");
+    expect(codeOf(text)).toBe(text);
+  });
+
+  it("keeps a double quote inside a char literal, so the comment after it is dropped", () => {
+    expect(codeOf("val c = '\"' // gone")).toBe("val c = '\"' ");
+  });
+});
+
+describe("unclosedCommentAt names the line where a block comment starts and never ends", () => {
+  it("gives the line of a block comment that does not end", () => {
+    expect(unclosedCommentAt("class A {\n}\n/* open\nclass B {")).toBe(3);
+  });
+
+  it("gives nothing for a block comment that ends", () => {
+    expect(unclosedCommentAt("/* closed */\nclass A {")).toBeUndefined();
+  });
+});
+
+describe("a path under src/main is app source even when a folder in it is named test", () => {
+  const path = "apps/grants/src/main/kotlin/dev/kore/grants/test/Open.kt";
+
+  it("counts the file as app source, not as a test", () => {
+    expect(isAppSource(file(path, []))).toBe(true);
+  });
+
+  it("covers the file in the app flag rule", () => {
+    expect(isCovered(file(path, []))).toBe(true);
   });
 });
 

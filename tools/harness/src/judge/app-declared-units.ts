@@ -8,6 +8,13 @@ import {
   nearGatesOnLine,
   type NearGate,
 } from "./app-declared-source.js";
+import {
+  PACKAGE,
+  lineRefusals,
+  startsAbove,
+  unitEnd,
+  type LineUnit,
+} from "./app-declared-lines.js";
 
 export interface Unit {
   name: string | undefined;
@@ -41,6 +48,7 @@ export interface AppScan {
   gates: { flag: string; file: string; line: number; key: string }[];
   near: Near[];
   unreadable: string[];
+  refusals: string[];
 }
 
 const DECLARATION =
@@ -49,8 +57,6 @@ const VALUE =
   /^(?:(?:public|private|internal|protected|export|const|lateinit)\s+)*(?:val|var|const|let|typealias)\s+([A-Za-z_$][\w$]*)/;
 const ARROW =
   /^(?=\S)(?:export\s+)?(?:default\s+)?(?:(?:const|let|var|val)\s+)?([A-Za-z_$][\w$]*)?.*=>/;
-const ANNOTATION = /^\s*@/;
-const PACKAGE = /^\s*package\s/;
 const FRAMEWORK =
   /@(?:Component|Service|Repository|Controller|RestController|Configuration|ControllerAdvice|RestControllerAdvice|Scheduled|EventListener)\b/;
 
@@ -73,6 +79,13 @@ const frameworkIn = (
   end: number,
 ): boolean => lines.slice(start - 1, end).some((line) => FRAMEWORK.test(line));
 
+const asLineUnit = (unit: Unit): LineUnit => ({
+  declared: unit.declared,
+  start: unit.start,
+  end: unit.end,
+  subject: subjectOf(unit),
+});
+
 function unitsOf(path: string, lines: readonly string[]): Unit[] {
   const declared = declarationsOf(lines);
   if (declared.length === 0) {
@@ -89,14 +102,14 @@ function unitsOf(path: string, lines: readonly string[]): Unit[] {
   }
   const starts = declared.map((d) => {
     let at = d.at;
-    while (at > 1 && ANNOTATION.test(lines[at - 2] ?? "")) {
+    while (at > 1 && startsAbove(lines[at - 2] ?? "")) {
       at -= 1;
     }
     return at;
   });
   const units = declared.map((d, i) => {
     const start = starts[i] ?? 1;
-    const end = (starts[i + 1] ?? lines.length + 1) - 1;
+    const end = unitEnd(lines, d.at, starts[i + 1] ?? lines.length + 1);
     return {
       name: d.name,
       file: path,
@@ -136,6 +149,7 @@ export function scanApp(
   const gates: AppScan["gates"] = [];
   const near: Near[] = [];
   const unreadable: string[] = [];
+  const refusals: string[] = [];
   for (const file of files.filter((f) => isAppSource(f) && appOf(f) === app)) {
     const text = texts.get(file.path);
     if (text === undefined) {
@@ -146,6 +160,9 @@ export function scanApp(
     const fileUnits = unitsOf(file.path, codeLines);
     lines.set(file.path, codeLines);
     units.push(...fileUnits);
+    refusals.push(
+      ...lineRefusals(file.path, text, codeLines, fileUnits.map(asLineUnit)),
+    );
     codeLines.forEach((content, index) => {
       const line = index + 1;
       const unit = fileUnits.find((u) => u.start <= line && line <= u.end);
@@ -164,7 +181,7 @@ export function scanApp(
       }
     });
   }
-  return { app, units, lines, gates, near, unreadable };
+  return { app, units, lines, gates, near, unreadable, refusals };
 }
 
 function referenceTo(

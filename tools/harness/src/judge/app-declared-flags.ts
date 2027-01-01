@@ -272,6 +272,7 @@ export function appDeclaredReadingOf(
         .filter((scan) => scan.gates.length + scan.near.length === 0)
         .flatMap((scan) => ungatedRefusals(files, scan)),
       ...scans.flatMap(unreadableRefusals),
+      ...scans.flatMap((scan) => scan.refusals),
       ...readings.flatMap((r) => r.refusals),
     ],
     reached: readings.flatMap((r) => r.reached),
