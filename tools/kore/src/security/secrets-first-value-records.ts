@@ -6,6 +6,7 @@ import {
   type FirstValueFactsPort,
   type FirstValueFactsRead,
 } from "./secrets-first-value-gate.js";
+import { failureDetail } from "./secrets-server-failure.js";
 
 export interface DrillRecord {
   fact: FirstValueFact;
@@ -109,9 +110,8 @@ async function readOrNothing<T>(
   try {
     return { value: await read(), failedRead: undefined };
   } catch (error: unknown) {
-    const cause = error instanceof Error ? error.message : String(error);
     log(
-      `The read of the ${source} failed with ${cause}. The first-value gate counts the facts as missing.`,
+      `The read of the ${source} failed with ${failureDetail(error)}. The first-value gate counts the facts as missing.`,
     );
     return { value: nothing, failedRead: source };
   }
