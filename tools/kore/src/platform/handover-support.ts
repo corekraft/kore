@@ -10,6 +10,7 @@ export const configDeliveryRelease = "kore-config-delivery";
 export const enabledComponents = vi.fn<typeof config.enabledComponents>();
 export const helmInstalledComponents =
   vi.fn<typeof config.helmInstalledComponents>();
+export const isLocalProvider = vi.fn<typeof config.isLocalProvider>();
 export const namespacedEntry = vi.fn<typeof config.namespacedEntry>();
 export const releaseOwner = vi.fn<typeof config.releaseOwner>();
 export const startsAfterDelivery = vi.fn<typeof config.startsAfterDelivery>();
