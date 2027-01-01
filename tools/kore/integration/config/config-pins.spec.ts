@@ -94,7 +94,7 @@ test("chart image defaults and the reference base image match the catalog pins",
   );
   assert.match(
     dockerfile,
-    /^FROM node:26\.13\.0-alpine3\.24@sha256:[0-9a-f]{64}$/m,
+    /^FROM node:26\.15\.1-alpine3\.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f$/m,
   );
 });
 

@@ -23,11 +23,22 @@ class GrantsIdentityConfiguration {
     fun grantsWorkerIdentity(
         @Value("\${agent-runtime.grants.base-url}") baseUrl: String,
         @Value("\${agent-runtime.grants.ca-file:}") caFile: String,
+        @Value("\${agent-runtime.grants.client-id:}") clientId: String,
+        @Value("\${agent-runtime.grants.suborg:}") fixedSuborg: String,
         signIns: ObjectProvider<GrantsSignIn>,
     ): WorkerIdentityPort {
         val signIn = signIns.getIfAvailable() ?: NO_GRANTS_SIGN_IN
         val client = grantsHttpClient(caFile, "agent-runtime.grants.ca-file")
-        return GrantsWorkerIdentityPort(HttpGrantsTransport(baseUrl, client), signIn)
+        check(clientId.isNotBlank()) {
+            "agent-runtime.grants.base-url has a value, so agent-runtime.grants.client-id must be set. " +
+                "Set it to the client id of the service in the realm of Grants, or unset agent-runtime.grants.base-url."
+        }
+        check(fixedSuborg.isNotBlank()) {
+            "agent-runtime.grants.base-url has a value, so agent-runtime.grants.suborg must be set. " +
+                "Set it to the suborg in which this service starts agent sandboxes, for example acme. " +
+                "A blank suborg would let the service start sandboxes in any suborg, so the value has no default."
+        }
+        return GrantsWorkerIdentityPort(HttpGrantsTransport(baseUrl, client), signIn, clientId, fixedSuborg)
     }
 
     @Bean
