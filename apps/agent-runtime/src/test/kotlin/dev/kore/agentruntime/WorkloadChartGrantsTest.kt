@@ -195,7 +195,7 @@ class WorkloadChartGrantsTest {
     }
 
     @Test
-    fun `refuses the flag on without a suborg, naming grants.suborg and why`(@TempDir folder: Path) {
+    fun `refuses the flag on without a suborg, naming the suborg setting and why`(@TempDir folder: Path) {
         val result = render(folder, withoutSetting("suborg"))
 
         assertNotEquals(0, result.exit, "helm accepted the flag on without grants.suborg")
