@@ -1822,6 +1822,11 @@
       "home": "platform-releases",
       "why": "The release gate waits for the push runs of integration-kore, integration-harness and check on its own commit, and does not run the integration tests a second time.",
     },
+  "0496":
+    {
+      "home": "factory",
+      "why": "The workflow permission guard refuses an unreadable on: value with either flag value, which the factory owns.",
+    },
   "0498":
     {
       "home": "lanes",

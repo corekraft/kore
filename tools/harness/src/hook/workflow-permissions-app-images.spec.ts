@@ -81,7 +81,7 @@ describe("permissionProblems: the app-images on: value the guard cannot read who
 
   it("refuses a second on: key, which the reader would overwrite", () => {
     expect(withOn("on:\n  workflow_call:\non:\n  push:")).toEqual([
-      "app-images.yml: on: appears more than once; keep one on: key",
+      "app-images.yml: line 3: workflow YAML parse error: Map keys must be unique; fix the YAML so the whole workflow reads",
     ]);
   });
 
@@ -102,28 +102,30 @@ const withOnFlagOff = (on: string) =>
     false,
   );
 
-describe("permissionProblems: with the flag off, the app-images on: value keeps its line-by-line verdicts", () => {
+describe("permissionProblems: with the flag off, the app-images on: value keeps its verdicts", () => {
   it.each(["pull_request_target", "push"])(
-    "accepts a wrapped flow list with %s as the second item, as the guard did before the flag",
+    "refuses a wrapped flow list with %s as the second item",
     (second) => {
-      expect(withOnFlagOff(`on: [workflow_call,\n  ${second}]`)).toEqual([]);
+      expect(withOnFlagOff(`on: [workflow_call,\n  ${second}]`)).toEqual([
+        `${SOLE}, but app-images.yml runs on workflow_call, ${second}; keep only \`on: workflow_call\``,
+      ]);
     },
   );
 
-  it("accepts an explicit key line, which the line reader skips, as before the flag", () => {
-    expect(withOnFlagOff("on:\n  workflow_call:\n  ? push")).toEqual([]);
+  it("refuses an explicit key line that adds push", () => {
+    expect(withOnFlagOff("on:\n  workflow_call:\n  ? push")).toEqual([
+      `${SOLE}, but app-images.yml runs on workflow_call, push; keep only \`on: workflow_call\``,
+    ]);
   });
 
   it("refuses a second on: key by the trigger of the key the reader keeps", () => {
     expect(withOnFlagOff("on:\n  workflow_call:\non:\n  push:")).toEqual([
-      `${SOLE}, but app-images.yml runs on push; keep only \`on: workflow_call\``,
+      "app-images.yml: line 3: workflow YAML parse error: Map keys must be unique; fix the YAML so the whole workflow reads",
     ]);
   });
 
-  it("refuses a one-line flow mapping by the text it reads as its trigger", () => {
-    expect(withOnFlagOff("on: {workflow_call: null}")).toEqual([
-      `${SOLE}, but app-images.yml runs on {workflow_call: null}; keep only \`on: workflow_call\``,
-    ]);
+  it("accepts a one-line flow mapping that holds only workflow_call", () => {
+    expect(withOnFlagOff("on: {workflow_call: null}")).toEqual([]);
   });
 
   it("keeps the one-line list of workflow_call alone accepted", () => {

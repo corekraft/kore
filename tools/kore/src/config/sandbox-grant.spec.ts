@@ -11,7 +11,7 @@ import type { Repository } from "./types.js";
 
 const list = "/repo/apps/agent-runtime/src/main/resources/sandbox-grants.yaml";
 
-const grantList = (entry: string) => `grants:\n  recording-api:\n${entry}`;
+const grantList = (entry: string) => `grants:\n  made-up-payments:\n${entry}`;
 
 const listHolds = (content: string | Error) => {
   fs.readFile.mockImplementation(async (file: string) => {
@@ -74,27 +74,27 @@ test.each([
   [
     "a missing host",
     "    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n",
-    'holds the host "undefined" in grant recording-api',
+    'holds the host "undefined" in grant made-up-payments',
   ],
   [
     "a missing port",
     "    host: recording-api.kore-credential-provider.svc\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n",
-    'holds the port "undefined" in grant recording-api',
+    'holds the port "undefined" in grant made-up-payments',
   ],
   [
     "a malformed host",
     "    host: recording-api.kore-credential-provider\n    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n",
-    'holds the host "recording-api.kore-credential-provider" in grant recording-api',
+    'holds the host "recording-api.kore-credential-provider" in grant made-up-payments',
   ],
   [
     "a wildcard host",
     '    host: "*.kore-credential-provider.svc"\n    port: 80\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n',
-    'holds the host "*.kore-credential-provider.svc" in grant recording-api',
+    'holds the host "*.kore-credential-provider.svc" in grant made-up-payments',
   ],
   [
     "a bad port",
     "    host: recording-api.kore-credential-provider.svc\n    port: eighty\n    podPort: 8080\n    address: 10.96.0.60\n    header: Authorization\n",
-    'holds the port "eighty" in grant recording-api',
+    'holds the port "eighty" in grant made-up-payments',
   ],
 ])("refuses %s, and returns no grant route", async (_, entry, message) => {
   const { grants, thrown } = await refusal(grantList(entry));

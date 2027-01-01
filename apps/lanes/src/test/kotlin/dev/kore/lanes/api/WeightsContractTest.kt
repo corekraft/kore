@@ -45,10 +45,11 @@ class WeightsContractTest {
     }
 
     @Test
-    fun `needs set-weight to set a weight or the slots, and read to list the weights`() {
+    fun `needs set-weight to set a weight or the slots, and read to list the weights and the slots`() {
         assertThat(scopesOf("put", "/weights/{product}")).containsExactly("set-weight")
         assertThat(scopesOf("get", "/weights")).containsExactly("read")
         assertThat(scopesOf("put", "/slots")).containsExactly("set-weight")
+        assertThat(scopesOf("get", "/slots")).containsExactly("read")
     }
 
     @Test
@@ -109,10 +110,72 @@ class WeightsContractTest {
     }
 
     @Test
-    fun `takes a total and a reason to set the slots`() {
+    fun `takes a total of zero or more, a reason and the version it starts from to set the slots`() {
         val body = component(requestSchemaRef("put", "/slots"))
-        assertThat(body["required"].asList()).containsExactlyInAnyOrder("total", "reason")
-        assertThat(body["properties"].asMap()["total"].asMap()["type"]).isEqualTo("integer")
+        assertThat(body["required"].asList()).containsExactlyInAnyOrder("total", "reason", "version")
+        val total = body["properties"].asMap()["total"].asMap()
+        assertThat(total["type"]).isEqualTo("integer")
+        assertThat(total["minimum"]).isEqualTo(0)
+        val version = body["properties"].asMap()["version"].asMap()
+        assertThat(version["type"]).isEqualTo("integer")
+        assertThat(version["minimum"]).isEqualTo(0)
+    }
+
+    @Test
+    fun `takes an Idempotency-Key header of 1 to 64 characters to set the slots`() {
+        val header = operation("put", "/slots")["parameters"].asList()
+            .map { it.asMap() }
+            .single { it["name"] == "Idempotency-Key" }
+        assertThat(header["in"]).isEqualTo("header")
+        assertThat(header["required"]).isEqualTo(true)
+        assertThat(header["schema"].asMap()["minLength"]).isEqualTo(1)
+        assertThat(header["schema"].asMap()["maxLength"]).isEqualTo(64)
+        assertThat(header["description"].toString()).contains("keys and versions last only until a restart")
+    }
+
+    @Test
+    fun `says in the slots 204 answer that a repeat of a completed key writes nothing`() {
+        val response = operation("put", "/slots")["responses"].asMap()["204"].asMap()
+        assertThat(response["description"].toString()).contains("Idempotency-Key").contains("writes nothing")
+    }
+
+    @Test
+    fun `names the header, the reused key, the total and the reason cases in the slots 400 answer`() {
+        val description = operation("put", "/slots")["responses"].asMap()["400"].asMap()["description"].toString()
+        assertThat(description).contains("Idempotency-Key")
+        assertThat(description).contains("bad-request")
+        assertThat(description).contains("completed for another change")
+        assertThat(description).contains("total")
+        assertThat(description).contains("reason-invalid")
+        assertThat(description).contains("reason-refused")
+    }
+
+    @Test
+    fun `answers 409 with the code version-stale when the slots version is not current`() {
+        val response = operation("put", "/slots")["responses"].asMap()["409"].asMap()
+        assertThat(response["description"].toString()).contains("version-stale")
+        assertThat(schemaRefOf(response)).isEqualTo("#/components/schemas/Error")
+    }
+
+    @Test
+    fun `offers GET slots, which answers 401, 403 and 503`() {
+        assertThat(operation("get", "/slots")["responses"].asMap().keys).contains("401", "403", "503")
+    }
+
+    @Test
+    fun `says in the slots 503 answer that lanes-claims off answers not-enabled`() {
+        val description = operation("get", "/slots")["responses"].asMap()["503"].asMap()["description"].toString()
+        assertThat(description).contains("not-enabled").contains("lanes-claims")
+    }
+
+    @Test
+    fun `lists the slots with total, usedByWorkers and version`() {
+        val slots = dig("paths", "/slots", "get", "responses", "200", "content", "application/json", "schema").asMap()
+        assertThat(slots["required"].asList()).containsExactlyInAnyOrder("total", "usedByWorkers", "version")
+        val properties = slots["properties"].asMap()
+        assertThat(properties["total"].asMap()["type"]).isEqualTo("integer")
+        assertThat(properties["usedByWorkers"].asMap()["type"]).isEqualTo("integer")
+        assertThat(properties["version"].asMap()["type"]).isEqualTo("integer")
     }
 
     @Test
@@ -241,6 +304,7 @@ class WeightsContractTest {
             "github-unavailable",
             "too-many-blockers",
             "issue-not-found",
+            "not-enabled",
         )
 
         fun loadContract(): Map<String, Any?> {
