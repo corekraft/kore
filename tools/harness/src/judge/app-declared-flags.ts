@@ -7,6 +7,7 @@ import {
   isCovered,
   isOff,
   lineCommentsOut,
+  relaxedFormOf,
   setsTrue,
   settingsOf,
 } from "./app-declared-source.js";
@@ -102,9 +103,11 @@ function configRefusals(
           `${path} does not parse at head, so the app flag rule cannot read ${flag} there. Fix its syntax, then rerun the precheck`,
         ];
       }
+      const relaxed = relaxedFormOf(flag);
       return settings
         .filter(
-          ({ key, value }) => (key === flag || key === env) && !isOff(value),
+          ({ key, value }) =>
+            (relaxedFormOf(key) === relaxed || key === env) && !isOff(value),
         )
         .map(
           ({ value }) =>

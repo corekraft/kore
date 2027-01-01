@@ -73,6 +73,9 @@ export function setsTrue(text: string, name: string): boolean {
 export const envFormOf = (flag: string): string =>
   flag.replace(/\./g, "_").replace(/-/g, "").toUpperCase();
 
+export const relaxedFormOf = (name: string): string =>
+  name.toLowerCase().replace(/[-_]/g, "");
+
 export const lineCommentsOut = (text: string): string =>
   text.replace(LINE_COMMENT, "").replace(YAML_COMMENT, "");
 

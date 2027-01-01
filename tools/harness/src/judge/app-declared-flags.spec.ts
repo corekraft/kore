@@ -127,6 +127,13 @@ describe("appDeclaredReadingOf reads the app config of every YAML document, nest
     ]);
   });
 
+  it("refuses a flag set to true under the camel case spelling of its setting path", () => {
+    const text = "grants:\n  workerIdentity:\n    enabled: true\n";
+    expect(refusalsWith({ [CONFIG_PATH]: text })).toEqual([
+      setTrueMessage(CONFIG_PATH, "true"),
+    ]);
+  });
+
   it("refuses a placeholder whose default is true, and shows its value", () => {
     const text = `grants:\n  worker-identity:\n    enabled: ${PLACEHOLDER}\n`;
     expect(refusalsWith({ [CONFIG_PATH]: text })).toEqual([
