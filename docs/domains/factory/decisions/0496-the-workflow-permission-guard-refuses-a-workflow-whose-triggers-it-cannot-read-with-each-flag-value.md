@@ -14,7 +14,7 @@ Refines: [The signer guard refuses an on: value it cannot read whole, behind wor
 ## Context
 
 - [The signer guard refuses an on: value it cannot read whole, behind workflow-permissions-unreadable-on](../../../ideas/0205-signer-guard-refuses-unreadable-on.md) put the refusal of an unreadable `on:` behind the flag `workflow-permissions-unreadable-on`. The flag is on in kore-local, its live run is confirmed, and the guard reads only the local value.
-- The guard now reads the parsed YAML. When the parsed value of `on:` is missing, null or of a wrong type, the guard has no trigger list. Each later trigger check then has nothing to look at, so a pass would say nothing.
+- The guard now reads the parsed YAML. When `on:` is missing or null, or a list in it holds an entry that is no name, the guard has no trigger list. Each later trigger check then has nothing to look at, so a pass would say nothing.
 
 ## Decision
 
@@ -24,6 +24,7 @@ Refines: [The signer guard refuses an on: value it cannot read whole, behind wor
 
 ## Consequences
 
-- With the flag off, a workflow with such an `on:` passed before and is refused now. The 23 workflow files of the repository pass with both flag values.
-- With the flag on, no verdict of these files changes.
+- With the flag off, a missing or null `on:`, and a list with an entry that is no name, passed before and are refused now.
+- With the flag on, a missing `on:` and an `on:` with nothing after it passed before too, and are refused now. Each other form keeps its verdict.
+- The 23 workflow files of the repository pass with both flag values, as before.
 - Way back: revert the change.

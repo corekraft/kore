@@ -115,6 +115,15 @@ describe("permissionProblems: an on: value that is missing or null", () => {
       ),
     ).toEqual([UNREADABLE("release.yaml", "on: null")]);
   });
+
+  it("refuses a release workflow whose on: has nothing after it", () => {
+    expect(
+      permissionProblems(
+        { "release.yaml": release().replace(RELEASE_ON, "on:\n") },
+        true,
+      ),
+    ).toEqual([UNREADABLE("release.yaml", "on")]);
+  });
 });
 
 describe("permissionProblems: a file with both on: and true: keys", () => {
