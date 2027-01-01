@@ -381,7 +381,6 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
     }, 600_000);
 
     describe("the flag-on config with named cuts, run in the pinned Envoy", () => {
-      const probeValues = [...grantsOn(grants), ...hostList(approvedHosts)];
       let rendered = "";
       let cut = "";
       let base = "";
@@ -394,6 +393,7 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
         docker(`cp ${join(probeDirectory, file)} ${container}:${target}`);
 
       beforeAll(async () => {
+        const probeValues = [...grantsOn(grants), ...hostList(approvedHosts)];
         const [grant] = grants;
         rendered = withNodeAddress(await envoyConfig(probeValues));
         const cutEnvoy = parse(rendered) as Envoy;
