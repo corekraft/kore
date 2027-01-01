@@ -25,9 +25,11 @@ The rule process-kill keeps each refusal that main has, with the same text and t
 
 The guard fails closed when it cannot read /proc. A read error other than ENOENT or ESRCH gives the finding with the read error; in audit a warning, in enforce a refusal. The guard reads a unit name with or without the .service suffix as one unit.
 
+One case is a recorded exception to [Fail closed](../../../principles/platform/fail-closed.md): a pid or a unit that the command names through a variable which the command does not set, such as `kill $PID`. The guard cannot know the target. It lets the command run and gives one warning that says how to name the target. The reason: the same form is normal in a script that started the process itself, so a refusal now would stop safe work. The replay counts these commands on their own line. The pull request that moves the rule to enforce decides with that count whether the guard refuses this case. Until then the exception stays a warning.
+
 The replay is the commands of the 14 days before the read, from the local transcripts. It ends with the read on 2027-01-03 18:00Z.
 
-The proof reports three counts: commands read, findings and false refusals. False refusals must be 0. Repair each false refusal and replay it first. Owner-main reads the false refusals at 2027-01-03 18:00Z. Owner-main approves the move to enforce by its own pull request.
+The proof reports four counts: commands read, findings, false refusals, and commands with a target that the guard could not read. False refusals must be 0. Repair each false refusal and replay it first. Owner-main reads the false refusals at 2027-01-03 18:00Z. Owner-main approves the move to enforce by its own pull request.
 
 The refusal text names the rule. No setting, flag or environment variable bypasses the rule. Host guards that live outside this repository stay as they are.
 
@@ -35,5 +37,5 @@ The refusal text names the rule. No setting, flag or environment variable bypass
 
 - While the rule is in audit, each new refusal is a warning and the command runs.
 - A wrong refusal is a warning only. Repair each false refusal and replay it first. Owner-main reads the false refusals at 2027-01-03 18:00Z.
-- The proof reports commands read, findings and false refusals, and false refusals must be 0.
+- The proof reports commands read, findings, false refusals, and commands with a target that the guard could not read, and false refusals must be 0.
 - After the replay shows 0 false refusals, owner-main approves the move to enforce by its own pull request.
