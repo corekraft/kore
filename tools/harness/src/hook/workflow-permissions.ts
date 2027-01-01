@@ -9,6 +9,7 @@ import {
   imagesTriggerProblems,
   mergeKeyProblems,
   namedSignerProblems,
+  nodeProblems,
   onSourceLine,
   onValueProblems,
   parseFaultProblems,
@@ -206,6 +207,10 @@ function parseFileWorkflow(file: string, text: string): ParsedFileWorkflow {
   const raw = rawTextProblems(file, text);
   if (raw.length > 0) {
     return { refusal: raw };
+  }
+  const nodes = nodeProblems(file, text);
+  if (nodes.length > 0) {
+    return { refusal: nodes };
   }
   const parsed = parseWorkflow(text);
   const faults = parseFaultProblems(file, parsed);

@@ -116,6 +116,9 @@ describe("a kill of an unnamed process beside a process search", () => {
     "pgrep x > pids; kill $(cat pids)",
     "pgrep x; kill -TERM -$(cat pgid)",
     "ps aux; echo 12 | xargs kill",
+    "pgrep x; kill -- -$!",
+    "pgrep x; kill -- -%1",
+    "pgrep x; kill -- -$(cat writer.pid)",
   ])("is refused: %s", (command) => {
     expect(rule(command)).toBe("process-kill");
   });

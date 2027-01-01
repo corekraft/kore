@@ -1867,6 +1867,11 @@
       "home": "policy",
       "why": "Decides that a catalog component marks its namespace as an application namespace, and that one rule defines the platform namespaces for the admission gate and the Crossplane Secret binding.",
     },
+  "0508":
+    {
+      "home": "platform-releases",
+      "why": "The release gate waits for the push runs of a merged release pull request that still carries autorelease: pending, not for an open one, and it reads up to 10 pages of 100 closed release pull requests, refusing only past 10 full pages.",
+    },
   "0509":
     {
       "home": "agent-runtime",
