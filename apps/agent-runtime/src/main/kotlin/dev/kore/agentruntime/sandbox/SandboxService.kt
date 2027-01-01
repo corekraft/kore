@@ -638,15 +638,22 @@ class SandboxService(
 
     fun ended(suborg: String): List<EndedSandbox> = history.endedOf(suborg)
 
-    internal fun finishEnds() = eachOne(history.pendingEnds()) { id ->
-        try {
-            if (locked(sandboxLocks, id) { finishEnd(id) }) {
-                kept[id]?.let { freePlace(it.spec) } ?: admission?.release(id)
+    internal fun finishEnds() {
+        eachOne(history.pendingEnds()) { id ->
+            try {
+                if (locked(sandboxLocks, id) { finishEnd(id) }) {
+                    kept[id]?.let { freePlace(it.spec) } ?: admission?.release(id)
+                }
+            } catch (failed: SandboxActionFailed) {
+                finishedLater(id, failed)
+                if (history.endedAtOnce(id)) notDeleted(id, failed.withoutOutput)
             }
-        } catch (failed: SandboxActionFailed) {
-            finishedLater(id, failed)
-            if (history.endedAtOnce(id)) notDeleted(id, failed.withoutOutput)
         }
+        eachOne(history.pendingTranscriptEnds()) { id -> locked(sandboxLocks, id) { completeTranscriptEnd(id) } }
+    }
+
+    private fun completeTranscriptEnd(id: String) {
+        if (cluster.find(id) == null) history.finishTranscriptEnd(id)
     }
 
     private fun <T> eachOne(all: Iterable<T>, run: (T) -> Unit) {
@@ -1026,6 +1033,7 @@ class SandboxService(
         val id = record.spec.id
         val spec = record.spec
         val endedAt = clock.instant()
+        val volume = flags.isOn(TRANSCRIPT_VOLUME, spec.suborg)
         if (record.spec.signIn) {
             val signed = history.wasSignedOut(id)
             val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, endedAt, signed)
@@ -1043,10 +1051,9 @@ class SandboxService(
                 ),
             )
         }
+        if (volume) history.transcriptEnding(id, spec.suborg, endedAt, spec.signIn)
         cluster.delete(id)
-        if (flags.isOn(TRANSCRIPT_VOLUME, spec.suborg)) {
-            history.transcriptEnded(id, spec.suborg, endedAt, spec.signIn)
-        }
+        if (volume) history.transcriptEnded(id, spec.suborg, endedAt, spec.signIn)
         history.finishEnd(id)
         val gone = keep(archiving) {
             it.copy(

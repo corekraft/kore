@@ -71,6 +71,8 @@ data class History(
     val openRevokes: Map<String, OpenRevoke> = emptyMap(),
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     val transcriptEnds: Map<String, TranscriptEnd> = emptyMap(),
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    val pendingTranscriptEnds: Map<String, TranscriptEnd> = emptyMap(),
 )
 
 interface HistoryStore {

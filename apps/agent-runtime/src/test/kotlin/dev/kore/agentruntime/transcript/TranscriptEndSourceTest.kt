@@ -8,6 +8,7 @@ import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.FakeArchivePort
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.History
+import dev.kore.agentruntime.sandbox.HistoryStore
 import dev.kore.agentruntime.sandbox.MemoryHistory
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxIds
@@ -259,5 +260,51 @@ class TranscriptEndSourceTest {
 
         assertNull(history.transcriptEnd(view.id))
         assertNotNull(cluster.find(view.id))
+    }
+
+    @Test
+    fun `an unmarked end that stops before its transcript end is saved is finished by finishEnds`() {
+        val store = StoppingStore(MemoryHistory())
+        val cluster = FakeSandboxCluster()
+        val service = endingService(ServiceHistory(store), cluster, FakeArchivePort())
+        val view = service.start(unmarked)
+        store.stopAtTranscriptEnd = true
+
+        assertThrows(IllegalStateException::class.java) { service.stop(view.id) }
+        assertNull(cluster.find(view.id))
+
+        store.stopAtTranscriptEnd = false
+        val restarted = ServiceHistory(store)
+        endingService(restarted, cluster, FakeArchivePort()).finishEnds()
+
+        assertEquals(TranscriptEnd("factory", endedAt, false), restarted.transcriptEnd(view.id))
+    }
+
+    @Test
+    fun `an unmarked end whose delete fails records no transcript end even when finishEnds runs`() {
+        val history = ServiceHistory()
+        val cluster = FakeSandboxCluster()
+        val service = endingService(history, cluster, FakeArchivePort())
+        val view = service.start(unmarked)
+        cluster.failDelete(view.id)
+
+        assertThrows(SandboxActionFailed::class.java) { service.stop(view.id) }
+        service.finishEnds()
+
+        assertNull(history.transcriptEnd(view.id))
+        assertNotNull(cluster.find(view.id))
+    }
+}
+
+private class StoppingStore(private val saved: MemoryHistory) : HistoryStore {
+    var stopAtTranscriptEnd = false
+
+    override fun load(): History = saved.load()
+
+    override fun save(history: History) {
+        if (stopAtTranscriptEnd && history.transcriptEnds.isNotEmpty()) {
+            throw IllegalStateException("The service stopped before it saved a transcript end.")
+        }
+        saved.save(history)
     }
 }

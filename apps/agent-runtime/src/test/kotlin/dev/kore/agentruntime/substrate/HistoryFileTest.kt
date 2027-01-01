@@ -6,6 +6,7 @@ import dev.kore.agentruntime.sandbox.Notice
 import dev.kore.agentruntime.sandbox.OpenRevoke
 import dev.kore.agentruntime.sandbox.PendingEnd
 import dev.kore.agentruntime.sandbox.SuborgNotice
+import dev.kore.agentruntime.sandbox.TranscriptEnd
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
@@ -67,6 +68,21 @@ class HistoryFileTest {
         )
         assertFalse(jacksonObjectMapper().readTree(String(saved)).has("transcriptEnds"))
         assertTrue(saved.contentEquals(jacksonObjectMapper().writeValueAsString(main).toByteArray()))
+    }
+
+    @Test
+    fun `a pending transcript end is saved until its transcript end is recorded`() {
+        val end = TranscriptEnd("factory", Instant.parse("2026-12-23T10:00:00Z"), false)
+        HistoryFile(file).save(History(pendingTranscriptEnds = mapOf("8" to end)))
+
+        assertEquals(end, HistoryFile(file).load().pendingTranscriptEnds["8"])
+    }
+
+    @Test
+    fun `an empty pending transcript map stays out of the saved JSON`() {
+        HistoryFile(file).save(history)
+
+        assertFalse(jacksonObjectMapper().readTree(Files.readString(file)).has("pendingTranscriptEnds"))
     }
 
     @Test
