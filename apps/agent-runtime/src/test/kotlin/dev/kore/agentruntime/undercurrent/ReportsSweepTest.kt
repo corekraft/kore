@@ -314,7 +314,7 @@ class ReportsSweepTest {
 
                 override fun close(sandbox: String, ticket: Int, files: Boolean): WorkStatus = error("not expected")
 
-                override fun resultBytes(sandbox: String): ByteArray = error("not expected")
+                override fun resultBytes(sandbox: String, admit: (Int) -> Unit): ByteArray = error("not expected")
 
                 override fun state(sandbox: String, ticket: Int): WorkStatus =
                     if (sandbox == "sbx-1") throw WorkRecordUnreadable() else WorkStatus(ticket, WorkState.WORKING, null, null)

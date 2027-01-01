@@ -14,6 +14,7 @@ const madeUpSettings: Record<string, string> = {
   "image.repository": "registry.example.test/kore/secrets-api",
   "image.digest": madeUpDigest,
   flag: "on",
+  environment: "local",
   "openBao.address": "https://openbao.example.test:8200",
   "keycloak.issuer": "https://sso.example.test/realms/kore",
   "keycloak.audience": "secrets-api",

@@ -66,11 +66,15 @@ export function createSecretsStub(
       store,
       log,
       flagOn: () => true,
+      environment: "kore-nonprod",
       firstValue: {
         read: async () => ({
-          restoreDrillPassed: true,
-          snapshotJobRan: true,
-          offBoxCopiesConfirmed: true,
+          facts: {
+            restoreDrillPassed: true,
+            snapshotJobRan: true,
+            offBoxCopiesConfirmed: true,
+          },
+          failedReads: [],
         }),
       },
       restorableBackup: {

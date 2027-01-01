@@ -33,10 +33,12 @@ vi.mock("./section.js", () => ({
   digestOf: vi.fn(),
   hasDeclaration: vi.fn(),
   renderSection: vi.fn(),
+  runSectionOf: vi.fn(() => ({})),
   spliceSection: vi.fn(),
 }));
 vi.mock("./status.js", () => ({
   postEvidenceStatus: vi.fn(),
+  runStatusOf: vi.fn(() => ({})),
   stateOf: vi.fn(),
 }));
 vi.mock("./profile.js", () => ({
