@@ -8,6 +8,8 @@ import dev.kore.lanes.github.productSlugOf
 import dev.kore.lanes.weights.OpenClaimCounter
 import org.springframework.beans.factory.ObjectProvider
 
+private const val CLAIMS_FLAG = "lanes-claims"
+
 class ClaimStoreOpenClaimCounter(
     private val storeProvider: ObjectProvider<ClaimStore>,
     private val port: GitHubPort,
@@ -38,9 +40,5 @@ class ClaimStoreOpenClaimCounter(
         }
         val product = productSlugOf(issue.labels)
         return GitHubResult.Done(product)
-    }
-
-    private companion object {
-        const val CLAIMS_FLAG = "lanes-claims"
     }
 }
