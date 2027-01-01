@@ -54,14 +54,18 @@ The service image in the platform mirror has a second list,
 reads the signature at the original repository. The rule renders only while the
 flag `agent-runtime-service` is on, so only the nonprod `image-policy` values
 set the list today. Prod gets the list in the change that turns the flag on.
-The two lists move in the same change: a new commit goes into both lists before
-a caller's pin moves to it.
+
+The rule reads the signature of the service image only. That image comes from
+`agent-runtime-images.yml`. So that caller alone moves both lists in the same
+change. Its new commit goes into both lists before its pin moves to it. The
+callers `images.yml` and `lanes-images.yml` need only `trust.appSubjects`.
 
 Move the pin in two steps:
 
-1. Add the new commit to `trust.appSubjects` and `trust.agentRuntimeMirrorSubjects`
-   in the nonprod `image-policy` values. Add it to `appSigners.trust.subjects` in
-   the local `image-policy` values. Keep every older commit in each list.
+1. Add the new commit to `trust.appSubjects` in the nonprod `image-policy` values.
+   Add it to `appSigners.trust.subjects` in the local `image-policy` values. For
+   `agent-runtime-images.yml` only, also add it to `trust.agentRuntimeMirrorSubjects`
+   in the nonprod `image-policy` values. Keep every older commit in each list.
 2. Move the pin of each caller once nonprod and local list the commit. A caller
    may move alone. Prod does not block this move. Prod lists the commit in
    `trust.appSubjects` in its own expand step, before it turns that caller's
