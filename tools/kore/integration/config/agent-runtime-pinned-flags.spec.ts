@@ -19,9 +19,9 @@ import {
 import {
   approvedPublishShort,
   commitForShort,
-  fetchCommitHistory,
   flagsAtCommit,
 } from "./agent-runtime-image-flags-git-support.js";
+import { fetchCommitHistory } from "./git-commit-history.js";
 import {
   checkAnyPinExists,
   checkFlagFileHasPin,
