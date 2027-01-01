@@ -98,6 +98,45 @@ describe("a kill finding", () => {
   });
 });
 
+describe("a group kill written with a variable", () => {
+  it("refuses a group kill whose pid a variable holds, and keeps the minus in the report", () => {
+    const command = "p=1127; kill -- -$p";
+    const found = runs(command);
+    expect(killFinding(found, command, boundValues(found), madeUp)).toEqual(
+      blocked(
+        "`kill` with the target -$p (-1127) stops the group of pid 1127, which is systemd and holds the sessions, timers and writers of your user.",
+      ),
+    );
+  });
+
+  it("refuses a group kill of an ancestor of this session, written with a variable", () => {
+    const command = "p=9001; kill -- -$p";
+    const found = runs(command);
+    expect(killFinding(found, command, boundValues(found), madeUp)).toEqual(
+      blocked(
+        "`kill` with the target -$p (-9001) stops the group of pid 9001, an ancestor of this session, so it stops this session and the sessions above it.",
+      ),
+    );
+  });
+
+  it("refuses a group kill of every process, written with a variable that holds 1", () => {
+    const command = "p=1; kill -- -$p";
+    const found = runs(command);
+    expect(killFinding(found, command, boundValues(found), madeUp)).toEqual(
+      blocked(
+        "`kill` with the target -$p (-1) stops every process of your user, which holds the sessions, timers and writers of all lanes.",
+      ),
+    );
+  });
+
+  it("allows a group kill written as the own shell pid $$", () => {
+    const found = runs("kill -- -$$");
+    expect(
+      killFinding(found, "kill -- -$$", boundValues(found), madeUp),
+    ).toBeNull();
+  });
+});
+
 describe("a service finding", () => {
   it.each([
     [
@@ -151,6 +190,15 @@ describe("a warning for a variable that the guard cannot resolve", () => {
     );
   });
 
+  it("warns that a group kill from an unset variable cannot be checked", () => {
+    const found = runs("kill -- -$p");
+    expect(unresolvedWarning(found, boundValues(found))).toEqual(
+      warned(
+        "`kill` with the target -$p names a pid that this command does not set, so the guard cannot check it. Run `kill <pid>` only with a pid that you started and whose command line you just read.",
+      ),
+    );
+  });
+
   it("warns that a unit from an unset variable cannot be checked", () => {
     const command = "systemctl --user stop $unit";
     const found = runs(command);
@@ -165,6 +213,8 @@ describe("a warning for a variable that the guard cannot resolve", () => {
   it.each([
     "pid=4242; kill $pid",
     "kill 4242",
+    "kill -- -$$",
+    "p=4242; kill -- -$p",
     "unit=writer-9864.service; systemctl --user stop $unit",
   ])(
     "says nothing when the command names or sets the target: %s",
