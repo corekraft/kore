@@ -54,8 +54,11 @@ describe("the host update lists", () => {
   it("no allowlist prefix covers the judge role path", () => {
     const judgePath = "infra/hosts/vps/roles/judge/";
     const prefixes = [...APPLY_PREFIXES, INERT_PREFIX, ...SETTINGS_PREFIXES];
-    expect(prefixes.filter((prefix) => judgePath.startsWith(prefix))).toEqual(
-      [],
-    );
+    expect(
+      prefixes.filter(
+        (prefix) =>
+          judgePath.startsWith(prefix) || prefix.startsWith(judgePath),
+      ),
+    ).toEqual([]);
   });
 });
