@@ -39,6 +39,44 @@ class ClaimStoreOpenClaimCounterTest {
     }
 
     @Test
+    fun `counts only open worker claims, and not lane-lead or envoy claims`() {
+        given(storeProvider.getIfUnique()).willReturn(store)
+        given(store.list(ClaimFilter(open = true))).willReturn(
+            listOf(
+                claim(11, Role.WORKER),
+                claim(12, Role.LANE_LEAD),
+                claim(13, Role.ENVOY),
+                claim(14, Role.WORKER),
+            ),
+        )
+
+        val count = ClaimStoreOpenClaimCounter(storeProvider, port, flagOn).openWorkerClaimCount()
+
+        assertThat(count).isEqualTo(GitHubResult.Done(2))
+    }
+
+    @Test
+    fun `returns zero worker claims and reads no store while the lanes-claims flag is off`() {
+        val counter = ClaimStoreOpenClaimCounter(storeProvider, port) { false }
+
+        assertThat(counter.openWorkerClaimCount()).isEqualTo(GitHubResult.Done(0))
+        verifyNoInteractions(storeProvider, store)
+    }
+
+    @Test
+    fun `refuses the worker claim count with no-durable-store when the claim store is not available`() {
+        given(storeProvider.getIfUnique()).willReturn(null)
+
+        assertThat(ClaimStoreOpenClaimCounter(storeProvider, port, flagOn).openWorkerClaimCount())
+            .isEqualTo(
+                GitHubResult.Refused(
+                    code = "no-durable-store",
+                    message = "This Lanes install has no claim database",
+                ),
+            )
+    }
+
+    @Test
     fun `passes the GitHub refusal to the caller when the read of a claimed leaf fails`() {
         given(storeProvider.getIfUnique()).willReturn(store)
         given(store.list(ClaimFilter(open = true))).willReturn(listOf(claim(99, Role.WORKER)))

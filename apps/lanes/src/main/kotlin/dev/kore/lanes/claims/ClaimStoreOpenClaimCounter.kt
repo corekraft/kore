@@ -31,6 +31,17 @@ class ClaimStoreOpenClaimCounter(
         return GitHubResult.Done(counts)
     }
 
+    override fun openWorkerClaimCount(): GitHubResult<Int> {
+        if (!isOn(CLAIMS_FLAG, flags)) return GitHubResult.Done(0)
+        val store =
+            storeProvider.getIfUnique()
+                ?: return GitHubResult.Refused(
+                    code = "no-durable-store",
+                    message = "This Lanes install has no claim database",
+                )
+        return GitHubResult.Done(store.list(ClaimFilter(open = true)).count { it.role == Role.WORKER })
+    }
+
     private fun productOf(leaf: Int): GitHubResult<String?> {
         val issue = when (val result = port.issue(leaf)) {
             is GitHubResult.Done -> result.value
