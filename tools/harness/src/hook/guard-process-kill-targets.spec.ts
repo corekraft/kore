@@ -85,13 +85,26 @@ describe("the refusal of a stop that names what, why and the way out", () => {
     );
   });
 
-  it("refuses pid 1 as the init of the host", () => {
-    expect(checkProcessKillTarget("kill 1", madeUp)?.message).toBe(
-      refused(
-        "`kill 1` stops pid 1, the init of the host, which holds every session, timer and writer.",
+  it.each(["kill 1", "kill -9 1"])(
+    "refuses pid 1 as the init of the host: %s",
+    (command) => {
+      expect(checkProcessKillTarget(command, madeUp)?.message).toBe(
+        refused(
+          "`kill 1` stops pid 1, the init of the host, which holds every session, timer and writer.",
+        ),
+      );
+    },
+  );
+
+  it.each(["kill -9 -1", "kill -- -1", "kill -s TERM -- -1"])(
+    "refuses pid -1 as every process of the user: %s",
+    (command) =>
+      expect(checkProcessKillTarget(command, madeUp)?.message).toBe(
+        refused(
+          "`kill` with the target -1 stops every process of your user, which holds the sessions, timers and writers of all lanes.",
+        ),
       ),
-    );
-  });
+  );
 
   it("refuses an ancestor of the session", () => {
     expect(checkProcessKillTarget("kill 9001", madeUp)?.message).toBe(

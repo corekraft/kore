@@ -71,6 +71,11 @@ function pidFinding(pid: number, table: ProcessTable): Finding {
       "`kill 0` sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.",
     );
   }
+  if (pid === -1) {
+    return stop(
+      "`kill` with the target -1 stops every process of your user, which holds the sessions, timers and writers of all lanes.",
+    );
+  }
   const id = Math.abs(pid);
   const subject = pid < 0 ? `the group of pid ${id}` : `pid ${id}`;
   if (id === 1) {
