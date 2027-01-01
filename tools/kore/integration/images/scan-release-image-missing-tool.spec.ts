@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
+import { cleanGitEnv } from "../ticket-result/git-env-support.js";
 
 const repository = fileURLToPath(new URL("../../../../", import.meta.url));
 const scanScript = join(repository, ".github/scripts/scan-release-image.sh");
@@ -28,11 +29,11 @@ test.each([
     const result = spawnSync("bash", [scanScript, "reference", reference], {
       cwd: repository,
       encoding: "utf8",
-      env: {
-        PATH: process.env.PATH ?? "",
+      env: cleanGitEnv({
+        PATH: process.env.PATH || "",
         RUNNER_TEMP: runnerTemp,
         ...toolPath,
-      },
+      }),
     });
     expect(result.status).toBe(1);
     expect(result.stderr).toBe(
