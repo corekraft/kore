@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import {
+  fixture,
+  greenIntegration,
+  job,
+  jobs,
+  pendingConcluded,
+  PENDING,
+  pull,
+  RELEASE_PR,
+  run,
+  runList,
+  timedOut,
+  wait,
+} from "./release-gate-wait-support.js";
+
+describe("the release gate wait script pending release pull requests", () => {
+  it("fails closed naming the pull request list read when that read errors", () => {
+    const result = wait(
+      fixture({
+        pulls: [pull(RELEASE_PR, PENDING)],
+        faults: {
+          pulls: [{ kind: "api-error", message: "HTTP 502 from GitHub" }],
+        },
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      timedOut(
+        "open release pull requests list request failed (exit 1): HTTP 502 from GitHub",
+      ),
+    );
+  });
+
+  it("reads the pull request list again after a failed read, and fails on the red pending commit it then finds", () => {
+    const result = wait(
+      fixture({
+        pulls: [
+          pull(RELEASE_PR, PENDING, {
+            integrationRuns: runList(run(301, { head: PENDING })),
+            checkRuns: runList(run(302, { head: PENDING })),
+          }),
+        ],
+        extraJobs: {
+          301: jobs(
+            job("integration-kore", "completed", "failure"),
+            job("integration-harness"),
+            job("integration"),
+          ),
+          302: jobs(job("check")),
+        },
+        faults: {
+          pulls: [{ kind: "api-error", message: "HTTP 502 from GitHub" }],
+        },
+      }),
+      { RELEASE_GATE_TIMEOUT_SECONDS: "30" },
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      pendingConcluded(
+        RELEASE_PR,
+        PENDING,
+        "integration.yml run 301",
+        "integration-kore",
+        "failure",
+      ),
+    );
+  });
+});
+
+describe("the release gate wait script pending release pull requests", () => {
+  it("fails closed naming the pending merge commit and the workflow when its run lookup errors", () => {
+    const result = wait(
+      fixture({
+        pulls: [
+          pull(RELEASE_PR, PENDING, {
+            checkRuns: runList(run(302, { head: PENDING })),
+          }),
+        ],
+        extraJobs: { 302: jobs(job("check")) },
+        faults: {
+          [`integrationRuns@${PENDING}`]: [
+            { kind: "api-error", message: "HTTP 502 from GitHub" },
+          ],
+        },
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      timedOut(
+        `release pull request #${RELEASE_PR} merge commit ${PENDING}: integration.yml push run request failed (exit 1): HTTP 502 from GitHub`,
+      ),
+    );
+  });
+
+  it("makes fewer than 1,000 gh calls an hour over a full wait, reading the list once and each finished run once", () => {
+    const result = wait(
+      fixture({
+        pulls: [
+          pull(RELEASE_PR, PENDING, {
+            integrationRuns: runList(run(301, { head: PENDING })),
+            checkRuns: runList(run(302, { head: PENDING })),
+          }),
+        ],
+        extraJobs: {
+          301: greenIntegration,
+          302: jobs(job("check")),
+        },
+        checkJobs: [job("check", "in_progress", null)],
+      }),
+      { RELEASE_GATE_TIMEOUT_SECONDS: "30", RELEASE_GATE_POLL_SECONDS: "180" },
+    );
+
+    const polls = result.sleeps.length;
+    expect(result.status).toBe(1);
+    expect(polls).toBeGreaterThan(10);
+    expect(
+      result.calls.filter((call) => call.includes("/pulls?")),
+    ).toHaveLength(1);
+    expect(
+      result.calls.filter((call) => call.includes(`head_sha=${PENDING}`)),
+    ).toHaveLength(2);
+    expect(
+      result.calls.filter((call) => call.includes("/actions/runs/301/jobs")),
+    ).toHaveLength(1);
+    expect(
+      result.calls.filter((call) => call.includes("/actions/runs/302/jobs")),
+    ).toHaveLength(1);
+    const callsPerHour = (result.calls.length * 3600) / (polls * 180);
+    expect(callsPerHour).toBeLessThan(1000);
+  });
+});

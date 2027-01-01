@@ -261,6 +261,12 @@ export function wait(
   }
 }
 
+export const greenIntegration = jobs(
+  job("integration-kore"),
+  job("integration-harness"),
+  job("integration"),
+);
+
 export const passedLine = `Commit ${SHA} passed integration.yml integration-kore, integration.yml integration-harness and check.yml check.\n`;
 
 export const pendingPassedLine = (number: number, commit: string) =>
