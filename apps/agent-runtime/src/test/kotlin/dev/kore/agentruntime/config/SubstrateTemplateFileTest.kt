@@ -16,7 +16,8 @@ import org.junit.jupiter.api.io.TempDir
 import org.springframework.boot.builder.SpringApplicationBuilder
 import org.springframework.context.ConfigurableApplicationContext
 
-private const val TEMPLATE = """{"metadata":{"atespace":"trial-space","name":"sandbox-0123456789ab"}}"""
+private const val TEMPLATE =
+    """{"metadata":{"atespace":"trial-space","name":"sandbox-0123456789ab"},"resources":{"limits":{"cpuMillicores":2000,"memoryBytes":2147483648}}}"""
 
 class SubstrateTemplateFileTest {
     @TempDir
@@ -55,6 +56,67 @@ class SubstrateTemplateFileTest {
 
         assertEquals("trial-space", read.atespace)
         assertEquals("sandbox-0123456789ab", read.template)
+    }
+
+    @Test
+    fun `the template file gives the CPU and memory limits of the actor template`() {
+        val read = AgentRuntimeSettings.Substrate(templateFile = file(TEMPLATE)).withTemplateFile()
+
+        assertEquals(2, read.vcpu)
+        assertEquals(2, read.memoryGiB)
+    }
+
+    @Test
+    fun `with no template file the settings keep their CPU and memory limits`() {
+        val read = AgentRuntimeSettings.Substrate(vcpu = 4, memoryGiB = 8).withTemplateFile()
+
+        assertEquals(4, read.vcpu)
+        assertEquals(8, read.memoryGiB)
+    }
+
+    @Test
+    fun `with no resource limit in the template file, the service does not start and names the setting and field`() {
+        val cases = listOf(
+            """{"metadata":{"atespace":"trial-space","name":"sandbox-0123456789ab"}}""" to
+                "resources.limits.cpuMillicores",
+            """{"metadata":{"atespace":"trial-space","name":"sandbox-0123456789ab"},"resources":{"limits":{"memoryBytes":2147483648}}}""" to
+                "resources.limits.cpuMillicores",
+            """{"metadata":{"atespace":"trial-space","name":"sandbox-0123456789ab"},"resources":{"limits":{"cpuMillicores":2000}}}""" to
+                "resources.limits.memoryBytes",
+        )
+
+        cases.forEach { (text, field) ->
+            val message = refusal("--agent-runtime.substrate.template-file=${file(text)}")
+
+            assertNames(message, "agent-runtime.substrate.template-file", field, "gives no")
+        }
+    }
+
+    @Test
+    fun `with a resource limit that is not a positive whole number, the service does not start and names the setting and field`() {
+        for (value in listOf("\"2000\"", "2000.5", "0", "-2000")) {
+            val cases = listOf(
+                "resources.limits.cpuMillicores" to
+                    """{"metadata":{"atespace":"trial-space","name":"sandbox-0123456789ab"},"resources":{"limits":{"cpuMillicores":$value,"memoryBytes":2147483648}}}""",
+                "resources.limits.memoryBytes" to
+                    """{"metadata":{"atespace":"trial-space","name":"sandbox-0123456789ab"},"resources":{"limits":{"cpuMillicores":2000,"memoryBytes":$value}}}""",
+            )
+            cases.forEach { (field, text) ->
+                val message = refusal("--agent-runtime.substrate.template-file=${file(text)}")
+
+                assertNames(message, "agent-runtime.substrate.template-file", field, "positive whole number")
+            }
+        }
+    }
+
+    @Test
+    fun `with a CPU limit that is not a multiple of 1000, the service does not start and names the setting and field`() {
+        val text =
+            """{"metadata":{"atespace":"trial-space","name":"sandbox-0123456789ab"},"resources":{"limits":{"cpuMillicores":1500,"memoryBytes":2147483648}}}"""
+
+        val message = refusal("--agent-runtime.substrate.template-file=${file(text)}")
+
+        assertNames(message, "agent-runtime.substrate.template-file", "resources.limits.cpuMillicores", "multiple of 1000")
     }
 
     @Test

@@ -582,6 +582,20 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
+    fun `a standard start reports the limits of the actor template`() {
+        val template = Files.createTempFile("actor-template-", ".json").apply {
+            Files.writeString(
+                this,
+                """{"metadata":{"atespace":"trial-space","name":"shell-template"},"resources":{"limits":{"cpuMillicores":2000,"memoryBytes":2147483648}}}""",
+            )
+        }
+        val read = AgentRuntimeSettings.Substrate(templateFile = template.toString()).withTemplateFile()
+        val templated = SubstrateSandboxCluster(ate, read, records, ActorChannel { _, _ -> installed })
+
+        assertEquals(SandboxSize("standard", 2, 2), templated.create(spec("7"), "session-1", started).spec.size)
+    }
+
+    @Test
     fun `an agent sandbox with no holder is warm`() {
         assertEquals(SandboxState.WARM, cluster.create(spec("7"), null, started).state)
     }
