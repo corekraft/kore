@@ -150,3 +150,10 @@ export function retentionReason(
   }
   return `${clauses.join("; ")}, then rerun kore backup prune`;
 }
+
+export {
+  retentionPlan,
+  type RetentionCheck,
+  type RetentionPlan,
+  type UnverifiedSet,
+} from "./backup-retention-verify.js";
