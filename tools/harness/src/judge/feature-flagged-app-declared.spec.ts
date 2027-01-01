@@ -172,19 +172,21 @@ describe("feature-flagged refuses each changed file that the app flag rule does 
 });
 
 describe("feature-flagged reads off only from the declared default, the overlays and the head application config", () => {
-  it("refuses a gate whose flag the head application config sets to true", () => {
+  it("refuses a gate whose flag the head application config sets to true, and names the config file", () => {
     const files = [changed(CONFIG, configText)];
     expect(
       answerOf(
         readingWith(
           files,
           { [CONFIG]: configText },
-          { grants: `${FLAG}: true\n` },
+          {
+            [`${ROOT}/src/main/resources/application.yaml`]: `${FLAG}: true\n`,
+          },
         ),
         files,
       ),
     ).toBe(
-      `feature-flagged, but ${FLAG} is set to true in the application config of apps/grants at head. Set it to false there, or remove that line, then rerun the precheck`,
+      `feature-flagged, but ${FLAG} has the value true in ${ROOT}/src/main/resources/application.yaml at head, not false. Set it to false there, or remove that line, then rerun the precheck`,
     );
   });
 

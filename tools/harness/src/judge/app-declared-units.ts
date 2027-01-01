@@ -13,6 +13,7 @@ export interface Unit {
   key: string;
   start: number;
   end: number;
+  framework: boolean;
 }
 
 export interface Reached {
@@ -29,19 +30,41 @@ export interface AppScan {
   units: Unit[];
   lines: ReadonlyMap<string, readonly string[]>;
   gates: { flag: string; file: string; line: number; key: string }[];
+  unreadable: string[];
 }
 
 const DECLARATION =
   /^(?:(?:public|private|internal|protected|export|open|abstract|sealed|data|enum|annotation|final|static|suspend|inline)\s+)*(?:class|object|interface|fun|function|record)\s+([A-Za-z_$][\w$]*)/;
+const VALUE =
+  /^(?:export\s+)?(?:val|var|const|let|typealias)\s+([A-Za-z_$][\w$]*)/;
+const ARROW =
+  /^(?=\S)(?:export\s+)?(?:default\s+)?(?:(?:const|let|var|val)\s+)?([A-Za-z_$][\w$]*)?.*=>/;
 const ANNOTATION = /^\s*@/;
+const PACKAGE = /^\s*package\s/;
+const FRAMEWORK =
+  /@(?:Component|Service|Repository|Controller|RestController|Configuration|ControllerAdvice|RestControllerAdvice|Scheduled|EventListener)\b/;
 
-export const subjectOf = (unit: Unit): string => unit.name ?? "the file";
+export const subjectOf = (unit: Unit): string =>
+  unit.name ?? `the code at line ${unit.start}`;
+
+function declarationsOf(
+  lines: readonly string[],
+): { name: string | undefined; at: number }[] {
+  return lines.flatMap((line, index) => {
+    const match =
+      DECLARATION.exec(line) ?? VALUE.exec(line) ?? ARROW.exec(line);
+    return match === null ? [] : [{ name: match[1], at: index + 1 }];
+  });
+}
+
+const frameworkIn = (
+  lines: readonly string[],
+  start: number,
+  end: number,
+): boolean => lines.slice(start - 1, end).some((line) => FRAMEWORK.test(line));
 
 function unitsOf(path: string, lines: readonly string[]): Unit[] {
-  const declared = lines.flatMap((line, index) => {
-    const name = DECLARATION.exec(line)?.[1];
-    return name === undefined ? [] : [{ name, at: index + 1 }];
-  });
+  const declared = declarationsOf(lines);
   if (declared.length === 0) {
     return [
       {
@@ -50,6 +73,7 @@ function unitsOf(path: string, lines: readonly string[]): Unit[] {
         key: `${path}:1`,
         start: 1,
         end: lines.length,
+        framework: frameworkIn(lines, 1, lines.length),
       },
     ];
   }
@@ -60,16 +84,35 @@ function unitsOf(path: string, lines: readonly string[]): Unit[] {
     }
     return at;
   });
-  return declared.map((d, i) => {
+  const units = declared.map((d, i) => {
     const start = starts[i] ?? 1;
+    const end = (starts[i + 1] ?? lines.length + 1) - 1;
     return {
       name: d.name,
       file: path,
       key: `${path}:${start}`,
       start,
-      end: (starts[i + 1] ?? lines.length + 1) - 1,
+      end,
+      framework: frameworkIn(lines, start, end),
     };
   });
+  const first = starts[0] ?? 1;
+  const header = lines
+    .slice(0, first - 1)
+    .some((line) => line.trim() !== "" && !PACKAGE.test(line));
+  return header
+    ? [
+        {
+          name: undefined,
+          file: path,
+          key: `${path}:1`,
+          start: 1,
+          end: first - 1,
+          framework: frameworkIn(lines, 1, first - 1),
+        },
+        ...units,
+      ]
+    : units;
 }
 
 export function scanApp(
@@ -80,9 +123,11 @@ export function scanApp(
   const units: Unit[] = [];
   const lines = new Map<string, readonly string[]>();
   const gates: AppScan["gates"] = [];
+  const unreadable: string[] = [];
   for (const file of files.filter((f) => isAppSource(f) && appOf(f) === app)) {
     const text = texts.get(file.path);
     if (text === undefined) {
+      unreadable.push(file.path);
       continue;
     }
     const codeLines = codeOf(text).split("\n");
@@ -99,7 +144,7 @@ export function scanApp(
       }
     });
   }
-  return { app, units, lines, gates };
+  return { app, units, lines, gates, unreadable };
 }
 
 function referenceTo(
@@ -136,7 +181,7 @@ export function placeUnits(
   while (grew) {
     grew = false;
     for (const unit of scan.units) {
-      if (placed.has(unit.key) || unit.name === undefined) {
+      if (placed.has(unit.key) || unit.name === undefined || unit.framework) {
         continue;
       }
       const from = referenceTo(unit.name, unit.key, scan, placed);

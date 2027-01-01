@@ -10,6 +10,18 @@ import { file } from "./tooling.fixtures.js";
 const PATH = "apps/grants/src/main/kotlin/dev/kore/grants/Worker.kt";
 const FLAG = "grants.a";
 const GATE = `@ConditionalOnProperty(name = ["${FLAG}"], havingValue = "true")`;
+const FRAMEWORK = [
+  "Component",
+  "Service",
+  "Repository",
+  "Controller",
+  "RestController",
+  "Configuration",
+  "ControllerAdvice",
+  "RestControllerAdvice",
+  "Scheduled",
+  "EventListener",
+];
 
 const scanOf = (body: string): AppScan =>
   scanApp("grants", [file(PATH, [])], new Map([[PATH, body]]));
@@ -63,5 +75,76 @@ describe("placeUnits reaches a class that a gated class names, and gives the lin
       file: PATH,
       line: 8,
     });
+  });
+});
+
+describe("placeUnits gives a top-level value and a top-level arrow function their own units", () => {
+  const body = [
+    "package dev.kore.grants",
+    "",
+    "val shared = 1",
+    "const handler = (x: number) => x + 1",
+    "",
+    GATE,
+    "class Gated {",
+    "    fun make(): Int = shared + handler(1)",
+    "}",
+  ].join("\n");
+
+  it("places the top-level value that the gated class names, with the gated class's line as its reference", () => {
+    const scan = scanOf(body);
+    const placed = placeUnits(FLAG, scan);
+    expect(placed.get(unitNamed(scan, "shared").key)?.reached).toEqual({
+      file: PATH,
+      line: 8,
+    });
+  });
+
+  it("places the top-level arrow function that the gated class names, with the same line as its reference", () => {
+    const scan = scanOf(body);
+    const placed = placeUnits(FLAG, scan);
+    expect(placed.get(unitNamed(scan, "handler").key)?.reached).toEqual({
+      file: PATH,
+      line: 8,
+    });
+  });
+});
+
+describe("placeUnits places no framework-loaded class by reference", () => {
+  it.each(FRAMEWORK)(
+    "leaves a @%s class unplaced when a gated class names it",
+    (annotation) => {
+      const body = [
+        "package dev.kore.grants",
+        "",
+        `@${annotation}`,
+        "class Helper {",
+        "}",
+        "",
+        GATE,
+        "class Gated {",
+        "    fun make(): Helper = Helper()",
+        "}",
+      ].join("\n");
+      const scan = scanOf(body);
+      expect(placeUnits(FLAG, scan).has(unitNamed(scan, "Helper").key)).toBe(
+        false,
+      );
+    },
+  );
+
+  it("places a framework-loaded class that carries its own gate", () => {
+    const body = [
+      "package dev.kore.grants",
+      "",
+      "@Service",
+      GATE,
+      "class Helper {",
+      "}",
+    ].join("\n");
+    const scan = scanOf(body);
+    expect(placeUnits(FLAG, scan).has(unitNamed(scan, "Helper").key)).toBe(
+      true,
+    );
   });
 });
