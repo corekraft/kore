@@ -70,7 +70,7 @@ jobs:
           fi
       - name: Probe the BFF health
         id: bff
-        if: steps.flag.outputs.on == 'true'
+        if: ${{ !cancelled() && steps.flag.outputs.on == 'true' }}
         env:
           UNDERCURRENT_PUBLIC_URL: ${{ vars.UNDERCURRENT_PUBLIC_URL }}
         run: |

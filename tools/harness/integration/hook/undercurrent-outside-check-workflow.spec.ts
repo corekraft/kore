@@ -3,14 +3,19 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  callsOf,
   jobText,
+  outputOf,
   permissionsOf,
   removeStepRoots,
   runStep,
+  summaryOf,
   type StepRun,
 } from "./app-images-workflow-support.js";
+import { removeJobRoots, runJob } from "./workflow-job-support.js";
 
 afterEach(removeStepRoots);
+afterEach(removeJobRoots);
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const body = readFileSync(
@@ -94,20 +99,6 @@ function probe(
     }),
     stubs: { curl: curlStub(replies) },
   });
-}
-
-function summaryOf(result: StepRun): string {
-  return readFileSync(join(result.root, "summary"), "utf8");
-}
-
-function outputOf(result: StepRun): string {
-  return readFileSync(join(result.root, "output"), "utf8");
-}
-
-function callsOf(result: StepRun): string[] {
-  return readFileSync(join(result.root, "calls"), "utf8")
-    .split("\n")
-    .filter((line) => line !== "");
 }
 
 describe("the Undercurrent outside check runs once a day from a hosted runner, with no secret", () => {
@@ -328,5 +319,32 @@ describe("the check fails when either the frontend or the BFF is down", () => {
 
     expect(frontend.status).toBe(1);
     expect(outputOf(frontend)).toMatch(/^result=down$/m);
+  });
+
+  it("writes one line for the frontend down and one for the BFF up when the frontend probe fails", () => {
+    const flag = Buffer.from(
+      JSON.stringify({ flags: { "undercurrent.outside-check": true } }),
+    ).toString("base64");
+    const result = runJob(body, "outside", {
+      env: (root, step) => ({
+        GH_TOKEN: "test-token",
+        GH_REPO: "corekraft/kore",
+        UNDERCURRENT_PUBLIC_URL: ADDRESS,
+        GITHUB_OUTPUT: join(root, `output-${step.id ?? step.name}`),
+        GITHUB_STEP_SUMMARY: join(root, "summary"),
+        CURL_CALLS: join(root, "calls"),
+      }),
+      stubs: {
+        gh: `printf '%s' '${flag}'`,
+        curl: curlStub({ frontend: { output: "503 0.210", exit: 0 } }),
+      },
+    });
+    expect(result.status).toBe(1);
+    const lines = readFileSync(join(result.root, "summary"), "utf8")
+      .trim()
+      .split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/ down 0\.210s HTTP 503$/);
+    expect(lines[1]).toMatch(/ up 0\.142s HTTP 200$/);
   });
 });
