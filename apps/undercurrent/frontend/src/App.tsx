@@ -7,11 +7,11 @@ import {
   COCKPIT_FACTORY_FLAG,
   COCKPIT_GLANCE_STAGES_FLAG,
   COCKPIT_LANES_FLAG,
-  COCKPIT_PLATFORM_CARDS_FLAG,
   COCKPIT_PRODUCT_CARD_FLAG,
   COCKPIT_SCREEN_FLAG,
   COCKPIT_UPTIME_STRIP_FLAG,
   FLAGS_KEY,
+  platformCardsOn,
   SESSION_END_FLAG,
 } from './flags';
 import { LaneRows } from './LaneRows';
@@ -86,7 +86,7 @@ function useCockpit() {
     uptimeStrip: cockpitOn && onFlags.includes(COCKPIT_UPTIME_STRIP_FLAG),
     glanceStages: cockpitOn && onFlags.includes(COCKPIT_GLANCE_STAGES_FLAG),
     productCards: cockpitOn && onFlags.includes(COCKPIT_PRODUCT_CARD_FLAG),
-    serviceStates: cockpitOn && onFlags.includes(COCKPIT_PLATFORM_CARDS_FLAG),
+    serviceStates: cockpitOn && platformCardsOn(onFlags),
     heartbeat,
     availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null,
     activation: cockpitOn && activationOn ? (activation ?? []) : null,
