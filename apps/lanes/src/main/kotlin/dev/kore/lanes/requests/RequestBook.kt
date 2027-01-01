@@ -6,10 +6,14 @@ data class CreateOutcome(val request: Request, val created: Boolean)
 
 class RequestRefused(val error: ErrorBody) : RuntimeException(error.message)
 
+class StateMoveInvalid(val error: ErrorBody) : RuntimeException(error.message)
+
+fun isSteered(request: Request): Boolean = false
+
 class RequestBook(private val store: RequestStore, private val history: DigestHistory) {
     @Synchronized
     fun create(draft: CreateRequestDraft): CreateOutcome {
-        store.all().firstOrNull { it.sourceLink == draft.sourceLink }?.let { return CreateOutcome(it, created = false) }
+        store.all().lastOrNull { it.sourceLink == draft.sourceLink }?.let { return CreateOutcome(it, created = false) }
         val key = "${draft.product}-${nextNumber(draft.product)}"
         if (key.length > MAX_KEY_LENGTH) {
             throw RequestRefused(
@@ -25,10 +29,85 @@ class RequestBook(private val store: RequestStore, private val history: DigestHi
         return CreateOutcome(request, created = true)
     }
 
-    fun read(key: String): Request? = store.all().firstOrNull { it.key == key }
+    @Synchronized
+    fun moveToGrilling(key: String): Request? {
+        val request = read(key) ?: return null
+        if (request.state != "received") {
+            throw stateMoveInvalid(
+                request,
+                "grilling",
+                "Only a request in the state `received` can move to `grilling`.",
+            )
+        }
+        return append(request.copy(state = "grilling"))
+    }
+
+    @Synchronized
+    fun moveToSpecced(key: String, briefLink: String, specIssue: Int): Request? {
+        val request = read(key) ?: return null
+        if (request.state == "specced") {
+            if (request.briefLink == briefLink && request.specIssue == specIssue) return request
+            if (isSteered(request)) {
+                return append(request.copy(state = "specced", briefLink = briefLink, specIssue = specIssue))
+            }
+            throw stateMoveInvalid(
+                request,
+                "specced",
+                "The request already holds brief `${request.briefLink}` and spec issue ${request.specIssue}, and a request holds one brief and one spec issue.",
+            )
+        }
+        if (request.state != "grilling") {
+            throw stateMoveInvalid(
+                request,
+                "specced",
+                "Only a request in the state `grilling` can move to `specced`.",
+            )
+        }
+        return append(request.copy(state = "specced", briefLink = briefLink, specIssue = specIssue))
+    }
+
+    @Synchronized
+    @Suppress("UNUSED_PARAMETER")
+    fun close(key: String, reason: String, note: String? = null): Request? {
+        val request = read(key) ?: return null
+        if (reason !in END_REASONS) {
+            throw RequestRefused(
+                ErrorBody(
+                    code = "bad-request",
+                    message = "The reason is not an end reason. The end reasons are ${END_REASONS.joinToString()}.",
+                    next = "Send the request again with one of ${END_REASONS.joinToString()} as the reason.",
+                ),
+            )
+        }
+        if (request.state !in CLOSE_STATES) {
+            throw stateMoveInvalid(
+                request,
+                "close",
+                "Only a request in one of the states ${CLOSE_STATES.joinToString()} can close.",
+            )
+        }
+        return append(request.copy(state = "closed", endReason = reason))
+    }
+
+    fun read(key: String): Request? = store.all().lastOrNull { it.key == key }
 
     fun list(product: String?, state: String?): List<Request> =
-        store.all().filter { (product == null || it.product == product) && (state == null || it.state == state) }
+        store.all().associateBy { it.key }.values
+            .filter { (product == null || it.product == product) && (state == null || it.state == state) }
+
+    private fun append(request: Request): Request {
+        store.append(request)
+        return request
+    }
+
+    private fun stateMoveInvalid(request: Request, move: String, rule: String): Nothing =
+        throw StateMoveInvalid(
+            ErrorBody(
+                code = "state-move-invalid",
+                message = "A request in the state `${request.state}` cannot move to `$move`. $rule",
+                next = "Send GET /requests/${request.key} to read the state of the request, then send a move that the state allows.",
+            ),
+        )
 
     private fun nextNumber(product: String): Long {
         val numbers = (store.all().map { it.key } + history.keys()).mapNotNull { numberOf(it, product) }
@@ -40,5 +119,6 @@ class RequestBook(private val store: RequestStore, private val history: DigestHi
 
     companion object {
         const val MAX_KEY_LENGTH = 32
+        val CLOSE_STATES = listOf("received", "grilling", "specced", "delivering")
     }
 }

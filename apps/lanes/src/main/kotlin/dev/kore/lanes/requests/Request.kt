@@ -2,6 +2,8 @@ package dev.kore.lanes.requests
 
 val REQUEST_STATES = listOf("received", "grilling", "specced", "delivering", "live", "closed")
 
+val END_REASONS = listOf("duplicate", "does-not-fit", "vetoed", "superseded")
+
 data class Request(
     val key: String,
     val title: String,

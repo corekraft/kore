@@ -24,6 +24,9 @@ class RequestsRouteTest {
     @Autowired
     private lateinit var authorizer: FakeAuthorizer
 
+    @Autowired
+    private lateinit var store: RequestStore
+
     private val writeToken = listOf("requests", "write").joinToString("-")
     private val readToken = listOf("requests", "read").joinToString("-")
     private val weightToken = listOf("requests", "weight").joinToString("-")
@@ -90,6 +93,118 @@ class RequestsRouteTest {
         assertThat(call("GET", "/requests/route-reads-1", null, null).statusCode()).isEqualTo(401)
         assertThat(call("GET", "/requests?product=route-reads", writeToken, null).statusCode()).isEqualTo(403)
         assertThat(call("GET", "/requests/route-reads-1", writeToken, null).statusCode()).isEqualTo(403)
+    }
+
+    @Test
+    fun `moves a received request to grilling, to specced and to closed, and keeps each earlier row`() {
+        val product = "route-moves"
+        val key = "$product-1"
+        call("POST", "/requests", writeToken, createBody(product = product, sourceLink = "https://example.test/route/moves/1"))
+
+        val grilling = call("POST", "/requests/$key/grilling", writeToken, null)
+        val specced = call(
+            "POST",
+            "/requests/$key/specced",
+            writeToken,
+            """{"briefLink":"https://example.test/brief/1","specIssue":11}""",
+        )
+        val closed = call(
+            "POST",
+            "/requests/$key/close",
+            writeToken,
+            """{"reason":"vetoed","note":"The owner vetoed it."}""",
+        )
+
+        assertThat(grilling.statusCode()).isEqualTo(200)
+        assertThat(grilling.body()).contains("\"state\":\"grilling\"")
+        assertThat(specced.statusCode()).isEqualTo(200)
+        assertThat(specced.body()).contains(
+            "\"state\":\"specced\"",
+            "\"briefLink\":\"https://example.test/brief/1\"",
+            "\"specIssue\":11",
+        )
+        assertThat(closed.statusCode()).isEqualTo(200)
+        assertThat(closed.body()).contains("\"state\":\"closed\"", "\"endReason\":\"vetoed\"")
+        assertThat(store.all().filter { it.key == key }.map { it.state })
+            .containsExactly("received", "grilling", "specced", "closed")
+    }
+
+    @Test
+    fun `answers 409 state-move-invalid to specced from received`() {
+        val product = "route-specced-early"
+        val key = "$product-1"
+        call("POST", "/requests", writeToken, createBody(product = product, sourceLink = "https://example.test/route/early/1"))
+
+        val response = call(
+            "POST",
+            "/requests/$key/specced",
+            writeToken,
+            """{"briefLink":"https://example.test/brief/1","specIssue":11}""",
+        )
+
+        assertThat(response.statusCode()).isEqualTo(409)
+        assertThat(response.body()).contains("\"code\":\"state-move-invalid\"")
+        assertThat(store.all().filter { it.key == key }.map { it.state }).containsExactly("received")
+    }
+
+    @Test
+    fun `answers 400 to close with the reason other`() {
+        val product = "route-close-other"
+        val key = "$product-1"
+        call("POST", "/requests", writeToken, createBody(product = product, sourceLink = "https://example.test/route/close/1"))
+
+        val response = call(
+            "POST",
+            "/requests/$key/close",
+            writeToken,
+            """{"reason":"other","note":"Another reason."}""",
+        )
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"")
+        assertThat(store.all().filter { it.key == key }.map { it.state }).containsExactly("received")
+    }
+
+    @Test
+    fun `answers 200 to a repeat specced call with the same values and writes no row, and 409 to other values`() {
+        val product = "route-specced-repeat"
+        val key = "$product-1"
+        call("POST", "/requests", writeToken, createBody(product = product, sourceLink = "https://example.test/route/repeat/1"))
+        call("POST", "/requests/$key/grilling", writeToken, null)
+        val spec = """{"briefLink":"https://example.test/brief/1","specIssue":11}"""
+
+        val first = call("POST", "/requests/$key/specced", writeToken, spec)
+        val repeat = call("POST", "/requests/$key/specced", writeToken, spec)
+        val other = call(
+            "POST",
+            "/requests/$key/specced",
+            writeToken,
+            """{"briefLink":"https://example.test/brief/2","specIssue":12}""",
+        )
+
+        assertThat(first.statusCode()).isEqualTo(200)
+        assertThat(repeat.statusCode()).isEqualTo(200)
+        assertThat(repeat.body()).isEqualTo(first.body())
+        assertThat(other.statusCode()).isEqualTo(409)
+        assertThat(other.body()).contains("\"code\":\"state-move-invalid\"")
+        assertThat(store.all().filter { it.key == key }.map { it.state })
+            .containsExactly("received", "grilling", "specced")
+    }
+
+    @Test
+    fun `answers 404 to a move of an unknown key and 401, 403 to each move without the write scope`() {
+        val spec = """{"briefLink":"https://example.test/brief/1","specIssue":11}"""
+        val close = """{"reason":"vetoed","note":"The owner vetoed it."}"""
+        val moves = listOf(
+            Triple("/requests/route-missing-1/grilling", writeToken, null),
+            Triple("/requests/route-missing-1/specced", writeToken, spec),
+            Triple("/requests/route-missing-1/close", writeToken, close),
+        )
+        for ((path, token, body) in moves) {
+            assertThat(call("POST", path, token, body).statusCode()).describedAs("404 for $path").isEqualTo(404)
+            assertThat(call("POST", path, null, body).statusCode()).describedAs("401 for $path").isEqualTo(401)
+            assertThat(call("POST", path, readToken, body).statusCode()).describedAs("403 for $path").isEqualTo(403)
+        }
     }
 
     private fun createBody(title: String = "An idea", product: String, sourceLink: String) =
