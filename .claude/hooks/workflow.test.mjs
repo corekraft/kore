@@ -249,6 +249,8 @@ const checkNeeds = new RegExp(
     "release-images-build",
     "secrets-api-image-build",
     "flag-service",
+    "flag-service-agent",
+    "flag-service-flagger",
     "barrel-rule",
     "validate-catalogs",
     "undercurrent",
@@ -324,14 +326,14 @@ test("check.yml and full.yml each run the Lanes tests through mise run test-lane
 });
 
 test("check.yml and full.yml each run mise run test-agent-runtime and count its Gradle results", () => {
-  for (const [name, text] of [
-    ["check.yml", check()],
-    ["full.yml", full()],
+  for (const [name, text, command] of [
+    ["check.yml", check(), "mise run test-agent-runtime"],
+    ["full.yml", full(), "mise run test-agent-runtime"],
   ]) {
     const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
     assert.ok(
-      runs.includes("mise run test-agent-runtime"),
-      `${name} runs no mise run test-agent-runtime, so the Agent runtime tests never run there. Add a step with run: mise run test-agent-runtime`,
+      runs.includes(command),
+      `${name} runs no ${command}, so the Agent runtime tests never run there. Add a step with run: ${command}`,
     );
     const count = text.match(
       /- name: Count the Agent runtime tests from the Gradle results\n {8}if: always\(\)\n {8}run: \|\n([\s\S]*?)(?=\n {6}- name:|\n\S|\n {2}\S|$)/,
@@ -341,6 +343,83 @@ test("check.yml and full.yml each run mise run test-agent-runtime and count its 
         count[1].includes("apps/agent-runtime/build/test-results/test/*.xml"),
       `${name} has no step named Count the Agent runtime tests from the Gradle results with if: always() that reads apps/agent-runtime/build/test-results/test/*.xml. Add it after the Agent runtime test step`,
     );
+  }
+});
+
+const flagServiceJobs = [
+  "flag-service",
+  "flag-service-agent",
+  "flag-service-flagger",
+];
+const flagServiceGate = () => {
+  const step =
+    checkJob("check")
+      .split(
+        "      - name: Fail unless every changed flag service job ran and passed\n",
+      )[1]
+      ?.split("\n      - name:")[0] ?? "";
+  const body = step.split("        run: |\n")[1] ?? "";
+  return body.replace(/^ {10}/gm, "");
+};
+
+const runFlagServiceGate = ({ flagService, results }) => {
+  const needs = Object.fromEntries(
+    Object.entries(results).map(([job, result]) => [job, { result }]),
+  );
+  const run = spawnSync(
+    "bash",
+    ["--noprofile", "--norc", "-eo", "pipefail", "-c", flagServiceGate()],
+    {
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH,
+        NEEDS: JSON.stringify(needs),
+        FLAG_SERVICE: flagService,
+      },
+    },
+  );
+  return { status: run.status, stdout: run.stdout };
+};
+
+const flagServiceResults = (overrides) =>
+  Object.fromEntries(
+    flagServiceJobs.map((job) => [job, overrides[job] ?? "success"]),
+  );
+
+test("the flag service gate passes when flag_service is false, whatever the flag service jobs did", () => {
+  const run = runFlagServiceGate({
+    flagService: "false",
+    results: flagServiceResults({
+      "flag-service": "skipped",
+      "flag-service-agent": "skipped",
+      "flag-service-flagger": "skipped",
+    }),
+  });
+  assert.equal(run.status, 0);
+  assert.equal(
+    run.stdout,
+    "flag_service is false, so the flag service jobs do not apply.\n",
+  );
+});
+
+test("the flag service gate passes when flag_service is true and every flag service job succeeded", () => {
+  const run = runFlagServiceGate({
+    flagService: "true",
+    results: flagServiceResults({}),
+  });
+  assert.equal(run.status, 0);
+  assert.equal(run.stdout, "Every changed flag service job ran and passed.\n");
+});
+
+test("the flag service gate fails and names the job when flag_service is true and one flag service job failed, was cancelled, was skipped or is missing", () => {
+  for (const job of flagServiceJobs) {
+    for (const result of ["failure", "cancelled", "skipped", "missing"]) {
+      const results = flagServiceResults({ [job]: result });
+      if (result === "missing") delete results[job];
+      const run = runFlagServiceGate({ flagService: "true", results });
+      assert.equal(run.status, 1, `${job} ${result} passed the gate`);
+      assert.equal(run.stdout, `${job}: ${result}\n`);
+    }
   }
 });
 
@@ -518,12 +597,12 @@ test("check.yml runs the fast set, the scans and the release image build only", 
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "npm exec -- playwright-core install chromium-headless-shell",
     "npm run test:layout",
-    "mise run test-flagger",
-    "mise run test-session-mapper",
-    "mise run test-grants",
     "mise run test-lanes",
-    "mise run test-credential-provider",
+    "mise run test-grants",
+    "mise run test-session-mapper",
     "mise run test-agent-runtime",
+    "mise run test-flagger",
+    "mise run test-credential-provider",
     "npm ci --prefix tools/kore",
     "npm ci --prefix tools/harness",
     "mise run test-barrel-rule",
@@ -1483,7 +1562,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 12],
+    [check(), 14],
     [full(), 8],
   ]) {
     const jobs = text
