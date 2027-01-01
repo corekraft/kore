@@ -30,6 +30,15 @@ class RequestMoveParserTest {
     }
 
     @Test
+    fun `refuses a spec issue that overflows the long range with the code bad-request`() {
+        val refusal = assertThrows<RequestRefused> {
+            parseSpecRequest("""{"briefLink":"https://example.test/brief/1","specIssue":18446744073709551627}""")
+        }
+
+        assertThat(refusal.error.code).isEqualTo("bad-request")
+    }
+
+    @Test
     fun `reads a close reason and an optional note of a JSON object`() {
         assertThat(parseCloseRequest("""{"reason":"vetoed","note":"The owner vetoed it."}"""))
             .isEqualTo(CloseRequestDraft("vetoed", "The owner vetoed it."))

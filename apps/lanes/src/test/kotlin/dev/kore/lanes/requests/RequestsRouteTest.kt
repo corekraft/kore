@@ -153,6 +153,25 @@ class RequestsRouteTest {
     }
 
     @Test
+    fun `answers 400 to spec issue 18446744073709551627 and writes no row`() {
+        val product = "route-specced-overflow"
+        val key = "$product-1"
+        call("POST", "/requests", writeToken, createBody(product = product, sourceLink = "https://example.test/route/overflow/1"))
+        call("POST", "/requests/$key/grilling", writeToken, null)
+
+        val response = call(
+            "POST",
+            "/requests/$key/specced",
+            writeToken,
+            """{"briefLink":"https://example.test/brief/1","specIssue":18446744073709551627}""",
+        )
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"")
+        assertThat(store.all().filter { it.key == key }.map { it.state }).containsExactly("received", "grilling")
+    }
+
+    @Test
     fun `answers 400 to close with the reason other`() {
         val product = "route-close-other"
         val key = "$product-1"

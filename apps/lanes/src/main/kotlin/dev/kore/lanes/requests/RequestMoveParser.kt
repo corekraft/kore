@@ -34,14 +34,20 @@ fun parseSpecRequest(body: String?): SpecRequestDraft {
             "Send the request again with the number of the spec issue, a whole number of 1 or more.",
         )
     }
-    val issue = issueNode.asLong()
-    if (issue < 1 || issue > Int.MAX_VALUE) {
+    if (!issueNode.canConvertToInt()) {
         badMoveRequest(
             "The spec issue is not a whole number of 1 or more.",
             "Send the request again with the number of the spec issue, a whole number of 1 or more.",
         )
     }
-    return SpecRequestDraft(briefLink, issue.toInt())
+    val issue = issueNode.intValue()
+    if (issue < 1) {
+        badMoveRequest(
+            "The spec issue is not a whole number of 1 or more.",
+            "Send the request again with the number of the spec issue, a whole number of 1 or more.",
+        )
+    }
+    return SpecRequestDraft(briefLink, issue)
 }
 
 const val MAX_NOTE_LENGTH = 500
