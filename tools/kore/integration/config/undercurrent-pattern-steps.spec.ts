@@ -1,42 +1,20 @@
 import { spawnSync } from "node:child_process";
-import {
-  chmod,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
 import { parse } from "yaml";
 
-interface WorkflowStep {
-  name?: string;
-  run?: string;
-}
+interface WorkflowStep { name?: string; run?: string; }
 
 interface Workflow {
-  jobs?: Record<
-    string,
-    { env?: Record<string, string>; steps?: WorkflowStep[] }
-  >;
+  jobs?: Record<string, { env?: Record<string, string>; steps?: WorkflowStep[] }>;
 }
 
-interface Fixture {
-  root: string;
-  repo: string;
-  base: string;
-  head: string;
-}
+interface Fixture { root: string; repo: string; base: string; head: string; }
 
-interface StepResult {
-  status: number | null;
-  stdout: string;
-  stderr: string;
-}
+interface StepResult { status: number | null; stdout: string; stderr: string; }
 
 const CHANGED_STEP =
   "Find the published app folders that the pull request changes";
@@ -192,14 +170,8 @@ test("reports no changed published app when only an unrelated folder changes", a
 });
 
 test("runs the fixture and steps when the caller environment sets GIT_ variables", async () => {
-  const names = [
-    "GIT_DIR",
-    "GIT_WORK_TREE",
-    "GIT_INDEX_FILE",
-    "GIT_OBJECT_DIRECTORY",
-    "GIT_CONFIG_GLOBAL",
-  ];
-  const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  const names = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_CONFIG_GLOBAL"];
+  const saved = names.map((name) => [name, process.env[name]] as const);
   for (const name of names) {
     process.env[name] = `/nonexistent/${name}`;
   }
@@ -209,8 +181,7 @@ test("runs the fixture and steps when the caller environment sets GIT_ variables
     expect(result.status).toBe(0);
     expectApps(result.output, "apps/lanes");
   } finally {
-    for (const name of names) {
-      const value = saved[name];
+    for (const [name, value] of saved) {
       if (value === undefined) {
         delete process.env[name];
       } else {
