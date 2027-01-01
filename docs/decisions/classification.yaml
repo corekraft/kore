@@ -1867,4 +1867,9 @@
       "home": "policy",
       "why": "Decides that a catalog component marks its namespace as an application namespace, and that one rule defines the platform namespaces for the admission gate and the Crossplane Secret binding.",
     },
+  "0514":
+    {
+      "home": "identity",
+      "why": "Decides that the platform secret writers group and client are off by default, and that the disabled switch ends the client and keeps every object, which the identity domain owns.",
+    },
 }
