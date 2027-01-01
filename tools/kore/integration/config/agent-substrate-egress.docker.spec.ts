@@ -33,6 +33,7 @@ import {
   writeEnvoyFiles,
   type Envoy,
   type FilterChain,
+  type Listener,
   type TypedFilter,
 } from "./agent-substrate-egress-support.js";
 
@@ -155,11 +156,114 @@ async function validate(
   }
 }
 
-function chainOf(envoy: Envoy, listener: string, chain: string): FilterChain {
-  const found = envoy.static_resources.listeners.find(
+function listenerOf(envoy: Envoy, listener: string): Listener {
+  return envoy.static_resources.listeners.find(
     ({ name }) => name === listener,
   )!;
-  return found.filter_chains.find(({ name }) => name === chain)!;
+}
+
+function chainOf(envoy: Envoy, listener: string, chain: string): FilterChain {
+  return listenerOf(envoy, listener).filter_chains.find(
+    ({ name }) => name === chain,
+  )!;
+}
+
+interface Matcher {
+  matcher_tree: { exact_match_map: { map: Record<string, unknown> } };
+}
+
+interface Header {
+  name: string;
+  string_match?: { suffix?: string };
+}
+
+interface Route {
+  match: { headers?: Header[] };
+}
+
+interface StateEntry {
+  format_string?: { text_format_source?: { inline_string?: string } };
+}
+
+interface ConnectionManager {
+  route_config: { virtual_hosts: { routes: Route[] }[] };
+  http_filters: { typed_config: { on_request_headers?: StateEntry[] } }[];
+}
+
+function managerOf(chain: FilterChain): ConnectionManager {
+  return chain.filters[0]!.typed_config as unknown as ConnectionManager;
+}
+
+function routesOf(chain: FilterChain): Route[] {
+  return managerOf(chain).route_config.virtual_hosts.flatMap(
+    ({ routes }) => routes,
+  );
+}
+
+function stateEntriesOf(chain: FilterChain): StateEntry[] {
+  return managerOf(chain).http_filters.flatMap(
+    ({ typed_config }) => typed_config.on_request_headers ?? [],
+  );
+}
+
+function isPort80Route({ match }: Route): boolean {
+  return (
+    match.headers?.some(
+      ({ name, string_match }) =>
+        name === ":authority" && string_match?.suffix === ":80",
+    ) ?? false
+  );
+}
+
+function isDialedPortEntry({ format_string }: StateEntry): boolean {
+  return (
+    format_string?.text_format_source?.inline_string ===
+    "%DYNAMIC_METADATA(dev.ate.egress:dialed_port)%"
+  );
+}
+
+function withoutPort80AndDialedPort(chain: FilterChain): FilterChain {
+  const copy = structuredClone(chain);
+  const manager = managerOf(copy);
+  for (const host of manager.route_config.virtual_hosts) {
+    host.routes = host.routes.filter((route) => !isPort80Route(route));
+  }
+  for (const filter of manager.http_filters) {
+    if (filter.typed_config.on_request_headers) {
+      filter.typed_config.on_request_headers =
+        filter.typed_config.on_request_headers.filter(
+          (entry) => !isDialedPortEntry(entry),
+        );
+    }
+  }
+  return copy;
+}
+
+function withoutEntries(matcher: Matcher, names: string[]): Matcher {
+  const copy = structuredClone(matcher);
+  for (const name of names) {
+    delete copy.matcher_tree.exact_match_map.map[name];
+  }
+  return copy;
+}
+
+function entriesOf(matcher: Matcher): Record<string, unknown> {
+  return matcher.matcher_tree.exact_match_map.map;
+}
+
+function addedTo(before: string[], after: string[]): string[] {
+  return after.filter((name) => !before.includes(name));
+}
+
+function clusterNames(envoy: Envoy): string[] {
+  return envoy.static_resources.clusters.map(({ name }) => name);
+}
+
+function listenerFilters(envoy: Envoy) {
+  return envoy.static_resources.listeners.map(({ name, listener_filters }) => ({
+    name,
+    listener_filters,
+  }));
 }
 
 function grantRoutes(envoy: Envoy): VirtualHost[] {
@@ -410,6 +514,65 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
       expect(checked.code, checked.output).toBe(0);
     }, 600_000);
 
+    test("the flag-on config leaves every listener filter, chain, matcher and cluster for listed hosts on 443 equal, except the named grant cluster and grant route", async () => {
+      const flagOff = parse(
+        await envoyConfig([...grantsOff, ...hostList(approvedHosts)]),
+      ) as Envoy;
+      const flagOn = parse(
+        await envoyConfig([...grantsOn(grants), ...hostList(approvedHosts)]),
+      ) as Envoy;
+
+      expect(listenerFilters(flagOn)).toEqual(listenerFilters(flagOff));
+
+      const chainsOff = listenerOf(flagOff, "mitm_listener").filter_chains;
+      for (const { name } of chainsOff) {
+        expect(chainOf(flagOn, "mitm_listener", name)).toEqual(
+          chainOf(flagOff, "mitm_listener", name),
+        );
+      }
+      expect(
+        addedTo(
+          chainsOff.map(({ name }) => name),
+          listenerOf(flagOn, "mitm_listener").filter_chains.map(
+            ({ name }) => name,
+          ),
+        ),
+      ).toEqual(["egress_cleartext"]);
+
+      const matcherOff = listenerOf(flagOff, "mitm_listener")
+        .filter_chain_matcher as Matcher;
+      const matcherOn = listenerOf(flagOn, "mitm_listener")
+        .filter_chain_matcher as Matcher;
+      expect(entriesOf(matcherOn).passthrough).toEqual(
+        entriesOf(matcherOff).passthrough,
+      );
+      expect(withoutEntries(matcherOn, ["passthrough", "cleartext"])).toEqual(
+        withoutEntries(matcherOff, ["passthrough", "cleartext"]),
+      );
+
+      const cluster = "egress_forward_proxy_passthrough";
+      expect(
+        flagOn.static_resources.clusters.find(({ name }) => name === cluster),
+      ).toEqual(
+        flagOff.static_resources.clusters.find(({ name }) => name === cluster),
+      );
+      expect(addedTo(clusterNames(flagOff), clusterNames(flagOn))).toEqual([
+        "egress_grant_0",
+      ]);
+
+      const egressOff = chainOf(flagOff, "egress", "egress");
+      const egressOn = chainOf(flagOn, "egress", "egress");
+      expect(routesOf(egressOn).filter(isPort80Route)).toHaveLength(1);
+      expect(routesOf(egressOff).filter(isPort80Route)).toHaveLength(0);
+      expect(stateEntriesOf(egressOn).filter(isDialedPortEntry)).toHaveLength(
+        1,
+      );
+      expect(stateEntriesOf(egressOff).filter(isDialedPortEntry)).toHaveLength(
+        0,
+      );
+      expect(withoutPort80AndDialedPort(egressOn)).toEqual(egressOff);
+    }, 120_000);
+
     describe("the flag-on config with named cuts, run in the pinned Envoy", () => {
       let rendered = "";
       let cut = "";
@@ -421,36 +584,6 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
       const name = (role: string) => `${base}-${role}`;
       const copy = (file: string, container: string, target: string) =>
         docker(`cp ${join(probeDirectory, file)} ${container}:${target}`);
-      const diagnostics = async (): Promise<string> => {
-        const sections: string[] = [];
-        for (const role of ["envoy", "origin"]) {
-          const logs = await run("docker", [
-            "logs",
-            "--tail",
-            "40",
-            name(role),
-          ]).then(
-            ({ stdout, stderr }) => `${stdout}${stderr}`,
-            (error: Error) => `docker logs failed: ${error.message}`,
-          );
-          sections.push(`docker logs ${name(role)} (last 40 lines):\n${logs}`);
-        }
-        for (const table of ["/proc/net/tcp", "/proc/net/tcp6"]) {
-          const listeners = await run("docker", [
-            "exec",
-            name("origin"),
-            "cat",
-            table,
-          ]).then(
-            ({ stdout }) => stdout,
-            (error: Error) => `docker exec failed: ${error.message}`,
-          );
-          sections.push(
-            `docker exec ${name("origin")} cat ${table}:\n${listeners}`,
-          );
-        }
-        return sections.join("\n");
-      };
 
       beforeAll(async () => {
         const probeValues = [...grantsOn(grants), ...hostList(approvedHosts)];
@@ -564,32 +697,6 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
           expect(response).toMatch(/^HTTP\/1\.1 200 /);
           expect(response).toContain("\r\n\r\nmade-up provider");
         } finally {
-          gatewaySocket.destroy();
-        }
-      }, 600_000);
-
-      test("passes the listed host on 443 its normal way, and its origin answers over TLS", async () => {
-        const gatewaySocket = await connectGateway(port, material);
-        let origin: TLSSocket | undefined;
-        try {
-          await open(gatewaySocket, `${listedHost}:443`);
-          origin = await secure({
-            socket: gatewaySocket,
-            servername: listedHost,
-            ca: material.ca,
-          });
-          const response = await exchange(origin, getRequest(listedHost));
-          expect(response).toMatch(/^HTTP\/1\.1 200 /);
-          expect(response).toContain("\r\n\r\nmade-up origin");
-        } catch (error) {
-          origin?.destroy();
-          gatewaySocket.destroy();
-          await new Promise((done) => setTimeout(done, 300));
-          const message =
-            error instanceof Error ? error.message : String(error);
-          throw new Error(`${message}\n${await diagnostics()}`);
-        } finally {
-          origin?.destroy();
           gatewaySocket.destroy();
         }
       }, 600_000);

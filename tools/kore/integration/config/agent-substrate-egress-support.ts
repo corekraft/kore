@@ -74,6 +74,7 @@ export interface Listener {
   filter_chains: FilterChain[];
   filter_chain_matcher?: unknown;
   access_log?: unknown;
+  listener_filters?: TypedFilter[];
 }
 
 export interface Cluster {
