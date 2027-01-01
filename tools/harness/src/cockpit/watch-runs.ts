@@ -19,6 +19,7 @@ export interface Run {
   conclusion: string;
   url: string;
   displayTitle: string;
+  createdAt?: string;
 }
 
 export interface Unread {
@@ -33,6 +34,7 @@ export interface RunsInput {
   runner: Runner;
   clock: Pick<Clock, "now" | "sleep">;
   stderr(text: string): void;
+  mode?: "watch" | "post";
 }
 
 const finished = (run: Run) => run.status === "completed";
@@ -45,25 +47,33 @@ function otherLaneOf(workflow: string, title = ""): string | undefined {
     : undefined;
 }
 
-export function handPostOf(workflow: string, title?: string): string {
+export function handPostOf(
+  workflow: string,
+  title?: string,
+  runId?: number,
+): string {
   const lane = otherLaneOf(workflow, title);
-  return lane === undefined
-    ? `post once by hand with \`harness cockpit ${COMMANDS[workflow]}\``
-    : `have the lane \`${lane}\` post again`;
+  if (lane !== undefined) {
+    return `have the lane \`${lane}\` post again`;
+  }
+  const accept = runId === undefined ? "" : ` --accept-run ${runId}`;
+  return `post once by hand with \`harness cockpit ${COMMANDS[workflow]}${accept}\``;
 }
 
 export function unreadRunsOf(runs: Run[], after: number | undefined): Run[] {
   if (after !== undefined) {
     return runs.filter((run) => run.databaseId > after);
   }
-  return runs.filter(
-    ({ displayTitle }, at) =>
-      runs.findIndex((each) => each.displayTitle === displayTitle) === at &&
-      (at === 0 || displayTitle.includes(" ")),
-  );
+  return runs.filter(({ displayTitle }, at) => {
+    const title = displayTitle ?? "";
+    return (
+      runs.findIndex((each) => (each.displayTitle ?? "") === title) === at &&
+      (at === 0 || title.includes(" "))
+    );
+  });
 }
 
-async function runsOf(
+export async function runsOf(
   runner: Runner,
   workflow: string,
 ): Promise<Run[] | string> {
@@ -79,7 +89,7 @@ async function runsOf(
       "--limit",
       "50",
       "--json",
-      "databaseId,status,conclusion,url,displayTitle",
+      "databaseId,status,conclusion,url,displayTitle,createdAt",
     ],
     { timeoutMs: CALL_LIMIT_MS },
   );
@@ -90,7 +100,10 @@ async function runsOf(
     return `gh could not list the runs of ${workflow}: ${run.stderr.trim()}. Run \`gh auth status\`.`;
   }
   try {
-    return JSON.parse(run.stdout) as Run[];
+    const parsed = JSON.parse(run.stdout) as unknown;
+    return Array.isArray(parsed)
+      ? (parsed as Run[])
+      : `gh printed no list of runs for ${workflow}. Run \`gh run list --workflow ${workflow} --json status\` to see what it prints.`;
   } catch {
     return `gh printed no JSON for the runs of ${workflow}. Run \`gh run list --workflow ${workflow} --json status\` to see what it prints.`;
   }
@@ -128,7 +141,9 @@ function ownRunsOf(
   return runs.filter(
     (run) =>
       run.databaseId > (before ?? 0) &&
-      (name === undefined || run.displayTitle === name),
+      (name === undefined ||
+        run.displayTitle === undefined ||
+        run.displayTitle === name),
   );
 }
 
@@ -177,6 +192,21 @@ async function finishedRunsOf(
       };
 }
 
+function stoppedLine(input: RunsInput): string {
+  return input.mode === "post" ? "The post stops." : "The watch stops.";
+}
+
+function afterStop(
+  input: RunsInput,
+  workflow: string,
+  title: string | undefined,
+  runId: number,
+): string {
+  return input.mode === "post"
+    ? `Fix the cause, then run the command again with \`--accept-run ${runId}\` to dispatch once. A start reads the newest run of each lane and of the factory, and stops while that run did not answer 202.`
+    : `Then ${handPostOf(workflow, title, runId)} and start the watch again: a start reads the newest run of each lane and of the factory, and stops while that run did not answer 202.`;
+}
+
 async function verdictOf(
   input: RunsInput,
   workflow: string,
@@ -184,7 +214,9 @@ async function verdictOf(
 ): Promise<Answer> {
   if (run.conclusion === "skipped") {
     input.stderr(
-      `The run ${run.url} was skipped, so nothing was posted. The post job of ${workflow} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo ${REPO}\`. Ask owner-main; do not set it yourself. When the variable is 'true' again, ${handPostOf(workflow, run.displayTitle)}, then start the watch again. The watch stops.\n`,
+      input.mode === "post"
+        ? `The run ${run.url} was skipped, so nothing was posted. The post job of ${workflow} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Ask owner-main; do not set it yourself. When the variable is 'true' again, run the command again with \`--accept-run ${run.databaseId}\` to dispatch once. The post stops.\n`
+        : `The run ${run.url} was skipped, so nothing was posted. The post job of ${workflow} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo ${REPO}\`. Ask owner-main; do not set it yourself. When the variable is 'true' again, ${handPostOf(workflow, run.displayTitle, run.databaseId)}, then start the watch again. The watch stops.\n`,
     );
     return 1;
   }
@@ -244,10 +276,7 @@ async function ingestAnswerOf(
   run: Run,
 ): Promise<Answer> {
   const view = `gh run view ${run.databaseId}`;
-  const retry =
-    otherLaneOf(workflow, run.displayTitle) === undefined
-      ? undefined
-      : handPostOf(workflow, run.displayTitle);
+  const retry = handPostOf(workflow, run.displayTitle, run.databaseId);
   const unread = (cause: string, flag: string): Unread => ({
     unread: cause,
     command: `${view} ${flag}`,
@@ -282,14 +311,14 @@ async function ingestAnswerOf(
   if (answer === "202") {
     if (run.conclusion !== "success") {
       input.stderr(
-        `The ingest API answered 202 in ${run.url}, but the run ended with conclusion ${run.conclusion}. Read the failed steps with ${view} --log-failed. After the fix, ${handPostOf(workflow, run.displayTitle)}, then start the watch again. The watch stops.\n`,
+        `The ingest API answered 202 in ${run.url}, but the run ended with conclusion ${run.conclusion}. Read the failed steps with ${view} --log-failed. ${input.mode === "post" ? `After the fix, run the command again with \`--accept-run ${run.databaseId}\` to dispatch once. The post stops.` : `After the fix, ${handPostOf(workflow, run.displayTitle, run.databaseId)}, then start the watch again. The watch stops.`}\n`,
       );
       return 1;
     }
     return undefined;
   }
   input.stderr(
-    `The ingest API answered with status ${answer} in ${run.url}. The watch stops. Read the run log with ${view} --log and fix the cause. Then ${handPostOf(workflow, run.displayTitle)} and start the watch again: a start reads the newest run of each lane and of the factory, and stops while that run did not answer 202.\n`,
+    `The ingest API answered with status ${answer} in ${run.url}. ${stoppedLine(input)} Read the run log with ${view} --log and fix the cause. ${afterStop(input, workflow, run.displayTitle, run.databaseId)}\n`,
   );
   return 1;
 }
