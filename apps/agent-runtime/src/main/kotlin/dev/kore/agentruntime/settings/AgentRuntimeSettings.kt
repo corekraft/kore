@@ -25,6 +25,7 @@ class AgentRuntimeSettings(
     val substrate: Substrate = Substrate(),
     val suspendEnabled: Boolean = false,
     val undercurrent: Undercurrent = Undercurrent(),
+    val grants: Grants = Grants(),
 ) {
     init {
         require(guestExecStdinChunkBytes in 1..65535) {
@@ -63,6 +64,14 @@ class AgentRuntimeSettings(
     class Flagger(val baseUrl: String = "", val keyFile: String = "")
 
     class Undercurrent(val base: String = "", val tokenFile: String = "")
+
+    class Grants(
+        val clientId: String = "",
+        val realmTokenUrl: String = "",
+        val realmCaFile: String = "",
+        val tokenFile: String = "/var/run/secrets/grants/token",
+        val scope: String = "",
+    )
 
     data class Substrate(
         val command: String = "kubectl-ate",
