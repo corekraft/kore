@@ -117,7 +117,7 @@ test.each([
   );
 });
 
-test("refuses to load agent-runtime-grants on in prod, because prod gives the grant no address", async () => {
+test("refuses to load agent-runtime-grants on in prod, because the flag manifest marks it not applicable there", async () => {
   await expect(
     loadRepository("prod", root, {
       features: {
@@ -125,5 +125,7 @@ test("refuses to load agent-runtime-grants on in prod, because prod gives the gr
         "agent-runtime-service": false,
       },
     }),
-  ).rejects.toThrow("environment prod gives grant made-up-payments no address");
+  ).rejects.toThrow(
+    "flag agent-runtime-grants is on in the prod overlay but infra/catalog/flags.yaml marks it not applicable to prod (the egress gateway is part of Agent Substrate, which those environments do not run.); keep it off there (ADR 0148)",
+  );
 });

@@ -25,12 +25,21 @@ const listHolds = (content: string | Error) => {
 };
 
 const load = (on: boolean) =>
-  loadSandboxGrants("/repo", {
-    name: "local",
-    features: { "agent-runtime-grants": on },
-    k3d: { clusterName: "kore-local", serviceCidr: "10.96.0.0/12", ports: [] },
-    sandboxGrantAddresses: { "made-up-payments": "10.96.0.60" },
-  });
+  loadSandboxGrants(
+    "/repo",
+    {
+      name: "local",
+      provider: "k3d",
+      features: { "agent-runtime-grants": on },
+      k3d: {
+        clusterName: "kore-local",
+        serviceCidr: "10.96.0.0/12",
+        ports: [],
+      },
+      sandboxGrantAddresses: { "made-up-payments": "10.96.0.60" },
+    },
+    { flags: [] },
+  );
 
 const refusal = async (content: string) => {
   listHolds(content);

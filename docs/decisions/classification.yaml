@@ -1857,4 +1857,9 @@
       "home": "lanes",
       "why": "A send runs on the lane of its own caller, one ended caller does not stop the others, a lane full of unread events ends only its stream, and the stream route refuses a caller over 64 open streams with 503.",
     },
+  "0509":
+    {
+      "home": "agent-runtime",
+      "why": "Moves the fixed grant address from the grant list into each environment file, inside its service CIDR.",
+    },
 }

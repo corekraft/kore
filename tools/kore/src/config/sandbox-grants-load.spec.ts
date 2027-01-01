@@ -6,6 +6,9 @@ const path = vi.hoisted(() => ({ join: vi.fn() }));
 vi.mock("node:path", () => path);
 
 import { loadSandboxGrants } from "./sandbox-grants-load.js";
+import type { FlagManifest } from "./types.js";
+
+const noFlags: FlagManifest = { flags: [] };
 
 const list = "/repo/apps/agent-runtime/src/main/resources/sandbox-grants.yaml";
 const valid = `grants:
@@ -57,7 +60,7 @@ const managedWith = (addresses: Record<string, string>) => ({
 });
 
 const load = (environment: ReturnType<typeof localWith>) =>
-  loadSandboxGrants("/repo", environment as never);
+  loadSandboxGrants("/repo", environment as never, noFlags);
 
 beforeEach(() => {
   path.join.mockReset();
@@ -240,6 +243,7 @@ test.each([
   const [grant] = (await loadSandboxGrants(
     "/repo",
     managedWith({ "made-up-payments": address }) as never,
+    noFlags,
   ))!;
 
   expect(grant!.address).toBe(address);
@@ -255,6 +259,7 @@ test.each([
       loadSandboxGrants(
         "/repo",
         managedWith({ "made-up-payments": address }) as never,
+        noFlags,
       ),
     ).rejects.toThrow("outside the service CIDR 10.43.0.0/16");
   },
@@ -268,11 +273,15 @@ test("refuses a grant with no address in its environment, and names the grant an
 
 test("refuses an environment that records no service CIDR, and names the environment", async () => {
   await expect(
-    loadSandboxGrants("/repo", {
-      name: "nonprod",
-      features: { "agent-runtime-grants": true },
-      sandboxGrantAddresses: { "made-up-payments": "10.96.0.60" },
-    } as never),
+    loadSandboxGrants(
+      "/repo",
+      {
+        name: "nonprod",
+        features: { "agent-runtime-grants": true },
+        sandboxGrantAddresses: { "made-up-payments": "10.96.0.60" },
+      } as never,
+      noFlags,
+    ),
   ).rejects.toThrow(
     "environment nonprod records no valid service CIDR, so kore cannot check the address of grant made-up-payments",
   );

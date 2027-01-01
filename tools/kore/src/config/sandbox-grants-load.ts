@@ -1,8 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { featureEnabled } from "./features.js";
+import { flagManifestPath, notApplicableReason } from "./flag-manifest.js";
+import { committedEnvironment } from "./provider.js";
 import type { SandboxGrant } from "./sandbox-grant.js";
-import type { Environment } from "./types.js";
+import type { Environment, FlagManifest } from "./types.js";
 import { loadYaml } from "./yaml-package.js";
 
 const grantsFeature = "agent-runtime-grants";
@@ -20,7 +22,7 @@ const plainRoutePort = 443;
 type Unusable = (problem: string, cause?: unknown) => Error;
 type GrantEnvironment = Pick<
   Environment,
-  "name" | "features" | "k3d" | "cluster" | "sandboxGrantAddresses"
+  "name" | "provider" | "features" | "k3d" | "cluster" | "sandboxGrantAddresses"
 >;
 
 function serviceCidrOf(environment: GrantEnvironment): string | undefined {
@@ -150,13 +152,28 @@ function refuseSharedHosts(file: string, grants: SandboxGrant[]): void {
   }
 }
 
+function refuseNotApplicable(
+  environment: GrantEnvironment,
+  flags: FlagManifest,
+): void {
+  const applied = committedEnvironment(environment);
+  const reason = notApplicableReason(flags, grantsFeature, applied);
+  if (reason !== undefined) {
+    throw new Error(
+      `flag ${grantsFeature} is on in the ${environment.name} overlay but ${flagManifestPath} marks it not applicable to ${applied} (${reason}); keep it off there (ADR 0148)`,
+    );
+  }
+}
+
 export async function loadSandboxGrants(
   root: string,
   environment: GrantEnvironment,
+  flags: FlagManifest,
 ): Promise<SandboxGrant[] | undefined> {
   if (!featureEnabled(environment, grantsFeature)) {
     return undefined;
   }
+  refuseNotApplicable(environment, flags);
   const file = join(root, grantList);
   const unusable: Unusable = (problem, cause) =>
     new Error(
