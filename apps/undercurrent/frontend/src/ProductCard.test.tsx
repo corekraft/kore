@@ -2,7 +2,8 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 import productsFixture from './fixtures/products.json';
 import { ProductCard } from './ProductCard';
-import type { Product, Snapshot } from './verdict';
+import { servicesOf } from './ProductServices';
+import type { Product, Service, Snapshot } from './verdict';
 
 const NOW = new Date('2026-12-16T09:00:00Z');
 
@@ -18,6 +19,10 @@ function productAt(index: number): Product {
 
 function chipTexts(container: HTMLElement): string[] {
   return [...container.querySelectorAll('[data-domain]')].map((chip) => chip.textContent);
+}
+
+function fixtureServices(): Service[] {
+  return (productsFixture as Snapshot).services;
 }
 
 test('the card of the first product shows its name and one chip for each domain, in order', () => {
@@ -51,4 +56,23 @@ test('the card of the first product shows no lane data as one grey part', () => 
   const line = container.querySelector('p.lane-line');
   expect(line?.textContent).toBe('no lane data');
   expect(line?.querySelectorAll('span[data-grey="true"]')).toHaveLength(1);
+});
+
+test('the card of the second product shows one service of its domain with its prod state', () => {
+  const product = productAt(1);
+  const { container } = render(
+    <ProductCard product={product} services={servicesOf(product, fixtureServices())} now={NOW} />,
+  );
+  const items = [...container.querySelectorAll('ul.product-services > li')];
+  expect(items.map((item) => item.textContent)).toStrictEqual(['flag-service down']);
+});
+
+test('the card of the first product shows its two services and greys the one with no prod reading', () => {
+  const product = productAt(0);
+  const { container } = render(
+    <ProductCard product={product} services={servicesOf(product, fixtureServices())} now={NOW} />,
+  );
+  const items = [...container.querySelectorAll('ul.product-services > li')];
+  expect(items.map((item) => item.textContent)).toStrictEqual(['undercurrent up', 'kore-api not-measured']);
+  expect(items.map((item) => item.getAttribute('data-grey'))).toStrictEqual(['false', 'true']);
 });
