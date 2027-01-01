@@ -210,56 +210,78 @@ function releaseTriggerProblems(file: string, on: string[] | null): string[] {
     );
 }
 
-function fileProblems(
-  file: string,
-  text: string,
-  readableOn: boolean,
-): string[] {
+type ParsedFileWorkflow = { refusal: string[] } | { workflow: Node };
+
+function parseFileWorkflow(file: string, text: string): ParsedFileWorkflow {
   const parsed = parseWorkflow(text);
   const faults = parseFaultProblems(file, parsed);
   if (faults.length > 0) {
-    return faults;
+    return { refusal: faults };
   }
   const workflow = parsed.workflow;
-  const problems: string[] = [];
+  const duplicateOn = `${file}: on: appears more than once; keep one on: key`;
   if (Object.hasOwn(workflow, "on") && Object.hasOwn(workflow, "true")) {
-    return [`${file}: on: appears more than once; keep one on: key`];
+    return { refusal: [duplicateOn] };
   }
   const mergeProblems = mergeKeyProblems(file, workflow);
-  if (mergeProblems.length > 0) {
-    return mergeProblems;
-  }
+  return mergeProblems.length > 0 ? { refusal: mergeProblems } : { workflow };
+}
+
+function topPermissionProblems(file: string, workflow: Node): string[] {
   const top = writeScopes(workflow["permissions"]);
-  if (top === null || top.length > 0) {
-    problems.push(
-      `${file}: top-level permissions must be present and read-only; add \`permissions: {}\` or \`contents: read\``,
-    );
-  }
-  if (file === "evidence.yml") {
-    problems.push(...evidenceWorkflowProblems(text));
-  }
-  const raw = workflow["on"] ?? workflow["true"];
+  return top === null || top.length > 0
+    ? [
+        `${file}: top-level permissions must be present and read-only; add \`permissions: {}\` or \`contents: read\``,
+      ]
+    : [];
+}
+
+function onCheck(
+  file: string,
+  text: string,
+  raw: unknown,
+  readableOn: boolean,
+): { on: string[] | null; problems: string[] } {
   const sourceLine = onSourceLine(text);
   const names = triggers(raw);
   const cockpitProblems = cockpit.cockpitTriggerProblems(file, raw, sourceLine);
   const onProblems = readableOn ? onValueProblems(file, text) : [];
   const unreadable = names === null ? [unreadableOn(file, sourceLine)] : [];
   const primaryOnProblems = onProblems.length > 0 ? onProblems : unreadable;
-  problems.push(...primaryOnProblems);
-  const on = primaryOnProblems.length === 0 ? names : null;
-  problems.push(
+  const problems = [
+    ...primaryOnProblems,
     ...cockpitProblems.filter(
       (problem) => !primaryOnProblems.includes(problem),
     ),
-  );
-  problems.push(...jobListProblems(file, workflow["jobs"], on));
+  ];
+  return { on: primaryOnProblems.length === 0 ? names : null, problems };
+}
+
+function fileProblems(
+  file: string,
+  text: string,
+  readableOn: boolean,
+): string[] {
+  const parsed = parseFileWorkflow(file, text);
+  if ("refusal" in parsed) {
+    return parsed.refusal;
+  }
+  const workflow = parsed.workflow;
+  const raw = workflow["on"] ?? workflow["true"];
+  const checked = onCheck(file, text, raw, readableOn);
+  const problems = [
+    ...topPermissionProblems(file, workflow),
+    ...(file === "evidence.yml" ? evidenceWorkflowProblems(text) : []),
+    ...checked.problems,
+    ...jobListProblems(file, workflow["jobs"], checked.on),
+  ];
   if (IMAGES_CALLERS.includes(file)) {
     problems.push(
-      ...imagesTriggerProblems(file, on, raw),
+      ...imagesTriggerProblems(file, checked.on, raw),
       ...pushKeyProblems(file, raw),
     );
   }
-  problems.push(...releaseTriggerProblems(file, on));
+  problems.push(...releaseTriggerProblems(file, checked.on));
   return problems;
 }
 
