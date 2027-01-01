@@ -1,6 +1,7 @@
 package dev.kore.lanes.view
 
 import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.missingLeafNextStep
 import dev.kore.lanes.weights.ListWeightsOutcome
 import dev.kore.lanes.weights.ProductWeight
 import dev.kore.lanes.weights.WeightBoard
@@ -31,13 +32,29 @@ class WeightBoardProductWeightsTest {
     }
 
     @Test
-    fun `reads the code and the message when the weights call refuses`() {
+    fun `reads the code, the message and the next step when the weights call refuses`() {
         given(board.listWeights()).willReturn(
             ListWeightsOutcome.Refused(GitHubResult.Refused("github-unavailable", "GitHub did not answer.")),
         )
 
         assertThat(weights.read()).isEqualTo(
-            WeightsRead.Refused("github-unavailable", "GitHub did not answer."),
+            WeightsRead.Refused(
+                "github-unavailable",
+                "GitHub did not answer.",
+                "Read the message. Do the fix that it names, then call this route again. " +
+                    "If GitHub did not answer, retry later.",
+            ),
+        )
+    }
+
+    @Test
+    fun `reads the next step that names the leaf with no issue when the weights call refuses on that leaf`() {
+        given(board.listWeights()).willReturn(
+            ListWeightsOutcome.Refused(GitHubResult.Refused("issue-not-found", "m", leaf = 7)),
+        )
+
+        assertThat(weights.read()).isEqualTo(
+            WeightsRead.Refused("issue-not-found", "m", missingLeafNextStep(7)),
         )
     }
 }

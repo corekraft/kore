@@ -10,7 +10,7 @@ class WeightDrawing(
             is WeightsRead.Refused -> {
                 "<section class=\"weight\"><p class=\"refused\">" +
                     "<code>${HtmlUtils.htmlEscape(read.code)}</code> " +
-                    "${HtmlUtils.htmlEscape(read.message)}</p></section>"
+                    "${HtmlUtils.htmlEscape(read.message)} ${HtmlUtils.htmlEscape(read.next)}</p></section>"
             }
 
             is WeightsRead.Done -> {

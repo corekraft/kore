@@ -1,5 +1,6 @@
 package dev.kore.lanes.view
 
+import dev.kore.lanes.github.missingLeafNextStep
 import dev.kore.lanes.weights.ProductWeight
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -48,14 +49,53 @@ class WeightDrawingTest {
     }
 
     @Test
-    fun `escapes the code and the message of a refused weights call and shows them`() {
+    fun `escapes the code, the message and the next step of a refused weights call and shows them`() {
         given(weights.read()).willReturn(
-            WeightsRead.Refused(code = "github-<down>", message = "GitHub is <b>down</b>."),
+            WeightsRead.Refused(
+                code = "github-<down>",
+                message = "GitHub is <b>down</b>.",
+                next = "Run <fix> & retry.",
+            ),
         )
 
         assertThat(drawing.render("alpha")).isEqualTo(
             "<section class=\"weight\"><p class=\"refused\"><code>github-&lt;down&gt;</code> " +
-                "GitHub is &lt;b&gt;down&lt;/b&gt;.</p></section>",
+                "GitHub is &lt;b&gt;down&lt;/b&gt;. Run &lt;fix&gt; &amp; retry.</p></section>",
+        )
+    }
+
+    @Test
+    fun `shows the next step of a refused weights call whose next step names the leaf with no issue`() {
+        given(weights.read()).willReturn(
+            WeightsRead.Refused(
+                code = "issue-not-found",
+                message = "Lanes could not read the leaf.",
+                next = missingLeafNextStep(7),
+            ),
+        )
+
+        assertThat(drawing.render("alpha")).isEqualTo(
+            "<section class=\"weight\"><p class=\"refused\"><code>issue-not-found</code> " +
+                "Lanes could not read the leaf. Leaf 7 has no issue on GitHub. " +
+                "End its claim, or have the envoy remove it from the queue, then call this route again.</p></section>",
+        )
+    }
+
+    @Test
+    fun `shows the next step of a refused weights call whose next step names another fix`() {
+        given(weights.read()).willReturn(
+            WeightsRead.Refused(
+                code = "no-durable-store",
+                message = "This Lanes install has no claim database.",
+                next = "Set the setting spring.datasource.url to the claim database, restart the service, " +
+                    "then call this route again.",
+            ),
+        )
+
+        assertThat(drawing.render("alpha")).isEqualTo(
+            "<section class=\"weight\"><p class=\"refused\"><code>no-durable-store</code> " +
+                "This Lanes install has no claim database. Set the setting spring.datasource.url to the claim " +
+                "database, restart the service, then call this route again.</p></section>",
         )
     }
 }
