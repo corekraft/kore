@@ -34,3 +34,4 @@ class HealthTest {
         assertThat(response.statusCode()).isIn(401, 403)
     }
 }
+
