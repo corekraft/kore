@@ -43,18 +43,17 @@ function git(repo: string, args: string[]): string {
       "-C", repo, "-c", "user.name=kore-test", "-c", "user.email=test@example.com",
       "-c", "commit.gpgsign=false", ...args,
     ],
-    { encoding: "utf8", env: cleanEnv() },
+    {
+      encoding: "utf8",
+      env: Object.fromEntries(
+        Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+      ),
+    },
   );
   if (result.status !== 0) {
     throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
   }
   return result.stdout;
-}
-
-function cleanEnv(): NodeJS.ProcessEnv {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
-  );
 }
 
 async function writeFiles(repo: string, files: Record<string, string | null>): Promise<void> {
@@ -103,7 +102,9 @@ function runStep(script: string, cwd: string, extra: Record<string, string>): St
   const result = spawnSync("bash", ["-c", script], {
     cwd,
     encoding: "utf8",
-    env: { ...cleanEnv(), ...extra },
+    env: Object.fromEntries(
+      Object.entries({ ...process.env, ...extra }).filter(([name]) => !name.startsWith("GIT_")),
+    ),
   });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
