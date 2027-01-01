@@ -1719,7 +1719,7 @@ test("the release workflow names the registry once and emits an image lock", () 
 });
 
 test("the release workflow checks out without credentials and installs only the signing tools", () => {
-  for (const name of ["release", "mirror", "integration"]) {
+  for (const name of ["release", "mirror"]) {
     const job = jobText(name);
     assert.match(
       job,
@@ -1735,8 +1735,8 @@ test("the release workflow checks out without credentials and installs only the 
   assert.match(jobText("release"), /install_args: cosign$/m);
   assert.match(jobText("mirror"), /install_args: cosign crane$/m);
   assert.match(
-    jobText("integration"),
-    /install_args: node npm opa gator helm promtool opentofu$/m,
+    jobText("release-gate"),
+    /^ {10}persist-credentials: false$/m,
   );
 });
 
