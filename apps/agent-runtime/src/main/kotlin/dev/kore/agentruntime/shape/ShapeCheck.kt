@@ -9,6 +9,9 @@ data class ShapeRefusal(val code: String, val message: String) {
         const val UNKNOWN_PRESET = "UNKNOWN_PRESET"
         const val PRESET_AND_SHAPE = "PRESET_AND_SHAPE"
         const val SHAPE_FIELD_NOT_APPLIED = "SHAPE_FIELD_NOT_APPLIED"
+        const val TOO_MANY_GRANTS = "TOO_MANY_GRANTS"
+        const val UNKNOWN_GRANT = "UNKNOWN_GRANT"
+        const val NO_IDENTITY_PORT = "NO_IDENTITY_PORT"
     }
 }
 
@@ -36,10 +39,10 @@ class ShapeCheck(private val limits: AgentRuntimeSettings.ShapeLimits) {
             ?: badList("egress", shape.egress)
             ?: badList("secrets", shape.secrets)
 
-    fun unapplied(shape: WorkloadShape, defaultTimeLimitHours: Int): ShapeRefusal? =
+    fun unapplied(shape: WorkloadShape, defaultTimeLimitHours: Int, grantsOn: Boolean = false): ShapeRefusal? =
         when {
             shape.egress.isNotEmpty() -> notApplied("egress", "an empty list")
-            shape.secrets.isNotEmpty() -> notApplied("secrets", "an empty list")
+            shape.secrets.isNotEmpty() && !grantsOn -> notApplied("secrets", "an empty list")
             shape.timeLimitHours != defaultTimeLimitHours ->
                 notApplied("timeLimitHours", defaultTimeLimitHours.toString())
             else -> null
