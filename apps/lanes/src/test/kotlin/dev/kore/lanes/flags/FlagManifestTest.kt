@@ -23,6 +23,7 @@ class FlagManifestTest {
             "lanes-mcp",
             "lanes-view",
             "lanes-lane-records",
+            "lanes-work",
         )
 
     @Test
