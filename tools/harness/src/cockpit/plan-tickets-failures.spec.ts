@@ -146,7 +146,7 @@ describe("ticketFactsOf falls back to the tick box for every ticket on one refus
 
           "status 403",
 
-          "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.",
+          "Read the answer of GitHub: the token is missing, has expired or has no right to read issues, or a rate limit holds it. Check GITHUB_TOKEN, or wait at most one hour, then run the command again.",
         ),
       ],
       calls: [GRAPHQL_URL],
@@ -229,7 +229,7 @@ describe("ticketFactsOf retries nothing and caches nothing", () => {
         issueFailure(
           9201,
           "status 500",
-          "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.",
+          "GitHub failed. Nothing is wrong here. Run the command again in some minutes.",
         ),
       ],
     });
@@ -268,14 +268,14 @@ describe("ticketFactsOf retries nothing and caches nothing", () => {
 
 describe("ticketFactsOf advises the network and missing issue fixes", () => {
 
-  it("advises the token and network fix when GitHub returns status 500", async () => {
+  it("advises the GitHub failed fix when GitHub returns status 500", async () => {
 
     const { fetch } = fixture(() => ({ status: 500 }));
 
     expect(await readOf(fetch, planOfOne(9301))).toEqual({
       facts: [],
       warnings: [
-        `Could not read the ticket ${link(9301)} from GitHub (status 500). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\n`,
+        `Could not read the ticket ${link(9301)} from GitHub (status 500). The plan uses the tick box of that ticket instead. GitHub failed. Nothing is wrong here. Run the command again in some minutes.\n`,
       ],
     });
   });

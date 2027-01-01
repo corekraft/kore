@@ -182,7 +182,7 @@ describe("requestBatch reads a batch of issues from GitHub", () => {
       reason: "status 403",
       timedOut: false,
 
-      fix: "Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.",
+      fix: "Read the answer of GitHub: the token is missing, has expired or has no right to read issues, or a rate limit holds it. Check GITHUB_TOKEN, or wait at most one hour, then run the command again.",
     });
   });
 

@@ -212,7 +212,7 @@ describe("harness cockpit publish falls back to the box when a GitHub read fails
     }).toEqual({
       code: 0,
       state: "later",
-      err: `Could not read the ticket https://github.com/corekraft/kore/issues/5002 from GitHub (status 500). The plan uses the tick box of that ticket instead. Check that GITHUB_TOKEN can read issues, and that the network is up, then run the command again.\nThe post body is ${bytes} bytes.\n`,
+      err: `Could not read the ticket https://github.com/corekraft/kore/issues/5002 from GitHub (status 500). The plan uses the tick box of that ticket instead. GitHub failed. Nothing is wrong here. Run the command again in some minutes.\nThe post body is ${bytes} bytes.\n`,
     });
   });
 });

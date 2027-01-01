@@ -30,6 +30,25 @@ export const MISSING_ISSUE_FIX =
 export const BLOCKED_BY_LIMIT_FIX = `Remove blocked-by links that are not needed, or raise BLOCKED_BY_LIMIT in tools/harness/src/cockpit/plan-tickets-graphql.ts, then run the command again.`;
 export const UNKNOWN_ANSWER_FIX =
   "GitHub answered in a form that this tool does not know. Report it to the harness owner with this notice. A new run does not help.";
+export const TOKEN_FIX =
+  "Read the answer of GitHub: the token is missing, has expired or has no right to read issues, or a rate limit holds it. Check GITHUB_TOKEN, or wait at most one hour, then run the command again.";
+export const RATE_LIMIT_FIX =
+  "A rate limit of GitHub holds the token. Wait at most one hour, then run the command again.";
+export const GITHUB_FAILED_FIX =
+  "GitHub failed. Nothing is wrong here. Run the command again in some minutes.";
+
+export function statusFix(status: number): string {
+  if (status === 401 || status === 403) {
+    return TOKEN_FIX;
+  }
+  if (status === 429) {
+    return RATE_LIMIT_FIX;
+  }
+  if (status >= 500 && status <= 599) {
+    return GITHUB_FAILED_FIX;
+  }
+  return UNKNOWN_ANSWER_FIX;
+}
 
 export async function requestBatch(
   numbers: readonly number[],
@@ -98,7 +117,7 @@ async function rawRequest(
     throw error;
   }
   if (response.status !== 200) {
-    return failed(`status ${response.status}`, NETWORK_FIX);
+    return failed(`status ${response.status}`, statusFix(response.status));
   }
   let body: unknown;
   try {

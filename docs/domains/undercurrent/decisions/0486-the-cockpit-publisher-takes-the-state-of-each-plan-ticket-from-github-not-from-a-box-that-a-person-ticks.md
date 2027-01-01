@@ -42,7 +42,7 @@ This record uses [The harness cockpit check is stricter than the ingest check, a
 - A failed read warns on stderr and keeps the tick box, so a network failure does not stop the post or hide the old state.
 - The rate limit for `GITHUB_TOKEN` is 1,000 requests per hour per repository ([Rate limits for the REST API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#primary-rate-limit-for-github_token-in-github-actions)). The old REST read made 195 requests for one post. The batched GraphQL read makes 2 requests for one post, so the read stays within the limit.
 - The read limits bound the time and load of one post, so a slow GitHub cannot hold the publisher open.
-- The change adds no flag. The [feat(cockpit): the publisher takes the state of each plan ticket from GitHub, not from a box that a person ticks][issue-6086] asks for no flag.
+- The change adds no flag. This is an exception to [A change activates in stages, each on proof](../../../principles/platform/change-activates-in-stages.md). The change corrects what the page shows. It starts nothing and stores nothing that the next post does not replace. A flag would keep the wrong state on the page and add a second path to remove. The proof before the merge and the read of the first post after the merge take the place of the stages. The way back is a revert.
 - The fallback to the tick box is an exception to [fail closed](../../../principles/platform/fail-closed.md). The publisher cannot prove that state. The page only shows progress and allows no action, and a stopped post would hide the state of all other steps. A warning on stderr says how many tickets used the tick box, and why.
 
 ## Consequences
