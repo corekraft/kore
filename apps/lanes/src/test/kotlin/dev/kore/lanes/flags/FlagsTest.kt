@@ -4,7 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class FlagsTest {
-    private val tenFlags =
+    private val elevenFlags =
         listOf(
             "lanes-claims",
             "lanes-claims-mirror",
@@ -16,11 +16,12 @@ class FlagsTest {
             "lanes-line-fields",
             "lanes-view",
             "lanes-lane-records",
+            "lanes-spend",
         )
 
     @Test
-    fun `reports each of the ten flags off with the default source`() {
-        tenFlags.forEach { flagName ->
+    fun `reports each of the eleven flags off with the default source`() {
+        elevenFlags.forEach { flagName ->
             assertThat(isOn(flagName)).describedAs(flagName).isFalse()
         }
     }
@@ -40,7 +41,7 @@ class FlagsTest {
         val source: FlagSource = { flagName -> flagName == "lanes-claims" }
 
         assertThat(isOn("lanes-claims", source)).isTrue()
-        tenFlags.drop(1).forEach { flagName ->
+        elevenFlags.drop(1).forEach { flagName ->
             assertThat(isOn(flagName, source)).describedAs(flagName).isFalse()
         }
     }

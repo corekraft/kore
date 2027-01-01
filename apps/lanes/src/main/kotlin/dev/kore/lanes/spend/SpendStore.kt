@@ -10,7 +10,7 @@ data class SpendRecord(
     val amountCents: Long,
     val currency: String,
     val source: String,
-    val entryId: String?,
+    val entryId: String,
     val at: Instant,
 )
 

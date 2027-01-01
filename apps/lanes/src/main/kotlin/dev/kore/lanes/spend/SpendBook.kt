@@ -22,19 +22,16 @@ class SpendBook(
                 ),
             )
         }
-        val entryId = draft.entryId
-        if (entryId != null) {
-            val existing = store.all().firstOrNull { it.entryId == entryId }
-            if (existing != null) {
-                if (existing.hasSameBody(draft)) return RecordSpendOutcome(existing, created = false)
-                throw SpendRefused(
-                    ErrorBody(
-                        code = "entry-conflict",
-                        message = "An entry with this entryId already holds another body. Lanes keeps the first entry and writes no row.",
-                        next = "Send the same body again with this entryId, or send the new entry with a new entryId.",
-                    ),
-                )
-            }
+        val existing = store.all().firstOrNull { it.entryId == draft.entryId }
+        if (existing != null) {
+            if (existing.hasSameBody(draft)) return RecordSpendOutcome(existing, created = false)
+            throw SpendRefused(
+                ErrorBody(
+                    code = "entry-conflict",
+                    message = "An entry with this entryId already holds another body. Lanes keeps the first entry and writes no row.",
+                    next = "Send the same body again with this entryId, or send the new entry with a new entryId.",
+                ),
+            )
         }
         val record =
             SpendRecord(
@@ -44,7 +41,7 @@ class SpendBook(
                 amountCents = draft.amountCents,
                 currency = draft.currency,
                 source = draft.source,
-                entryId = entryId,
+                entryId = draft.entryId,
                 at = now(),
             )
         store.append(record)

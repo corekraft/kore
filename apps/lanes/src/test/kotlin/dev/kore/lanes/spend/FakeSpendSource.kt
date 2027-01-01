@@ -21,8 +21,8 @@ class FakeSpendSource(private val baseUrl: String, private val token: String) {
                 "amountCents" to entry.amountCents,
                 "currency" to entry.currency,
                 "source" to entry.source,
+                "entryId" to entry.entryId,
             )
-        if (entry.entryId != null) body["entryId"] = entry.entryId
         return HttpRequest.newBuilder(URI.create("$baseUrl/spend"))
             .header("Content-Type", "application/json")
             .header("Authorization", "Bearer $token")

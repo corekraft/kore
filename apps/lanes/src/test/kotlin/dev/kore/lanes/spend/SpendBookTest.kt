@@ -63,22 +63,6 @@ class SpendBookTest {
     }
 
     @Test
-    fun `writes a new row for each call with no entry id and the same body`() {
-        val request = createRequest()
-        val first = book.record(draft(request, entryId = null))
-        clock = clock.plusSeconds(60)
-        val second = book.record(draft(request, entryId = null))
-
-        assertThat(first.created).isTrue()
-        assertThat(second.created).isTrue()
-        assertThat(store.all()).containsExactly(first.record, second.record)
-        assertThat(store.all().map { it.at }).containsExactly(
-            Instant.parse("2027-01-01T00:00:00Z"),
-            Instant.parse("2027-01-01T00:01:00Z"),
-        )
-    }
-
-    @Test
     fun `refuses an unknown request with request-not-found and writes no row`() {
         createRequest()
 
@@ -101,6 +85,6 @@ class SpendBookTest {
         amountCents: Long = 250L,
         currency: String = "USD",
         source: String = "sandbox run",
-        entryId: String? = "entry-1",
+        entryId: String = "entry-1",
     ) = RecordSpendDraft(request, leaf, kind, amountCents, currency, source, entryId)
 }

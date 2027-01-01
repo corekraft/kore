@@ -13,7 +13,7 @@ data class RecordSpendDraft(
     val amountCents: Long,
     val currency: String,
     val source: String,
-    val entryId: String?,
+    val entryId: String,
 )
 
 class SpendRefused(val error: ErrorBody) : RuntimeException(error.message)
@@ -115,20 +115,25 @@ private fun leafOf(node: JsonNode): Int? {
     return leafNode.asInt()
 }
 
-private fun entryIdOf(node: JsonNode): String? {
+private fun entryIdOf(node: JsonNode): String {
     val entryNode = node.get("entryId")
-    if (entryNode == null || entryNode.isNull) return null
+    if (entryNode == null || entryNode.isNull) {
+        badRequest(
+            "The entryId is missing. Send entryId as a text of 1 to $MAX_ENTRY_ID_CHARACTERS characters.",
+            "Send the spend again with entryId set to a text of 1 to $MAX_ENTRY_ID_CHARACTERS characters.",
+        )
+    }
     if (!entryNode.isString) {
         badRequest(
-            "The entryId is not a text. Send entryId as 1 to $MAX_ENTRY_ID_CHARACTERS characters, or leave it out.",
-            "Send the spend again with entryId as a text of 1 to $MAX_ENTRY_ID_CHARACTERS characters, or leave it out to record a new row each time.",
+            "The entryId is not a text. Send entryId as a text of 1 to $MAX_ENTRY_ID_CHARACTERS characters.",
+            "Send the spend again with entryId as a text of 1 to $MAX_ENTRY_ID_CHARACTERS characters.",
         )
     }
     val entryId = entryNode.asString()
     if (entryId.codePointCount(0, entryId.length) !in 1..MAX_ENTRY_ID_CHARACTERS) {
         badRequest(
             "The entryId is not a text of 1 to $MAX_ENTRY_ID_CHARACTERS characters.",
-            "Send the spend again with entryId as a text of 1 to $MAX_ENTRY_ID_CHARACTERS characters, or leave it out to record a new row each time.",
+            "Send the spend again with entryId as a text of 1 to $MAX_ENTRY_ID_CHARACTERS characters.",
         )
     }
     return entryId

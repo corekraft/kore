@@ -1,6 +1,7 @@
 package dev.kore.lanes.spend
 
 import dev.kore.lanes.probe.FakeAuthorizerSeam
+import dev.kore.lanes.requests.RequestsFlagOnSeam
 import dev.kore.lanes.security.FakeAuthorizer
 import java.net.URI
 import java.net.http.HttpClient
@@ -15,7 +16,7 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class)
+@Import(FakeAuthorizerSeam::class, RequestsFlagOnSeam::class)
 class SpendRouteFlagOffTest {
     @LocalServerPort
     private var port: Int = 0
@@ -27,7 +28,7 @@ class SpendRouteFlagOffTest {
     private lateinit var store: SpendStore
 
     @Test
-    fun `answers 404 to a spend call and writes no row while lanes-requests is off`() {
+    fun `answers 404 to a spend call and writes no row while lanes-requests is on and lanes-spend is off`() {
         val token = listOf("spend", "off").joinToString("-")
         authorizer.grant(token, "caller", setOf("record-spend"))
         val request =
@@ -44,6 +45,7 @@ class SpendRouteFlagOffTest {
         val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
 
         assertThat(response.statusCode()).isEqualTo(404)
+        assertThat(response.body()).isEmpty()
         assertThat(store.all()).isEmpty()
     }
 }

@@ -42,7 +42,7 @@ class SpendController(
         }
 
     companion object {
-        const val FLAG = "lanes-requests"
+        const val FLAG = "lanes-spend"
         const val SCOPE = "record-spend"
     }
 }

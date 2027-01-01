@@ -1,7 +1,6 @@
 package dev.kore.lanes.spend
 
 import dev.kore.lanes.probe.FakeAuthorizerSeam
-import dev.kore.lanes.requests.RequestsFlagOnSeam
 import dev.kore.lanes.security.FakeAuthorizer
 import java.net.URI
 import java.net.http.HttpClient
@@ -17,7 +16,7 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class, RequestsFlagOnSeam::class)
+@Import(FakeAuthorizerSeam::class, SpendFlagOnSeam::class)
 class SpendRouteTest {
     @LocalServerPort
     private var port: Int = 0
@@ -169,14 +168,23 @@ class SpendRouteTest {
     }
 
     @Test
-    fun `writes two rows for two calls with the same body and no entryId`() {
+    fun `refuses a call with no entryId with 400, names the field entryId and writes no row`() {
         createRequest("spend-no-id")
-        val draft = draft("spend-no-id-1", entryId = null)
+        val before = store.all().size
 
-        val results = FakeSpendSource("http://localhost:$port", spendToken).push(listOf(draft, draft))
+        val response =
+            call(
+                "POST",
+                "/spend",
+                spendToken,
+                """{"request":"spend-no-id-1","leaf":11,"kind":"sandbox","amountCents":250,"currency":"USD","source":"sandbox run"}""",
+            )
 
-        assertThat(results.map { it.statusCode() }).containsExactly(201, 201)
-        assertThat(rowsOf("spend-no-id-1")).hasSize(2)
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"")
+        assertThat(response.body()).contains("entryId")
+        assertThat(store.all()).hasSize(before)
+        assertThat(rowsOf("spend-no-id-1")).isEmpty()
     }
 
     @Test
@@ -208,7 +216,7 @@ class SpendRouteTest {
 
     private fun rowsOf(request: String): List<SpendRecord> = store.all().filter { it.request == request }
 
-    private fun draft(request: String, entryId: String?) =
+    private fun draft(request: String, entryId: String) =
         RecordSpendDraft(
             request = request,
             leaf = 11,

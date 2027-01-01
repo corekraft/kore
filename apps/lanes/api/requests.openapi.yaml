@@ -405,7 +405,7 @@ components:
           type: string
           minLength: 1
           maxLength: 64
-          description: The id of the entry. Required. The same id with another body is refused with entry-conflict.
+          description: The id of the entry. A call with no entryId is refused with bad-request. The same id with another body is refused with entry-conflict.
     ProductNumbers:
       type: object
       required:

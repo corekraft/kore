@@ -16,13 +16,27 @@ class RecordSpendParserTest {
     }
 
     @Test
-    fun `accepts a null leaf and no entry id, and a grilling entry of zero cents`() {
+    fun `accepts a null leaf and an entry id, and a grilling entry of zero cents`() {
         val draft =
             parseRecordSpend(
-                """{"request":"lanes-1","leaf":null,"kind":"grilling","amountCents":0,"currency":"CAD","source":"grilling"}""",
+                """{"request":"lanes-1","leaf":null,"kind":"grilling","amountCents":0,"currency":"CAD","source":"grilling","entryId":"entry-2"}""",
             )
 
-        assertThat(draft).isEqualTo(RecordSpendDraft("lanes-1", null, "grilling", 0L, "CAD", "grilling", null))
+        assertThat(draft).isEqualTo(RecordSpendDraft("lanes-1", null, "grilling", 0L, "CAD", "grilling", "entry-2"))
+    }
+
+    @Test
+    fun `refuses a missing or null entryId with bad-request and names the field entryId`() {
+        val missing = bodyWithout("entryId")
+        val nullEntryId = bodyWithout("entryId").replaceFirst("}", ",\"entryId\":null}")
+
+        for (json in listOf(missing, nullEntryId)) {
+            val refusal = assertThrows<SpendRefused> { parseRecordSpend(json) }
+
+            assertThat(refusal.error.code).describedAs(json).isEqualTo("bad-request")
+            assertThat(refusal.error.message).describedAs(json).contains("entryId")
+            assertThat(refusal.error.next).describedAs(json).contains("entryId")
+        }
     }
 
     @Test
@@ -106,8 +120,13 @@ class RecordSpendParserTest {
     @Test
     fun `accepts an entry id of 64 characters and refuses an empty one or one of 65 characters`() {
         assertThat(parseRecordSpend(body(entryId = "e".repeat(64))).entryId).hasSize(64)
-        assertThrows<SpendRefused> { parseRecordSpend(body(entryId = "")) }
-        assertThrows<SpendRefused> { parseRecordSpend(body(entryId = "e".repeat(65))) }
+        for (entryId in listOf("", "e".repeat(65))) {
+            val refusal = assertThrows<SpendRefused> { parseRecordSpend(body(entryId = entryId)) }
+
+            assertThat(refusal.error.code).isEqualTo("bad-request")
+            assertThat(refusal.error.message).contains("entryId")
+            assertThat(refusal.error.next).contains("entryId")
+        }
     }
 
     private fun body(
