@@ -1822,4 +1822,9 @@
       "home": "platform-releases",
       "why": "The release gate waits for the push runs of integration-kore, integration-harness and check on its own commit, and does not run the integration tests a second time.",
     },
+  "0498":
+    {
+      "home": "lanes",
+      "why": "The rules engine, the rule-file format and the dry-run stage of Lanes, behind the flag lanes-rules.",
+    },
 }
