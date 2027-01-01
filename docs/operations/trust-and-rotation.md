@@ -32,19 +32,22 @@ external registry, whose credentials belong to its provider.
 Three callers pin `app-images.yml` by its full commit: `.github/workflows/images.yml`,
 `.github/workflows/agent-runtime-images.yml` and `.github/workflows/lanes-images.yml`.
 Each one calls the app images workflow of our own repository, `corekraft/kore`.
-The certificate subject of a signature names that commit. So the nonprod and prod
-`image-policy` values must list the commit in `trust.appSubjects` before a
-caller's pin moves to it. On local, the lock and the delivery read
-`appSigners.trust.subjects` instead, and so does local admission while
-`local-app-admission` is on. The local list must name the commit before a
-caller's pin moves to it too.
+The certificate subject of a signature names that commit.
+
+A caller's pin moves to a commit only after nonprod and local list it. Nonprod
+`image-policy` values list it in `trust.appSubjects`. On local, the list is
+`appSigners.trust.subjects` instead. The lock and the delivery on local read it,
+and so does local admission while `local-app-admission` is on. Prod does not gate
+the pin move. Prod lists the commit in its own expand step, before it turns that
+caller's images on.
 
 The identity correction commit `bb91b02986f1e1b532c8539f3e4c0ecd833b8a54` is the
 pin of `images.yml`. Nonprod lists it in `trust.appSubjects`, so nonprod admission
 trusts it. Nonprod `trust.agentRuntimeMirrorSubjects` does not list it, so the
 service image mirror does not trust it. Local lists it in
 `appSigners.trust.subjects`, beside the older commit, which stays. Prod does not
-list it yet. Prod gets it in its own expand step.
+list it yet, and that does not block the pin of `images.yml`. Prod lists it in
+its own expand step, before prod turns that caller's images on.
 
 The service image in the platform mirror has a second list,
 `trust.agentRuntimeMirrorSubjects`. Its rule `kore-app-agent-runtime-mirror`
@@ -56,11 +59,13 @@ a caller's pin moves to it.
 
 Move the pin in two steps:
 
-1. Add the new commit to `trust.appSubjects` in the nonprod and prod
-   `image-policy` values. Add it to `trust.agentRuntimeMirrorSubjects` in the
-   nonprod values. Add it to `appSigners.trust.subjects` in the local
-   `image-policy` values. Keep every older commit in each list.
-2. Move the pin of each caller whose lists name the commit. A caller may move alone.
+1. Add the new commit to `trust.appSubjects` and `trust.agentRuntimeMirrorSubjects`
+   in the nonprod `image-policy` values. Add it to `appSigners.trust.subjects` in
+   the local `image-policy` values. Keep every older commit in each list.
+2. Move the pin of each caller once nonprod and local list the commit. A caller
+   may move alone. Prod does not block this move. Prod lists the commit in
+   `trust.appSubjects` in its own expand step, before it turns that caller's
+   images on.
 
 The lists do not shrink in this step. A signature made by an older commit
 still names its subject, so it still verifies only while that subject stays
