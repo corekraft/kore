@@ -50,6 +50,8 @@ export const boundValues =
       .filter(([variable]) => variable === name)
       .map(([, value]) => value);
 
+const OWN_SHELL_GROUP = "$$";
+
 function resolve(word: string, values: Values, typed = word): Target[] {
   if (match.PARENT_READ.test(word)) {
     return [{ kind: "parent" }];
@@ -59,7 +61,11 @@ function resolve(word: string, values: Values, typed = word): Target[] {
   }
   const sign = /^-[^-]/.test(word) ? "-" : "";
   const bare = word.slice(sign.length);
-  if (match.PROCESS_ID.test(bare) || match.PID_FILE.test(bare)) {
+  const own =
+    sign === ""
+      ? match.PROCESS_ID.test(bare) || match.PID_FILE.test(bare)
+      : bare === OWN_SHELL_GROUP;
+  if (own) {
     return [{ kind: "own" }];
   }
   const name = match.VARIABLE.exec(bare)?.[1];

@@ -224,3 +224,24 @@ describe("a warning for a variable that the guard cannot resolve", () => {
     },
   );
 });
+
+describe("a group sign on a target that is not the own shell", () => {
+  it.each([
+    ["kill -- -$!", "-$!"],
+    ["kill -- -%1", "-%1"],
+    ["kill -- -$(cat writer.pid)", "-$(cat writer.pid)"],
+  ])(
+    "warns that the target of %s cannot be checked, as an unknown pid",
+    (command, target) => {
+      const found = runs(command);
+      expect(
+        killFinding(found, command, boundValues(found), madeUp),
+      ).toBeNull();
+      expect(unresolvedWarning(found, boundValues(found))).toEqual(
+        warned(
+          `\`kill\` with the target ${target} names a pid that this command does not set, so the guard cannot check it. Run \`kill <pid>\` only with a pid that you started and whose command line you just read.`,
+        ),
+      );
+    },
+  );
+});
