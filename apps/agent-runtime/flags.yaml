@@ -194,6 +194,21 @@
         ],
         "soakHours": 24
       }
+    },
+    {
+      "name": "agent-runtime.transcript-deletion",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-02-26",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-local ends an agent sandbox with no mark, and its transcript and its confirmation are still there 13 days after the end",
+          "a live run on kore-local deletes the transcript and its confirmation of an agent sandbox with no mark 14 days after its end, and deletes no transcript of an agent sandbox that still runs"
+        ],
+        "soakHours": 24
+      }
     }
   ]
 }
