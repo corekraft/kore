@@ -1,0 +1,11 @@
+{
+  "sandboxId": "sbx-1",
+  "suborg": "acme",
+  "product": "agent-runtime",
+  "lane": "sandboxes",
+  "idea": "agent-sandboxes",
+  "requestedBy": "spiffe://cluster.local/ns/agent-runtime--nonprod/sa/agent-runtime",
+  "egress": [],
+  "secrets": ["made-up-payments"],
+  "expiresAt": "2026-12-31T12:00:00Z"
+}

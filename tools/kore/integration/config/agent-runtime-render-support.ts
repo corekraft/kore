@@ -87,6 +87,7 @@ export const grantsValues: [string, string][] = [
   ["grants.caConfigMap", "made-up-grants-ca"],
   ["grants.caKey", "ca.pem"],
   ["grants.clientId", "made-up-client"],
+  ["grants.suborg", "acme"],
   ["grants.realmCaConfigMap", "kore-local-ca"],
   ["grants.realmCaKey", "ca.crt"],
   ["grants.realmTokenUrl", "https://realm.made-up.example.invalid/token"],
@@ -216,6 +217,7 @@ export function expectGrantsEnvironment(stdout: string): void {
     AGENTRUNTIME_GRANTS_BASEURL: "https://grants.made-up.example.invalid",
     AGENTRUNTIME_GRANTS_CAFILE: "/var/run/secrets/grants-ca/ca.pem",
     AGENTRUNTIME_GRANTS_CLIENTID: "made-up-client",
+    AGENTRUNTIME_GRANTS_SUBORG: "acme",
     AGENTRUNTIME_GRANTS_REALMTOKENURL:
       "https://realm.made-up.example.invalid/token",
     AGENTRUNTIME_GRANTS_REALMCAFILE: "/var/run/secrets/grants-realm-ca/ca.crt",
