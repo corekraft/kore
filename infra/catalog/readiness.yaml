@@ -259,6 +259,12 @@
         "components": ["kore-agent-runtime-certificate", "kore-agent-runtime"]
       },
       {
+        "name": "grants-service",
+        "step": 11,
+        "capability": "controller",
+        "components": ["kore-grants-certificate"]
+      },
+      {
         "name": "agent-substrate",
         "step": 11,
         "capability": "controller",

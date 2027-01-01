@@ -15,6 +15,7 @@ import { cleanGitEnv } from "../src/testing/index.js";
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../../..");
 const WORKFLOW = join(repo, ".github/workflows/integration.yml");
+const RESOLVE_RANGE = join(repo, ".github/scripts/resolve-check-range.sh");
 const gitEnv = cleanGitEnv();
 
 type Workflow = {
@@ -95,6 +96,72 @@ function runFilter(event: string, head = "", from = ""): Jobs {
   };
 }
 
+function outputsOf(path: string): Record<string, string> {
+  return Object.fromEntries(
+    readFileSync(path, "utf8")
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const at = line.indexOf("=");
+        return [line.slice(0, at), line.slice(at + 1)];
+      }),
+  );
+}
+
+function pushRangeStartsBothJobs(): void {
+  putFile("docs/index.md", "changed\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "docs change");
+  const head = git("rev-parse", "HEAD");
+  try {
+    const resolvedPath = join(fixture, ".git", "range-output");
+    writeFileSync(resolvedPath, "");
+    const resolved = spawnSync("bash", [RESOLVE_RANGE], {
+      cwd: fixture,
+      env: {
+        ...gitEnv,
+        EVENT_NAME: "push",
+        REF_NAME: "main",
+        SHA: head,
+        PR_BASE: "",
+        PR_HEAD: "",
+        PUSH_BEFORE: base,
+        GITHUB_OUTPUT: resolvedPath,
+      },
+      encoding: "utf8",
+    });
+    expect(resolved.status, resolved.stderr).toBe(0);
+    const range = outputsOf(resolvedPath);
+    expect(range.range).toBe("false");
+
+    const filterPath = join(fixture, ".git", "github-output");
+    writeFileSync(filterPath, "");
+    const filtered = spawnSync(
+      "bash",
+      [...BASH, scriptOf("changes", "filter")],
+      {
+        cwd: fixture,
+        env: {
+          ...gitEnv,
+          RANGE: range.range,
+          BASE_SHA: range.base,
+          HEAD_SHA: range.head,
+          GITHUB_OUTPUT: filterPath,
+        },
+        encoding: "utf8",
+      },
+    );
+    expect(filtered.status, filtered.stderr).toBe(0);
+    const output = readFileSync(filterPath, "utf8");
+    expect(output).toContain("kore=true");
+    expect(output).toContain("harness=true");
+  } finally {
+    git("reset", "-q", "--hard", base);
+    git("clean", "-fdq");
+  }
+}
+
 function change(...edits: Edit[]): Jobs {
   git("reset", "-q", "--hard", base);
   git("clean", "-fdq");
@@ -135,10 +202,7 @@ const PATHS: [string, Jobs][] = [
   ["infra/hosts/vps/roles/agents/tasks/main.yaml", BOTH],
   ["infra/hosts/vps/roles/agents/defaults/main.yaml", BOTH],
   ["infra/hosts/vps/roles/agents/templates/gh-reader.conf.j2", BOTH],
-  [
-    "infra/hosts/vps/roles/agents/templates/kore-ledger-copy.service.j2",
-    BOTH,
-  ],
+  ["infra/hosts/vps/roles/agents/templates/kore-ledger-copy.service.j2", BOTH],
   ["infra/hosts/vps/roles/agents/files/kore-ledger-copy.timer", BOTH],
   ["infra/hosts/vps/roles/agents/files/gh-reader-wrapper", BOTH],
   [".claude/guardrails.yaml", HARNESS],
@@ -176,9 +240,12 @@ describe("the integration path filter", () => {
 
   afterAll(() => rmSync(fixture, { recursive: true, force: true }));
 
-  it.each(PATHS)("a pull request that changes %s starts the jobs %j", (path, jobs) => {
-    expect(change(write(path))).toEqual(jobs);
-  });
+  it.each(PATHS)(
+    "a pull request that changes %s starts the jobs %j",
+    (path, jobs) => {
+      expect(change(write(path))).toEqual(jobs);
+    },
+  );
 
   it.each<[string, Jobs, Edit]>([
     ["deletes under tools/harness", BOTH, remove("tools/harness/old.ts")],
@@ -200,5 +267,10 @@ describe("the integration path filter", () => {
   it.each(["push", "workflow_dispatch"])(
     "a %s event starts both jobs, without diffing",
     (event) => expect(runFilter(event)).toEqual(BOTH),
+  );
+
+  it(
+    "a push resolves range=false, and that range starts both jobs",
+    pushRangeStartsBothJobs,
   );
 });

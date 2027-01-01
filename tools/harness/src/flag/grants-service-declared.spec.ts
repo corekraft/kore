@@ -6,10 +6,10 @@ const readRepoFile = (path: string) =>
   readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8");
 
 const FLAG = "grants-service";
-const OVERLAYS = ["local", "vps", "nonprod", "prod"];
+const OVERLAYS = ["local", "vps", "managed-example", "nonprod", "prod"];
 
 describe("the grants-service flag declaration", () => {
-  it("declares the flag in the catalog as a feature that applies to the four environments and requires app-delivery and golden-path-databases", () => {
+  it("declares the flag in the catalog as a feature that applies to the five environments and requires app-delivery and golden-path-databases", () => {
     const entry = parseManifest(readRepoFile("infra/catalog/flags.yaml")).find(
       (candidate) => candidate.name === FLAG,
     );
