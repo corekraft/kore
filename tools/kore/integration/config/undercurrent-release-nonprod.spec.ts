@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { checkAppRecords, findRoot } from "../../src/config/index.js";
 import { ProcessRunner } from "../../src/runtime/index.js";
+import { fetchCommitHistory } from "./git-commit-history.js";
 
 const repository = new URL("../../../../", import.meta.url);
 const fixtureDirectory = "tools/kore/integration/config/fixtures";
@@ -132,47 +133,6 @@ function cleanGitEnv(): Record<string, string> {
     }
   }
   return env;
-}
-
-function hasCommit(root: string, commit: string): boolean {
-  try {
-    execFileSync("git", ["cat-file", "-e", commit], {
-      cwd: root,
-      stdio: "ignore",
-      env: cleanGitEnv(),
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function isShallowRepository(root: string): boolean {
-  return gitIn(root, ["rev-parse", "--is-shallow-repository"]) === "true";
-}
-
-function fetchCommitHistory(root: string, commit: string): void {
-  const shallow = isShallowRepository(root);
-  if (!shallow && hasCommit(root, commit)) {
-    return;
-  }
-  const fetchArgs = [
-    "fetch",
-    ...(shallow ? ["--unshallow"] : []),
-    "--no-tags",
-    "--filter=blob:none",
-    "origin",
-    commit,
-  ];
-  const fetched = spawnSync("git", fetchArgs, {
-    cwd: root,
-    env: cleanGitEnv(),
-  });
-  if (fetched.status !== 0 || !hasCommit(root, commit)) {
-    throw new Error(
-      `Fetching the history of commit ${commit} from origin did not complete: ${String(fetched.stderr).trim()}. Run \`git ${fetchArgs.join(" ")}\` in ${root}, then rerun this spec.`,
-    );
-  }
 }
 
 const contractFields = ["commit", "digest", "attestation"];
