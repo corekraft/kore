@@ -1,5 +1,9 @@
 import type { FileSystem } from "../runtime/index.js";
-import { PlanBlockError, type PlanBlockInput } from "./plan-block.js";
+import {
+  PlanBlockError,
+  ticketFactsOf,
+  type PlanBlockInput,
+} from "./plan-block.js";
 import type { UptimeCheck } from "./uptime-tiles.js";
 import { readPlanCatalog, serviceNamesOf } from "./plan-catalog.js";
 import {
@@ -79,6 +83,11 @@ async function readPlans(fs: FileSystem, root: string): Promise<PlanRead> {
   return { ok: true, plans };
 }
 
+interface PlanTicketRead {
+  facts: NonNullable<SnapshotInput["tickets"]>;
+  notices: string[];
+}
+
 interface SnapshotOptions {
   fs: FileSystem;
   root: string;
@@ -87,6 +96,7 @@ interface SnapshotOptions {
   uptime: UptimeCheck | undefined;
   mandates: SnapshotInput["mandates"];
   platform: PlatformSource | undefined;
+  planTickets?: ((plans: PlanInput[]) => Promise<PlanTicketRead>) | undefined;
 }
 
 async function snapshotOf(options: SnapshotOptions): Promise<SnapshotRead> {
@@ -96,6 +106,13 @@ async function snapshotOf(options: SnapshotOptions): Promise<SnapshotRead> {
     return read;
   }
   const leftOut: string[] = [];
+  const planTickets =
+    options.planTickets === undefined
+      ? undefined
+      : await options.planTickets(read.plans);
+  if (planTickets !== undefined) {
+    leftOut.push(...planTickets.notices);
+  }
   const platformRead = await platformServicesOf(platform, root);
   if (!platformRead.ok && platformRead.notice !== undefined) {
     leftOut.push(`${platformRead.notice}\n`);
@@ -107,6 +124,7 @@ async function snapshotOf(options: SnapshotOptions): Promise<SnapshotRead> {
     const snapshot = buildSnapshot({
       observedAt,
       plans: read.plans,
+      ...(planTickets === undefined ? {} : { tickets: planTickets.facts }),
       uptime:
         uptime === undefined
           ? undefined
@@ -208,6 +226,7 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
     uptime,
     mandates,
     platform,
+    planTickets: planTicketReaderOf(env, fetch),
   });
   if (!read.ok) {
     return read;
@@ -254,5 +273,19 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
     ok: true,
     stdout: `Posted the snapshot of ${serviceCount} service${serviceCount === 1 ? "" : "s"} to Undercurrent (status ${posted.status}).\n`,
     stderr: [...leftOut, ...sizeLinesOf(body), ...problemLinesOf(uptime)],
+  };
+}
+
+function planTicketReaderOf(
+  env: Readonly<Record<string, string | undefined>>,
+  fetch: Fetch,
+): (plans: PlanInput[]) => Promise<PlanTicketRead> {
+  return async (plans) => {
+    const notices: string[] = [];
+    const facts = await ticketFactsOf(
+      plans.map((plan) => plan.text),
+      { token: env.GITHUB_TOKEN, fetch, warn: (line) => notices.push(line) },
+    );
+    return { facts, notices };
   };
 }

@@ -25,7 +25,7 @@ describe("readPlan gives each step one state word", () => {
   it("reads a step with every item ticked as done", () => {
     const reading = readPlan(
       planText("## Step 1: Ship", "", ticked(101)),
-      facts({ 101: { open: false } }),
+      facts({ 101: { state: "completed" } }),
     );
 
     expect(reading.steps).toEqual([
@@ -56,13 +56,89 @@ describe("readPlan gives each step one state word", () => {
         "",
         unticked(104),
       ),
-      facts({ 102: { open: true }, 103: { open: true }, 104: { open: true } }),
+      facts({
+        102: { state: "open" },
+        103: { state: "open" },
+        104: { state: "open" },
+      }),
     );
 
     expect(reading.steps.map((step) => step.state)).toEqual([
       "now",
       "next",
       "later",
+    ]);
+  });
+});
+
+describe("readPlan reads a closed completed ticket as done under an open box", () => {
+  it("reads a step as done when its ticket is closed as completed and its box is open", () => {
+    const reading = readPlan(
+      planText("## Step 1: Ship", "", unticked(102)),
+      facts({ 102: { state: "completed" } }),
+    );
+
+    expect(reading.steps).toEqual([
+      {
+        title: "Ship",
+        state: "done",
+        link: null,
+        proofLink: url(102),
+        reason: null,
+      },
+    ]);
+  });
+});
+
+describe("readPlan reads a closed not-planned or open ticket as not done under any box", () => {
+  it("reads a step as not done when its ticket is closed as not planned and its box is open", () => {
+    const reading = readPlan(
+      planText("## Step 1: Ship", "", unticked(103)),
+      facts({ 103: { state: "not_planned" } }),
+    );
+
+    expect(reading.steps).toEqual([
+      {
+        title: "Ship",
+        state: "later",
+        link: url(103),
+        proofLink: null,
+        reason: null,
+      },
+    ]);
+  });
+
+  it("reads a step as not done when its ticket is closed as not planned and its box is ticked", () => {
+    const reading = readPlan(
+      planText("## Step 1: Ship", "", ticked(104)),
+      facts({ 104: { state: "not_planned" } }),
+    );
+
+    expect(reading.steps).toEqual([
+      {
+        title: "Ship",
+        state: "later",
+        link: url(104),
+        proofLink: null,
+        reason: null,
+      },
+    ]);
+  });
+
+  it("reads a step as not done when its ticket is open and its box is ticked", () => {
+    const reading = readPlan(
+      planText("## Step 1: Ship", "", ticked(105)),
+      facts({ 105: { state: "open" } }),
+    );
+
+    expect(reading.steps).toEqual([
+      {
+        title: "Ship",
+        state: "later",
+        link: url(105),
+        proofLink: null,
+        reason: null,
+      },
     ]);
   });
 });
@@ -81,10 +157,10 @@ describe("readPlan reads a blocked step", () => {
         unticked(203),
       ),
       facts({
-        201: { open: true, blockedBy: [205] },
-        202: { open: true, blockedBy: [205] },
-        203: { open: true },
-        205: { open: true },
+        201: { state: "open", blockedBy: [205] },
+        202: { state: "open", blockedBy: [205] },
+        203: { state: "open" },
+        205: { state: "open" },
       }),
     );
 
@@ -108,9 +184,9 @@ describe("readPlan reads a blocked step", () => {
         unticked(403),
       ),
       facts({
-        401: { open: true, blockedBy: [402] },
-        402: { open: true },
-        403: { open: true },
+        401: { state: "open", blockedBy: [402] },
+        402: { state: "open" },
+        403: { state: "open" },
       }),
     );
 
@@ -121,8 +197,8 @@ describe("readPlan reads a blocked step", () => {
   });
 });
 
-describe("readPlan reads a step whose tickets are closed but whose items are not ticked", () => {
-  it("reads it as now, with the reason unticked, and the next open step as next", () => {
+describe("readPlan reads a step with both ticked and open tickets", () => {
+  it("reads the step as later with the first open item as its link and the first done item as its proof", () => {
     const reading = readPlan(
       planText(
         "## Step 1: Ship",
@@ -135,23 +211,23 @@ describe("readPlan reads a step whose tickets are closed but whose items are not
         unticked(503),
       ),
       facts({
-        501: { open: false },
-        502: { open: false },
-        503: { open: true },
+        501: { state: "completed" },
+        502: { state: "completed" },
+        503: { state: "open" },
       }),
     );
 
     expect(reading.steps).toEqual([
       {
         title: "Ship",
-        state: "now",
-        link: url(502),
+        state: "done",
+        link: null,
         proofLink: url(501),
-        reason: "unticked",
+        reason: null,
       },
       {
         title: "Show",
-        state: "next",
+        state: "later",
         link: url(503),
         proofLink: null,
         reason: null,
@@ -159,10 +235,10 @@ describe("readPlan reads a step whose tickets are closed but whose items are not
     ]);
   });
 
-  it("does not read a step as unticked while one of its open tickets is still open", () => {
+  it("reads a step as later while one of its tickets is still open", () => {
     const reading = readPlan(
       planText("## Step 1: Ship", "", ticked(601), unticked(602)),
-      facts({ 601: { open: false }, 602: { open: true } }),
+      facts({ 601: { state: "completed" }, 602: { state: "open" } }),
     );
 
     expect(reading.steps).toEqual([
@@ -196,7 +272,7 @@ describe("readPlan drops the leading Step N prefix from a step title", () => {
         "",
         ticked(701),
       ),
-      facts({ 701: { open: false } }),
+      facts({ 701: { state: "completed" } }),
     );
 
     expect(reading.steps.map((step) => step.title)).toEqual([
@@ -207,7 +283,7 @@ describe("readPlan drops the leading Step N prefix from a step title", () => {
   it("keeps the title of a heading that has no Step N prefix", () => {
     const reading = readPlan(
       planText("## Research And Decisions", "", ticked(702)),
-      facts({ 702: { open: false } }),
+      facts({ 702: { state: "completed" } }),
     );
 
     expect(reading.steps.map((step) => step.title)).toEqual([
