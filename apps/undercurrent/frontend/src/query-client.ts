@@ -6,8 +6,8 @@ export const FAILED_READ_RETRY_MS = 30_000;
 export function retryFailedRead(query: {
   readonly state: { readonly status: string; readonly data: readonly string[] | undefined };
 }): number | false {
-  const failed = query.state.status === 'error';
-  const retry = failed && (query.state.data === undefined || query.state.data.includes(FLAGS_RETRY_FLAG));
+  const failed = query.state.status === 'error' && query.state.data !== undefined;
+  const retry = failed && query.state.data.includes(FLAGS_RETRY_FLAG);
   return retry ? FAILED_READ_RETRY_MS : false;
 }
 

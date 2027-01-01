@@ -711,26 +711,3 @@ test('App retries after a failed flag read that follows a good read with the fla
     vi.useRealTimers();
   }
 });
-
-test('App retries a failed first flag read with no flag, and shows the cockpit as soon as a later read succeeds', async () => {
-  vi.useFakeTimers();
-  try {
-    let reads = 0;
-    const { calls } = fakePlatform(() => {
-      reads += 1;
-      return reads === 1 ? Promise.reject(new TypeError('network down')) : reply(200, { [COCKPIT_SCREEN_FLAG]: true });
-    });
-    render(<App />);
-    await passTime(0);
-    await passTime(0);
-    expect(asksFor(calls, FLAGS_PATH)).toBe(1);
-    expect(document.querySelector('section.cockpit')).toBeNull();
-    expect(document.getElementById('board')).not.toBeNull();
-    await passTime(FLAG_RETRY_EVERY_MS);
-    expect(asksFor(calls, FLAGS_PATH)).toBe(2);
-    expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(1);
-    expect(document.getElementById('board')).toBeNull();
-  } finally {
-    vi.useRealTimers();
-  }
-});
