@@ -2,9 +2,9 @@ import type { ChangedFile } from "./diff.js";
 import {
   appOf,
   codeOf,
-  escapeRegex,
   gatesOnLine,
   isAppSource,
+  mentions,
 } from "./app-declared-source.js";
 
 export interface Unit {
@@ -108,14 +108,13 @@ function referenceTo(
   scan: AppScan,
   placed: ReadonlyMap<string, Placement>,
 ): Reached | undefined {
-  const pattern = new RegExp(`(?<![\\w$])${escapeRegex(name)}(?![\\w$])`);
   for (const unit of scan.units) {
     if (!placed.has(unit.key) || unit.key === key) {
       continue;
     }
     const codeLines = scan.lines.get(unit.file) ?? [];
     for (let line = unit.start; line <= unit.end; line += 1) {
-      if (pattern.test(codeLines[line - 1] ?? "")) {
+      if (mentions(codeLines[line - 1] ?? "", name)) {
         return { file: unit.file, line };
       }
     }

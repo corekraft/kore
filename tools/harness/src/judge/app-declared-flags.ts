@@ -3,10 +3,10 @@ import type { BaseOverlay } from "./hints.js";
 import {
   appOf,
   envFormOf,
-  escapeRegex,
   isAppSource,
   isCovered,
   lineCommentsOut,
+  setsTrue,
 } from "./app-declared-source.js";
 import {
   placeUnits,
@@ -85,14 +85,11 @@ function configRefusals(
     return [];
   }
   const env = envFormOf(flag);
-  const turnedOn = new RegExp(
-    `(?:${escapeRegex(flag)}|${env})["']?\\s*[:=]\\s*["']?true\\b|\\$\\{${env}:true\\}`,
-  );
   const code = config
     .split("\n")
     .map((line) => lineCommentsOut(line))
     .join("\n");
-  return turnedOn.test(code)
+  return setsTrue(code, flag) || setsTrue(code, env)
     ? [
         `${flag} is set to true in the application config of apps/${app} at head. Set it to false there, or remove that line, then rerun the precheck`,
       ]
@@ -104,12 +101,9 @@ function envFormRefusals(
   files: readonly ChangedFile[],
 ): string[] {
   const env = envFormOf(flag);
-  const turnedOn = new RegExp(
-    `(?<![\\w])${env}["']?\\s*[:=]\\s*["']?true\\b|\\$\\{${env}:true\\}`,
-  );
   return nonTestSources(files).flatMap((file) =>
     file.addedLines
-      .filter(({ text }) => turnedOn.test(lineCommentsOut(text)))
+      .filter(({ text }) => setsTrue(lineCommentsOut(text), env))
       .map(
         ({ line }) =>
           `${flag} is set to true through ${env} at ${file.path}:${line}. Take the turn-on out of this change, then rerun the precheck`,
