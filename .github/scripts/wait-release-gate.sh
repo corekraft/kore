@@ -199,8 +199,10 @@ check_workflow() {
       return
     fi
     if [ -z "$run_id" ]; then
-      wait_on "$scope" "$commit" "$workflow has no push run on $commit"
-      if [ -n "$scope" ]; then
+      if [ -z "$scope" ]; then
+        wait_on "" "$commit" "$workflow has no push run on $commit"
+      else
+        waiting+=("${scope}$workflow has no push run on $commit")
         add_advice "If $commit has no push run, a new release run does not clear it. Wait for its push run on main, or ask owner-main how to clear release pull request #$pull_number."
       fi
       return

@@ -23,7 +23,7 @@ describe("the release gate wait script timeout advice names the wait", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      `::error::The release gate timed out after 0 seconds: release pull request #${RELEASE_PR} merge commit ${PENDING}: integration.yml has no push run on ${PENDING}; release pull request #${RELEASE_PR} merge commit ${PENDING}: check.yml has no push run on ${PENDING}. ${pendingAdvice(PENDING)} ${noPushRunAdvice(RELEASE_PR, PENDING)}\n`,
+      `::error::The release gate timed out after 0 seconds: release pull request #${RELEASE_PR} merge commit ${PENDING}: integration.yml has no push run on ${PENDING}; release pull request #${RELEASE_PR} merge commit ${PENDING}: check.yml has no push run on ${PENDING}. ${noPushRunAdvice(RELEASE_PR, PENDING)}\n`,
     );
   });
 
