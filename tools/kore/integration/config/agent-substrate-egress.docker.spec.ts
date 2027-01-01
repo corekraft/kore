@@ -57,8 +57,8 @@ const https = require("node:https");
 const key = fs.readFileSync("/probe-origin.key");
 const cert = fs.readFileSync("/probe-origin.crt");
 const addresses = new Map([["${listedHost}", "${originAddress}"], ["${otherHost}", "${otherAddress}"]]);
-http.createServer((request, response) => response.end("made-up provider")).listen(80);
-https.createServer({ key, cert }, (request, response) => response.end("made-up origin")).listen(443);
+http.createServer((request, response) => response.end("made-up provider")).listen(80, "0.0.0.0");
+https.createServer({ key, cert }, (request, response) => response.end("made-up origin")).listen(443, "0.0.0.0");
 const dns = dgram.createSocket("udp4");
 dns.on("message", (query, remote) => {
   let offset = 12;
@@ -81,7 +81,7 @@ dns.on("message", (query, remote) => {
 });
 dns.bind(53);
 `;
-const otherScript = `require("node:net").createServer((socket) => { console.log("connection"); socket.destroy(); }).listen(443);`;
+const otherScript = `require("node:net").createServer((socket) => { console.log("connection"); socket.destroy(); }).listen(443, "0.0.0.0");`;
 
 interface Validation {
   code: number | string;
@@ -414,6 +414,34 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
       const name = (role: string) => `${base}-${role}`;
       const copy = (file: string, container: string, target: string) =>
         docker(`cp ${join(probeDirectory, file)} ${container}:${target}`);
+      const diagnostics = async (): Promise<string> => {
+        const sections: string[] = [];
+        for (const role of ["envoy", "origin"]) {
+          const logs = await run("docker", [
+            "logs",
+            "--tail",
+            "40",
+            name(role),
+          ]).then(
+            ({ stdout, stderr }) => `${stdout}${stderr}`,
+            (error: Error) => `docker logs failed: ${error.message}`,
+          );
+          sections.push(`docker logs ${name(role)} (last 40 lines):\n${logs}`);
+        }
+        const tcp6 = await run("docker", [
+          "exec",
+          name("origin"),
+          "cat",
+          "/proc/net/tcp6",
+        ]).then(
+          ({ stdout }) => stdout,
+          (error: Error) => `docker exec failed: ${error.message}`,
+        );
+        sections.push(
+          `docker exec ${name("origin")} cat /proc/net/tcp6:\n${tcp6}`,
+        );
+        return sections.join("\n");
+      };
 
       beforeAll(async () => {
         const probeValues = [...grantsOn(grants), ...hostList(approvedHosts)];
@@ -544,6 +572,10 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
           const response = await exchange(origin, getRequest(listedHost));
           expect(response).toMatch(/^HTTP\/1\.1 200 /);
           expect(response).toContain("\r\n\r\nmade-up origin");
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          throw new Error(`${message}\n${await diagnostics()}`);
         } finally {
           origin?.destroy();
           gatewaySocket.destroy();
