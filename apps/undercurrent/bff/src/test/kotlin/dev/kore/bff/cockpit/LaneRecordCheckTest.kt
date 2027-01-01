@@ -21,6 +21,29 @@ private fun lane(name: String): ObjectNode =
 
 private fun ObjectNode.firstWriter(): ObjectNode = get("writers").get(0) as ObjectNode
 
+private fun largeLaneRecord(): ObjectNode =
+    lane("lane-minimal").also { record ->
+        val pulls = record.putArray("pulls")
+        repeat(10) { i ->
+            pulls.addObject().apply {
+                put("title", "x".repeat(80))
+                put("url", "https://github.com/corekraft/kore/pull/${8000 + i}")
+                put("checks", "passing")
+                put("waitingOn", "owner-main")
+            }
+        }
+        val bench = record.putArray("bench")
+        repeat(20) {
+            bench.addObject().apply {
+                put("row", "x".repeat(80))
+                put("writers", 1)
+                put("startMs", 1000)
+                put("memoryMb", 100)
+                put("outcome", "x".repeat(80))
+            }
+        }
+    }
+
 private fun String.isPointer(): Boolean = isEmpty() || startsWith("/")
 
 class LaneRecordCheckTest :
@@ -166,6 +189,24 @@ class LaneRecordCheckTest :
                 (record.get("bench").get(0) as ObjectNode).putNull("writers")
 
                 LaneRecordCheck.check(record) shouldContainExactly listOf("/bench/0/writers")
+            }
+
+            it(
+                "refuses a record over 6144 bytes with the empty pointer when the limits flag is on"
+            ) {
+                LaneRecordCheck.check(largeLaneRecord(), laneLimits = true) shouldContainExactly
+                    listOf("")
+            }
+
+            it("accepts a record over 6144 bytes and under 16 KiB when the limits flag is off") {
+                LaneRecordCheck.check(largeLaneRecord(), laneLimits = false).shouldBeEmpty()
+            }
+
+            it("still refuses a record over 16 KiB when the limits flag is off") {
+                val record = lane("lane-minimal")
+                record.put("goal", "x".repeat(17000))
+
+                LaneRecordCheck.check(record, laneLimits = false) shouldContainExactly listOf("")
             }
 
             it("refuses a record that is not an object") {

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       record:
-        description: "The lane record, as JSON. At most 16 KiB. The layout is apps/undercurrent/schema/lane-record.schema.json."
+        description: "The lane record, as JSON. At most 16384 bytes; at most 6144 bytes when the flag undercurrent.cockpit-lane-limits is on. The layout is apps/undercurrent/schema/lane-record.schema.json."
         required: true
         type: string
 

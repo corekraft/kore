@@ -139,7 +139,7 @@ A link of a lane subject is an issue or a pull request of a repository in `allow
 
 `lane-record.schema.json` is the body that a lane posts to `/api/cockpit/lanes` of Undercurrent. The checker is the same: `check.mjs` reads the schema, and the schema names its own file in `x-schemaFile` for the error of an unknown field. The workflow `.github/workflows/cockpit-lane-post.yml` checks a record with `check-cli.mjs` before it posts the record with its OIDC token.
 
-- A document is at most 16 KiB (`x-maxFileBytes`). A text field holds at most 80 characters.
+- A lane record is at most 16384 bytes; at most 6144 bytes in the ingest route when the flag `undercurrent.cockpit-lane-limits` is on. The schema caps a document at 16384 bytes (`x-maxFileBytes`). A text field holds at most 80 characters.
 - A text field holds none of these strings: `ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/`. The pattern of the `text` definition refuses them, and the error names the field.
 - The checker refuses an unknown field, at the root and in each list item. Every field must be present. `sinceHours`, `startMs`, `memoryMb` and `waitingOn` take `null` when there is no value.
 - `name`, an ask's `to`, a pull's `waitingOn` and a writer's `name` are slugs that match `slugPattern` of `text-rules.json`.

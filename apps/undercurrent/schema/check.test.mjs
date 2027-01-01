@@ -749,6 +749,10 @@ test('caps a lane record at 16 KiB, and names 16 KiB in the refusal', () => {
   assert.doesNotMatch(errors[0].message, /64 KiB/);
 });
 
+test('states the 16384-byte lane record limit and its 6144-byte flag condition in the description of the lane schema', () => {
+  assert.match(laneSchema.description, /A lane record is at most 16384 bytes; at most 6144 bytes when the flag undercurrent\.cockpit-lane-limits is on\./);
+});
+
 test('refuses a text field of 81 characters and accepts one of 80, in each text field', () => {
   const places = [
     ['.goal', (r, v) => { r.goal = v; }],

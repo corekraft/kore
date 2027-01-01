@@ -29,6 +29,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
 internal const val LANE_FLAG = "undercurrent.cockpit-lanes"
+internal const val LANE_LIMITS_FLAG = "undercurrent.cockpit-lane-limits"
 internal const val LANE_PATH = "/api/cockpit/lanes"
 internal const val LANE_RATE_BUCKET = "cockpit-lane-post"
 const val LANE_JOB_WORKFLOW_REF =
@@ -66,15 +67,37 @@ class LaneRoute(
     private val appender: LaneAppender,
     private val rate: (String) -> RateDecision,
     private val textCheck: CockpitTextCheck = CockpitTextCheck({ emptySet() }),
+    private val limitsOn: () -> Boolean = { false },
 ) {
     fun admit(): RateDecision = rate(LANE_RATE_BUCKET)
 
     fun post(json: JsonNode): IngestResult {
-        val errors = LaneRecordCheck.check(json, textCheck.isOn())
-        if (errors.isNotEmpty()) return IngestResult.Invalid(errors)
-        val record = "lane ${json.get("name").stringValue()}"
-        return textCheck.redactionOf(record, json) ?: handOn(json)
+        val limits = limitsOn()
+        val errors = LaneRecordCheck.check(json, textCheck.isOn(), limits)
+        val name = if (errors.isEmpty()) json.get("name").stringValue() else ""
+        return when {
+            errors.isNotEmpty() &&
+                limits &&
+                errors == listOf("") &&
+                recordBytes(json) > LANE_RECORD_MAX_BYTES -> {
+                IngestResult.Invalid(errors, laneRecordSizeFix)
+            }
+
+            errors.isNotEmpty() -> {
+                IngestResult.Invalid(errors)
+            }
+
+            limits && name !in ALLOWED_LANE_NAMES -> {
+                IngestResult.Invalid(listOf("/name"), laneNamesFix)
+            }
+
+            else -> {
+                textCheck.redactionOf("lane $name", json) ?: handOn(json)
+            }
+        }
     }
+
+    private fun recordBytes(json: JsonNode): Int = json.toString().toByteArray(Charsets.UTF_8).size
 
     private fun handOn(json: JsonNode): IngestResult =
         when (val result = appender.append(LanePost(json))) {
@@ -108,7 +131,9 @@ class CockpitLaneConfiguration {
             LaneRecordAppender(pool, states),
             RateLimit(pool)::admit,
             CockpitTextCheck(states::onNames),
-        )
+        ) {
+            LANE_LIMITS_FLAG in states.onNames()
+        }
     }
 }
 
@@ -173,7 +198,7 @@ class CockpitLaneController(
     private fun answerOf(result: IngestResult): ResponseEntity<String> =
         when (result) {
             is IngestResult.Invalid -> {
-                pointers(result.errors)
+                pointers(result.errors, result.fix)
             }
 
             is IngestResult.Redacted -> {

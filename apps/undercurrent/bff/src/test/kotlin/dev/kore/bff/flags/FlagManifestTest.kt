@@ -41,6 +41,7 @@ class FlagManifestTest :
                         "undercurrent.cockpit-snapshot",
                         "undercurrent.cockpit-activation-source",
                         "undercurrent.cockpit-lanes",
+                        "undercurrent.cockpit-lane-limits",
                         "undercurrent.cockpit-factory",
                         "undercurrent.cockpit-uptime-strip",
                         "undercurrent.cockpit-glance-stages",
@@ -122,6 +123,22 @@ class FlagManifestTest :
                 val flag =
                     JsonMapper.builder().build().readTree(text).get("flags").first {
                         it.get("name").asString() == "undercurrent.cockpit-activation-source"
+                    }
+
+                flag.get("default").booleanValue() shouldBe false
+                flag.get("owner").asString() shouldBe "undercurrent-lead"
+                flag.get("safetyPattern").asString() shouldBe "feature-flagged"
+                flag.get("expiry").asString() shouldBe "2027-06-30"
+            }
+
+            it("ships the lane limits flag off as feature-flagged, with an owner and expiry") {
+                val text =
+                    javaClass.getResourceAsStream("/flags.yaml")!!.use {
+                        it.readBytes().decodeToString()
+                    }
+                val flag =
+                    JsonMapper.builder().build().readTree(text).get("flags").first {
+                        it.get("name").asString() == "undercurrent.cockpit-lane-limits"
                     }
 
                 flag.get("default").booleanValue() shouldBe false

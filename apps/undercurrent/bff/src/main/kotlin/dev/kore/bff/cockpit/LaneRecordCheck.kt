@@ -8,13 +8,27 @@ object LaneRecordCheck {
     fun check(
         json: JsonNode,
         placesOnly: Boolean = false,
+        laneLimits: Boolean = false,
     ): List<String> {
-        if (json.toString().toByteArray(Charsets.UTF_8).size > MAX_BYTES) return listOf("")
+        val maxBytes = if (laneLimits) LANE_RECORD_MAX_BYTES else MAX_BYTES
+        if (json.toString().toByteArray(Charsets.UTF_8).size > maxBytes) {
+            return listOf("")
+        }
         return Walk(placesOnly).apply { record(json, "", laneFields()) }.pointers.toList()
     }
 }
 
+internal val ALLOWED_LANE_NAMES =
+    setOf("undercurrent", "agent-runtime", "lanes", "identity", "secrets")
+internal const val LANE_RECORD_MAX_BYTES = 6144
 internal const val MAX_BYTES = 16384
+
+internal val laneNamesFix: String =
+    "Send one of these lane names: ${ALLOWED_LANE_NAMES.joinToString(", ")}."
+
+internal val laneRecordSizeFix: String =
+    "Make the record smaller: it may hold at most $LANE_RECORD_MAX_BYTES bytes as JSON in UTF-8."
+
 internal const val TEXT_MAX = 80
 private const val LIST_SMALL = 5
 private const val LIST_PULLS = 10

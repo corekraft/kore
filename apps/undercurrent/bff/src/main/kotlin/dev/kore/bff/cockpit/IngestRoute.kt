@@ -23,7 +23,10 @@ sealed interface IngestResult {
         override val httpStatus: Int = 202
     }
 
-    data class Invalid(val errors: List<String>) : IngestResult {
+    data class Invalid(
+        val errors: List<String>,
+        val fix: String? = null,
+    ) : IngestResult {
         override val httpStatus: Int = 422
     }
 
