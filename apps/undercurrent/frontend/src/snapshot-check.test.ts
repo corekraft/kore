@@ -445,3 +445,26 @@ test('refuses an agent name that holds a private path, and says so twice, in thi
     '$.products[1].lane.domains[0].capabilities[0].agents[0].name holds a token or a private path, which the screen refuses. Remove it.',
   ]);
 });
+
+function firstCapabilityOf(lane: Record<string, unknown>): Record<string, unknown> {
+  const domain = (lane.domains as Record<string, unknown>[])[0];
+  return (domain.capabilities as Record<string, unknown>[])[0];
+}
+
+test('refuses a capability id that is not <domain>/<slug>, and names its path', () => {
+  const copy = laneFixture();
+  firstCapabilityOf(laneOf(copy, 1)).id = 'factory';
+  const refusals = checkSnapshot(JSON.stringify(copy));
+  expect(refusals.map((refusal) => refusal.message)).toStrictEqual([
+    '$.products[1].lane.domains[0].capabilities[0].id should be a capability id, <domain>/<slug>, in lower case.',
+  ]);
+});
+
+test('refuses an agent name with a run of 20 hex characters, and names its path', () => {
+  const copy = laneFixture();
+  firstAgentOf(laneOf(copy, 1)).name = '0123456789abcdef0123';
+  const refusals = checkSnapshot(JSON.stringify(copy));
+  expect(refusals.map((refusal) => refusal.message)).toStrictEqual([
+    '$.products[1].lane.domains[0].capabilities[0].agents[0].name should be an agent name of 1 to 80 letters, digits, dots, hyphens and underscores.',
+  ]);
+});
