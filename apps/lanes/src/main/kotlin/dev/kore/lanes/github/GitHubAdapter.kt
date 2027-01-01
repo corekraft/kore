@@ -140,7 +140,7 @@ class GitHubAdapter(
                                 unreadable = true
                                 break
                             }
-                            if (issueRepository != repository) continue
+                            if (!issueRepository.equals(repository, ignoreCase = true)) continue
                             val issueNumber = issueNode.path("number").asInt()
                             val labelsRef = issueNode.path("labels")
                             if (labelsRef.isNull || labelsRef.isMissingNode) return unavailable(GitHubRequestFailed("/graphql", null, reason = "absent labels. The answer does not match the query. Compare the query with the GitHub schema, then read again.", method = "POST"))

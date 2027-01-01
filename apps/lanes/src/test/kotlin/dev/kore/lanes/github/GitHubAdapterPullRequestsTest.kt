@@ -89,6 +89,16 @@ class GitHubAdapterPullRequestsTest {
     }
 
     @Test
+    fun `keeps a linked issue when the repository setting differs from the answer only in case`() {
+        GitHubStubForPullRequests().use { stub ->
+            val result = GitHubAdapter(stub.baseUrl, "CoreKraft/Kore", credential, flagOn).openPullRequests()
+
+            val pullRequests = (result as GitHubResult.Done).value
+            assertThat(pullRequests.first { it.number == 30 }.issues.map { it.number }).containsExactly(11, 12)
+        }
+    }
+
+    @Test
     fun `keeps the other pull requests when one closes more issues than one page`() {
         GitHubStubWithCutIssuesList().use { stub ->
             val result = adapter(stub).openPullRequests()

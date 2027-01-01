@@ -519,6 +519,7 @@ components:
         - title
         - link
         - issues
+        - unreadable
       properties:
         number:
           type: integer
@@ -532,6 +533,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LinkedIssue'
+        unreadable:
+          type: boolean
+          description: True when Lanes could not read the issues of the pull request. Its list of issues is then empty because Lanes could not read it, not because there are none. Open the pull request on GitHub to read its linked issues.
     LinkedIssue:
       type: object
       required:
