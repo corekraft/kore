@@ -21,7 +21,7 @@ paths:
         A put for a released id starts a new admission only with a higher attempt. A retry of a failed create sends the next attempt.
         A put with an older attempt, or with the attempt of a released id, is refused with attempt-stale, so a delayed duplicate holds no capacity.
         Store limit: Lanes keeps the attempts only while it uses a database and its store. With no database,
-        Lanes keeps the attempts in memory, so a restart forgets them. A released id is forgotten after 30 days.
+        Lanes keeps the attempts in memory, so a restart forgets them. A released row stays in the store.
         See [feat(lanes): a late put after delete cannot hold node capacity without end](https://github.com/corekraft/kore/issues/8349).
       security:
         - oauth2:
@@ -63,6 +63,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          description: The database that holds the admissions is unavailable, with the code admission-store-unavailable. Check spring.datasource.url and send the call again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     get:
       operationId: getAdmission
       summary: Read the answer for one sandbox.
@@ -90,6 +96,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Lanes holds no admission for this id. The code is admission-not-found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The database that holds the admissions is unavailable, with the code admission-store-unavailable. Check spring.datasource.url and send the call again.
           content:
             application/json:
               schema:
@@ -128,6 +140,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: The token lacks the admit scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: The database that holds the admissions is unavailable, with the code admission-store-unavailable. Check spring.datasource.url and send the call again.
           content:
             application/json:
               schema:
@@ -213,6 +231,7 @@ components:
             - admission-not-found
             - shape-conflict
             - attempt-stale
+            - admission-store-unavailable
         message:
           type: string
           description: What went wrong.

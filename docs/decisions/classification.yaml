@@ -1840,6 +1840,6 @@
   "0501":
     {
       "home": "lanes",
-      "why": "Keeps the admissions and their attempts of Lanes in the database when the database exists, and forgets a released id 30 days after its release.",
+      "why": "Keeps the admissions and their attempts of Lanes in the database when the database exists, and keeps a released id.",
     },
 }

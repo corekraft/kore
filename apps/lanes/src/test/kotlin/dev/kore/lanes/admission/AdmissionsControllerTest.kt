@@ -9,6 +9,7 @@ import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
+import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.http.HttpStatus
 
 class AdmissionsControllerTest {
@@ -148,6 +149,31 @@ class AdmissionsControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(codeOf(response.body)).isEqualTo("shape-too-large")
         assertThat((response.body as ErrorBody).message).contains("can never start")
+    }
+
+    @Test
+    fun `answers 503 admission-store-unavailable when the store fails on the database`() {
+        admitted()
+        val failingStore = object : AdmissionStore {
+            override fun load(): List<StoredAdmission> = emptyList()
+
+            override fun save(admission: StoredAdmission) {
+                throw DataAccessResourceFailureException("The database is down.")
+            }
+        }
+        val liveLedger = AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = failingStore)
+        val live = AdmissionsController(liveLedger, gate) { it == "lanes-weights" }
+
+        val response = live.admit("s", "Bearer t", body())
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        assertThat(response.body).isEqualTo(
+            ErrorBody(
+                code = "admission-store-unavailable",
+                message = "Lanes cannot reach the database that holds the admissions.",
+                next = "Check `spring.datasource.url` and the database connection, then send the call again.",
+            ),
+        )
     }
 
     @Test

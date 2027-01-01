@@ -95,12 +95,26 @@ class AdmissionsContractTest {
     }
 
     @Test
-    fun `says the attempts stay only with a database store and forgets a released id after 30 days`() {
+    fun `says the attempts stay only with a database store and a released row stays`() {
         assertThat(operation("put")["description"].toString())
             .contains(
                 "Lanes keeps the attempts only while it uses a database and its store",
-                "A released id is forgotten after 30 days",
+                "A released row stays in the store",
             )
+            .doesNotContain("30 days")
+    }
+
+    @Test
+    fun `answers 503 admission-store-unavailable on each route when the database is unavailable`() {
+        listOf("put", "get", "delete").forEach { method ->
+            val refusal = response(method, "503")
+            assertThat(refusal["description"].toString())
+                .describedAs("503 of $method")
+                .contains("admission-store-unavailable")
+            assertThat(schemaRefOf(refusal))
+                .describedAs("error body of 503 on $method")
+                .isEqualTo("#/components/schemas/Error")
+        }
     }
 
     @Test
@@ -117,7 +131,7 @@ class AdmissionsContractTest {
 
     @Test
     fun `releases a sandbox with 204 for the attempt it holds, and 204 also for an unknown id`() {
-        assertThat(operation("delete")["responses"].asMap().keys).containsExactlyInAnyOrder("204", "400", "401", "403")
+        assertThat(operation("delete")["responses"].asMap().keys).containsExactlyInAnyOrder("204", "400", "401", "403", "503")
         assertThat(response("delete", "204")["description"].toString()).contains("unknown", "older attempt")
     }
 
@@ -222,6 +236,7 @@ class AdmissionsContractTest {
             "admission-not-found",
             "shape-conflict",
             "attempt-stale",
+            "admission-store-unavailable",
         )
 
         fun loadContract(): Map<String, Any?> {

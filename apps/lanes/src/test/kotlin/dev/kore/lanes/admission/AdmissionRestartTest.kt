@@ -99,9 +99,5 @@ class AdmissionRestartTest {
             }
             rows[admission.sandboxId] = admission
         }
-
-        override fun forget(sandboxId: String) {
-            rows.remove(sandboxId)
-        }
     }
 }

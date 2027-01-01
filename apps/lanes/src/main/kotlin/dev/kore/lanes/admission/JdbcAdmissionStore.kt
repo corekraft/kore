@@ -26,10 +26,6 @@ class JdbcAdmissionStore(private val jdbc: JdbcTemplate) : AdmissionStore {
         )
     }
 
-    override fun forget(sandboxId: String) {
-        jdbc.update(FORGET_SQL, sandboxId)
-    }
-
     private companion object {
         val JSON = JsonMapper.builder().build()
 
@@ -80,7 +76,5 @@ class JdbcAdmissionStore(private val jdbc: JdbcTemplate) : AdmissionStore {
                 services = EXCLUDED.services,
                 released_at = EXCLUDED.released_at
         """
-
-        const val FORGET_SQL = "DELETE FROM admissions WHERE sandbox_id = ? AND state = 'released'"
     }
 }

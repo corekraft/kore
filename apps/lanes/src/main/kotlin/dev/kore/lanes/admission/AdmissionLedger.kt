@@ -3,8 +3,6 @@ package dev.kore.lanes.admission
 import dev.kore.lanes.weights.SlotProduct
 import dev.kore.lanes.weights.choose
 import java.math.BigDecimal
-import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 
 enum class FullLimit { CPU, MEMORY, SANDBOXES, LARGE_SANDBOXES }
@@ -25,8 +23,6 @@ class StaleAttempt(sandboxId: String, attempt: Int, val latest: Int) : RuntimeEx
     "Lanes already saw attempt $latest of sandbox `$sandboxId`, so it refuses attempt $attempt.",
 )
 
-private val RELEASED_ID_LIFETIME: Duration = Duration.ofDays(30)
-
 class AdmissionLedger(
     private val nodeCpuMillis: Int,
     private val nodeMemoryMiB: Int,
@@ -35,7 +31,6 @@ class AdmissionLedger(
     private val largeMemoryMiB: Int = 5320,
     private val weights: () -> Map<String, Long> = { emptyMap() },
     private val store: AdmissionStore = AdmissionStore.InMemory,
-    private val clock: Clock = Clock.systemUTC(),
 ) {
     private val running = LinkedHashMap<String, AdmissionShape>()
     private val waiting = LinkedHashMap<String, AdmissionShape>()
@@ -61,7 +56,6 @@ class AdmissionLedger(
         lane: String = "",
         services: List<String> = emptyList(),
     ): Admission {
-        forgetReleased()
         val latest = latestAttempts[sandboxId]
         val shape = AdmissionShape(product, cpuMillis, memoryMiB, lane, services.sorted())
         val held = running[sandboxId] ?: waiting[sandboxId]
@@ -95,7 +89,6 @@ class AdmissionLedger(
 
     @Synchronized
     fun release(sandboxId: String, attempt: Int) {
-        forgetReleased()
         val latest = latestAttempts[sandboxId]
         if (latest != null && attempt < latest) return
         val refused = refusedAttempts.remove(sandboxId) ?: attempt
@@ -103,7 +96,7 @@ class AdmissionLedger(
         latestAttempts[sandboxId] = maxOf(attempt, refused)
         running.remove(sandboxId)
         waiting.remove(sandboxId)
-        if (wasHeld || latest == null) releasedAt[sandboxId] = clock.instant()
+        if (wasHeld || latest == null) releasedAt[sandboxId] = Instant.now()
         persist(sandboxId)
         startWaiters()
     }
@@ -192,17 +185,6 @@ class AdmissionLedger(
             AdmissionState.RUNNING -> running[stored.sandboxId] = checkNotNull(stored.shape)
             AdmissionState.WAITING -> waiting[stored.sandboxId] = checkNotNull(stored.shape)
             AdmissionState.RELEASED -> releasedAt[stored.sandboxId] = checkNotNull(stored.releasedAt)
-        }
-    }
-
-    private fun forgetReleased() {
-        val cutoff = clock.instant().minus(RELEASED_ID_LIFETIME)
-        val expired = releasedAt.filterValues { it.isBefore(cutoff) }.keys.toList()
-        expired.forEach { sandboxId ->
-            releasedAt.remove(sandboxId)
-            latestAttempts.remove(sandboxId)
-            refusedAttempts.remove(sandboxId)
-            store.forget(sandboxId)
         }
     }
 

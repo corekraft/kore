@@ -33,6 +33,25 @@ class AdmissionStoreJdbcTest {
     }
 
     @Test
+    fun `keeps a released row in PostgreSQL 31 days after the release`() {
+        val jdbc = ClaimsDatabase.migratedJdbc()
+        val store = JdbcAdmissionStore(jdbc)
+        val ledger = AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = store)
+        ledger.admit("done", 1, "lanes", 1000, 1024)
+        ledger.release("done", 1)
+        jdbc.update("UPDATE admissions SET released_at = now() - interval '31 days' WHERE sandbox_id = ?", "done")
+
+        val restarted = AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = JdbcAdmissionStore(jdbc))
+        restarted.admit("other", 1, "lanes", 1000, 1024)
+
+        assertThatThrownBy { restarted.admit("done", 1, "lanes", 1000, 1024) }
+            .isInstanceOf(StaleAttempt::class.java)
+            .hasMessageContaining("already saw attempt 1")
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM admissions WHERE sandbox_id = ?", Long::class.java, "done"))
+            .isEqualTo(1)
+    }
+
+    @Test
     fun `keeps the shape and the order of a waiting sandbox in PostgreSQL`() {
         val jdbc = ClaimsDatabase.migratedJdbc()
         val store = JdbcAdmissionStore(jdbc)

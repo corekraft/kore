@@ -27,13 +27,9 @@ interface AdmissionStore {
 
     fun save(admission: StoredAdmission)
 
-    fun forget(sandboxId: String)
-
     object InMemory : AdmissionStore {
         override fun load(): List<StoredAdmission> = emptyList()
 
         override fun save(admission: StoredAdmission) = Unit
-
-        override fun forget(sandboxId: String) = Unit
     }
 }

@@ -16,10 +16,6 @@ class AdmissionsConfigurationTest {
         override fun save(admission: StoredAdmission) {
             rows[admission.sandboxId] = admission
         }
-
-        override fun forget(sandboxId: String) {
-            rows.remove(sandboxId)
-        }
     }
 
     private fun startedAfterRelease(flagOn: Boolean): String {
