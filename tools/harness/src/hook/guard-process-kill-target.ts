@@ -30,17 +30,17 @@ const PARENT_TARGET = stop(
   "`kill` takes its target from a parent id that this command reads (`ps -o ppid`, `PPid` in /proc, `$PPID` or `pgrep -P`). A parent can be the user service of systemd, which holds the sessions, timers and writers of your user.",
 );
 
-type PidTarget = { kind: "pid"; pid: number; word: string };
+type PidTarget = { kind: "pid"; pid: number; word: string; value: string };
 
 type Target =
-  | { kind: "parent" }
-  | PidTarget
-  | { kind: "own" }
-  | { kind: "unknown" };
+  { kind: "parent" } | PidTarget | { kind: "own" } | { kind: "unknown" };
 
 export type Values = (name: string) => string[];
 
 const noValues: Values = () => [];
+
+const named = (typed: string, value: string): string =>
+  typed === value ? typed : `${typed} (${value})`;
 
 export const boundValues =
   (found: Run[]): Values =>
@@ -50,12 +50,12 @@ export const boundValues =
       .filter(([variable]) => variable === name)
       .map(([, value]) => value);
 
-function resolve(word: string, values: Values): Target[] {
+function resolve(word: string, values: Values, typed = word): Target[] {
   if (match.PARENT_READ.test(word)) {
     return [{ kind: "parent" }];
   }
   if (/^[+-]?\d+$/.test(word)) {
-    return [{ kind: "pid", pid: Number(word), word }];
+    return [{ kind: "pid", pid: Number(word), word: typed, value: word }];
   }
   if (match.PROCESS_ID.test(word) || match.PID_FILE.test(word)) {
     return [{ kind: "own" }];
@@ -64,36 +64,37 @@ function resolve(word: string, values: Values): Target[] {
   const bound = name === undefined ? [] : values(name);
   return bound.length === 0
     ? [{ kind: "unknown" }]
-    : bound.flatMap((value) => resolve(value, noValues));
+    : bound.flatMap((value) => resolve(value, noValues, typed));
 }
 
 function pidFinding(target: PidTarget, table: ProcessTable): Finding {
-  const { pid, word } = target;
+  const { pid, word, value } = target;
+  const targetName = named(word, value);
   if (pid === 0) {
     return stop(
-      `\`kill\` with the target ${word} sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.`,
+      `\`kill\` with the target ${targetName} sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.`,
     );
   }
   if (pid === -1) {
     return stop(
-      `\`kill\` with the target ${word} stops every process of your user, which holds the sessions, timers and writers of all lanes.`,
+      `\`kill\` with the target ${targetName} stops every process of your user, which holds the sessions, timers and writers of all lanes.`,
     );
   }
   const id = Math.abs(pid);
   const subject = pid < 0 ? `the group of pid ${id}` : `pid ${id}`;
   if (id === 1) {
     return stop(
-      `\`kill\` with the target ${word} stops pid 1, the init of the host, which holds every session, timer and writer.`,
+      `\`kill\` with the target ${targetName} stops pid 1, the init of the host, which holds every session, timer and writer.`,
     );
   }
   if (table.nameOf(id) === "systemd") {
     return stop(
-      `\`kill\` with the target ${word} stops ${subject}, which is systemd and holds the sessions, timers and writers of your user.`,
+      `\`kill\` with the target ${targetName} stops ${subject}, which is systemd and holds the sessions, timers and writers of your user.`,
     );
   }
   if (table.ancestorsOfSession().includes(id)) {
     return stop(
-      `\`kill\` with the target ${word} stops ${subject}, an ancestor of this session, so it stops this session and the sessions above it.`,
+      `\`kill\` with the target ${targetName} stops ${subject}, an ancestor of this session, so it stops this session and the sessions above it.`,
     );
   }
   return null;
@@ -149,15 +150,26 @@ const stopsUnit = (word: string): boolean => STOP_VERBS.has(word);
 
 const stopVerb = (args: string[]): string | undefined => args.find(stopsUnit);
 
-function namesOf(word: string, values: Values): string[] {
+function namesOf(
+  word: string,
+  values: Values,
+): { typed: string; value: string }[] {
   const name = match.VARIABLE.exec(word)?.[1];
-  return name === undefined ? [word] : values(name);
+  return name === undefined
+    ? [{ typed: word, value: word }]
+    : values(name).map((value) => ({ typed: word, value }));
 }
 
-const sessionUnit = (args: string[], values: Values): string | undefined =>
-  args
-    .flatMap((word) => namesOf(word, values))
-    .find((name) => match.SESSION_UNIT.test(name));
+const sessionUnit = (args: string[], values: Values): string | undefined => {
+  for (const word of args) {
+    for (const { typed, value } of namesOf(word, values)) {
+      if (match.SESSION_UNIT.test(value)) {
+        return named(typed, value);
+      }
+    }
+  }
+  return undefined;
+};
 
 export function serviceFinding(found: Run[], values: Values): Finding {
   for (const run of found) {
@@ -165,14 +177,14 @@ export function serviceFinding(found: Run[], values: Values): Finding {
       const user = run.args.includes("--user");
       if (user && run.args.includes("exit")) {
         return stop(
-          "`systemctl --user exit` ends the user service of systemd, which holds the sessions, timers and writers of your user.",
+          "`systemctl` with `--user` and the verb exit ends the user service of systemd, which holds the sessions, timers and writers of your user.",
         );
       }
       const verb = stopVerb(run.args);
       const unit = sessionUnit(run.args, values);
       if (verb !== undefined && unit !== undefined) {
         return stop(
-          `\`systemctl${user ? " --user" : ""} ${verb} ${unit}\` stops a unit that holds the sessions of your user.`,
+          `\`systemctl\` with the verb ${verb} and the unit ${unit} stops a unit that holds the sessions of your user.`,
         );
       }
     }
@@ -180,7 +192,7 @@ export function serviceFinding(found: Run[], values: Values): Finding {
       const verb = run.args.find((arg) => match.LOGIN_KILLS.test(arg));
       if (verb !== undefined) {
         return stop(
-          `\`loginctl ${verb}\` ends login sessions and the processes in them, which other lanes can share.`,
+          `\`loginctl\` with the verb ${verb} ends login sessions and the processes in them, which other lanes can share.`,
         );
       }
     }
@@ -188,7 +200,7 @@ export function serviceFinding(found: Run[], values: Values): Finding {
   return null;
 }
 
-type UnitStop = { prefix: string; unit: string };
+type UnitStop = { verb: string; unit: string };
 
 const unitStops = (found: Run[]): UnitStop[] =>
   found.flatMap((run) => {
@@ -199,8 +211,7 @@ const unitStops = (found: Run[]): UnitStop[] =>
     if (verb === undefined) {
       return [];
     }
-    const prefix = `systemctl${run.args.includes("--user") ? " --user" : ""} ${verb}`;
-    return run.args.map((unit) => ({ prefix, unit }));
+    return run.args.map((unit) => ({ verb, unit }));
   });
 
 const unset = (word: string, values: Values): boolean => {
@@ -208,10 +219,10 @@ const unset = (word: string, values: Values): boolean => {
   return name !== undefined && values(name).length === 0;
 };
 
-const unitWarning = ({ prefix, unit }: UnitStop): Finding =>
+const unitWarning = ({ verb, unit }: UnitStop): Finding =>
   warn(
     "process-kill-target",
-    `\`${prefix} ${unit}\` names a unit that this command does not set, so the guard cannot check it. The command runs. Name the unit in the command, such as \`${prefix} <unit>\`, so the guard can check it.`,
+    `\`systemctl\` with the verb ${verb} and the unit ${unit} names a unit that this command does not set, so the guard cannot check it. Write the name of the unit in the command, so that the guard can check it.`,
   );
 
 export function unresolvedWarning(found: Run[], values: Values): Finding {
@@ -221,7 +232,7 @@ export function unresolvedWarning(found: Run[], values: Values): Finding {
   if (word !== undefined) {
     return warn(
       "process-kill-target",
-      `\`kill ${word}\` names a pid that this command does not set, so the guard cannot check it. The command runs. Run \`kill <pid>\` only with a pid that you started and whose command line you just read.`,
+      `\`kill\` with the target ${word} names a pid that this command does not set, so the guard cannot check it. Run \`kill <pid>\` only with a pid that you started and whose command line you just read.`,
     );
   }
   const unbound = unitStops(found).find(({ unit }) => unset(unit, values));

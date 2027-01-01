@@ -136,7 +136,7 @@ describe("a pid that the guard cannot resolve from a variable", () => {
       action: "warn",
       rule: "process-kill-target",
       message:
-        "[guard:process-kill-target] `kill $PID` names a pid that this command does not set, so the guard cannot check it. The command runs. Run `kill <pid>` only with a pid that you started and whose command line you just read.",
+        "[guard:process-kill-target] `kill` with the target $PID names a pid that this command does not set, so the guard cannot check it. Run `kill <pid>` only with a pid that you started and whose command line you just read.",
     });
   });
 
@@ -216,7 +216,7 @@ describe("a process table that cannot read /proc", () => {
     });
     expect(checkProcessKillTarget("kill 4242", denied)?.message).toBe(
       refused(
-        "The guard cannot read `/proc/4242/comm` (EACCES), so it fails closed on this pid.",
+        "The guard cannot read `/proc/4242/comm` (EACCES), so it cannot tell if this pid holds sessions of your user.",
       ),
     );
   });
@@ -224,7 +224,7 @@ describe("a process table that cannot read /proc", () => {
 
 describe("a read error of /proc through evaluateBash", () => {
   const readError =
-    "The guard cannot read `/proc/4242/comm` (EACCES), so it fails closed on this pid.";
+    "The guard cannot read `/proc/4242/comm` (EACCES), so it cannot tell if this pid holds sessions of your user.";
 
   const context = (mode: "audit" | "enforce"): GuardContext => ({
     root: "/repo",

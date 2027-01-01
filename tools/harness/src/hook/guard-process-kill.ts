@@ -95,7 +95,7 @@ const readFailure = (error: unknown, path: string): Finding => {
   const reason = typeof code === "string" ? code : "unknown";
   return block(
     "process-kill-target",
-    `The guard cannot read \`${path}\` (${reason}), so it fails closed on this pid. ${match.WAY}`,
+    `The guard cannot read \`${path}\` (${reason}), so it cannot tell if this pid holds sessions of your user. ${match.WAY}`,
   );
 };
 

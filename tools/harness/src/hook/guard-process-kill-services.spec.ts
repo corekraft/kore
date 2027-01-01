@@ -81,7 +81,7 @@ describe("the refusal of a stop of a service or a login", () => {
       checkProcessKillTarget("systemctl --user exit", madeUp)?.message,
     ).toBe(
       refused(
-        "`systemctl --user exit` ends the user service of systemd, which holds the sessions, timers and writers of your user.",
+        "`systemctl` with `--user` and the verb exit ends the user service of systemd, which holds the sessions, timers and writers of your user.",
       ),
     );
   });
@@ -92,7 +92,7 @@ describe("the refusal of a stop of a service or a login", () => {
         ?.message,
     ).toBe(
       refused(
-        "`systemctl --user stop user@1000.service` stops a unit that holds the sessions of your user.",
+        "`systemctl` with the verb stop and the unit user@1000.service stops a unit that holds the sessions of your user.",
       ),
     );
   });
@@ -102,7 +102,7 @@ describe("the refusal of a stop of a service or a login", () => {
       checkProcessKillTarget("systemctl kill user-1000.slice", madeUp)?.message,
     ).toBe(
       refused(
-        "`systemctl kill user-1000.slice` stops a unit that holds the sessions of your user.",
+        "`systemctl` with the verb kill and the unit user-1000.slice stops a unit that holds the sessions of your user.",
       ),
     );
   });
@@ -139,12 +139,12 @@ describe("a stop of a unit from a variable that the command does not set", () =>
     },
   );
 
-  it("warns in one line that names the unit, and says the command runs", () => {
+  it("warns in one line that names the unit, and says how to set it", () => {
     expect(processKillWarning("systemctl --user stop $unit")).toEqual({
       action: "warn",
       rule: "process-kill-target",
       message:
-        "[guard:process-kill-target] `systemctl --user stop $unit` names a unit that this command does not set, so the guard cannot check it. The command runs. Name the unit in the command, such as `systemctl --user stop <unit>`, so the guard can check it.",
+        "[guard:process-kill-target] `systemctl` with the verb stop and the unit $unit names a unit that this command does not set, so the guard cannot check it. Write the name of the unit in the command, so that the guard can check it.",
     });
   });
 

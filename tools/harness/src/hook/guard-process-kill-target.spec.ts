@@ -85,7 +85,7 @@ describe("a kill finding", () => {
     const found = runs(command);
     expect(killFinding(found, command, boundValues(found), madeUp)).toEqual(
       blocked(
-        "`kill` with the target 1127 stops pid 1127, which is systemd and holds the sessions, timers and writers of your user.",
+        "`kill` with the target $pid (1127) stops pid 1127, which is systemd and holds the sessions, timers and writers of your user.",
       ),
     );
   });
@@ -102,19 +102,19 @@ describe("a service finding", () => {
   it.each([
     [
       "systemctl --user stop user@1000.service",
-      "`systemctl --user stop user@1000.service` stops a unit that holds the sessions of your user.",
+      "`systemctl` with the verb stop and the unit user@1000.service stops a unit that holds the sessions of your user.",
     ],
     [
       "systemctl kill user-1000.slice",
-      "`systemctl kill user-1000.slice` stops a unit that holds the sessions of your user.",
+      "`systemctl` with the verb kill and the unit user-1000.slice stops a unit that holds the sessions of your user.",
     ],
     [
       "systemctl --user exit",
-      "`systemctl --user exit` ends the user service of systemd, which holds the sessions, timers and writers of your user.",
+      "`systemctl` with `--user` and the verb exit ends the user service of systemd, which holds the sessions, timers and writers of your user.",
     ],
     [
       "loginctl terminate-session 3",
-      "`loginctl terminate-session` ends login sessions and the processes in them, which other lanes can share.",
+      "`loginctl` with the verb terminate-session ends login sessions and the processes in them, which other lanes can share.",
     ],
   ])("refuses %s", (command, message) => {
     const found = runs(command);
@@ -126,7 +126,7 @@ describe("a service finding", () => {
     const found = runs(command);
     expect(serviceFinding(found, boundValues(found))).toEqual(
       blocked(
-        "`systemctl --user stop user@1000.service` stops a unit that holds the sessions of your user.",
+        "`systemctl` with the verb stop and the unit $u (user@1000.service) stops a unit that holds the sessions of your user.",
       ),
     );
   });
@@ -146,7 +146,7 @@ describe("a warning for a variable that the guard cannot resolve", () => {
     ).toBeNull();
     expect(unresolvedWarning(found, boundValues(found))).toEqual(
       warned(
-        "`kill $PID` names a pid that this command does not set, so the guard cannot check it. The command runs. Run `kill <pid>` only with a pid that you started and whose command line you just read.",
+        "`kill` with the target $PID names a pid that this command does not set, so the guard cannot check it. Run `kill <pid>` only with a pid that you started and whose command line you just read.",
       ),
     );
   });
@@ -157,7 +157,7 @@ describe("a warning for a variable that the guard cannot resolve", () => {
     expect(serviceFinding(found, boundValues(found))).toBeNull();
     expect(unresolvedWarning(found, boundValues(found))).toEqual(
       warned(
-        "`systemctl --user stop $unit` names a unit that this command does not set, so the guard cannot check it. The command runs. Name the unit in the command, such as `systemctl --user stop <unit>`, so the guard can check it.",
+        "`systemctl` with the verb stop and the unit $unit names a unit that this command does not set, so the guard cannot check it. Write the name of the unit in the command, so that the guard can check it.",
       ),
     );
   });
