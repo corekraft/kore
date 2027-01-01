@@ -7,6 +7,7 @@ import {
 } from "./crd-ownership.js";
 import { componentPatchErrors } from "./patch-validation.js";
 import { takeOwnershipWithoutReason } from "./helm-options.js";
+import { applicationNamespaceErrors } from "./application-namespace-errors.js";
 import type { Component } from "./types.js";
 import { fakeComponent, fakeEnvironment } from "./config-support.js";
 
@@ -17,6 +18,9 @@ vi.mock("./crd-ownership.js", () => ({
 }));
 vi.mock("./patch-validation.js", () => ({ componentPatchErrors: vi.fn() }));
 vi.mock("./helm-options.js", () => ({ takeOwnershipWithoutReason: vi.fn() }));
+vi.mock("./application-namespace-errors.js", () => ({
+  applicationNamespaceErrors: vi.fn(),
+}));
 
 const environment = fakeEnvironment({
   provider: "k3d",
@@ -33,6 +37,7 @@ beforeEach(() => {
   vi.mocked(crdNameFormatErrors).mockReturnValue([]);
   vi.mocked(componentPatchErrors).mockReturnValue([]);
   vi.mocked(takeOwnershipWithoutReason).mockReturnValue(false);
+  vi.mocked(applicationNamespaceErrors).mockReturnValue([]);
 });
 
 test("a release that takes over objects without a reason is named, and the others are not", () => {
@@ -110,42 +115,17 @@ test("each component's name errors and patch errors follow the catalog-wide erro
   ]);
 });
 
-test("applicationNamespace is refused when not a boolean, on a fixed system namespace, or beside a platform component, and each message names its fix", () => {
-  const grants = (fields: Partial<Component>) =>
-    fakeComponent({ ownsCRDs: [], namespace: "grants", ...fields });
-  expect(
-    catalogErrors(environment, [
-      grants({
-        name: "kore-grants-certificate",
-        applicationNamespace: "yes" as unknown as boolean,
-      }),
-    ]),
-  ).toEqual([
+test("the applicationNamespace errors are reported after the CRD and patch errors, and each one is named as the catalog's error", () => {
+  const components = [component("kore-grants-certificate")];
+  vi.mocked(crdGroupErrors).mockReturnValue(["catalog-wide"]);
+  vi.mocked(applicationNamespaceErrors).mockReturnValue([
     "kore-grants-certificate: applicationNamespace must be a boolean. Set it to true or false in infra/catalog/components.yaml.",
   ]);
-  expect(
-    catalogErrors(environment, [
-      fakeComponent({
-        ownsCRDs: [],
-        name: "kore-signin",
-        namespace: "kube-system",
-        applicationNamespace: true,
-      }),
-    ]),
-  ).toEqual([
-    "kore-signin: applicationNamespace is refused in fixed system namespace kube-system, which is always a platform namespace. Remove applicationNamespace from kore-signin, or give it its own application namespace.",
+  expect(catalogErrors(environment, components)).toEqual([
+    "catalog-wide",
+    "kore-grants-certificate: applicationNamespace must be a boolean. Set it to true or false in infra/catalog/components.yaml.",
   ]);
-  expect(
-    catalogErrors(environment, [
-      grants({ name: "kore-grants-certificate", applicationNamespace: true }),
-      grants({ name: "kore-registry" }),
-    ]),
-  ).toEqual([
-    "kore-grants-certificate: applicationNamespace is refused because namespace grants also holds kore-registry, which does not set applicationNamespace. Give kore-grants-certificate its own namespace, or remove applicationNamespace from kore-grants-certificate.",
+  expect(vi.mocked(applicationNamespaceErrors).mock.calls).toEqual([
+    [components],
   ]);
-  expect(
-    catalogErrors(environment, [
-      grants({ name: "kore-grants-certificate", applicationNamespace: true }),
-    ]),
-  ).toEqual([]);
 });
