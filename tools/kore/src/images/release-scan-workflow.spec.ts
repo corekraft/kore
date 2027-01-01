@@ -190,7 +190,7 @@ test("scans the pushed Kotlin BFF image by digest directly after its push and si
   expect(scriptLinesOf(scanStep)).toEqual([
     'bash .github/scripts/scan-release-image.sh kotlin-bff "registry:$BFF_TEMPLATE_IMAGE@$BFF_TEMPLATE_DIGEST" || true',
   ]);
-  expect(scanStep?.["timeout-minutes"]).toBe(3);
+  expect(scanStep?.["timeout-minutes"]).toBe(6);
   expect(scanStep?.["continue-on-error"]).toBe(true);
   expect(stepNamed(publishName)?.["working-directory"]).toBe(
     "templates/kotlin-bff",
@@ -246,7 +246,7 @@ test("every step of the scan fails no release through continue-on-error or a fix
   }
   const fixedLimits: Record<string, number> = {
     "Install the pinned Node, Syft and Grype for the image scans": 3,
-    "Scan the pushed Kotlin BFF template image by digest": 3,
+    "Scan the pushed Kotlin BFF template image by digest": 6,
     "Scan the Keycloak image before its push": 3,
     "Collect the image scan database records": 3,
     "Name the image scan database record": 3,
