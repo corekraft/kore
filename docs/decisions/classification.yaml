@@ -1757,4 +1757,9 @@
       "home": "lanes",
       "why": "Starts one agent sandbox for a claim, binds the claim and its Idempotency-Key to the holder, and stores the leaf-already-claimed refusal so a late repeat gets the stored 409.",
     },
+  "0513":
+    {
+      "home": "evidence-activation",
+      "why": "Sets the nonprod proof route for observability-query-data: its first platform up after the merge is the proof run, with a same-day revert if it fails.",
+    },
 }
