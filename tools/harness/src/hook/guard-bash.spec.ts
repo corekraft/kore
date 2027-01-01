@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bareGlob } from "./guard-bare-glob.js";
 import { checkBashSegment } from "./guard-bash-segment.js";
 import { domainLeak } from "./guard-leak.js";
-import { checkProcessKill } from "./guard-process-kill.js";
+import {
+  checkProcessKill,
+  checkProcessKillTarget,
+  processKillWarning,
+} from "./guard-process-kill.js";
 import { evaluateBash } from "./guard-bash.js";
 import { unquotedGlob } from "./guard-unquoted-glob.js";
 import {
@@ -30,7 +34,11 @@ vi.mock("./guard-bash-segment.js", () => ({ checkBashSegment: vi.fn() }));
 vi.mock("./guard-bare-glob.js", () => ({ bareGlob: vi.fn() }));
 vi.mock("./guard-unquoted-glob.js", () => ({ unquotedGlob: vi.fn() }));
 vi.mock("./guard-leak.js", () => ({ domainLeak: vi.fn(() => null) }));
-vi.mock("./guard-process-kill.js", () => ({ checkProcessKill: vi.fn() }));
+vi.mock("./guard-process-kill.js", () => ({
+  checkProcessKill: vi.fn(),
+  checkProcessKillTarget: vi.fn(),
+  processKillWarning: vi.fn(),
+}));
 vi.mock("./guard-shell.js", () => ({
   execGlobQualifier: vi.fn(),
   rawWords: vi.fn(),
@@ -66,6 +74,8 @@ beforeEach(() => {
   vi.mocked(unquotedGlob).mockReturnValue(null);
   vi.mocked(bareGlob).mockResolvedValue(null);
   vi.mocked(checkProcessKill).mockReturnValue(null);
+  vi.mocked(checkProcessKillTarget).mockReturnValue(null);
+  vi.mocked(processKillWarning).mockReturnValue(null);
   vi.mocked(checkBashSegment).mockResolvedValue([]);
   vi.mocked(applyMode).mockImplementation((finding: Finding) => finding);
   vi.mocked(weigh).mockReturnValue(ALLOW);
@@ -94,6 +104,8 @@ describe("evaluateBash weighing", () => {
       null,
       segmentFinding,
       bare,
+      null,
+      null,
       null,
       null,
       null,
@@ -140,6 +152,38 @@ describe("evaluateBash weighing", () => {
   });
 });
 
+describe("a fault in the process-kill guard", () => {
+  it("lets a throw from checkProcessKill out of evaluateBash unchanged", async () => {
+    const failure = new Error("boom in the process-kill guard");
+    vi.mocked(checkProcessKill).mockImplementation(() => {
+      throw failure;
+    });
+    await expect(evaluateBash("kill 1", ctx)).rejects.toBe(failure);
+  });
+});
+
+describe("the target rule of the process-kill guard", () => {
+  it("weighs a warning for an unresolved pid after the modes, so no mode turns it into a block", async () => {
+    const warning: Hit = {
+      action: "warn",
+      rule: "process-kill-target",
+      message: "w",
+    };
+    vi.mocked(processKillWarning).mockReturnValue(warning);
+    await evaluateBash("kill $PID", ctx);
+    expect(applyMode).not.toHaveBeenCalledWith(warning, ctx);
+    expect(vi.mocked(weigh).mock.calls[0]?.[0]).toContain(warning);
+  });
+
+  it("applies the mode of the target rule to its refusal before weighing it", async () => {
+    const target = hit("process-kill-target");
+    vi.mocked(checkProcessKillTarget).mockReturnValue(target);
+    await evaluateBash("kill $PPID", ctx);
+    expect(applyMode).toHaveBeenCalledWith(target, ctx);
+    expect(vi.mocked(weigh).mock.calls[0]?.[0]).toContain(target);
+  });
+});
+
 describe("the zsh rules under a verified bash", () => {
   const bash: GuardContext = { ...ctx, verifiedBash: true };
 
@@ -154,6 +198,8 @@ describe("the zsh rules under a verified bash", () => {
     expect(bareGlob).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
     expect(vi.mocked(weigh).mock.calls[0]?.[0]).toEqual([
+      null,
+      null,
       null,
       null,
       null,
@@ -176,6 +222,8 @@ describe("the zsh rules under a verified bash", () => {
       null,
       hit("unquoted-glob"),
       segmentFinding,
+      null,
+      null,
       null,
       null,
     ]);
