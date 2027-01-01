@@ -44,7 +44,7 @@ export interface FeatureGates extends GateTexts {
       ReadonlyMap<string, boolean | undefined>
     >;
     readonly texts: ReadonlyMap<string, string>;
-    readonly config?: ReadonlyMap<string, string>;
+    readonly config?: ReadonlyMap<string, string | undefined>;
   };
 }
 

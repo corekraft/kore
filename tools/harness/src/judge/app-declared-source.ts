@@ -1,3 +1,4 @@
+import { parseAllDocuments } from "yaml";
 import type { ChangedFile } from "./diff.js";
 import { APP_FLAG_FILE } from "./overlay-features.js";
 
@@ -18,6 +19,9 @@ const NEGATED = /!/;
 const IMPORT = /^\s*import\s/;
 const LINE_COMMENT = /(^|\s)\/\/.*$/;
 const YAML_COMMENT = /(^|\s)#.*$/;
+const YAML_FILE = /\.ya?ml$/;
+const PROPERTIES_COMMENT = /^[#!]/;
+const PROPERTY = /^([^\s=:]+)\s*[=:]?\s*(.*)$/;
 
 export const appOf = (file: ChangedFile): string =>
   APP_SOURCE.exec(file.path)?.[1] ?? "";
@@ -79,10 +83,57 @@ export function codeOf(text: string): string {
     .join("\n");
 }
 
-function namesIn(line: string, app: string): string[] {
-  return [...line.matchAll(QUOTED)]
-    .map((m) => m[2] ?? "")
-    .filter((name) => name.startsWith(`${app}.`));
+export interface Setting {
+  key: string;
+  value: unknown;
+}
+
+export const isOff = (value: unknown): boolean =>
+  value === false || value === "false";
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function flatten(value: unknown, prefix: string, into: Setting[]): void {
+  if (isRecord(value)) {
+    for (const [key, child] of Object.entries(value)) {
+      flatten(child, prefix === "" ? key : `${prefix}.${key}`, into);
+    }
+  } else if (prefix !== "") {
+    into.push({ key: prefix, value });
+  }
+}
+
+function yamlSettings(text: string): Setting[] | undefined {
+  const documents = parseAllDocuments(text);
+  if (documents.some((document) => document.errors.length > 0)) {
+    return undefined;
+  }
+  const settings: Setting[] = [];
+  for (const document of documents) {
+    flatten(document.toJS(), "", settings);
+  }
+  return settings;
+}
+
+function propertySettings(text: string): Setting[] | undefined {
+  const settings: Setting[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (line === "" || PROPERTIES_COMMENT.test(line)) {
+      continue;
+    }
+    const match = PROPERTY.exec(line);
+    if (match === null) {
+      return undefined;
+    }
+    settings.push({ key: match[1] ?? "", value: match[2] ?? "" });
+  }
+  return settings;
+}
+
+export function settingsOf(path: string, text: string): Setting[] | undefined {
+  return YAML_FILE.test(path) ? yamlSettings(text) : propertySettings(text);
 }
 
 export function gatesOnLine(line: string, app: string): string[] {
@@ -92,4 +143,10 @@ export function gatesOnLine(line: string, app: string): string[] {
     !MATCH_IF_MISSING.test(line);
   const branched = BRANCH.test(line) && !NEGATED.test(line);
   return annotated || branched ? namesIn(line, app) : [];
+}
+
+function namesIn(line: string, app: string): string[] {
+  return [...line.matchAll(QUOTED)]
+    .map((m) => m[2] ?? "")
+    .filter((name) => name.startsWith(`${app}.`));
 }

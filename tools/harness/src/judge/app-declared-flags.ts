@@ -5,14 +5,17 @@ import {
   envFormOf,
   isAppSource,
   isCovered,
+  isOff,
   lineCommentsOut,
   setsTrue,
+  settingsOf,
 } from "./app-declared-source.js";
 import {
   placeUnits,
   scanApp,
   subjectOf,
   type AppScan,
+  type Unit,
 } from "./app-declared-units.js";
 import { nonTestSources } from "./source-kind.js";
 
@@ -22,7 +25,7 @@ export interface AppDeclaredSources {
     ReadonlyMap<string, boolean | undefined>
   >;
   readonly texts: ReadonlyMap<string, string>;
-  readonly config?: ReadonlyMap<string, string>;
+  readonly config?: ReadonlyMap<string, string | undefined>;
 }
 
 export interface AppDeclaredGate {
@@ -79,21 +82,41 @@ function flagRefusals(
 function configRefusals(
   flag: string,
   app: string,
-  config: string | undefined,
+  config: ReadonlyMap<string, string | undefined> | undefined,
 ): string[] {
   if (config === undefined) {
     return [];
   }
   const env = envFormOf(flag);
-  const code = config
-    .split("\n")
-    .map((line) => lineCommentsOut(line))
-    .join("\n");
-  return setsTrue(code, flag) || setsTrue(code, env)
-    ? [
-        `${flag} is set to true in the application config of apps/${app} at head. Set it to false there, or remove that line, then rerun the precheck`,
-      ]
-    : [];
+  return [...config]
+    .filter(([path]) => path.startsWith(`apps/${app}/`))
+    .flatMap(([path, text]) => {
+      if (text === undefined) {
+        return [
+          `${path} cannot be read at the head commit, so the app flag rule cannot show ${flag} off in it. Make it readable at head, then rerun the precheck`,
+        ];
+      }
+      const settings = settingsOf(path, text);
+      if (settings === undefined) {
+        return [
+          `${path} does not parse at head, so the app flag rule cannot read ${flag} there. Fix its syntax, then rerun the precheck`,
+        ];
+      }
+      return settings
+        .filter(
+          ({ key, value }) => (key === flag || key === env) && !isOff(value),
+        )
+        .map(
+          ({ value }) =>
+            `${flag} has the value ${JSON.stringify(value)} in ${path} at head, not false. Set it to false there, or remove that line, then rerun the precheck`,
+        );
+    });
+}
+
+function unplacedRefusal(flag: string, unit: Unit): string {
+  return unit.framework
+    ? `${subjectOf(unit)} in ${unit.file} loads with ${flag} off: the framework loads it, and no line gates it on that flag. Gate it behind the flag, then rerun the precheck`
+    : `${subjectOf(unit)} in ${unit.file} loads with ${flag} off: no line gates it on that flag, and no gated class refers to it. Gate it behind the flag, or refer to it from a gated class, then rerun the precheck`;
 }
 
 function envFormRefusals(
@@ -120,10 +143,7 @@ function readFlag(
   const placed = placeUnits(flag, scan);
   const unplaced = scan.units
     .filter((unit) => !placed.has(unit.key))
-    .map(
-      (unit) =>
-        `${subjectOf(unit)} in ${unit.file} loads with ${flag} off: no line gates it on that flag, and no gated class refers to it. Gate it behind the flag, or refer to it from a gated class, then rerun the precheck`,
-    );
+    .map((unit) => unplacedRefusal(flag, unit));
   const reached = scan.units.flatMap((unit) => {
     const from = placed.get(unit.key)?.reached;
     return from === undefined || context.newPaths.has(unit.file)
@@ -142,7 +162,7 @@ function readFlag(
             `${flag} cannot be shown declared off, because apps/${scan.app}/flags.yaml cannot be read at the head commit. Make it a JSON object whose flags list names each flag with its default, then rerun the precheck`,
           ]
         : flagRefusals(flag, declared, scan.app, context.overlays)),
-      ...configRefusals(flag, scan.app, context.sources.config?.get(scan.app)),
+      ...configRefusals(flag, scan.app, context.sources.config),
       ...envFormRefusals(flag, context.files),
       ...unplaced,
     ],
@@ -172,6 +192,25 @@ function uncoveredRefusals(files: readonly ChangedFile[]): string[] {
     );
 }
 
+function ungatedRefusals(
+  files: readonly ChangedFile[],
+  scan: AppScan,
+): string[] {
+  return files
+    .filter((file) => isAppSource(file) && appOf(file) === scan.app)
+    .map(
+      (file) =>
+        `${file.path} is a changed behaviour file of apps/${scan.app}, which holds no flag gate while another app in this change does, so the app flag rule cannot show it keeps a flag off. Move it to its own pull request, then rerun the precheck`,
+    );
+}
+
+function unreadableRefusals(scan: AppScan): string[] {
+  return scan.unreadable.map(
+    (path) =>
+      `${path} cannot be read at the head commit, so the app flag rule cannot count the classes in it. Make it readable at head, then rerun the precheck`,
+  );
+}
+
 export function appDeclaredReadingOf(
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
@@ -183,7 +222,8 @@ export function appDeclaredReadingOf(
   const scans = [...new Set(files.filter(isAppSource).map(appOf))].map((app) =>
     scanApp(app, files, sources.texts),
   );
-  if (scans.every((scan) => scan.gates.length === 0)) {
+  const gated = scans.filter((scan) => scan.gates.length > 0);
+  if (gated.length === 0) {
     return undefined;
   }
   const context: ReadingContext = {
@@ -194,7 +234,7 @@ export function appDeclaredReadingOf(
       files.filter((f) => f.status === "added").map((f) => f.path),
     ),
   };
-  const readings = scans.flatMap((scan) =>
+  const readings = gated.flatMap((scan) =>
     [...new Set(scan.gates.map((gate) => gate.flag))].map((flag) =>
       readFlag(flag, scan, context),
     ),
@@ -203,6 +243,10 @@ export function appDeclaredReadingOf(
     gates: readings.flatMap((r) => r.gates),
     refusals: [
       ...uncoveredRefusals(files),
+      ...scans
+        .filter((scan) => scan.gates.length === 0)
+        .flatMap((scan) => ungatedRefusals(files, scan)),
+      ...scans.flatMap(unreadableRefusals),
       ...readings.flatMap((r) => r.refusals),
     ],
     reached: readings.flatMap((r) => r.reached),
