@@ -6,6 +6,14 @@
 {{- dict "action" (dict "name" . "typed_config" (dict "@type" "type.googleapis.com/google.protobuf.StringValue" "value" .)) | toJson }}
 {{- end }}
 
+{{- define "substrate.ipv4Number" -}}
+{{- $number := 0 -}}
+{{- range $octet := splitList "." . -}}
+{{- $number = add (mul $number 256) (atoi $octet) -}}
+{{- end -}}
+{{- $number -}}
+{{- end }}
+
 {{- define "substrate.verdicts" -}}
 matcher_tree:
   input:

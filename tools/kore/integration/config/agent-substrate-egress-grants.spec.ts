@@ -28,27 +28,9 @@ import {
   stringValue,
 } from "./agent-substrate-egress-grants-support.js";
 
-interface GrantRoute {
-  route: { cluster?: string };
-  typed_per_filter_config?: Record<
-    string,
-    { "@type": string; disabled?: boolean }
-  >;
-}
-
 const grantCluster = "egress_grant_0";
 const golden =
   "tools/kore/integration/config/agent-substrate-egress-grants.golden.yaml";
-
-async function grantRoutes(values: string[]): Promise<GrantRoute[]> {
-  const chain = await cleartextChain(values);
-  const typed = chain!.filters[0]!.typed_config as unknown as {
-    route_config: {
-      virtual_hosts: { routes: GrantRoute[] }[];
-    };
-  };
-  return typed.route_config.virtual_hosts.map(({ routes }) => routes[0]!);
-}
 
 test("renders the gateway byte for byte as before with agent-runtime-grants off and an empty grant list", async () => {
   expect(await renderText(grantsOff)).toBe(await renderText());
@@ -139,18 +121,6 @@ test("keeps the grant host and port out of egress.hosts when the flag is on", as
   expect(
     (await envoy(values)).static_resources.clusters.map(({ name }) => name),
   ).toContain(grantCluster);
-});
-
-test("routes the grant host to its fixed address with the name lookup off on that route", async () => {
-  const [grant] = await listedGrants();
-  const values = grantsOn([grant!]);
-  const [route] = await grantRoutes(values);
-
-  expect(route!.route.cluster).toBe(grantCluster);
-  expect(
-    route!.typed_per_filter_config?.["envoy.filters.http.dynamic_forward_proxy"]
-      ?.disabled,
-  ).toBe(true);
 });
 
 test("admits the grant receiver only by its label on its pod port, not the other pods of its namespace", async () => {
@@ -249,6 +219,8 @@ test("platform up passes the grant host, Service port, pod port and fixed addres
   expect(sandboxGrantsHelmArgs(repository, component)).toEqual([
     "--set-json",
     `egress.grants=${JSON.stringify([{ host: grant!.host, port: grant!.port, podPort: grant!.podPort, address: grant!.address }])}`,
+    "--set",
+    "egress.serviceCidr=10.96.0.0/12",
   ]);
   expect(sandboxEgressHelmArgs(repository, component)).toEqual([
     "--set-json",

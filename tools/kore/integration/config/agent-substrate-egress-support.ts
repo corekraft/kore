@@ -1,5 +1,7 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { parseAllDocuments } from "yaml";
@@ -72,6 +74,7 @@ export interface Listener {
   filter_chains: FilterChain[];
   filter_chain_matcher?: unknown;
   access_log?: unknown;
+  listener_filters?: TypedFilter[];
 }
 
 export interface Cluster {
@@ -133,6 +136,53 @@ export async function object(
   values: string[] = [],
 ): Promise<Manifest> {
   return (await rendered(values)).find((manifest) => id(manifest) === name)!;
+}
+
+export function containerName(): string {
+  return `agent-substrate-envoy-${randomUUID()}`;
+}
+
+export function createArguments(
+  image: string,
+  config: string,
+  name: string,
+): string[] {
+  return [
+    "create",
+    "--network",
+    "none",
+    "--name",
+    name,
+    image,
+    "--mode",
+    "validate",
+    "--config-yaml",
+    config,
+  ];
+}
+
+export function copyArguments(directory: string, name: string): string[] {
+  return ["cp", `${directory}/.`, `${name}:/etc/envoy/`];
+}
+
+export function startArguments(name: string): string[] {
+  return ["start", "-a", name];
+}
+
+export function removeArguments(name: string): string[] {
+  return ["rm", "-f", name];
+}
+
+export async function writeEnvoyFiles(
+  data: Record<string, string>,
+): Promise<string> {
+  const directory = await mkdtemp(join(tmpdir(), "agent-substrate-envoy-"));
+  await Promise.all(
+    Object.entries(data).map(([name, content]) =>
+      writeFile(join(directory, name), content),
+    ),
+  );
+  return directory;
 }
 
 export async function envoyConfig(values: string[] = []): Promise<string> {

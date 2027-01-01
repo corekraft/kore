@@ -95,6 +95,7 @@ egress:
   hosts: []
   nodeRanges: []
   grants: []
+  serviceCidr: ""
 apiServer:
   bootstrapOwners:
     - kore-no-bootstrap-owner

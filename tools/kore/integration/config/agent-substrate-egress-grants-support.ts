@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { findRoot } from "../../src/config/index.js";
+import { findRoot, loadRepository } from "../../src/config/index.js";
 import {
   object,
   tunnelled,
@@ -67,22 +67,20 @@ export const stringValue = (value: string) => ({
   },
 });
 
+export const localServiceCidr = "10.96.0.0/12";
+
 export async function listedGrants(): Promise<ListedGrant[]> {
   const document = parse(await readFile(join(root, grantList), "utf8")) as {
     grants: Record<
       string,
-      {
-        host: string;
-        port: number;
-        podPort: number;
-        address: string;
-        header: string;
-      }
+      { host: string; port: number; podPort: number; header: string }
     >;
   };
+  const { environment } = await loadRepository("local", root);
   return Object.entries(document.grants).map(([grant, entry]) => ({
     grant,
     ...entry,
+    address: environment.sandboxGrantAddresses![grant]!,
   }));
 }
 
@@ -114,6 +112,8 @@ export function grantsOn(grants: ListedGrant[]): string[] {
         address,
       })),
     )}`,
+    "--set",
+    `egress.serviceCidr=${localServiceCidr}`,
   ];
 }
 
