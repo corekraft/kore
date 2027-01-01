@@ -33,6 +33,7 @@ class WeightsController(
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, SET_WEIGHT_SCOPE)
         if (verdict !is GateVerdict.Admitted) return ResponseEntity.status((verdict as GateVerdict.Refused).status).body(verdict.error)
+        if (!SLUG.matches(product)) return ResponseEntity.badRequest().body(badProduct(product))
         val key = try {
             parseIdempotencyKey(idempotencyKey)
         } catch (refusal: WeightRefused) {
@@ -51,6 +52,12 @@ class WeightsController(
                 ResponseEntity.noContent().build<Any>()
         }
     }
+
+    private fun badProduct(product: String) = ErrorBody(
+        code = "bad-request",
+        message = "The product `$product` is not a slug. A slug holds lower-case letters, digits and hyphens, such as alpha.",
+        next = "Send the product as a slug of lower-case letters, digits and hyphens, for example `/weights/alpha`.",
+    )
 
     private fun staleVersion(product: String, sent: Long, current: Long) = ErrorBody(
         code = "version-stale",
@@ -80,8 +87,9 @@ class WeightsController(
     }
 
     companion object {
-        const val FLAG = "lanes-weights"
+        private const val FLAG = "lanes-weights"
         const val SET_WEIGHT_SCOPE = "set-weight"
         const val READ_SCOPE = "read"
+        private val SLUG = Regex("[a-z0-9]+(-[a-z0-9]+)*")
     }
 }

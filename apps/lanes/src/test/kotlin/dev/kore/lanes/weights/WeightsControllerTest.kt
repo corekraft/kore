@@ -79,6 +79,21 @@ class WeightsControllerTest {
     }
 
     @Test
+    fun `answers 400 with the code bad-request and writes nothing when the product is not a slug`() {
+        val controller = WeightsController(board, gate, flagOn)
+        admit()
+
+        val response = controller.setWeight("Alpha", "Bearer t", "key-1", validBody)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.message).contains("Alpha").contains("not a slug")
+        assertThat(error.next).contains("slug")
+        verifyNoInteractions(board)
+    }
+
+    @Test
     fun `answers 400 with the code bad-request and writes nothing when the Idempotency-Key header is missing`() {
         val controller = WeightsController(board, gate, flagOn)
         admit()

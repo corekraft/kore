@@ -79,6 +79,20 @@ class FlagManifestTest {
     }
 
     @Test
+    fun `flags yaml declares the flag of the transcript deletion once, and it is off`() {
+        val name = "agent-runtime.transcript-deletion"
+        val manifest = FlagManifest.bundled()
+        val text = checkNotNull(FlagManifest::class.java.getResource("/flags.yaml")) { "flags.yaml is not on the classpath." }
+            .readText()
+        val declared = JsonMapper.builder().build().readTree(text).path("flags").values().filter {
+            it.path("name").asString() == name
+        }
+
+        assertEquals(1, declared.size, "flags.yaml declares $name ${declared.size} times. Keep one declaration.")
+        assertFalse(manifest.isOn(name, "kore-nonprod"))
+    }
+
+    @Test
     fun `flags yaml declares the ticket work once, with its three rollout criteria`() {
         val text = checkNotNull(FlagManifest::class.java.getResource("/flags.yaml")) { "flags.yaml is not on the classpath." }
             .readText()

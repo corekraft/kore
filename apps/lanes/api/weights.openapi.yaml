@@ -36,7 +36,7 @@ paths:
         '204':
           description: The server sets the weight and returns no body. A repeat by the same caller of an Idempotency-Key that completed with the same product, weight, reason and version gets this answer too, and writes nothing.
         '400':
-          description: The weight is not a whole number of zero or more. The code is weight-invalid. A reason longer than 200 characters has the code reason-invalid, and a reason that holds a token or a path has the code reason-refused. A missing or invalid Idempotency-Key header, a missing or invalid version, or any other invalid body has the code bad-request. An Idempotency-Key that the same caller completed for another change has the code bad-request too. An Idempotency-Key belongs to its caller.
+          description: The product is not a slug of lower-case letters, digits and hyphens, and Lanes stored no weight. The code is bad-request. The weight is not a whole number of zero or more. The code is weight-invalid. A reason longer than 200 characters has the code reason-invalid, and a reason that holds a token or a path has the code reason-refused. A missing or invalid Idempotency-Key header, a missing or invalid version, or any other invalid body has the code bad-request. An Idempotency-Key that the same caller completed for another change has the code bad-request too. An Idempotency-Key belongs to its caller.
           content:
             application/json:
               schema:

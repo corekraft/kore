@@ -1,0 +1,6 @@
+apiVersion: v2
+name: grants-certificate
+description: Issues the certificate of the Grants service from the platform issuer, while grants-service is on
+type: application
+version: 0.1.0
+appVersion: 0.1.0
