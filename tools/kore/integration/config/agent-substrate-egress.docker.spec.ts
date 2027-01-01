@@ -57,8 +57,14 @@ const https = require("node:https");
 const key = fs.readFileSync("/probe-origin.key");
 const cert = fs.readFileSync("/probe-origin.crt");
 const addresses = new Map([["${listedHost}", "${originAddress}"], ["${otherHost}", "${otherAddress}"]]);
-http.createServer((request, response) => response.end("made-up provider")).listen(80, "0.0.0.0");
-https.createServer({ key, cert }, (request, response) => response.end("made-up origin")).listen(443, "0.0.0.0");
+http.createServer((request, response) => {
+  console.error("http request " + request.method + " " + request.headers.host + request.url);
+  response.end("made-up provider");
+}).listen(80, "0.0.0.0", () => console.error("http listening on 80"));
+https.createServer({ key, cert }, (request, response) => {
+  console.error("https request " + request.method + " " + request.headers.host + request.url);
+  response.end("made-up origin");
+}).listen(443, "0.0.0.0", () => console.error("https listening on 443"));
 const dns = dgram.createSocket("udp4");
 dns.on("message", (query, remote) => {
   let offset = 12;
@@ -67,6 +73,7 @@ dns.on("message", (query, remote) => {
     labels.push(query.toString("latin1", offset + 1, offset + 1 + query[offset]));
     offset += query[offset] + 1;
   }
+  console.error("dns query " + labels.join("."));
   const end = offset + 5;
   const type = query.readUInt16BE(offset + 1);
   const address = addresses.get(labels.join(".").toLowerCase());
@@ -428,18 +435,20 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
           );
           sections.push(`docker logs ${name(role)} (last 40 lines):\n${logs}`);
         }
-        const tcp6 = await run("docker", [
-          "exec",
-          name("origin"),
-          "cat",
-          "/proc/net/tcp6",
-        ]).then(
-          ({ stdout }) => stdout,
-          (error: Error) => `docker exec failed: ${error.message}`,
-        );
-        sections.push(
-          `docker exec ${name("origin")} cat /proc/net/tcp6:\n${tcp6}`,
-        );
+        for (const table of ["/proc/net/tcp", "/proc/net/tcp6"]) {
+          const listeners = await run("docker", [
+            "exec",
+            name("origin"),
+            "cat",
+            table,
+          ]).then(
+            ({ stdout }) => stdout,
+            (error: Error) => `docker exec failed: ${error.message}`,
+          );
+          sections.push(
+            `docker exec ${name("origin")} cat ${table}:\n${listeners}`,
+          );
+        }
         return sections.join("\n");
       };
 
