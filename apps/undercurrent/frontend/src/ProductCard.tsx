@@ -1,8 +1,17 @@
 import { Fragment } from 'react';
 import { laneLine } from './lane-line';
-import type { Product } from './verdict';
+import { ProductServices } from './ProductServices';
+import type { Product, Service } from './verdict';
 
-export function ProductCard({ product, now }: { readonly product: Product; readonly now: Date }) {
+export function ProductCard({
+  product,
+  services = [],
+  now,
+}: {
+  readonly product: Product;
+  readonly services?: Service[];
+  readonly now: Date;
+}) {
   return (
     <article className="product-card" data-product={product.slug}>
       <h2>{product.name}</h2>
@@ -23,6 +32,7 @@ export function ProductCard({ product, now }: { readonly product: Product; reado
           </Fragment>
         ))}
       </p>
+      <ProductServices services={services} />
     </article>
   );
 }
