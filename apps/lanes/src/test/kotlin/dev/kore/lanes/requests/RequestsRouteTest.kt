@@ -2,10 +2,14 @@ package dev.kore.lanes.requests
 
 import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.security.FakeAuthorizer
+import dev.kore.lanes.timeline.TimelineLine
+import dev.kore.lanes.timeline.TimelineLog
+import dev.kore.lanes.timeline.TimelineResult
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -26,6 +30,9 @@ class RequestsRouteTest {
 
     @Autowired
     private lateinit var store: RequestStore
+
+    @Autowired
+    private lateinit var timeline: TimelineLog
 
     private val writeToken = listOf("requests", "write").joinToString("-")
     private val readToken = listOf("requests", "read").joinToString("-")
@@ -297,6 +304,91 @@ class RequestsRouteTest {
             assertThat(call("POST", path, readToken, body).statusCode()).describedAs("403 for $path").isEqualTo(403)
         }
     }
+
+    @Test
+    fun `returns the one line of a request with its six fields and the result in lower case`() {
+        val product = "route-timeline-one"
+        val key = "$product-1"
+        call("POST", "/requests", writeToken, createBody(product = product, sourceLink = "https://example.test/route/timeline/one/1"))
+        timeline.addLine(key, timelineLine(lineId = "event-1:move-grilling"))
+
+        val response = call("GET", "/requests/$key/timeline", readToken, null)
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        assertThat(response.body()).isEqualTo(
+            """[{"at":"2026-12-23T12:00:00Z","rule":"move-grilling","event":"ci-finished","before":"received","after":"grilling","result":"fired"}]""",
+        )
+    }
+
+    @Test
+    fun `returns the lines of a request in the order that they were added`() {
+        val product = "route-timeline-order"
+        val key = "$product-1"
+        call("POST", "/requests", writeToken, createBody(product = product, sourceLink = "https://example.test/route/timeline/order/1"))
+        timeline.addLine(key, timelineLine(lineId = "event-1:first", rule = "first-rule"))
+        timeline.addLine(
+            key,
+            timelineLine(
+                lineId = "event-2:second",
+                at = Instant.parse("2026-12-23T12:01:00Z"),
+                rule = "second-rule",
+                before = null,
+                after = null,
+                result = TimelineResult.DRY_RUN,
+            ),
+        )
+
+        val response = call("GET", "/requests/$key/timeline", readToken, null)
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        assertThat(response.body()).isEqualTo(
+            """[{"at":"2026-12-23T12:00:00Z","rule":"first-rule","event":"ci-finished","before":"received","after":"grilling","result":"fired"},{"at":"2026-12-23T12:01:00Z","rule":"second-rule","event":"ci-finished","before":null,"after":null,"result":"dry-run"}]""",
+        )
+    }
+
+    @Test
+    fun `returns an empty list for a request with no timeline line`() {
+        val product = "route-timeline-empty"
+        val key = "$product-1"
+        call("POST", "/requests", writeToken, createBody(product = product, sourceLink = "https://example.test/route/timeline/empty/1"))
+
+        val response = call("GET", "/requests/$key/timeline", readToken, null)
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        assertThat(response.body()).isEqualTo("[]")
+    }
+
+    @Test
+    fun `returns 404 request-not-found for the timeline of an unknown key, and 401 and 403 without the read scope`() {
+        val unknown = call("GET", "/requests/route-missing-1/timeline", readToken, null)
+        val missingToken = call("GET", "/requests/route-missing-1/timeline", null, null)
+        val wrongScope = call("GET", "/requests/route-missing-1/timeline", writeToken, null)
+
+        assertThat(unknown.statusCode()).isEqualTo(404)
+        assertThat(unknown.body()).contains("\"code\":\"request-not-found\"")
+        assertThat(missingToken.statusCode()).isEqualTo(401)
+        assertThat(wrongScope.statusCode()).isEqualTo(403)
+    }
+
+    private fun timelineLine(
+        lineId: String,
+        at: Instant = Instant.parse("2026-12-23T12:00:00Z"),
+        rule: String = "move-grilling",
+        event: String = "ci-finished",
+        before: String? = "received",
+        after: String? = "grilling",
+        result: TimelineResult = TimelineResult.FIRED,
+    ) =
+        TimelineLine(
+            lineId = lineId,
+            at = at,
+            rule = rule,
+            event = event,
+            before = before,
+            after = after,
+            result = result,
+            text = "the request moved",
+        )
 
     private fun createBody(title: String = "An idea", product: String, sourceLink: String) =
         """{"title":"$title","product":"$product","sourceLink":"$sourceLink"}"""
