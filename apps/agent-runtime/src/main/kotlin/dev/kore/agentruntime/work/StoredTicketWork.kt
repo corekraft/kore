@@ -552,19 +552,6 @@ class StoredTicketWork(
         const val CAUSE_RELAY_NOT_STARTED = "RELAY_NOT_STARTED"
         const val CAUSE_UNKNOWN = "RELAY_CAUSE_UNKNOWN"
         val RETRY_CAUSES = setOf("CLAUDE_WORKING", "INPUT_LINE_NOT_EMPTY")
-        val KNOWN_RELAY_CAUSES =
-            setOf(
-                "CLAUDE_WORKING",
-                "INPUT_LINE_NOT_EMPTY",
-                "OPEN_DIALOG",
-                "NO_CLAUDE_CODE",
-                "WRONG_FOLDER",
-                "FOLDER_UNREADABLE",
-                "TERMINAL_NO_ANSWER",
-                "RUN_OPEN",
-                "RUN_REPLACED",
-                "RUN_TAKEN",
-            )
         val UNPLAIN_TYPES =
             setOf(
                 Character.FORMAT,

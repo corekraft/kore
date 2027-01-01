@@ -3,6 +3,7 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.result.DeletedFile
 import dev.kore.agentruntime.result.FileChange
 import dev.kore.agentruntime.result.WrittenFile
+import dev.kore.agentruntime.work.KNOWN_RELAY_CAUSES
 import dev.kore.agentruntime.work.RelayErrored
 import dev.kore.agentruntime.work.RelayFailed
 import dev.kore.agentruntime.work.RelayRefused
@@ -42,7 +43,11 @@ class RouterWorkRelay(
                 }
                 in CLIENT_ERRORS -> {
                     val code = refusalCode(answer)
-                    log.warn("The relay answered status {} to the start with cause {}, so the start is refused", answer.status, code)
+                    log.warn(
+                        "The relay answered status {} to the start with cause {}, so the start is refused",
+                        answer.status,
+                        code ?: "unknown",
+                    )
                     throw RelayRefused(answer.status, code)
                 }
                 SERVER_ERROR -> {
@@ -110,7 +115,7 @@ class RouterWorkRelay(
     private fun refusalCode(answer: Answer): String? =
         try {
             val code = bodyOf(answer).path("code")
-            if (code.isString) code.asString("") else null
+            if (code.isString) code.asString("").takeIf { it in KNOWN_RELAY_CAUSES } else null
         } catch (unreadable: RelayFailed) {
             null
         } catch (broken: IOException) {
