@@ -9,6 +9,7 @@ import dev.kore.agentruntime.identity.IdentityAnswer
 import dev.kore.agentruntime.identity.IdentityRequest
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
 import java.time.Clock
 import java.time.Instant
@@ -59,7 +60,7 @@ class SandboxGrantTest {
             AgentRuntimeSettings.Dimensions(4, 6),
         ),
         warmPool = 0,
-        quotas = mapOf("factory" to 8),
+        quotas = mapOf("factory" to 8, "acme" to 8),
         quotasDefault = 0,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
         links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
@@ -146,17 +147,42 @@ class SandboxGrantTest {
     }
 
     @Test
-    fun `a start that names one grant holds it on the sandbox and asks its identity for that grant only`() {
-        val view = service().start(request.copy(shape = shape(listOf(GRANT))))
+    fun `an unmarked start that names a grant is refused before any call to Grants, and creates nothing`() {
+        val failed = assertThrows(ShapeRefused::class.java) {
+            service().start(request.copy(shape = shape(listOf(GRANT))))
+        }
 
-        assertEquals(GRANT, cluster.find(view.id)?.spec?.grant)
+        assertEquals(ShapeRefusal.GRANT_NEEDS_MARK, failed.refusal.code)
+        assertEquals(
+            "blocked: the shape names the grant $GRANT, and a start with a grant must be marked for sign-in; " +
+                "send signIn true with the grant, or send secrets as an empty list",
+            failed.message,
+        )
+        assertEquals(emptyList<SandboxRecord>(), cluster.list("factory"))
+        assertEquals(emptyList<AdmissionRequest>(), places.asked)
+        assertEquals(emptyList<IdentityRequest>(), identity.asked)
+    }
+
+    @Test
+    fun `an unmarked start with no grant asks its identity for no secrets, as before`() {
+        service().start(request)
+
+        assertEquals(emptyList<String>(), identity.asked.single().secrets)
+    }
+
+    @Test
+    fun `the A2 body, marked with one grant, asks its identity for that grant and keeps it on the sandbox`() {
+        val a2 = SandboxRequest("acme", "a6", "lanes", "7468", "session-1", false, signIn = true, shape = shape(listOf(GRANT)))
+
+        val view = service().start(a2)
+
         assertEquals(
             IdentityRequest(
                 view.id,
-                "factory",
-                "agent-runtime",
+                "acme",
+                "lanes",
                 "a6",
-                "sandboxes",
+                "7468",
                 "session-1",
                 emptyList(),
                 listOf(GRANT),
@@ -164,6 +190,7 @@ class SandboxGrantTest {
             ),
             identity.asked.single(),
         )
+        assertEquals(GRANT, cluster.find(view.id)?.spec?.grant)
     }
 
     @Test
@@ -233,7 +260,7 @@ class SandboxGrantTest {
         val lines = ListAppender<ILoggingEvent>().apply { start() }
         logger.addAppender(lines)
         try {
-            service().start(request.copy(shape = shape(listOf(GRANT))))
+            service().start(request.copy(signIn = true, shape = shape(listOf(GRANT))))
         } finally {
             logger.detachAppender(lines)
         }
@@ -245,11 +272,11 @@ class SandboxGrantTest {
     @Test
     fun `a repeated start that names another grant is refused as a changed field`() {
         val service = service()
-        service.start(request.copy(shape = shape(listOf(GRANT)), requestKey = "key-a"))
+        service.start(request.copy(signIn = true, shape = shape(listOf(GRANT)), requestKey = "key-a"))
 
         val changed = assertThrows(RequestKeyChanged::class.java) {
             service.startReporting(
-                request.copy(shape = shape(emptyList()), requestKey = "key-a"),
+                request.copy(signIn = true, shape = shape(emptyList()), requestKey = "key-a"),
                 compareFields = { true },
             )
         }

@@ -23,11 +23,13 @@ class GrantsIdentityConfiguration {
     fun grantsWorkerIdentity(
         @Value("\${agent-runtime.grants.base-url}") baseUrl: String,
         @Value("\${agent-runtime.grants.ca-file:}") caFile: String,
+        @Value("\${agent-runtime.grants.client-id:}") clientId: String,
+        @Value("\${agent-runtime.grants.suborg:}") fixedSuborg: String,
         signIns: ObjectProvider<GrantsSignIn>,
     ): WorkerIdentityPort {
         val signIn = signIns.getIfAvailable() ?: NO_GRANTS_SIGN_IN
         val client = grantsHttpClient(caFile, "agent-runtime.grants.ca-file")
-        return GrantsWorkerIdentityPort(HttpGrantsTransport(baseUrl, client), signIn)
+        return GrantsWorkerIdentityPort(HttpGrantsTransport(baseUrl, client), signIn, clientId, fixedSuborg)
     }
 
     @Bean

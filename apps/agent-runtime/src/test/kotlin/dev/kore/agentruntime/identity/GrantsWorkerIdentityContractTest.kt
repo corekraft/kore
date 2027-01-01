@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.identity
 
 import java.io.File
+import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -19,7 +20,7 @@ class GrantsWorkerIdentityContractTest {
         document.path("paths").path(path).path(method).path("responses").properties().map { (code, _) -> code }.toSet()
 
     private fun portAnswering(status: Int, body: String): GrantsWorkerIdentityPort =
-        GrantsWorkerIdentityPort(GrantsTransport { _, _, _, _ -> GrantsReply(status, body) }, GrantsSignIn { TOKEN })
+        GrantsWorkerIdentityPort(GrantsTransport { _, _, _, _ -> GrantsReply(status, body) }, GrantsSignIn { TOKEN }, SERVICE_CLIENT)
 
     @Test
     fun `the adapter calls each operation of the API file, with its method and path`() {
@@ -28,7 +29,7 @@ class GrantsWorkerIdentityContractTest {
             sent.add(method to path)
             if (method == "DELETE") GrantsReply(204, "") else GrantsReply(201, identityJson())
         }
-        val port = GrantsWorkerIdentityPort(grants, GrantsSignIn { TOKEN })
+        val port = GrantsWorkerIdentityPort(grants, GrantsSignIn { TOKEN }, SERVICE_CLIENT)
 
         port.issue(request)
         port.revoke("wid-1")
@@ -40,6 +41,25 @@ class GrantsWorkerIdentityContractTest {
         assertTrue(document.path("paths").has(revokePath))
         assertEquals("issueWorkerIdentity", document.at("/paths/~1api~1v1~1worker-identities/post/operationId").asString())
         assertEquals("revokeWorkerIdentity", document.at("/paths/~1api~1v1~1worker-identities~1{workerIdentityId}/delete/operationId").asString())
+    }
+
+    @Test
+    fun `the issue body that the port sends is the body that the Grants contract fixture names`() {
+        val sent = mutableListOf<String>()
+        val port = GrantsWorkerIdentityPort(
+            GrantsTransport { _, _, _, body ->
+                sent.add(body!!)
+                GrantsReply(201, identityJson(suborg = "acme", secrets = listOf("made-up-payments")))
+            },
+            GrantsSignIn { TOKEN },
+            SERVICE_CLIENT,
+        )
+        val contractStart = request.copy(suborg = "acme", secrets = listOf("made-up-payments"), expiresAt = Instant.parse("2026-12-31T12:00:00Z"))
+
+        port.issue(contractStart)
+
+        val fixture = MAPPER.readTree(File("../grants/src/test/resources/worker-identity/agent-runtime-issue-body.json").readText())
+        assertEquals(fixture, MAPPER.readTree(sent.single()))
     }
 
     @Test
@@ -75,13 +95,11 @@ class GrantsWorkerIdentityContractTest {
                 assertEquals(GRANT_NOT_APPROVED, refused.code)
                 assertTrue("recording-api" in refused.message, refused.message)
             },
-            dynamicTest("401 refuses with a code named for the status when Grants names none") {
-                val refused = assertInstanceOf(IdentityAnswer.Refused::class.java, portAnswering(401, problem(401)).issue(request))
-                assertEquals("GRANTS_UNAUTHORIZED", refused.code)
+            dynamicTest("401 fails the start as a service fault, not as a refusal of the caller") {
+                assertThrows(WorkerIdentityUnavailable::class.java) { portAnswering(401, problem(401)).issue(request) }
             },
-            dynamicTest("403 refuses with a code named for the status when Grants names none") {
-                val refused = assertInstanceOf(IdentityAnswer.Refused::class.java, portAnswering(403, problem(403)).issue(request))
-                assertEquals("GRANTS_FORBIDDEN", refused.code)
+            dynamicTest("403 fails the start as a service fault, not as a refusal of the caller") {
+                assertThrows(WorkerIdentityUnavailable::class.java) { portAnswering(403, problem(403)).issue(request) }
             },
             dynamicTest("503 fails the start") {
                 assertThrows(WorkerIdentityUnavailable::class.java) { portAnswering(503, problem(503, "KEY_SET_UNREACHABLE")).issue(request) }

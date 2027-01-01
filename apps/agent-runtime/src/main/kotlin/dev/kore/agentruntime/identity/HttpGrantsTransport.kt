@@ -9,6 +9,9 @@ import java.net.http.HttpResponse
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
 import java.time.Duration
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
@@ -33,7 +36,7 @@ class HttpGrantsTransport(
             .build()
         val response =
             try {
-                client.send(request, HttpResponse.BodyHandlers.ofString())
+                sendWithin(client, request, TIMEOUT)
             } catch (interrupted: InterruptedException) {
                 Thread.currentThread().interrupt()
                 throw IOException("The call to Grants was interrupted.", interrupted)
@@ -43,6 +46,18 @@ class HttpGrantsTransport(
 
     private companion object {
         val TIMEOUT: Duration = Duration.ofSeconds(10)
+    }
+}
+
+internal fun sendWithin(client: HttpClient, request: HttpRequest, limit: Duration): HttpResponse<String> {
+    val pending = client.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+    return try {
+        pending.get(limit.toMillis(), TimeUnit.MILLISECONDS)
+    } catch (late: TimeoutException) {
+        pending.cancel(true)
+        throw IOException("Grants did not send the whole answer within ${limit.toSeconds()} seconds.", late)
+    } catch (failed: ExecutionException) {
+        throw IOException("The call to Grants failed before its answer was read.", failed.cause)
     }
 }
 
