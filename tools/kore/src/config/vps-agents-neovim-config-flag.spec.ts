@@ -47,14 +47,14 @@ test("the flag is declared in the catalog for prod alone", async () => {
   );
 });
 
-test("the flag stays off in the prod overlay and in the role default", async () => {
+test("the flag is on in the prod overlay and off in the role default", async () => {
   const overlay = (await readParsed(
     "infra/environments/prod/environment.yaml",
   )) as { features: Record<string, unknown> };
   const defaults = (await readParsed(
     `${roleDir}/defaults/main.yaml`,
   )) as Record<string, unknown>;
-  assert.equal(overlay.features[flagName], false);
+  assert.equal(overlay.features[flagName], true);
   assert.equal(defaults[flagVariable], false);
 });
 

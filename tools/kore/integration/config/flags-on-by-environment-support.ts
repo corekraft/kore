@@ -46,6 +46,7 @@ export const flagsOnByEnvironment: Readonly<
   prod: [
     "acme-dns01",
     "acme-issuers",
+    "agent-runner-neovim-config",
     "app-delivery",
     "app-env-record-filter",
     "app-host-platform-organization",
