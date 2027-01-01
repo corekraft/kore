@@ -145,6 +145,12 @@ class AdmissionRestartTest {
 
         assertThat(live.get("new")).isNull()
         assertThat(live.admit("filler", 1, "lanes", 2000, 1024)).isEqualTo(Admission.Start)
+        assertThat(store.load().none { it.sandboxId == "new" }).isTrue()
+
+        val restarted = ledger()
+
+        assertThat(restarted.get("new")).isNull()
+        assertThat(restarted.admit("late", 1, "lanes", 1000, 1024)).isEqualTo(Admission.Wait(FullLimit.CPU))
     }
 
     @Test
@@ -160,6 +166,12 @@ class AdmissionRestartTest {
 
         assertThat(live.get("done")).isNull()
         assertThat(live.admit("filler", 1, "lanes", 2000, 1024)).isEqualTo(Admission.Start)
+        assertThat(store.load().single { it.sandboxId == "done" }.state).isEqualTo(AdmissionState.RELEASED)
+
+        val restarted = ledger()
+
+        assertThat(restarted.get("done")).isNull()
+        assertThat(restarted.admit("late", 1, "lanes", 1000, 1024)).isEqualTo(Admission.Wait(FullLimit.CPU))
     }
 
     private class FakeAdmissionStore : AdmissionStore {

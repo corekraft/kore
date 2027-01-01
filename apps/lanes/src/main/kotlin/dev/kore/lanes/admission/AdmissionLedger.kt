@@ -39,6 +39,7 @@ class AdmissionLedger(
     private val refusedAttempts = HashMap<String, Int>()
     private val releasedAt = HashMap<String, Instant>()
     private val arrivals = HashMap<String, Long>()
+    private val pendingRollbacks = ArrayDeque<PendingRollback>()
     private var grants = 0L
     private var arrivalCount = 0L
 
@@ -153,6 +154,7 @@ class AdmissionLedger(
             val sandboxId = nextWaiter(currentWeights)
             val shape = waiting.getValue(sandboxId)
             fullLimitFor(shape)?.let { return it }
+            applyPendingRollbacks()
             persist(sandboxId, AdmissionState.RUNNING, shape)
             running[sandboxId] = shape
             waiting.remove(sandboxId)
@@ -233,21 +235,10 @@ class AdmissionLedger(
         failure: Throwable,
     ) {
         try {
-            if (previous.attempt != null) {
-                save(
-                    sandboxId,
-                    previous.attempt,
-                    previous.refusedAttempt,
-                    AdmissionState.RELEASED,
-                    previous.order ?: 0,
-                    null,
-                    checkNotNull(previous.releasedAt),
-                )
-            } else {
-                store.delete(sandboxId)
-            }
+            rollBack(sandboxId, previous)
         } catch (rollbackFailure: Throwable) {
             failure.addSuppressed(rollbackFailure)
+            pendingRollbacks.addLast(PendingRollback(sandboxId, previous))
         }
         running.remove(sandboxId)
         waiting.remove(sandboxId)
@@ -282,6 +273,34 @@ class AdmissionLedger(
         val arrivalCount: Long,
     )
 
+    private data class PendingRollback(val sandboxId: String, val previous: NewAttempt)
+
+    private fun rollBack(sandboxId: String, previous: NewAttempt) {
+        if (previous.attempt != null) {
+            store.save(
+                StoredAdmission(
+                    sandboxId = sandboxId,
+                    attempt = previous.attempt,
+                    refusedAttempt = previous.refusedAttempt,
+                    state = AdmissionState.RELEASED,
+                    order = previous.order ?: 0,
+                    shape = null,
+                    releasedAt = checkNotNull(previous.releasedAt),
+                ),
+            )
+        } else {
+            store.delete(sandboxId)
+        }
+    }
+
+    private fun applyPendingRollbacks() {
+        while (pendingRollbacks.isNotEmpty()) {
+            val pending = pendingRollbacks.first()
+            rollBack(pending.sandboxId, pending.previous)
+            pendingRollbacks.removeFirst()
+        }
+    }
+
     private fun persist(sandboxId: String, state: AdmissionState, shape: AdmissionShape?) {
         val attempt = latestAttempts[sandboxId] ?: return
         save(sandboxId, attempt, refusedAttempts[sandboxId], state, arrivals[sandboxId] ?: 0, shape, releasedAt[sandboxId])
@@ -296,6 +315,7 @@ class AdmissionLedger(
         shape: AdmissionShape?,
         releasedAt: Instant?,
     ) {
+        applyPendingRollbacks()
         store.save(
             StoredAdmission(
                 sandboxId = sandboxId,
