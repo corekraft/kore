@@ -2,14 +2,16 @@
 
 This folder is the Gradle module `mcp` of the [Lanes service](../README.md). It holds the MCP server class of Lanes. The server holds no state and no credential.
 
-The server has two tools while the flag `lanes-mcp` is on:
+The server has four tools while the flag `lanes-mcp` is on:
 
 - `read_weights` sends one `GET /weights` call and answers with its status and body, including `version`.
 - `read_queue` sends one `GET /queues/{product}` call with the `product` argument and answers with its status and body, including `version`.
+- `set_weight` sends one `PUT /weights/{product}` call with the `weight`, `reason` and `version` arguments, and an `Idempotency-Key` that the tool makes from the arguments.
+- `order_queue` sends one `PUT /queues/{product}` call with the `leaves`, `reason` and `version` arguments, and an `Idempotency-Key` that the tool makes from the arguments.
 
-Each tool sends one API call.
+Each tool sends one API call. A repeat with the same arguments sends the same key and version. The tool takes `version` from the caller and never reads a version just before the send.
 
-The flag `lanes-mcp` is off by default. While the flag is off, the server registers no tool. The test `gives an empty tool list and a refusal that names lanes-mcp when the flag map has no lanes-mcp` shows the off state. The module is not wired into the Lanes application, so it changes no running behaviour.
+The flag `lanes-mcp` is off by default. While the flag is off, the server registers no tool. The test `gives an empty tool list and a refusal that names lanes-mcp when the flag map has no lanes-mcp` shows the off state. The flag `lanes-mcp` carries the criteria of `lanes-weights` because its write tools change weights and queues. The module is not wired into the Lanes application, so it changes no running behaviour.
 
 A tool call passes through to the Lanes API at the setting `lanesApiBase`, the base address of the API:
 
@@ -31,4 +33,5 @@ The command exits 0 when every test passes.
 
 - `src/main/kotlin/dev/kore/lanes/mcp/LanesMcpServer.kt` holds the server class.
 - `src/main/kotlin/dev/kore/lanes/mcp/LanesReadTools.kt` holds the two read tools and the default tool list.
+- `src/main/kotlin/dev/kore/lanes/mcp/LanesWriteTools.kt` holds the two write tools.
 - `src/test/kotlin/dev/kore/lanes/mcp/` holds the tests. They are plain JUnit 5 and AssertJ tests with no Spring context and no process.
