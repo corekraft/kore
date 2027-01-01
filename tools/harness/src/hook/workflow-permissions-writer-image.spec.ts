@@ -233,7 +233,7 @@ describe("permissionProblems: the agent-writer-image on: value the guard cannot 
       "on:\n  workflow_dispatch:\non:\n  push:",
     );
     expect(writer(text)).toEqual([
-      `${WRITER_FILE}: on: appears more than once; keep one on: key`,
+      `${WRITER_FILE}: line 3: workflow YAML parse error: Map keys must be unique; fix the YAML so the whole workflow reads`,
     ]);
   });
 
@@ -243,7 +243,7 @@ describe("permissionProblems: the agent-writer-image on: value the guard cannot 
       "on:\n  workflow_dispatch:\non:\n  push:",
     );
     expect(permissionProblems({ [WRITER_FILE]: text }, false)).toEqual([
-      `${WRITER_SOLE}, but ${WRITER_FILE} runs on push; keep only \`on: workflow_dispatch\``,
+      `${WRITER_FILE}: line 3: workflow YAML parse error: Map keys must be unique; fix the YAML so the whole workflow reads`,
     ]);
   });
 });
