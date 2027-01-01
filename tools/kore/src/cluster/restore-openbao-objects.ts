@@ -18,12 +18,12 @@ export async function refuseIfRestoreObjectsAbsent(
   const { namespace, serviceAccount } = RESTORE_OBJECT_NAMES;
   if (!(await reader.hasNamespace(namespace))) {
     throw new OpenBaoRefusedError(
-      `the namespace ${namespace} is absent, so the OpenBao restore did not run; no person or agent may turn on the flag database-backups in this environment: the flag goes on only through harness flag activate, after its recorded proof, and the restore stays refused until then`,
+      `the namespace ${namespace} is absent, so the OpenBao restore did not run; the flag database-backups creates it; the flag goes on only through harness flag activate, after its recorded proof; the restore stays refused until then`,
     );
   }
   if (!(await reader.hasServiceAccount(namespace, serviceAccount))) {
     throw new OpenBaoRefusedError(
-      `the ServiceAccount ${serviceAccount} in namespace ${namespace} is absent, so the OpenBao restore did not run; no person or agent may turn on the flag database-backups in this environment: the flag goes on only through harness flag activate, after its recorded proof, and the restore stays refused until then`,
+      `the ServiceAccount ${serviceAccount} in namespace ${namespace} is absent, so the OpenBao restore did not run; the flag database-backups creates it; the flag goes on only through harness flag activate, after its recorded proof; the restore stays refused until then`,
     );
   }
 }

@@ -33,7 +33,7 @@ test("refuseIfRestoreObjectsAbsent refuses an absent namespace and names the fla
     OpenBaoRefusedError,
   );
   await expect(refuseIfRestoreObjectsAbsent(reader)).rejects.toThrow(
-    "the namespace kore-backup is absent, so the OpenBao restore did not run; no person or agent may turn on the flag database-backups in this environment: the flag goes on only through harness flag activate, after its recorded proof, and the restore stays refused until then",
+    "the namespace kore-backup is absent, so the OpenBao restore did not run; the flag database-backups creates it; the flag goes on only through harness flag activate, after its recorded proof; the restore stays refused until then",
   );
   expect(hasServiceAccount).not.toHaveBeenCalled();
 });
@@ -44,7 +44,7 @@ test("refuseIfRestoreObjectsAbsent refuses an absent ServiceAccount and names th
     serviceAccount: false,
   });
   await expect(refuseIfRestoreObjectsAbsent(reader)).rejects.toThrow(
-    "the ServiceAccount kore-backup-openbao-restore in namespace kore-backup is absent, so the OpenBao restore did not run; no person or agent may turn on the flag database-backups in this environment: the flag goes on only through harness flag activate, after its recorded proof, and the restore stays refused until then",
+    "the ServiceAccount kore-backup-openbao-restore in namespace kore-backup is absent, so the OpenBao restore did not run; the flag database-backups creates it; the flag goes on only through harness flag activate, after its recorded proof; the restore stays refused until then",
   );
   expect(hasNamespace).toHaveBeenCalledWith("kore-backup");
   expect(hasServiceAccount).toHaveBeenCalledWith(
