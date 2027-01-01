@@ -12,7 +12,9 @@ Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.m
 Refines:
 
 - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
+  - The kore-nonprod gateway adds no credential, unlike [the Substrate adoption record](https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md), because no token and no secret of the secrets store enters the sandbox.
 - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
+  - This record keeps GitHub off the four-host list of the sign-in exception, because agent-runtime does the GitHub work outside the sandbox.
 
 ## Decision
 
@@ -33,7 +35,7 @@ workloads and the Secrets of kore-nonprod.
 
 All of these hold before the first sign-in, in addition to the conditions and output limits of [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 
-1. The agent sandbox runs as a non-root user with no privilege, no host path and no added capability. A spec or the rendered list shows each of these. The worker pod keeps the rights that the Substrate record names.
+1. The agent sandbox runs as a non-root user with no privilege, no host path and no added capability. A spec or the rendered list shows each of these. The worker pod has the rights that [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md) names.
 2. The agent sandbox uses the default gVisor platform with no host network passthrough.
 3. The pinned gVisor release has no known open escape on the day of the `platform up`. The request for that `platform up` says how its writer checked this.
 4. Service suspend is off for every agent sandbox on kore-nonprod, and agent-runtime refuses the suspend call.
@@ -56,6 +58,14 @@ allowed host.
 - Each egress policy holds only `tls_passthrough` rules with exact host names. A patch of Kore removes the chain that decrypts TLS, so an `https` rule gives no connection, and no actor template mounts the trust bundle of `egress-mitm-ca-pool`.
 - The fixed host list from git holds `claude.ai`, `platform.claude.com`, `api.anthropic.com` and `downloads.claude.ai`. It holds no `github.com`.
 - The gateway holds this list as an upper limit, and an egress policy can only make it narrower. A test shows that a policy that opens another host is refused.
+
+Exception: one grant adds a credential at the gateway over plain HTTP, and its rule is not `tls_passthrough`.
+
+See [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md).
+
+See [The egress gateway adds the grant Bearer header over plain HTTP to the grant host of one sandbox](https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0481-the-egress-gateway-adds-the-grant-bearer-header-over-plain-http-to-the-grant-host-of-one-sandbox.md).
+
+Both records are on main, and they permit this on kore-nonprod behind the flag `agent-runtime-grants`, which is off.
 
 To create an agent sandbox, agent-runtime needs the role `editor` on its atespace. That role also creates actor templates and writes each egress policy (`cmd/ateapi/internal/authz/model.fga`), and no role of Substrate v1.1.0 creates an agent sandbox without these rights. The role `editor` of agent-runtime is on one atespace only. A second test shows that agent-runtime cannot change the gateway, its configuration or the network policies.
 
