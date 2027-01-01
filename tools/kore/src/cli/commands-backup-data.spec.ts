@@ -130,7 +130,7 @@ test("the OpenBao snapshot restore refuses while openbao-restore-login is off, n
   await expect(
     openbaoSnapshotRestoreCommand(context, sharedRunner),
   ).rejects.toThrow(
-    "the OpenBao snapshot restore is not built yet: it is gated by the flag openbao-restore-login and built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660), so it refuses until then. The restore policy it uses has a lifetime of 8 hours",
+    "the OpenBao snapshot restore is not built yet: it is gated by the flag openbao-restore-login and built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660), so it refuses until then",
   );
   expect(featureEnabled).toHaveBeenCalledWith(
     context.repository.environment,
@@ -202,7 +202,7 @@ test.each([
   ],
   [
     "openbao-restore",
-    "the OpenBao snapshot restore is not built yet: it is gated by the flag openbao-restore-login and built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660), so it refuses until then. The restore policy it uses has a lifetime of 8 hours",
+    "the OpenBao snapshot restore is not built yet: it is gated by the flag openbao-restore-login and built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660), so it refuses until then",
   ],
 ])(
   "kore data %s reaches its handler through the data command and refuses",

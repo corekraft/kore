@@ -34,16 +34,9 @@ const restoreOpenBaoSnapshot: Ticket = {
   url: "https://github.com/corekraft/kore/issues/1660",
 };
 
-const restorePolicyLifetime = "8 hours";
-
-function notBuilt(
-  subject: string,
-  flag: string,
-  ticket: Ticket,
-  detail = "",
-): Error {
+function notBuilt(subject: string, flag: string, ticket: Ticket): Error {
   return new Error(
-    `${subject} is not built yet: it is gated by the flag ${flag} and built by ${ticket.title} (${ticket.url}), so it refuses until then${detail}`,
+    `${subject} is not built yet: it is gated by the flag ${flag} and built by ${ticket.title} (${ticket.url}), so it refuses until then`,
   );
 }
 
@@ -84,7 +77,6 @@ export async function openbaoSnapshotRestoreCommand(
       "the OpenBao snapshot restore",
       openbaoRestoreLoginFlag,
       restoreOpenBaoSnapshot,
-      `. The restore policy it uses has a lifetime of ${restorePolicyLifetime}`,
     );
   }
   await refuseIfRestoreObjectsAbsent(
