@@ -1,10 +1,13 @@
 import {
   exportRetainedData,
   kubectlRestoreObjectReader,
+  openBaoDrillRecordReader,
+  readOpenBaoRestore,
   refuseIfRestoreObjectsAbsent,
   restoreFromTarget,
   restoreRetainedData,
   runOnDemandBackup,
+  type OpenBaoDrillRecordReader,
 } from "../cluster/index.js";
 import {
   databaseBackupsFlag,
@@ -12,6 +15,7 @@ import {
   openbaoRestoreLoginFlag,
   openbaoSnapshotsFlag,
 } from "../config/index.js";
+import { judgeDrillRecord } from "../security/index.js";
 import type { Runner } from "../runtime/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
@@ -68,11 +72,19 @@ export function dataCloneCommand(): never {
   throw notBuilt("kore data clone", databaseBackupsFlag, cloneDatabase);
 }
 
+export interface OpenBaoRestoreCommandDeps {
+  reader?: OpenBaoDrillRecordReader | undefined;
+  now?: (() => Date) | undefined;
+}
+
+const RESTORE_NOT_BUILT = `decryption and restore are not built yet: ticket ${restoreOpenBaoSnapshot.title} (${restoreOpenBaoSnapshot.url}) builds them`;
+
 export async function openbaoSnapshotRestoreCommand(
   context: CommandContext,
   runner: Runner,
+  deps: OpenBaoRestoreCommandDeps = {},
 ): Promise<void> {
-  const { repository } = context;
+  const { repository, parsed, json } = context;
   if (!featureEnabled(repository.environment, openbaoRestoreLoginFlag)) {
     throw notBuilt(
       "the OpenBao snapshot restore",
@@ -83,9 +95,24 @@ export async function openbaoSnapshotRestoreCommand(
   await refuseIfRestoreObjectsAbsent(
     kubectlRestoreObjectReader(runner, repository.environment.kubeContext),
   );
-  throw new Error(
-    `the OpenBao snapshot restore itself is not built yet: it is built by ${restoreOpenBaoSnapshot.title} (${restoreOpenBaoSnapshot.url}), so it refuses until then`,
+  const facts = await readOpenBaoRestore(
+    repository,
+    runner,
+    {
+      identity: stringFlag(parsed, "identity"),
+      overwriteData: boolFlag(parsed, "overwrite-data"),
+      inCluster: process.env["KUBERNETES_SERVICE_HOST"] !== undefined,
+      ...(deps.now === undefined ? {} : { now: deps.now }),
+    },
+    deps.reader ?? openBaoDrillRecordReader(),
+    judgeDrillRecord,
   );
+  if (json) {
+    print({ ...facts, restored: false, reason: RESTORE_NOT_BUILT }, true);
+  } else {
+    print(facts, false);
+  }
+  throw new Error(RESTORE_NOT_BUILT);
 }
 
 export async function dataCommand(context: CommandContext): Promise<number> {

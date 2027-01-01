@@ -86,7 +86,7 @@ async function removeSelected(
       root,
       environment.name,
       `${secret}-delete`,
-      PRUNE,
+      { rerun: PRUNE },
     ),
   );
   await removeAll(remover, selected, environment.name);
@@ -125,7 +125,7 @@ export async function pruneBackups(
     root,
     environment.name,
     `${secret}-read`,
-    PRUNE,
+    { rerun: PRUNE },
   );
   const listed = await listBackups(options.admin(read), environment.name);
   const kept = declared.retention.daily;

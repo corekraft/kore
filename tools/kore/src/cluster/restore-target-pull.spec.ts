@@ -90,7 +90,7 @@ test("the read credential is the target's read secret, and the manifest is read 
     "/repo",
     "vps",
     "backup-write-read",
-    "kore data restore",
+    { rerun: "kore data restore" },
   );
   expect(s3ObjectAdmin).toHaveBeenCalledWith({
     target: TARGET,

@@ -11,11 +11,14 @@ import type { Runner } from "../runtime/index.js";
 import { parseArgs } from "./flags.js";
 import {
   kubectlRestoreObjectReader,
+  openBaoDrillRecordReader,
+  readOpenBaoRestore,
   refuseIfRestoreObjectsAbsent,
   runOnDemandBackup,
   type RestoreObjectReader,
 } from "../cluster/index.js";
 import { featureEnabled } from "../config/index.js";
+import { judgeDrillRecord } from "../security/index.js";
 import { print } from "./output.js";
 
 vi.mock("./context.js");
@@ -25,6 +28,19 @@ vi.mock("../config/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../config/index.js")>()),
   featureEnabled: vi.fn(),
 }));
+
+const READ_FACTS = {
+  environment: "nonprod",
+  snapshotId: "2026-12-20T04-05-06Z",
+  snapshotDate: "2026-12-20T04:05:06.000Z",
+  ageHours: 8,
+  drillDate: "2026-12-20T09:30:00Z",
+  checks: [
+    { name: "target", passed: true },
+    { name: "manifest", passed: true },
+    { name: "drill record", passed: true },
+  ],
+};
 
 function madeUpReader(): RestoreObjectReader {
   return {
@@ -38,6 +54,10 @@ beforeEach(() => {
   vi.mocked(mutateAction).mockResolvedValue(0);
   vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(refuseIfRestoreObjectsAbsent).mockResolvedValue(undefined);
+  vi.mocked(openBaoDrillRecordReader).mockReturnValue({
+    read: vi.fn(async () => undefined),
+  });
+  vi.mocked(readOpenBaoRestore).mockResolvedValue(READ_FACTS);
 });
 
 test("kore data backup refuses while database-backups is off, naming the flag, and starts nothing", async () => {
@@ -140,8 +160,10 @@ test("the OpenBao snapshot restore refuses while openbao-restore-login is off, w
   expect(refuseIfRestoreObjectsAbsent).not.toHaveBeenCalled();
 });
 
-test("the OpenBao snapshot restore calls the restore object precondition while openbao-restore-login is on, then refuses while the restore itself is not built", async () => {
+test("the OpenBao snapshot restore runs the read stage after the object precondition, prints the facts, then refuses while decryption and restore are not built", async () => {
   const reader = madeUpReader();
+  const drillReader = { read: vi.fn(async () => undefined) };
+  vi.mocked(openBaoDrillRecordReader).mockReturnValue(drillReader);
   const run = vi.fn();
   const runner = { run } as unknown as Runner;
   vi.mocked(kubectlRestoreObjectReader).mockReturnValue(reader);
@@ -158,7 +180,7 @@ test("the OpenBao snapshot restore calls the restore object precondition while o
   await expect(
     actionsOf()["openbao-restore"]!(context, runner),
   ).rejects.toThrow(
-    "the OpenBao snapshot restore itself is not built yet: it is built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660), so it refuses until then",
+    "decryption and restore are not built yet: ticket Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660) builds them",
   );
   expect(featureEnabled).toHaveBeenCalledWith(
     context.repository.environment,
@@ -169,6 +191,15 @@ test("the OpenBao snapshot restore calls the restore object precondition while o
     "kore-nonprod",
   );
   expect(refuseIfRestoreObjectsAbsent).toHaveBeenCalledWith(reader);
+  expect(openBaoDrillRecordReader).toHaveBeenCalledTimes(1);
+  expect(readOpenBaoRestore).toHaveBeenCalledWith(
+    context.repository,
+    runner,
+    expect.objectContaining({ overwriteData: false, inCluster: false }),
+    drillReader,
+    judgeDrillRecord,
+  );
+  expect(print).toHaveBeenCalledWith(READ_FACTS, false);
   expect(run).not.toHaveBeenCalled();
 });
 
