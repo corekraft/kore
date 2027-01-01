@@ -21,7 +21,7 @@ data class TimelineLine(
 ) {
     init {
         require(LINE_ID_PATTERN.matches(lineId)) { "lineId must match ${LINE_ID_PATTERN.pattern}" }
-        require(refusal(lineId) == null) { "lineId must pass the redaction check" }
+        require(refusal(lineId) == null) { "lineId must not contain a secret value; build it from the rule and event names" }
     }
 
     companion object {
