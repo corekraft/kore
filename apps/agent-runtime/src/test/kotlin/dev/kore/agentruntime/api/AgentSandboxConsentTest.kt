@@ -9,6 +9,7 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.flags.TICKET_WORK_LANES
+import dev.kore.agentruntime.flags.WORK_REFUSED_CODES
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.undercurrent.FakeReportRoute
 import dev.kore.agentruntime.undercurrent.RecordingReportLog
@@ -73,6 +74,7 @@ private class ConsentClock(var now: Instant) : Clock() {
 
 private class Gives(private val labels: List<String> = listOf(QUEUE)) : TicketWork {
     val given = mutableSetOf<Int>()
+    val refusedCodes = mutableListOf<Boolean>()
     private var current: Int? = null
 
     fun holdOutsideConsent(ticket: Int) {
@@ -84,9 +86,11 @@ private class Gives(private val labels: List<String> = listOf(QUEUE)) : TicketWo
         ticket: Int,
         files: Boolean,
         furtherTickets: Boolean,
+        refusedCodes: Boolean,
         admit: (TicketSource) -> Unit,
         beforeStart: () -> Unit,
     ): WorkStatus {
+        this.refusedCodes.add(refusedCodes)
         if (ticket !in given) {
             admit(TicketSource(TITLE, BODY, "a".repeat(40), ByteArray(0), labels))
             beforeStart()
@@ -189,6 +193,21 @@ class AgentSandboxConsentTest {
             state(clientToken(), id, 1234).andExpect(status().isOk).andExpect(jsonPath("$.state").value("checked"))
             result(clientToken(), id).andExpect(status().isOk).andExpect(jsonPath("$.ticket").value(1234))
         }
+    }
+
+    @Test
+    fun `the consent give reads the refused codes flag with the suborg and passes it on`() {
+        val clock = ConsentClock(opens.plus(Duration.ofMinutes(10)))
+        val refusedFlags = FlagSource { flag, subject ->
+            flag in setOf(SANDBOX_API, CREDENTIAL_FILTER, TICKET_WORK, TICKET_WORK_LANES) ||
+                (flag == WORK_REFUSED_CODES && subject == "factory")
+        }
+        val gives = Gives()
+        withRealm(person = person, ticketFlags = refusedFlags, tickets = gives, consent = consentFor(volume, clock)) {
+            val id = personSandbox()
+            give(clientToken(), id, 1234, "key-1").andExpect(status().isOk)
+        }
+        assertEquals(listOf(true), gives.refusedCodes)
     }
 
     @Test

@@ -51,7 +51,7 @@ private val LAUNCHER =
     class Claude:
         def ensure_waiting(self):
             if state() != "waiting":
-                raise claude_input.NotWaiting("Claude Code does not wait for a ticket in terminal main.")
+                raise claude_input.NotWaiting("Claude Code does not wait for a ticket in terminal main.", "NO_CLAUDE_CODE")
 
         def say(self, sentence):
             with open(CONTROL, "w", encoding="utf-8") as file:

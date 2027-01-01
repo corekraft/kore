@@ -123,6 +123,26 @@ class SayTest(unittest.TestCase):
         self.assertEqual(1, len(hc.typed))
         self.assertIn("A dialog opened", str(refused.exception))
 
+    def test_gives_the_code_open_dialog_when_a_dialog_opened(self):
+        with self.assertRaises(claude_input.NotWaiting) as refused:
+            claude_input.say(SENTENCE, run=Hc(sent=(9, "")))
+        self.assertEqual("OPEN_DIALOG", refused.exception.code)
+
+    def test_gives_the_code_claude_working_while_claude_code_works(self):
+        with self.assertRaises(claude_input.NotWaiting) as refused:
+            claude_input.say(SENTENCE, run=Hc(WORKING))
+        self.assertEqual("CLAUDE_WORKING", refused.exception.code)
+
+    def test_gives_the_code_input_line_not_empty_when_the_input_line_holds_text(self):
+        with self.assertRaises(claude_input.NotWaiting) as refused:
+            claude_input.say(SENTENCE, run=Hc(IDLE, screen("typed-text")))
+        self.assertEqual("INPUT_LINE_NOT_EMPTY", refused.exception.code)
+
+    def test_gives_the_code_no_claude_code_when_no_claude_code_waits(self):
+        with self.assertRaises(claude_input.NotWaiting) as refused:
+            claude_input.say(SENTENCE, run=Hc(None))
+        self.assertEqual("NO_CLAUDE_CODE", refused.exception.code)
+
     def test_sees_work_that_hc_did_not_see_start(self):
         answered = (0, '{"started":false,"status":"idle","turn":3}')
         for after in ((WORKING, 3), (QUESTION, 3), (DONE, 4)):
@@ -173,6 +193,11 @@ class FolderTest(unittest.TestCase):
             with self.subTest(folder=folder), self.assertRaisesRegex(claude_input.NotWaiting, "cd ~/work"):
                 claude_input.say(SENTENCE, hc)
             self.assertEqual([], hc.typed)
+
+    def test_gives_the_code_wrong_folder_when_claude_code_started_elsewhere(self):
+        with self.assertRaises(claude_input.NotWaiting) as refused:
+            claude_input.say(SENTENCE, Hc(folder="/home/agent"))
+        self.assertEqual("WRONG_FOLDER", refused.exception.code)
 
     def test_types_nothing_when_hc_names_no_folder(self):
         for foreground in (None, {}, "made-up"):
@@ -338,6 +363,12 @@ class SandboxRefusalTest(unittest.TestCase):
         claude_input.say(SENTENCE, hc, self.proc)
         self.assertEqual(1, len(hc.typed))
 
+    def test_gives_the_code_folder_unreadable_when_the_shell_has_no_stat_file(self):
+        self.program()
+        with self.assertRaises(claude_input.NotWaiting) as refused:
+            claude_input.say(SENTENCE, SandboxHc(), self.proc)
+        self.assertEqual("FOLDER_UNREADABLE", refused.exception.code)
+
     def test_reads_no_process_folder_when_hc_answers_a_foreground_without_one(self):
         self.shell()
         self.program()
@@ -355,6 +386,13 @@ class OddHcTest(unittest.TestCase):
         self.assertEqual([], hc.typed)
         with self.assertRaisesRegex(claude_input.HcFailed, "Resource temporarily unavailable"):
             claude_input.is_working(hc)
+
+    def test_gives_the_code_terminal_no_answer_when_hc_cannot_start(self):
+        hc = Hc()
+        hc.answers["get"] = OSError(11, "Resource temporarily unavailable")
+        with self.assertRaises(claude_input.NotWaiting) as refused:
+            claude_input.say(SENTENCE, hc)
+        self.assertEqual("TERMINAL_NO_ANSWER", refused.exception.code)
 
     def test_types_nothing_after_an_answer_of_an_unknown_kind(self):
         nested = Hc()

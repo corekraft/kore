@@ -58,7 +58,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 private fun settings(suspendEnabled: Boolean) = AgentRuntimeSettings(
     sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(2, 4), AgentRuntimeSettings.Dimensions(4, 8)),
     warmPool = 0,
-    quotas = mapOf("factory" to 5, "full" to 0),
+    quotas = mapOf("factory" to 5, "full" to 0, "acme" to 1),
     quotasDefault = 0,
     expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
     links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
