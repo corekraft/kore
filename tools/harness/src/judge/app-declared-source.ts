@@ -42,7 +42,9 @@ export const isCovered = (file: ChangedFile): boolean =>
 const IDENTIFIER = /[\w$]/;
 const WORD = /\w/;
 const TRUE_AFTER = /^["']?\s*[:=]\s*["']?true\b/;
-const DEFAULT_TRUE = /\bdefault["']?\s*:\s*["']?true\b/;
+const DEFAULT_KEY = /\bdefault["']?\s*:(.*)$/;
+const LONE_VALUE = /^\s*["']?(true|True|null|\d+)["']?\s*,?\s*$/;
+const FALSE_VALUE = /^["']?false["']?$/;
 
 export function mentions(text: string, name: string): boolean {
   for (
@@ -204,8 +206,18 @@ export interface Setting {
 export const isAppFlagsFile = (file: ChangedFile): boolean =>
   APP_FLAGS_FILE.test(file.path);
 
-export const setsDefaultTrue = (line: string): boolean =>
-  DEFAULT_TRUE.test(line);
+export const valueText = (line: string): string =>
+  line.replace(/[,}\s]+$/, "").trim();
+
+export const defaultValueOf = (line: string): string | undefined => {
+  const match = DEFAULT_KEY.exec(line);
+  return match === null ? undefined : valueText(match[1] ?? "");
+};
+
+export const loneValueOf = (line: string): string | undefined =>
+  LONE_VALUE.exec(line)?.[1];
+
+export const isFalseValue = (value: string): boolean => FALSE_VALUE.test(value);
 
 export const isOff = (value: unknown): boolean =>
   value === false || value === "false";

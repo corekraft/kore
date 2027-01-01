@@ -49,3 +49,38 @@ describe("appDeclaredReadingOf refuses a flags file that sets a default to true 
     ]);
   });
 });
+
+describe("appDeclaredReadingOf refuses each added default that is not false, however it is written", () => {
+  it("refuses a default whose value is on the next line, a lone true value, null, 1 and True, and accepts false", () => {
+    const refusalsOf = (lines: string[]) =>
+      appDeclaredReadingOf(
+        [
+          file(PATH, [[add(WORKER_GATE)]]),
+          file(OTHER_FLAGS, [lines.map((text) => add(text))]),
+        ],
+        [],
+        sources,
+      )?.refusals;
+    const notFalse = (line: number, value: string) =>
+      `${OTHER_FLAGS} sets a default to ${value} at line ${line}. A default of ${value} can turn its flag on, so set that default back to false there, then rerun the precheck`;
+    expect([
+      refusalsOf(['      "default":', "        true,"]),
+      refusalsOf(["        true,"]),
+      refusalsOf(['      "default": null,']),
+      refusalsOf(['      "default": 1,']),
+      refusalsOf(["    default: True"]),
+      refusalsOf(['      "default": false,']),
+    ]).toEqual([
+      [
+        `${OTHER_FLAGS} sets a default at line 1, and the value of that default is not shown false on the next line. Write the default on one line as "default": false, then rerun the precheck`,
+      ],
+      [
+        `${OTHER_FLAGS} adds the value true at line 1, which can be a default that turns its flag on. Set that default back to false there, then rerun the precheck`,
+      ],
+      [notFalse(1, "null")],
+      [notFalse(1, "1")],
+      [notFalse(1, "True")],
+      [],
+    ]);
+  });
+});

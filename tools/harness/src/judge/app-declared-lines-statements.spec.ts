@@ -57,6 +57,17 @@ describe("scanApp refuses each line that opens an array annotation", () => {
     ]);
     expect(scan.refusals).toEqual([arrayAnnotation(3)]);
   });
+
+  it("refuses an array annotation with a space after the use-site colon", () => {
+    const scan = scanOf([
+      GATE,
+      "class Worker {",
+      "  @field: [Scheduled]",
+      "  val x = 1",
+      "}",
+    ]);
+    expect(scan.refusals).toEqual([arrayAnnotation(3)]);
+  });
 });
 
 describe("scanApp refuses a typealias whose target is a framework annotation in backticks", () => {
@@ -73,6 +84,19 @@ describe("scanApp refuses a typealias whose target is a framework annotation in 
     expect(scan.refusals).toEqual([typealiasFramework(5, "Component", "Comp")]);
   });
 
+  it("refuses a typealias whose target has backticks on each part", () => {
+    const scan = scanOf([
+      GATE,
+      "class Worker {",
+      "  val e = Evil()",
+      "}",
+      "typealias Comp = `org`.`springframework`.`stereotype`.`Component`",
+      "@Comp",
+      "class Evil",
+    ]);
+    expect(scan.refusals).toEqual([typealiasFramework(5, "Component", "Comp")]);
+  });
+
   it("allows a typealias whose backticked target is not a framework annotation", () => {
     const scan = scanOf([
       GATE,
@@ -81,6 +105,13 @@ describe("scanApp refuses a typealias whose target is a framework annotation in 
       "typealias Handlers = `Map`<String, Service>",
     ]);
     expect(scan.refusals).toEqual([]);
+  });
+});
+
+describe("scanApp refuses a declaration that follows another declaration on the same line", () => {
+  it("refuses a class that follows a class with no semicolon between them", () => {
+    const scan = scanOf([GATE, "class Worker class Extra"]);
+    expect(scan.refusals).toEqual([cannotRead(2)]);
   });
 });
 

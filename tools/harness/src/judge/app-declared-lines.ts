@@ -36,7 +36,7 @@ const DECLARATION_START = new RegExp(
 const IMPORT_ALIAS =
   /(?:^|;)\s*import\s+(?:`?[\w$]+`?\.)*`?([\w$]+)`?\s+as\s+`?([\w$]+)`?/g;
 const TYPEALIAS =
-  /\btypealias\s+`?([\w$]+)`?\s*=\s*(?:[\w$]+\.)*`?([\w$]+)`?(?![\w$])/;
+  /\btypealias\s+`?([\w$]+)`?\s*=\s*(?:`?[\w$]+`?\.)*`?([\w$]+)`?(?![\w$])/;
 
 export interface LineUnit {
   declared: number | undefined;

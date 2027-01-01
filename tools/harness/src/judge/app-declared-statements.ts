@@ -1,7 +1,40 @@
 const OPENERS = "([{";
 const CLOSERS = ")]}";
-const ARRAY_OPEN = /@(?:\w+:)?\[/;
+const ARRAY_OPEN = /@(?:\w+:\s*)?\[/;
 const IDENTIFIER = /[\w$]/;
+const DECLARATION_WORD = /^(?:class|interface|object|fun|val|var|typealias)\s/;
+const ANNOTATION_END = /@[\w.:]+(?:\([^()]*\))?$/;
+const CODE_END = /[\w$)]$/;
+const LEADING_WORDS = new Set([
+  "public",
+  "private",
+  "protected",
+  "internal",
+  "export",
+  "open",
+  "abstract",
+  "sealed",
+  "data",
+  "enum",
+  "annotation",
+  "final",
+  "static",
+  "suspend",
+  "inline",
+  "value",
+  "override",
+  "const",
+  "lateinit",
+  "operator",
+  "infix",
+  "tailrec",
+  "external",
+  "actual",
+  "expect",
+  "companion",
+  "inner",
+  "fun",
+]);
 const MODIFIER_WORDS =
   "(?:(?:public|private|internal|protected|export|open|abstract|sealed|data|enum|annotation|final|static|suspend|inline|value|override|const|lateinit)\\s+)*";
 const DECLARATION_OR_ANNOTATION = new RegExp(
@@ -69,6 +102,20 @@ const startsDeclarationAt = (line: string, at: number): boolean =>
   (at === 0 || !IDENTIFIER.test(line.charAt(at - 1))) &&
   DECLARATION_OR_ANNOTATION.test(line.slice(at));
 
+const startsAfterCode = (line: string, at: number): boolean => {
+  if (
+    !DECLARATION_WORD.test(line.slice(at)) ||
+    IDENTIFIER.test(line.charAt(at - 1))
+  ) {
+    return false;
+  }
+  const before = line.slice(0, at).trimEnd();
+  if (!CODE_END.test(before) || ANNOTATION_END.test(before)) {
+    return false;
+  }
+  return !LEADING_WORDS.has(/[\w$]+$/.exec(before)?.[0] ?? "");
+};
+
 export function statementFindings(text: string): StatementFindings {
   let depth = 0;
   const arrays: number[] = [];
@@ -100,6 +147,8 @@ export function statementFindings(text: string): StatementFindings {
           closedToTop &&
           startsDeclarationAt(line, at)
         ) {
+          unreadable.add(number);
+        } else if (depth === 0 && startsAfterCode(line, at)) {
           unreadable.add(number);
         }
       }
