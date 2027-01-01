@@ -1840,6 +1840,6 @@
   "0498":
     {
       "home": "identity",
-      "why": "Decides that the Grants readiness group includes the database health when an environment sets a database address, and that the liveness group never includes it, which the identity domain owns.",
+      "why": "Decides that the Grants readiness group always includes the database health, that the liveness group never includes it, and that Grants still does not start without a database address, which the identity domain owns.",
     },
 }

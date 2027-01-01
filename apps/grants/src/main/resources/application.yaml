@@ -7,7 +7,6 @@ grants:
 management:
   endpoint:
     health:
-      validate-group-membership: false
       probes:
         enabled: true
       group:
