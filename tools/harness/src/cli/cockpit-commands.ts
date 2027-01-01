@@ -10,12 +10,12 @@ import {
   postUptimeOf,
   publishInputOf,
   tilesCheckOf,
+  type Outcome,
   type UptimeCheck,
   watchOf,
 } from "../cockpit/index.js";
 import type { CliDeps, Command } from "../runtime/index.js";
 import { SessionRegistry, terminalsFor } from "../session/index.js";
-import { acceptRunOf, report } from "./cockpit-commands-support.js";
 import {
   factoryPublishHelp,
   lanePublishHelp,
@@ -154,11 +154,7 @@ const uptime: Command = {
 
 const lanePublish: Command = {
   summary: "print, or post, the cockpit record of the lane undercurrent",
-  options: {
-    "dry-run": "boolean",
-    "lanes-dir": "string",
-    "accept-run": "string",
-  },
+  options: { "dry-run": "boolean", "lanes-dir": "string" },
   help: lanePublishHelp,
   async run({ options, deps }) {
     const named = options["lanes-dir"];
@@ -167,15 +163,6 @@ const lanePublish: Command = {
       deps.stderr(
         "HOME is not set. Pass --lanes-dir with the folder that holds the lane files.\n",
       );
-      return 1;
-    }
-    const acceptRun = acceptRunOf(
-      options["accept-run"],
-      "cockpit-lane-post.yml",
-      "lane-publish",
-    );
-    if (typeof acceptRun === "string") {
-      deps.stderr(`${acceptRun}\n`);
       return 1;
     }
     const sessions = await SessionRegistry.open(deps);
@@ -191,7 +178,6 @@ const lanePublish: Command = {
         env: deps.env,
         lanesDir: typeof named === "string" ? named : join(home!, "lanes"),
         dryRun: options["dry-run"] === true,
-        ...(acceptRun === undefined ? {} : { acceptRun }),
       }),
     );
   },
@@ -199,18 +185,9 @@ const lanePublish: Command = {
 
 const factoryPublish: Command = {
   summary: "print, or post, the cockpit record of the factory",
-  options: { "dry-run": "boolean", "accept-run": "string" },
+  options: { "dry-run": "boolean" },
   help: factoryPublishHelp,
   async run({ options, deps }) {
-    const acceptRun = acceptRunOf(
-      options["accept-run"],
-      "cockpit-factory-post.yml",
-      "factory-publish",
-    );
-    if (typeof acceptRun === "string") {
-      deps.stderr(`${acceptRun}\n`);
-      return 1;
-    }
     return report(
       deps,
       await factoryPublishOf({
@@ -223,7 +200,6 @@ const factoryPublish: Command = {
         root: await deps.root(),
         env: deps.env,
         dryRun: options["dry-run"] === true,
-        ...(acceptRun === undefined ? {} : { acceptRun }),
       }),
     );
   },
@@ -275,7 +251,6 @@ const watch: Command = {
             localHost: hostname(),
             root,
             env: deps.env,
-            lanesDir,
             dryRun: false,
           }),
         lane: (staleMs) => lanePublishOf({ ...lane, dryRun: false, staleMs }),
@@ -285,6 +260,20 @@ const watch: Command = {
     });
   },
 };
+
+function report(deps: CliDeps, outcome: Outcome): number {
+  if (!outcome.ok) {
+    for (const line of outcome.stderr) {
+      deps.stderr(line);
+    }
+    return 1;
+  }
+  for (const line of outcome.stderr ?? []) {
+    deps.stderr(line);
+  }
+  deps.stdout(outcome.stdout);
+  return 0;
+}
 
 export const cockpitCommands: Record<string, Command> = {
   publish,

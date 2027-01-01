@@ -45,51 +45,6 @@ function githubAnswer(title: string) {
   return { code: 0, stdout: JSON.stringify({ data }), stderr: "" };
 }
 
-function runnerOf(
-  files: Map<string, string>,
-  title: string,
-  dispatched: string[],
-  runs: unknown[],
-) {
-  return async (_command: string, args: readonly string[]) => {
-    if (args[1]?.startsWith("repos/")) {
-      const on = files.get(
-        "/repo/infra/environments/nonprod/flags/undercurrent.json",
-      )!;
-      return { code: 0, stdout: on, stderr: "" };
-    }
-    if (args[0] === "api") {
-      return githubAnswer(title);
-    }
-    if (args[0] === "run" && args[1] === "list") {
-      return { code: 0, stdout: JSON.stringify(runs), stderr: "" };
-    }
-    if (args[0] === "run" && args[1] === "view") {
-      return {
-        code: 0,
-        stdout: "The ingest API answered with status 202.",
-        stderr: "",
-      };
-    }
-    if (args[0] === "workflow") {
-      dispatched.push(args.join(" "));
-      runs.unshift({
-        databaseId: 101,
-        status: "completed",
-        conclusion: "success",
-        url: "https://github.com/corekraft/kore/actions/runs/101",
-        displayTitle: "cockpit-lane-post undercurrent",
-        createdAt: new Date(0).toISOString(),
-      });
-    }
-    if (args[0]?.endsWith("check-factory-redaction.mjs")) {
-      const found = check.run(args.slice(1), (path: string) => files.get(path));
-      return { code: found.code, stdout: "", stderr: found.lines.join("\n") };
-    }
-    return { code: 0, stdout: "", stderr: "" };
-  };
-}
-
 function posting(name: string, line = "Now: A step", more = {}, title = "") {
   const files = new Map([
     ["/lanes/undercurrent-lead.state", ""],
@@ -110,8 +65,25 @@ function posting(name: string, line = "Now: A step", more = {}, title = "") {
     cwd: "/",
   };
   const dispatched: string[] = [];
-  const runs: unknown[] = [];
-  const run = runnerOf(files, title, dispatched, runs);
+  const run = async (_command: string, args: readonly string[]) => {
+    if (args[1]?.startsWith("repos/")) {
+      const on = files.get(
+        "/repo/infra/environments/nonprod/flags/undercurrent.json",
+      )!;
+      return { code: 0, stdout: on, stderr: "" };
+    }
+    if (args[0] === "api") {
+      return githubAnswer(title);
+    }
+    if (args[0] === "workflow") {
+      dispatched.push(args.join(" "));
+    }
+    if (args[0]?.endsWith("check-factory-redaction.mjs")) {
+      const found = check.run(args.slice(1), (path: string) => files.get(path));
+      return { code: found.code, stdout: "", stderr: found.lines.join("\n") };
+    }
+    return { code: 0, stdout: "", stderr: "" };
+  };
   const input: LanePublishInput = {
     fs: {
       readFile: async (path) => files.get(path)!,

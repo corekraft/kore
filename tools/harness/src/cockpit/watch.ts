@@ -11,7 +11,6 @@ import {
   POST_GAP_MS,
   type PostTarget,
 } from "./lane-post.js";
-import { HOLD_FILES, lastPostOf } from "./post-rules.js";
 import type { Outcome } from "./publish.js";
 import {
   answerOf,
@@ -26,7 +25,7 @@ import {
   type Unread,
 } from "./watch-runs.js";
 
-const HOLDS = HOLD_FILES;
+const HOLDS = ["cockpit-post.hold", "merge.hold"];
 const STALE_MS = 1_800_000;
 const MAX_READS = 3;
 
@@ -145,47 +144,6 @@ async function blockedStepOf(
   return leftStepOf(input, listed, kept);
 }
 
-async function holdStepOf(
-  input: WatchInput,
-  at: number,
-): Promise<Step | undefined> {
-  const held = await heldBy(input);
-  if (held === undefined) {
-    return undefined;
-  }
-  input.stdout(`The watch stops: ${held} is in the lanes folder.\n`);
-  return { at, ended: 0 };
-}
-
-function gapStepOf(
-  input: WatchInput,
-  turn: Turn,
-  listed: Record<string, Run[]>,
-  at: number,
-): Step | undefined {
-  const last = lastPostOf(listed[turn.target.workflow] ?? []);
-  if (last === undefined || at >= last.at + POST_GAP_MS) {
-    return undefined;
-  }
-  input.stdout(
-    `Skipped the ${turn.target.name} post: the last run ${last.run.url} was at ${last.run.createdAt}. ${turn.target.subject} posts at most once in 4 minutes.\n`,
-  );
-  return { at: last.at };
-}
-
-function reportOutcome(input: WatchInput, outcome: Outcome): void {
-  if (outcome.ok) {
-    input.stdout(outcome.stdout);
-    for (const line of outcome.stderr ?? []) {
-      input.stderr(line);
-    }
-    return;
-  }
-  for (const line of outcome.stderr) {
-    input.stderr(line);
-  }
-}
-
 async function postOf(
   input: WatchInput,
   turn: Turn,
@@ -204,21 +162,22 @@ async function postOf(
   if (blocked !== undefined) {
     return blocked;
   }
-  const held = await holdStepOf(input, now);
-  if (held !== undefined) {
-    return held;
-  }
-  const gap = gapStepOf(input, turn, listed, now);
-  if (gap !== undefined) {
-    return gap;
-  }
   const { workflow } = turn.target;
   const before = listed[workflow]?.[0]?.databaseId;
   const outcome = await outcomeOf(input, turn);
   const at = input.clock.now().getTime();
-  reportOutcome(input, outcome);
-  if (!outcome.ok && outcome.maybeDispatched !== true) {
-    return (await holdStepOf(input, at)) ?? { at };
+  if (!outcome.ok) {
+    for (const line of outcome.stderr) {
+      input.stderr(line);
+    }
+    if (outcome.maybeDispatched !== true) {
+      return { at };
+    }
+  } else {
+    input.stdout(outcome.stdout);
+    for (const line of outcome.stderr ?? []) {
+      input.stderr(line);
+    }
   }
   const run = { workflow, before, reads: 0 };
   const step = stepOf(input, run, await answerOf(input, workflow, before));

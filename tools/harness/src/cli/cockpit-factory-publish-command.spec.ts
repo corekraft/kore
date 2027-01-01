@@ -24,7 +24,7 @@ vi.mock("../session/index.js", () => ({
 
 const command = cockpitCommands["factory-publish"]!;
 
-function running(options: Record<string, string | boolean>) {
+function running(options: Record<string, boolean>) {
   const found = fakeContext({ options });
   found.deps.env = { KORE_ROOT: "/repo" };
   return { ...found, run: () => command.run(found.context) };
@@ -85,29 +85,12 @@ describe("harness cockpit factory-publish", () => {
     );
   });
 
-  it("says in its help that a post needs the flag, and that the gap holds across hosts", () => {
+  it("says in its help that a post needs the flag, and that a second host is not stopped", () => {
     expect(command.help.effects.detail).toContain(
       "needs the flag `undercurrent.cockpit-factory` set to true on main and in this checkout",
     );
     expect(command.help.effects.detail).toContain(
-      "the 4 minute gap holds across hosts",
+      "a second host is not stopped",
     );
-  });
-
-  it("passes --accept-run to the post as a run id", async () => {
-    vi.mocked(factoryPublishOf).mockResolvedValue({
-      ok: true,
-      stdout: "sent\n",
-    });
-    const found = running({ "accept-run": "9" });
-
-    expect(await found.run()).toBe(0);
-    expect(factoryPublishOf).toHaveBeenCalledWith(
-      expect.objectContaining({ acceptRun: 9 }),
-    );
-  });
-
-  it("names --accept-run in its help", () => {
-    expect(command.help.flags["accept-run"]).toContain("--accept-run");
   });
 });

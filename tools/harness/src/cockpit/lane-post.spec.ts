@@ -1,17 +1,99 @@
 import { describe, expect, it, vi } from "vitest";
+import { lanePublishOf, type LanePublishInput } from "./lane-post.js";
 import { checkedLaneRecordOf } from "./lane-publish.js";
-import {
-  FLAGS,
-  FLAG_PATH,
-  MAIN_READ,
-  NOW,
-  RECORD,
-  STAMP,
-  flags,
-  posting,
-} from "./lane-post-test-support.js";
 
 vi.mock("./lane-publish.js", () => ({ checkedLaneRecordOf: vi.fn() }));
+
+const NOW = "2026-03-04T10:00:00.000Z";
+const HOST = "/host/.kore/locks";
+const STAMP = `${HOST}/cockpit-lane-posted-at`;
+const RECORD = { name: "undercurrent" };
+const FLAG_PATH = "infra/environments/nonprod/flags/undercurrent.json";
+const FLAGS = `/repo/${FLAG_PATH}`;
+const MAIN_READ = [
+  "gh",
+  [
+    "api",
+    `repos/corekraft/kore/contents/${FLAG_PATH}?ref=main`,
+    "-H",
+    "Accept: application/vnd.github.raw+json",
+  ],
+  { timeoutMs: 60_000 },
+];
+const flags = (value: unknown) =>
+  JSON.stringify({ flags: { "undercurrent.cockpit-lane-publish": value } });
+
+interface Fake {
+  dryRun?: boolean;
+  last?: string;
+  gh?: string;
+  flagFile?: string | null;
+  main?: string;
+  mainError?: string;
+  mainSilent?: boolean;
+  lastActivityAt?: string;
+  staleMs?: number;
+  record?: object;
+}
+
+const answer = (stdout: string, stderr?: string) => ({
+  code: stderr === undefined ? 0 : 1,
+  stdout,
+  stderr: stderr ?? "",
+});
+
+function posting(fake: Fake = {}) {
+  vi.mocked(checkedLaneRecordOf).mockResolvedValue({
+    ok: true,
+    record: (fake.record ??
+      (fake.lastActivityAt === undefined
+        ? RECORD
+        : { ...RECORD, lastActivityAt: fake.lastActivityAt })) as never,
+    notices: [],
+  });
+  const { flagFile = flags(true), main = flags(true) } = fake;
+  const files = new Map(fake.last === undefined ? [] : [[STAMP, fake.last]]);
+  if (flagFile !== null) {
+    files.set(FLAGS, flagFile);
+  }
+  const run = vi.fn(async (_command: string, args: readonly string[]) => {
+    if (args[0] !== "api") {
+      return answer("", fake.gh);
+    }
+    return fake.mainSilent === true
+      ? { code: 124, stdout: "", stderr: "timed out" }
+      : answer(main, fake.mainError);
+  });
+  const sleep = vi.fn(async () => undefined);
+  const input = {
+    fs: {
+      exists: async (path: string) => files.has(path),
+      readFile: async (path: string) => files.get(path)!,
+      writeFile: async (path: string, text: string) =>
+        void files.set(path, text),
+      createFile: async (path: string, text: string) => {
+        if (files.has(path)) {
+          throw Object.assign(new Error("exists"), { code: "EEXIST" });
+        }
+        files.set(path, text);
+      },
+      readdir: async (directory: string) =>
+        [...files.keys()]
+          .filter((path) => path.startsWith(`${directory}/`))
+          .map((path) => path.slice(directory.length + 1)),
+      remove: async (path: string) => void files.delete(path),
+    },
+    runner: { run },
+    clock: { now: () => new Date(NOW), sleep },
+    env: { HOME: "/host" },
+    root: "/repo",
+    dryRun: fake.dryRun ?? false,
+    staleMs: fake.staleMs,
+  } as unknown as LanePublishInput;
+  const dispatches = () =>
+    run.mock.calls.filter(([, args]) => args[0] === "workflow");
+  return { publish: () => lanePublishOf(input), run, sleep, files, dispatches };
+}
 
 describe("posting the lane record", () => {
   it("prints the record on a dry run and runs nothing", async () => {
@@ -55,8 +137,8 @@ describe("posting the lane record", () => {
     const lane = posting();
 
     expect((await lane.publish()).ok).toBe(true);
-    expect(lane.run.mock.calls[0]).toEqual(MAIN_READ);
-    expect(lane.dispatches()).toEqual([
+    expect(lane.run.mock.calls).toEqual([
+      MAIN_READ,
       [
         "gh",
         [

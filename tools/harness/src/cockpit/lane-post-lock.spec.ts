@@ -17,67 +17,6 @@ const ON = JSON.stringify({
 const iso = (at: number) => new Date(at).toISOString();
 const done = (code = 0, stdout = "") => ({ code, stdout, stderr: "" });
 
-function fsOf(files: Map<string, string>) {
-  return {
-    exists: async (path: string) => files.has(path),
-    readFile: async (path: string) => files.get(path)!,
-    writeFile: async (path: string, text: string) => void files.set(path, text),
-    createFile: async (path: string, text: string) => {
-      if (files.has(path)) {
-        throw Object.assign(new Error("exists"), { code: "EEXIST" });
-      }
-      files.set(path, text);
-    },
-    readdir: async (directory: string) =>
-      [...files.keys()]
-        .filter((path) => path.startsWith(`${directory}/`))
-        .map((path) => path.slice(directory.length + 1)),
-    remove: async (path: string) => void files.delete(path),
-  };
-}
-
-interface HostState {
-  at: number;
-  nextId: number;
-  runs: unknown[];
-}
-
-function runnerOf(state: HostState, workflow: () => Promise<unknown>) {
-  return {
-    run: async (_command: string, args: readonly string[]) => {
-      if (args[0] === "api") {
-        return done(0, ON);
-      }
-      if (args[0] === "run" && args[1] === "list") {
-        return done(0, JSON.stringify(state.runs));
-      }
-      if (args[0] === "run" && args[1] === "view") {
-        return done(0, "The ingest API answered with status 202.");
-      }
-      if (args[0] === "workflow") {
-        const result = (await workflow()) as {
-          code: number;
-          stdout: string;
-          stderr: string;
-        };
-        if (result.code === 0) {
-          const databaseId = state.nextId++;
-          state.runs.unshift({
-            databaseId,
-            status: "completed",
-            conclusion: "success",
-            url: `https://github.com/corekraft/kore/actions/runs/${databaseId}`,
-            displayTitle: "cockpit-lane-post undercurrent",
-            createdAt: iso(state.at),
-          });
-        }
-        return result;
-      }
-      return workflow();
-    },
-  };
-}
-
 function host(files = new Map<string, string>()) {
   vi.mocked(checkedLaneRecordOf).mockResolvedValue({
     ok: true,
@@ -86,14 +25,31 @@ function host(files = new Map<string, string>()) {
   });
   files.set(FLAGS, ON);
   const dispatched = vi.fn(async () => done());
-  const state: HostState = { at: START, nextId: 101, runs: [] };
   const locks = () =>
     [...files.keys()].filter((path) => path.includes(".lock"));
   const runAt = (at: number, workflow: () => Promise<unknown> = dispatched) => {
-    state.at = at;
     const input = {
-      fs: fsOf(files),
-      runner: runnerOf(state, workflow),
+      fs: {
+        exists: async (path: string) => files.has(path),
+        readFile: async (path: string) => files.get(path)!,
+        writeFile: async (path: string, text: string) =>
+          void files.set(path, text),
+        createFile: async (path: string, text: string) => {
+          if (files.has(path)) {
+            throw Object.assign(new Error("exists"), { code: "EEXIST" });
+          }
+          files.set(path, text);
+        },
+        readdir: async (directory: string) =>
+          [...files.keys()]
+            .filter((path) => path.startsWith(`${directory}/`))
+            .map((path) => path.slice(directory.length + 1)),
+        remove: async (path: string) => void files.delete(path),
+      },
+      runner: {
+        run: (_command: string, args: readonly string[]) =>
+          args[0] === "api" ? Promise.resolve(done(0, ON)) : workflow(),
+      },
       clock: { now: () => new Date(at), sleep: async () => undefined },
       env: { HOME: "/host" },
       root: "/repo",
