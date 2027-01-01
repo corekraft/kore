@@ -51,9 +51,27 @@ private fun <T> logged(block: () -> T): Pair<T, List<String>> {
     }
 }
 
+private const val OTHER_AGENT_SANDBOX_MESSAGE =
+    "Grants answered a worker identity for another agent sandbox. Nothing started, and this service did not revoke it. " +
+        "Ask the owner of Grants to read the log, then send the start again."
+
 class GrantsWorkerIdentityPortTest {
     private val grants = FakeGrants()
     private val port = GrantsWorkerIdentityPort(grants, GrantsSignIn { TOKEN }, SERVICE_CLIENT, fixedSuborg = "factory")
+
+    private fun portAnswering(answer: String): Pair<GrantsWorkerIdentityPort, List<String>> {
+        val calls = mutableListOf<String>()
+        val answering = GrantsWorkerIdentityPort(
+            GrantsTransport { method, path, _, _ ->
+                calls.add("$method $path")
+                if (method == "DELETE") GrantsReply(204, "") else GrantsReply(201, answer)
+            },
+            GrantsSignIn { TOKEN },
+            SERVICE_CLIENT,
+            fixedSuborg = "factory",
+        )
+        return answering to calls
+    }
 
     @Test
     fun `a repeated issue for one sandbox gets the first worker identity and makes no second one`() {
@@ -119,24 +137,60 @@ class GrantsWorkerIdentityPortTest {
     }
 
     @Test
-    fun `a sandbox id that differs from the request is refused, and its identity is revoked`() {
-        val calls = mutableListOf<String>()
-        val otherSandbox = GrantsWorkerIdentityPort(
-            GrantsTransport { method, path, _, _ ->
-                calls.add("$method $path")
-                if (method == "DELETE") GrantsReply(204, "") else GrantsReply(201, identityJson().replace("sbx-1", "sbx-2"))
-            },
-            GrantsSignIn { TOKEN },
-            SERVICE_CLIENT,
-            fixedSuborg = "factory",
-        )
+    fun `a worker identity for another sandbox is refused without a revoke, and the message names no foreign value`() {
+        val (port, calls) = portAnswering(identityJson().replace("sbx-1", "sbx-2"))
 
-        val refused = assertInstanceOf(IdentityAnswer.Refused::class.java, otherSandbox.issue(request))
+        val (refused, lines) = logged { assertInstanceOf(IdentityAnswer.Refused::class.java, port.issue(request)) }
 
         assertEquals(GRANT_MISMATCH, refused.code)
+        assertEquals(listOf("POST /api/v1/worker-identities"), calls)
+        assertEquals(OTHER_AGENT_SANDBOX_MESSAGE, refused.message)
+        assertFalse("sbx-2" in refused.message, refused.message)
+        assertFalse("wid-1" in refused.message, refused.message)
         assertEquals(
-            listOf("POST /api/v1/worker-identities", "DELETE /api/v1/worker-identities/wid-1"),
-            calls,
+            listOf(
+                "Grants answered the worker identity wid-1 for the sandbox sbx-2 in suborg factory, which this start did not ask for. " +
+                    "This service did not revoke it. Ask the owner of Grants to read the log.",
+            ),
+            lines,
+        )
+    }
+
+    @Test
+    fun `a worker identity for another suborg is refused without a revoke, and the message names no foreign value`() {
+        val (port, calls) = portAnswering(identityJson(suborg = "acme"))
+
+        val (refused, lines) = logged { assertInstanceOf(IdentityAnswer.Refused::class.java, port.issue(request)) }
+
+        assertEquals(GRANT_MISMATCH, refused.code)
+        assertEquals(listOf("POST /api/v1/worker-identities"), calls)
+        assertEquals(OTHER_AGENT_SANDBOX_MESSAGE, refused.message)
+        assertFalse("acme" in refused.message, refused.message)
+        assertFalse("wid-1" in refused.message, refused.message)
+        assertEquals(
+            listOf(
+                "Grants answered the worker identity wid-1 for the sandbox sbx-1 in suborg acme, which this start did not ask for. " +
+                    "This service did not revoke it. Ask the owner of Grants to read the log.",
+            ),
+            lines,
+        )
+    }
+
+    @Test
+    fun `a worker identity for another sandbox that is not active is refused without a revoke`() {
+        val (port, calls) = portAnswering(identityJson(state = "expired").replace("sbx-1", "sbx-2"))
+
+        val (refused, lines) = logged { assertInstanceOf(IdentityAnswer.Refused::class.java, port.issue(request)) }
+
+        assertEquals(GRANT_MISMATCH, refused.code)
+        assertEquals(listOf("POST /api/v1/worker-identities"), calls)
+        assertEquals(OTHER_AGENT_SANDBOX_MESSAGE, refused.message)
+        assertEquals(
+            listOf(
+                "Grants answered the worker identity wid-1 for the sandbox sbx-2 in suborg factory, which this start did not ask for. " +
+                    "This service did not revoke it. Ask the owner of Grants to read the log.",
+            ),
+            lines,
         )
     }
 
