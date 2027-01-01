@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { buildBackupManifest, type BackupManifest } from "./backup-manifest.js";
 import { backupStamp, serviceBackupObject } from "./backup-layout.js";
 import { backupRecipients } from "./backup-recipients.js";
+import { sha256 } from "./export-manifest.js";
 import {
   parseBatchDatabases,
   runBackup,
@@ -57,6 +58,12 @@ function deps(): BackupDeps {
     encrypt: vi.fn(async () => {
       return "CIPHER";
     }),
+    sign: vi.fn(async (manifest: string) => ({
+      keyName: "backup-dump",
+      keyVersion: 1,
+      manifestSha256: sha256(manifest),
+      signature: "c2ln",
+    })),
     store: {
       put: vi.fn(async () => {}),
       list: vi.fn(async () => []),

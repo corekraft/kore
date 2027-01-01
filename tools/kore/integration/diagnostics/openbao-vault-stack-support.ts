@@ -1,4 +1,10 @@
 import { createServer } from "node:http";
+import {
+  notFound,
+  transitKeyRoutes,
+  withData,
+  written,
+} from "./openbao-vault-stack-transit-routes.js";
 
 export type Json = Record<string, unknown>;
 
@@ -10,6 +16,7 @@ export interface FakeState {
   authConfig: Map<string, Json>;
   policies: Map<string, unknown>;
   roles: Map<string, Json>;
+  transitKeys: Map<string, Json>;
 }
 
 export interface Reply {
@@ -22,18 +29,10 @@ export interface FakeOpenBao {
   close: () => void;
 }
 
-interface Route {
+export interface Route {
   method: string;
   pattern: RegExp;
   handle: (state: FakeState, json: Json, match: RegExpExecArray) => Reply;
-}
-
-const notFound = (): Reply => ({ status: 404, body: { errors: [] } });
-
-const written = (): Reply => ({ status: 204 });
-
-function withData(fields: Json): Reply {
-  return { status: 200, body: { ...fields, data: fields } };
 }
 
 const routes: Route[] = [
@@ -123,6 +122,7 @@ const routes: Route[] = [
       }
       return withData({
         type: entry.type,
+        description: entry.description ?? "",
         options: entry.options ?? {},
         config: {},
       });
@@ -197,6 +197,7 @@ const routes: Route[] = [
       return withData(entry);
     },
   },
+  ...transitKeyRoutes,
 ];
 
 export function route(
@@ -226,6 +227,7 @@ export function initialState(name: string): FakeState {
     authConfig: new Map(),
     policies: new Map(),
     roles: new Map(),
+    transitKeys: new Map(),
   };
 }
 

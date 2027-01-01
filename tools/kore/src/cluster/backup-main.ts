@@ -114,6 +114,8 @@ async function backupDatabases(
   const config = backupConfigFromEnv(input.env);
   const clock = input.clock ?? (() => new Date());
   const record = freshnessRecorder(input.env);
+  const { dumpSignerFromEnv } = await import("./backup-dump-signing.js");
+  const sign = dumpSignerFromEnv(input.env);
   return await runBackupBatch(list, async (database) => {
     const store = s3ObjectStore(
       await databaseStoreConfig(config, database, values["credentials-dir"]),
@@ -129,6 +131,7 @@ async function backupDatabases(
           }),
         encrypt: (recipients, plaintext) =>
           encryptDump(input.runner, recipients, plaintext),
+        sign,
         store,
         record,
       },
@@ -214,11 +217,14 @@ export async function backupProgram(
   };
   const config = backupConfigFromEnv(input.env);
   const { runner } = input;
+  const { dumpSignerFromEnv } = await import("./backup-dump-signing.js");
+  const sign = dumpSignerFromEnv(input.env);
   return await runBackup(
     {
       dump: (database) => dumpDatabase(runner, database),
       encrypt: (recipients, plaintext) =>
         encryptDump(runner, recipients, plaintext),
+      sign,
       store: s3ObjectStore({
         target: config.target,
         credentials: config.credentials,

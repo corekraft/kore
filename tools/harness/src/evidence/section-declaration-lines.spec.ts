@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { digestOf, sectionIn, spliceSection } from "./section.js";
+
+vi.mock("./run-facts.js", () => ({ actionsRunOf: vi.fn() }));
 
 const SECTION =
   "## Evidence\n\nHead: `0123456789abcdef`\n\n### Proof\n\nNo test file changed.\n";
