@@ -4,14 +4,58 @@ import java.io.IOException
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Clock
 
-data class GrantsSettings(val url: URI, val tokenFile: Path?, val caFile: Path? = null) {
-    fun workerGrants(): WorkerGrants = GrantsWorkerGrants(
-        baseUrl = url,
-        bearerToken = { tokenFile?.let(::readToken) },
-        http = grantsHttpClient(caFile),
-        caFile = caFile,
-    )
+data class GrantsSettings(
+    val url: URI,
+    val tokenFile: Path?,
+    val caFile: Path? = null,
+    val tokenEndpoint: URI? = null,
+    val clientId: String? = null,
+    val serviceAccountTokenFile: Path? = null,
+) {
+    fun workerGrants(clock: Clock = Clock.systemUTC()): WorkerGrants {
+        val endpoint = tokenEndpoint
+        val client = clientId
+        val assertionFile = serviceAccountTokenFile
+        val exchangeOn = endpoint != null && client != null && assertionFile != null
+        val http = grantsHttpClient(caFile)
+        val exchange: GrantsTokenExchange? = if (exchangeOn) {
+            GrantsTokenExchange(
+                tokenEndpoint = endpoint,
+                clientId = client,
+                serviceAccountTokenFile = assertionFile,
+                caFile = caFile,
+                http = http,
+                clock = clock,
+            )
+        } else {
+            null
+        }
+        val bearer: (Deadline) -> String? = if (exchange != null) {
+            val source: (Deadline) -> String? = { deadline -> exchange.accessToken(deadline) }
+            source
+        } else {
+            { _ -> tokenFile?.let(::readToken) }
+        }
+        return GrantsWorkerGrants(
+            baseUrl = url,
+            bearerToken = bearer,
+            http = http,
+            caFile = caFile,
+            tokenRejectedFix = if (exchangeOn) {
+                "Check that ${CLIENT_ID} has the audience grants and that Grants accepts its access token at ${URL}, then retry the fetch."
+            } else {
+                null
+            },
+            invalidTokenFix = if (exchangeOn) {
+                "Check that $TOKEN_ENDPOINT answers an access token that fits a bearer header, then retry the fetch."
+            } else {
+                null
+            },
+            invalidateToken = { if (exchange != null) exchange.invalidate() },
+        )
+    }
 
     private fun readToken(path: Path): String =
         try {
@@ -27,8 +71,13 @@ data class GrantsSettings(val url: URI, val tokenFile: Path?, val caFile: Path? 
         const val URL = "KORE_CREDENTIAL_PROVIDER_GRANTS_URL"
         const val TOKEN_FILE = "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE"
         const val CA_FILE = "KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE"
+        const val TOKEN_ENDPOINT = "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT"
+        const val CLIENT_ID = "KORE_CREDENTIAL_PROVIDER_GRANTS_CLIENT_ID"
+        const val SERVICE_ACCOUNT_TOKEN_FILE = "KORE_CREDENTIAL_PROVIDER_GRANTS_SERVICE_ACCOUNT_TOKEN_FILE"
 
         private const val EXAMPLE = "https://credential-grants.kore-credential-provider.svc:8080"
+        private const val TOKEN_EXAMPLE =
+            "https://keycloak.platform.kore.internal/realms/platform/protocol/openid-connect/token"
 
         fun from(env: Map<String, String>): GrantsSettings {
             val text = env[URL]
@@ -49,11 +98,57 @@ data class GrantsSettings(val url: URI, val tokenFile: Path?, val caFile: Path? 
             require(url.scheme == "https") {
                 "$URL is plain http, so the token would cross the network unencrypted. Set it to an https address, such as $EXAMPLE."
             }
+            val tokenFile = env[TOKEN_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
+            val endpointText = env[TOKEN_ENDPOINT]?.takeIf { it.isNotBlank() }
+            val client = env[CLIENT_ID]?.takeIf { it.isNotBlank() }
+            val assertionFile = env[SERVICE_ACCOUNT_TOKEN_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
+            val exchangeOn = endpointText != null || client != null || assertionFile != null
+            require(!(tokenFile != null && exchangeOn)) {
+                "$TOKEN_FILE and the token exchange settings ($TOKEN_ENDPOINT, $CLIENT_ID, $SERVICE_ACCOUNT_TOKEN_FILE) are both set, so Grants has two sources of a token. " +
+                    "Set only $TOKEN_FILE or only the token exchange settings of Grants, then retry the start."
+            }
+            val endpoint = if (exchangeOn) {
+                requireNotNull(endpointText) {
+                    "$TOKEN_ENDPOINT is not set, and the token exchange of Grants is on. Set it to the https token endpoint of the realm, such as $TOKEN_EXAMPLE."
+                }
+                requireNotNull(client) {
+                    "$CLIENT_ID is not set, and the token exchange of Grants is on. Set it to the client id of the credential provider in the realm, such as spiffe://cluster.local/ns/kore-credential-provider/sa/credential-provider."
+                }
+                requireNotNull(assertionFile) {
+                    "$SERVICE_ACCOUNT_TOKEN_FILE is not set, and the token exchange of Grants is on. Set it to a readable file that holds the projected ServiceAccount token, such as /run/keycloak.token/token."
+                }
+                tokenEndpointOf(endpointText)
+            } else {
+                null
+            }
             return GrantsSettings(
                 url,
-                env[TOKEN_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) },
+                tokenFile,
                 env[CA_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) },
+                endpoint,
+                client,
+                assertionFile,
             )
+        }
+
+        private fun tokenEndpointOf(text: String): URI {
+            val address = try {
+                URI.create(text)
+            } catch (malformed: IllegalArgumentException) {
+                throw IllegalArgumentException(
+                    "$TOKEN_ENDPOINT is not an address that parses. Set it to the https token endpoint of the realm, such as $TOKEN_EXAMPLE.",
+                )
+            }
+            require(address.scheme in setOf("http", "https") && address.host != null) {
+                "$TOKEN_ENDPOINT has no https scheme and host. Set it to the https token endpoint of the realm, such as $TOKEN_EXAMPLE."
+            }
+            require(address.rawUserInfo == null) {
+                "$TOKEN_ENDPOINT holds user information before the host. Set it to the token endpoint of the realm with no user part, such as $TOKEN_EXAMPLE."
+            }
+            require(address.scheme == "https") {
+                "$TOKEN_ENDPOINT is plain http, so the client assertion would cross the network unencrypted. Set it to an https address, such as $TOKEN_EXAMPLE."
+            }
+            return address
         }
     }
 }
