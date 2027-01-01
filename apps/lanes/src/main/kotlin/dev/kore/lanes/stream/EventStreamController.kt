@@ -48,7 +48,7 @@ constructor(
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
         @RequestHeader(LAST_EVENT_ID, required = false) lastEventId: String?,
     ): ResponseEntity<*> {
-        if (!isOn(FlagGatedEventStore.FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+        if (!isOn("lanes-weights", flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, READ_SCOPE)
         if (verdict is GateVerdict.Refused) {
             return ResponseEntity.status(verdict.status).contentType(MediaType.APPLICATION_JSON).body(verdict.error)
