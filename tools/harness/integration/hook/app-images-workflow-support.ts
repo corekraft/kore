@@ -3,6 +3,7 @@ import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -54,7 +55,7 @@ export function permissionsOf(job: string): string[] {
   return scopes;
 }
 
-function stepScript(body: string, name: string): string {
+export function stepScript(body: string, name: string): string {
   const lines = body.split("\n");
   const start = lines.indexOf(`      - name: ${name}`);
   if (start < 0) {
@@ -135,4 +136,18 @@ export function runStep(
     stderr: result.stderr,
     root,
   };
+}
+
+export function summaryOf(result: StepRun): string {
+  return readFileSync(join(result.root, "summary"), "utf8");
+}
+
+export function outputOf(result: StepRun): string {
+  return readFileSync(join(result.root, "output"), "utf8");
+}
+
+export function callsOf(result: StepRun): string[] {
+  return readFileSync(join(result.root, "calls"), "utf8")
+    .split("\n")
+    .filter((line) => line !== "");
 }
