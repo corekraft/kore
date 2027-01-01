@@ -143,7 +143,7 @@ test("on a managed environment the change command names the release lock and tha
   expect(write.mock.calls).toEqual([
     [constraintsLine],
     [
-      "To change one of them, merge the change of its source to main. Then run gh release download <vX.Y.Z> --pattern platform-charts.lock.json and kore platform up --environment production --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>.\n",
+      "To change one of them, merge the change of its source to main. Then run gh release download <vX.Y.Z> --pattern platform-charts.lock.json --pattern template-images.lock.json and kore platform up --environment production --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>. Both locks must be of the same release.\n",
     ],
   ]);
   write.mockRestore();
