@@ -108,6 +108,21 @@ test('the list shows the service cards while the product cards are on and the pr
   expect(container.querySelectorAll('[data-service]')).toHaveLength(4);
 });
 
+test('the product cards show the services of their domains while the product cards are on', () => {
+  const { container } = render(<CardList snapshot={PRODUCTS} source="file" now={NOW} productCards />);
+  const cards = [...container.querySelectorAll('article.product-card')];
+  const itemsOf = (index: number) => [...(cards[index]?.querySelectorAll('ul.product-services > li') ?? [])];
+  expect(itemsOf(0).map((item) => item.textContent)).toStrictEqual(['undercurrent up', 'kore-api not-measured']);
+  expect(itemsOf(0).map((item) => item.getAttribute('data-grey'))).toStrictEqual(['false', 'true']);
+  expect(itemsOf(1).map((item) => item.textContent)).toStrictEqual(['flag-service down']);
+  expect(cards.map((card) => card.textContent).join(' ')).not.toContain('delivery-probe');
+});
+
+test('the list shows no product service list while the product cards are off', () => {
+  const { container } = render(<CardList snapshot={PRODUCTS} source="file" now={NOW} />);
+  expect(container.querySelectorAll('ul.product-services')).toHaveLength(0);
+});
+
 test('the list shows the page age once, from generatedAt, in the page header, with the exact time kept for hover', () => {
   const container = renderList(ALL_WELL);
   const stamps = [...container.querySelectorAll('header.cockpit-header time')];

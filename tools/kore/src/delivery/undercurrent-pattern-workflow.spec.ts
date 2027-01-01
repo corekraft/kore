@@ -1,26 +1,155 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
-const WORKFLOW = join(
+const WORKFLOWS_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
-  "../../../../.github/workflows/undercurrent-pattern-check.yml",
+  "../../../../.github/workflows",
 );
+
+const WORKFLOW = join(WORKFLOWS_DIR, "undercurrent-pattern-check.yml");
+
 const workflow = readFileSync(WORKFLOW, "utf8");
+
 const topLevel = workflow.slice(0, workflow.indexOf("\njobs:"));
 
-describe("undercurrent-pattern-check workflow", () => {
-  test("runs only for a pull request that changes apps/undercurrent", () => {
-    expect(workflow).toContain(
-      'on:\n  pull_request:\n    paths:\n      - "apps/undercurrent/**"\n',
+function step(name: string): string {
+  const marker = `      - name: ${name}\n`;
+
+  const start = workflow.indexOf(marker);
+
+  if (start === -1) {
+    return "";
+  }
+
+  const rest = workflow.slice(start + marker.length);
+
+  const next = rest.search(/^      - name: /m);
+
+  return next === -1
+    ? workflow.slice(start)
+    : workflow.slice(start, start + marker.length + next);
+}
+
+function declaredPublishedApps(): string[] {
+  const match = workflow.match(/^      PUBLISHED_APPS: "([^"]+)"$/m);
+
+  const value = match?.[1];
+
+  if (value === undefined) {
+    return [];
+  }
+
+  return value.split(/\s+/).filter(Boolean).sort();
+}
+
+function imagesFolders(text: string): string[] {
+  const lines = text.split("\n");
+
+  const folders: string[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const usesLine = lines[i];
+
+    if (usesLine === undefined) {
+      continue;
+    }
+
+    const uses = usesLine.match(
+      /^(\s*)uses:\s+(?:corekraft\/kore\/\.github\/workflows\/app-images\.yml@\S+|\.\/\.github\/workflows\/app-images\.yml)\s*$/,
     );
+
+    if (uses === null) {
+      continue;
+    }
+
+    const usesIndent = uses[1]?.length ?? 0;
+
+    for (let j = i + 1; j < lines.length; j++) {
+      const line = lines[j];
+
+      if (line === undefined || line.trim() === "") {
+        continue;
+      }
+
+      const indent = line.search(/\S/);
+
+      if (indent < usesIndent) {
+        break;
+      }
+
+      if (indent === usesIndent && !/^\s*with:\s*$/.test(line)) {
+        break;
+      }
+
+      const folder = line.match(
+        /^\s*images-folder:\s*["']?([^\s"']+)["']?\s*$/,
+      );
+
+      const value = folder?.[1];
+
+      if (value !== undefined) {
+        folders.push(value);
+        break;
+      }
+    }
+  }
+
+  return folders;
+}
+
+function callerPublishedApps(): string[] {
+  const folders: string[] = [];
+
+  for (const name of readdirSync(WORKFLOWS_DIR).sort()) {
+    if (!name.endsWith(".yml")) {
+      continue;
+    }
+
+    const text = readFileSync(join(WORKFLOWS_DIR, name), "utf8");
+
+    for (const folder of imagesFolders(text)) {
+      if (folder.startsWith("apps/")) {
+        folders.push(folder);
+      }
+    }
+  }
+
+  return [...new Set(folders)].sort();
+}
+
+const JUDGE_STEP =
+  "Judge each changed published app on each squash message with the safety-pattern check, the identity source on";
+
+const CHANGED_STEP =
+  "Find the published app folders that the pull request changes";
+
+describe("undercurrent-pattern-check trigger and identity", () => {
+  test("runs for a pull request that changes any folder below apps", () => {
+    expect(workflow).toContain(
+      'on:\n  pull_request:\n    paths:\n      - "apps/**"\n',
+    );
+
+    expect(workflow).not.toContain('"apps/undercurrent/**"');
   });
 
   test("names its job undercurrent-pattern, so that no required context takes the name check", () => {
     expect(workflow).toMatch(/^jobs:\n  undercurrent-pattern:\n/m);
+
     expect(workflow).not.toMatch(/^  check:$/m);
+
     expect(workflow).not.toMatch(/^\s*name: check$/m);
+  });
+
+  test("runs one job, so it judges each changed published app one after the other", () => {
+    const jobs = workflow.slice(workflow.indexOf("\njobs:") + 1);
+
+    expect(jobs.match(/^  [a-z][a-z0-9-]*:\s*$/gm)).toEqual([
+      "  undercurrent-pattern:",
+    ]);
+
+    expect(workflow).not.toMatch(/^    needs:/m);
   });
 
   test("sets HUSKY to 0 for the whole workflow, so npm ci runs no husky hook from the pull request", () => {
@@ -35,36 +164,132 @@ describe("undercurrent-pattern-check workflow", () => {
 
   test("holds no permission but reading the contents, and reads no repository secret", () => {
     expect(workflow).toMatch(/^permissions: \{\}$/m);
+
     expect(workflow).toContain("    permissions:\n      contents: read\n");
+
     expect(workflow).not.toMatch(
       /secrets\.|id-token|packages:|pull-requests:|contents: write/,
     );
   });
+});
 
-  test("fetches the present main before checking it out as the judge", () => {
-    expect(workflow).toContain("git fetch origin main");
-    expect(workflow).toContain(
-      'echo "MAIN_SHA=$(git rev-parse origin/main)" >> "$GITHUB_ENV"',
+describe("images-folders helper", () => {
+  test("finds a local-form app-images.yml caller and returns its app folder", () => {
+    const localCaller = [
+      "jobs:",
+      "  images:",
+      "    uses: ./.github/workflows/app-images.yml",
+      "    with:",
+      "      images-folder: apps/undercurrent",
+      "",
+    ].join("\n");
+
+    expect(imagesFolders(localCaller)).toEqual(["apps/undercurrent"]);
+  });
+});
+
+describe("declared published apps", () => {
+  test("declares every published app folder, so a new caller fails until the workflow covers it", () => {
+    const missing = callerPublishedApps().filter(
+      (folder) => !declaredPublishedApps().includes(folder),
     );
+
+    expect(
+      missing,
+      `published app folders missing from PUBLISHED_APPS: ${missing.join(", ")}`,
+    ).toEqual([]);
   });
 
-  test("builds its tools from the present main, so a pull request cannot change the check that judges it", () => {
-    expect(workflow).toContain(
-      'git worktree add --detach "$RUNNER_TEMP/judge" "$MAIN_SHA"',
+  test("declares no app folder without a publish workflow that calls app-images.yml", () => {
+    const extra = declaredPublishedApps().filter(
+      (folder) => !callerPublishedApps().includes(folder),
     );
+
+    expect(
+      extra,
+      `PUBLISHED_APPS names app folders with no app-images.yml caller: ${extra.join(", ")}`,
+    ).toEqual([]);
   });
 
   test("computes the merge base from MAIN_SHA and HEAD_SHA, not the old event base SHA", () => {
     expect(workflow).toContain(
       'echo "BASE=$(git merge-base "$MAIN_SHA" "$HEAD_SHA")" >> "$GITHUB_ENV"',
     );
+
     expect(workflow).not.toContain("github.event.pull_request.base.sha");
   });
 
-  test("judges each squash message with kore app-check on apps/undercurrent, against the merge base, with --identity-source", () => {
+  test("prints nothing needs the check and skips the judge for a change in no published app", () => {
+    const changed = step(CHANGED_STEP);
+
+    expect(changed).toContain("Nothing needs the pattern check");
+
+    expect(changed).toContain('echo "apps=" >> "$GITHUB_OUTPUT"');
+
+    const gated = [
+      "Check out main as the judge, so the pull request cannot change the check",
+
+      "Install the tools of main",
+
+      "Build the kore executable of main",
+
+      "Build the squash messages that the merge can write",
+
+      JUDGE_STEP,
+    ];
+
+    for (const name of gated) {
+      expect(
+        step(name),
+        `${name} must be skipped when no published app changes`,
+      ).toContain("if: steps.changed.outputs.apps != ''");
+    }
+  });
+});
+
+describe("undercurrent-pattern-check judge", () => {
+  test("fetches the present main before checking it out as the judge", () => {
+    expect(workflow).toContain("git fetch origin main");
+
     expect(workflow).toContain(
-      'app-check "$wt/apps/undercurrent" --base "$BASE" --identity-source',
+      'echo "MAIN_SHA=$(git rev-parse origin/main)" >> "$GITHUB_ENV"',
     );
+  });
+
+  test("builds its tools from the present main, so a pull request cannot change the check", () => {
+    expect(workflow).toContain(
+      'git worktree add --detach "$RUNNER_TEMP/judge" "$MAIN_SHA"',
+    );
+
+    expect(workflow).toContain(
+      "JUDGE_MODULE: ${{ runner.temp }}/judge/tools/kore/dist/src/delivery/pull-request-pattern.js",
+    );
+
+    expect(workflow).toContain(
+      "KORE: ${{ runner.temp }}/judge/tools/kore/dist/src/cli/cli.js",
+    );
+  });
+
+  test("judges each changed published app on both squash messages with kore app-check against the merge base and the identity source", () => {
+    const judge = step(JUDGE_STEP);
+
+    expect(judge).toContain("CHANGED_APPS: ${{ steps.changed.outputs.apps }}");
+
+    expect(judge).toContain("for app in $CHANGED_APPS; do");
+
+    expect(judge).toContain(
+      "for name in commit-messages pull-request-body; do",
+    );
+
+    expect(judge).toContain(
+      'app-check "$wt/$app" --base "$BASE" --identity-source',
+    );
+
+    expect(judge).toContain('slug="${app//\\//-}"');
+
+    expect(judge).toContain('wt="$RUNNER_TEMP/squash-$slug-$name"');
+
+    expect(judge).toContain('report="$RUNNER_TEMP/report-$slug-$name.json"');
   });
 
   test("passes a squash message only on a report whose verdict is pass, so a silent run fails", () => {
@@ -75,6 +300,17 @@ describe("undercurrent-pattern-check workflow", () => {
 
   test("judges the commit messages and the pull request body, the two messages the squash merge can write", () => {
     expect(workflow).toContain("commit-messages");
+
     expect(workflow).toContain("pull-request-body");
+  });
+
+  test("a failure names the app, the squash message and the findings", () => {
+    const judge = step(JUDGE_STEP);
+
+    expect(judge).toContain('cat "$report" >&2');
+
+    expect(judge).toContain(
+      "undercurrent-pattern-check did not pass on the $name squash message for $app",
+    );
   });
 });

@@ -1822,9 +1822,19 @@
       "home": "platform-releases",
       "why": "The release gate waits for the push runs of integration-kore, integration-harness and check on its own commit, and does not run the integration tests a second time.",
     },
+  "0495":
+    {
+      "home": "lanes",
+      "why": "Keeps the weights, the events and the audit trail of Lanes in the database when the database exists, lifting the memory limits until a restart, and keeps the flag lanes-weights off until its criteria hold.",
+    },
   "0496":
     {
       "home": "factory",
       "why": "The workflow permission guard refuses an unreadable on: value with either flag value, which the factory owns.",
+    },
+  "0497":
+    {
+      "home": "lanes",
+      "why": "The linked issues read keeps only the linked issues of the repository it reads and marks a pull request unreadable when its list is cut or a linked issue lies in another repository or has no repository name.",
     },
 }
