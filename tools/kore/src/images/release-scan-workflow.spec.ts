@@ -13,6 +13,7 @@ interface Step {
   with?: Record<string, string>;
   "continue-on-error"?: boolean;
   "working-directory"?: string;
+  "timeout-minutes"?: number;
 }
 
 interface Job {
@@ -20,6 +21,7 @@ interface Job {
   if?: string;
   outputs?: Record<string, string>;
   permissions?: Record<string, string>;
+  "continue-on-error"?: boolean;
   "timeout-minutes"?: number;
   steps?: Step[];
 }
@@ -221,7 +223,7 @@ test("scans the Kotlin BFF tar before the unchanged jib push and signature", () 
   expect(gradleLines).toHaveLength(1);
 });
 
-test("every step of the scan fails no release through continue-on-error or a fixed exit 0", () => {
+test("every step of the scan fails no release through continue-on-error or a fixed exit 0 and every scan step of its own has a time limit", () => {
   const scanSteps = releaseSteps.filter(
     (step) =>
       scanStepNames.includes(step.name ?? "") ||
@@ -241,9 +243,25 @@ test("every step of the scan fails no release through continue-on-error or a fix
       `${step.name ?? step.uses ?? "step"} needs continue-on-error: true or a scan command that ends in || true`,
     ).toBe(true);
   }
+  const fixedLimits: Record<string, number> = {
+    "Install the pinned Node, Syft and Grype for the image scans": 3,
+    "Build and scan the Kotlin BFF image tar before its push": 6,
+  };
+  for (const name of scanStepNames) {
+    const limit = fixedLimits[name] ?? 3;
+    const minutes = stepNamed(name)?.["timeout-minutes"] ?? 0;
+    expect(minutes, `${name} needs timeout-minutes`).toBeGreaterThan(0);
+    expect(
+      minutes,
+      `${name} needs a time limit of no more than ${limit} minutes`,
+    ).toBeLessThanOrEqual(limit);
+    if (fixedLimits[name] !== undefined) {
+      expect(minutes, name).toBe(limit);
+    }
+  }
 });
 
-test("caps each scan tool at 5 minutes and the eight scans at 8 minutes, under the 30-minute release job", () => {
+test("caps each scan tool at 5 minutes and the seven scans at 8 minutes, under the 30-minute release job", () => {
   const releaseJobMinutes = workflow.jobs.release?.["timeout-minutes"] ?? 0;
   expect(releaseJobMinutes).toBe(30);
   expect(toolBudgetMs).toBe(5 * 60 * 1000);
@@ -289,6 +307,7 @@ test("attaches each run's database record to the release without replacing an ex
   expect(attach?.needs).toBe("release");
   expect(attach?.if).toContain("always()");
   expect(attach?.if).toContain("github.ref_type == 'tag'");
+  expect(attach?.["continue-on-error"]).toBe(true);
   expect(attach?.permissions?.contents).toBe("write");
   const run = (attach?.steps ?? []).map((step) => step.run ?? "").join("\n");
   expect(run).toContain("gh release upload");

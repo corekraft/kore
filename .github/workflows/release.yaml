@@ -154,6 +154,7 @@ jobs:
           install_args: cosign
           cache: false
       - name: Install the pinned Node, Syft and Grype for the image scans
+        timeout-minutes: 3
         continue-on-error: true
         run: |
           set -euo pipefail
@@ -220,6 +221,7 @@ jobs:
           # Both flags are deprecated in cosign 3.1.x and accepted until it drops them.
           mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "${TEMPLATE_IMAGE}@${TEMPLATE_DIGEST}"
       - name: Build and scan the Kotlin BFF image tar before its push
+        timeout-minutes: 6
         continue-on-error: true
         env:
           BFF_TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/kotlin-bff
@@ -376,6 +378,7 @@ jobs:
           KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
         run: bash images/keycloak/check-provider.sh "$KEYCLOAK_IMAGE:$TAG"
       - name: Scan the Keycloak image before its push
+        timeout-minutes: 3
         continue-on-error: true
         env:
           KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
@@ -457,6 +460,7 @@ jobs:
           path: canary-prober-image.lock.json
           if-no-files-found: error
       - name: Collect the image scan database records
+        timeout-minutes: 3
         if: always()
         continue-on-error: true
         run: |
@@ -472,10 +476,12 @@ jobs:
           fi
       - id: record
         name: Name the image scan database record
+        timeout-minutes: 3
         if: always()
         continue-on-error: true
         run: echo "name=image-scan-database-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
       - name: Upload the image scan database records
+        timeout-minutes: 3
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -487,6 +493,7 @@ jobs:
   attach-scan-database:
     needs: release
     if: always() && github.ref_type == 'tag'
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
