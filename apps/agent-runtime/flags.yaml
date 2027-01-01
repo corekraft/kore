@@ -71,18 +71,6 @@
       }
     },
     {
-      "name": "agent-runtime.resume-waits",
-      "default": false,
-      "owner": "agent-runtime-lead",
-      "safetyPattern": "feature-flagged",
-      "expiry": "2027-06-30",
-      "rollout": {
-        "kind": "flag",
-        "criteria": ["a live run on kore-local resumes a suspended agent sandbox that takes its first command after the resume answers"],
-        "soakHours": 24
-      }
-    },
-    {
       "name": "agent-runtime.ticket-work",
       "default": false,
       "owner": "agent-runtime-lead",
