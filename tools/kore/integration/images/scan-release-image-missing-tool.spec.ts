@@ -4,13 +4,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
-import { cleanGitEnv } from "../ticket-result/git-env-support.js";
 
 const repository = fileURLToPath(new URL("../../../../", import.meta.url));
 const scanScript = join(repository, ".github/scripts/scan-release-image.sh");
 const reference = "ghcr.io/corekraft/kore/reference:v1";
 
 let runnerTemp: string | undefined;
+
+function cleanGitEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !entry[0].startsWith("GIT_"),
+    ),
+  );
+}
 
 afterEach(() => {
   if (runnerTemp) {
