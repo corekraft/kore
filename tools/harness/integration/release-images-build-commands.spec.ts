@@ -51,9 +51,8 @@ type Side = "release" | "script";
 type Call = { text: string; project?: string; pins: string[] };
 type Line = { line: string; workingDirectory: string };
 
-function isPin(token: string): boolean {
-  return token.startsWith("java@") || token.startsWith("gradle@");
-}
+const isPin = (token: string): boolean =>
+  token.startsWith("java@") || token.startsWith("gradle@");
 
 function jdkMajor(pin: string): string {
   return pin.replace(/^java@temurin-(\d+)\..*$/, "java@$1");
@@ -179,10 +178,11 @@ function miseGradle(): string {
 }
 
 function pinFailures(script: Call[], release: Call[]): string[] {
-  return release.flatMap((call) => {
+  return release.flatMap((call, index) => {
     const project = call.project;
     const scriptCall = script.find((item) => item.project === project);
-    if (project === undefined || scriptCall === undefined) {
+    const first = release.findIndex((c) => c.project === project) === index;
+    if (!first || project === undefined || scriptCall === undefined) {
       return [];
     }
     if (call.pins.length > 0) {
