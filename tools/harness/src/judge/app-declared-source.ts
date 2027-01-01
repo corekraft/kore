@@ -35,6 +35,7 @@ export const isCovered = (file: ChangedFile): boolean =>
   COVERED_PATH.some((pattern) => pattern.test(file.path));
 
 const IDENTIFIER = /[\w$]/;
+const WORD = /\w/;
 const TRUE_AFTER = /^["']?\s*[:=]\s*["']?true\b/;
 
 export function mentions(text: string, name: string): boolean {
@@ -44,7 +45,7 @@ export function mentions(text: string, name: string): boolean {
     at = text.indexOf(name, at + 1)
   ) {
     if (
-      !IDENTIFIER.test(text.charAt(at - 1)) &&
+      !WORD.test(text.charAt(at - 1)) &&
       !IDENTIFIER.test(text.charAt(at + name.length))
     ) {
       return true;

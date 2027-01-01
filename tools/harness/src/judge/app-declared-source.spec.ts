@@ -56,6 +56,12 @@ describe("mentions finds a name only as a whole word", () => {
   it("finds a name that stands alone", () => {
     expect(mentions("WorkerIdentity()", "WorkerIdentity")).toBe(true);
   });
+
+  it("finds a name that a Kotlin string template interpolates with a dollar sign", () => {
+    expect(
+      mentions('"longer than $MAX_TEXT_LENGTH characters"', "MAX_TEXT_LENGTH"),
+    ).toBe(true);
+  });
 });
 
 describe("setsTrue reads a value of true only after the name", () => {
