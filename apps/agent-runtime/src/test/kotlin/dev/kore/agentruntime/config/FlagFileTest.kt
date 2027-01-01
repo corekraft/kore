@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.config
 
+import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
@@ -12,6 +13,7 @@ import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.nio.file.Files
 import java.nio.file.Path
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -76,11 +78,59 @@ class FlagFileTest {
     }
 
     @Test
-    fun `a declared file that names an unknown flag stops the start and lists the flags of the service`() {
-        val message = refusal(file("""{"flags":{"agent-runtime.sandbox-apy":true}}""").toString())
+    fun `an unknown or mistyped name falls back to the default, so with the warning flag off or absent the start refuses as main did`() {
+        val reason = "an unknown or mistyped name falls back to the default. The default must be the closed state."
+        listOf(
+            """{"flags":{"agent-runtime.sandbox-apy":true}}""",
+            """{"flags":{"agent-runtime.sandbox-apy":true,"agent-runtime.unknown-flags-warn":false}}""",
+            """{"flags":{"agent-runtime.unknown-flags-warn":false,"agent-runtime.sandbox-apy":true}}""",
+        ).forEach { text ->
+            val path = file(text)
+            val expected = "The flag file $path names agent-runtime.sandbox-apy, which the service does not have. " +
+                "Remove it, or use one of ${FlagManifest.bundled().names.joinToString()}."
 
-        assertTrue("agent-runtime.sandbox-apy" in message, message)
-        assertTrue(SANDBOX_API in message, message)
+            val message = refusal(path.toString())
+
+            assertEquals(expected, message, reason)
+        }
+    }
+
+    @Test
+    fun `with the warning flag on in the same file before or after the unknown name the service starts logs one warning and keeps the unknown name out of the names`() {
+        listOf(
+            """{"flags":{"agent-runtime.unknown-flags-warn":true,"agent-runtime.sandbox-apy":true}}""",
+            """{"flags":{"agent-runtime.sandbox-apy":true,"agent-runtime.unknown-flags-warn":true}}""",
+        ).forEach { text ->
+            val path = file(text)
+            val logger = LoggerFactory.getLogger(FlagManifest::class.java) as Logger
+            val warnings = ListAppender<ILoggingEvent>().apply { start() }
+            logger.addAppender(warnings)
+            val flags = try {
+                FlagManifest.bundled().overriddenBy(path)
+            } finally {
+                logger.detachAppender(warnings)
+            }
+
+            val warning = warnings.list.single()
+            assertEquals(Level.WARN, warning.level)
+            assertTrue("agent-runtime.sandbox-apy" in warning.formattedMessage, warning.formattedMessage)
+            assertTrue(path.toString() in warning.formattedMessage, warning.formattedMessage)
+            assertTrue("agent-runtime.sandbox-apy" !in flags.names, flags.names.toString())
+            assertTrue("agent-runtime.unknown-flags-warn" in flags.names, flags.names.toString())
+        }
+    }
+
+    @Test
+    fun `an unknown flag in the declared file turns on no behaviour when the warning flag is on`() {
+        val flags = source(
+            file(
+                """{"flags":{"agent-runtime.unknown-flags-warn":true,"agent-runtime.sandbox-apy":true,"agent-runtime.start-waits-typo":true}}""",
+            ).toString(),
+        )
+
+        assertFalse(flags.isOn(SANDBOX_API, "session-1"))
+        assertFalse(flags.isOn("agent-runtime.sandbox-apy", "session-1"))
+        assertFalse(flags.isOn("agent-runtime.start-waits-typo", "session-1"))
     }
 
     @Test
@@ -90,6 +140,21 @@ class FlagFileTest {
 
             assertTrue(SANDBOX_API in message, message)
             assertTrue("true or false" in message, message)
+        }
+    }
+
+    @Test
+    fun `with the warning flag on the start refuses a value that is not true or false for an unknown name too`() {
+        listOf(
+            """{"flags":{"agent-runtime.unknown-flags-warn":true,"agent-runtime.sandbox-apy":%s}}""",
+            """{"flags":{"agent-runtime.sandbox-apy":%s,"agent-runtime.unknown-flags-warn":true}}""",
+        ).forEach { shape ->
+            listOf(""""true"""", "1", "null").forEach { value ->
+                val message = refusal(file(shape.format(value)).toString())
+
+                assertTrue("agent-runtime.sandbox-apy" in message, message)
+                assertTrue("true or false" in message, message)
+            }
         }
     }
 
@@ -147,6 +212,18 @@ class FlagFileTest {
         manifest(api = false, callers = true).requireCallerCheck()
         manifest(api = false, callers = false).requireCallerCheck()
         assertThrows(IllegalStateException::class.java) { manifest(api = true, callers = false).requireCallerCheck() }
+    }
+
+    @Test
+    fun `each flag of flags yaml is off by default over the real apps agent-runtime flags file`() {
+        val reason = "an unknown or mistyped name falls back to the default. The default must be the closed state."
+        val manifest = FlagManifest.parse(Files.readString(Path.of("../../apps/agent-runtime/flags.yaml")))
+
+        assertTrue("agent-runtime.unknown-flags-warn" in manifest.names, reason)
+        assertTrue(manifest.names.isNotEmpty(), reason)
+        manifest.names.forEach { name ->
+            assertFalse(manifest.isOn(name, "session-1"), "$name is on by default: $reason")
+        }
     }
 
     @Test

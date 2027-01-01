@@ -78,7 +78,12 @@ describe("the Undercurrent outside check does nothing while its flag is off, and
   });
 
   it("holds the probe behind the flag", () => {
-    expect(body).toMatch(/^ {8}if: steps\.flag\.outputs\.on == 'true'$/m);
+    expect(body).toMatch(
+      /^ {6}- name: Probe the frontend health\n(?:.*\n)*? {8}if: steps\.flag\.outputs\.on == 'true'$/m,
+    );
+    expect(body).toMatch(
+      /^ {6}- name: Probe the BFF health\n(?:.*\n)*? {8}if: \$\{\{ !cancelled\(\) && steps\.flag\.outputs\.on == 'true' \}\}$/m,
+    );
   });
 
   it("declares the flag off by default, feature-flagged, with a rollout", () => {

@@ -74,10 +74,6 @@ const inlineScans = [
     step: "Build, push, sign and verify the canary-prober image",
     scan: "scan-release-image.sh canary-prober ",
   },
-  {
-    step: "Build, push, sign and verify the kore-uptime-publisher image",
-    scan: "scan-release-image.sh kore-uptime-publisher ",
-  },
 ];
 
 const scanStepNames = [
@@ -121,8 +117,8 @@ test("keeps the scan tool folders in one variable that only the scan command rea
   expect(scanScript).toContain("PATH=");
 });
 
-test("scans each of the eight images it builds with the one scan script", () => {
-  expect(scanCalls).toHaveLength(8);
+test("scans each of the seven images it builds with the one scan script", () => {
+  expect(scanCalls).toHaveLength(7);
   const targets = new Set(
     scanCalls
       .map((line) => /scan-release-image\.sh ([a-z-]+) /.exec(line)?.[1])
@@ -133,7 +129,6 @@ test("scans each of the eight images it builds with the one scan script", () => 
     "canary-prober",
     "keycloak",
     "kore-backup",
-    "kore-uptime-publisher",
     "kotlin-bff",
     "reference",
     "static-frontend",

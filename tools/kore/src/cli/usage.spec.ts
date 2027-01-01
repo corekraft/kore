@@ -139,6 +139,25 @@ test("usage says a vps run without --on-host is refused with no network check, a
   expect(usage).not.toContain("vps-check diff");
 });
 
+test("usage says a constraint change reaches the cluster with the released chart lock where Argo CD owns it, and names the policy-changes section", () => {
+  const paragraph = usage
+    .split("\n\n")
+    .find((part) => part.startsWith('"policy"'));
+  expect(paragraph).toBe(
+    `"policy" edits Gatekeeper constraints in the repository and never touches a
+cluster. Where Argo CD owns the constraint, the change reaches the cluster with
+the platform chart lock of that environment; see "Where Argo CD owns the
+constraint" in Policy Change Review, Promotion, Rollback, and Exemptions
+(docs/operations/policy-changes.md). "record" stores the timestamp and
+violation count from "kubectl get <kind>.constraints.gatekeeper.sh <name>
+--output json" (a file, or - for stdin) as the environment's promotion evidence
+in infra/policies/gatekeeper/promotions/<constraint>.json. "promote" moves one
+dryrun constraint to deny only when that evidence shows zero violations and is
+under 14 days old. "rollback" sets one constraint back to dryrun and keeps its
+evidence. Review the resulting diff in a pull request.`,
+  );
+});
+
 test("usage shows both app-images entry forms: a Dockerfile image and a Jib image", () => {
   expect(usage).toContain("{name, context, dockerfile, carriesPlan}");
   expect(usage).toContain('{name, context, builder: "jib", carriesPlan}');

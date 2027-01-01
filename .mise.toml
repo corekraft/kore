@@ -159,8 +159,8 @@ description = "Run the config spec of the Grants image: its Jib plugin, base ima
 run = "mise run test-related tools/kore/src/config/grants-image.spec.ts"
 
 [tasks.test-integration-grants-layout]
-description = "Run the Grants charts spec and the Grants resources chart spec: the charts render. Renders with helm, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/grants-charts.spec.ts integration/grants-resources-chart.spec.ts"
+description = "Run the Grants charts spec, the Grants certificate chart spec and the Grants resources chart spec: the app chart serves only HTTPS and renders no Certificate, and the certificate chart renders one only while grants-service is on. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/grants-charts.spec.ts integration/config/grants-certificate.spec.ts integration/grants-resources-chart.spec.ts"
 
 [tasks.test-unit-grants-layout]
 description = "Run the unit config spec of the Grants image layout: the Dockerfile unpacks the jar so the class path of the migration Job matches. Reads files only, no cluster and no Docker"
@@ -214,6 +214,10 @@ run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration
 description = "Run the config spec of the local image lock's grants entry: its image, signer and sha256 digest, that kore app up refuses the grants entry in every environment folder, and that kore local up deploys the built grants digest, never the committed placeholder. Reads infra/catalog/images.lock.json. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image-lock.spec.ts"
 
+[tasks.test-integration-nonprod-openbao-restore-login]
+description = "Run the integration spec of the OpenBao restore login on kore-nonprod: its own mount, one ServiceAccount with a 900-second token, update on the snapshot restore path alone, no render of the restore layer while its value is off, and the value off in every environment overlay. Reads the catalog and the overlays, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/nonprod-openbao-restore-login.spec.ts"
+
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "mise run test-related tools/kore/src/config/flag-service-image.spec.ts"
@@ -223,8 +227,8 @@ description = "Run the integration config specs that pin the reference app Docke
 run = "npm --prefix tools/kore run test:integration -- integration/config/config-pins.spec.ts integration/config/image-pins.spec.ts"
 
 [tasks.test-unit-base-image-pins]
-description = "Run the unit config specs that pin the Node base images of the Backstage, kore-backup and canary-prober Dockerfiles, the release steps of the uptime publisher image, and the Node version job of check.yml. Reads files only; no cluster and no Docker"
-run = "mise run test-related tools/kore/src/config/backstage-dockerfile.spec.ts tools/kore/src/config/kore-backup-dockerfile.spec.ts tools/kore/src/config/kore-uptime-publisher-image.spec.ts tools/kore/src/config/canary-prober-dockerfile.spec.ts tools/kore/src/config/base-image-node-version.spec.ts"
+description = "Run the unit config specs that pin the Node base images of the Backstage, kore-backup and canary-prober Dockerfiles and the Node version job of check.yml. Reads files only; no cluster and no Docker"
+run = "mise run test-related tools/kore/src/config/backstage-dockerfile.spec.ts tools/kore/src/config/kore-backup-dockerfile.spec.ts tools/kore/src/config/canary-prober-dockerfile.spec.ts tools/kore/src/config/base-image-node-version.spec.ts"
 
 [tasks.test-integration-lanes-image]
 description = "Run the config spec of the lanes image: its Jib plugin, base image, Spring Boot pins in the lanes build and its mcp subproject, and its user. No cluster and no Docker"
@@ -1030,7 +1034,7 @@ run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .g
 
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"
-run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/uptime-publisher/Dockerfile images/keycloak/Dockerfile"
+run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/keycloak/Dockerfile"
 
 [tasks.scan]
 description = "Run every security and quality scan"
