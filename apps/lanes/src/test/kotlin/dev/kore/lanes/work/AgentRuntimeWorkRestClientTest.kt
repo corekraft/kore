@@ -68,6 +68,30 @@ class AgentRuntimeWorkRestClientTest {
 
         assertThat(result.code).isEqualTo("CONSENT_REFUSED")
         assertThat(result.message).contains("the consent does not name the sandbox")
+        assertThat(result.next)
+            .isEqualTo("Read the message and fix the cause. Then send the same give again with the same Idempotency-Key.")
+    }
+
+    @Test
+    fun `passes a 403 refusal of a take without retry and asks to take the result again`() {
+        answerWith(403, """{"code":"CONSENT_REFUSED","message":"the consent does not name the sandbox","retry":false,"detail":{}}""")
+
+        val result = client.result(caller, sandbox, 42) as WorkAnswer.Refused
+
+        assertThat(result.code).isEqualTo("CONSENT_REFUSED")
+        assertThat(result.message).contains("the consent does not name the sandbox")
+        assertThat(result.next).isEqualTo("Read the message and fix the cause. Then take the result again.")
+    }
+
+    @Test
+    fun `refuses a give answer that holds no ticket and asks for the same Idempotency-Key`() {
+        answerWith(200, """{"state":"working"}""")
+
+        val result = client.give(caller, sandbox, "req-1", 42, sha) as WorkAnswer.Refused
+
+        assertThat(result.code).isEqualTo("work-give-bad-answer")
+        assertThat(result.next)
+            .isEqualTo("Check the agent-runtime version, then send the same give again with the same Idempotency-Key.")
     }
 
     @Test
@@ -115,6 +139,7 @@ class AgentRuntimeWorkRestClientTest {
 
         assertThat(result.code).isEqualTo("work-give-wrong-ticket")
         assertThat(result.message).doesNotContain("43")
+        assertThat(result.next).isEqualTo("Ask agent-runtime-lead what agent-runtime holds for this sandbox.")
     }
 
     @Test
@@ -125,6 +150,7 @@ class AgentRuntimeWorkRestClientTest {
 
         assertThat(result.code).isEqualTo("work-result-wrong-ticket")
         assertThat(result.message).doesNotContain("43")
+        assertThat(result.next).isEqualTo("Ask agent-runtime-lead what agent-runtime holds for this sandbox.")
     }
 
     @Test

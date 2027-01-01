@@ -53,12 +53,16 @@ class LaneTicketWorkTest {
     }
 
     @Test
-    fun `refuses an empty request id with work-request-id-empty and sends nothing`() {
-        val result =
-            work(callerSource = AbsentAgentRuntimeCallerSource()).give(sandbox, "", ticket) as WorkAnswer.Refused
+    fun `refuses an empty or blank request id with work-request-id-empty and sends nothing`() {
+        for (requestId in listOf("", "   ")) {
+            val result =
+                work(callerSource = AbsentAgentRuntimeCallerSource()).give(sandbox, requestId, ticket) as WorkAnswer.Refused
 
-        assertThat(result.code).isEqualTo("work-request-id-empty")
-        assertThat(result.message).isEqualTo("Send a request id, the same one for each repeat of this give.")
+            assertThat(result.code).isEqualTo("work-request-id-empty")
+            assertThat(result.message)
+                .isEqualTo("The request id of this give is empty, so Lanes cannot give the ticket.")
+            assertThat(result.next).isEqualTo("Send a request id, the same one for each repeat of this give.")
+        }
         assertThat(port.gives).isEmpty()
     }
 
@@ -96,6 +100,8 @@ class LaneTicketWorkTest {
 
         val off = work(flagOn = false).take(sandbox, 42) as WorkAnswer.Refused
         assertThat(off.code).isEqualTo("not-enabled")
+        assertThat(off.next)
+            .isEqualTo("Ask lanes-lead about the flag lanes-work. Until it is on, take the result in the present way.")
         assertThat(port.takes).containsExactly(FakeTicketWorkPort.Take(sandbox, 42))
     }
 }

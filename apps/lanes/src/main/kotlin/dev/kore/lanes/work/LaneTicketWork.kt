@@ -12,7 +12,7 @@ class LaneTicketWork(
     fun give(sandbox: String, requestId: String, ticket: LaneTicket): WorkAnswer {
         if (!isOn(FLAG, flags)) return flagOff("give the ticket")
         if (!UUID_FORM.matches(sandbox)) return sandboxNotUuid("give the ticket")
-        if (requestId.isEmpty()) return requestIdEmpty()
+        if (requestId.isBlank()) return requestIdEmpty()
         val caller = callerSource.caller() ?: return callerAbsent("give the ticket")
         return port.give(caller, sandbox, requestId, ticket.number, ticket.sha256())
     }
@@ -34,14 +34,15 @@ class LaneTicketWork(
     private fun requestIdEmpty() =
         WorkAnswer.Refused(
             code = "work-request-id-empty",
-            message = "Send a request id, the same one for each repeat of this give.",
+            message = "The request id of this give is empty, so Lanes cannot give the ticket.",
+            next = "Send a request id, the same one for each repeat of this give.",
         )
 
     private fun flagOff(action: String) =
         WorkAnswer.Refused(
             code = "not-enabled",
             message = "The flag lanes-work is off, so Lanes cannot $action.",
-            next = "Ask lanes-lead about the flag lanes-work. Until it is on, give the ticket in the present way.",
+            next = "Ask lanes-lead about the flag lanes-work. Until it is on, $action in the present way.",
         )
 
     private fun callerAbsent(action: String) =
