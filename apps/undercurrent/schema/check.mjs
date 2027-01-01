@@ -30,6 +30,8 @@ const PATTERNS = new Map([
   ['^(?![a-z0-9-]*[0-9a-f]{20})[a-z0-9-]{1,40}$', /^(?![a-z0-9-]*[0-9a-f]{20})[a-z0-9-]{1,40}$/u],
   ['^(?![a-z0-9-]*[0-9a-f]{20})[a-z][a-z0-9-]{0,39}$', /^(?![a-z0-9-]*[0-9a-f]{20})[a-z][a-z0-9-]{0,39}$/u],
   ['^(?![a-z0-9/-]*[0-9a-f]{20})[a-z0-9-]{1,40}/[a-z0-9-]{1,40}$', /^(?![a-z0-9/-]*[0-9a-f]{20})[a-z0-9-]{1,40}\/[a-z0-9-]{1,40}$/u],
+  ['^(?![A-Za-z0-9._-]*(ghp_|github_pat_|[0-9a-f]{20}))[A-Za-z0-9][A-Za-z0-9._-]*$', /^(?![A-Za-z0-9._-]*(ghp_|github_pat_|[0-9a-f]{20}))[A-Za-z0-9][A-Za-z0-9._-]*$/u],
+  ['^(?![a-z0-9/-]*(ghp_|github_pat_|[0-9a-f]{20}))[a-z][a-z0-9-]{0,39}/[a-z][a-z0-9-]{0,39}$', /^(?![a-z0-9/-]*(ghp_|github_pat_|[0-9a-f]{20}))[a-z][a-z0-9-]{0,39}\/[a-z][a-z0-9-]{0,39}$/u],
   ['^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/))', /^(?![\s\S]*(ghp_|github_pat_|-----BEGIN|\/home\/|\/Users\/|~\/))/u],
   ['^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))', /^(?![\s\S]*(ghp_|github_pat_|-----BEGIN|\/home\/|\/Users\/|~\/|@))/u],
   ['^([0-9a-f]{40}|unknown)$', /^([0-9a-f]{40}|unknown)$/u],
@@ -240,6 +242,18 @@ function checkObject(node, value, path, root, errors) {
       visit(node.additionalProperties, child, childPath, root, errors);
     }
   }
+  checkLaneDomain(node, value, path, root, errors);
+}
+
+function checkLaneDomain(node, value, path, root, errors) {
+  if (node !== root.$defs?.laneDomain) return;
+  if (typeof value.domain !== 'string' || !Array.isArray(value.capabilities)) return;
+  value.capabilities.forEach((capability, index) => {
+    if (!isObject(capability) || typeof capability.id !== 'string') return;
+    if (capability.id.startsWith(`${value.domain}/`)) return;
+    const idPath = `${path}.capabilities[${index}].id`;
+    errors.push({ path: idPath, message: `${idPath} the capability id must start with the domain of its lane and a slash.` });
+  });
 }
 
 function resolveRef(ref, root) {

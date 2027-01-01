@@ -9,11 +9,9 @@ vi.mock("node:os", async (original) => ({
 }));
 vi.mock("../cockpit/index.js", () => ({
   dryRunOf: vi.fn(),
-  dryRunUptimeOf: vi.fn(),
   factoryPublishOf: vi.fn(),
   lanePublishOf: vi.fn(),
   mandatesRunOf: vi.fn(),
-  postUptimeOf: vi.fn(),
   publishInputOf: vi.fn(),
   tilesCheckOf: vi.fn(),
 }));
