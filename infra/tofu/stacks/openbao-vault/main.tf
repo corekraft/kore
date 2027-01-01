@@ -113,6 +113,44 @@ resource "vault_kubernetes_auth_backend_role" "openbao_snapshot" {
   depends_on                       = [ephemeral.vault_generic_secret.target]
 }
 
+resource "vault_policy" "signin_test_job" {
+  name       = "kore-signin-test-job"
+  policy     = file("${path.module}/signin-test-job-policy.hcl")
+  depends_on = [ephemeral.vault_generic_secret.target]
+}
+
+resource "vault_kubernetes_auth_backend_role" "signin_test_job" {
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "kore-signin-test-job"
+  bound_service_account_names      = ["signin-test-job"]
+  bound_service_account_namespaces = ["kore-signin-test"]
+  audience                         = "openbao"
+  token_policies                   = [vault_policy.signin_test_job.name]
+  token_ttl                        = 60
+  token_max_ttl                    = 60
+  token_no_default_policy          = true
+  depends_on                       = [ephemeral.vault_generic_secret.target]
+}
+
+resource "vault_policy" "signin_test_sweeper" {
+  name       = "kore-signin-test-sweeper"
+  policy     = file("${path.module}/signin-test-sweeper-policy.hcl")
+  depends_on = [ephemeral.vault_generic_secret.target]
+}
+
+resource "vault_kubernetes_auth_backend_role" "signin_test_sweeper" {
+  backend                          = vault_auth_backend.kubernetes.path
+  role_name                        = "kore-signin-test-sweeper"
+  bound_service_account_names      = ["signin-test-sweeper"]
+  bound_service_account_namespaces = ["kore-signin-test"]
+  audience                         = "openbao"
+  token_policies                   = [vault_policy.signin_test_sweeper.name]
+  token_ttl                        = 60
+  token_max_ttl                    = 60
+  token_no_default_policy          = true
+  depends_on                       = [ephemeral.vault_generic_secret.target]
+}
+
 resource "vault_mount" "dump_signing" {
   count       = local.dump_signing_key_held ? 1 : 0
   path        = "kore-backup-signing"
