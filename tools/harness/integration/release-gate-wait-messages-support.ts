@@ -5,8 +5,24 @@ export const passedLine = `Commit ${SHA} passed integration.yml integration-kore
 export const pendingPassedLine = (number: number, commit: string) =>
   `Release pull request #${number} merge commit ${commit} passed integration.yml integration-kore, integration.yml integration-harness and check.yml check.\n`;
 
+export const ownAdvice = `Inspect the push runs of integration.yml and check.yml on ${SHA}, fix what blocks them, or rerun the release.`;
+
 export const timedOut = (waiting: string) =>
-  `::error::The release gate timed out after 0 seconds on commit ${SHA}: ${waiting}. Inspect the push runs of integration.yml and check.yml on ${SHA}, fix what blocks them, or rerun the release.\n`;
+  `::error::The release gate timed out after 0 seconds on commit ${SHA}: ${waiting}. ${ownAdvice}\n`;
+
+export const timedOutWith = (waiting: string, advice: string[]) =>
+  `::error::The release gate timed out after 0 seconds: ${waiting}. ${advice.join(" ")}\n`;
+
+export const pendingAdvice = (commit: string) =>
+  `Inspect the push runs of integration.yml and check.yml on ${commit}. Then fix what blocks them or rerun that run.`;
+
+export const noPushRunAdvice = (number: number, commit: string) =>
+  `If ${commit} has no push run, a new release run does not clear it. Wait for its push run on main, or ask owner-main how to clear release pull request #${number}.`;
+
+export const listAdvice = `Inspect the request repos/corekraft/kore/pulls?state=closed&base=main&head=corekraft:${RELEASE_BRANCH}, which lists the merged untagged release pull requests.`;
+
+export const pullAdvice = (number: number) =>
+  `Inspect release pull request #${number}, whose merge commit the gate cannot read.`;
 
 export const cancelledRun = (
   workflow: string,

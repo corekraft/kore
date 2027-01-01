@@ -12,7 +12,8 @@ import {
   run,
   runList,
   SHA,
-  timedOut,
+  listAdvice,
+  timedOutWith,
   wait,
 } from "./release-gate-wait-support.js";
 
@@ -129,8 +130,9 @@ describe("the release gate wait script page limit of merged release pull request
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      timedOut(
+      timedOutWith(
         "merged untagged release pull requests list request failed (exit 1): HTTP 502 from GitHub",
+        [listAdvice],
       ),
     );
   });

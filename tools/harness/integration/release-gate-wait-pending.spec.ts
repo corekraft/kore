@@ -17,7 +17,9 @@ import {
   RELEASE_PR,
   run,
   runList,
-  timedOut,
+  timedOutWith,
+  pendingAdvice,
+  pullAdvice,
   wait,
 } from "./release-gate-wait-support.js";
 
@@ -119,7 +121,7 @@ describe("the release gate wait script pending release pull requests", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      timedOut(
+      timedOutWith(
         pendingWaiting(
           RELEASE_PR,
           PENDING,
@@ -127,6 +129,7 @@ describe("the release gate wait script pending release pull requests", () => {
           "integration-kore",
           "in_progress",
         ),
+        [pendingAdvice(PENDING)],
       ),
     );
   });
@@ -139,8 +142,9 @@ describe("the release gate wait script pending release pull requests", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      timedOut(
+      timedOutWith(
         `release pull request #${RELEASE_PR} has no readable merge commit: merge_commit_sha is null. Rerun the release once GitHub sets it`,
+        [pullAdvice(RELEASE_PR)],
       ),
     );
   });

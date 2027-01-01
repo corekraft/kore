@@ -139,6 +139,32 @@ job_state() {
 
 waiting=()
 failures=()
+timeout_advice=()
+own_waiting=0
+own_advice="Inspect the push runs of integration.yml and check.yml on $sha, fix what blocks them, or rerun the release."
+
+add_advice() {
+  local text="$1" item
+  for item in "${timeout_advice[@]:-}"; do
+    if [ "$item" = "$text" ]; then
+      return 0
+    fi
+  done
+  timeout_advice+=("$text")
+}
+
+wait_on() {
+  local scope="$1"
+  local commit="$2"
+  local text="$3"
+  waiting+=("$scope$text")
+  if [ -z "$scope" ]; then
+    own_waiting=1
+    add_advice "$own_advice"
+  else
+    add_advice "Inspect the push runs of integration.yml and check.yml on $commit. Then fix what blocks them or rerun that run."
+  fi
+}
 
 record_failure() {
   local commit="$1"
@@ -169,11 +195,14 @@ check_workflow() {
 
   if [ -z "${run_ids[$key]:-}" ]; then
     if ! find_run "$workflow" "$commit" "$workflow push run"; then
-      waiting+=("$scope$error_text")
+      wait_on "$scope" "$commit" "$error_text"
       return
     fi
     if [ -z "$run_id" ]; then
-      waiting+=("${scope}$workflow has no push run on $commit")
+      wait_on "$scope" "$commit" "$workflow has no push run on $commit"
+      if [ -n "$scope" ]; then
+        add_advice "If $commit has no push run, a new release run does not clear it. Wait for its push run on main, or ask owner-main how to clear release pull request #$pull_number."
+      fi
       return
     fi
     run_ids[$key]="$run_id"
@@ -191,27 +220,27 @@ check_workflow() {
   fi
 
   if ! fetch_jobs "$subject jobs" "$run_id"; then
-    waiting+=("$scope$error_text")
+    wait_on "$scope" "$commit" "$error_text"
     return
   fi
   jobs_json="$jobs_text"
 
   for job in "$@"; do
     if ! job_state "$jobs_json" "$job"; then
-      waiting+=("$scope$error_text")
+      wait_on "$scope" "$commit" "$error_text"
       all_ok=0
       continue
     fi
     state="$job_state_text"
     if [ "$state" = missing ]; then
-      waiting+=("$scope$subject job $job is missing")
+      wait_on "$scope" "$commit" "$subject job $job is missing"
       all_ok=0
       continue
     fi
     status="${state%% *}"
     conclusion="${state#* }"
     if [ "$status" != completed ]; then
-      waiting+=("$scope$subject job $job is still $status")
+      wait_on "$scope" "$commit" "$subject job $job is still $status"
       all_ok=0
       continue
     fi
@@ -313,6 +342,8 @@ join_by() {
 while :; do
   waiting=()
   failures=()
+  timeout_advice=()
+  own_waiting=0
   pending_lines=()
 
   pending_error=""
@@ -330,12 +361,14 @@ while :; do
 
   if [ -n "$pending_error" ]; then
     waiting+=("$pending_error")
+    add_advice "Inspect the request repos/$repo/pulls?state=closed&base=main&head=${repo%%/*}:$release_branch, which lists the merged untagged release pull requests."
   fi
 
   for line in "${pending_lines[@]}"; do
     IFS=$'\t' read -r number commit <<<"$line"
     if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
       waiting+=("release pull request #$number has no readable merge commit: merge_commit_sha is $commit. Rerun the release once GitHub sets it")
+      add_advice "Inspect release pull request #$number, whose merge commit the gate cannot read."
       continue
     fi
     scope="release pull request #$number merge commit $commit: "
@@ -363,7 +396,11 @@ while :; do
   fi
 
   if [ "$(date +%s)" -ge "$deadline" ]; then
-    echo "::error::The release gate timed out after $timeout seconds on commit $sha: $(join_by '; ' "${waiting[@]}"). Inspect the push runs of integration.yml and check.yml on $sha, fix what blocks them, or rerun the release." >&2
+    own_target=""
+    if [ "$own_waiting" = 1 ]; then
+      own_target=" on commit $sha"
+    fi
+    echo "::error::The release gate timed out after $timeout seconds$own_target: $(join_by '; ' "${waiting[@]}"). $(join_by ' ' "${timeout_advice[@]}")" >&2
     exit 1
   fi
 

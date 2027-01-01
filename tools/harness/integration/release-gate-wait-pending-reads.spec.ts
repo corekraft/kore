@@ -5,14 +5,16 @@ import {
   greenIntegration,
   job,
   jobs,
+  listAdvice,
   passedLine,
+  pendingAdvice,
   pendingConcluded,
   PENDING,
   pull,
   RELEASE_PR,
   run,
   runList,
-  timedOut,
+  timedOutWith,
   wait,
 } from "./release-gate-wait-support.js";
 
@@ -30,8 +32,9 @@ describe("the release gate wait script pending release pull requests", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      timedOut(
+      timedOutWith(
         "merged untagged release pull requests list request failed (exit 1): HTTP 502 from GitHub",
+        [listAdvice],
       ),
     );
   });
@@ -89,8 +92,9 @@ describe("the release gate wait script pending release pull requests", () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      timedOut(
+      timedOutWith(
         `release pull request #${RELEASE_PR} merge commit ${PENDING}: integration.yml push run request failed (exit 1): HTTP 502 from GitHub`,
+        [pendingAdvice(PENDING)],
       ),
     );
   });
@@ -238,8 +242,9 @@ describe("the release gate wait script reads an empty pull request list answer a
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      timedOut(
+      timedOutWith(
         "merged untagged release pull requests list page 1 answer is unreadable: it is empty or has no length, so the page counts as not read and the gate reads it again in the next poll",
+        [listAdvice],
       ),
     );
   });
