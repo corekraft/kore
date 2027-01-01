@@ -38,6 +38,13 @@ export interface FeatureGates extends GateTexts {
     form: string;
     file: string;
   }[];
+  readonly appDeclared?: {
+    readonly declared: ReadonlyMap<
+      string,
+      ReadonlyMap<string, boolean | undefined>
+    >;
+    readonly texts: ReadonlyMap<string, string>;
+  };
 }
 
 const CATALOG_AND_OVERLAY: OverlayEditReading = {
