@@ -796,14 +796,14 @@ class SandboxService(
         val endedAt = clock.instant()
         val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, endedAt, signed, reason)
         val lastEnd = LastEnd.NO_ADAPTER_UNREAD.takeIf { noArchive && reason == EndReason.LOST }
-        if (flags.isOn(TRANSCRIPT_VOLUME, spec.suborg)) {
-            history.transcriptEnded(id, spec.suborg, endedAt, spec.signIn)
-        }
         history.ending(
             PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed, causeOf(reason)),
         )
         reports?.sandboxChanged(record.copy(state = SandboxState.GONE))
         cluster.delete(id)
+        if (flags.isOn(TRANSCRIPT_VOLUME, spec.suborg)) {
+            history.transcriptEnded(id, spec.suborg, endedAt, spec.signIn)
+        }
         history.finishEnd(id)
         kept.remove(id)
         admission?.release(id)
@@ -1007,9 +1007,6 @@ class SandboxService(
         val id = record.spec.id
         val spec = record.spec
         val endedAt = clock.instant()
-        if (flags.isOn(TRANSCRIPT_VOLUME, spec.suborg)) {
-            history.transcriptEnded(id, spec.suborg, endedAt, spec.signIn)
-        }
         if (record.spec.signIn) {
             val signed = history.wasSignedOut(id)
             val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, endedAt, signed)
@@ -1020,6 +1017,9 @@ class SandboxService(
             )
         }
         cluster.delete(id)
+        if (flags.isOn(TRANSCRIPT_VOLUME, spec.suborg)) {
+            history.transcriptEnded(id, spec.suborg, endedAt, spec.signIn)
+        }
         history.finishEnd(id)
         val gone = keep(archiving) {
             it.copy(

@@ -72,4 +72,31 @@ class TranscriptRoomTest {
 
         assertEquals(2, alerts.size)
     }
+
+    @Test
+    fun `a volume that is not writable refuses the start with the volume code and names the mount`() {
+        usable = TRANSCRIPT_LIMIT_BYTES.toLong()
+        directory.toFile().setWritable(false)
+        try {
+            val refused = assertThrows(AdmissionRefused::class.java) { room.requireRoom(spec()) }
+
+            assertEquals(TRANSCRIPT_VOLUME_UNAVAILABLE, refused.code)
+            assertEquals(
+                "blocked: the transcript volume directory $directory is not writable, so the start of the agent " +
+                    "sandbox $SANDBOX_ID is refused. Ask the owner of agent-runtime to mount the transcript volume " +
+                    "at $directory with write access for agent-runtime, then start the agent sandbox again.",
+                refused.message,
+            )
+            assertEquals(
+                listOf(
+                    "The transcript volume directory $directory is not writable. The start of the agent sandbox " +
+                        "$SANDBOX_ID is refused. Mount the transcript volume at $directory with write access for " +
+                        "agent-runtime.",
+                ),
+                alerts,
+            )
+        } finally {
+            directory.toFile().setWritable(true)
+        }
+    }
 }

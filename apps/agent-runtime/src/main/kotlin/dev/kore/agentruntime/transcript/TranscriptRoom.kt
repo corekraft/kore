@@ -22,19 +22,19 @@ class TranscriptRoom(
     @Synchronized
     fun requireRoom(spec: SandboxSpec) {
         if (spec.signIn || !flags.isOn(TRANSCRIPT_VOLUME, spec.suborg)) return
-        if (!Files.isDirectory(directory)) {
+        volumeFault()?.let { (problem, access) ->
             if (refusal != TRANSCRIPT_VOLUME_UNAVAILABLE) {
                 refusal = TRANSCRIPT_VOLUME_UNAVAILABLE
                 alerts.raise(
-                    "The transcript volume directory $directory is missing or is not a directory. The start of the " +
-                        "agent sandbox ${spec.id} is refused. Mount the transcript volume at $directory.",
+                    "The transcript volume directory $directory $problem. The start of the " +
+                        "agent sandbox ${spec.id} is refused. Mount the transcript volume at $directory$access.",
                 )
             }
             throw AdmissionRefused(
                 TRANSCRIPT_VOLUME_UNAVAILABLE,
-                "blocked: the transcript volume directory $directory is missing or is not a directory, so the " +
+                "blocked: the transcript volume directory $directory $problem, so the " +
                     "start of the agent sandbox ${spec.id} is refused. Ask the owner of agent-runtime to mount the " +
-                    "transcript volume at $directory, then start the agent sandbox again.",
+                    "transcript volume at $directory$access, then start the agent sandbox again.",
             )
         }
         val usable = usableBytes()
@@ -55,5 +55,11 @@ class TranscriptRoom(
                 "The service removes no transcript to make room. Ask the owner of agent-runtime to free room on the " +
                 "transcript volume, then start the agent sandbox again.",
         )
+    }
+
+    private fun volumeFault(): Pair<String, String>? = when {
+        !Files.isDirectory(directory) -> "is missing or is not a directory" to ""
+        !Files.isWritable(directory) -> "is not writable" to " with write access for agent-runtime"
+        else -> null
     }
 }
