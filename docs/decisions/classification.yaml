@@ -1872,4 +1872,14 @@
       "home": "platform-releases",
       "why": "The release gate waits for the push runs of a merged release pull request that still carries autorelease: pending, not for an open one, and it reads up to 10 pages of 100 closed release pull requests, refusing only past 10 full pages.",
     },
+  "0511":
+    {
+      "home": "secrets",
+      "why": "Decides that the downloaded key file of the App of kore-platform stays on the owner's workstation as a recorded exception to secrets living only in the store, which the secrets domain owns.",
+    },
+  "0512":
+    {
+      "home": "secrets",
+      "why": "Decides that the App key of kore-platform is one value at a platform path, read by one ServiceAccount and written through the platform table, which the secrets domain owns.",
+    },
 }
