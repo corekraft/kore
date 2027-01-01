@@ -11,31 +11,35 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.yaml.snakeyaml.Yaml
 
-private const val GRANTS_VALUES = """features:
+private val GRANTS_VALUES = """features:
   agent-runtime-grants: true
 grants:
   baseUrl: https://grants.example
-  caFile: /var/run/secrets/grants/ca.pem
+  caConfigMap: made-up-grants-ca
+  caKey: ca.pem
+  clientId: made-up-client
+  realmCaConfigMap: kore-local-ca
+  realmCaKey: ca.crt
+  realmTokenUrl: https://realm.example/token
+  scope: openid
+  tokenAudience: grants
+  grantsEgress:
+    namespace: made-up-grants-ns
+    podLabel: made-up-grants
+    podPort: 8443
+  realmEgress:
+    namespace: made-up-realm-ns
+    podLabel: made-up-realm
+    podPort: 8444
 """
 
-private const val GRANTS_OFF_VALUES = """features:
-  agent-runtime-grants: false
-grants:
-  baseUrl: https://grants.example
-  caFile: /var/run/secrets/grants/ca.pem
-"""
+private val GRANTS_OFF_VALUES = GRANTS_VALUES.replace(
+    "agent-runtime-grants: true",
+    "agent-runtime-grants: false",
+)
 
-private const val GRANTS_WITHOUT_BASE_URL_VALUES = """features:
-  agent-runtime-grants: true
-grants:
-  caFile: /var/run/secrets/grants/ca.pem
-"""
-
-private const val GRANTS_WITHOUT_CA_FILE_VALUES = """features:
-  agent-runtime-grants: true
-grants:
-  baseUrl: https://grants.example
-"""
+private fun withoutSetting(name: String): String =
+    GRANTS_VALUES.lines().filterNot { it.trim().startsWith("$name:") }.joinToString("\n")
 
 class WorkloadChartGrantsTest {
     private val command = listOf(
@@ -64,7 +68,7 @@ class WorkloadChartGrantsTest {
     }
 
     @Test
-    fun `renders the grants base address and CA file while the flag is on`(@TempDir folder: Path) {
+    fun `renders the Grants sign-in settings while the flag is on`(@TempDir folder: Path) {
         val result = render(folder, GRANTS_VALUES)
 
         assertEquals(0, result.exit, "helm failed: ${result.errors}")
@@ -76,7 +80,12 @@ class WorkloadChartGrantsTest {
         assertEquals(
             listOf(
                 "AGENTRUNTIME_GRANTS_BASEURL" to "https://grants.example",
-                "AGENTRUNTIME_GRANTS_CAFILE" to "/var/run/secrets/grants/ca.pem",
+                "AGENTRUNTIME_GRANTS_CAFILE" to "/var/run/secrets/grants-ca/ca.pem",
+                "AGENTRUNTIME_GRANTS_CLIENTID" to "made-up-client",
+                "AGENTRUNTIME_GRANTS_REALMTOKENURL" to "https://realm.example/token",
+                "AGENTRUNTIME_GRANTS_REALMCAFILE" to "/var/run/secrets/grants-realm-ca/ca.crt",
+                "AGENTRUNTIME_GRANTS_TOKENFILE" to "/var/run/secrets/grants/token",
+                "AGENTRUNTIME_GRANTS_SCOPE" to "openid",
             ),
             grantsEnv,
         )
@@ -84,7 +93,7 @@ class WorkloadChartGrantsTest {
 
     @Test
     fun `refuses the flag on without a base address, naming the value`(@TempDir folder: Path) {
-        val result = render(folder, GRANTS_WITHOUT_BASE_URL_VALUES)
+        val result = render(folder, withoutSetting("baseUrl"))
 
         assertNotEquals(0, result.exit, "helm accepted the flag on without grants.baseUrl")
 
@@ -94,14 +103,14 @@ class WorkloadChartGrantsTest {
     }
 
     @Test
-    fun `refuses the flag on without a CA file, naming the value`(@TempDir folder: Path) {
-        val result = render(folder, GRANTS_WITHOUT_CA_FILE_VALUES)
+    fun `refuses the flag on without a Grants CA ConfigMap, naming the value`(@TempDir folder: Path) {
+        val result = render(folder, withoutSetting("caConfigMap"))
 
-        assertNotEquals(0, result.exit, "helm accepted the flag on without grants.caFile")
+        assertNotEquals(0, result.exit, "helm accepted the flag on without grants.caConfigMap")
 
-        assertTrue(result.errors.contains("The feature agent-runtime-grants is on, and grants.caFile is empty."), "helm failed without naming grants.caFile.")
+        assertTrue(result.errors.contains("The feature agent-runtime-grants is on, and grants.caConfigMap is empty."), "helm failed without naming grants.caConfigMap.")
 
-        assertTrue(result.errors.contains("Set grants.caFile to the PEM file of the certificate authority of Grants in the values file of kore-agent-runtime, or keep the feature off."))
+        assertTrue(result.errors.contains("Set grants.caConfigMap to the name of the ConfigMap that holds the PEM file of the certificate authority of Grants in the values file of kore-agent-runtime, or keep the feature off."))
 
         assertFalse(result.output.contains("AGENTRUNTIME_GRANTS_"), "helm rendered grants variables: ${result.output}")
     }

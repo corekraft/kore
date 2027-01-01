@@ -1,7 +1,28 @@
 {{- $reports := index (.Values.features | default dict) "agent-runtime-sandbox-reports" }}
 {{- $undercurrentNamespace := ((.Values.undercurrent | default dict).namespace | default "") }}
+{{- $grants := index (.Values.features | default dict) "agent-runtime-grants" }}
+{{- $grantsEgress := ((.Values.grants | default dict).grantsEgress | default dict) }}
+{{- $realmEgress := ((.Values.grants | default dict).realmEgress | default dict) }}
 {{- if and $reports (not $undercurrentNamespace) }}
 {{- fail "The feature agent-runtime-sandbox-reports is on, and undercurrent.namespace is empty. Set undercurrent.namespace to the namespace of the Undercurrent registration route in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- end }}
+{{- if and $grants (not $grantsEgress.namespace) }}
+{{- fail "The feature agent-runtime-grants is on, and grants.grantsEgress.namespace is empty. Set grants.grantsEgress.namespace to the namespace of the pods of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- end }}
+{{- if and $grants (not $grantsEgress.podLabel) }}
+{{- fail "The feature agent-runtime-grants is on, and grants.grantsEgress.podLabel is empty. Set grants.grantsEgress.podLabel to the label value app.kubernetes.io/name of the pods of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- end }}
+{{- if and $grants (not $grantsEgress.podPort) }}
+{{- fail "The feature agent-runtime-grants is on, and grants.grantsEgress.podPort is empty. Set grants.grantsEgress.podPort to the port of the pods of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- end }}
+{{- if and $grants (not $realmEgress.namespace) }}
+{{- fail "The feature agent-runtime-grants is on, and grants.realmEgress.namespace is empty. Set grants.realmEgress.namespace to the namespace of the pods of the realm of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- end }}
+{{- if and $grants (not $realmEgress.podLabel) }}
+{{- fail "The feature agent-runtime-grants is on, and grants.realmEgress.podLabel is empty. Set grants.realmEgress.podLabel to the label value app.kubernetes.io/name of the pods of the realm of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
+{{- end }}
+{{- if and $grants (not $realmEgress.podPort) }}
+{{- fail "The feature agent-runtime-grants is on, and grants.realmEgress.podPort is empty. Set grants.realmEgress.podPort to the port of the pods of the realm of Grants in the values file of kore-agent-runtime, or keep the feature off." }}
 {{- end -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -47,6 +68,16 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $undercurrentNamespace | quote }}}}
           podSelector: {matchLabels: {app.kubernetes.io/name: undercurrent-bff}}
       ports: [{protocol: TCP, port: 8080}, {protocol: TCP, port: 15008}]
+  {{- end }}
+  {{- if $grants }}
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $grantsEgress.namespace | quote }}}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: {{ $grantsEgress.podLabel | quote }}}}
+      ports: [{protocol: TCP, port: {{ int $grantsEgress.podPort }}}, {protocol: TCP, port: 15008}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ $realmEgress.namespace | quote }}}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: {{ $realmEgress.podLabel | quote }}}}
+      ports: [{protocol: TCP, port: {{ int $realmEgress.podPort }}}, {protocol: TCP, port: 15008}]
   {{- end }}
   {{- if index (.Values.features | default dict) "agent-substrate" }}
   {{- $slice := lookup "discovery.k8s.io/v1" "EndpointSlice" "default" "kubernetes" }}
