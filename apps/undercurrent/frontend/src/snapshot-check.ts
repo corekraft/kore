@@ -23,6 +23,8 @@ const HEAD_SHA_PATTERN = /^[0-9a-f]{8}$/;
 const FACTORY_URL_PATTERN = /^https:\/\/github\.com\/corekraft\/kore\/(issues|pull)\/\d+$/;
 const RUN_URL_PATTERN = /^https:\/\/github\.com\/corekraft\/kore\/actions\/runs\/\d+$/;
 const TICKET_URL_PATTERN = /^https:\/\/github\.com\/[^\s]+\/(issues|pull)\/\d+$/;
+const LANE_AGENT_NAME_PATTERN = /^(?![A-Za-z0-9._-]*(ghp_|github_pat_|[0-9a-f]{20}))[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+const LANE_CAPABILITY_PATTERN = /^(?![a-z0-9/-]*(ghp_|github_pat_|[0-9a-f]{20}))[a-z][a-z0-9-]{0,39}\/[a-z][a-z0-9-]{0,39}$/;
 
 export function checkSnapshot(text: string): Refusal[] {
   const bytes = new TextEncoder().encode(text).byteLength;
@@ -269,7 +271,30 @@ const productName = guard((value) => {
   const length = Array.from(value).length;
   return length >= 1 && length <= MAX_TEXT_CHARACTERS;
 }, 'should be text of 1 to 80 characters with no slash.');
-const productLane = nullable(record({ working: count, blocked: count, spendTodayUsd: spendUsd, asOf: utcDateTime }));
+const laneAgentName = guard(
+  (value) => typeof value === 'string' && LANE_AGENT_NAME_PATTERN.test(value),
+  'should be an agent name of 1 to 80 letters, digits, dots, hyphens and underscores.',
+);
+const laneAgent = record({
+  name: laneAgentName,
+  state: oneOf(['working', 'waiting', 'blocked', 'silent', 'done', 'failed']),
+});
+const laneCapability = record({
+  id: guard(
+    (value) => typeof value === 'string' && LANE_CAPABILITY_PATTERN.test(value),
+    'should be a capability id, <domain>/<slug>, in lower case.',
+  ),
+  spendTodayUsd: spendUsd,
+  agents: list(laneAgent),
+});
+const laneDomain = record({ domain: slug, spendTodayUsd: spendUsd, capabilities: list(laneCapability) });
+const laneUnassigned = record({ spendTodayUsd: spendUsd, agents: list(laneAgent) });
+const productLane = nullable(
+  record(
+    { working: count, blocked: count, spendTodayUsd: spendUsd, asOf: utcDateTime },
+    { domains: list(laneDomain), unassigned: laneUnassigned },
+  ),
+);
 const product = record({ slug, name: productName, domains: list(slug), lane: productLane });
 
 const laneSlug = guard(
