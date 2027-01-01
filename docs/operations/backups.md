@@ -129,7 +129,7 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
 - **Retention and prune (built, dark).** The newest 14 daily backups per database
   are kept, or the newest 3 in nonprod. Prune keeps the overlay's count: 14, or 3 in nonprod. Where the target cannot enforce that itself, `kore backup prune
 --environment vps` removes the rest as the controller: it lists with the read
-  credential. Only a set that verifies counts as kept. A complete set that does
+  credential. Only a dump set that verifies counts as kept. A snapshot counts by its manifest alone, in each bucket. A complete set that does
   not verify is never deleted. Prune names it. Prune deletes an incomplete dump
   older than the oldest kept set. When a group is short because a set does not
   verify, that group keeps everything. Prune goes on with the other groups by the same rules. The run
