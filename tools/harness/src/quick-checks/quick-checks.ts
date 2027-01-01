@@ -109,12 +109,13 @@ async function fetchBase(context: ChecksContext, at: Checkout): Promise<void> {
 async function changedFiles(
   context: ChecksContext,
   at: Checkout,
+  diffFlags: readonly string[],
 ): Promise<string[]> {
   const { deps } = context;
   const base = baseOf(context);
   const done = await deps.runner.run(
     "git",
-    ["diff", "--name-only", "--diff-filter=d", `origin/${base}...HEAD`],
+    ["diff", ...diffFlags, `origin/${base}...HEAD`],
     { cwd: at.root },
   );
   if (done.code !== 0) {
@@ -127,6 +128,9 @@ async function changedFiles(
     .map((line) => line.trim())
     .filter((line) => line !== "");
 }
+
+const FORMAT_DIFF = ["--name-only", "--diff-filter=d"] as const;
+const CI_DIFF = ["--no-renames", "--name-only"] as const;
 
 async function declarationRefusal(
   context: ChecksContext,
@@ -292,8 +296,9 @@ export async function runQuickChecks(
   if (body !== undefined) {
     await declarationRefusal(context, at, body);
   }
-  const files = await changedFiles(context, at);
-  await formatRefusals(context, at, files);
+  const formatFiles = await changedFiles(context, at, FORMAT_DIFF);
+  await formatRefusals(context, at, formatFiles);
+  const files = await changedFiles(context, at, CI_DIFF);
   await readmeRefusal(context, at, files);
   await branchRefusal(context, at);
   await staticRefusals(context, at, files);

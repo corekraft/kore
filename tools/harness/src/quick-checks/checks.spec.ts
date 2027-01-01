@@ -27,6 +27,23 @@ const HOOK_CHECKS = [
   call(".claude/hooks/harness.sh", ["guardrail", "deny", "--check"]),
 ];
 
+const TOOLS_CHECKS = [
+  call("npm", ["--prefix", "tools/kore", "run", "check"]),
+  call("mise", ["run", "harness-check"]),
+  call(".claude/hooks/harness.sh", [
+    "hook",
+    "unit-specs",
+    "--package",
+    "tools/kore",
+  ]),
+  call(".claude/hooks/harness.sh", [
+    "hook",
+    "unit-specs",
+    "--package",
+    "tools/harness",
+  ]),
+];
+
 function contextWith(results: Record<string, Result> = {}) {
   const run = vi.fn(
     async (command: string, args: readonly string[]): Promise<Result> => {
@@ -68,32 +85,40 @@ describe("quick check messages", () => {
 });
 
 describe("static refusals run the CI commands for each changed path", () => {
-  it("runs the kore check and kore unit-specs hook when tools/kore changes", async () => {
+  it("runs every tools static step when tools/kore changes", async () => {
     const { context, run } = contextWith();
     await staticRefusals(context, AT, ["tools/kore/src/cli/example.ts"]);
+    expect(run.mock.calls).toEqual(TOOLS_CHECKS);
+  });
+
+  it("runs every tools static step and the hook checks when tools/harness changes", async () => {
+    const { context, run } = contextWith();
+    await staticRefusals(context, AT, ["tools/harness/src/cli/example.ts"]);
+    expect(run.mock.calls).toEqual([...TOOLS_CHECKS, ...HOOK_CHECKS]);
+  });
+
+  it("runs the tools static steps, hook checks and policy tests when .mise.toml changes", async () => {
+    const { context, run } = contextWith();
+    await staticRefusals(context, AT, [".mise.toml"]);
     expect(run.mock.calls).toEqual([
-      call("npm", ["--prefix", "tools/kore", "run", "check"]),
-      call(".claude/hooks/harness.sh", [
-        "hook",
-        "unit-specs",
-        "--package",
-        "tools/kore",
-      ]),
+      ...TOOLS_CHECKS,
+      ...HOOK_CHECKS,
+      call("mise", ["run", "test-opa"]),
+      call("mise", ["run", "test-gatekeeper"]),
+      call("mise", ["run", "test-promtool"]),
     ]);
   });
 
-  it("runs the harness check, harness unit-specs hook and hook checks when tools/harness changes", async () => {
+  it("runs the tools, hook, policy and OpenTofu static steps when check.yml changes", async () => {
     const { context, run } = contextWith();
-    await staticRefusals(context, AT, ["tools/harness/src/cli/example.ts"]);
+    await staticRefusals(context, AT, [".github/workflows/check.yml"]);
     expect(run.mock.calls).toEqual([
-      call("mise", ["run", "harness-check"]),
-      call(".claude/hooks/harness.sh", [
-        "hook",
-        "unit-specs",
-        "--package",
-        "tools/harness",
-      ]),
+      ...TOOLS_CHECKS,
       ...HOOK_CHECKS,
+      call("mise", ["run", "test-opa"]),
+      call("mise", ["run", "test-gatekeeper"]),
+      call("mise", ["run", "test-promtool"]),
+      call("mise", ["run", "validate-tofu"]),
     ]);
   });
 
@@ -110,9 +135,7 @@ describe("static refusals run the CI commands for each changed path", () => {
   it("runs the OpenTofu validation when infra/tofu changes", async () => {
     const { context, run } = contextWith();
     await staticRefusals(context, AT, ["infra/tofu/stacks/x/main.tf"]);
-    expect(run.mock.calls).toEqual([
-      call("mise", ["run", "validate-tofu"]),
-    ]);
+    expect(run.mock.calls).toEqual([call("mise", ["run", "validate-tofu"])]);
   });
 
   it("runs the hook static checks when a hook path changes", async () => {
@@ -196,5 +219,51 @@ describe("knowledge base refusal runs kb-check only for its paths", () => {
       "infra/catalog/flags.yaml",
     ]);
     expect(run).not.toHaveBeenCalled();
+  });
+
+  const RATE_LIMITED = [
+    "kb-check: 1 finding",
+    "capability status could not read its evidence: gh api graphql for the capability items was refused: API rate limit exceeded",
+  ].join("\n");
+
+  it("refuses the GitHub rate-limit output with a wait and rerun repair and no commit instruction", async () => {
+    const { context } = contextWith({
+      "mise run kb-check -- --strict": {
+        code: 1,
+        stdout: RATE_LIMITED,
+        stderr: "",
+      },
+    });
+    const refusal = await knowledgeBaseRefusal(context, AT, [
+      "docs/guide.md",
+    ]).then(
+      () => "",
+      (error: unknown) => (error as Error).message,
+    );
+    expect(refusal).toContain("GitHub rate limit");
+    expect(refusal).toContain(
+      "wait for the GitHub rate limit to reset, then rerun `harness pr open --head abc123`.",
+    );
+    expect(refusal).not.toContain("commit");
+  });
+
+  it("keeps the commit repair when the rate-limit output also carries another finding", async () => {
+    const { context } = contextWith({
+      "mise run kb-check -- --strict": {
+        code: 1,
+        stdout: RATE_LIMITED.replace("1 finding", "2 findings"),
+        stderr: "",
+      },
+    });
+    const refusal = await knowledgeBaseRefusal(context, AT, [
+      "docs/guide.md",
+    ]).then(
+      () => "",
+      (error: unknown) => (error as Error).message,
+    );
+    expect(refusal).toContain(
+      "fix the step that the output names, commit and push the fix",
+    );
+    expect(refusal).not.toContain("wait for the GitHub rate limit");
   });
 });
