@@ -27,3 +27,10 @@ A backup manifest names the digest and size of each dump, but nothing in the man
 
 - No environment changes until the key-list ticket fills the signing key list and `database-backups` is turned on, one environment at a time.
 - A restore or a drill that finds no signature refuses the dump, so an operator sees the refusal instead of a silent load.
+
+## Refinement, 2027-01-01: prune keeps only sets that verify
+
+- Only a set that verifies counts as kept.
+- A complete set that does not verify is never deleted. Prune names it.
+- Prune deletes an incomplete dump older than the oldest kept set.
+- When a group is short because a set does not verify, that group keeps everything. Prune deletes the other groups. The run ends with an error.

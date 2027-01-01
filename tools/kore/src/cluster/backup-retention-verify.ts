@@ -237,10 +237,25 @@ export async function retentionPlan(
     effective,
   );
   selected.sort();
-  if (failures.length > 0) {
-    throw new RetentionRefusedError(failures.join("; "), selected);
-  }
   const reason = retentionReasonFrom(short, keep);
+  if (failures.length > 0) {
+    const failureText = failures.join("; ");
+    const remainingUnverified = unverified.filter(
+      (item) => !failureText.includes(item.key),
+    );
+    const details = [...failures];
+    if (remainingUnverified.length > 0) {
+      details.push(
+        `unverified sets: ${remainingUnverified
+          .map((item) => item.key)
+          .join("; ")}`,
+      );
+    }
+    if (reason !== undefined) {
+      details.push(reason);
+    }
+    throw new RetentionRefusedError(details.join("; "), selected);
+  }
   return {
     selected,
     unverified,

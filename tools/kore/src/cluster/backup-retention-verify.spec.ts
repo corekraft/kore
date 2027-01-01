@@ -203,6 +203,36 @@ test("a short group with an unverified set selects nothing there and names its g
   ]);
 });
 
+test("a failing group's error names the unverified set of the second group", async () => {
+  const entries = new Map<string, string>();
+  const short = [
+    ...writeSet(entries, backupOn(1)),
+    ...writeSet(
+      entries,
+      backupOn(5),
+      manifestTextFor(backupOn(5)),
+      otherKeySignature(manifestTextFor(backupOn(5))),
+    ),
+  ];
+  const other = "vps/golden-path/pg-main/other";
+  const otherFull = [1, 2, 3].flatMap((day) =>
+    writeSet(entries, backupOn(day, other)),
+  );
+  const otherUnverified = backupOn(4, other);
+  const otherChanged = writeSet(
+    entries,
+    otherUnverified,
+    manifestTextFor(otherUnverified),
+    otherKeySignature(manifestTextFor(otherUnverified)),
+  );
+  const failure = await planFor(
+    entries,
+    [...short, ...otherFull, ...otherChanged],
+    2,
+  ).catch((error: unknown) => error);
+  expect((failure as Error).message).toContain(otherUnverified);
+});
+
 test("a genuine set copied into another date folder under the same name does not count twice", async () => {
   const partition =
     "corekraft/platform/svc/flagger/environment=nonprod/database=flag-service-db";
