@@ -10,6 +10,7 @@ export interface Checkout {
 
 export const OUTPUT_TAIL = 1500;
 export const MISE_SPAWN_FAILURE = "spawn mise";
+export const PR_OPEN_RERUN = "harness pr open";
 
 const TOOLS_STATIC_PATH =
   /^(tools\/(kore|harness)\/|\.mise\.toml$|\.github\/workflows\/check\.yml$)/;
@@ -131,10 +132,11 @@ export function quoted(text: string): string {
   return `\`${text}\``;
 }
 
-export function rerunOf(head: string | undefined): string {
-  return quoted(
-    head === undefined ? "harness pr open" : `harness pr open --head ${head}`,
-  );
+export function rerunOf(
+  head: string | undefined,
+  command: string = PR_OPEN_RERUN,
+): string {
+  return quoted(head === undefined ? command : `${command} --head ${head}`);
 }
 
 export function inCheckout(at: Checkout, sentence: string): string {
@@ -148,22 +150,23 @@ function stepFailure(
   at: Checkout,
   step: Pick<CheckStep, "command" | "args">,
   done: { code: number; stdout: string; stderr: string },
+  rerun: string,
 ): JudgeError {
   const command = [step.command, ...step.args].join(" ");
   const output =
     `${done.stdout}${done.stderr}`.trim().slice(-OUTPUT_TAIL) || "no output";
   if (done.code === 127 && done.stderr.includes(MISE_SPAWN_FAILURE)) {
     return new JudgeError(
-      `mise could not start, so ${quoted(command)} did not run: ${output}. ${inCheckout(at, `install mise, then rerun ${rerunOf(at.head)}.`)}`,
+      `mise could not start, so ${quoted(command)} did not run: ${output}. ${inCheckout(at, `install mise, then rerun ${rerunOf(at.head, rerun)}.`)}`,
     );
   }
   if (done.code === 127) {
     return new JudgeError(
-      `${quoted(command)} exited 127, because a command it runs was not found: ${output}. ${inCheckout(at, `install the command that the output names, then rerun ${rerunOf(at.head)}.`)}`,
+      `${quoted(command)} exited 127, because a command it runs was not found: ${output}. ${inCheckout(at, `install the command that the output names, then rerun ${rerunOf(at.head, rerun)}.`)}`,
     );
   }
   return new JudgeError(
-    `${quoted(command)} failed, with this output: ${output}. ${inCheckout(at, `fix the step that the output names, commit and push the fix, then rerun ${rerunOf(at.head)}.`)}`,
+    `${quoted(command)} failed, with this output: ${output}. ${inCheckout(at, `fix the step that the output names, commit and push the fix, then rerun ${rerunOf(at.head, rerun)}.`)}`,
   );
 }
 
@@ -171,12 +174,13 @@ async function checkStepRefusal(
   context: ChecksContext,
   at: Checkout,
   step: Pick<CheckStep, "command" | "args">,
+  rerun: string,
 ): Promise<void> {
   const done = await context.deps.runner.run(step.command, step.args, {
     cwd: at.root,
   });
   if (done.code !== 0) {
-    throw stepFailure(at, step, done);
+    throw stepFailure(at, step, done, rerun);
   }
 }
 
@@ -184,6 +188,7 @@ export async function staticRefusals(
   context: ChecksContext,
   at: Checkout,
   files: readonly string[],
+  rerun: string = PR_OPEN_RERUN,
 ): Promise<void> {
   const runsOnDocsOnly = docsOnly(files);
   for (const step of STATIC_CHECKS) {
@@ -191,7 +196,7 @@ export async function staticRefusals(
       (runsOnDocsOnly && step.onDocsOnly) ||
       files.some((name) => step.when.test(name))
     ) {
-      await checkStepRefusal(context, at, step);
+      await checkStepRefusal(context, at, step, rerun);
     }
   }
 }
@@ -199,6 +204,7 @@ export async function staticRefusals(
 export async function knowledgeBaseRefusal(
   context: ChecksContext,
   at: Checkout,
+  rerun: string = PR_OPEN_RERUN,
 ): Promise<void> {
   const step = {
     command: "mise",
@@ -217,5 +223,5 @@ export async function knowledgeBaseRefusal(
     );
     return;
   }
-  throw stepFailure(at, step, done);
+  throw stepFailure(at, step, done, rerun);
 }
