@@ -40,6 +40,25 @@ CONNECTIONS = 16
 DRAIN_SECONDS = 2
 DRAIN_LIMIT = WORK_LIMIT + BODY_LIMIT
 REFUSAL_SEND_SECONDS = 1
+REAP_SECONDS = 0.1
+CHILDREN_LOCK = threading.Lock()
+CHILDREN = set()
+REAPING = False
+
+
+class Process(subprocess.Popen):
+    def __init__(self, *arguments, **options):
+        with CHILDREN_LOCK:
+            super().__init__(*arguments, **options)
+            CHILDREN.add(self.pid)
+
+    def _handle_exitstatus(self, status):
+        with CHILDREN_LOCK:
+            CHILDREN.discard(self.pid)
+        super()._handle_exitstatus(status)
+
+
+subprocess.Popen = Process
 
 
 class WorkFolderError(Exception):
@@ -451,9 +470,52 @@ def drop(stream, seconds, limit):
         limit -= count
 
 
+def ended_children():
+    own = os.getpid()
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open("/proc/%s/stat" % entry, "rb") as file:
+                text = file.read()
+        except OSError:
+            continue
+        close = text.rfind(b")")
+        if close < 0:
+            continue
+        fields = text[close + 2 :].split()
+        if len(fields) > 1 and fields[0] == b"Z" and int(fields[1]) == own:
+            yield int(entry)
+
+
+def reap_ended():
+    with CHILDREN_LOCK:
+        for pid in ended_children():
+            if pid in CHILDREN:
+                continue
+            with contextlib.suppress(OSError):
+                os.waitpid(pid, os.WNOHANG)
+
+
+def reap_forever():
+    while True:
+        reap_ended()
+        time.sleep(REAP_SECONDS)
+
+
+def start_reaping():
+    global REAPING
+    with CHILDREN_LOCK:
+        if REAPING:
+            return
+        REAPING = True
+    threading.Thread(target=reap_forever, daemon=True).start()
+
+
 def server(address, hc, ticket_work=None):
     ticket_work = ticket_work or work.Work(os.path.expanduser("~/ticket"))
     handler = type("BoundRelay", (Relay,), {"hc": hc, "work": ticket_work})
+    start_reaping()
     return Server(address, handler)
 
 
