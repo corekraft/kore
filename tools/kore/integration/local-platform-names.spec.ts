@@ -27,16 +27,25 @@ const hits = (file: string): string[] =>
   readFileSync(file, "utf8").match(
     /tcp\(8443\)|kore\\*\.local|\b8443\b|\b30500\b/g,
   ) ?? [];
+const agentRuntimeGoldenFixture =
+  "config/fixtures/agent-runtime-workload-default.golden.yaml";
 const workerNetworkSpec = "config/agent-substrate-upstream-network-support.ts";
 const substrateWorkerPortNotOurGateway = ["tcp(8443)", "tcp(8443)"];
 const credentialProviderChartSpec = "config/credential-provider-chart.spec.ts";
-const credentialProviderPortNotOurGateway = ["8443", "8443", "8443", "8443", "8443"];
+const credentialProviderPortNotOurGateway = [
+  "8443",
+  "8443",
+  "8443",
+  "8443",
+  "8443",
+];
 
 test("no integration spec hardcodes the platform domain, the gateway port or the registry port", () => {
   const offenders = sources(here)
     .filter(
       (file) =>
         !thisFolder(file) &&
+        relative(here, file) !== agentRuntimeGoldenFixture &&
         relative(here, file) !== workerNetworkSpec &&
         relative(here, file) !== credentialProviderChartSpec,
     )

@@ -59,7 +59,7 @@ export function scanTarget(
   const syftRun = runWithinBudget(deps, outDir, "Syft", {
     command: "syft",
     args: [
-      `docker:${reference}`,
+      syftSource(reference),
       "-o",
       `spdx-json=${spdx}`,
       "-o",
@@ -91,6 +91,15 @@ export function scanTarget(
     return budgetFailure(name, grypeRun.problem);
   }
   return grypeOutcome(name, reference, grypeRun.result);
+}
+
+export function updateDatabase(deps: ScanDeps, outDir: string): boolean {
+  const run = runWithinBudget(deps, outDir, "grype db update", {
+    command: "grype",
+    args: ["db", "update"],
+    env: toolEnvironment(deps, outDir),
+  });
+  return "result" in run && !run.result.timedOut && run.result.code === 0;
 }
 
 export function readDatabase(deps: ScanDeps, outDir: string): DatabaseCheck {
@@ -254,6 +263,12 @@ function readFindings(target: string, reference: string, report: string) {
   } catch {
     return undefined;
   }
+}
+
+function syftSource(reference: string): string {
+  return /^(docker|registry):/.test(reference)
+    ? reference
+    : `docker:${reference}`;
 }
 
 function imageDigest(reference: string): string | undefined {
