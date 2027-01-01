@@ -5,6 +5,7 @@ import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
+import dev.kore.lanes.timeline.TimelineStore
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 class RequestsController(
     private val book: RequestBook,
+    private val timeline: TimelineStore,
     private val gate: BearerGate,
     private val flags: FlagSource,
 ) {
@@ -81,6 +83,16 @@ class RequestsController(
         gateOf(authorization, READ_SCOPE)?.let { return it }
         val request = book.read(key) ?: return requestNotFound(key)
         return ResponseEntity.ok(request)
+    }
+
+    @GetMapping("/requests/{key}/timeline")
+    fun readRequestTimeline(
+        @PathVariable("key") key: String,
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+    ): ResponseEntity<*> {
+        gateOf(authorization, READ_SCOPE)?.let { return it }
+        if (book.read(key) == null) return requestNotFound(key)
+        return ResponseEntity.ok(timeline.lines(key).map { it.toView() })
     }
 
     @GetMapping("/requests")
