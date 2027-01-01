@@ -93,6 +93,17 @@ A missing or unreadable file, or a file that is not a JSON object, reads every f
 
 The state file of the app is `infra/environments/<env>/flags/lanes.json`. The activation path of the platform writes it, and so does the decider, through a pull request that the judge merges. Do not write it by hand on a platform. To set or correct a flag, ask the decider. When Lanes cannot read the file, check the `/etc/kore/flags` mount, which the platform renders from that file. On a local run only, write the file at its path yourself ([An app declares its flags and the platform holds their state](../../docs/domains/app-flags/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)).
 
+## Shadow comparison command
+
+The comparison command reads open bd claims and open claims of the claims API, and prints each difference or explained leaf without writing to either side. Its class is `dev.kore.lanes.shadow.LanesShadowKt`, in `apps/lanes/src/main/kotlin/dev/kore/lanes/shadow/LanesShadow.kt`. Start it with the options:
+
+- `--api <base-url>`: the base URL of the claims API. It must use `https`, except `http://localhost` and `http://127.0.0.1` for a local API. The environment variable `LANES_API_BASE` sets the same value.
+- `--token-file <path>`: the file that holds the bearer token for the claims API. The environment variable `LANES_TOKEN_FILE` sets the same value.
+- `--bd <database>`: the path of the bd database to read. Optional.
+- `--explained <path>`: the file with one explained difference on each line, as `<leaf> <reason>`. Optional.
+
+Each `bd` process and each request to the claims API has 10 seconds, from its start to the last byte. If a `bd` process does not end in that time, the command ends it and each child process that one of its checks found, and refuses with the `bd` command name and the way to rerun `lanes-shadow`. The command looks for child processes every 50 milliseconds while `bd` runs. A child process that no check finds can stay, for example when its parent ended before the next check. If the claims API does not finish its answer in that time, the command refuses with the URL and the way to rerun `lanes-shadow`.
+
 ## Layout
 
 - `src/main/kotlin/dev/kore/lanes/Application.kt` holds the application class.

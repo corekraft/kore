@@ -88,7 +88,7 @@ class LanesMcpPassThroughTest {
     }
 
     @Test
-    fun `lists the fake tool only while lanesMcpEnabled is true`() {
+    fun `lists the fake tool only while the flag lanes-mcp is on`() {
         val api = FakeLanesApi(knownTokens = setOf(knownToken))
 
         assertThat(serverWith(api, enabled = true).toolList()).containsExactly("claim_read")
@@ -96,14 +96,14 @@ class LanesMcpPassThroughTest {
     }
 
     @Test
-    fun `registers no tool while lanesMcpEnabled is false, so a call to the fake tool is refused`() {
+    fun `registers no tool while the flag lanes-mcp is off, so a call to the fake tool is refused`() {
         val api = FakeLanesApi(knownTokens = setOf(knownToken))
 
         assertThatThrownBy {
             serverWith(api, enabled = false).callTool("claim_read", claimArguments, McpSession(knownToken))
         }
             .isInstanceOf(LanesMcpException::class.java)
-            .hasMessageContaining("lanesMcpEnabled")
+            .hasMessageContaining("lanes-mcp")
     }
 
     @Test
