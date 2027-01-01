@@ -135,6 +135,11 @@ A link of a lane subject is an issue or a pull request of a repository in `allow
 - When one of the four lists is present, `fieldsReadAt`, the UTC time that Lanes read the lists, is required. `LaneSubjectCheck` checks that rule; the schema states it only in its description. The optional field `writers` has no layout yet, so the checker refuses it as an unknown field.
 - The fixtures are in `fixtures/lane-subject/`. The checker accepts `subject-undercurrent.json` and `subject-with-lists.json`. It refuses each `refused-subject-` fixture.
 
+## Lane fixtures
+
+- `fixtures/lane/lane-capabilities.json` is accepted. It is `fixtures/all-well.json` with a product whose lane carries `domains` and `unassigned`.
+- `fixtures/lane/refused-lane-agent-name.json` is refused. The name of agent `a1` is `/home/agent/x`, and the agent name pattern refuses the slashes and the path.
+
 ## Lane record
 
 `lane-record.schema.json` is the body that a lane posts to `/api/cockpit/lanes` of Undercurrent. The checker is the same: `check.mjs` reads the schema, and the schema names its own file in `x-schemaFile` for the error of an unknown field. The workflow `.github/workflows/cockpit-lane-post.yml` checks a record with `check-cli.mjs` before it posts the record with its OIDC token.

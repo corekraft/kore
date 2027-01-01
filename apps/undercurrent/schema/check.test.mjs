@@ -33,7 +33,11 @@ const LAYOUT = {
   worstDay: ['date', 'downMinutes'],
   deploys: ['count', 'downNear'],
   product: ['slug', 'name', 'domains', 'lane'],
-  productLane: ['working', 'blocked', 'spendTodayUsd', 'asOf'],
+  productLane: ['working', 'blocked', 'spendTodayUsd', 'asOf', 'domains', 'unassigned'],
+  laneDomain: ['domain', 'spendTodayUsd', 'capabilities'],
+  laneCapability: ['id', 'spendTodayUsd', 'agents'],
+  laneAgent: ['name', 'state'],
+  laneUnassigned: ['spendTodayUsd', 'agents'],
   snapshotLane: [...LANE_RECORD_FIELDS, 'asOf', 'silent'],
   snapshotFactory: [...FACTORY_RECORD_FIELDS, 'asOf', 'stale'],
 };
@@ -659,6 +663,33 @@ test('refuses a negative spend', () => {
     snapshot.products = [oneProduct({ lane: { working: 4, blocked: 1, spendTodayUsd: -1, asOf: '2026-12-16T08:55:00Z' } })];
   });
   assert.equal(errorsAt(checkSnapshot(schema, text), '.spendTodayUsd').length, 1);
+});
+
+test('accepts each fixture of fixtures/lane, and refuses each one named refused-', () => {
+  const names = readdirSync(new URL('lane/', fixturesDir)).filter((name) => name.endsWith('.json')).sort();
+  for (const name of names) {
+    const errors = checkSnapshot(schema, readFixture(`lane/${name}`));
+    if (name.startsWith('refused-')) {
+      assert.ok(errors.length > 0, `${name} was accepted`);
+    } else {
+      assert.deepEqual(errors, [], `${name} was refused`);
+    }
+  }
+});
+
+test('refuses an agent name with a path', () => {
+  const errors = checkSnapshot(schema, readFixture('lane/refused-lane-agent-name.json'));
+  assert.deepEqual(errors, [{
+    path: '$.products[0].lane.domains[0].capabilities[0].agents[0].name',
+    message: '$.products[0].lane.domains[0].capabilities[0].agents[0].name does not match ^[A-Za-z0-9][A-Za-z0-9._-]*$.',
+  }]);
+});
+
+test('accepts a lane with no domains part and no unassigned part', () => {
+  const snapshot = JSON.parse(readFixture('lane/lane-capabilities.json'));
+  delete snapshot.products[0].lane.domains;
+  delete snapshot.products[0].lane.unassigned;
+  assert.deepEqual(checkSnapshot(schema, JSON.stringify(snapshot)), []);
 });
 
 const lanePath = new URL('./lane-record.schema.json', import.meta.url);
