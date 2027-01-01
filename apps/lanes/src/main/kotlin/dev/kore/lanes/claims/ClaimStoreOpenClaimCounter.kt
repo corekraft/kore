@@ -2,11 +2,13 @@ package dev.kore.lanes.claims
 
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
-import dev.kore.lanes.github.GitHubAdapter
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.productSlugOf
 import dev.kore.lanes.weights.OpenClaimCounter
 import org.springframework.beans.factory.ObjectProvider
+
+private const val CLAIMS_FLAG = "lanes-claims"
 
 class ClaimStoreOpenClaimCounter(
     private val storeProvider: ObjectProvider<ClaimStore>,
@@ -36,17 +38,7 @@ class ClaimStoreOpenClaimCounter(
             is GitHubResult.Done -> result.value
             is GitHubResult.Refused -> return result
         }
-        val product =
-            issue.labels
-                .firstOrNull { it.startsWith(PRODUCT_LABEL_PREFIX) }
-                ?.removePrefix(PRODUCT_LABEL_PREFIX)
-                ?.lowercase()
-                ?.takeIf { it.isNotBlank() && GitHubAdapter.SLUG.matches(it) }
+        val product = productSlugOf(issue.labels)
         return GitHubResult.Done(product)
-    }
-
-    private companion object {
-        const val CLAIMS_FLAG = "lanes-claims"
-        const val PRODUCT_LABEL_PREFIX = "product-"
     }
 }
