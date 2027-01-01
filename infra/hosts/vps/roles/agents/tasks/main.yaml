@@ -394,6 +394,7 @@
 
 - name: Set up the Neovim config of the agent
   ansible.builtin.import_tasks: neovim-config.yaml
+  tags: [neovim-config]
   when: agents_neovim_config_flag | bool
 
 - name: Create the agent's mkcert CA directory

@@ -12,6 +12,7 @@ const roleDir = "infra/hosts/vps/roles/agents";
 type Task = {
   name: string;
   when?: unknown;
+  tags?: string[];
   become_user?: string;
   "ansible.builtin.import_tasks"?: string;
   "ansible.builtin.git"?: { dest?: string; version?: string };
@@ -79,6 +80,7 @@ test("the role imports the Neovim tasks only while the flag is on, after the age
     "neovim-config.yaml",
   );
   assert.equal(tasks[index]?.when, `${flagVariable} | bool`);
+  assert.deepEqual(tasks[index]?.tags, ["neovim-config"]);
 });
 
 test("the extra tools go into a mise conf.d file, beside the managed config.toml", async () => {
