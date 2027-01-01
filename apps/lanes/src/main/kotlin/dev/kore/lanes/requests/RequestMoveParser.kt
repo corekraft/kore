@@ -44,6 +44,8 @@ fun parseSpecRequest(body: String?): SpecRequestDraft {
     return SpecRequestDraft(briefLink, issue.toInt())
 }
 
+const val MAX_NOTE_LENGTH = 500
+
 fun parseCloseRequest(body: String?): CloseRequestDraft {
     val node = parseObject(body, "reason")
     val reason = node.textOf("reason")
@@ -61,6 +63,18 @@ fun parseCloseRequest(body: String?): CloseRequestDraft {
         )
     }
     val note = noteNode?.takeIf { it.isString }?.asString()
+    if (note != null && note.codePointCount(0, note.length) > MAX_NOTE_LENGTH) {
+        badMoveRequest(
+            "The note is longer than $MAX_NOTE_LENGTH characters.",
+            "Send the request again with a note of at most $MAX_NOTE_LENGTH characters.",
+        )
+    }
+    note?.let { refusal(it) }?.let {
+        badMoveRequest(
+            "The note holds a $it, which Lanes does not store.",
+            "Send the request again with a note that holds no token and no path of a home folder.",
+        )
+    }
     return CloseRequestDraft(reason, note)
 }
 

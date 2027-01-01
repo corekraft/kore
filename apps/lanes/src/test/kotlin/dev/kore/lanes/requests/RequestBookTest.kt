@@ -88,13 +88,13 @@ class RequestBookTest {
     }
 
     @Test
-    fun `refuses grilling from grilling with state-move-invalid and writes no row`() {
+    fun `returns the request and writes no row for grilling from grilling`() {
         book.create(draft("alpha", "https://example.test/alpha/1"))
-        book.moveToGrilling("alpha-1")
+        val first = book.moveToGrilling("alpha-1")
 
-        val refusal = assertThrows<StateMoveInvalid> { book.moveToGrilling("alpha-1") }
+        val repeat = book.moveToGrilling("alpha-1")
 
-        assertThat(refusal.error.code).isEqualTo("state-move-invalid")
+        assertThat(repeat).isEqualTo(first)
         assertThat(store.all()).hasSize(2)
     }
 
@@ -160,6 +160,7 @@ class RequestBookTest {
 
         assertThat(closed?.state).isEqualTo("closed")
         assertThat(closed?.endReason).isEqualTo("vetoed")
+        assertThat(closed?.note).isEqualTo("The owner vetoed it.")
         assertThat(store.all().map { it.key to it.state })
             .containsExactly(
                 "alpha-1" to "received",
@@ -167,6 +168,41 @@ class RequestBookTest {
                 "alpha-1" to "specced",
                 "alpha-1" to "closed",
             )
+        assertThat(store.all().last().note).isEqualTo("The owner vetoed it.")
+    }
+
+    @Test
+    fun `returns the request and writes no row for a repeat close with the same reason and the same note`() {
+        book.create(draft("alpha", "https://example.test/alpha/1"))
+        val first = book.close("alpha-1", "vetoed", "The owner vetoed it.")
+
+        val repeat = book.close("alpha-1", "vetoed", "The owner vetoed it.")
+
+        assertThat(repeat).isEqualTo(first)
+        assertThat(store.all()).hasSize(2)
+    }
+
+    @Test
+    fun `refuses a second close with another reason or another note with state-move-invalid and writes no row`() {
+        book.create(draft("alpha", "https://example.test/alpha/1"))
+        book.close("alpha-1", "vetoed", "The owner vetoed it.")
+
+        val otherReason = assertThrows<StateMoveInvalid> { book.close("alpha-1", "duplicate", "The owner vetoed it.") }
+        val otherNote = assertThrows<StateMoveInvalid> { book.close("alpha-1", "vetoed", "Another note.") }
+
+        assertThat(otherReason.error.code).isEqualTo("state-move-invalid")
+        assertThat(otherNote.error.code).isEqualTo("state-move-invalid")
+        assertThat(store.all()).hasSize(2)
+    }
+
+    @Test
+    fun `holds a null note for a close call with no note`() {
+        book.create(draft("alpha", "https://example.test/alpha/1"))
+
+        val closed = book.close("alpha-1", "duplicate", null)
+
+        assertThat(closed?.note).isNull()
+        assertThat(store.all().last().note).isNull()
     }
 
     @Test
@@ -183,7 +219,7 @@ class RequestBookTest {
         book.moveToSpecced("alpha-3", "https://example.test/brief/3", 3)
         assertThat(book.close("alpha-3", "superseded", null)?.state).isEqualTo("closed")
         assertThat(book.close("alpha-4", "vetoed", null)?.state).isEqualTo("closed")
-        val refusal = assertThrows<StateMoveInvalid> { book.close("alpha-1", "duplicate", null) }
+        val refusal = assertThrows<StateMoveInvalid> { book.close("alpha-1", "vetoed", null) }
 
         assertThat(refusal.error.code).isEqualTo("state-move-invalid")
         assertThat(store.all().filter { it.key == "alpha-4" }.map { it.state })

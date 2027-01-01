@@ -32,6 +32,7 @@ class RequestBook(private val store: RequestStore, private val history: DigestHi
     @Synchronized
     fun moveToGrilling(key: String): Request? {
         val request = read(key) ?: return null
+        if (request.state == "grilling") return request
         if (request.state != "received") {
             throw stateMoveInvalid(
                 request,
@@ -67,7 +68,6 @@ class RequestBook(private val store: RequestStore, private val history: DigestHi
     }
 
     @Synchronized
-    @Suppress("UNUSED_PARAMETER")
     fun close(key: String, reason: String, note: String? = null): Request? {
         val request = read(key) ?: return null
         if (reason !in END_REASONS) {
@@ -79,6 +79,15 @@ class RequestBook(private val store: RequestStore, private val history: DigestHi
                 ),
             )
         }
+        if (request.state == "closed") {
+            if (request.endReason == reason && request.note == note) return request
+            throw stateMoveInvalid(
+                request,
+                "close",
+                "A closed request keeps its end reason `${request.endReason}` and its note. Send the same reason and the same note as the closing call.",
+                "Send GET /requests/${request.key} to read the end reason and the note of the closed request, then repeat that reason and that note or send no close call.",
+            )
+        }
         if (request.state !in CLOSE_STATES) {
             throw stateMoveInvalid(
                 request,
@@ -86,7 +95,7 @@ class RequestBook(private val store: RequestStore, private val history: DigestHi
                 "Only a request in one of the states ${CLOSE_STATES.joinToString()} can close.",
             )
         }
-        return append(request.copy(state = "closed", endReason = reason))
+        return append(request.copy(state = "closed", endReason = reason, note = note))
     }
 
     fun read(key: String): Request? = store.all().lastOrNull { it.key == key }
@@ -100,12 +109,17 @@ class RequestBook(private val store: RequestStore, private val history: DigestHi
         return request
     }
 
-    private fun stateMoveInvalid(request: Request, move: String, rule: String): Nothing =
+    private fun stateMoveInvalid(
+        request: Request,
+        move: String,
+        rule: String,
+        next: String = "Send GET /requests/${request.key} to read the state of the request, then send a move that the state allows.",
+    ): Nothing =
         throw StateMoveInvalid(
             ErrorBody(
                 code = "state-move-invalid",
                 message = "A request in the state `${request.state}` cannot move to `$move`. $rule",
-                next = "Send GET /requests/${request.key} to read the state of the request, then send a move that the state allows.",
+                next = next,
             ),
         )
 

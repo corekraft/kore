@@ -57,4 +57,28 @@ class RequestMoveParserTest {
             assertThat(parseCloseRequest("""{"reason":"$reason"}""").reason).isEqualTo(reason)
         }
     }
+
+    @Test
+    fun `refuses a note that holds a joined token with the code bad-request`() {
+        val token = listOf("ghp", "a".repeat(24)).joinToString("_")
+
+        val refusal = assertThrows<RequestRefused> {
+            parseCloseRequest("""{"reason":"vetoed","note":"use $token"}""")
+        }
+
+        assertThat(refusal.error.code).isEqualTo("bad-request")
+        assertThat(refusal.error.message).contains("token-shape")
+    }
+
+    @Test
+    fun `accepts a note of 500 characters and refuses a note of 501 characters`() {
+        assertThat(parseCloseRequest("""{"reason":"vetoed","note":"${"z".repeat(500)}"}""").note).hasSize(500)
+
+        val refusal = assertThrows<RequestRefused> {
+            parseCloseRequest("""{"reason":"vetoed","note":"${"z".repeat(501)}"}""")
+        }
+
+        assertThat(refusal.error.code).isEqualTo("bad-request")
+        assertThat(refusal.error.message).contains("500")
+    }
 }

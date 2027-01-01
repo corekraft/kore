@@ -124,9 +124,14 @@ class RequestsRouteTest {
             "\"specIssue\":11",
         )
         assertThat(closed.statusCode()).isEqualTo(200)
-        assertThat(closed.body()).contains("\"state\":\"closed\"", "\"endReason\":\"vetoed\"")
+        assertThat(closed.body()).contains(
+            "\"state\":\"closed\"",
+            "\"endReason\":\"vetoed\"",
+            "\"note\":\"The owner vetoed it.\"",
+        )
         assertThat(store.all().filter { it.key == key }.map { it.state })
             .containsExactly("received", "grilling", "specced", "closed")
+        assertThat(store.all().last { it.key == key }.note).isEqualTo("The owner vetoed it.")
     }
 
     @Test
@@ -189,6 +194,73 @@ class RequestsRouteTest {
         assertThat(other.body()).contains("\"code\":\"state-move-invalid\"")
         assertThat(store.all().filter { it.key == key }.map { it.state })
             .containsExactly("received", "grilling", "specced")
+    }
+
+    @Test
+    fun `answers 200 to a repeat close with the same reason and note and 409 to another reason or note, and writes no row`() {
+        val product = "route-close-repeat"
+        val key = "$product-1"
+        val close = """{"reason":"vetoed","note":"The owner vetoed it."}"""
+        call("POST", "/requests", writeToken, createBody(product = product, sourceLink = "https://example.test/route/close-repeat/1"))
+        val first = call("POST", "/requests/$key/close", writeToken, close)
+
+        val repeat = call("POST", "/requests/$key/close", writeToken, close)
+        val otherReason = call("POST", "/requests/$key/close", writeToken, """{"reason":"duplicate","note":"The owner vetoed it."}""")
+        val otherNote = call("POST", "/requests/$key/close", writeToken, """{"reason":"vetoed","note":"Another note."}""")
+
+        assertThat(first.statusCode()).isEqualTo(200)
+        assertThat(repeat.statusCode()).isEqualTo(200)
+        assertThat(repeat.body()).isEqualTo(first.body())
+        assertThat(otherReason.statusCode()).isEqualTo(409)
+        assertThat(otherReason.body()).contains("\"code\":\"state-move-invalid\"")
+        assertThat(otherNote.statusCode()).isEqualTo(409)
+        assertThat(otherNote.body()).contains("\"code\":\"state-move-invalid\"")
+        assertThat(store.all().filter { it.key == key }.map { it.state }).containsExactly("received", "closed")
+    }
+
+    @Test
+    fun `answers 200 to a repeat grilling call and writes no row`() {
+        val product = "route-grilling-repeat"
+        val key = "$product-1"
+        call("POST", "/requests", writeToken, createBody(product = product, sourceLink = "https://example.test/route/grilling-repeat/1"))
+        val first = call("POST", "/requests/$key/grilling", writeToken, null)
+
+        val repeat = call("POST", "/requests/$key/grilling", writeToken, null)
+
+        assertThat(first.statusCode()).isEqualTo(200)
+        assertThat(repeat.statusCode()).isEqualTo(200)
+        assertThat(repeat.body()).isEqualTo(first.body())
+        assertThat(store.all().filter { it.key == key }.map { it.state }).containsExactly("received", "grilling")
+    }
+
+    @Test
+    fun `answers 400 to a close note that holds a token or holds 501 characters, and writes no row`() {
+        val product = "route-close-note"
+        val key = "$product-1"
+        val token = listOf("ghp", "a".repeat(24)).joinToString("_")
+        call("POST", "/requests", writeToken, createBody(product = product, sourceLink = "https://example.test/route/close-note/1"))
+
+        val withToken = call("POST", "/requests/$key/close", writeToken, """{"reason":"vetoed","note":"use $token"}""")
+        val tooLong = call("POST", "/requests/$key/close", writeToken, """{"reason":"vetoed","note":"${"z".repeat(501)}"}""")
+
+        assertThat(withToken.statusCode()).isEqualTo(400)
+        assertThat(withToken.body()).contains("\"code\":\"bad-request\"")
+        assertThat(tooLong.statusCode()).isEqualTo(400)
+        assertThat(tooLong.body()).contains("\"code\":\"bad-request\"")
+        assertThat(store.all().filter { it.key == key }.map { it.state }).containsExactly("received")
+    }
+
+    @Test
+    fun `answers null in note to a close call with no note`() {
+        val product = "route-close-no-note"
+        val key = "$product-1"
+        call("POST", "/requests", writeToken, createBody(product = product, sourceLink = "https://example.test/route/close-no-note/1"))
+
+        val closed = call("POST", "/requests/$key/close", writeToken, """{"reason":"duplicate"}""")
+
+        assertThat(closed.statusCode()).isEqualTo(200)
+        assertThat(closed.body()).contains("\"note\":null")
+        assertThat(store.all().last { it.key == key }.note).isNull()
     }
 
     @Test

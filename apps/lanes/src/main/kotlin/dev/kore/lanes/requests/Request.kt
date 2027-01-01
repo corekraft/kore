@@ -15,4 +15,5 @@ data class Request(
     val endReason: String? = null,
     val briefLink: String? = null,
     val specIssue: Int? = null,
+    val note: String? = null,
 )
