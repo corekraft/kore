@@ -6,7 +6,7 @@ fun main() {
         println("credential provider is off: ${ProviderSettings.ENABLED} is not true, so no server starts")
         return
     }
-    val grants = settings.grants!!.workerGrants()
+    val grants = settings.grants!!.workerGrants(writeLine = { line -> println(line) })
     val store = openBaoStoreOf(settings.openBao!!)
     val server = checkNotNull(startIfEnabled(settings, grants, store, writeLine = ::println))
     server.awaitTermination()

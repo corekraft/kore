@@ -20,7 +20,6 @@ import java.util.Base64
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
 
 private const val ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
@@ -35,15 +34,15 @@ internal class GrantsTokenExchange(
     private val tokenEndpoint: URI,
     private val clientId: String,
     private val serviceAccountTokenFile: Path,
-    private val caFile: Path? = null,
-    private val http: HttpClient = grantsHttpClient(caFile),
+    private val tokenCaFile: Path? = null,
+    private val http: HttpClient = grantsHttpClient(tokenCaFile, GrantsCa.REALM),
     private val clock: Clock = Clock.systemUTC(),
     private val limit: Duration = TOKEN_FETCH_LIMIT,
 ) {
     private val mapper = ObjectMapper()
     private val lock = ReentrantLock()
-    private val invalidations = AtomicLong(0)
-    @Volatile
+    private val stateLock = Any()
+    private var invalidations = 0L
     private var cached: CachedAccessToken? = null
 
     fun accessToken(deadline: Deadline): String {
@@ -67,10 +66,19 @@ internal class GrantsTokenExchange(
         }
         try {
             val now = clock.instant()
-            cached?.let { if (now.isBefore(it.refreshAt)) return it.value }
-            val startedAt = invalidations.get()
+            val kept = synchronized(stateLock) { cached }
+            if (kept != null && now.isBefore(kept.refreshAt)) return kept.value
+            val startedAt = synchronized(stateLock) { invalidations }
             val token = exchange(deadline)
-            if (invalidations.get() == startedAt) cached = token
+            synchronized(stateLock) {
+                if (invalidations != startedAt) {
+                    throw GrantsFailure(
+                        "the access token of the token endpoint was rejected while it was being fetched, so this provider discards it",
+                        "Retry the fetch. The token fetched during a rejection is not used.",
+                    )
+                }
+                cached = token
+            }
             return token.value
         } finally {
             lock.unlock()
@@ -78,8 +86,10 @@ internal class GrantsTokenExchange(
     }
 
     fun invalidate() {
-        invalidations.incrementAndGet()
-        cached = null
+        synchronized(stateLock) {
+            invalidations += 1
+            cached = null
+        }
     }
 
     private fun exchange(deadline: Deadline): CachedAccessToken {
@@ -176,7 +186,7 @@ internal class GrantsTokenExchange(
             )
         } catch (failed: ExecutionException) {
             val cause = failed.cause ?: failed
-            if (caFile != null && isTlsFailure(cause)) throw tlsFailure(cause)
+            if (isTlsFailure(cause)) throw tlsFailure(cause)
             if (cause is HttpTimeoutException) {
                 throw GrantsFailure(
                     "the token endpoint did not finish answering within ${budget.toMillis()} ms",
@@ -198,7 +208,12 @@ internal class GrantsTokenExchange(
     }
 
     private fun refusalForStatus(status: Int): GrantsFailure =
-        if (status == 401 || status == 403) {
+        if (status == 400) {
+            GrantsFailure(
+                "the token endpoint refused the client assertion or request with status 400",
+                "Check that ${GrantsSettings.CLIENT_ID} names the client of the realm and that ${GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE} holds its projected ServiceAccount token, then retry the fetch.",
+            )
+        } else if (status == 401 || status == 403) {
             GrantsFailure(
                 "the token endpoint refused the client with status $status",
                 "Check that ${GrantsSettings.CLIENT_ID} names the client of the realm and that ${GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE} holds its projected ServiceAccount token, then retry the fetch.",
@@ -285,10 +300,9 @@ internal class GrantsTokenExchange(
         "Check that ${GrantsSettings.TOKEN_ENDPOINT} is the token endpoint of the realm and that ${GrantsSettings.CLIENT_ID} is the client, then retry the fetch.",
     )
 
-    private fun tlsFailure(cause: Throwable): GrantsFailure {
-        val message = "The TLS connection to the token endpoint was refused: ${cause.javaClass.simpleName}."
-        val fix = "Check that the file in ${GrantsSettings.CA_FILE} holds the CA that signs the certificates of Grants and of the realm, " +
-            "that the certificate names the host of ${GrantsSettings.TOKEN_ENDPOINT}, and that it has not expired."
-        return GrantsFailure(message, fix)
-    }
+    private fun tlsFailure(cause: Throwable): GrantsFailure =
+        GrantsFailure(
+            "The TLS connection to the token endpoint was refused: ${cause.javaClass.simpleName}.",
+            GrantsCa.REALM.tlsFix(tokenCaFile),
+        )
 }

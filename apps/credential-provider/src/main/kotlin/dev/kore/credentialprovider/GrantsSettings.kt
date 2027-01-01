@@ -13,20 +13,24 @@ data class GrantsSettings(
     val tokenEndpoint: URI? = null,
     val clientId: String? = null,
     val serviceAccountTokenFile: Path? = null,
+    val tokenCaFile: Path? = null,
 ) {
-    fun workerGrants(clock: Clock = Clock.systemUTC()): WorkerGrants {
+    fun workerGrants(
+        clock: Clock = Clock.systemUTC(),
+        writeLine: (String) -> Unit = { line -> println(line) },
+    ): WorkerGrants {
         val endpoint = tokenEndpoint
         val client = clientId
         val assertionFile = serviceAccountTokenFile
         val exchangeOn = endpoint != null && client != null && assertionFile != null
-        val http = grantsHttpClient(caFile)
+        val http = grantsHttpClient(caFile, GrantsCa.GRANTS, writeLine)
         val exchange: GrantsTokenExchange? = if (exchangeOn) {
             GrantsTokenExchange(
                 tokenEndpoint = endpoint,
                 clientId = client,
                 serviceAccountTokenFile = assertionFile,
-                caFile = caFile,
-                http = http,
+                tokenCaFile = tokenCaFile,
+                http = grantsHttpClient(tokenCaFile, GrantsCa.REALM, writeLine),
                 clock = clock,
             )
         } else {
@@ -71,6 +75,7 @@ data class GrantsSettings(
         const val URL = "KORE_CREDENTIAL_PROVIDER_GRANTS_URL"
         const val TOKEN_FILE = "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE"
         const val CA_FILE = "KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE"
+        const val TOKEN_CA_FILE = "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_CA_FILE"
         const val TOKEN_ENDPOINT = "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT"
         const val CLIENT_ID = "KORE_CREDENTIAL_PROVIDER_GRANTS_CLIENT_ID"
         const val SERVICE_ACCOUNT_TOKEN_FILE = "KORE_CREDENTIAL_PROVIDER_GRANTS_SERVICE_ACCOUNT_TOKEN_FILE"
@@ -79,7 +84,10 @@ data class GrantsSettings(
         private const val TOKEN_EXAMPLE =
             "https://keycloak.platform.kore.internal/realms/platform/protocol/openid-connect/token"
 
-        fun from(env: Map<String, String>): GrantsSettings {
+        fun from(
+            env: Map<String, String>,
+            serviceAccountDirs: List<Path> = OpenBaoSecretStore.SERVICE_ACCOUNT_DIRS,
+        ): GrantsSettings {
             val text = env[URL]
             require(!text.isNullOrBlank()) {
                 "$URL is not set. Set it to the address of Grants, such as $EXAMPLE."
@@ -102,6 +110,14 @@ data class GrantsSettings(
             val endpointText = env[TOKEN_ENDPOINT]?.takeIf { it.isNotBlank() }
             val client = env[CLIENT_ID]?.takeIf { it.isNotBlank() }
             val assertionFile = env[SERVICE_ACCOUNT_TOKEN_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
+            assertionFile?.let {
+                requireNotServiceAccountToken(
+                    SERVICE_ACCOUNT_TOKEN_FILE,
+                    it,
+                    "Mount a projected token with the audience of the realm token endpoint, and set $SERVICE_ACCOUNT_TOKEN_FILE to its path.",
+                    serviceAccountDirs,
+                )
+            }
             val exchangeOn = endpointText != null || client != null || assertionFile != null
             require(!(tokenFile != null && exchangeOn)) {
                 "$TOKEN_FILE and the token exchange settings ($TOKEN_ENDPOINT, $CLIENT_ID, $SERVICE_ACCOUNT_TOKEN_FILE) are both set, so Grants has two sources of a token. " +
@@ -128,6 +144,7 @@ data class GrantsSettings(
                 endpoint,
                 client,
                 assertionFile,
+                env[TOKEN_CA_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) },
             )
         }
 
@@ -151,4 +168,35 @@ data class GrantsSettings(
             return address
         }
     }
+}
+
+internal enum class GrantsCa(
+    val setting: String,
+    val purpose: String,
+    val holds: String,
+    private val signs: String,
+    private val host: String,
+) {
+    GRANTS(
+        setting = GrantsSettings.CA_FILE,
+        purpose = "Grants CA",
+        holds = "a PEM file of the CA that signs the certificates of Grants",
+        signs = "the certificates of Grants",
+        host = GrantsSettings.URL,
+    ),
+    REALM(
+        setting = GrantsSettings.TOKEN_CA_FILE,
+        purpose = "realm token CA",
+        holds = "a PEM file of the CA that signs the certificate of the realm token endpoint",
+        signs = "the certificate of the realm token endpoint",
+        host = GrantsSettings.TOKEN_ENDPOINT,
+    );
+
+    fun tlsFix(caFile: Path?): String =
+        if (caFile == null) {
+            "Set $setting to $holds, then retry the fetch."
+        } else {
+            "Check that the file in $setting holds the CA that signs $signs, " +
+                "that the certificate names the host of $host, and that it has not expired."
+        }
 }
