@@ -5,7 +5,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
-class PostgresEventStoreTest {
+class PostgresEventStoreTest : EventStoreSubscriberContract() {
+    override fun newStore(): EventStore = PostgresEventStore(ClaimsDatabase.migratedJdbc())
+
     private fun event(product: String = "alpha", key: String? = null, slot: String = "one") =
         NewEvent(
             kind = "claim-made",

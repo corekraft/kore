@@ -20,6 +20,10 @@ import {
 import { refuseNonLoopbackPorts } from "./k3d-loopback.js";
 import { restoreRetainedData } from "./restore.js";
 import { purgeRetainedResources, retainedResources } from "./retained.js";
+import {
+  kubectlRestoreObjectReader,
+  refuseIfRestoreObjectsAbsent,
+} from "./restore-openbao-objects.js";
 
 vi.mock("./cluster.js");
 vi.mock("./export.js");
@@ -67,6 +71,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "hasVerifiedExport",
     "isR2Endpoint",
     "k3dClusterInfo",
+    "kubectlRestoreObjectReader",
     "newestVerifiedExport",
     "openbaoClient",
     "openbaoDumpSigner",
@@ -76,6 +81,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "readFreshness",
     "recordRestoreDrill",
     "refuseGate",
+    "refuseIfRestoreObjectsAbsent",
     "refuseNonLoopbackPorts",
     "restorable",
     "restorableBackup",
@@ -110,6 +116,10 @@ test("each cluster barrel entry is the function or class its module exports", ()
   expect(cluster.exportRetainedData).toBe(exportRetainedData);
   expect(cluster.hasVerifiedExport).toBe(hasVerifiedExport);
   expect(cluster.k3dClusterInfo).toBe(k3dClusterInfo);
+  expect(cluster.kubectlRestoreObjectReader).toBe(kubectlRestoreObjectReader);
+  expect(cluster.refuseIfRestoreObjectsAbsent).toBe(
+    refuseIfRestoreObjectsAbsent,
+  );
   expect(cluster.refuseNonLoopbackPorts).toBe(refuseNonLoopbackPorts);
   expect(cluster.newestVerifiedExport).toBe(newestVerifiedExport);
   expect(cluster.restoreRetainedData).toBe(restoreRetainedData);
