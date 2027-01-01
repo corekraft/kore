@@ -23,7 +23,7 @@ export async function refuseIfRestoreObjectsAbsent(
   }
   if (!(await reader.hasServiceAccount(namespace, serviceAccount))) {
     throw new OpenBaoRefusedError(
-      `the ServiceAccount ${serviceAccount} in namespace ${namespace} is absent, so the OpenBao restore did not run; the flag database-backups creates it; the flag goes on only through harness flag activate, after its recorded proof; the restore stays refused until then`,
+      `the ServiceAccount ${serviceAccount} in namespace ${namespace} is absent, so the OpenBao restore did not run; the release chart declares it while openbao-restore-login and database-backups are on, and the restore command of Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660) creates it; the restore stays refused until then`,
     );
   }
 }
