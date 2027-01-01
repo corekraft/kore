@@ -275,7 +275,7 @@ class ProviderSettingsTest {
     }
 
     @Test
-    fun `refuses an OpenBao token file written with .. that reaches the default ServiceAccount directory`() {
+    fun `refuses an OpenBao token file written with a parent step that reaches the default ServiceAccount directory`() {
         val failure = assertThrows(IllegalArgumentException::class.java) {
             ProviderSettings.from(env("/var/run/secrets/openbao/../kubernetes.io/serviceaccount/token"))
         }

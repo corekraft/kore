@@ -292,7 +292,7 @@ class GrantsSettingsTest {
     }
 
     @Test
-    fun `refuses the default ServiceAccount token written with .. in its path, and names the setting`() {
+    fun `refuses the default ServiceAccount token written with a parent step in its path, and names the setting`() {
         val failure = assertThrows(IllegalArgumentException::class.java) {
             GrantsSettings.from(
                 exchangeEnv + (

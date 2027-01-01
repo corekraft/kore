@@ -800,7 +800,7 @@ class GrantsTokenExchangeTest {
             tokenEndpoint = JavaUri.create("https://127.0.0.1:1/token"),
             clientId = "client-${UUID.randomUUID()}",
             serviceAccountTokenFile = tokenFileWith(projected),
-            caFile = pki.caFile,
+            tokenCaFile = pki.caFile,
             http = client,
         )
 
@@ -836,8 +836,8 @@ class GrantsTokenExchangeTest {
                 tokenEndpoint = JavaUri.create(tokenServer.url("/token")),
                 clientId = "client-${UUID.randomUUID()}",
                 serviceAccountTokenFile = tokenFileWith(projected),
-                caFile = pki.caFile,
-                http = grantsHttpClient(pki.caFile),
+                tokenCaFile = pki.caFile,
+                http = grantsHttpClient(pki.caFile, GrantsCa.REALM),
                 limit = Duration.ofMillis(400),
             )
 
