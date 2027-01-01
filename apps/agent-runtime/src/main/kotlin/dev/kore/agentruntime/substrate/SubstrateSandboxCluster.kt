@@ -120,7 +120,6 @@ class SubstrateSandboxCluster(
     override fun resume(id: String) {
         confine(actorOf(id), ruleOf(id))
         change("resume", "start the actor", id)
-        awaitAfterResume(id)
     }
 
     private fun awaitAfterResume(id: String) {
