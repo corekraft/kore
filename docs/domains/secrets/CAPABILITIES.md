@@ -476,3 +476,7 @@ both ADRs are accepted now, so the status command writes its rung.
   It enters the list above once that ADR is accepted. Flag: `secrets-api`, off in
   every overlay. Products: secrets, with requests to the owners of the image and
   the overlay wiring. Items: [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369) and [request(secrets): the secret of an agent client reaches the namespace keycloak from the Secrets API](https://github.com/corekraft/kore/issues/8512).
+
+## First-value gate
+
+The secrets lead leaves layer 3 out of the first-value gate: the check that the SHA-256 of the drill value matches the API's own store. The layer must exist before the gate reads any real record source.
