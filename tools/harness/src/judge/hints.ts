@@ -18,8 +18,10 @@ import {
 } from "./hints-feature.js";
 import { allQuiet, NOT_BEHAVIOUR } from "./source-kind.js";
 import {
+  appAccepted,
   appDeclaredReadingOf,
   appFlagChanges,
+  appRefused,
   existingFlags,
   flipEntered,
   productionTurnOns,
@@ -239,7 +241,7 @@ const BUILDERS: Record<Pattern, Builder> = {
     }
     const app = appDeclaredReadingOf(files, overlays, gates.appDeclared);
     if (app?.refusals.length === 0) {
-      return { flags, flagPresentAndOff: true, appDeclaredFlags: app.gates };
+      return { flags, flagPresentAndOff: true, ...appAccepted(app) };
     }
     const { upstream, reached } = featureFlaggedGates(
       files,
@@ -250,7 +252,7 @@ const BUILDERS: Record<Pattern, Builder> = {
     return {
       flags,
       flagPresentAndOff: false,
-      ...(app === undefined ? {} : { appDeclaredRefusals: app.refusals }),
+      ...(app === undefined ? {} : appRefused(app)),
       ...(upstream.length > 0 ? { upstreamGates: upstream } : {}),
       ...(reached.length > 0 ? { componentGates: reached } : {}),
       ...(gates.overlayEdit !== undefined && !edit.ok

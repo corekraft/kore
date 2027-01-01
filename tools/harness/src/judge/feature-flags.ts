@@ -9,7 +9,11 @@ import {
 } from "./hints-feature.js";
 import { ACTIVATION_RECORDS } from "../flag/index.js";
 import { APP_FLAG_FILE } from "./overlay-features.js";
-export { appDeclaredReadingOf } from "./app-declared-flags.js";
+export {
+  appAccepted,
+  appDeclaredReadingOf,
+  appRefused,
+} from "./app-declared-flags.js";
 
 export function existingFlags(
   files: readonly ChangedFile[],
