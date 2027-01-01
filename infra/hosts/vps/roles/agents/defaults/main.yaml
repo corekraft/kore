@@ -30,6 +30,7 @@ agents_neovim_tools:
   tree-sitter: "0.27.2"
   ripgrep: "16.0.0"
   fd: "10.5.2"
+  java: "temurin-25.0.2+10.0.LTS"
   "aqua:LuaLS/lua-language-server": "3.18.2"
   "npm:@fsouza/prettierd": "0.28.0"
   "npm:@mdx-js/language-server": "0.6.3"

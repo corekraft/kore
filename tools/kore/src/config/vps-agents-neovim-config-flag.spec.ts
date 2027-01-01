@@ -95,8 +95,15 @@ test("each extra tool is pinned to an exact version", async () => {
     agents_neovim_tools: Record<string, string>;
   };
   for (const [name, version] of Object.entries(defaults.agents_neovim_tools)) {
-    assert.match(version, /^\d+\.\d+\.\d+$/, name);
+    assert.match(version, /^(temurin-)?\d+\.\d+\.\d+(\+[\w.]+)?$/, name);
   }
+});
+
+test("the Neovim tools bring the Java that ktfmt runs on", async () => {
+  const defaults = (await readParsed(`${roleDir}/defaults/main.yaml`)) as {
+    agents_neovim_tools: Record<string, string>;
+  };
+  assert.equal(defaults.agents_neovim_tools.java, "temurin-25.0.2+10.0.LTS");
 });
 
 test("the config is cloned at a pinned commit, and lazy.nvim at the commit of its lockfile", async () => {
