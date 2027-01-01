@@ -96,6 +96,16 @@ jobs:
     ]);
   });
 
+  it("refuses a parser warning that carries no tag, naming the file, the line and the warning text", () => {
+    const text = CI.replace(
+      "permissions:\n  contents: read",
+      "permissions: &top: {}",
+    );
+    expect(permissionProblems({ "ci.yml": text })).toEqual([
+      "ci.yml: line 4: workflow YAML warning: Anchor ending in : is ambiguous; fix the YAML so the whole workflow reads",
+    ]);
+  });
+
   it("refuses an unknown anchor as a parse fault that names the file and the next step", () => {
     const text = (readonly("ci.yml")["ci.yml"] ?? "").replace(
       "permissions:\n  contents: read",
