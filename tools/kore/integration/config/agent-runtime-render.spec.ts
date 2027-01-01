@@ -16,8 +16,11 @@ import {
   egressOf,
   expectGrantsEnvironment,
   expectGrantsVolumesAndMounts,
+  gatewayGrantsEgressRule,
+  gatewayRealmEgressRule,
   golden,
   grantsEgressRule,
+  grantsGatewayValues,
   grantsOn,
   grantsValues,
   helmWithoutServiceImage,
@@ -157,6 +160,62 @@ test.each([
     const failure = await chartFailure(...grantsOn(...present));
     expect(failure).toContain(`the pods that answer the address of ${address}`);
     expect(failure).toContain("those are the gateway pods");
+  },
+);
+
+test("with the flag on and the gateway form, both Grants rules select the gateway pods by gateway.networking.k8s.io/gateway-name", async () => {
+  const stdout = await chartRender(...grantsOn(...grantsGatewayValues));
+
+  const base = egressOf(
+    await chartRender("--set", "features.agent-runtime-grants=false"),
+  );
+  expect(egressOf(stdout)).toEqual([
+    ...base,
+    gatewayGrantsEgressRule,
+    gatewayRealmEgressRule,
+  ]);
+});
+
+test("with the flag on and the direct pod form, both Grants rules select the pods by app.kubernetes.io/name", async () => {
+  const stdout = await chartRender(...grantsOn(...grantsValues));
+
+  const base = egressOf(
+    await chartRender("--set", "features.agent-runtime-grants=false"),
+  );
+  expect(egressOf(stdout)).toEqual([
+    ...base,
+    grantsEgressRule,
+    realmEgressRule,
+  ]);
+});
+
+test.each([
+  ["grants.grantsEgress", "grants.baseUrl"],
+  ["grants.realmEgress", "grants.realmTokenUrl"],
+])(
+  "refuses %s that sets both gateway and podLabel, naming both fields and the fix",
+  async (block, address) => {
+    const failure = await chartFailure(
+      ...grantsOn(...grantsValues, [`${block}.gateway`, "kore-gateway"]),
+    );
+    expect(failure).toContain(
+      `The feature agent-runtime-grants is on, and ${block}.gateway and ${block}.podLabel both have a value. Keep ${block}.gateway when the address of ${address} goes through the gateway, or keep ${block}.podLabel when the pods that answer it carry the label app.kubernetes.io/name. Set the other field to an empty string, or keep the feature off.`,
+    );
+  },
+);
+
+test.each([
+  ["grants.grantsEgress", "grants.baseUrl"],
+  ["grants.realmEgress", "grants.realmTokenUrl"],
+])(
+  "refuses %s that sets neither gateway nor podLabel, naming both fields and the fix",
+  async (block, address) => {
+    const failure = await chartFailure(
+      ...grantsOn(...grantsValues.filter(([name]) => name !== `${block}.podLabel`)),
+    );
+    expect(failure).toContain(
+      `The feature agent-runtime-grants is on, and ${block}.gateway and ${block}.podLabel both are empty. Set ${block}.gateway to the name of the gateway when the address of ${address} goes through the gateway, or set ${block}.podLabel to the label value app.kubernetes.io/name of the pods that answer that address, or keep the feature off.`,
+    );
   },
 );
 

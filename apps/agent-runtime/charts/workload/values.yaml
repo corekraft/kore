@@ -28,6 +28,6 @@ grants:
   realmTokenUrl: ""
   scope: ""
   tokenAudience: ""
-  grantsEgress: { namespace: "", podLabel: "", podPort: "" }
-  realmEgress: { namespace: "", podLabel: "", podPort: "" }
+  grantsEgress: { namespace: "", gateway: "", podLabel: "", podPort: "" }
+  realmEgress: { namespace: "", gateway: "", podLabel: "", podPort: "" }
 serviceLimits: {}

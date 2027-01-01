@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.sandbox
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import java.time.Instant
 
 data class SuborgNotice(val suborg: String, val notice: Notice, val over: Boolean = false)
@@ -26,6 +27,12 @@ data class EndedSandbox(
     val endedBecause: EndReason? = null,
 )
 
+data class TranscriptEnd(
+    val suborg: String,
+    val endedAt: Instant,
+    val marked: Boolean? = null,
+)
+
 enum class LastEnd(val kind: (signedOut: Boolean, unchecked: Boolean, cause: EndCause) -> NoticeKind) {
     NO_ARCHIVE({ _, _, _ -> NoticeKind.DeletedWithNoArchive }),
     EARLY_ARCHIVE({ _, _, _ -> NoticeKind.DeletedWithEarlyArchive }),
@@ -42,6 +49,8 @@ data class PendingEnd(
     val unchecked: Boolean = false,
     val signOutFailed: Boolean = false,
     val cause: EndCause = EndCause.STOPPED,
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    val marked: Boolean? = null,
 )
 
 data class OpenRevoke(
@@ -60,6 +69,10 @@ data class History(
     val signedOut: Set<String> = emptySet(),
     val sawSignIn: Set<String> = emptySet(),
     val openRevokes: Map<String, OpenRevoke> = emptyMap(),
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    val transcriptEnds: Map<String, TranscriptEnd> = emptyMap(),
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    val pendingTranscriptEnds: Map<String, TranscriptEnd> = emptyMap(),
 )
 
 interface HistoryStore {

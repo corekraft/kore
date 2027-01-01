@@ -50,6 +50,7 @@ class TranscriptFileStore(
     private val directory: Path,
     private val transcriptBase: String,
     private val readBack: (Path) -> ByteArray = Files::readAllBytes,
+    private val usableSpace: () -> Long = { directory.toFile().usableSpace },
 ) : TranscriptStore, ArchivePort {
     private val confirmed = HashMap<String, ConfirmedReadBack>()
     private val oldTexts = HashMap<String, OldText>()
@@ -61,6 +62,8 @@ class TranscriptFileStore(
     }
 
     fun transcriptOf(sandbox: String): CommandTranscript = live.getOrPut(sandbox) { CommandTranscript(sandbox, this) }
+
+    fun usableBytes(): Long = usableSpace()
 
     fun sandboxes(): List<String> {
         if (!Files.isDirectory(directory)) return emptyList()
