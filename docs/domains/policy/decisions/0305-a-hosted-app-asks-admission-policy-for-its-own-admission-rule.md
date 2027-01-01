@@ -57,3 +57,11 @@ This decision compares the three routes as follows.
 - The request kind and its intake are not named here. A later decision names them.
 - A cluster write of a rule is one-way, as the undo above states.
 - The context map still lists [Gatekeeper: the workload-defaults constraint audits the PodDisruptionBudget and the autoscaled replica count](https://github.com/corekraft/kore/issues/2004) as open. That issue closed on 2026-12-13. A separate docs change removes the line.
+
+## Refinement, 2027-01-01: a constraint change reaches the cluster by the platform chart lock of that environment
+
+This refinement replaces the sentence in the decision list item on [A repeatable constraint promotion and rollback procedure](0072-constraint-promotion-procedure.md) that says `kore platform up` applies the change.
+
+Where Argo CD owns the constraint, `kore platform up` does not apply the constraint file. The change reaches the cluster with the platform chart lock of that environment. The pull request merges to `main`. The chart publish makes a new chart that holds the constraint. A new platform chart lock names its digest. `kore platform up` with that lock moves the chart digest in the Argo CD Application, and Argo CD syncs it.
+
+Where `platform-argocd-delivery` is off, `kore platform up` applies the constraint file. The route is in [Where Argo CD owns the constraint](../../../operations/policy-changes.md#where-argo-cd-owns-the-constraint).
