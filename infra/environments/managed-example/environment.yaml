@@ -153,6 +153,7 @@
       "pvc-ownership-admission": false,
       "canary-prober": false,
       "signin-test-user-proof": false,
+      "grants-service": false,
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "image-digest-check": false,
