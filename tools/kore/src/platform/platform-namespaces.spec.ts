@@ -50,3 +50,36 @@ test("while database-backups is on, the backup job namespace and the freshness n
     "registry-ns",
   ]);
 });
+
+const flaggedGrants = repositoryOf({ kubeContext: "k3d-kore-local" }, [
+  componentOf("registry", { namespace: "registry-ns" }),
+  componentOf("grants-certificate", {
+    namespace: "grants",
+    applicationNamespace: true,
+    featureFlag: "grants-service",
+  }),
+]);
+
+test("while grants-service is off, the application component's namespace stays a platform namespace, as it is on main", () => {
+  expect(platformNamespaces(flaggedGrants)).toEqual([
+    "grants",
+    "kore-system",
+    "kube-node-lease",
+    "kube-public",
+    "kube-system",
+    "registry-ns",
+  ]);
+});
+
+test("while grants-service is on, the application component's namespace leaves the platform namespaces", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "grants-service",
+  );
+  expect(platformNamespaces(flaggedGrants)).toEqual([
+    "kore-system",
+    "kube-node-lease",
+    "kube-public",
+    "kube-system",
+    "registry-ns",
+  ]);
+});

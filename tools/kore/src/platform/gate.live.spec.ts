@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { assertExpectedCluster } from "../cluster/index.js";
 import { loadRepository } from "../config/index.js";
-import { findRoot } from "../config/index.js";
+import { featureEnabled, findRoot } from "../config/index.js";
 import { ProcessRunner, liveEnvironment } from "../runtime/index.js";
 import {
   admissionGateName,
@@ -47,10 +47,12 @@ test(
       spec: { parameters: { platformNamespaces: string[] } };
     };
     const platformNamespaces = spec.parameters.platformNamespaces;
+    const grantsListed = platformNamespaces.includes("grants");
     assert.ok(
       platformNamespaces.includes("keycloak") &&
-        !platformNamespaces.includes("grants"),
-      `the platform gate must list keycloak and not grants in spec.parameters.platformNamespaces, but lists ${JSON.stringify(platformNamespaces)}: rerun kore platform up to apply the gate`,
+        grantsListed ===
+          !featureEnabled(repository.environment, "grants-service"),
+      `the platform gate must list keycloak, and list grants exactly when grants-service is off, but it lists ${JSON.stringify(platformNamespaces)}: rerun kore platform up to apply the gate`,
     );
 
     await assertRbac(cluster);
