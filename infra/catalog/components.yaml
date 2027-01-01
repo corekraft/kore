@@ -1431,6 +1431,7 @@
             "infra/environments/common/values/openbao-memory-seal.yaml": "openbao",
             "infra/environments/common/values/openbao-auth-delegator.yaml": "openbao",
             "infra/environments/nonprod/values/openbao-server-config.yaml": "openbao",
+            "infra/environments/nonprod/values/openbao-restore-login.yaml": "openbao-restore-login",
             "infra/environments/vps/values/openbao-listener-tls.yaml": "openbao-listener-tls"
           },
         "layersFilteredByValuesFlags": true,
