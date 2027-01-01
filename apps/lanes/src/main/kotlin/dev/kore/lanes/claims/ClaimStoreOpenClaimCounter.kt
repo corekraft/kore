@@ -32,7 +32,12 @@ class ClaimStoreOpenClaimCounter(
     }
 
     override fun openWorkerClaimCount(): GitHubResult<Int> {
-        if (!isOn(CLAIMS_FLAG, flags)) return GitHubResult.Done(0)
+        if (!isOn(CLAIMS_FLAG, flags)) {
+            return GitHubResult.Refused(
+                code = "not-enabled",
+                message = "Lanes could not count the open worker claims because the flag lanes-claims is off.",
+            )
+        }
         val store =
             storeProvider.getIfUnique()
                 ?: return GitHubResult.Refused(

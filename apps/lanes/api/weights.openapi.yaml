@@ -185,7 +185,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
-          description: The claim store is not available, so Lanes cannot count the open worker claims. The code is no-durable-store.
+          description: Lanes cannot count the open worker claims. The code is not-enabled when the flag lanes-claims is off, or no-durable-store when the claim store is not available.
           content:
             application/json:
               schema:
@@ -324,6 +324,7 @@ components:
             - github-unavailable
             - too-many-blockers
             - issue-not-found
+            - not-enabled
         message:
           type: string
           description: What went wrong.

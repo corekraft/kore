@@ -163,6 +163,12 @@ class WeightsContractTest {
     }
 
     @Test
+    fun `says in the slots 503 answer that lanes-claims off answers not-enabled`() {
+        val description = operation("get", "/slots")["responses"].asMap()["503"].asMap()["description"].toString()
+        assertThat(description).contains("not-enabled").contains("lanes-claims")
+    }
+
+    @Test
     fun `lists the slots with total, usedByWorkers and version`() {
         val slots = dig("paths", "/slots", "get", "responses", "200", "content", "application/json", "schema").asMap()
         assertThat(slots["required"].asList()).containsExactlyInAnyOrder("total", "usedByWorkers", "version")
@@ -298,6 +304,7 @@ class WeightsContractTest {
             "github-unavailable",
             "too-many-blockers",
             "issue-not-found",
+            "not-enabled",
         )
 
         fun loadContract(): Map<String, Any?> {

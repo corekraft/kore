@@ -56,10 +56,15 @@ class ClaimStoreOpenClaimCounterTest {
     }
 
     @Test
-    fun `returns zero worker claims and reads no store while the lanes-claims flag is off`() {
+    fun `refuses the worker claim count with not-enabled and names lanes-claims while the flag is off`() {
         val counter = ClaimStoreOpenClaimCounter(storeProvider, port) { false }
 
-        assertThat(counter.openWorkerClaimCount()).isEqualTo(GitHubResult.Done(0))
+        val result = counter.openWorkerClaimCount()
+
+        assertThat(result).isInstanceOf(GitHubResult.Refused::class.java)
+        val refusal = result as GitHubResult.Refused
+        assertThat(refusal.code).isEqualTo("not-enabled")
+        assertThat(refusal.message).contains("lanes-claims")
         verifyNoInteractions(storeProvider, store)
     }
 
