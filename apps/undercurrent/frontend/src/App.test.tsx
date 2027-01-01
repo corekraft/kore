@@ -11,6 +11,7 @@ import {
   COCKPIT_FACTORY_FLAG,
   COCKPIT_GLANCE_STAGES_FLAG,
   COCKPIT_LANES_FLAG,
+  COCKPIT_PLATFORM_CARDS_FLAG,
   COCKPIT_PRODUCT_CARD_FLAG,
   COCKPIT_SCREEN_FLAG,
   COCKPIT_UPTIME_STRIP_FLAG,
@@ -111,6 +112,23 @@ test('App shows the worst day caption of the uptime strip only while the uptime 
   render(<App />);
   await settle();
   expect(document.body.textContent).toContain('worst day: 3 down min on 2026-12-10');
+});
+
+test('App puts the service state on the service list only while the platform cards flag is on', async () => {
+  const now = new Date().toISOString();
+  const fresh = ALL_WELL_FILE_TEXT.replaceAll('2026-12-16T09:00:00Z', now).replaceAll('2026-12-16T08:59:00Z', now);
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }), fresh);
+  render(<App />);
+  await settle();
+  expect(document.querySelectorAll('.summary-services [data-state]')).toHaveLength(0);
+  cleanup();
+  fakePlatform(
+    () => reply(200, { [COCKPIT_SCREEN_FLAG]: true, [COCKPIT_PLATFORM_CARDS_FLAG]: true }),
+    fresh,
+  );
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.summary-services a[data-state]')?.getAttribute('data-state')).toBe('up');
 });
 
 test('App shows the glance stage dots on each idea while the glance stages flag is on', async () => {

@@ -39,6 +39,10 @@ _Avoid_: Enabled, released
 The state of one service in one environment: up, down, unknown or not measured. The chip shows the state now. History shows only in a 14-day strip. Unknown means the newest record is too old. Not measured means no prober runs there.
 _Avoid_: Health, degraded
 
+**Service state**:
+The state of one service on the services list: up, not up, switched off or not known. Up means every fresh reading is up. Not up means a fresh reading is down or the application does not answer. Switched off means a platform service is off by its flag, and it never reads as not up. Not known means no reading can be read, or a reading is missing or stale, and it never reads as up. A platform service adds no missing item for ideas, plan or product.
+_Avoid_: Health, service status
+
 **As-of stamp**:
 The time at which a publisher built one field. Each view shows its own stamp. A field older than twice its promised age loses its colour and reads stale.
 _Avoid_: Last updated
