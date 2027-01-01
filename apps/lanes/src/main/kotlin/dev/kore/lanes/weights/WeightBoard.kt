@@ -2,6 +2,7 @@ package dev.kore.lanes.weights
 
 import dev.kore.lanes.audit.AuditLog
 import dev.kore.lanes.github.GitHubResult
+import org.springframework.dao.DuplicateKeyException
 
 data class ProductWeight(
     val product: String,
@@ -37,7 +38,11 @@ class WeightBoard(
 ) {
     @Synchronized
     fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String): SetWeightOutcome =
-        transaction.run { writeWeight(key, product, weight, reason, version, caller) }
+        try {
+            transaction.run { writeWeight(key, product, weight, reason, version, caller) }
+        } catch (_: DuplicateKeyException) {
+            SetWeightOutcome.StaleVersion(store.entries().count { it.product == product && it.changed }.toLong())
+        }
 
     private fun writeWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String): SetWeightOutcome {
         val entries = store.entries()

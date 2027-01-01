@@ -13,6 +13,8 @@ CREATE INDEX weight_entries_product ON weight_entries (product);
 
 CREATE INDEX weight_entries_key ON weight_entries (entry_key);
 
+CREATE UNIQUE INDEX weight_entries_product_version_changed ON weight_entries (product, version) WHERE changed;
+
 CREATE TABLE audit_entries (
     row_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     caller text NOT NULL,
